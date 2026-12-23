@@ -1,6 +1,7 @@
 /** Provides styled text input and textarea controls. */
 import { Input as InputPrimitive } from '@base-ui/react/input'
 import { Field as FieldPrimitive } from '@base-ui/react/field'
+import { SearchIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type * as React from 'react'
 
@@ -36,4 +37,55 @@ function Textarea({ className, ...props }: React.ComponentProps<'textarea'>) {
   )
 }
 
-export { Input, Textarea }
+/** Finds something in a list, as someone types. Name it with an aria-label. */
+function SearchInput({
+  className,
+  ...props
+}: React.ComponentProps<typeof InputPrimitive>) {
+  return (
+    <span className={cn('relative block w-full min-w-0', className)}>
+      <SearchIcon
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input type="search" className="h-8 pl-8 text-[13px]" {...props} />
+    </span>
+  )
+}
+
+/** An input without a frame, for a place that is one already, such as the top of the search. */
+function BareInput({ className, ...props }: React.ComponentProps<'input'>) {
+  return (
+    <input
+      className={cn(
+        'min-w-0 border-0 bg-transparent text-foreground outline-none placeholder:text-faint',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+/** The browser's own file picker. The page opens it from a button or a place to drop files. */
+function FileInput({
+  shown = false,
+  ...props
+}: Omit<React.ComponentProps<'input'>, 'type' | 'className'> & {
+  /** In a form, where people press it themselves. */
+  shown?: boolean
+}) {
+  return (
+    <input
+      {...props}
+      type="file"
+      className={cn(
+        shown
+          ? 'min-w-0 text-[12.5px] file:mr-3 file:h-8 file:rounded-lg file:border file:border-border file:bg-raised file:px-3'
+          : 'sr-only',
+      )}
+      tabIndex={shown ? undefined : -1}
+    />
+  )
+}
+
+export { BareInput, FileInput, Input, SearchInput, Textarea }

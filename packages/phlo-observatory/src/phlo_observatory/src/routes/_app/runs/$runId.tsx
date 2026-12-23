@@ -30,6 +30,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { FactGrid } from '@/components/ui/facts'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
 
@@ -213,7 +216,7 @@ function Fixes({ env, story }: { env: Env; story: RunStory }) {
       )}
     >
       <Panel className="flex min-w-0 flex-col gap-2.5 p-4">
-        <h3 className="m-0 text-sm font-medium">What it said</h3>
+        <Heading level={3}>What it said</Heading>
         <pre className="m-0 max-h-32 overflow-auto font-mono text-[12.5px] leading-relaxed break-words whitespace-pre-wrap text-bad-text">
           {reason?.detail ?? 'The run ended without an error message.'}
         </pre>
@@ -241,7 +244,7 @@ function Fixes({ env, story }: { env: Env; story: RunStory }) {
         : [{ title: 'Run it again', says: 'It starts from where it failed.' }]
       ).map((fix, index) => (
         <Panel key={fix.title} className="flex min-w-0 flex-col gap-1.5 p-4">
-          <h3 className="m-0 text-sm font-medium">{fix.title}</h3>
+          <Heading level={3}>{fix.title}</Heading>
           <p className="m-0 text-[13px] leading-normal text-text-2">
             {fix.says}
           </p>
@@ -380,14 +383,10 @@ function Facts({
     ])
   return (
     <>
-      <dl className="m-0 flex flex-wrap gap-x-5 gap-y-1 text-[13px] lg:ml-auto">
-        {facts.map(([label, value]) => (
-          <div key={label} className="flex gap-1.5">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="m-0">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <FactGrid
+        className="flex flex-wrap"
+        items={facts.map(([label, value]) => [label, value] as const)}
+      />
       <div className="w-full max-w-[420px] lg:w-auto">
         <CommandLine command={`phlo logs --run ${run.run_id.slice(0, 8)}`} />
       </div>
@@ -526,11 +525,7 @@ function CancelButton({ env, story }: { env: Env; story: RunStory }) {
               {runName(run)} stops loading. Tables that already loaded stay as
               they are, and you can run it again later.
             </p>
-            {error ? (
-              <p role="alert" className="m-0 text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>

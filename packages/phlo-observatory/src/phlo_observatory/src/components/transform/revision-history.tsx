@@ -4,6 +4,9 @@ import {
   compareTransformDraft,
   getTransformDrafts,
 } from '@/lib/data/api/transform-editor'
+import { Said } from '@/components/ui/notice'
+import { Select } from '@/components/ui/select'
+import { CheckLine } from '@/components/ui/checkbox'
 import type {
   TransformDraft,
   TransformDraftComparison,
@@ -71,38 +74,34 @@ export function RevisionHistory({
       >
         Saved revisions
       </label>
-      <select
+      <Select
         id="transform-revision-history"
         aria-label="Saved SQL revision"
         value={value}
         disabled={disabled || dirty || items.length === 0}
-        onChange={(event) => choose(event.target.value)}
-        className="min-w-0 max-w-full basis-full rounded-md border border-line bg-background px-2 py-1.5 text-foreground sm:basis-80"
-      >
-        {!draft ? <option value="">Workspace source</option> : null}
-        {draft &&
-        !items.some((item) => `${item.draft_id}:${item.revision}` === value) ? (
-          <option value={value}>Revision {draft.revision}</option>
-        ) : null}
-        {items.map((item) => (
-          <option
-            key={`${item.draft_id}:${item.revision}`}
-            value={`${item.draft_id}:${item.revision}`}
-          >
-            Revision {item.revision} · {item.draft_id.slice(0, 8)} ·{' '}
-            {new Date(item.created_at).toLocaleString()}
-            {item.archived_at ? ' · Archived' : ''}
-          </option>
-        ))}
-      </select>
-      <label className="flex items-center gap-2 text-muted-foreground">
-        <input
-          type="checkbox"
-          checked={archived}
-          onChange={(event) => setArchived(event.target.checked)}
-        />
+        onValueChange={(picked) => choose(picked)}
+        options={[
+          ...(!draft ? [{ value: '', label: 'Workspace source' }] : []),
+          ...(draft &&
+          !items.some((item) => `${item.draft_id}:${item.revision}` === value)
+            ? [{ value: value, label: <>Revision {draft.revision}</> }]
+            : []),
+          ...items.map((item) => ({
+            value: `${item.draft_id}:${item.revision}`,
+            label: (
+              <>
+                Revision {item.revision}· {item.draft_id.slice(0, 8)}·{' '}
+                {new Date(item.created_at).toLocaleString()}
+                {item.archived_at ? ' · Archived' : ''}
+              </>
+            ),
+          })),
+        ]}
+        className="min-w-0"
+      />
+      <CheckLine checked={archived} onCheckedChange={(on) => setArchived(on)}>
         Include archived revisions
-      </label>
+      </CheckLine>
       <span className="text-muted-foreground">
         {total === undefined
           ? 'Reading saved revisions…'
@@ -114,9 +113,9 @@ export function RevisionHistory({
         </span>
       ) : null}
       {error ? (
-        <span role="alert" className="text-bad-text">
+        <Said tone="bad" as="span">
           {error}
-        </span>
+        </Said>
       ) : null}
     </div>
   )
@@ -155,15 +154,15 @@ export function DraftComparison({
   }, [env, model, draft.draft_id, draft.revision])
   if (error)
     return (
-      <p role="alert" className="p-5 text-sm text-bad-text">
+      <Said tone="bad" className="p-5">
         {error}
-      </p>
+      </Said>
     )
   if (!comparison)
     return (
-      <p role="status" className="p-5 text-sm text-muted-foreground">
+      <Said className="p-5">
         Comparing saved SQL with actual workspace source…
-      </p>
+      </Said>
     )
   return (
     <div className="grid min-h-80 min-w-0 content-start gap-3 p-4 text-xs">

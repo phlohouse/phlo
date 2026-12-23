@@ -15,6 +15,7 @@ import {
   loadBrowserExtensionModule,
 } from '@/components/phlo/extension-slots'
 import { PageHeader } from '@/components/phlo/page'
+import { Said } from '@/components/ui/notice'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 
 type LoaderData =
@@ -124,9 +125,7 @@ function ExtensionHostPage() {
       <PageHeader title={title} />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-7">
         {loadError ? (
-          <p role="alert" className="text-sm text-bad">
-            {loadError}
-          </p>
+          <Said tone="bad">{loadError}</Said>
         ) : Component ? (
           <Component />
         ) : data.moduleSource ? (

@@ -1,5 +1,6 @@
 /** Dialog for a new notebook: a folder and a name, saved as an .ipynb file in the project. */
 import * as React from 'react'
+import { Said } from '@/components/ui/notice'
 import { notebookFileName } from '@/lib/notebook'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -102,11 +103,7 @@ export function NewNotebookDialog({
               , a plain Jupyter file you can commit, review and open in
               JupyterLab or VS Code.
             </p>
-            {error ? (
-              <p role="alert" className="text-xs text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button

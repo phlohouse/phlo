@@ -89,16 +89,16 @@ function Folder({
   const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon
   return (
     <li>
-      <button
-        type="button"
+      <Button
+        variant="item"
         aria-expanded={expanded}
         onClick={() => toggle(node.path)}
         style={pad}
-        className="flex h-7 w-full items-center gap-1.5 rounded-md pr-2 text-left text-[13px] text-text-2 hover:bg-nav-hover hover:text-foreground"
+        className="min-h-7 gap-1.5 py-0"
       >
         <Chevron className="size-3.5 shrink-0 text-faint" />
         <span className="min-w-0 flex-1 truncate">{node.name}</span>
-      </button>
+      </Button>
       {expanded ? (
         <ul>
           {node.children.map((child) => (

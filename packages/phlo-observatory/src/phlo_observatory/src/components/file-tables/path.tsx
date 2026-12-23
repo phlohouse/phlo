@@ -1,6 +1,8 @@
 /** The shape of the pages that take someone from a file to a table they can trust. */
 import { CheckIcon, XIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
 import type * as React from 'react'
 
 const steps = 4
@@ -38,12 +40,7 @@ export function WithNext({
       <div className="flex min-w-0 flex-col gap-6 px-4 py-6 lg:px-8 lg:py-7">
         {children}
       </div>
-      <aside
-        aria-label="What to do next"
-        className="flex flex-col gap-7 border-t border-line px-4 py-6 text-[13px] lg:border-t-0 lg:border-l lg:px-[22px]"
-      >
-        {next}
-      </aside>
+      <SidePanel aria-label="What to do next">{next}</SidePanel>
     </div>
   )
 }
@@ -58,7 +55,7 @@ export function NextCard({
 }) {
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-border-card p-4">
-      <h2 className="m-0 text-sm font-medium">{title}</h2>
+      <Heading level={2}>{title}</Heading>
       {children}
     </section>
   )
@@ -73,7 +70,7 @@ export function Beside({
 }) {
   return (
     <section className="flex min-w-0 flex-col items-start gap-2.5">
-      <h2 className="m-0 text-sm font-medium">{title}</h2>
+      <Heading level={2}>{title}</Heading>
       {children}
     </section>
   )
@@ -126,18 +123,6 @@ export function InOrder({
       ))}
     </ol>
   )
-}
-
-/** Why something could not be done, where it was asked for. */
-export function Problem({ children }: { children: React.ReactNode }) {
-  return children ? (
-    <p
-      role="alert"
-      className="m-0 rounded-lg bg-bad-wash px-3 py-2 text-[13px] leading-normal text-bad-ink [overflow-wrap:anywhere]"
-    >
-      {children}
-    </p>
-  ) : null
 }
 
 export const errorWords = (error: unknown) =>

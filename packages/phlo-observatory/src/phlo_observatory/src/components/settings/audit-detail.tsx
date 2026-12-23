@@ -1,6 +1,9 @@
 /** Displays the signed details and payload of an audit record. */
 import { Eyebrow } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
+import { Card } from '@/components/ui/card'
 import type { AuditRecord, AuditSignature } from '@/lib/data/api/admin'
 
 export function AuditDetail({
@@ -16,7 +19,7 @@ export function AuditDetail({
     <>
       <div className="flex flex-col gap-1.5">
         <Eyebrow>Event #{record.sequence_number}</Eyebrow>
-        <h2 className="m-0 text-base font-medium">{event.action}</h2>
+        <Heading level={2}>{event.action}</Heading>
         <Mono className="truncate text-xs">
           {event.resource_type ?? 'resource'} · {event.resource_id ?? '—'}
         </Mono>
@@ -29,12 +32,13 @@ export function AuditDetail({
           {actorOrReason.value}
         </div>
       </div>
-      <dl className="m-0 grid grid-cols-[96px_minmax(0,1fr)] gap-y-2 text-[13px]">
-        <dt className="text-muted-foreground">Decision</dt>
-        <dd className="m-0">{event.decision ?? '—'}</dd>
-        <dt className="text-muted-foreground">Outcome</dt>
-        <dd className="m-0">{event.outcome ?? '—'}</dd>
-      </dl>
+      <Facts
+        keyWidth={96}
+        items={[
+          ['Decision', event.decision ?? '—'],
+          ['Outcome', event.outcome ?? '—'],
+        ]}
+      />
       <SignatureEvidence event={event} signature={signature} />
       <div className="flex flex-col gap-1.5">
         <div className="text-[13.5px] text-muted-foreground">
@@ -75,41 +79,26 @@ function SignatureEvidence({
   signature?: AuditSignature
 }) {
   return signature ? (
-    <dl className="m-0 grid grid-cols-[96px_minmax(0,1fr)] gap-y-[9px] rounded-[10px] border border-border bg-card p-3.5">
-      <Eyebrow className="col-span-2 pb-0.5">Signature manifest</Eyebrow>
-      <dt className="text-[13px] text-muted-foreground">Signed by</dt>
-      <dd className="m-0 text-[13px] break-all">{signature.signer_subject}</dd>
-      <dt className="text-[13px] text-muted-foreground">Meaning</dt>
-      <dd className="m-0 text-[13px]">{signature.meaning}</dd>
-      <dt className="text-[13px] text-muted-foreground">Signed at</dt>
-      <dd className="m-0 font-mono text-xs break-all">{signature.signed_at}</dd>
-      <dt className="text-[13px] text-muted-foreground">Assurance</dt>
-      <dd className="m-0 text-[13px]">{signature.authentication_assurance}</dd>
-      <dt className="text-[13px] text-muted-foreground">Action</dt>
-      <dd className="m-0 text-[13px] break-all">{signature.action}</dd>
-      <dt className="text-[13px] text-muted-foreground">Record</dt>
-      <dd className="m-0 font-mono text-xs break-all">
-        {signature.target_type} · {signature.target_id}
-      </dd>
-      <dt className="text-[13px] text-muted-foreground">Revision</dt>
-      <dd className="m-0 font-mono text-xs break-all">
-        {signature.target_version}
-      </dd>
-      <dt className="text-[13px] text-muted-foreground">Consumed</dt>
-      <dd className="m-0 text-[13px] break-all">
-        {signature.consumed_at ?? 'Not consumed'}
-      </dd>
-      {signature.justification ? (
-        <>
-          <dt className="text-[13px] text-muted-foreground">Justification</dt>
-          <dd className="m-0 text-[13px]">{signature.justification}</dd>
-        </>
-      ) : null}
-      <dt className="text-[13px] text-muted-foreground">Signature</dt>
-      <dd className="m-0 font-mono text-[11.5px] break-all">
-        {signature.signature_hash}
-      </dd>
-    </dl>
+    <Card className="gap-2.5 p-3.5">
+      <Eyebrow>Signature manifest</Eyebrow>
+      <Facts
+        keyWidth={96}
+        items={[
+          ['Signed by', signature.signer_subject],
+          ['Meaning', signature.meaning],
+          ['Signed at', signature.signed_at],
+          ['Assurance', signature.authentication_assurance],
+          ['Action', signature.action],
+          ['Record', `${signature.target_type} · ${signature.target_id}`],
+          ['Revision', signature.target_version],
+          ['Consumed', signature.consumed_at ?? 'Not consumed'],
+          ...(signature.justification
+            ? [['Justification', signature.justification] as const]
+            : []),
+          ['Signature', signature.signature_hash],
+        ]}
+      />
+    </Card>
   ) : (
     <div
       className={

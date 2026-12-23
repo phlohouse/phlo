@@ -10,6 +10,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { Heading } from '@/components/ui/heading'
+import { Notice, Said } from '@/components/ui/notice'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 
 /** Empty state: say what's fine, and when it was last checked. */
@@ -103,7 +105,9 @@ export function NotFound() {
   })
   const content = (
     <div className="flex flex-1 items-center justify-center p-8">
-      <h1 className="sr-only">Nothing here</h1>
+      <Heading level={1} className="sr-only">
+        Nothing here
+      </Heading>
       <EmptyState
         title="Nothing here"
         icon={<SearchXIcon className="size-3" />}
@@ -128,10 +132,7 @@ export function PanelUnavailable({
   const router = useRouter()
   const [retrying, setRetrying] = React.useState(false)
   return (
-    <div
-      role="status"
-      className="rounded-lg border border-warn bg-warn-soft p-3 text-sm"
-    >
+    <Notice tone="warn">
       <div className="font-medium">
         {title} {status}
       </div>
@@ -151,7 +152,7 @@ export function PanelUnavailable({
       >
         {retrying ? 'Checking…' : 'Check again'}
       </Button>
-    </div>
+    </Notice>
   )
 }
 
@@ -160,14 +161,14 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <div className="flex max-w-md flex-col gap-3 rounded-xl border border-bad-line bg-bad-wash p-5 text-bad-ink">
-        <div role="alert">
+        <Said tone="bad" as="div">
           <div className="flex items-center gap-2 font-medium">
             <TriangleAlertIcon className="size-4" /> Couldn't load this page
           </div>
           <pre className="m-0 overflow-auto font-mono text-xs whitespace-pre-wrap">
             {error instanceof Error ? error.message : String(error)}
           </pre>
-        </div>
+        </Said>
         <div>
           <Button
             variant="outline"

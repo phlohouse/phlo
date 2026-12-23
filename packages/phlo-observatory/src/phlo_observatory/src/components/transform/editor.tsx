@@ -11,10 +11,12 @@ import {
 import { SqlEditor } from '@/components/query/sql-editor'
 import { PageHeader } from '@/components/phlo/page'
 import { Badge } from '@/components/ui/badge'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { useActionPermission } from '@/components/phlo/action-availability'
+import { SideList } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
 import { RevisionLifecycle } from './revision-lifecycle'
 import { DraftComparison, RevisionHistory } from './revision-history'
 import { CandidateExecutionPanel } from './execution-panel'
@@ -348,10 +350,7 @@ export function TransformEditor({
         onOpen={(selected) => void state.openRevision(selected)}
       />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside
-          aria-label="Model files"
-          className="hidden w-[235px] shrink-0 border-r border-line p-4 lg:block"
-        >
+        <SideList hides aria-label="Model files" className="lg:w-[235px]">
           <p className="mt-0 font-mono text-xs">phlo-transform</p>
           <p className="break-all rounded-lg bg-primary-soft p-3 font-mono text-xs">
             {source?.path ?? model.path ?? model.model}
@@ -367,7 +366,7 @@ export function TransformEditor({
               {draft.revision_digest.slice(0, 16)}
             </p>
           ) : null}
-        </aside>
+        </SideList>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto">
           <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-2">
             <span className="min-w-0 flex-1 truncate font-mono text-xs">
@@ -410,9 +409,9 @@ export function TransformEditor({
             />
           ) : null}
           {error ? (
-            <p role="alert" className="mx-5 text-sm text-bad-text">
+            <Said tone="bad" className="mx-5">
               {error}
-            </p>
+            </Said>
           ) : null}
         </div>
       </div>
@@ -435,16 +434,16 @@ function EditorActions({
   return (
     <>
       <div className="flex items-center gap-2">
-        <Button variant="outline" onClick={onFocus}>
+        <ActionButton variant="outline" onClick={onFocus}>
           {focus ? <MinimizeIcon /> : <MaximizeIcon />}
           {focus ? 'Exit focus' : 'Focus'}
-        </Button>
-        <Button variant="outline" onClick={onClose}>
+        </ActionButton>
+        <ActionButton variant="outline" onClick={onClose}>
           Workspace
-        </Button>
+        </ActionButton>
       </div>
       <div className="flex items-center gap-2">
-        <Button
+        <ActionButton
           operation="v1_transform_model_compile"
           variant="outline"
           disabled={
@@ -453,8 +452,8 @@ function EditorActions({
           onClick={() => void compile()}
         >
           {busy === 'compile' ? 'Compiling…' : 'Compile and plan'}
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton
           operation="v1_transform_model_draft_save"
           disabled={
             !source ||
@@ -465,7 +464,7 @@ function EditorActions({
           onClick={() => void save()}
         >
           {busy === 'save' ? 'Saving…' : 'Save draft revision'}
-        </Button>
+        </ActionButton>
       </div>
     </>
   )
@@ -526,9 +525,7 @@ function EditorContent({
           </pre>
         )
       ) : !error ? (
-        <p role="status" className="p-5 text-sm text-muted-foreground">
-          Reading actual model source…
-        </p>
+        <Said className="p-5">Reading actual model source…</Said>
       ) : null}
     </>
   )

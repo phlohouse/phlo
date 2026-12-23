@@ -5,6 +5,7 @@ import { moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { are, counted } from '@/lib/words'
 import { Dot } from '@/components/phlo/status'
+import { Said } from '@/components/ui/notice'
 import type { Check } from '@/lib/table-facts'
 import type { AssetChecks } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
@@ -139,10 +140,10 @@ export function ChecksTab({
         </div>
       ) : null}
       {checks.history.status === 'partial' ? (
-        <p role="status" className="m-0 text-[12.5px] text-muted-foreground">
+        <Said>
           Some older results could not be matched to this lakehouse and are left
           out.
-        </p>
+        </Said>
       ) : null}
     </div>
   )

@@ -33,6 +33,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
+import { Heading } from '@/components/ui/heading'
 import type * as React from 'react'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
 import type { KernelPhase } from '@/components/notebooks/use-kernel'
@@ -160,7 +161,9 @@ export function NotebookHeader({
 }) {
   return (
     <header className="flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line px-4 py-2.5 lg:pl-5">
-      <h1 className="mr-2 text-sm font-medium">Notebooks</h1>
+      <Heading level={1} className="mr-2">
+        Notebooks
+      </Heading>
       <span className="inline-flex h-7 min-w-0 items-center gap-2 rounded-md bg-soft px-2.5 text-[13px] text-foreground">
         <span className="truncate">{fileName(path)}</span>
         {dirty ? (

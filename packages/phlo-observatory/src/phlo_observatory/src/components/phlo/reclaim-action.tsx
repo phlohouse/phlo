@@ -1,5 +1,7 @@
 /** Reclamation requires explicit identity confirmation and never bypasses server safety checks. */
 import * as React from 'react'
+import { Input, Textarea } from '@/components/ui/input'
+import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -76,11 +78,11 @@ export function ReclaimAction({
             <p className="break-all font-mono text-xs">{identity}</p>
             <label className="grid gap-2 text-sm">
               Confirmation identity
-              <input
+              <Input
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}
                 autoComplete="off"
-                className="min-w-0 rounded-md border border-line bg-background p-3"
+                className="min-w-0"
               />
             </label>
             <p className="text-xs text-muted-foreground">
@@ -91,18 +93,14 @@ export function ReclaimAction({
             </p>
             <label className="grid gap-2 text-sm">
               Reason
-              <textarea
+              <Textarea
                 value={reason}
                 maxLength={1000}
                 onChange={(event) => setReason(event.target.value)}
-                className="min-h-24 rounded-md border border-line bg-background p-3"
+                className="min-h-24"
               />
             </label>
-            {error ? (
-              <p role="alert" className="text-sm text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button

@@ -12,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Heading } from '@/components/ui/heading'
+import { Button } from '@/components/ui/button'
 import type { Env } from '@/lib/data/types'
 
 const destinations = {
@@ -93,15 +95,15 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
   ]
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={() => setOpen(true)}
-        className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-nav-hover hover:text-foreground"
         aria-label="Keyboard shortcuts"
         title="Keyboard shortcuts (?)"
       >
         <KeyboardIcon className="size-4" />
-      </button>
+      </Button>
       <Dialog
         open={open}
         onOpenChange={(next) => {
@@ -125,26 +127,25 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
           <DialogBody className="grid gap-8 sm:grid-cols-2">
             {groups.map((group) => (
               <section key={group.name}>
-                <h2 className="mb-2 text-xs font-normal text-muted-foreground">
+                <Heading level={2} size="label" className="mb-2">
                   {group.name}
-                </h2>
-                <dl>
+                </Heading>
+                <ul className="m-0 list-none p-0">
                   {group.items
                     .filter(([label]) =>
                       label.toLowerCase().includes(search.toLowerCase()),
                     )
                     .map(([label, keys]) => (
-                      <div
+                      <li
                         key={label}
-                        className="flex items-center justify-between gap-4 border-b border-line py-2 text-sm"
+                        className="flex items-center justify-between gap-4 border-b border-line py-2 text-[13px]"
                       >
-                        <dt>{label}</dt>
-                        <dd>
-                          <Kbd>{keys}</Kbd>
-                        </dd>
-                      </div>
+                        {label}
+
+                        <Kbd>{keys}</Kbd>
+                      </li>
                     ))}
-                </dl>
+                </ul>
               </section>
             ))}
           </DialogBody>

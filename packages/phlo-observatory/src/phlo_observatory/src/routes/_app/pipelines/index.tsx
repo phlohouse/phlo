@@ -6,11 +6,7 @@ import {
   getRouteApi,
   useRouter,
 } from '@tanstack/react-router'
-import {
-  ChevronRightIcon,
-  SearchIcon,
-  SlidersHorizontalIcon,
-} from 'lucide-react'
+import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { CompactPipelines } from '@/components/pipelines/compact'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { PageHeader } from '@/components/phlo/page'
@@ -33,6 +29,8 @@ import {
   pipelineMatches,
 } from '@/components/pipelines/evidence'
 import { DataTable } from '@/components/ui/table'
+import { SideList } from '@/components/ui/side'
+import { SearchInput } from '@/components/ui/input'
 import type { Column } from '@/components/ui/table'
 import type { ApiRun } from '@/lib/data/api/pipelines'
 
@@ -229,9 +227,8 @@ function PipelinesPage() {
           </FacetItem>
         ))}
       </Facet>
-      <button
-        type="button"
-        className="min-h-10 self-start px-1.5 text-sm text-link"
+      <Button
+        variant="link"
         onClick={() =>
           void navigate({
             search: {
@@ -246,30 +243,21 @@ function PipelinesPage() {
             replace: true,
           })
         }
+        className="self-start px-1.5"
       >
         Clear filters
-      </button>
+      </Button>
     </>
   )
   const searchBox = (id: string, className?: string) => (
-    <label
-      htmlFor={id}
-      className={cn(
-        'flex h-8 items-center gap-2 rounded-lg border border-border bg-raised px-2.5 text-muted-foreground focus-within:border-primary',
-        className,
-      )}
-    >
-      <SearchIcon className="size-3.5" />
-      <span className="sr-only">Find a job</span>
-      <input
-        id={id}
-        type="search"
-        value={q}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Find a job"
-        className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-faint"
-      />
-    </label>
+    <SearchInput
+      id={id}
+      value={q}
+      onChange={(event) => setQuery(event.target.value)}
+      placeholder="Find a job"
+      aria-label="Find a job"
+      className={className}
+    />
   )
   return (
     <>
@@ -347,26 +335,27 @@ function PipelinesPage() {
           <div className="flex shrink-0 flex-col gap-3 border-b border-line px-4 py-3 lg:hidden">
             <div className="flex gap-2">
               {searchBox('job-search-mobile', 'h-10 flex-1')}
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="lg"
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen((v) => !v)}
-                className="flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-[13.5px]"
               >
                 <SlidersHorizontalIcon className="size-3.5" /> Filters
-              </button>
+              </Button>
             </div>
             {filtersOpen ? (
               <div className="grid gap-4 sm:grid-cols-2">{facets}</div>
             ) : null}
           </div>
           <div className="flex min-h-0 flex-1">
-            <aside
+            <SideList
+              hides
               aria-label="Filters"
-              className="hidden w-[216px] shrink-0 flex-col gap-[18px] overflow-y-auto border-r border-line px-2.5 py-3.5 lg:flex"
+              className="lg:w-[216px] lg:flex flex-col gap-[18px]"
             >
               {facets}
-            </aside>
+            </SideList>
             <section
               aria-label="Jobs"
               className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-5"
@@ -495,11 +484,11 @@ function GroupToggle({
   onToggle: () => void
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="bare"
       aria-expanded={expanded}
       onClick={onToggle}
-      className="flex w-full cursor-pointer items-center gap-2.5 text-left"
+      className="w-full gap-2.5"
     >
       <ChevronRightIcon
         aria-hidden
@@ -513,7 +502,7 @@ function GroupToggle({
       <span className="ml-auto">
         <GroupRuns jobs={jobs} />
       </span>
-    </button>
+    </Button>
   )
 }
 

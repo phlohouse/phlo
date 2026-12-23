@@ -16,15 +16,17 @@ import { PageHeader } from '@/components/phlo/page'
 import { AuditDetail } from '@/components/settings/audit-detail'
 import { SettingsFrame } from '@/components/settings/frame'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
-import { cn } from '@/lib/utils'
 import { DataTable, RowButton } from '@/components/ui/table'
+import { SidePanel } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
+import { Input } from '@/components/ui/input'
 import type { AuditRecord } from '@/lib/data/api/admin'
 
 export const Route = createFileRoute('/_app/settings/audit-log')({
@@ -75,12 +77,6 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
   head: () => ({ meta: [{ title: 'Audit log · phlo' }] }),
   component: AuditLogPage,
 })
-
-const chip =
-  'flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap lg:h-[30px]'
-const chipOff =
-  'border-dashed border-skip-line bg-card text-text-2 hover:bg-soft'
-const chipOn = 'border-foreground bg-foreground text-background'
 
 function AuditLogPage() {
   const data = Route.useLoaderData()
@@ -230,11 +226,7 @@ function AuditLogPage() {
             />
           </div>
         </section>
-        <aside
-          aria-label="Selected event"
-          aria-live="polite"
-          className="flex shrink-0 flex-col gap-[18px] border-t border-line bg-raised px-4 py-5 xl:w-[340px] xl:overflow-y-auto xl:border-t-0 xl:border-l xl:px-[22px]"
-        >
+        <SidePanel from="xl" aria-label="Selected event" aria-live="polite">
           {selected ? (
             <AuditDetail
               record={selected}
@@ -245,7 +237,7 @@ function AuditLogPage() {
               Select an event to inspect it.
             </p>
           )}
-        </aside>
+        </SidePanel>
       </div>
     </SettingsFrame>
   )
@@ -271,10 +263,9 @@ function AuditLogFilters({
           aria-label="Filter events"
           className="flex min-w-0 flex-1 gap-2 overflow-x-auto pr-4 [scrollbar-width:none] lg:pr-0"
         >
-          <button
-            type="button"
+          <Button
+            variant="chip"
             aria-pressed={search.range === 'week'}
-            className={cn(chip, search.range === 'week' ? chipOn : chipOff)}
             onClick={() =>
               void navigate({
                 search: (previous) => ({
@@ -286,17 +277,17 @@ function AuditLogFilters({
             }
           >
             Last 7 days
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="chip"
             aria-expanded={customDates}
-            className={cn(chip, search.range === 'custom' ? chipOn : chipOff)}
+            aria-pressed={search.range === 'custom'}
             onClick={() => setCustomDates((value) => !value)}
           >
             {search.range === 'custom'
               ? `${search.from ?? 'Start'} – ${search.to ?? 'Today'}`
               : 'Date range'}
-          </button>
+          </Button>
           <FilterChip
             label="Actor"
             value={search.actor ?? ''}
@@ -331,9 +322,8 @@ function AuditLogFilters({
               })
             }
           />
-          <button
-            type="button"
-            className={cn(chip, search.signed ? chipOn : chipOff)}
+          <Button
+            variant="chip"
             aria-pressed={search.signed}
             onClick={() =>
               void navigate({
@@ -346,7 +336,7 @@ function AuditLogFilters({
             }
           >
             Signed only
-          </button>
+          </Button>
         </div>
         <span
           className="ml-auto hidden shrink-0 text-[13px] text-muted-foreground sm:inline"
@@ -383,23 +373,16 @@ function AuditLogFilters({
         >
           <label className="flex flex-col gap-1 text-xs">
             From (UTC)
-            <input
+            <Input
               name="from"
               type="date"
               defaultValue={search.from}
-              className="h-9 rounded-md border border-input bg-card px-2"
               required
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">
             Through (UTC)
-            <input
-              name="to"
-              type="date"
-              defaultValue={search.to}
-              className="h-9 rounded-md border border-input bg-card px-2"
-              required
-            />
+            <Input name="to" type="date" defaultValue={search.to} required />
           </label>
           <Button type="submit" variant="outline">
             Apply dates
@@ -423,9 +406,9 @@ function AuditLogFilters({
             Clear dates
           </Button>
           {dateError ? (
-            <p role="alert" className="m-0 w-full text-xs text-bad-text">
+            <Said tone="bad" className="w-full">
               {dateError}
-            </p>
+            </Said>
           ) : null}
         </form>
       ) : null}
@@ -486,21 +469,27 @@ function FilterChip({
 }) {
   if (value)
     return (
-      <span className={cn(chip, chipOn, 'cursor-default gap-1 pr-1')}>
+      <span
+        className={buttonVariants({
+          variant: 'chip',
+          className:
+            'cursor-default gap-1 border-foreground bg-foreground pr-1 text-background hover:bg-foreground',
+        })}
+      >
         {label}: {value}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label={`Clear ${label.toLowerCase()} filter`}
           onClick={() => onChange('')}
-          className="flex size-7 cursor-pointer items-center justify-center rounded-full hover:bg-background/20 lg:size-5"
         >
           <XIcon className="size-3" />
-        </button>
+        </Button>
       </span>
     )
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn(chip, chipOff)}>
+      <DropdownMenuTrigger className={buttonVariants({ variant: 'chip' })}>
         <PlusIcon className="size-3" aria-hidden /> {label}
         <ChevronDownIcon className="size-3 text-muted-foreground" aria-hidden />
       </DropdownMenuTrigger>

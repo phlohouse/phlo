@@ -25,9 +25,11 @@ import { BranchTableChanges } from '@/components/branches/table-changes'
 import { BranchReadiness } from '@/components/branches/readiness'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
 import type { BranchAction, BranchCheck } from '@/lib/data/api/branches'
 import type { Env } from '@/lib/data/types'
 
@@ -279,7 +281,7 @@ function BranchActions({
   if (selected.protected) return null
   return (
     <ActionGroup>
-      <Button
+      <ActionButton
         operation="v1_branch_rebase"
         actionContext={{ branch_name: selected.name }}
         variant="outline"
@@ -310,8 +312,8 @@ function BranchActions({
         }
       >
         <RefreshCwIcon /> Rebase
-      </Button>
-      <Button
+      </ActionButton>
+      <ActionButton
         operation="v1_branch_merge"
         actionContext={{ branch_name: selected.name }}
         render={
@@ -322,8 +324,8 @@ function BranchActions({
         }
       >
         <GitMergeIcon /> Merge
-      </Button>
-      <Button
+      </ActionButton>
+      <ActionButton
         operation="v1_branch_delete"
         actionContext={{ branch_name: selected.name }}
         variant="destructive"
@@ -350,7 +352,7 @@ function BranchActions({
         }
       >
         <Trash2Icon /> Delete
-      </Button>
+      </ActionButton>
     </ActionGroup>
   )
 }
@@ -383,7 +385,7 @@ function BranchHeader({
             </Link>
           ) : null}
           {view === 'wap' ? null : (
-            <Button
+            <ActionButton
               operation="v1_branch_create"
               variant="outline"
               className="h-10 lg:h-8"
@@ -395,7 +397,7 @@ function BranchHeader({
               }
             >
               <PlusIcon /> New branch
-            </Button>
+            </ActionButton>
           )}
         </>
       }
@@ -528,9 +530,9 @@ function BranchesPage() {
               <section className="min-w-0 flex-1 overflow-y-auto">
                 <div className="flex flex-wrap items-start gap-3 border-b border-line px-4 pt-5 pb-4 lg:px-7 lg:pt-[22px] lg:pb-[18px]">
                   <div className="mr-auto min-w-0">
-                    <h2 className="m-0 break-all font-mono text-xl">
+                    <Heading level={2} size="page" code>
                       {selected.name}
-                    </h2>
+                    </Heading>
                     <Mono
                       className="block max-w-full truncate text-xs text-muted-foreground"
                       title={selected.hash}
@@ -545,13 +547,13 @@ function BranchesPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button
+                    <ActionButton
                       variant="outline"
                       size="sm"
                       render={<Link to="/query" search={{ env }} />}
                     >
                       Query branch
-                    </Button>
+                    </ActionButton>
                     <BranchActions
                       selected={selected}
                       target={target}
@@ -575,9 +577,7 @@ function BranchesPage() {
                   />
                 </div>
                 {error && dialog !== 'merge' ? (
-                  <p className="text-sm text-bad-text" role="alert">
-                    {error}
-                  </p>
+                  <Said tone="bad">{error}</Said>
                 ) : null}
               </section>
             )}

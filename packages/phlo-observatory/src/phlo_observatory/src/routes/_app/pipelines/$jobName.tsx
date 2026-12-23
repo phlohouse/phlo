@@ -7,6 +7,8 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { z } from 'zod'
+import { Heading } from '@/components/ui/heading'
+import { FactGrid } from '@/components/ui/facts'
 import {
   changeSchedule,
   getPipelineJob,
@@ -15,7 +17,7 @@ import {
 import { Eyebrow, PageHeader } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Input } from '@/components/ui/input'
 import {
   Dialog,
@@ -103,21 +105,17 @@ function JobSummary({ data }: { data: PipelineData }) {
             {runs[0] ? 'Latest observed job status' : 'No run status available'}
           </span>
         </div>
-        <h2 className="m-0 break-all font-mono text-lg font-medium">
+        <Heading level={2} size="page" code>
           {job.id}
-        </h2>
+        </Heading>
         <p className="m-0 text-sm text-muted-foreground">
           {job.description ?? 'No description supplied.'}
         </p>
       </div>
-      <dl className="m-0 grid grid-cols-2 gap-x-5 gap-y-3 text-[13.5px] sm:grid-cols-3 xl:grid-cols-5">
-        {details.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="m-0 break-words">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <FactGrid
+        className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-5"
+        items={details.map(([label, value]) => [label, value] as const)}
+      />
     </>
   )
 }
@@ -142,26 +140,29 @@ function PipelinePage() {
         actions={
           <>
             {schedules.length ? (
-              <Button
+              <ActionButton
                 variant="outline"
                 onClick={() => setControlsOpen('schedule')}
               >
                 {schedules.every((schedule) => schedule.status === 'STOPPED')
                   ? 'Resume schedule'
                   : 'Pause schedule'}
-              </Button>
+              </ActionButton>
             ) : null}
-            <Button
+            <ActionButton
               operation="v1_job_launch"
               actionContext={{ job_id: job.id }}
               variant="outline"
               onClick={() => setControlsOpen('launch')}
             >
               Launch run
-            </Button>
-            <Button variant="outline" onClick={() => void router.invalidate()}>
+            </ActionButton>
+            <ActionButton
+              variant="outline"
+              onClick={() => void router.invalidate()}
+            >
               Refresh
-            </Button>
+            </ActionButton>
           </>
         }
       />
@@ -267,14 +268,14 @@ function PipelinePage() {
                             }}
                           />
                         ) : (
-                          <Button
+                          <ActionButton
                             key={schedule.id}
                             variant="outline"
                             disabled
                             title={`Unsupported schedule state: ${schedule.status}`}
                           >
                             Schedule control unavailable
-                          </Button>
+                          </ActionButton>
                         ),
                       )
                     : null}
@@ -363,12 +364,12 @@ function PipelinePage() {
               ))}
             </div>
             {historyLimit < runs.length ? (
-              <Button
+              <ActionButton
                 variant="outline"
                 onClick={() => setHistoryLimit((limit) => limit + 50)}
               >
                 Show older runs
-              </Button>
+              </ActionButton>
             ) : null}
             <Eyebrow>Summary · latest {data.summary.scanned_runs} runs</Eyebrow>
             <p className="m-0 text-sm text-muted-foreground">
@@ -408,9 +409,9 @@ function PipelinePage() {
           </section>
           <section aria-labelledby="sib-h" className="hidden flex-col lg:flex">
             <div className="flex items-baseline gap-2 px-4 pt-4 pb-2 lg:px-6">
-              <h2 id="sib-h" className="m-0 text-[13.5px] font-medium">
+              <Heading level={2} id="sib-h">
                 {job.domain ?? 'Unknown domain'}
-              </h2>
+              </Heading>
               <span className="text-[13px] text-muted-foreground">
                 {data.siblings.length} jobs in this domain
               </span>

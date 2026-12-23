@@ -19,6 +19,9 @@ import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
 import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
 import type { Env } from '@/lib/data/types'
 
 type WapPage = Awaited<ReturnType<typeof getWapRuns>>
@@ -167,18 +170,13 @@ export function ApprovalDialog({
             until someone approves this exact candidate. If it changes, it is
             held again.
           </p>
-          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <dt className="text-muted-foreground">Candidate</dt>
-            <dd className="m-0 min-w-0 break-all">
-              <Mono>{candidate}</Mono>
-            </dd>
-            <dt className="text-muted-foreground">Required by</dt>
-            <dd className="m-0">
-              {approval.required_by.map(requirement).join(', ')}
-            </dd>
-            <dt className="text-muted-foreground">Job</dt>
-            <dd className="m-0">{run.job_id}</dd>
-          </dl>
+          <Facts
+            items={[
+              ['Candidate', <Mono>{candidate}</Mono>],
+              ['Required by', approval.required_by.map(requirement).join(', ')],
+              ['Job', run.job_id],
+            ]}
+          />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wap-approval-reason">
               Reason (required to reject)
@@ -195,11 +193,7 @@ export function ApprovalDialog({
             Your name, the time and this reason are kept with the run's
             evidence.
           </p>
-          {error ? (
-            <p className="m-0 text-sm text-bad-text" role="alert">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
         <DialogFooter className="flex-wrap">
           <Button variant="outline" onClick={onClose}>
@@ -243,22 +237,22 @@ export function WapObservations({
         success does not establish that data was published.
       </p>
       {!data.catalog_available ? (
-        <p role="status" className="mb-4 text-sm text-warn-ink">
+        <Said tone="warn" className="mb-4">
           The complete Nessie reference list is unavailable. Missing branches
           cannot be confirmed. Run observations remain visible.
-        </p>
+        </Said>
       ) : null}
       {data.scan_limited ? (
-        <p role="status" className="mb-4 text-sm text-warn-ink">
+        <Said tone="warn" className="mb-4">
           Showing matches within the {data.scan_limit} most recent orchestrator
           runs. Older WAP runs and uncorrelated branches may not appear.
-        </p>
+        </Said>
       ) : null}
       {data.items.length === 0 ? (
         <div className="border-y border-line py-8">
-          <h3 className="mt-0 mb-2 text-base font-medium">
+          <Heading level={3} className="mb-2">
             No WAP runs observed
-          </h3>
+          </Heading>
           <p className="m-0 max-w-2xl text-sm text-muted-foreground">
             No matching launches were found in {data.scanned_runs} available
             orchestrator runs. References without verified environment identity
@@ -420,7 +414,9 @@ export function WapRuns({ env }: { env: Env }) {
   return (
     <section aria-label="Write-Audit-Publish" className="px-4 py-5 lg:px-7">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="m-0 text-lg font-semibold">Write-Audit-Publish</h2>
+        <Heading level={2} size="page">
+          Write-Audit-Publish
+        </Heading>
         <Button
           variant="outline"
           disabled={state.status === 'loading'}
@@ -431,13 +427,9 @@ export function WapRuns({ env }: { env: Env }) {
         </Button>
       </div>
       {state.status === 'loading' ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading WAP observations…
-        </p>
+        <Said>Loading WAP observations…</Said>
       ) : state.status === 'error' ? (
-        <p role="alert" className="text-sm text-bad-text">
-          {state.message}
-        </p>
+        <Said tone="bad">{state.message}</Said>
       ) : (
         <WapObservations data={state.data} onReview={setReviewing} />
       )}

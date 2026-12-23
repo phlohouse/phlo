@@ -6,7 +6,7 @@ import {
   retainCsvUpload,
   reviewCsvUpload,
 } from '@/lib/data/api/uploads'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { CsvDestination } from '@/components/sources/csv-destination'
 import { CsvColumnAssistance } from '@/components/sources/csv-column-assistance'
@@ -16,9 +16,14 @@ import {
 } from '@/components/sources/upload-history'
 import { DataTable } from '@/components/ui/table'
 import { Select } from '@/components/ui/select'
-import { Input } from '@/components/ui/input'
+import { FileInput, Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
+import { Notice, Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
+import { FactGrid } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
 import type { Column } from '@/components/ui/table'
 import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
@@ -138,12 +143,9 @@ export function CsvUploadReview({
           />
         ) : null}
         {error ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad-ink"
-          >
+          <Notice tone="bad" as="p">
             {error}
-          </p>
+          </Notice>
         ) : null}
         {upload ? (
           <>
@@ -161,10 +163,7 @@ export function CsvUploadReview({
             {upload.archived_at ? (
               <UploadPreview upload={upload} />
             ) : upload.parse_errors.length ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-lg border border-warn-line bg-warn-wash p-3 text-sm text-warn-ink"
-              >
+              <Notice tone="warn" className="space-y-2">
                 {upload.parse_errors.map((message) => (
                   <p key={message}>{message}</p>
                 ))}
@@ -172,30 +171,30 @@ export function CsvUploadReview({
                   Replace the file to continue. Its original bytes remain
                   retained.
                 </p>
-              </div>
+              </Notice>
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-medium">Check columns</h2>
+                    <Heading level={2}>Check columns</Heading>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Start with the original text. Choose types explicitly;
                       validation checks every row.
                     </p>
                   </div>
-                  <Button
+                  <ActionButton
                     operation="v1_csv_upload_review"
                     disabled={busy}
                     onClick={() => void validate()}
                   >
                     Validate all {upload.row_count?.toLocaleString()} rows
-                  </Button>
+                  </ActionButton>
                 </div>
                 {dirty ? (
-                  <p role="status" className="text-xs text-warn-ink">
+                  <Said tone="warn">
                     Unsaved column choices. The preview shows the saved review
                     until you validate all rows.
-                  </p>
+                  </Said>
                 ) : null}
                 <CsvColumnAssistance
                   upload={upload}
@@ -292,13 +291,13 @@ export function CsvUploadReview({
                 <CsvDestination env={env} upload={upload} dirty={dirty} />
               </>
             )}
-            <Button
+            <ActionButton
               variant="outline"
               disabled={busy}
               onClick={() => void reload()}
             >
               Reload retained review
-            </Button>
+            </ActionButton>
             <HistoricalUploadReview
               key={JSON.stringify([env, upload.upload_id, upload.archived_at])}
               env={env}
@@ -360,9 +359,9 @@ function UploadPreview({ upload }: { upload: CsvUpload }) {
     }))
   return (
     <section className="min-w-0 max-w-full" aria-labelledby="csv-preview-title">
-      <h2 id="csv-preview-title" className="mb-2 text-sm font-medium">
+      <Heading level={2} id="csv-preview-title" className="mb-2">
         First rows · saved review
-      </h2>
+      </Heading>
       <p className="mb-2 text-xs text-muted-foreground">
         Up to {upload.sample_limit} rows. Invalid values show their original
         text; full-file validation errors are listed above.
@@ -410,8 +409,8 @@ function UploadPreview({ upload }: { upload: CsvUpload }) {
 
 function UploadSidebar({ upload }: { upload: CsvUpload | null }) {
   return (
-    <aside className="space-y-4 border-t border-line bg-raised p-5 text-[13px] lg:border-t-0 lg:border-l">
-      <h2 className="text-[15px] font-medium">Where it goes</h2>
+    <SidePanel>
+      <Heading level={2}>Where it goes</Heading>
       <p className="text-muted-foreground">
         The original file is retained as your private draft. After column
         review, choose a new bronze destination and confirm a separate candidate
@@ -419,39 +418,27 @@ function UploadSidebar({ upload }: { upload: CsvUpload | null }) {
       </p>
       {upload ? (
         <>
-          <dl className="space-y-3 border-t border-line pt-4">
-            <div>
-              <dt className="text-muted-foreground">Retained by</dt>
-              <dd className="mt-1 break-all">{upload.actor}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Environment</dt>
-              <dd>{upload.env}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">
-                SHA-256 of original bytes
-              </dt>
-              <dd className="mt-1 break-all font-mono text-[11px]">
-                {upload.checksum}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Review</dt>
-              <dd>
-                {upload.reviewed_by
+          <FactGrid
+            className="border-t border-line"
+            items={[
+              ['Retained by', upload.actor],
+              ['Environment', upload.env],
+              ['SHA-256 of original bytes', <Mono>{upload.checksum}</Mono>],
+              [
+                'Review',
+                upload.reviewed_by
                   ? `Revision ${upload.version} by ${upload.reviewed_by}`
-                  : 'Not yet reviewed'}
-              </dd>
-            </div>
-          </dl>
+                  : 'Not yet reviewed',
+              ],
+            ]}
+          />
           <p className="rounded-lg bg-sunken p-3 text-xs leading-relaxed text-muted-foreground">
             Every reload and review verifies the retained checksum. Original
             text and file bytes remain available alongside the reviewed preview.
           </p>
         </>
       ) : null}
-    </aside>
+    </SidePanel>
   )
 }
 function UploadSummary({
@@ -473,9 +460,9 @@ function UploadSummary({
     <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-line p-3">
       <FileSpreadsheetIcon className="size-5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1 basis-48">
-        <h2 className="break-all font-mono text-xs font-medium">
+        <Heading level={2} size="small" code>
           {upload.filename}
-        </h2>
+        </Heading>
         <p className="mt-1 text-xs text-muted-foreground">
           {upload.byte_count.toLocaleString()} bytes ·{' '}
           {upload.row_count?.toLocaleString() ?? 'Unparsed'} rows ·{' '}
@@ -499,7 +486,7 @@ function UploadSummary({
               ? 'Needs correction'
               : 'Retained · review needed'}
       </Badge>
-      <Button
+      <ActionButton
         size="sm"
         variant="outline"
         disabled={busy}
@@ -508,17 +495,14 @@ function UploadSummary({
         onClick={onReplace}
       >
         {expanded ? 'Cancel replacement' : 'Replace file'}
-      </Button>
+      </ActionButton>
     </div>
   )
 }
 
 function UploadValidationErrors({ upload }: { upload: CsvUpload }) {
   return upload.error_count ? (
-    <div
-      role="alert"
-      className="rounded-lg border border-warn-line bg-warn-wash p-3 text-sm text-warn-ink"
-    >
+    <Notice tone="warn">
       <p>
         {upload.error_count.toLocaleString()} value errors across the complete
         file. Correct the choices or keep mixed values as text before preparing
@@ -536,7 +520,7 @@ function UploadValidationErrors({ upload }: { upload: CsvUpload }) {
           Showing the first {upload.errors.length} errors.
         </p>
       ) : null}
-    </div>
+    </Notice>
   ) : null
 }
 
@@ -563,18 +547,17 @@ function RetainCsvForm({
       <FileSpreadsheetIcon className="size-5 text-muted-foreground" />
       <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
         <span>{upload ? 'Replace retained file' : 'Choose a CSV file'}</span>
-        <input
+        <FileInput
+          shown
           name="file"
-          type="file"
           accept=".csv,text/csv"
           required
           disabled={busy}
-          className="min-w-0 text-xs file:mr-3 file:rounded-md file:border file:border-line file:px-3 file:py-1.5"
         />
       </label>
-      <Button operation="v1_csv_upload" type="submit" disabled={busy}>
+      <ActionButton operation="v1_csv_upload" type="submit" disabled={busy}>
         {busy ? 'Working…' : upload ? 'Retain replacement' : 'Retain file'}
-      </Button>
+      </ActionButton>
       <p className="w-full text-xs text-muted-foreground">
         UTF-8 CSV only · up to 10 MiB, 50,000 rows, 100 columns and 500,000
         cells. Retaining the file keeps its original bytes. Loading requires a

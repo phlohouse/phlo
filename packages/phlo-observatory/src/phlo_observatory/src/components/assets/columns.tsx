@@ -7,6 +7,7 @@ import { HiddenNotice } from '@/components/assets/rows'
 import { Eyebrow } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
 import { DataTable } from '@/components/ui/table'
+import { SidePanel } from '@/components/ui/side'
 import type { Column as TableColumn } from '@/components/ui/table'
 import type { HiddenColumns } from '@/lib/table-facts'
 import type { ApiAssetDetail, AssetSchemaHistory } from '@/lib/data/api/assets'
@@ -137,7 +138,7 @@ export function ColumnsTab({
           ]}
         />
       </div>
-      <aside className="flex flex-col gap-2 border-t border-line px-4 py-6 lg:border-t-0 lg:border-l lg:px-[22px]">
+      <SidePanel>
         <Eyebrow>How they changed</Eyebrow>
         {changes.length ? (
           <ol className="m-0 list-none p-0">
@@ -159,7 +160,7 @@ export function ColumnsTab({
             Earlier versions of the columns aren’t kept for this table.
           </p>
         )}
-      </aside>
+      </SidePanel>
     </div>
   )
 }

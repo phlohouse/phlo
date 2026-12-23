@@ -21,6 +21,8 @@ import {
 import { Segmented } from '@/components/ui/toggle-group'
 import { Mono } from '@/components/phlo/status'
 import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { FactGrid } from '@/components/ui/facts'
 import type { CatalogDetails, CatalogSample } from '@/lib/data/api/catalog'
 
 export type TableRef = { env: string; schema: string; table: string }
@@ -81,9 +83,9 @@ function Pending<T>({
     )
   if (value.state === 'unavailable')
     return (
-      <p role="alert" className="px-4 py-6 text-[13px] text-bad-text">
+      <Said tone="bad" className="px-4 py-6">
         {value.message}
-      </p>
+      </Said>
     )
   return <>{children(value.data)}</>
 }
@@ -132,14 +134,10 @@ function Facts({ details }: { details: CatalogDetails }) {
     facts.push(['Snapshot', <Mono key="s">{details.snapshot_id}</Mono>])
   facts.push(['Data as of', <Mono key="r">{details.nessie_ref}</Mono>])
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-[12.5px] sm:grid-cols-3">
-      {facts.map(([label, value]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="truncate text-text-2">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <FactGrid
+      className="grid-cols-2 px-4 py-3 sm:grid-cols-3"
+      items={facts.map(([label, value]) => [label, value] as const)}
+    />
   )
 }
 

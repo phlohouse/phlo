@@ -8,6 +8,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { RowButton } from '@/components/ui/table'
 import { VirtualTable } from '@/components/ui/virtual-table'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import type { Column } from '@/components/ui/table'
 import type { InfiniteData, QueryFunctionContext } from '@tanstack/react-query'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
@@ -20,6 +24,15 @@ type RunError = NonNullable<RunEvent['error']>
 type CapturedLog = NonNullable<RunEvents['captured_logs']>[number]
 type SortKey =
   'time-newest' | 'time-oldest' | 'level' | 'event' | 'step' | 'message'
+
+const sortings: Array<{ value: SortKey; label: string }> = [
+  { value: 'time-newest', label: 'Newest first' },
+  { value: 'time-oldest', label: 'Oldest first' },
+  { value: 'level', label: 'Level' },
+  { value: 'event', label: 'Event' },
+  { value: 'step', label: 'Step' },
+  { value: 'message', label: 'Message' },
+]
 
 function errorText(error: RunError): string {
   return [
@@ -122,7 +135,9 @@ function CapturedOutput({ capture }: { capture: CapturedLog }) {
         const content = capture[stream]
         return content === null ? null : (
           <div key={stream} className="min-w-0">
-            <h4 className="mb-1 mt-0 text-xs font-medium">{stream}</h4>
+            <Heading level={4} size="small" className="mb-1">
+              {stream}
+            </Heading>
             <pre
               role="region"
               aria-label={`${label} ${stream}`}
@@ -300,9 +315,9 @@ function CapturedSection({
             key={capture.file_key}
             className="min-w-0 rounded border border-line-soft p-3"
           >
-            <h3 className="m-0 text-xs font-medium">
+            <Heading level={3} size="small">
               {capture.step_keys.join(', ') || capture.file_key}
-            </h3>
+            </Heading>
             <CapturedOutput capture={capture} />
           </div>
         ))}
@@ -557,12 +572,12 @@ export function RunLogsPanel({
         aria-labelledby="run-logs-heading"
         className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 lg:px-6"
       >
-        <h2 id="run-logs-heading" className="m-0 text-sm font-medium">
+        <Heading level={2} id="run-logs-heading">
           Logs
-        </h2>
-        <p role="alert" className="m-0 text-sm text-muted-foreground">
+        </Heading>
+        <Said tone="bad">
           Run logs are unavailable. Use Refresh to try again.
-        </p>
+        </Said>
       </section>
     )
   return (
@@ -571,9 +586,9 @@ export function RunLogsPanel({
       className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 lg:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="run-logs-heading" className="m-0 text-sm font-medium">
+        <Heading level={2} id="run-logs-heading">
           Logs
-        </h2>
+        </Heading>
         <div className="flex flex-wrap items-center justify-end gap-3">
           <p className="m-0 text-xs text-muted-foreground" aria-live="polite">
             {rows.length === items.length
@@ -590,81 +605,61 @@ export function RunLogsPanel({
         </div>
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-6">
-        <input
+        <Input
           aria-label="Search run logs"
-          className="col-span-2 min-w-0 rounded-md border border-line bg-background px-3 py-2 text-sm xl:col-span-2"
           placeholder="Search logs, steps, messages and errors"
           value={searchText}
           onChange={(event) => setSearchText(event.currentTarget.value)}
+          className="col-span-2 min-w-0 xl:col-span-2"
         />
         <label className="flex min-w-0 items-center gap-2 text-xs">
           Level
-          <select
+          <Select
             aria-label="Filter run logs by level"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
             value={level}
-            onChange={(event) => setLevel(event.currentTarget.value)}
-          >
-            <option value="all">All levels</option>
-            {levels.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+            onValueChange={(picked) => setLevel(picked)}
+            options={[
+              { value: 'all', label: 'All levels' },
+              ...levels.map((value) => ({ value: value, label: value })),
+            ]}
+            className="min-w-0 flex-1"
+          />
         </label>
         <label className="flex min-w-0 items-center gap-2 text-xs">
           Event
-          <select
+          <Select
             aria-label="Filter run logs by event"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
             value={eventType}
-            onChange={(event) => setEventType(event.currentTarget.value)}
-          >
-            <option value="all">All events</option>
-            {eventTypes.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+            onValueChange={(picked) => setEventType(picked)}
+            options={[
+              { value: 'all', label: 'All events' },
+              ...eventTypes.map((value) => ({ value: value, label: value })),
+            ]}
+            className="min-w-0 flex-1"
+          />
         </label>
         <label className="flex min-w-0 items-center gap-2 text-xs">
           Step
-          <select
+          <Select
             aria-label="Filter run logs by step"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
             value={step}
-            onChange={(event) => setStep(event.currentTarget.value)}
-          >
-            <option value="all">All steps</option>
-            {steps.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
+            onValueChange={(picked) => setStep(picked)}
+            options={[
+              { value: 'all', label: 'All steps' },
+              ...steps.map((value) => ({ value: value, label: value })),
+            ]}
+            className="min-w-0 flex-1"
+          />
         </label>
         <label className="flex min-w-0 items-center gap-2 text-xs">
           Sort
-          <select
+          <Select
             aria-label="Sort run logs"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
+            className="min-w-0 flex-1"
             value={sort}
-            onChange={(event) => {
-              const value = event.currentTarget.value
-              if (
-                value === 'time-newest' ||
-                value === 'time-oldest' ||
-                value === 'level' ||
-                value === 'event' ||
-                value === 'step' ||
-                value === 'message'
-              )
-                setSort(value)
-            }}
-          >
-            <option value="time-newest">Newest first</option>
-            <option value="time-oldest">Oldest first</option>
-            <option value="level">Level</option>
-            <option value="event">Event</option>
-            <option value="step">Step</option>
-            <option value="message">Message</option>
-          </select>
+            onValueChange={setSort}
+            options={sortings}
+          />
         </label>
       </div>
       {events?.truncated && !canLoadMore ? (
@@ -690,10 +685,7 @@ export function RunLogsPanel({
         unavailable={events?.captured_logs_available === false}
       />
       {loadError ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-2 text-sm text-danger"
-        >
+        <Said tone="bad" as="div" className="flex flex-wrap items-center gap-2">
           <span>{loadError}</span>
           <Button
             variant="outline"
@@ -702,16 +694,10 @@ export function RunLogsPanel({
           >
             Retry
           </Button>
-        </div>
+        </Said>
       ) : null}
       {canLoadMore ? (
-        <p
-          role="status"
-          className="m-0 text-xs text-muted-foreground"
-          aria-live="polite"
-        >
-          {loading ? 'Loading more logs…' : 'Scroll for more logs'}
-        </p>
+        <Said>{loading ? 'Loading more logs…' : 'Scroll for more logs'}</Said>
       ) : null}
     </section>
   )

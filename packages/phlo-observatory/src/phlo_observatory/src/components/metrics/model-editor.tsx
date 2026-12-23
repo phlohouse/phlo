@@ -2,9 +2,11 @@
 import * as React from 'react'
 import { PlusIcon, XIcon } from 'lucide-react'
 import { getMetricSource, saveMetricModel } from '@/lib/data/api/metrics'
-import { ActionButton as Button } from '@/components/phlo/action-button'
-import { Input } from '@/components/ui/input'
+import { ActionButton } from '@/components/phlo/action-button'
+import { Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
 import type {
   MetricDefinition,
   MetricModel,
@@ -154,10 +156,10 @@ export function MetricModelEditor({
       className="flex min-h-0 flex-1 flex-col overflow-auto"
     >
       <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-        <h2 className="m-0 text-sm font-medium">
+        <Heading level={2}>
           {model ? `Edit ${model.model_id}` : 'New metric model'}
-        </h2>
-        <Button
+        </Heading>
+        <ActionButton
           type="button"
           variant="ghost"
           size="icon-sm"
@@ -166,7 +168,7 @@ export function MetricModelEditor({
           aria-label="Close model editor"
         >
           <XIcon />
-        </Button>
+        </ActionButton>
       </div>
       <div className="grid gap-5 p-5">
         <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
@@ -197,11 +199,10 @@ export function MetricModelEditor({
         </div>
         <label className="grid gap-1.5 text-sm">
           Description
-          <textarea
+          <Textarea
             required
             maxLength={4000}
             rows={2}
-            className="rounded-lg border border-input bg-card p-3 text-sm"
             value={definition.description}
             onChange={(event) => patch({ description: event.target.value })}
           />
@@ -250,15 +251,9 @@ export function MetricModelEditor({
             }}
           />
         </label>
-        {sourceError ? (
-          <p role="alert" className="m-0 text-sm text-bad-text">
-            {sourceError}
-          </p>
-        ) : null}
+        {sourceError ? <Said tone="bad">{sourceError}</Said> : null}
         {definition.asset_id && !source && !sourceError ? (
-          <p role="status" className="m-0 text-sm text-muted-foreground">
-            Loading source columns…
-          </p>
+          <Said>Loading source columns…</Said>
         ) : null}
         <DefinitionRows
           definition={definition}
@@ -282,13 +277,9 @@ export function MetricModelEditor({
             ]}
           />
         </label>
-        {error ? (
-          <p role="alert" className="m-0 text-sm text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
         <div className="flex gap-2">
-          <Button
+          <ActionButton
             operation={
               model ? 'v1_metric_model_update' : 'v1_metric_model_create'
             }
@@ -296,10 +287,10 @@ export function MetricModelEditor({
             disabled={busy || !source || !definition.measures.length}
           >
             {busy ? 'Saving…' : 'Save draft model'}
-          </Button>
-          <Button type="button" variant="outline" onClick={onCancel}>
+          </ActionButton>
+          <ActionButton type="button" variant="outline" onClick={onCancel}>
             Cancel
-          </Button>
+          </ActionButton>
         </div>
       </div>
     </form>
@@ -309,11 +300,11 @@ export function MetricModelEditor({
 function SourceRepairNotice({ model }: { model?: MetricModel }) {
   if (model?.source_status !== 'unavailable') return null
   return (
-    <p role="status" className="text-sm text-warn-text">
+    <Said tone="warn">
       Source repair required: {model.source_reason} Choose an authorized
       replacement, then remap its columns. The saved definition is unchanged
       until you save.
-    </p>
+    </Said>
   )
 }
 function DefinitionRows({
@@ -333,10 +324,8 @@ function DefinitionRows({
     <>
       <div className="grid gap-3">
         <div className="flex items-center gap-3">
-          <h3 className="m-0 text-sm font-medium">
-            Measures · {definition.measures.length}
-          </h3>
-          <Button
+          <Heading level={3}>Measures · {definition.measures.length}</Heading>
+          <ActionButton
             type="button"
             variant="outline"
             size="sm"
@@ -357,7 +346,7 @@ function DefinitionRows({
           >
             <PlusIcon />
             Add measure
-          </Button>
+          </ActionButton>
         </div>
         {definition.measures.map((measure, index) => (
           <div
@@ -406,7 +395,7 @@ function DefinitionRows({
                 })
               }
             />
-            <Button
+            <ActionButton
               type="button"
               variant="ghost"
               size="icon-sm"
@@ -420,16 +409,16 @@ function DefinitionRows({
               }
             >
               <XIcon />
-            </Button>
+            </ActionButton>
           </div>
         ))}
       </div>
       <div className="grid gap-3">
         <div className="flex items-center gap-3">
-          <h3 className="m-0 text-sm font-medium">
+          <Heading level={3}>
             Dimensions · {definition.dimensions.length}
-          </h3>
-          <Button
+          </Heading>
+          <ActionButton
             type="button"
             variant="outline"
             size="sm"
@@ -450,7 +439,7 @@ function DefinitionRows({
           >
             <PlusIcon />
             Add dimension
-          </Button>
+          </ActionButton>
         </div>
         {definition.dimensions.map((dimension, index) => (
           <div
@@ -505,7 +494,7 @@ function DefinitionRows({
             <span className="text-xs text-muted-foreground">
               {dimension.kind}
             </span>
-            <Button
+            <ActionButton
               type="button"
               variant="ghost"
               size="icon-sm"
@@ -523,7 +512,7 @@ function DefinitionRows({
               }
             >
               <XIcon />
-            </Button>
+            </ActionButton>
           </div>
         ))}
       </div>

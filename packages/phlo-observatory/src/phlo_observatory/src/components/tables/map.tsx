@@ -6,6 +6,7 @@ import { updatedWords } from '@/lib/table-words'
 import { cn } from '@/lib/utils'
 import { counted, number, tableName, teamName } from '@/lib/words'
 import { LayerSwatch } from '@/components/phlo/status'
+import { Button } from '@/components/ui/button'
 import type { MapNode, Placed } from '@/lib/map-layout'
 import type { MapGroup, MapTable, TableMap } from '@/lib/data/api/tables'
 
@@ -72,8 +73,8 @@ function Node({
     node.kind === 'table' &&
     (node.table.state === 'stopped' || node.table.state === 'late')
   return (
-    <button
-      type="button"
+    <Button
+      variant="bare"
       aria-pressed={picked}
       title={node.kind === 'table' ? node.id : undefined}
       onClick={onPick}
@@ -99,7 +100,7 @@ function Node({
           ? groupWords(node.group)
           : tableWords(node.table, zone, now)}
       </span>
-    </button>
+    </Button>
   )
 }
 

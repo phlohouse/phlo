@@ -40,6 +40,10 @@ import { cn } from '@/lib/utils'
 import { PanelUnavailable } from '@/components/phlo/states'
 import { getReadiness } from '@/lib/data/api/readiness'
 import { QueryPreviewStatus } from '@/components/query/preview-status'
+import { Notice } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { FactGrid } from '@/components/ui/facts'
+import { Switch } from '@/components/ui/checkbox'
 import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 
@@ -132,45 +136,6 @@ function saveStatus(
   return loaded ? `Version ${version}` : 'Unavailable'
 }
 
-function ToggleSwitch({
-  checked,
-  onCheckedChange,
-  disabled,
-  label,
-}: {
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-  disabled?: boolean
-  label: string
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
-      className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-        checked
-          ? 'border-foreground bg-foreground'
-          : 'border-border-strong bg-soft',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'pointer-events-none block size-4 rounded-full shadow-xs transition-transform',
-          checked
-            ? 'translate-x-[22px] bg-background'
-            : 'translate-x-[3px] bg-muted-foreground/70',
-        )}
-      />
-    </button>
-  )
-}
-
 function ToggleRow({
   title,
   description,
@@ -209,11 +174,11 @@ function ToggleRow({
         </div>
       </div>
       <div className="pt-0.5">
-        <ToggleSwitch
+        <Switch
           checked={checked}
           onCheckedChange={onCheckedChange}
           disabled={disabled}
-          label={typeof title === 'string' ? title : 'Toggle setting'}
+          aria-label={typeof title === 'string' ? title : 'Toggle setting'}
         />
       </div>
     </div>
@@ -322,18 +287,12 @@ function SettingsTabBar({
         {tabs.map(({ id, label, meta, Icon }) => {
           const active = tab === id
           return (
-            <button
+            <Button
+              variant="tab"
               key={id}
-              type="button"
               role="tab"
               aria-selected={active}
               onClick={() => onSelect(id)}
-              className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors',
-                active
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-card text-text-2 hover:bg-soft hover:text-foreground',
-              )}
             >
               <Icon className="size-3.5 shrink-0" strokeWidth={1.8} />
               <span className="font-medium">{label}</span>
@@ -345,7 +304,7 @@ function SettingsTabBar({
               >
                 {meta}
               </span>
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -527,14 +486,7 @@ function SettingsPage() {
         <SettingsTabBar tabs={tabs} tab={tab} dirty={dirty} onSelect={setTab} />
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:px-6 lg:py-5">
-          {error ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            >
-              {error}
-            </div>
-          ) : null}
+          {error ? <Notice tone="bad">{error}</Notice> : null}
           {tab !== 'health' ? (
             <ReadinessAlertBanner readiness={readiness} />
           ) : null}
@@ -976,9 +928,7 @@ function ReadinessAlertBanner({
     <div className="flex flex-col gap-2">
       {issues.map(({ name, check }, index) => (
         <div key={`${name}:${index}`} className="flex flex-col gap-1">
-          <h3 className="m-0 text-sm font-medium">
-            {name.replaceAll('_', ' ')}
-          </h3>
+          <Heading level={3}>{name.replaceAll('_', ' ')}</Heading>
           <PanelUnavailable
             title={name.replaceAll('_', ' ')}
             status={check.state}
@@ -1022,9 +972,9 @@ function FeatureReadinessCard({
                   ) : (
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="m-0 text-sm font-medium capitalize">
+                        <Heading level={3} className="capitalize">
                           {name.replaceAll('_', ' ')}
-                        </h3>
+                        </Heading>
                         <StatusPill
                           tone={
                             checks.every((c) => c.state === 'ready')
@@ -1079,23 +1029,32 @@ function EnvironmentBindingCard({
       description="The job definitions and table reference used in this environment."
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-lg border border-line-soft bg-soft/40 p-3">
-          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <SlidersHorizontalIcon className="size-3.5" /> Orchestrator code
-            location
-          </dt>
-          <dd className="m-0 break-all font-mono text-sm font-medium">
-            {binding.dagsterLocation ?? 'Not reported by the API'}
-          </dd>
-        </dl>
-        <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-lg border border-line-soft bg-soft/40 p-3">
-          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <DatabaseIcon className="size-3.5" /> Nessie reference
-          </dt>
-          <dd className="m-0 break-all font-mono text-sm font-medium">
-            {binding.nessieRef ?? 'Not reported by the API'}
-          </dd>
-        </dl>
+        <FactGrid
+          className="flex flex-col border border-line-soft p-3"
+          items={[
+            [
+              <>
+                <SlidersHorizontalIcon className="size-3.5" />
+                Orchestrator code location
+              </>,
+              <Mono>
+                {binding.dagsterLocation ?? 'Not reported by the API'}
+              </Mono>,
+            ],
+          ]}
+        />
+        <FactGrid
+          className="flex flex-col border border-line-soft p-3"
+          items={[
+            [
+              <>
+                <DatabaseIcon className="size-3.5" />
+                Nessie reference
+              </>,
+              <Mono>{binding.nessieRef ?? 'Not reported by the API'}</Mono>,
+            ],
+          ]}
+        />
       </div>
       <details className="border-t border-line-soft pt-3 text-sm">
         <summary className="cursor-pointer text-muted-foreground hover:text-foreground">

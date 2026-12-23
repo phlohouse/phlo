@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Said } from '@/components/ui/notice'
 import type { NotebookCell } from '@/lib/notebook'
 import type { PromotePlan } from '@/lib/data/api/notebook-publish'
 
@@ -34,10 +35,10 @@ function PlanView({ plan }: { plan: PromotePlan | null }) {
         </figure>
       ))}
       {plan?.applied ? (
-        <p role="status" className="text-[13px] text-ok-text">
+        <Said tone="ok">
           Written. {plan.label} picks the model up on the next build; commit it
           from Share, Commit to git.
-        </p>
+        </Said>
       ) : (
         <p className="text-xs text-muted-foreground">
           {plan?.notes ? `${plan.notes} ` : ''}Nothing is overwritten.
@@ -120,11 +121,7 @@ function PromoteForm({
           </p>
         ) : null}
         <PlanView plan={plan} />
-        {error ? (
-          <p role="alert" className="text-xs text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>

@@ -10,7 +10,7 @@ import {
 } from '@/lib/data/api/transform-editor'
 import { ReclaimAction } from '@/components/phlo/reclaim-action'
 import { getBranchesPage } from '@/lib/data/api/branches'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { Segmented } from '@/components/ui/toggle-group'
 import {
@@ -20,6 +20,9 @@ import {
 } from '@/components/phlo/retained-evidence'
 import { ActionGroup } from '@/components/ui/action-group'
 import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Button } from '@/components/ui/button'
+import { CheckLine } from '@/components/ui/checkbox'
 import type { Column } from '@/components/ui/table'
 import type {
   TransformCompilation,
@@ -174,7 +177,7 @@ export function CandidateExecutionPanel(props: Props) {
             branch. The base reference is preserved.
           </p>
         </div>
-        <Button
+        <ActionButton
           operation="v1_transform_model_execute"
           variant="outline"
           disabled={!ready || busy}
@@ -185,7 +188,7 @@ export function CandidateExecutionPanel(props: Props) {
             : execution
               ? 'Run new candidate'
               : 'Run candidate'}
-        </Button>
+        </ActionButton>
       </div>
       <Segmented
         aria-label="Candidate result view"
@@ -198,14 +201,9 @@ export function CandidateExecutionPanel(props: Props) {
         ]}
       />
       {view === 'history' ? (
-        <label className="flex items-center gap-2 text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={archived}
-            onChange={(event) => setArchived(event.target.checked)}
-          />
+        <CheckLine checked={archived} onCheckedChange={(on) => setArchived(on)}>
           Include archived runs
-        </label>
+        </CheckLine>
       ) : null}
       {view === 'history' ? (
         <ExecutionHistory
@@ -245,11 +243,7 @@ export function CandidateExecutionPanel(props: Props) {
           onChanged={update}
         />
       ) : null}
-      {error ? (
-        <p role="alert" className="m-0 text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
     </section>
   )
 }
@@ -368,12 +362,12 @@ function ExecutionHistory({
   return (
     <div aria-label="Recorded candidate runs" className="grid min-w-0 gap-2">
       {[...executions].reverse().map((item) => (
-        <button
+        <Button
+          variant="item"
           key={item.execution_id}
-          type="button"
           aria-pressed={item.execution_id === selectedId}
           onClick={() => onChoose(item.execution_id)}
-          className="flex min-w-0 flex-wrap items-start gap-3 rounded-md border border-line bg-background px-3 py-2 text-left hover:bg-branch-soft"
+          className="flex-wrap items-start gap-3 border border-line"
         >
           <Badge variant={item.status === 'passed' ? 'ok' : 'warn'}>
             {item.status}
@@ -390,7 +384,7 @@ function ExecutionHistory({
           <span className="text-muted-foreground">
             {new Date(item.created_at).toLocaleString()}
           </span>
-        </button>
+        </Button>
       ))}
     </div>
   )
@@ -474,14 +468,14 @@ function ExecutionLifecycle({
   return (
     <div className="grid min-w-0 gap-3">
       <ActionGroup>
-        <Button
+        <ActionButton
           variant="outline"
           operation="v1_transform_model_execution_reconcile"
           disabled={busy}
           onClick={() => void reconcile()}
         >
           Reconcile evidence
-        </Button>
+        </ActionButton>
         <ArchiveEvidenceAction
           operation="v1_transform_model_execution_archive"
           archived={Boolean(execution.archived_at)}
@@ -516,13 +510,13 @@ function ExecutionLifecycle({
         reruns a candidate or releases an unknown mutation fence.
       </p>
       {execution.reconciliation ? (
-        <p role="status" className="m-0 text-xs">
+        <Said tone="info">
           Reconciliation:{' '}
           {execution.reconciliation.resolution === 'verified_success'
             ? 'verified success'
             : 'unresolved'}
           . {execution.reconciliation.reason}
-        </p>
+        </Said>
       ) : null}
       {execution.archived_at ? (
         <p className="m-0 text-xs text-muted-foreground">
@@ -533,11 +527,7 @@ function ExecutionLifecycle({
             : ''}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="m-0 text-xs text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
       <SourceHandoffPanel
         operation="v1_transform_model_draft_handoff"
         load={() => getTransformHandoff({ data: identity })}

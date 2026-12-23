@@ -8,10 +8,16 @@ import {
   prepareUploadDestination,
   previewUploadCandidate,
 } from '@/lib/data/api/upload-candidate'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { ActionGroup } from '@/components/ui/action-group'
 import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Notice, Said } from '@/components/ui/notice'
+import { Input } from '@/components/ui/input'
+import { CheckLine } from '@/components/ui/checkbox'
+import { FactGrid } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
 import type { Column } from '@/components/ui/table'
 import type {
   UploadCandidate,
@@ -202,7 +208,7 @@ function CsvDestinationPanel({ env, upload, dirty }: DestinationProps) {
       aria-busy={busy || checkingDestination}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
+        <Heading level={2} className="flex items-center gap-2">
           {completed ? (
             <CheckCircle2Icon
               aria-hidden="true"
@@ -210,27 +216,24 @@ function CsvDestinationPanel({ env, upload, dirty }: DestinationProps) {
             />
           ) : null}
           {stageHeading(receipt)}
-        </h2>
+        </Heading>
         <Badge variant={completed ? 'ok' : 'neutral'}>Separate candidate</Badge>
       </div>
       <CandidateStage state={state} env={env} upload={upload} valid={valid} />
       {error ? (
-        <p
-          role="alert"
-          className="rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad-ink"
-        >
+        <Notice tone="bad" as="p">
           {error}
-        </p>
+        </Notice>
       ) : null}
       {!checkingDestination && receipt?.run_id ? (
-        <Button
+        <ActionButton
           operation="v1_csv_candidate_preview"
           variant="outline"
           disabled={busy}
           onClick={() => void readback()}
         >
           {refreshLabel(busy, completed)}
-        </Button>
+        </ActionButton>
       ) : null}
       {completed && preview ? (
         <CandidatePreview preview={preview} upload={upload} />
@@ -254,12 +257,7 @@ function CandidateStage({
   valid: boolean
 }) {
   const { receipt, checkingDestination, busy, action } = state
-  if (checkingDestination)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Checking destination…
-      </p>
-    )
+  if (checkingDestination) return <Said>Checking destination…</Said>
   if (isLoaded(receipt) && receipt)
     return (
       <div className="space-y-2">
@@ -307,16 +305,16 @@ function DestinationSetup({
       </p>
       <label className="block max-w-lg space-y-1.5 text-sm">
         <span>New table in bronze</span>
-        <input
+        <Input
           aria-label="New bronze table"
           value={table}
           disabled={busy || Boolean(receipt)}
           onChange={(event) => setTable(event.target.value)}
           pattern="[a-z][a-z0-9_]{0,62}"
-          className="block w-full rounded-md border border-line bg-background px-3 py-2 font-mono text-sm"
+          className="w-full font-mono"
         />
       </label>
-      <Button
+      <ActionButton
         operation="v1_csv_destination"
         disabled={!valid || busy || !/^[a-z][a-z0-9_]{0,62}$/.test(table)}
         onClick={() =>
@@ -333,7 +331,7 @@ function DestinationSetup({
         }
       >
         {busy ? 'Preparing…' : 'Prepare candidate destination'}
-      </Button>
+      </ActionButton>
       {!valid ? (
         <p className="text-sm text-muted-foreground">
           Save a valid column review before preparing a destination.
@@ -375,23 +373,20 @@ function CandidateProgress({
   const waiting = receipt.status === 'queued' || receipt.status === 'running'
   return (
     <div className="space-y-4">
-      <dl className="grid gap-4 text-sm sm:grid-cols-2">
-        <div className="space-y-1">
-          <dt className="text-muted-foreground">Destination</dt>
-          <dd className="break-all font-mono">{receipt.relation}</dd>
-        </div>
-        <div className="space-y-1">
-          <dt className="text-muted-foreground">Based on</dt>
-          <dd className="break-all font-mono">{receipt.base_ref}</dd>
-        </div>
-      </dl>
+      <FactGrid
+        className="sm:grid-cols-2"
+        items={[
+          ['Destination', <Mono>{receipt.relation}</Mono>],
+          ['Based on', <Mono>{receipt.base_ref}</Mono>],
+        ]}
+      />
       {waiting ? (
-        <p role="status" className="max-w-prose text-sm text-muted-foreground">
+        <Said className="max-w-prose">
           {receipt.status === 'queued'
             ? 'The load has been submitted.'
             : 'The load is running.'}{' '}
           Check its status to read the candidate rows after the run succeeds.
-        </p>
+        </Said>
       ) : receipt.status === 'failed' ? (
         <p className="max-w-prose text-sm text-bad-ink">
           The previous run failed. Prepare a new verified plan, then confirm the
@@ -451,7 +446,7 @@ function CandidateActions({
       {' '}
       {['prepared', 'planned', 'failed'].includes(receipt.status) ? (
         <ActionGroup controlsClassName="gap-3">
-          <Button
+          <ActionButton
             operation="v1_csv_candidate_plan"
             variant="outline"
             disabled={busy}
@@ -464,9 +459,9 @@ function CandidateActions({
               : receipt.plan_hash
                 ? 'Refresh verified load plan'
                 : 'Estimate one-off load'}
-          </Button>
+          </ActionButton>
           {receipt.status === 'planned' && receipt.plan_hash ? (
-            <Button
+            <ActionButton
               operation="v1_csv_candidate_load"
               disabled={busy || !valid}
               onClick={() =>
@@ -488,7 +483,7 @@ function CandidateActions({
               {receipt.attempts.length
                 ? 'Confirm retry into candidate'
                 : 'Confirm load into candidate'}
-            </Button>
+            </ActionButton>
           ) : null}
         </ActionGroup>
       ) : null}
@@ -528,16 +523,12 @@ function CandidateEvidence({
         <summary className="w-fit cursor-pointer rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
           Evidence
         </summary>
-        <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          {fields
+        <FactGrid
+          className="mt-4 sm:grid-cols-2"
+          items={fields
             .filter(([, value]) => value !== null && value !== undefined)
-            .map(([label, value]) => (
-              <div key={label} className="min-w-0 space-y-1">
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="break-all font-mono">{value}</dd>
-              </div>
-            ))}
-        </dl>
+            .map(([label, value]) => [label, <Mono>{value}</Mono>] as const)}
+        />
       </details>
       {receipt.attempts.length ? (
         <details>
@@ -548,18 +539,18 @@ function CandidateEvidence({
             {receipt.attempts.map((attempt) => (
               <li key={attempt.run_id} className="space-y-2">
                 <p className="font-medium">{attempt.status}</p>
-                <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                  {Object.entries(attempt)
+                <FactGrid
+                  className="sm:grid-cols-2"
+                  items={Object.entries(attempt)
                     .filter(([name]) => name !== 'status')
-                    .map(([name, value]) => (
-                      <div key={name} className="min-w-0 space-y-1">
-                        <dt className="text-muted-foreground">
-                          {name.replaceAll('_', ' ')}
-                        </dt>
-                        <dd className="break-all font-mono">{value}</dd>
-                      </div>
-                    ))}
-                </dl>
+                    .map(
+                      ([name, value]) =>
+                        [
+                          name.replaceAll('_', ' '),
+                          <Mono>{value}</Mono>,
+                        ] as const,
+                    )}
+                />
               </li>
             ))}
           </ul>
@@ -598,17 +589,14 @@ function CandidatePreview({
   return (
     <div className="min-w-0 max-w-full space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Loaded data</h3>
+        <Heading level={3}>Loaded data</Heading>
         {technicalCount > 0 ? (
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={showTechnical}
-              onChange={(event) => setShowTechnical(event.target.checked)}
-              className="size-3.5 accent-primary"
-            />
+          <CheckLine
+            checked={showTechnical}
+            onCheckedChange={(on) => setShowTechnical(on)}
+          >
             Show technical columns ({technicalCount})
-          </label>
+          </CheckLine>
         ) : null}
       </div>
       {columns.length ? (

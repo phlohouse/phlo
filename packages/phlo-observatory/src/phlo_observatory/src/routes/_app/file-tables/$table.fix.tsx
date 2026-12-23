@@ -22,13 +22,7 @@ import { moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { are, counted, number, sentence } from '@/lib/words'
 import { PageTitle, Panel } from '@/components/activity/panel'
-import {
-  Beside,
-  InOrder,
-  Problem,
-  Quiet,
-  WithNext,
-} from '@/components/file-tables/path'
+import { Beside, InOrder, Quiet, WithNext } from '@/components/file-tables/path'
 import { PickFile } from '@/components/file-tables/pick-file'
 import { useLoad } from '@/components/file-tables/use-load'
 import { later } from '@/components/assets/overview'
@@ -37,6 +31,9 @@ import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Notice, Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
 import type { Column } from '@/components/ui/table'
 import type {
   FileTable,
@@ -146,7 +143,7 @@ function Nothing({
           Open the table
         </Link>
       </div>
-      <Problem>{error}</Problem>
+      <Notice tone="bad">{error}</Notice>
     </div>
   )
 }
@@ -236,13 +233,13 @@ function Stopped({ file, first }: { file: FileTable; first: RowProblem }) {
   const files = new Set(bad.map((row) => row.file))
   return bad.length ? (
     <Panel className="flex min-w-0 flex-col gap-2 p-4">
-      <h3 className="m-0 text-sm font-medium">
+      <Heading level={3}>
         {broken === 1
           ? `The ${one} that stopped it`
           : bad.length < broken
             ? `The first ${bad.length} of ${number(broken)} ${many} that stopped it`
             : `The ${number(broken)} ${many} that stopped it`}
-      </h3>
+      </Heading>
       <BadRows file={file} rows={bad} many={files.size > 1} />
       {bad.slice(0, 3).map((row) => (
         <Quiet key={`${row.file}:${row.row}`}>
@@ -252,9 +249,9 @@ function Stopped({ file, first }: { file: FileTable; first: RowProblem }) {
       ))}
     </Panel>
   ) : (
-    <Problem>
+    <Notice tone="bad">
       {first.file}: {first.message}
-    </Problem>
+    </Notice>
   )
 }
 
@@ -294,7 +291,7 @@ function WaysOut({
   const missing = first.rule === 'required' && inTheWay.length === 1
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="m-0 text-sm font-medium">Pick whichever is true</h3>
+      <Heading level={3}>Pick whichever is true</Heading>
       <div className="grid gap-3 md:grid-cols-3">
         <Choice
           title={
@@ -375,11 +372,11 @@ function WaysOut({
         ) : null}
       </div>
       {doing ? (
-        <p role="status" className="m-0 text-[13px] text-text-2">
+        <Said tone="info">
           {doing === 'change' ? 'Saving that…' : 'Starting the load…'}
-        </p>
+        </Said>
       ) : null}
-      <Problem>{error}</Problem>
+      <Notice tone="bad">{error}</Notice>
     </section>
   )
 }
@@ -415,12 +412,13 @@ function Fix({
             </Quiet>
           </Beside>
           <Beside title="Words on this page">
-            <dl className="m-0 grid grid-cols-[52px_minmax(0,1fr)] gap-x-3 gap-y-2">
-              <dt className="text-muted-foreground">Check</dt>
-              <dd className="m-0">Something you said must always be true.</dd>
-              <dt className="text-muted-foreground">Run</dt>
-              <dd className="m-0">One go at loading a table.</dd>
-            </dl>
+            <Facts
+              keyWidth={52}
+              items={[
+                ['Check', 'Something you said must always be true.'],
+                ['Run', 'One go at loading a table.'],
+              ]}
+            />
           </Beside>
         </>
       }
@@ -440,9 +438,7 @@ function Fix({
       <Stopped file={file} first={first} />
       <WaysOut env={env} file={file} first={first} />
       <section className="flex flex-col gap-3">
-        <h3 className="m-0 text-sm font-medium">
-          Someone else makes the file?
-        </h3>
+        <Heading level={3}>Someone else makes the file?</Heading>
         <Message text={problemMessage(file)} />
       </section>
     </WithNext>
@@ -460,9 +456,9 @@ function Choice({
 }) {
   return (
     <Panel className="flex flex-col items-start gap-1.5 p-4">
-      <h4 className="m-0 text-[13px] font-medium [overflow-wrap:anywhere]">
+      <Heading level={4} size="small">
         {title}
-      </h4>
+      </Heading>
       <p className="m-0 pb-1.5 text-[13px] leading-normal text-text-3 [overflow-wrap:anywhere]">
         {says}
       </p>

@@ -1,5 +1,6 @@
 /** Rename, move, duplicate and delete dialogs for notebook files. */
 import * as React from 'react'
+import { Said } from '@/components/ui/notice'
 import { notebookFileName } from '@/lib/notebook'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -90,11 +91,7 @@ function PathForm({
             notebooks/{target ?? '…'}
           </code>
         </p>
-        {error ? (
-          <p role="alert" className="text-xs text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
       </DialogBody>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>
@@ -127,11 +124,7 @@ function DeleteForm({
           outputs and run history are removed from the project. A version
           already committed stays in git history.
         </p>
-        {error ? (
-          <p role="alert" className="text-xs text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
       </DialogBody>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onClose}>

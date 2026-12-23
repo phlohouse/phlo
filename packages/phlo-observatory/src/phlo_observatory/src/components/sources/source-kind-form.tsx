@@ -5,7 +5,12 @@ import {
   sourceWorkflowInputSchema,
 } from '@/lib/data/api/sources'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Select } from '@/components/ui/select'
 import type {
   SourceKind,
   SourceKindField,
@@ -13,9 +18,6 @@ import type {
 } from '@/lib/data/api/sources'
 
 type FieldValue = string | boolean | Array<string>
-
-const controlClass =
-  'rounded-md border border-line bg-background px-3 py-2 text-sm'
 
 function fieldValue(field: SourceKindField, form: FormData): FieldValue {
   if (field.field_type === 'checkbox') return form.get(field.name) === 'on'
@@ -47,8 +49,7 @@ function FieldControl({ field }: { field: SourceKindField }) {
   }
   if (field.field_type === 'checkbox')
     return (
-      <input
-        type="checkbox"
+      <Checkbox
         {...common}
         required={false}
         defaultChecked={field.default === true}
@@ -56,25 +57,17 @@ function FieldControl({ field }: { field: SourceKindField }) {
     )
   if (field.field_type === 'select')
     return (
-      <select
+      <Select
         {...common}
-        className={controlClass}
         defaultValue={defaultText(field) ?? field.options[0]}
-      >
-        {field.options.map((option) => (
-          <option key={option}>{option}</option>
-        ))}
-      </select>
-    )
-  if (field.field_type === 'textarea')
-    return (
-      <textarea
-        {...common}
-        className={controlClass}
-        rows={3}
-        defaultValue={defaultText(field)}
+        options={field.options.map((option) => ({
+          value: option,
+          label: option,
+        }))}
       />
     )
+  if (field.field_type === 'textarea')
+    return <Textarea {...common} rows={3} defaultValue={defaultText(field)} />
   return (
     <Input
       {...common}
@@ -123,9 +116,9 @@ export function SourceKindForm({
       aria-labelledby="source-form-title"
     >
       <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 id="source-form-title" className="text-[15px] font-medium">
+        <Heading level={2} id="source-form-title">
           {kind.label}
-        </h2>
+        </Heading>
         <Button variant="ghost" onClick={onClose}>
           Close
         </Button>
@@ -136,8 +129,8 @@ export function SourceKindForm({
         scheduling and branch review are separate steps.
       </p>
       {result ? (
-        <div role="status" className="space-y-3 text-sm">
-          <h3 className="font-medium">Workflow files created</h3>
+        <Said tone="info" as="div" className="space-y-3">
+          <Heading level={3}>Workflow files created</Heading>
           <ul className="list-disc space-y-1 pl-5">
             {result.files.map((file) => (
               <li key={file} className="font-mono text-xs break-all">
@@ -171,22 +164,23 @@ export function SourceKindForm({
               <li key={step}>{step}</li>
             ))}
           </ol>
-        </div>
+        </Said>
       ) : review ? (
         <div className="space-y-4 text-sm">
-          <h3 className="font-medium">Review project changes</h3>
-          <dl className="grid grid-cols-[140px_1fr] gap-2">
-            <dt>Package</dt>
-            <dd>{kind.package}</dd>
-            {kind.fields.map((field) => (
-              <React.Fragment key={field.name}>
-                <dt>{field.label}</dt>
-                <dd className="break-all">
-                  {shownValue(field, review.values[field.name])}
-                </dd>
-              </React.Fragment>
-            ))}
-          </dl>
+          <Heading level={3}>Review project changes</Heading>
+          <Facts
+            keyWidth={140}
+            items={[
+              ['Package', kind.package],
+              ...kind.fields.map(
+                (field) =>
+                  [
+                    field.label,
+                    shownValue(field, review.values[field.name]),
+                  ] as const,
+              ),
+            ]}
+          />
           <p className="text-muted-foreground">
             The API writes the files the package generates. Existing targets are
             rejected. No data is loaded by this action.
@@ -257,9 +251,9 @@ export function SourceKindForm({
         </form>
       )}
       {error ? (
-        <p role="alert" className="mt-3 text-sm text-bad-text">
+        <Said tone="bad" className="mt-3">
           {error}
-        </p>
+        </Said>
       ) : null}
     </section>
   )

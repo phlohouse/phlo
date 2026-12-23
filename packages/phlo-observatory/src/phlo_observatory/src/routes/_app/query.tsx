@@ -42,8 +42,8 @@ import {
 } from '@/components/query/result-views'
 import { EmptyState, PageSkeleton, RouteError } from '@/components/phlo/states'
 import { Mono } from '@/components/phlo/status'
-import { buttonVariants } from '@/components/ui/button'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { ActionGroup } from '@/components/ui/action-group'
 import {
   DropdownMenu,
@@ -83,6 +83,9 @@ import {
   restoreQueryWorkspace,
   storeQueryWorkspace,
 } from '@/lib/query-workspace'
+import { Notice, Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { SideList } from '@/components/ui/side'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { ErrorComponentProps } from '@tanstack/react-router'
@@ -181,9 +184,9 @@ function QueryStatus({
   pin: () => void
 }) {
   return (
-    <div
-      role="status"
-      className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-y border-line bg-raised px-4 py-2 text-[12.5px] text-muted-foreground"
+    <Notice
+      tone="quiet"
+      className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-y bg-raised"
     >
       {queryDraftChangedSinceAttempt(tab) ? (
         <p className="m-0 w-full">
@@ -199,7 +202,7 @@ function QueryStatus({
           cancelled={cancelled}
         />
       </div>
-      <Button
+      <ActionButton
         variant="outline"
         size="sm"
         className="ml-auto"
@@ -217,16 +220,16 @@ function QueryStatus({
         {tab.pinnedIncident
           ? `Pinned to #${tab.pinnedIncident}`
           : 'Pin to incident'}
-      </Button>
-      <Button
+      </ActionButton>
+      <ActionButton
         variant="outline"
         size="sm"
         disabled={!result || tab.mode === 'plan'}
         onClick={csv}
       >
         <DownloadIcon /> CSV
-      </Button>
-    </div>
+      </ActionButton>
+    </Notice>
   )
 }
 
@@ -329,7 +332,7 @@ function QueryTabs({
   onNew: () => void
   panelId: (id: string) => string
 }) {
-  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+  const tabRefs = React.useRef<Array<HTMLElement | null>>([])
   React.useEffect(() => {
     tabRefs.current[
       tabs.findIndex((item) => item.id === activeId)
@@ -358,31 +361,25 @@ function QueryTabs({
         className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]"
       >
         {tabs.map((item, index) => (
-          <button
+          <Button
+            variant="tab"
             key={item.id}
             ref={(element) => {
               tabRefs.current[index] = element
             }}
             id={`query-tab-${item.id}`}
-            type="button"
             role="tab"
             aria-controls={panelId(item.id)}
             aria-selected={item.id === activeId}
             tabIndex={item.id === activeId ? 0 : -1}
             onKeyDown={(event) => focusTab(event, index)}
             onClick={() => onSelect(item.id)}
-            className={cn(
-              'flex h-10 shrink-0 cursor-pointer items-center rounded-md border px-2.5 text-[13px] whitespace-nowrap lg:h-[30px]',
-              item.id === activeId
-                ? 'border-border bg-soft text-foreground'
-                : 'border-transparent text-text-3 hover:bg-soft',
-            )}
           >
             {item.name}
-          </button>
+          </Button>
         ))}
       </div>
-      <Button
+      <ActionButton
         type="button"
         variant="ghost"
         size="icon-sm"
@@ -390,7 +387,7 @@ function QueryTabs({
         onClick={onNew}
       >
         <PlusIcon />
-      </Button>
+      </ActionButton>
     </div>
   )
 }
@@ -447,7 +444,9 @@ function QueryToolbar(props: QueryToolbarProps) {
   } = props
   return (
     <header className="flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line px-4 py-2.5 lg:pl-5">
-      <h1 className="mr-2 text-sm font-medium">Query</h1>
+      <Heading level={1} className="mr-2">
+        Query
+      </Heading>
       <QueryTabs
         tabs={tabs}
         activeId={tab.id}
@@ -468,41 +467,41 @@ function QueryToolbar(props: QueryToolbarProps) {
               if (event.key === 'Escape') finishRename(false)
             }}
           />
-          <Button
+          <ActionButton
             variant="ghost"
             size="icon-sm"
             aria-label="Save query name"
             onClick={() => finishRename(true)}
           >
             <CheckIcon />
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             variant="ghost"
             size="icon-sm"
             aria-label="Cancel rename"
             onClick={() => finishRename(false)}
           >
             <XIcon />
-          </Button>
+          </ActionButton>
         </div>
       ) : (
-        <Button
+        <ActionButton
           variant="ghost"
           size="sm"
           onClick={rename}
           aria-label="Rename query"
         >
           <PencilIcon /> Rename
-        </Button>
+        </ActionButton>
       )}
-      <Button
+      <ActionButton
         variant="ghost"
         size="icon-sm"
         onClick={close}
         aria-label={`Close ${tab.name}`}
       >
         <XIcon />
-      </Button>
+      </ActionButton>
       <ActionGroup
         className="w-full lg:ml-auto lg:w-auto"
         controlsClassName="lg:justify-end"
@@ -533,7 +532,7 @@ function QueryToolbar(props: QueryToolbarProps) {
         <EngineMenu engine={engine} />
         <div className="flex items-center gap-2">
           {tab.saved ? (
-            <Button
+            <ActionButton
               operation="v1_saved_query_delete"
               size="icon-sm"
               variant="outline"
@@ -542,9 +541,9 @@ function QueryToolbar(props: QueryToolbarProps) {
               aria-label="Delete saved query"
             >
               <Trash2Icon />
-            </Button>
+            </ActionButton>
           ) : null}
-          <Button
+          <ActionButton
             operation={
               tab.saved ? 'v1_saved_query_update' : 'v1_saved_query_create'
             }
@@ -554,14 +553,14 @@ function QueryToolbar(props: QueryToolbarProps) {
             disabled={isSubmitting}
           >
             Save
-          </Button>
+          </ActionButton>
           <ExplainButton
             engine={engine}
             busy={Boolean(running) || isSubmitting}
             onExplain={() => start('plan')}
           />
           {running ? (
-            <Button
+            <ActionButton
               operation="v1_query_cancel"
               variant="outline"
               size="sm"
@@ -569,9 +568,9 @@ function QueryToolbar(props: QueryToolbarProps) {
               disabled={tab.session?.status === 'cancelling'}
             >
               <SquareIcon /> Cancel
-            </Button>
+            </ActionButton>
           ) : (
-            <Button
+            <ActionButton
               operation="v1_query_submit"
               size="sm"
               onClick={() => start('results')}
@@ -587,7 +586,7 @@ function QueryToolbar(props: QueryToolbarProps) {
                   ⌘↵
                 </kbd>
               ) : null}
-            </Button>
+            </ActionButton>
           )}
         </div>
       </ActionGroup>
@@ -776,7 +775,7 @@ function ExplainButton({
 }) {
   const unsupported = engine?.can_explain === false
   return (
-    <Button
+    <ActionButton
       operation="v1_query_explain"
       variant="outline"
       size="sm"
@@ -789,7 +788,7 @@ function ExplainButton({
       }
     >
       Explain
-    </Button>
+    </ActionButton>
   )
 }
 
@@ -815,7 +814,9 @@ function QueryPage() {
       []
     return (
       <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
-        <h1 className="mb-4 text-xl font-semibold">Query setup</h1>
+        <Heading level={1} size="page" className="mb-4">
+          Query setup
+        </Heading>
         <p className="mb-4 text-sm text-muted-foreground">
           The Query page runs read-only SQL on the lakehouse&apos;s selected
           query engine. It is optional; the dashboard does not require it. Fix
@@ -947,19 +948,15 @@ function PinQueryDialog({
           {!busy && !targets.length && !error ? (
             <p className="text-sm">No incidents in this environment.</p>
           ) : null}
-          {error ? (
-            <p role="alert" className="text-sm text-bad-text">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <ActionButton variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
-          </Button>
-          <Button disabled={busy || !target} onClick={pin}>
+          </ActionButton>
+          <ActionButton disabled={busy || !target} onClick={pin}>
             {busy ? 'Working…' : 'Pin execution'}
-          </Button>
+          </ActionButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1344,12 +1341,9 @@ function QueryWorkspace({
         cancel={cancel}
       />
       <div className="flex min-h-0 flex-1">
-        <aside
-          aria-label="Catalog"
-          className="hidden w-[260px] shrink-0 overflow-y-auto border-r border-line p-2.5 lg:block"
-        >
+        <SideList hides aria-label="Catalog">
           {tree}
-        </aside>
+        </SideList>
         <section
           id={`query-panel-${tab.id}`}
           role="tabpanel"

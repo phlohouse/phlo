@@ -16,6 +16,9 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { OptionCard, RadioGroup } from '@/components/ui/checkbox'
 import type {
   BranchSchemaComparison,
   getBranchDetail,
@@ -156,41 +159,33 @@ function ColumnChoice({
           {choice ? 'Choice recorded in draft' : 'Decision needed'}
         </Badge>
       </div>
-      <div className="grid sm:grid-cols-2">
+      <RadioGroup
+        aria-label={`The definition of ${column.name}`}
+        className="grid gap-2 p-3 sm:grid-cols-2"
+        value={choice ?? ''}
+        onValueChange={(side) => onChange(side as Choice)}
+      >
         {(['target', 'source'] as const).map((side) => {
           const field = column[side]
           return (
-            <label
+            <OptionCard
               key={side}
-              className={`flex cursor-pointer gap-3 border-b border-line px-3 py-4 last:border-0 sm:border-r sm:border-b-0 ${choice === side ? 'bg-primary-soft' : 'hover:bg-raised'}`}
-            >
-              <input
-                type="radio"
-                name={`column-${column.name}`}
-                value={side}
-                checked={choice === side}
-                onChange={() => onChange(side)}
-                className="mt-1 accent-primary"
-              />
-              <span className="min-w-0">
-                <span className="mb-2 block text-xs text-muted-foreground">
-                  Keep {side === 'target' ? 'target branch' : 'source branch'}
-                </span>
-                <span className="break-all font-mono text-xs">
-                  {field ? `${field.name} ${field.type}` : 'Column absent'}
-                </span>
-                {field ? (
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    Field {field.field_id} ·{' '}
-                    {field.required ? 'required' : 'nullable'}
-                    {field.doc ? ` · ${field.doc}` : ''}
+              value={side}
+              title={`Keep ${side === 'target' ? 'target branch' : 'source branch'}`}
+              hint={
+                <>
+                  <span className="block font-mono [overflow-wrap:anywhere]">
+                    {field ? `${field.name} ${field.type}` : 'Column absent'}
                   </span>
-                ) : null}
-              </span>
-            </label>
+                  {field
+                    ? `Field ${field.field_id} · ${field.required ? 'required' : 'nullable'}${field.doc ? ` · ${field.doc}` : ''}`
+                    : null}
+                </>
+              }
+            />
           )
         })}
-      </div>
+      </RadioGroup>
     </fieldset>
   )
 }
@@ -361,9 +356,9 @@ function SchemaDecisionWorkspace({
       className="space-y-4 border-t border-line pt-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-[15px] font-medium">
+        <Heading level={2}>
           {recorded ? 'Decision recorded' : 'Decision needed'}
-        </h2>
+        </Heading>
         <Button
           variant="outline"
           size="sm"
@@ -421,9 +416,7 @@ function SchemaDecisionWorkspace({
         />
       ) : null}
       {context.error || error ? (
-        <p role="alert" className="text-sm text-bad-text">
-          {context.error ?? error}
-        </p>
+        <Said tone="bad">{context.error ?? error}</Said>
       ) : null}
       {decisions ? (
         <details className="rounded-lg border border-line p-3">

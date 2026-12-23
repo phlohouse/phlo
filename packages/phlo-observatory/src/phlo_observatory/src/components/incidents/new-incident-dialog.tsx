@@ -15,6 +15,7 @@ import { Field, FieldLabel, Label } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
 import { severitySchema } from '@/lib/data/api/incidents'
+import { Said } from '@/components/ui/notice'
 import type { z } from 'zod'
 
 const kinds = [
@@ -163,15 +164,16 @@ export function NewIncidentDialog({
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="incident-asset">Affected assets</Label>
-              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-input bg-card p-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {tokens.map((asset) => (
                   <span
                     key={asset}
                     className="inline-flex items-center gap-1 rounded bg-soft px-2 py-1"
                   >
                     <Mono>{asset}</Mono>
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={`Remove ${asset}`}
                       onClick={() =>
                         setTokens((current) =>
@@ -180,10 +182,10 @@ export function NewIncidentDialog({
                       }
                     >
                       <XIcon className="size-3.5" />
-                    </button>
+                    </Button>
                   </span>
                 ))}
-                <input
+                <Input
                   id="incident-asset"
                   list="incident-assets"
                   maxLength={512}
@@ -197,7 +199,7 @@ export function NewIncidentDialog({
                     }
                   }}
                   placeholder="Add a table…"
-                  className="h-8 min-w-[140px] flex-1 bg-transparent px-1 text-sm outline-none"
+                  className="min-w-[140px] flex-1"
                 />
                 <datalist id="incident-assets">
                   {assets.map((asset) => (
@@ -241,11 +243,7 @@ export function NewIncidentDialog({
                 remain visible on the incident.
               </span>
             </div>
-            {error ? (
-              <p role="alert" className="m-0 text-sm text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <span className="hidden text-[13px] text-muted-foreground sm:inline">

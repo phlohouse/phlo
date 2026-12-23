@@ -2,8 +2,9 @@
 import { Link } from '@tanstack/react-router'
 import { ExternalLinkIcon, GitBranchIcon } from 'lucide-react'
 import { Stat } from '@/components/phlo/kpi'
-import { KeyValues } from '@/components/phlo/page'
 import { Badge } from '@/components/ui/badge'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
 import { AuditRows, incidentFailureSql } from './audit-rows'
 import {
   evidenceObject,
@@ -78,7 +79,7 @@ function AuditSignals({ env, evidence, investigation, incident }: SignalProps) {
       ) : (
         <div className="rounded-lg border border-line p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="m-0 text-sm font-medium">Contributing rows</h3>
+            <Heading level={3}>Contributing rows</Heading>
             <Link
               to="/query"
               search={{ env, sql }}
@@ -143,12 +144,12 @@ function PerformanceSignals({ env, evidence, runs }: SignalProps) {
         />
       </div>
       <div className="rounded-lg border border-line p-4">
-        <h3 className="m-0 text-sm font-medium">
+        <Heading level={3}>
           Run duration{' '}
           <span className="font-normal text-muted-foreground">
             · last {observed.length} observed runs
           </span>
-        </h3>
+        </Heading>
         {observed.length ? (
           <div
             className="mt-5 flex h-40 items-end gap-2 border-b border-line pb-1"
@@ -220,7 +221,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
   return (
     <section aria-label="Merge conflict evidence" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 text-[15px] font-medium">Branch merge blocked</h3>
+        <Heading level={3}>Branch merge blocked</Heading>
         {typeof evidence.status_code === 'number' ? (
           <Badge variant="bad">HTTP {evidence.status_code}</Badge>
         ) : null}
@@ -255,7 +256,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
           </div>
         </div>
       </div>
-      <KeyValues
+      <Facts
         keyWidth={95}
         items={[
           [
@@ -308,7 +309,7 @@ function FreshnessSignals({ env, incident, investigation, runs }: SignalProps) {
         />
       </div>
       <div className="rounded-lg border border-line p-4">
-        <h3 className="m-0 text-sm font-medium">What happened</h3>
+        <Heading level={3}>What happened</Heading>
         <p className="text-sm leading-relaxed text-text-3">
           {incident.description}
         </p>
@@ -320,7 +321,7 @@ function FreshnessSignals({ env, incident, investigation, runs }: SignalProps) {
       </div>
       {failed.length ? (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Failed ingestion runs</h3>
+          <Heading level={3}>Failed ingestion runs</Heading>
           {failed.map((run) => (
             <Link
               key={run.run_id}

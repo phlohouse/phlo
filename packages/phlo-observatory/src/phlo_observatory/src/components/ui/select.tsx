@@ -9,6 +9,9 @@ type Option<T extends string> = { value: T; label: React.ReactNode }
 /** A simple single-value select on Base UI. */
 function Select<T extends string>({
   value,
+  defaultValue,
+  name,
+  required,
   onValueChange,
   options,
   className,
@@ -17,8 +20,12 @@ function Select<T extends string>({
   disabled,
   'aria-label': ariaLabel,
 }: {
-  value: T
-  onValueChange: (v: T) => void
+  value?: T
+  /** In a form that reads its fields when it is sent, with a name. */
+  defaultValue?: T
+  name?: string
+  required?: boolean
+  onValueChange?: (v: T) => void
   options: ReadonlyArray<Option<T>>
   className?: string
   /** Small ones go in toolbars and tables. */
@@ -30,9 +37,12 @@ function Select<T extends string>({
   return (
     <SelectPrimitive.Root
       value={value}
+      defaultValue={defaultValue}
+      name={name}
+      required={required}
       disabled={disabled}
       onValueChange={(v) => {
-        if (v != null) onValueChange(v)
+        if (v != null) onValueChange?.(v)
       }}
       items={options.map((o) => ({ value: o.value, label: o.label }))}
     >

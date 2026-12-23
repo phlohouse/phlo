@@ -29,6 +29,9 @@ import {
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { DataTable } from '@/components/ui/table'
+import { Notice, Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { FactGrid } from '@/components/ui/facts'
 import type { StagingCandidate, StagingChecks } from '@/lib/data/api/staging'
 
 export const Route = createFileRoute('/_app/staging')({
@@ -203,10 +206,7 @@ function StagingOverview({
       />
       <PageBody className="gap-4">
         {error ? (
-          <div
-            role="alert"
-            className="rounded-lg border border-bad-line bg-bad-wash p-3 text-sm text-bad-ink"
-          >
+          <Notice tone="bad">
             {error}{' '}
             <Button
               variant="outline"
@@ -216,7 +216,7 @@ function StagingOverview({
             >
               Reload current evidence
             </Button>
-          </div>
+          </Notice>
         ) : null}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-3.5">
           <KpiCard
@@ -258,42 +258,59 @@ function StagingOverview({
             className="scroll-mt-4 px-4 py-4 lg:col-start-2 lg:px-5"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="m-0 text-[15px] font-medium">Promote to prod</h2>
+              <Heading level={2}>Promote to prod</Heading>
               <span className="text-[13px] text-muted-foreground">
                 Each promotion is checked, confirmed and signed
               </span>
               <Eyebrow className="ml-auto">Candidate</Eyebrow>
               <Mono className="max-w-full truncate text-xs">{candidateId}</Mono>
             </div>
-            <dl className="mt-3 grid gap-3 text-sm">
-              <Evidence label="Git">
-                <Mono className="break-all text-xs">
-                  {candidate.prod_git_revision}
-                </Mono>
-                <ArrowRightIcon className="inline size-3 mx-2" />
-                <Mono className="break-all text-xs">
-                  {candidate.staging_git_revision}
-                </Mono>
-              </Evidence>
-              <Evidence label="Nessie">
-                <Mono>{candidate.prod_ref}</Mono> @{' '}
-                <Mono className="break-all text-xs">{candidate.prod_hash}</Mono>
-                <br />
-                <Mono>{candidate.staging_ref}</Mono> @{' '}
-                <Mono className="break-all text-xs">
-                  {candidate.staging_hash}
-                </Mono>
-              </Evidence>
-              <Evidence label="Code locations">
-                prod: <Mono>{candidate.dagster_location}</Mono>
-                <br />
-                staging: <Mono>{candidate.staging_location}</Mono>
-              </Evidence>
-              <Evidence label="Scope">
-                Promotion advances Git/code/config and reloads the prod
-                orchestrator. Nessie data is not promoted.
-              </Evidence>
-            </dl>
+            <FactGrid
+              className="mt-3"
+              items={[
+                [
+                  'Git',
+                  <React.Fragment key="Git">
+                    <Mono className="break-all text-xs">
+                      {candidate.prod_git_revision}
+                    </Mono>
+                    <ArrowRightIcon className="inline size-3 mx-2" />
+                    <Mono className="break-all text-xs">
+                      {candidate.staging_git_revision}
+                    </Mono>
+                  </React.Fragment>,
+                ],
+                [
+                  'Nessie',
+                  <React.Fragment key="Nessie">
+                    <Mono>{candidate.prod_ref}</Mono> @{' '}
+                    <Mono className="break-all text-xs">
+                      {candidate.prod_hash}
+                    </Mono>
+                    <br />
+                    <Mono>{candidate.staging_ref}</Mono> @{' '}
+                    <Mono className="break-all text-xs">
+                      {candidate.staging_hash}
+                    </Mono>
+                  </React.Fragment>,
+                ],
+                [
+                  'Code locations',
+                  <React.Fragment key="Code locations">
+                    prod: <Mono>{candidate.dagster_location}</Mono>
+                    <br />
+                    staging: <Mono>{candidate.staging_location}</Mono>
+                  </React.Fragment>,
+                ],
+                [
+                  'Scope',
+                  <React.Fragment key="Scope">
+                    Promotion advances Git/code/config and reloads the prod
+                    orchestrator. Nessie data is not promoted.
+                  </React.Fragment>,
+                ],
+              ]}
+            />
           </Card>
 
           <div className="contents">
@@ -309,9 +326,7 @@ function StagingOverview({
             <Card className="p-4 lg:p-5">
               <div className="flex items-center gap-3">
                 <div>
-                  <h2 className="m-0 text-[15px] font-medium">
-                    Candidate checks
-                  </h2>
+                  <Heading level={2}>Candidate checks</Heading>
                   <p className="m-0 text-xs text-muted-foreground">
                     Tests, contracts and audits run against this exact
                     candidate.
@@ -408,7 +423,7 @@ function StagingOverview({
         </div>
 
         <Card className="p-4 lg:p-5">
-          <h2 className="m-0 text-[15px] font-medium">Recent activity</h2>
+          <Heading level={2}>Recent activity</Heading>
           {history.length ? (
             <DataTable
               label="Recent activity"
@@ -573,11 +588,7 @@ function ConfirmDialog({
                 ? 'I confirm this signed promotion of the displayed candidate.'
                 : 'I confirm this destructive Nessie staging re-sync.'}
             </CheckLine>
-            {error ? (
-              <p role="alert" className="m-0 text-sm text-bad-ink">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button
@@ -608,21 +619,6 @@ function ConfirmDialog({
   )
 }
 
-function Evidence({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="m-0 mt-1 break-all">{children}</dd>
-    </div>
-  )
-}
-
 function checkStatusVariant(status: string): 'ok' | 'bad' | 'warn' {
   if (status === 'ready') return 'ok'
   if (status === 'failed') return 'bad'
@@ -642,7 +638,7 @@ function Inventory({
 }) {
   return (
     <Card className={`p-4 lg:p-5 ${className ?? ''}`}>
-      <h2 className="m-0 text-[15px] font-medium">{title}</h2>
+      <Heading level={2}>{title}</Heading>
       {items.length ? (
         <div
           role="region"

@@ -24,6 +24,8 @@ import { FixRowLink } from '@/components/file-tables/fix-link'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
 import type * as React from 'react'
 import type { ReasonDetail } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
@@ -115,7 +117,7 @@ function CausePage() {
           {reason.jobs.length ? <Jobs env={env} jobs={reason.jobs} /> : null}
           {reason.downstream_count ? (
             <section className="flex flex-col gap-1.5">
-              <h3 className="m-0 text-sm font-medium">Built from those</h3>
+              <Heading level={3}>Built from those</Heading>
               <p className="m-0 text-[13px] text-text-2">
                 {counted(reason.downstream_count, 'more table')}{' '}
                 {are(reason.downstream_count)} built from these.{' '}
@@ -129,10 +131,7 @@ function CausePage() {
             </section>
           ) : null}
         </div>
-        <aside
-          aria-label="More about this"
-          className="flex shrink-0 flex-col gap-7 border-t border-line p-4 text-[13px] lg:p-6 xl:w-[340px] xl:overflow-y-auto xl:border-t-0 xl:border-l"
-        >
+        <SidePanel from="xl" aria-label="More about this">
           <Aside title="What happened">
             <History
               reason={reason}
@@ -168,7 +167,7 @@ function CausePage() {
               command={`phlo why ${stopped[0]?.asset_id ?? reason.tables[0]?.asset_id ?? reason.latest_run_id}`}
             />
           </Aside>
-        </aside>
+        </SidePanel>
       </div>
     </>
   )
@@ -216,7 +215,7 @@ function WhatToDo({ env, reason }: { env: Env; reason: ReasonDetail }) {
       <div className={cn('grid gap-5', fixes.length > 1 && 'md:grid-cols-2')}>
         {fixes.map((fix) => (
           <div key={fix.title} className="flex flex-col gap-1">
-            <h3 className="m-0 text-sm font-medium">{fix.title}</h3>
+            <Heading level={3}>{fix.title}</Heading>
             <p className="m-0 max-w-[80ch] text-[13px] leading-normal text-text-2">
               {fix.says}
             </p>
@@ -254,7 +253,7 @@ function Aside({
 }) {
   return (
     <section className="flex min-w-0 flex-col gap-2.5">
-      <h3 className="m-0 text-sm font-medium">{title}</h3>
+      <Heading level={3}>{title}</Heading>
       {children}
     </section>
   )
@@ -353,9 +352,9 @@ const jobSays = {
 function Jobs({ env, jobs }: { env: Env; jobs: ReasonDetail['jobs'] }) {
   return (
     <Panel aria-labelledby="jobs-heading" className="px-4 lg:px-5">
-      <h3 id="jobs-heading" className="m-0 py-4 text-sm font-medium">
+      <Heading level={3} id="jobs-heading" className="py-4">
         {jobs.length === 1 ? 'The job' : `The ${number(jobs.length)} jobs`}
-      </h3>
+      </Heading>
       <ul className="m-0 list-none p-0">
         {jobs.map((job) => (
           <li
@@ -392,11 +391,11 @@ function Tables({ env, reason }: { env: Env; reason: ReasonDetail }) {
   return (
     <Panel aria-labelledby="tables-heading" className="px-4 lg:px-5">
       <div className="flex flex-wrap items-center justify-between gap-2 py-4">
-        <h3 id="tables-heading" className="m-0 text-sm font-medium">
+        <Heading level={3} id="tables-heading">
           {reason.tables.length === 1
             ? 'The table'
             : `The ${number(reason.tables.length)} tables`}
-        </h3>
+        </Heading>
         <span className="text-[13px] text-muted-foreground">
           {reason.recovered_count
             ? `${number(reason.recovered_count)} loaded since`

@@ -23,6 +23,8 @@ import { TeamMenu, TeamSelect } from '@/components/tables/team-menu'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { DataTable, rowLinkClass } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
 import type { Column } from '@/components/ui/table'
 import type { ListedTable, TablePage } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
@@ -209,10 +211,10 @@ function Narrow({
         />
       </div>
       {q && !tables.columns_searched ? (
-        <p role="status" className="m-0 text-[13px] text-text-3">
+        <Said tone="info">
           phlo is still reading the column names of some tables, so it searched
           names and descriptions for now.
-        </p>
+        </Said>
       ) : null}
     </>
   )
@@ -244,21 +246,15 @@ function StateFilters({
         .map((filter) => {
           const on = state === filter.state
           return (
-            <button
+            <Button
+              variant="chip"
               key={filter.state}
-              type="button"
               aria-pressed={on}
               onClick={() => onPick(on ? undefined : filter.state)}
-              className={cn(
-                'flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap lg:h-8',
-                on
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-card text-text-2 hover:bg-soft',
-              )}
             >
               {filter.label}
               {on ? <XIcon className="size-3" aria-hidden /> : null}
-            </button>
+            </Button>
           )
         })}
     </div>
@@ -369,10 +365,10 @@ function TablePanel({
       columns={tableColumns(env, zone, tables.observed_at)}
       footer={
         <>
-          <span role="status">
+          <Said tone="info" as="span">
             {number(tables.offset + 1)} to {number(last)} of{' '}
             {number(tables.matched)}
-          </span>
+          </Said>
           <Button
             variant="outline"
             className="ml-auto"
@@ -421,9 +417,9 @@ function NothingFound({
       </p>
       {near ? (
         <Panel className="flex flex-col items-start gap-3 p-4 lg:p-5">
-          <h3 className="m-0 text-sm font-medium">
+          <Heading level={3}>
             Did you mean <span className="font-mono">{near}</span>?
-          </h3>
+          </Heading>
           <Button onClick={() => onSearch(near)}>Search for {near}</Button>
         </Panel>
       ) : null}
@@ -433,11 +429,11 @@ function NothingFound({
         </Button>
       ) : null}
       <Panel className="flex flex-col items-start gap-3 p-4 lg:p-5">
-        <h3 className="m-0 text-sm font-medium">
+        <Heading level={3}>
           {tables.total
             ? 'Or perhaps it isn’t here yet'
             : 'Put something in it'}
-        </h3>
+        </Heading>
         <p className="m-0 text-[13px] text-text-2">
           Load a file, or connect the system the data is in.
         </p>

@@ -5,6 +5,8 @@ import { getBranchSchemaDiff } from '@/lib/data/api/branches'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
 import type {
   BranchDiff,
   BranchSchemaComparison,
@@ -100,11 +102,7 @@ function TableChange({
             ]}
           />
         ) : null}
-        {error ? (
-          <p role="alert" className="m-0 text-xs text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
       </div>
     </li>
   )
@@ -119,9 +117,9 @@ export function BranchTableChanges({
 }) {
   return (
     <section className="space-y-3">
-      <h3 className="m-0 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <Heading level={3} size="label">
         Table changes{diff.truncated ? ' · first 500' : ''}
-      </h3>
+      </Heading>
       {diff.items.length ? (
         <ul className="m-0 list-none space-y-3 p-0">
           {diff.items.map((change) => (

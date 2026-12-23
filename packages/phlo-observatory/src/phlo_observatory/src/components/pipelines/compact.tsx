@@ -7,12 +7,17 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn, formatJobLabel } from '@/lib/utils'
 import { DataTable } from '@/components/ui/table'
-import { runBadge, runColor, runDuration } from './bits'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
 import {
   averageRunDuration,
   observedRunSteps,
   recentPipelineRuns,
 } from './compact-evidence'
+import { runBadge, runColor, runDuration } from './bits'
 import type { ApiRun, getPipelineList } from '@/lib/data/api/pipelines'
 
 type Data = Awaited<ReturnType<typeof getPipelineList>>
@@ -59,12 +64,12 @@ export function CompactPipelines({
               head: 'Job',
               cell: ({ job, history: [latest] }) => (
                 <>
-                  <button
-                    type="button"
-                    className="flex max-w-full items-center gap-2 text-left text-[13px] text-foreground outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring"
+                  <Button
+                    variant="bare"
                     aria-pressed={selected?.job.id === job.id}
                     aria-label={`Inspect ${job.id}`}
                     onClick={() => setSelection({ job, run: latest ?? null })}
+                    className="max-w-full gap-2 text-[13px]"
                   >
                     <span
                       aria-hidden
@@ -76,7 +81,7 @@ export function CompactPipelines({
                     <span className="truncate font-mono" title={job.id}>
                       {formatJobLabel(job.id)}
                     </span>
-                  </button>
+                  </Button>
                   <p className="mb-0 mt-1 pl-4 text-xs text-muted-foreground">
                     {job.source ?? 'Source not declared'} ·{' '}
                     {latest?.status ?? 'No runs observed'}
@@ -93,9 +98,9 @@ export function CompactPipelines({
                   aria-label={`Recent runs for ${job.id}`}
                 >
                   {history.toReversed().map((run) => (
-                    <button
+                    <Button
+                      variant="bare"
                       key={run.run_id}
-                      type="button"
                       aria-label={`${job.id} ${run.status} run ${run.run_id}`}
                       title={`${run.status} · ${run.created_at}`}
                       aria-pressed={selected?.run?.run_id === run.run_id}
@@ -228,9 +233,10 @@ function RunInspector({
     event.error === null ? [] : [{ ...event, error: event.error }],
   )
   return (
-    <aside
+    <SidePanel
+      from="xl"
       aria-label={`Run diagnostics for ${job.id}`}
-      className="flex shrink-0 flex-col border-t border-line xl:w-[400px] xl:overflow-y-auto xl:border-t-0 xl:border-l"
+      className="xl:w-[400px]"
     >
       <RunSummary selection={selection} close={close} />
       <StepDiagnostics
@@ -241,9 +247,9 @@ function RunInspector({
       />
       {failures.length ? (
         <div className="border-t border-line px-5 py-4">
-          <h3 className="mb-3 mt-0 text-xs font-medium text-muted-foreground">
+          <Heading level={3} size="label" className="mb-3">
             Error
-          </h3>
+          </Heading>
           {failures.slice(0, 3).map((event, index) => (
             <pre
               key={index}
@@ -255,9 +261,9 @@ function RunInspector({
         </div>
       ) : null}
       {error ? (
-        <p role="alert" className="mx-5 text-sm text-bad-text">
+        <Said tone="bad" className="mx-5">
           {error}
-        </p>
+        </Said>
       ) : null}
       <div className="mt-auto flex flex-wrap gap-2 border-t border-line px-5 py-4">
         <Button
@@ -287,7 +293,7 @@ function RunInspector({
           </Button>
         ) : null}
       </div>
-    </aside>
+    </SidePanel>
   )
 }
 
@@ -321,29 +327,34 @@ function RunSummary({
           <XIcon />
         </Button>
       </div>
-      <h2 className="mx-5 my-3 break-words font-mono text-base font-medium">
+      <Heading level={2} code className="mx-5 my-3">
         <span title={job.id}>{formatJobLabel(job.id)}</span>
-      </h2>
-      <dl className="mx-5 mb-5 grid grid-cols-[80px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
-        <dt className="text-muted-foreground">Duration</dt>
-        <dd className="m-0">{runDuration(run?.duration_seconds ?? null)}</dd>
-        <dt className="text-muted-foreground">Started</dt>
-        <dd className="m-0">
-          {run?.started_at
-            ? new Date(run.started_at).toLocaleString('en-GB', {
-                timeZone: 'UTC',
-              }) + ' UTC'
-            : 'Not observed'}
-        </dd>
-        <dt className="text-muted-foreground">Target</dt>
-        <dd className="m-0 break-words font-mono text-xs">
-          {targetOf(
-            run?.selected_assets.length
-              ? run.selected_assets
-              : job.selected_assets,
-          )}
-        </dd>
-      </dl>
+      </Heading>
+      <Facts
+        keyWidth={80}
+        className="mx-5 mb-5"
+        items={[
+          ['Duration', runDuration(run?.duration_seconds ?? null)],
+          [
+            'Started',
+            run?.started_at
+              ? new Date(run.started_at).toLocaleString('en-GB', {
+                  timeZone: 'UTC',
+                }) + ' UTC'
+              : 'Not observed',
+          ],
+          [
+            'Target',
+            <Mono>
+              {targetOf(
+                run?.selected_assets.length
+                  ? run.selected_assets
+                  : job.selected_assets,
+              )}
+            </Mono>,
+          ],
+        ]}
+      />
     </>
   )
 }
@@ -372,9 +383,9 @@ function StepDiagnostics({
   const maximum = Math.max(1, ...steps.map((step) => step.duration ?? 0))
   return (
     <div className="border-t border-line px-5 py-4">
-      <h3 className="mb-4 mt-0 text-xs font-medium text-muted-foreground">
+      <Heading level={3} size="label" className="mb-4">
         Steps
-      </h3>
+      </Heading>
       <div className="grid gap-3">
         {steps.map((step) => (
           <div

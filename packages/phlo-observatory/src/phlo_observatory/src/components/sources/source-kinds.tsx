@@ -1,6 +1,9 @@
 /** Lists the source kinds the installed ingestion packages declare; nothing is hard-coded. */
 import * as React from 'react'
 import { DatabaseIcon, FileIcon } from 'lucide-react'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { Button } from '@/components/ui/button'
 import { SourceKindForm } from './source-kind-form'
 import type { SourceKind } from '@/lib/data/api/sources'
 
@@ -19,9 +22,7 @@ export function SourceKindPicker({
   const [selected, setSelected] = React.useState<SourceKind | null>(null)
   if (kinds.state === 'unavailable')
     return (
-      <p role="alert" className="text-sm text-bad-text">
-        Source options could not be read: {kinds.error}
-      </p>
+      <Said tone="bad">Source options could not be read: {kinds.error}</Said>
     )
   return (
     <>
@@ -33,9 +34,9 @@ export function SourceKindPicker({
         />
       ) : null}
       <section aria-labelledby="source-kinds-title">
-        <h2 id="source-kinds-title" className="mb-1 text-[15px] font-medium">
+        <Heading level={2} id="source-kinds-title" className="mb-1">
           Add a source
-        </h2>
+        </Heading>
         <p className="mb-4 text-[13px] text-muted-foreground">
           Each option comes from an ingestion package installed in this
           deployment.
@@ -43,16 +44,16 @@ export function SourceKindPicker({
         {kinds.data.items.length ? (
           <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
             {kinds.data.items.map((kind) => (
-              <button
+              <Button
+                variant="item"
                 key={kind.id}
-                type="button"
                 onClick={() =>
                   kind.flow === 'fields'
                     ? setSelected(kind)
                     : onUpload(kind.flow)
                 }
                 aria-pressed={selected?.id === kind.id}
-                className="flex min-h-28 flex-col gap-2 rounded-xl border border-line p-3.5 text-left hover:border-border-strong"
+                className="min-h-28 flex-col items-start rounded-xl border border-line p-3.5"
               >
                 <span className="flex items-center gap-2 text-sm">
                   {kind.flow !== 'fields' ? (
@@ -68,7 +69,7 @@ export function SourceKindPicker({
                 <span className="mt-auto font-mono text-[11px] text-muted-foreground">
                   {kind.package}
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         ) : (

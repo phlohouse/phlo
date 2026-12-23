@@ -6,6 +6,13 @@ import { getLoads } from '@/lib/data/api/loads'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Input } from '@/components/ui/input'
+import { FactGrid } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
+import { Select } from '@/components/ui/select'
 import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 
 function statusLabel(status: string) {
@@ -120,38 +127,37 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
         <div className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-xs text-muted-foreground">
             Source
-            <select
+            <Select
+              aria-label="Source"
               value={source}
-              onChange={(e) => setSource(e.target.value)}
-              className="rounded-md border border-line bg-background px-3 py-2 text-sm text-foreground"
-            >
-              <option value="all">All sources</option>
-              {sources.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
+              onValueChange={setSource}
+              options={[
+                { value: 'all', label: 'All sources' },
+                ...sources.map((value) => ({ value, label: value })),
+              ]}
+            />
           </label>
           <label className="grid gap-1 text-xs text-muted-foreground">
             Status
-            <select
+            <Select
+              aria-label="Status"
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="rounded-md border border-line bg-background px-3 py-2 text-sm text-foreground"
-            >
-              <option value="all">All statuses</option>
-              {statuses.map((value) => (
-                <option key={value} value={value}>
-                  {statusLabel(value)}
-                </option>
-              ))}
-            </select>
+              onValueChange={setStatus}
+              options={[
+                { value: 'all', label: 'All statuses' },
+                ...statuses.map((value) => ({
+                  value,
+                  label: statusLabel(value),
+                })),
+              ]}
+            />
           </label>
           <label className="grid min-w-0 flex-1 basis-48 gap-1 text-xs text-muted-foreground">
             Find a file, table or run
-            <input
+            <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="min-w-0 rounded-md border border-line bg-background px-3 py-2 text-sm text-foreground"
+              className="min-w-0"
             />
           </label>
           <Button
@@ -262,22 +268,18 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
                   ? 'Retry loading observations'
                   : 'Load more observations'}
             </Button>
-            <p role="status" className="m-0 text-xs text-muted-foreground">
+            <Said>
               More authorized observations may exist, even when this filter has
               no matches.
-            </p>
+            </Said>
           </div>
         ) : (
-          <p role="status" className="text-xs text-muted-foreground">
+          <Said>
             No continuation is available. Coverage may still be incomplete; see
             evidence limits.
-          </p>
+          </Said>
         )}
-        {error ? (
-          <p role="alert" className="text-sm text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer">
             Evidence coverage and limits
@@ -292,10 +294,7 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
           </p>
         </details>
       </section>
-      <aside
-        aria-label="Selected load evidence"
-        className="min-w-0 space-y-4 border-t border-line bg-raised p-5 xl:border-t-0 xl:border-l"
-      >
+      <SidePanel from="xl" aria-label="Selected load evidence">
         {selected ? (
           <LoadEvidence item={selected} env={data.env} />
         ) : (
@@ -303,7 +302,7 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
             Choose an observation to inspect its recorded evidence.
           </p>
         )}
-      </aside>
+      </SidePanel>
     </div>
   )
 }
@@ -341,20 +340,16 @@ function LoadEvidence({ item, env }: { item: LoadObservation; env: string }) {
       <Badge variant={statusVariant(item.status)}>
         {statusLabel(item.status)}
       </Badge>
-      <h2 className="break-all text-base font-medium">{item.name}</h2>
+      <Heading level={2}>{item.name}</Heading>
       <p className="text-xs leading-relaxed text-muted-foreground">
         {item.detail}
       </p>
-      <dl className="space-y-3 text-xs">
-        {fields.map(([name, value]) => (
-          <div key={name}>
-            <dt className="text-muted-foreground">{name}</dt>
-            <dd className="mt-1 break-all font-mono">
-              {value ?? 'Not recorded'}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <FactGrid
+        items={fields.map(
+          ([name, value]) =>
+            [name, <Mono>{value ?? 'Not recorded'}</Mono>] as const,
+        )}
+      />
       <div className="flex flex-wrap gap-3 border-t border-line pt-4 text-xs">
         <Link
           to="/assets/$assetId"

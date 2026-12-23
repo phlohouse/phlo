@@ -17,6 +17,8 @@ import { SampleBars, barColumns } from '@/components/assets/sample-bars'
 import { SearchBox } from '@/components/activity/search-box'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { DataTable, rowNumber } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
 import type { Column as TableColumn } from '@/components/ui/table'
 import type { HiddenColumns } from '@/lib/table-facts'
 import type {
@@ -151,7 +153,7 @@ export function SampleRows({
   return (
     <section aria-label="What’s in it" aria-busy={pending}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-1.5">
-        <h2 className="m-0 text-sm font-medium">What’s in it</h2>
+        <Heading level={2}>What’s in it</Heading>
         <span className="text-[12.5px] text-muted-foreground">
           {find
             ? `${data.has_more ? 'The first ' : ''}${counted(data.rows.length, 'row')} with “${find}”`
@@ -177,9 +179,9 @@ export function SampleRows({
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="m-0 py-2 text-[13px] text-bad-text">
+        <Said tone="bad" className="py-2">
           {error}
-        </p>
+        </Said>
       ) : null}
       {!data.rows.length ? (
         <p className="m-0 py-4 text-[13px] text-text-3">
@@ -264,7 +266,7 @@ export function DataTab({
           onValidationError={() => setError('Enter a valid value.')}
           onOpenChange={setOpen}
         />
-        <span role="status" className="text-[12.5px] text-muted-foreground">
+        <Said as="span">
           {data.has_more ? 'The first ' : ''}
           {counted(data.rows.length, 'row')}
           {find || filters.length
@@ -272,7 +274,7 @@ export function DataTab({
             : asset.row_count != null && data.has_more
               ? ` of ${asset.row_count.toLocaleString('en-GB')}`
               : ''}
-        </span>
+        </Said>
         <Link
           to="/query"
           search={() => ({ env: data.env, sql: data.sql })}
@@ -282,9 +284,7 @@ export function DataTab({
         </Link>
       </div>
       {error && !open ? (
-        <p role="alert" className="m-0 text-[13px] text-bad-text">
-          {error} These are the rows from before.
-        </p>
+        <Said tone="bad">{error} These are the rows from before.</Said>
       ) : null}
       {data.rows.length ? (
         <RowsGrid

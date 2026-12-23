@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
 import { DataTable, rowLinkClass } from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
 import type { Column } from '@/components/ui/table'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 
@@ -84,14 +86,15 @@ export function FilterChip({
         </DropdownMenuContent>
       </DropdownMenu>
       {active ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label={`Clear ${label.toLowerCase()} filter`}
           onClick={() => onChange()}
-          className="mr-1 inline-flex size-7 items-center justify-center rounded-full sm:size-5"
+          className="mr-1"
         >
           <XIcon className="size-3" />
-        </button>
+        </Button>
       ) : null}
     </span>
   )
@@ -238,20 +241,17 @@ export function FilterSelect({
   return (
     <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
       <span>{label}</span>
-      <select
+      <Select
+        aria-label={label}
+        size="sm"
+        className="w-[150px]"
         value={value ?? ''}
-        onChange={(event) => onChange(event.target.value || undefined)}
-        className={cn(
-          'h-9 rounded-lg border border-input bg-card px-2 text-foreground',
-        )}
-      >
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {cap(option)}
-          </option>
-        ))}
-      </select>
+        onValueChange={(picked) => onChange(picked || undefined)}
+        options={[
+          { value: '', label: 'All' },
+          ...options.map((option) => ({ value: option, label: cap(option) })),
+        ]}
+      />
     </label>
   )
 }

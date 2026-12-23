@@ -30,6 +30,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
 import type {
   AdminMember,
   AdminRole,
@@ -79,7 +82,7 @@ function MembersPage() {
           <section className="flex min-w-0 flex-1 flex-col gap-[26px] p-4 xl:overflow-y-auto lg:px-6 lg:py-5">
             <div className="flex flex-col">
               <div className="flex items-baseline gap-2.5 pb-2">
-                <h2 className="m-0 text-[15px] font-medium">People</h2>
+                <Heading level={2}>People</Heading>
                 <span className="text-[13px] text-muted-foreground">
                   {data.members.filter((member) => member.active).length} active
                   ·{' '}
@@ -102,9 +105,7 @@ function MembersPage() {
 
             <div id="service-accounts" className="flex scroll-mt-4 flex-col">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-2 pb-2">
-                <h2 className="m-0 text-[15px] font-medium">
-                  Service accounts
-                </h2>
+                <Heading level={2}>Service accounts</Heading>
                 <span className="text-[13px] text-muted-foreground">
                   Machines that access Phlo
                 </span>
@@ -157,10 +158,7 @@ function MembersPage() {
               />
             </div>
           </section>
-          <aside
-            aria-label="Roles"
-            className="flex shrink-0 flex-col border-t border-line bg-raised px-4 py-5 xl:w-[300px] xl:overflow-y-auto xl:border-t-0 xl:border-l xl:px-[22px]"
-          >
+          <SidePanel from="xl" aria-label="Roles" className="xl:w-[300px]">
             <Eyebrow className="pb-1">Access model</Eyebrow>
             <p className="text-xs text-muted-foreground">
               Supported assignment roles below show candidate policy rules, not
@@ -176,7 +174,7 @@ function MembersPage() {
               selected environment. Selecting an environment never changes your
               sign-in provider.
             </div>
-          </aside>
+          </SidePanel>
         </div>
       </SettingsFrame>
     </RoleCatalogContext.Provider>
@@ -499,7 +497,7 @@ function InviteButton({ onDone }: { onDone: () => void }) {
               confirmed={confirmed}
               setConfirmed={setConfirmed}
             />
-            {error ? <ErrorText text={error} /> : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
             <Button
               type="submit"
               disabled={busy || !confirmed || !justification.trim()}
@@ -612,7 +610,7 @@ function ServiceAccountButton({ onDone }: { onDone: () => void }) {
               confirmed={confirmed}
               setConfirmed={setConfirmed}
             />
-            {error ? <ErrorText text={error} /> : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
             <Button
               type="submit"
               disabled={busy || !confirmed || !justification.trim()}
@@ -717,7 +715,7 @@ function ConfirmAction({
               confirmed={confirmed}
               setConfirmed={setConfirmed}
             />
-            {error ? <ErrorText text={error} /> : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button
@@ -876,17 +874,10 @@ function PermissionCheck() {
         <Button type="submit" disabled={busy}>
           {busy ? 'Checking…' : 'Check access'}
         </Button>
-        {result ? <p role="status">{result}</p> : null}
-        {error ? <ErrorText text={error} /> : null}
+        {result ? <Said tone="info">{result}</Said> : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
       </form>
     </details>
-  )
-}
-function ErrorText({ text }: { text: string }) {
-  return (
-    <p role="alert" className="m-0 text-[13px] text-bad-ink">
-      {text}
-    </p>
   )
 }
 function message(error: unknown) {

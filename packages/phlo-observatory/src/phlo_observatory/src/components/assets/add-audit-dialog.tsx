@@ -7,7 +7,7 @@ import {
   testAuditProposal,
 } from '@/lib/data/api/assets'
 import { Mono } from '@/components/phlo/status'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { CheckLine, ChoiceItem, RadioGroup } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -21,6 +21,7 @@ import {
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { Said } from '@/components/ui/notice'
 import type {
   AuditProposal,
   AuditRule,
@@ -171,9 +172,9 @@ function AuditRuleFields({
         ) : null}
       </div>
       {!boundsValid ? (
-        <div role="alert" className="text-sm text-bad-text">
+        <Said tone="bad" as="div">
           Minimum must not exceed maximum.
-        </div>
+        </Said>
       ) : null}
     </>
   )
@@ -380,9 +381,9 @@ export function AddAuditDialog({
                 I confirm this local proposal in {env}.
               </CheckLine>
               {state.kind === 'failed' ? (
-                <div role="alert" className="text-sm text-bad-text">
+                <Said tone="bad" as="div">
                   {state.message} Retry reuses the same operation key.
-                  <Button
+                  <ActionButton
                     type="button"
                     variant="outline"
                     onClick={() => {
@@ -392,8 +393,8 @@ export function AddAuditDialog({
                     }}
                   >
                     Edit request
-                  </Button>
-                </div>
+                  </ActionButton>
+                </Said>
               ) : null}
             </div>
             {state.kind === 'created' ? (
@@ -420,7 +421,7 @@ export function AddAuditDialog({
             ) : null}
           </DialogBody>
           <DialogFooter className="flex-wrap">
-            <Button
+            <ActionButton
               type="button"
               variant="outline"
               disabled={state.kind === 'pending' || operation !== null}
@@ -429,8 +430,8 @@ export function AddAuditDialog({
               className="ml-auto h-10 bg-card sm:h-9"
             >
               Close
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               type="submit"
               size="lg"
               className="h-10 sm:h-9"
@@ -445,7 +446,7 @@ export function AddAuditDialog({
                 : state.kind === 'failed'
                   ? 'Retry request'
                   : 'Create proposal'}
-            </Button>
+            </ActionButton>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -475,7 +476,7 @@ function AuditProposalReview({
   onNew: () => void
 }) {
   return (
-    <div role="status" className="flex flex-col gap-2 text-sm">
+    <Said tone="info" as="div" className="flex flex-col gap-2">
       <div className="rounded-[10px] border border-border bg-raised p-3">
         Proposal created on ref {proposal.nessie_ref}. Not installed or active.
         Policy after activation:{' '}
@@ -501,22 +502,22 @@ function AuditProposalReview({
         </pre>
       </details>
       <div className="flex flex-wrap gap-2">
-        <Button
+        <ActionButton
           type="button"
           variant="outline"
           disabled={operation !== null}
           onClick={() => void onOperation('detail')}
         >
           Refresh proposal
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton
           type="button"
           variant="outline"
           disabled={operation !== null}
           onClick={() => void onOperation('test')}
         >
           {operation === 'test' ? 'Testing…' : 'Run dry-run'}
-        </Button>
+        </ActionButton>
       </div>
       {testResult ? <AuditTestEvidence result={testResult} /> : null}
       <CheckLine
@@ -526,7 +527,7 @@ function AuditProposalReview({
       >
         Publish this source as a draft GitHub PR for human review.
       </CheckLine>
-      <Button
+      <ActionButton
         type="button"
         disabled={
           !publishConfirmed || operation !== null || pullRequest !== null
@@ -534,7 +535,7 @@ function AuditProposalReview({
         onClick={() => void onOperation('publish')}
       >
         {operation === 'publish' ? 'Publishing…' : 'Publish GitHub PR'}
-      </Button>
+      </ActionButton>
       {pullRequest ? (
         <a href={pullRequest} target="_blank" rel="noreferrer">
           Open draft pull request
@@ -546,19 +547,19 @@ function AuditProposalReview({
         execution.
       </p>
       {operationError ? (
-        <div role="alert" className="text-sm text-bad-text">
+        <Said tone="bad" as="div">
           {operationError} Publication retries reuse the same key.
-        </div>
+        </Said>
       ) : null}
-      <Button
+      <ActionButton
         type="button"
         variant="outline"
         disabled={operation !== null}
         onClick={onNew}
       >
         New proposal
-      </Button>
-    </div>
+      </ActionButton>
+    </Said>
   )
 }
 

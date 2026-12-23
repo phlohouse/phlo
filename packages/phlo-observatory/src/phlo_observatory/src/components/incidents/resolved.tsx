@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input, Textarea } from '@/components/ui/input'
 import { EmptyState } from '@/components/phlo/states'
-import { KeyValues } from '@/components/phlo/page'
 import { Stat } from '@/components/phlo/kpi'
 import { Mono } from '@/components/phlo/status'
 import { Card } from '@/components/ui/card'
@@ -21,8 +20,12 @@ import {
   updateIncident,
 } from '@/lib/data/api/incidents'
 import { DataTable } from '@/components/ui/table'
-import { IncidentSignals } from './signals'
+import { SideList } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
 import { incidentEvidence, incidentEvidenceValue } from './evidence'
+import { IncidentSignals } from './signals'
 import type { Env } from '@/lib/data/types'
 import type { AssetSchemaHistory } from '@/lib/data/api/assets'
 import type {
@@ -128,7 +131,7 @@ function IncidentSummary({
   onAddComment: () => void
 }) {
   const metadata = (
-    <KeyValues
+    <Facts
       keyWidth={90}
       className="items-center gap-y-3"
       items={[
@@ -160,10 +163,7 @@ function IncidentSummary({
     />
   )
   return (
-    <aside
-      aria-label="Summary"
-      className="border-b border-line lg:overflow-y-auto lg:border-r lg:border-b-0"
-    >
+    <SideList aria-label="Summary">
       <div className="flex flex-col gap-2.5 px-4 pt-5 pb-4 lg:px-6 lg:pt-[22px]">
         <div className="flex flex-wrap items-center gap-2">
           <Mono
@@ -196,9 +196,9 @@ function IncidentSummary({
             {incident.severity}
           </Badge>
         </div>
-        <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.01em]">
+        <Heading level={2} size="page">
           {incident.title}
-        </h2>
+        </Heading>
         <p className="m-0 text-sm leading-relaxed text-text-3">
           {incident.description ||
             (incident.status === 'resolved'
@@ -258,14 +258,10 @@ function IncidentSummary({
           <Button disabled={pending || !comment.trim()} onClick={onAddComment}>
             Add comment
           </Button>
-          {error ? (
-            <p role="alert" className="m-0 text-sm text-bad-text">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </div>
       </details>
-    </aside>
+    </SideList>
   )
 }
 
@@ -281,7 +277,7 @@ function ColumnHistory({
   return (
     <>
       <div className="flex items-center gap-2">
-        <h3 className="m-0 text-sm font-medium">Schema history</h3>
+        <Heading level={3}>Schema history</Heading>
         <Badge variant="outline">Current #{history.current_schema_id}</Badge>
       </div>
       {history.items.map((schema) => (
@@ -370,7 +366,7 @@ function FreshnessInvestigation({
         />
       </div>
       <Card className="p-4">
-        <KeyValues
+        <Facts
           keyWidth={140}
           items={[
             ['Detected at', formatDate(incident.created_at)],
@@ -420,7 +416,7 @@ function IncidentInvestigation({
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h2 className="m-0 text-[15px] font-medium">{heading}</h2>
+        <Heading level={2}>{heading}</Heading>
         <p className="m-0 mt-1 text-[13px] text-muted-foreground">
           Observed asset state and persisted incident evidence in {env}.
         </p>
@@ -454,7 +450,7 @@ function IncidentInvestigation({
       ) : null}
       {investigation.kind === 'checks' ? (
         <>
-          <h3 className="m-0 text-sm font-medium">Audit results</h3>
+          <Heading level={3}>Audit results</Heading>
           {investigation.checks.executions.length ? (
             <DataTable
               label="Audit results"
@@ -536,12 +532,12 @@ function IncidentInvestigation({
         </div>
       ) : null}
       <div className="flex flex-col gap-2">
-        <h3 className="m-0 text-sm font-medium">Pinned query evidence</h3>
+        <Heading level={3}>Pinned query evidence</Heading>
         {timeline
           .filter((event) => event.kind === 'query_evidence')
           .map((event) => (
             <Card key={event.id} className="overflow-hidden p-3">
-              <KeyValues
+              <Facts
                 keyWidth={90}
                 items={Object.entries(event.payload).map(([key, value]) => [
                   key.replaceAll('_', ' '),
@@ -570,7 +566,7 @@ function IncidentRuns({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="m-0 text-[15px] font-medium">Runs for affected assets</h2>
+      <Heading level={2}>Runs for affected assets</Heading>
       <p className="m-0 text-xs text-muted-foreground">
         Observed in {env}
         {runs.truncated
@@ -683,7 +679,7 @@ function IncidentAssetLineage({
             ],
           ].map(([label, ids]) => (
             <section key={String(label)} className="space-y-2">
-              <h3 className="text-sm font-medium">{label}</h3>
+              <Heading level={3}>{label}</Heading>
               {Array.isArray(ids) && ids.length ? (
                 <ul className="space-y-2">
                   {ids.map((id) => (
@@ -756,7 +752,7 @@ export function IncidentDetail({
   const [tab, setTab] = React.useState<
     'summary' | 'postmortem' | 'activity' | 'runs' | 'lineage' | 'snapshots'
   >(incidentInitialTab(incident.status))
-  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+  const tabRefs = React.useRef<Array<HTMLElement | null>>([])
   const tabs = incidentTabs(incident.status)
   const linkedEvidence = linkedIncidentEvidence(timeline, env)
   async function run(action: () => Promise<unknown>, clear?: () => void) {
@@ -856,9 +852,9 @@ export function IncidentDetail({
           className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-4 pt-2 lg:px-7"
         >
           {tabs.map((value, index) => (
-            <button
+            <Button
+              variant="tab"
               key={value}
-              type="button"
               ref={(node) => {
                 tabRefs.current[index] = node
               }}
@@ -885,18 +881,13 @@ export function IncidentDetail({
                   tabRefs.current[next]?.focus()
                 }
               }}
-              className={
-                tab === value
-                  ? 'border-b-2 border-primary px-1.5 py-3 text-sm font-medium whitespace-nowrap text-foreground sm:px-3'
-                  : 'px-1.5 py-3 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground sm:px-3'
-              }
             >
               {value === 'summary'
                 ? 'Investigation'
                 : value === 'postmortem'
                   ? 'Post-mortem'
                   : value[0].toUpperCase() + value.slice(1)}
-            </button>
+            </Button>
           ))}
         </div>
         <div
@@ -971,7 +962,9 @@ export function IncidentDetail({
           {tab === 'runs' ? <IncidentRuns env={env} runs={runs} /> : null}
           {tab === 'activity' ? (
             <section>
-              <h2 className="mb-1 text-[15px] font-medium">Activity</h2>
+              <Heading level={2} className="mb-1">
+                Activity
+              </Heading>
               <p className="mt-0 mb-4 text-[13px] text-muted-foreground">
                 Chronological incident audit trail
               </p>
@@ -1004,9 +997,7 @@ export function IncidentDetail({
           {tab === 'postmortem' ? (
             <section>
               <div className="mb-4">
-                <h2 className="m-0 text-[15px] font-medium">
-                  Post-mortem &amp; follow-ups
-                </h2>
+                <Heading level={2}>Post-mortem &amp; follow-ups</Heading>
                 <p className="m-0 mt-1 text-[13px] text-muted-foreground">
                   {timeline
                     .filter((event) => event.kind === 'resolution_comment')
@@ -1015,9 +1006,7 @@ export function IncidentDetail({
                 </p>
               </div>
               <div className="mb-3 flex items-center">
-                <h2 className="m-0 text-[15px] font-medium">
-                  Resolution &amp; follow-ups
-                </h2>
+                <Heading level={2}>Resolution &amp; follow-ups</Heading>
                 <span className="ml-auto text-xs text-muted-foreground">
                   {followUps.filter((item) => item.completed_at).length} of{' '}
                   {followUps.length} complete
@@ -1101,7 +1090,7 @@ export function IncidentDetail({
           ) : null}
           {tab === 'snapshots' ? (
             <section className="space-y-3">
-              <h2 className="text-[15px] font-medium">Iceberg snapshots</h2>
+              <Heading level={2}>Iceberg snapshots</Heading>
               <p className="text-sm text-muted-foreground">
                 Inspect retained table versions and their recorded
                 materializations.
@@ -1118,11 +1107,11 @@ export function IncidentDetail({
           ) : null}
           {tab === 'lineage' ? (
             <section className="flex flex-col gap-3">
-              <h2 className="m-0 text-[15px] font-medium">Lineage</h2>
+              <Heading level={2}>Lineage</Heading>
               <IncidentAssetLineage env={env} investigation={investigation} />
               {linkedEvidence.length ? (
                 <Card className="p-4">
-                  <KeyValues keyWidth={90} items={linkedEvidence} />
+                  <Facts keyWidth={90} items={linkedEvidence} />
                 </Card>
               ) : (
                 <EmptyState title="Lineage unavailable">

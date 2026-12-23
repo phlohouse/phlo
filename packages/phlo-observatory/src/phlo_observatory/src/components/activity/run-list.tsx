@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataTable, rowLinkClass } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { Said } from '@/components/ui/notice'
 import type { Column } from '@/components/ui/table'
 import type { ActivityRun, RunState } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
@@ -173,9 +174,9 @@ export function RunList({
             </Button>
           ) : null}
           {state.error ? (
-            <span role="alert" className="text-bad-text">
+            <Said tone="bad" as="span">
               {state.error}
-            </span>
+            </Said>
           ) : null}
         </>
       }

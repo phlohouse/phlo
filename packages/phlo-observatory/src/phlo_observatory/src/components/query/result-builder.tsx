@@ -28,6 +28,11 @@ import {
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
 import { DataTable } from '@/components/ui/table'
+import { SideList } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { CheckLine } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import type { Column } from '@/components/ui/table'
 import type { ResultAggregation } from '@/lib/query-results'
 import type { QueryView } from '@/lib/data/api/query-view'
@@ -266,10 +271,7 @@ export function ResultsChart({
     )
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
-      <aside
-        aria-label="Chart builder"
-        className="grid w-full shrink-0 content-start gap-4 border-b border-line p-4 lg:w-[280px] lg:border-r lg:border-b-0"
-      >
+      <SideList aria-label="Chart builder" className="lg:w-[280px]">
         <div className="grid gap-1.5 text-[13px]">
           <span>Chart type</span>
           <Segmented
@@ -288,60 +290,54 @@ export function ResultsChart({
         </div>
         <BuilderFields result={result} builder={builder} />
         <div className="grid gap-2 border-t border-line pt-3 text-[13px]">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={reference}
-              onChange={(event) => update({ reference: event.target.checked })}
-              className="accent-primary"
-            />
+          <CheckLine
+            checked={reference}
+            onCheckedChange={(on) => update({ reference: on })}
+          >
             Reference band
-          </label>
+          </CheckLine>
           {reference ? (
             <>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
+                <Input
                   aria-label="Reference lower limit"
                   type="number"
                   value={lower}
                   onChange={(event) => update({ lower: event.target.value })}
-                  className="h-8 min-w-0 w-20 rounded border border-input bg-card px-2"
+                  className="min-w-0 w-20"
                 />
                 to
-                <input
+                <Input
                   aria-label="Reference upper limit"
                   type="number"
                   value={upper}
                   onChange={(event) => update({ upper: event.target.value })}
-                  className="h-8 min-w-0 w-20 rounded border border-input bg-card px-2"
+                  className="min-w-0 w-20"
                 />
               </div>
               {!validBand ? (
-                <p role="alert" className="m-0 text-bad-text">
+                <Said tone="bad">
                   Enter a lower limit below the upper limit.
-                </p>
+                </Said>
               ) : null}
               <p className="m-0 text-xs text-muted-foreground">
                 User-defined limits; these do not change audit thresholds.
               </p>
             </>
           ) : null}
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={labels}
-              onChange={(event) => update({ labels: event.target.checked })}
-              className="accent-primary"
-            />
+          <CheckLine
+            checked={labels}
+            onCheckedChange={(on) => update({ labels: on })}
+          >
             Value labels
-          </label>
+          </CheckLine>
         </div>
-      </aside>
+      </SideList>
       <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
-        <h2 className="m-0 text-sm font-medium">
+        <Heading level={2}>
           {operations.find((item) => item.value === builder.operation)?.label}{' '}
           {builder.y} by {builder.x || 'row number'}
-        </h2>
+        </Heading>
         <ResultPlot
           builder={builder}
           result={result}
@@ -377,12 +373,9 @@ function ResultPlot({
   const scatter = scatterResultData(result, builder.x, builder.data.rows)
   if (type === 'scatter' && !scatter)
     return (
-      <p
-        role="status"
-        className="m-0 flex min-h-[300px] items-center justify-center text-sm text-muted-foreground"
-      >
+      <Said className="flex min-h-[300px] items-center justify-center">
         Scatter requires a numeric X axis. Choose a numeric column to plot.
-      </p>
+      </Said>
     )
   return (
     <ChartContainer
@@ -449,17 +442,14 @@ export function ResultsPivot({
     )
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
-      <aside
-        aria-label="Pivot builder"
-        className="grid w-full shrink-0 content-start gap-4 border-b border-line p-4 lg:w-[280px] lg:border-r lg:border-b-0"
-      >
+      <SideList aria-label="Pivot builder" className="lg:w-[280px]">
         <BuilderFields result={result} builder={builder} pivot />
-      </aside>
+      </SideList>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-auto p-5">
-        <h2 className="m-0 text-sm font-medium">
+        <Heading level={2}>
           {operations.find((item) => item.value === builder.operation)?.label}{' '}
           {builder.y}
-        </h2>
+        </Heading>
         <DataTable
           label="Pivot results"
           rows={builder.data.rows}

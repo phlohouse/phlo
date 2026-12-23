@@ -1,6 +1,8 @@
 /** Full-file evidence supports explicit date and qualifier choices, never silent coercion. */
 import { AlertTriangleIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Heading } from '@/components/ui/heading'
+import { Input } from '@/components/ui/input'
 import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
 type ColumnProfile = NonNullable<CsvUpload['column_assistance']>[number]
@@ -21,10 +23,10 @@ export function CsvColumnAssistance({
   if (!profiles.length) return null
   return (
     <section aria-label="Detected column formats" className="min-w-0 space-y-2">
-      <h3 className="text-sm font-medium">
+      <Heading level={3}>
         {profiles.length} column {profiles.length === 1 ? 'format' : 'formats'}{' '}
         to review
-      </h3>
+      </Heading>
       <p className="text-xs text-muted-foreground">
         Detected across the full file. You choose; validate all rows to save
         these choices.
@@ -239,7 +241,7 @@ function QualifierAssistance({
             <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2">
               <label className="min-w-0 space-y-1 text-xs">
                 Numeric column
-                <input
+                <Input
                   aria-label={`Numeric column for ${profile.column}`}
                   value={column.qualifiers.value_name}
                   disabled={busy}
@@ -251,12 +253,12 @@ function QualifierAssistance({
                       },
                     })
                   }
-                  className="block w-full min-w-0 rounded-md border border-warn-line bg-background px-2 py-1.5 font-mono"
+                  className="w-full min-w-0 font-mono"
                 />
               </label>
               <label className="min-w-0 space-y-1 text-xs">
                 Flag column
-                <input
+                <Input
                   aria-label={`Flag column for ${profile.column}`}
                   value={column.qualifiers.flag_name}
                   disabled={busy}
@@ -268,7 +270,7 @@ function QualifierAssistance({
                       },
                     })
                   }
-                  className="block w-full min-w-0 rounded-md border border-warn-line bg-background px-2 py-1.5 font-mono"
+                  className="w-full min-w-0 font-mono"
                 />
               </label>
             </div>

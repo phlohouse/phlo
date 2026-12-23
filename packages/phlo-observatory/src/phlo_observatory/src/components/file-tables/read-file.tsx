@@ -9,14 +9,15 @@ import {
   things,
   typeNames,
 } from '@/lib/file-tables'
-import { cn } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
 import { PageTitle, Panel } from '@/components/activity/panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DataTable } from '@/components/ui/table'
 import { Select } from '@/components/ui/select'
-import { Beside, InOrder, NextCard, Problem, Quiet, WithNext } from './path'
+import { Heading } from '@/components/ui/heading'
+import { Notice } from '@/components/ui/notice'
+import { Beside, InOrder, NextCard, Quiet, WithNext } from './path'
 import { PickFile } from './pick-file'
 import { useNewFile } from './start'
 import { useLoad } from './use-load'
@@ -126,27 +127,21 @@ function Ask({
         {place}
       </span>
       <div className="min-w-[220px] flex-1">
-        <h3 className="m-0 text-[13px] font-medium [overflow-wrap:anywhere]">
+        <Heading level={3} size="small">
           {title}
-        </h3>
+        </Heading>
         <Quiet>{says}</Quiet>
       </div>
       <div className="flex gap-2">
         {answers.map(({ value, label }) => (
-          <button
+          <Button
+            variant="chip"
             key={value}
-            type="button"
             aria-pressed={choice === value}
             onClick={() => onAnswer(value)}
-            className={cn(
-              'h-9 cursor-pointer rounded-full border px-3.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-8',
-              choice === value
-                ? 'border-foreground bg-foreground text-background'
-                : 'border-border bg-card text-text-2 hover:bg-soft',
-            )}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
     </Panel>
@@ -168,7 +163,7 @@ function Preview({
   return (
     <section aria-label="How it will look" className="min-w-0">
       <div className="flex items-baseline gap-2.5 pb-2">
-        <h3 className="m-0 text-sm font-medium">How it will look</h3>
+        <Heading level={3}>How it will look</Heading>
         <Quiet>
           {rows.length < (upload.row_count ?? 0)
             ? `First ${rows.length} of ${counted(upload.row_count ?? 0, 'row')}`
@@ -307,7 +302,7 @@ function LoadIt({
         >
           {doing ? doingWords[doing] : `Load ${counted(rows, one, many)}`}
         </Button>
-        <Problem>{error}</Problem>
+        <Notice tone="bad">{error}</Notice>
         <Quiet>{saidBelow(choices, doing !== null)}</Quiet>
       </form>
     </NextCard>
@@ -366,9 +361,11 @@ export function ReadFile({ env, upload }: { env: Env; upload: CsvUpload }) {
         <PageTitle title={`phlo can’t read ${upload.filename}`}>
           Nothing was saved. Correct this in the file, then choose it again.
         </PageTitle>
-        <Problem>{upload.parse_errors[0] ?? 'The file has no rows.'}</Problem>
+        <Notice tone="bad">
+          {upload.parse_errors[0] ?? 'The file has no rows.'}
+        </Notice>
         {chooseAnother}
-        <Problem>{another.error}</Problem>
+        <Notice tone="bad">{another.error}</Notice>
       </div>
     )
   return (
@@ -411,7 +408,7 @@ export function ReadFile({ env, upload }: { env: Env; upload: CsvUpload }) {
           </Beside>
           <Beside title="Not the right file?">
             {chooseAnother}
-            <Problem>{another.error}</Problem>
+            <Notice tone="bad">{another.error}</Notice>
             <Quiet>
               CSV files up to 10 MB work here. A table can have many of them.
             </Quiet>

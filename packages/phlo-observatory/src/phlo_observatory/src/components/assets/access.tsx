@@ -8,12 +8,16 @@ import {
   restrictedReaders,
 } from '@/lib/table-access'
 import { moment, useTimeZone } from '@/lib/time'
-import { Eyebrow, KeyValues } from '@/components/phlo/page'
+import { Eyebrow } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Notice } from '@/components/ui/notice'
+import { SidePanel } from '@/components/ui/side'
+import { Facts } from '@/components/ui/facts'
 import type { ColumnAccess } from '@/lib/table-access'
 import type {
   ApiAssetDetail,
@@ -193,19 +197,16 @@ function AccessSummary({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 text-sm font-medium">Who sees what</h3>
+        <Heading level={3}>Who sees what</Heading>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
       <span className="text-[13px] text-muted-foreground">
         {summary(data, policy)}
       </span>
       {data.message ? (
-        <p
-          role="alert"
-          className="m-0 rounded-[10px] bg-bad-soft px-3 py-2 font-mono text-[12.5px] text-bad-ink"
-        >
+        <Notice tone="bad" as="p">
           {data.message}
-        </p>
+        </Notice>
       ) : null}
     </div>
   )
@@ -372,7 +373,7 @@ function Use({
   return (
     <div className="flex flex-col gap-2">
       <Eyebrow>How much it’s used</Eyebrow>
-      <KeyValues
+      <Facts
         keyWidth={150}
         className="text-[13px]"
         items={[
@@ -427,7 +428,7 @@ export function AccessTab({
           </p>
         )}
       </section>
-      <aside className="flex flex-col gap-[22px] border-t border-line px-4 py-6 lg:border-t-0 lg:border-l lg:px-[22px]">
+      <SidePanel>
         {policy ? <PolicyUsers policy={policy} /> : null}
         {data ? (
           <>
@@ -436,7 +437,7 @@ export function AccessTab({
           </>
         ) : null}
         <Use opened={opened} queries={queries} />
-      </aside>
+      </SidePanel>
     </div>
   )
 }

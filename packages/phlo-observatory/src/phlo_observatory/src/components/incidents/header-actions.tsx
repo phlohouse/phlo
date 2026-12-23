@@ -21,6 +21,7 @@ import {
   setIncidentSubscription,
   updateIncident,
 } from '@/lib/data/api/incidents'
+import { Said } from '@/components/ui/notice'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 
 export function IncidentActions({
@@ -274,9 +275,9 @@ export function IncidentActions({
         </Popover>
       ) : null}
       {error ? (
-        <span role="alert" className="max-w-56 text-xs text-bad-text">
+        <Said tone="bad" as="span" className="max-w-56">
           {error}
-        </span>
+        </Said>
       ) : null}
     </>
   )

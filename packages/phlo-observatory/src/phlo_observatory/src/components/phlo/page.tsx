@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { ChevronRightIcon } from 'lucide-react'
+import { Heading } from '@/components/ui/heading'
 import { cn } from '@/lib/utils'
 import { ActionGroup } from '@/components/ui/action-group'
 
@@ -45,7 +46,9 @@ export function PageHeader({
             />
           </React.Fragment>
         ))}
-        <h1 className="m-0 truncate text-sm font-medium">{title}</h1>
+        <Heading level={1} className="truncate">
+          {title}
+        </Heading>
       </div>
       {meta ? (
         <span className="hidden truncate text-[13px] text-muted-foreground md:inline">
@@ -92,32 +95,5 @@ export function Meta({ className, ...props }: React.ComponentProps<'span'>) {
       className={cn('text-[13px] text-muted-foreground', className)}
       {...props}
     />
-  )
-}
-
-/** Key/value list: 110px keys, values fill. */
-export function KeyValues({
-  items,
-  keyWidth = 110,
-  className,
-}: {
-  items: Array<[React.ReactNode, React.ReactNode]>
-  keyWidth?: number
-  className?: string
-}) {
-  return (
-    <dl
-      className={cn('m-0 grid gap-y-2.5 text-sm', className)}
-      style={{ gridTemplateColumns: `${keyWidth}px minmax(0,1fr)` }}
-    >
-      {items.map(([k, v], i) => (
-        <React.Fragment key={i}>
-          <dt className="text-muted-foreground">{k}</dt>
-          <dd className="m-0 flex min-w-0 items-center gap-2 text-foreground">
-            {v}
-          </dd>
-        </React.Fragment>
-      ))}
-    </dl>
   )
 }

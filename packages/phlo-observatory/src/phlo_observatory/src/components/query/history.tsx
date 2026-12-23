@@ -2,6 +2,8 @@
  * Lists shared completed-query metadata independently of workspace availability.
  */
 import * as React from 'react'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
 import { getQueryHistory } from '@/lib/data/api/query'
 import { Button } from '@/components/ui/button'
 
@@ -29,7 +31,7 @@ export function QueryHistory({ env }: { env: string }) {
       aria-label="Shared query history"
       className="mt-4 border-t border-line pt-3"
     >
-      <h2 className="text-sm font-medium">Shared query history</h2>
+      <Heading level={2}>Shared query history</Heading>
       <p className="text-xs text-muted-foreground">
         Retained completed workspace executions in {env}. SQL and results remain
         private to their initiating actor.
@@ -42,15 +44,11 @@ export function QueryHistory({ env }: { env: string }) {
       >
         {pending ? 'Loading history…' : 'Refresh history'}
       </Button>
-      {error ? (
-        <p role="alert" className="text-xs text-bad-ink">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
       {history?.status === 'unavailable' ? (
-        <p role="status" className="text-xs">
+        <Said tone="info">
           History unavailable. Durable query evidence is not configured.
-        </p>
+        </Said>
       ) : null}
       {history?.status === 'partial' ? (
         <>

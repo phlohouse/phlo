@@ -1,5 +1,6 @@
 /** Defines the gallery route for reviewing application states. */
 import { createFileRoute } from '@tanstack/react-router'
+import { Heading } from '@/components/ui/heading'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import {
   CatalogDown,
@@ -25,9 +26,9 @@ function StatesPage() {
       />
       <PageBody className="gap-6 lg:p-8">
         <div className="flex flex-col gap-1">
-          <h2 className="m-0 text-xl font-semibold tracking-tight lg:text-2xl">
+          <Heading level={2} size="page">
             When things aren’t normal
-          </h2>
+          </Heading>
           <p className="m-0 text-sm text-muted-foreground md:hidden">
             How each part of the app behaves when it’s busy, broken, empty or
             not allowed

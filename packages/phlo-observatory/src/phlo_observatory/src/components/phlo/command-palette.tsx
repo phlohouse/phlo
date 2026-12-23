@@ -16,6 +16,9 @@ import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/separator'
+import { Said } from '@/components/ui/notice'
+import { Button } from '@/components/ui/button'
+import { BareInput } from '@/components/ui/input'
 import { pageKey } from './nav-items'
 import type { NavArea } from './nav-items'
 import type { Env } from '@/lib/data/types'
@@ -267,7 +270,7 @@ function CommandPalette({
         >
           <div className="flex items-center gap-2.5 border-b border-line px-4">
             <SearchIcon className="size-4 text-muted-foreground" />
-            <input
+            <BareInput
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={open}
@@ -291,18 +294,15 @@ function CommandPalette({
               }}
               placeholder="Search pages, tables and jobs"
               aria-label="Search"
-              className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+              className="h-12 flex-1 text-[15px]"
             />
             <Kbd>esc</Kbd>
           </div>
           {targetError ? (
-            <p
-              role="status"
-              className="m-0 px-4 py-2 text-xs text-muted-foreground"
-            >
+            <Said className="px-4 py-2">
               Table, job and incident search is unavailable. {targetError} Page
               navigation remains available.
-            </p>
+            </Said>
           ) : null}
           <div
             id="command-palette-options"
@@ -325,17 +325,14 @@ function CommandPalette({
                       {header}
                     </div>
                   ) : null}
-                  <button
-                    type="button"
+                  <Button
+                    variant="item"
                     id={`command-option-${i}`}
                     role="option"
                     aria-selected={i === activeIndex}
                     onMouseEnter={() => setActive(i)}
                     onClick={() => runAt(i)}
-                    className={cn(
-                      'flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-sm text-foreground',
-                      i === activeIndex && 'bg-primary-soft',
-                    )}
+                    className="min-h-10 gap-3 px-3"
                   >
                     {c.icon}
                     <span
@@ -354,7 +351,7 @@ function CommandPalette({
                     {i === activeIndex ? (
                       <CornerDownLeftIcon className="size-3.5 text-muted-foreground" />
                     ) : null}
-                  </button>
+                  </Button>
                 </React.Fragment>
               )
             })}

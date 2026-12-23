@@ -3,6 +3,8 @@
  */
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
 import { getRunReport } from '@/lib/data/api/reports'
 import { PageHeader } from '@/components/phlo/page'
 import { Input } from '@/components/ui/input'
@@ -98,17 +100,17 @@ function ReportsPage() {
           </p>
         ) : null}
         {data.kind === 'unavailable' ? (
-          <p role="alert">
+          <Said tone="bad">
             Report unavailable. {data.message} No partial report or success
             outcome is inferred.
-          </p>
+          </Said>
         ) : null}
         {data.kind === 'report' ? (
           <>
-            <h2 className="break-all text-lg font-medium">
+            <Heading level={2} size="page">
               {data.report.project_id} / {data.report.run_id} / attempt{' '}
               {data.report.attempt}
-            </h2>
+            </Heading>
             <p>
               Terminal outcome:{' '}
               {data.report.terminal_outcome?.status ??
@@ -120,7 +122,7 @@ function ReportsPage() {
             </p>
             {data.report.gaps.length ? (
               <section aria-label="Evidence gaps">
-                <h3 className="text-sm font-medium">Evidence gaps</h3>
+                <Heading level={3}>Evidence gaps</Heading>
                 <ul>
                   {data.report.gaps.map((gap, index) => (
                     <li key={index}>

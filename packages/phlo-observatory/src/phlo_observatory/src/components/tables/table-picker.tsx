@@ -3,9 +3,10 @@ import * as React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getTables } from '@/lib/data/api/tables'
 import { useOwnQueryClient } from '@/lib/use-query-client'
-import { cn } from '@/lib/utils'
 import { tableName, teamName } from '@/lib/words'
 import { Input } from '@/components/ui/input'
+import { Said } from '@/components/ui/notice'
+import { Button } from '@/components/ui/button'
 import type { ListedTable } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
 
@@ -31,19 +32,15 @@ function Option({
   onPick: () => void
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="item"
       id={id}
       role="option"
       aria-selected={on}
       tabIndex={-1}
-      // The field would lose the focus, and close the list, before the click.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPick}
-      className={cn(
-        'flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-soft',
-        on && 'bg-soft',
-      )}
+      className="gap-3"
     >
       <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">
         {tableName(table.asset_id)}
@@ -51,7 +48,7 @@ function Option({
       <span className="shrink-0 text-[12.5px] text-muted-foreground">
         {teamName(table.team)}
       </span>
-    </button>
+    </Button>
   )
 }
 
@@ -137,16 +134,13 @@ export function TablePicker({
             />
           ))}
           {items.length ? null : (
-            <p
-              role="status"
-              className="m-0 px-2.5 py-2 text-[13px] text-text-3"
-            >
+            <Said tone="info" className="px-2.5 py-2">
               {found.isError
                 ? found.error.message
                 : found.isFetching || q !== text.trim()
                   ? 'Looking…'
                   : 'No table matches.'}
-            </p>
+            </Said>
           )}
         </div>
       ) : null}

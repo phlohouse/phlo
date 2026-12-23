@@ -2,6 +2,9 @@
  * Renders project-governed Dataset inventory and explicit unavailable evidence.
  */
 import { createFileRoute } from '@tanstack/react-router'
+import { FactGrid } from '@/components/ui/facts'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
 import { getDatasetInventory } from '@/lib/data/api/datasets'
 import { PageHeader } from '@/components/phlo/page'
 
@@ -39,16 +42,16 @@ function DatasetsPage() {
           declaration inventory are not listed here.
         </p>
         {result.kind === 'unavailable' ? (
-          <p role="alert">Inventory unavailable. {result.message}</p>
+          <Said tone="bad">Inventory unavailable. {result.message}</Said>
         ) : (
           <>
             {!result.data.items.length ? (
               <p>No governed Dataset declarations.</p>
             ) : null}
             {result.data.truncated ? (
-              <p role="status">
+              <Said tone="info">
                 Only the first 500 declarations are displayed.
-              </p>
+              </Said>
             ) : null}
             <div className="grid gap-4 lg:grid-cols-2">
               {result.data.items.map((dataset) => (
@@ -56,36 +59,33 @@ function DatasetsPage() {
                   key={dataset.dataset_id}
                   className="min-w-0 rounded border border-line p-4"
                 >
-                  <h2 className="break-all font-mono text-sm font-medium">
+                  <Heading level={2} code>
                     {dataset.dataset_id}
-                  </h2>
-                  <dl className="space-y-2 text-sm">
-                    <div>
-                      <dt>Owner</dt>
-                      <dd>{dataset.owner ?? 'Not recorded'}</dd>
-                    </div>
-                    <div>
-                      <dt>Publication state</dt>
-                      <dd>{dataset.publication_state ?? 'Not recorded'}</dd>
-                    </div>
-                    <div>
-                      <dt>Workflow / approval</dt>
-                      <dd>
-                        {dataset.workflow_state ?? 'Not recorded'} /{' '}
-                        {dataset.approval_state ?? 'Not recorded'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Classifications</dt>
-                      <dd>
-                        {dataset.classifications.join(', ') || 'Not declared'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Readiness for {dataset.readiness.action}</dt>
-                      <dd>{dataset.readiness.ready ? 'Ready' : 'Blocked'}</dd>
-                    </div>
-                  </dl>
+                  </Heading>
+                  <FactGrid
+                    items={[
+                      ['Owner', dataset.owner ?? 'Not recorded'],
+                      [
+                        'Publication state',
+                        dataset.publication_state ?? 'Not recorded',
+                      ],
+                      [
+                        'Workflow / approval',
+                        <>
+                          {dataset.workflow_state ?? 'Not recorded'}/{' '}
+                          {dataset.approval_state ?? 'Not recorded'}
+                        </>,
+                      ],
+                      [
+                        'Classifications',
+                        dataset.classifications.join(', ') || 'Not declared',
+                      ],
+                      [
+                        <>Readiness for {dataset.readiness.action}</>,
+                        dataset.readiness.ready ? 'Ready' : 'Blocked',
+                      ],
+                    ]}
+                  />
                   <ul className="text-sm">
                     {dataset.readiness.reasons.map((reason) => (
                       <li key={reason}>{reason}</li>

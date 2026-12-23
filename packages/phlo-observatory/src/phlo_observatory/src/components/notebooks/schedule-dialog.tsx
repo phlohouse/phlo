@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { Said } from '@/components/ui/notice'
 import type { NotebookSchedule } from '@/lib/data/api/notebooks'
 
 export type ScheduleChange = {
@@ -80,18 +80,14 @@ export function ScheduleDialog({
           )}
           <div className="flex flex-wrap gap-1.5">
             {CRON_PRESETS.map((preset) => (
-              <button
+              <Button
+                variant="chip"
                 key={preset.cron}
-                type="button"
+                aria-pressed={cron === preset.cron}
                 onClick={() => setCron(preset.cron)}
-                className={cn(
-                  'h-7 rounded-md border border-border px-2.5 text-[12.5px] text-text-2 hover:bg-soft',
-                  cron === preset.cron &&
-                    'border-primary bg-primary-soft text-foreground',
-                )}
               >
                 {preset.label}
-              </button>
+              </Button>
             ))}
           </div>
           <label className="flex flex-col gap-1 text-[13px]">
@@ -137,11 +133,7 @@ export function ScheduleDialog({
                 : `Paused: the notebook changed since ${schedule.owner} scheduled it. Save to resume it with your access.`
               : 'Runs use your access. A missed run is not caught up later.'}
           </p>
-          {error ? (
-            <p role="alert" className="text-xs text-bad-text">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
         <DialogFooter className="flex-wrap">
           {schedule ? (

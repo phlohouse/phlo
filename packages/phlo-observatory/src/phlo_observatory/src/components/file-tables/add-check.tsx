@@ -4,6 +4,7 @@ import { checkWords } from '@/lib/file-tables'
 import { Panel } from '@/components/activity/panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Quiet } from './path'
 import type { FileColumn, TableCheck } from '@/lib/data/api/file-tables'
 import type { Things } from '@/lib/file-tables'
@@ -44,9 +45,6 @@ function valueFor(rule: Rule, text: string): TableCheck['value'] | undefined {
   return text.trim() && Number.isFinite(value) ? value : undefined
 }
 
-const select =
-  'h-9 rounded-lg border border-input bg-card px-2.5 text-[13px] focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-soft focus-visible:outline-none'
-
 export function AddCheck({
   columns,
   words,
@@ -76,28 +74,27 @@ export function AddCheck({
         }}
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          <select
+          <Select
             aria-label="Column"
+            className="w-auto min-w-[150px]"
             value={name}
-            onChange={(event) => setName(event.target.value)}
-            className={select}
-          >
-            {columns.map((item) => (
-              <option key={item.name}>{item.name}</option>
-            ))}
-          </select>
-          <select
+            onValueChange={(picked) => setName(picked)}
+            options={[
+              ...columns.map((item) => ({
+                value: item.name,
+                label: item.name,
+              })),
+            ]}
+          />
+          <Select
             aria-label="What must be true"
+            className="w-auto min-w-[170px]"
             value={rule}
-            onChange={(event) => setRule(event.target.value as Rule)}
-            className={select}
-          >
-            {rules.map((item) => (
-              <option key={item} value={item}>
-                {ruleNames[item]}
-              </option>
-            ))}
-          </select>
+            onValueChange={(picked) => setRule(picked)}
+            options={[
+              ...rules.map((item) => ({ value: item, label: ruleNames[item] })),
+            ]}
+          />
           {rule === 'required' || rule === 'unique' ? null : (
             <Input
               aria-label={rule === 'one_of' ? 'The values' : 'The number'}

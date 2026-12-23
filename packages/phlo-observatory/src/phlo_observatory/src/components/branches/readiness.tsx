@@ -1,6 +1,7 @@
 /** Keeps observed pre-merge checks visible outside the approval dialog. */
 import { CircleCheckIcon, CircleDashedIcon, CircleXIcon } from 'lucide-react'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
+import { Heading } from '@/components/ui/heading'
 import type { BranchCheck } from '@/lib/data/api/branches'
 
 export function BranchReadiness({
@@ -17,10 +18,10 @@ export function BranchReadiness({
   return (
     <section aria-label="Pre-merge checks" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <Heading level={3} size="label">
           Pre-merge checks
-        </h3>
-        <Button
+        </Heading>
+        <ActionButton
           operation="v1_branch_checks"
           actionContext={branchName ? { branch_name: branchName } : undefined}
           variant="outline"
@@ -29,7 +30,7 @@ export function BranchReadiness({
           onClick={onChecks}
         >
           Run checks
-        </Button>
+        </ActionButton>
       </div>
       <ul className="m-0 list-none divide-y divide-line-soft p-0">
         {(['contracts', 'tests', 'audits'] as const).map((name) => {

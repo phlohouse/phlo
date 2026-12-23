@@ -3,10 +3,13 @@ import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon } from 'lucide-react'
 import { z } from 'zod'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { CheckLine } from '@/components/ui/checkbox'
 import { getDataProducts } from '@/lib/data/api/data-products'
 import { NewProduct } from '@/components/data-products/new-product'
 import { PageHeader } from '@/components/phlo/page'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 
@@ -45,13 +48,13 @@ function ProductsPage() {
         title="Data products"
         meta="Curated sets of Datasets with an owner and purpose"
         actions={
-          <Button
+          <ActionButton
             operation="v1_data_product_create"
             onClick={() => setCreating(true)}
           >
             <PlusIcon />
             New data product
-          </Button>
+          </ActionButton>
         }
       />
       <div className="flex shrink-0 flex-wrap items-center gap-4 border-b border-line px-5 py-3 text-[13px]">
@@ -61,21 +64,19 @@ function ProductsPage() {
         <span className="text-muted-foreground">
           Draft declarations · {data.env}
         </span>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={archived}
-            onChange={(event) =>
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  archived: event.target.checked,
-                }),
-              })
-            }
-          />
+        <CheckLine
+          checked={archived}
+          onCheckedChange={(on) =>
+            void navigate({
+              search: (previous) => ({
+                ...previous,
+                archived: on,
+              }),
+            })
+          }
+        >
           Include archived definitions
-        </label>
+        </CheckLine>
       </div>
       <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4 p-5">
@@ -120,7 +121,7 @@ function ProductsPage() {
                     {product.classifications.join(', ')}
                   </Badge>
                 </div>
-                <h2 className="text-[15px] font-medium">{product.name}</h2>
+                <Heading level={2}>{product.name}</Heading>
                 <p className="line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">
                   {product.purpose}
                 </p>
@@ -142,15 +143,15 @@ function ProductsPage() {
             </p>
           ) : null}
         </div>
-        <aside className="space-y-4 border-t border-line bg-raised p-5 text-[13px] lg:border-t-0 lg:border-l">
-          <h2 className="text-[15px] font-medium">Access requests</h2>
+        <SidePanel>
+          <Heading level={2}>Access requests</Heading>
           <p className="text-muted-foreground">
             Client sharing and access requests are not available for draft
             product declarations. No access is granted by adding a Dataset.
           </p>
-          <h3 className="border-t border-line pt-4 font-medium">
+          <Heading level={3} className="border-t border-line pt-4">
             Canonical governance
-          </h3>
+          </Heading>
           <p className="text-muted-foreground">
             Each member keeps its own Dataset identity, policy verdict and
             publication state. Open a product to inspect missing declarations
@@ -159,7 +160,7 @@ function ProductsPage() {
           <Link to="/datasets" search={{ env: data.env }}>
             Inspect governed Datasets
           </Link>
-        </aside>
+        </SidePanel>
       </div>
     </>
   )

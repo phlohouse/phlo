@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Said } from '@/components/ui/notice'
 import type { TableList } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
 
@@ -48,14 +49,6 @@ function useChange() {
   return { busy, error, change }
 }
 
-function Problem({ children }: { children?: string }) {
-  return children ? (
-    <p role="alert" className="m-0 text-[13px] text-bad-text">
-      {children}
-    </p>
-  ) : null
-}
-
 function Lists({ env, asset }: { env: Env; asset: string }) {
   const [lists, setLists] = React.useState<Array<TableList> | null>()
   const [name, setName] = React.useState('')
@@ -78,13 +71,9 @@ function Lists({ env, asset }: { env: Env; asset: string }) {
         ),
       )
     })
-  if (lists === undefined)
-    return (
-      <p role="status" className="m-0 text-[13px] text-text-3">
-        Reading your lists…
-      </p>
-    )
-  if (lists === null) return <Problem>Your lists could not be read.</Problem>
+  if (lists === undefined) return <Said tone="info">Reading your lists…</Said>
+  if (lists === null)
+    return <Said tone="bad">Your lists could not be read.</Said>
   return (
     <>
       {lists.map((list) => (
@@ -129,7 +118,7 @@ function Lists({ env, asset }: { env: Env; asset: string }) {
           Make a list
         </Button>
       </form>
-      <Problem>{error}</Problem>
+      <Said tone="bad">{error}</Said>
     </>
   )
 }
@@ -221,7 +210,7 @@ export function ListActions({
                 maxLength={80}
                 onChange={(event) => setName(event.target.value)}
               />
-              <Problem>{error}</Problem>
+              <Said tone="bad">{error}</Said>
             </DialogBody>
             <DialogFooter>
               <Button

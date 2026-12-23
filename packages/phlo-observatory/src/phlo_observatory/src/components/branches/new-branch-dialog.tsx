@@ -1,7 +1,7 @@
 /** Collects and submits the details for a new branch. */
 import * as React from 'react'
 import { GitBranchIcon, InfoIcon } from 'lucide-react'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import {
   Dialog,
   DialogBody,
@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Mono } from '@/components/phlo/status'
+import { Said } from '@/components/ui/notice'
 import type { BranchRef } from '@/lib/data/api/branches'
 
 export function NewBranchDialog({
@@ -91,17 +92,13 @@ export function NewBranchDialog({
                 }))}
               />
             </div>
-            {error ? (
-              <p className="m-0 text-sm text-bad-text" role="alert">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter className="flex-wrap">
             <span className="w-full min-w-0 truncate text-[13px] text-muted-foreground sm:w-auto">
               Creates <Mono className="text-xs">{name}</Mono>
             </span>
-            <Button
+            <ActionButton
               type="button"
               variant="outline"
               size="lg"
@@ -109,15 +106,15 @@ export function NewBranchDialog({
               onClick={onClose}
             >
               Cancel
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               operation="v1_branch_create"
               type="submit"
               size="lg"
               disabled={!valid || !fromRef || busy}
             >
               {busy ? 'Creating…' : 'Create branch'}
-            </Button>
+            </ActionButton>
           </DialogFooter>
         </form>
       </DialogContent>

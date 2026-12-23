@@ -6,6 +6,8 @@ import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
 import type { Column } from '@/components/ui/table'
 import type { QueryResult, QuerySession } from '@/lib/data/api/query'
 
@@ -102,12 +104,12 @@ function AuditFailureGroups({ result }: { result: QueryResult }) {
   const max = Math.max(...groups.map(([, count]) => count))
   return (
     <section aria-label="Failure distribution" className="space-y-3">
-      <h3 className="m-0 text-sm font-medium">
+      <Heading level={3}>
         Where the failures come from{' '}
         <span className="font-normal text-muted-foreground">
           · by {column.replaceAll('_', ' ')}
         </span>
-      </h3>
+      </Heading>
       <ul className="m-0 list-none space-y-2 p-0">
         {groups.map(([label, count]) => (
           <li
@@ -199,7 +201,7 @@ export function AuditRows({ env, sql }: { env: string; sql: string }) {
     <section aria-label="Failing row investigation" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="m-0 text-sm font-medium">Failing rows</h3>
+          <Heading level={3}>Failing rows</Heading>
           {result ? (
             <span className="text-xs text-muted-foreground">
               {result.rows.length}
@@ -238,15 +240,9 @@ export function AuditRows({ env, sql }: { env: string; sql: string }) {
         detection.
       </p>
       {error || session?.error ? (
-        <p role="alert" className="text-sm text-bad-text">
-          {error ?? session?.error}
-        </p>
+        <Said tone="bad">{error ?? session?.error}</Said>
       ) : null}
-      {pending ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Reading failing rows…
-        </p>
-      ) : null}
+      {pending ? <Said>Reading failing rows…</Said> : null}
       <AuditRowsResult result={result} />
       {session?.status === 'completed' ? (
         <p className="m-0 break-all text-xs text-muted-foreground">

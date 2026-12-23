@@ -4,8 +4,12 @@ import { Link } from '@tanstack/react-router'
 import { getMetricPreviewSql } from '@/lib/data/api/metrics'
 import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { ResultsGrid } from '@/components/query/result-views'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { CheckLine } from '@/components/ui/checkbox'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { MetricModel } from '@/lib/data/api/metrics'
 
@@ -65,11 +69,8 @@ export function MetricModelPreview({
     }
   }
   return (
-    <aside
-      aria-label="Metric preview"
-      className="flex min-w-0 shrink-0 flex-col gap-4 border-t border-line p-5 xl:w-[360px] xl:border-t-0 xl:border-l"
-    >
-      <h2 className="m-0 text-sm font-medium">Try this model</h2>
+    <SidePanel from="xl" aria-label="Metric preview" className="xl:w-[360px]">
+      <Heading level={2}>Try this model</Heading>
       <p className="m-0 text-xs text-muted-foreground">
         Runs the saved version against current data on {model.nessie_ref}.
         Requires Query preview and dataset query permission.
@@ -77,30 +78,25 @@ export function MetricModelPreview({
       <fieldset className="grid gap-2 border-0 p-0">
         <legend className="mb-2 text-xs text-muted-foreground">Group by</legend>
         {model.dimensions.map((dimension) => (
-          <label
+          <CheckLine
             key={dimension.name}
-            className="flex items-center gap-2 text-[13px]"
+            checked={groups.includes(dimension.name)}
+            onCheckedChange={(on) =>
+              setGroups((items) =>
+                on
+                  ? [...items, dimension.name]
+                  : items.filter((item) => item !== dimension.name),
+              )
+            }
           >
-            <input
-              type="checkbox"
-              checked={groups.includes(dimension.name)}
-              onChange={(event) =>
-                setGroups((items) =>
-                  event.target.checked
-                    ? [...items, dimension.name]
-                    : items.filter((item) => item !== dimension.name),
-                )
-              }
-              className="accent-primary"
-            />
             {dimension.name}
             <span className="ml-auto text-xs text-muted-foreground">
               {dimension.kind}
             </span>
-          </label>
+          </CheckLine>
         ))}
       </fieldset>
-      <Button
+      <ActionButton
         operation="v1_metric_model_preview"
         onClick={() => void preview()}
         disabled={
@@ -110,32 +106,25 @@ export function MetricModelPreview({
         }
       >
         {busy ? `Query ${session?.status ?? 'starting'}…` : 'Run preview'}
-      </Button>
+      </ActionButton>
       {model.source_status === 'unavailable' ? (
-        <p role="status" className="m-0 text-sm text-warn-text">
+        <Said tone="warn">
           {model.source_reason ??
             'The saved source is unavailable. Edit the draft to select an available source before previewing.'}
-        </p>
+        </Said>
       ) : null}
       {!queryPermission.allowed ? (
         <p className="m-0 text-xs text-muted-foreground">
           {queryPermission.reason}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="m-0 text-sm text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
       {session?.status === 'completed' && session.result ? (
         <div className="flex max-h-[320px] min-h-[150px] flex-col overflow-hidden rounded-lg border border-line">
-          <p
-            role="status"
-            className="m-0 border-b border-line px-3 py-2 text-xs text-ok-text"
-          >
+          <Said tone="ok" className="border-b border-line px-3 py-2">
             {session.result.rows.length} returned rows
             {session.result.has_more ? ' · truncated' : ''}
-          </p>
+          </Said>
           <ResultsGrid result={session.result} />
         </div>
       ) : null}
@@ -149,18 +138,18 @@ export function MetricModelPreview({
               {sql}
             </pre>
           </details>
-          <Button
+          <ActionButton
             variant="outline"
             render={<Link to="/query" search={{ env, sql }} />}
           >
             Open in Query
-          </Button>
+          </ActionButton>
         </>
       ) : null}
       <p className="m-0 border-t border-line pt-4 text-xs text-muted-foreground">
         Draft preview is not a verified question or a published semantic model.
         Definitions do not change data or access.
       </p>
-    </aside>
+    </SidePanel>
   )
 }

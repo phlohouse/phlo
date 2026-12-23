@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Mono } from '@/components/phlo/status'
+import { Said } from '@/components/ui/notice'
 import type { GitState } from '@/lib/data/api/notebook-publish'
 
 function Note({
@@ -175,11 +176,7 @@ function CommitForm({
           Only the files you tick go into the commit, with you as its author.
           Anything else already staged is left alone.
         </p>
-        {refused ? (
-          <p role="alert" className="text-xs text-bad-text">
-            {refused}
-          </p>
-        ) : null}
+        {refused ? <Said tone="bad">{refused}</Said> : null}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>

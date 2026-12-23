@@ -17,6 +17,8 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
 import { engineLabelFor, useQueryEngines } from './engine-label'
 import type { CellState, NotebookCell } from '@/lib/notebook'
 import type {
@@ -518,14 +520,7 @@ export function NotebookOutline({
       <div className="mt-5 pb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
         This notebook
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1.5 text-[12.5px]">
-        {facts.map(([label, value]) => (
-          <React.Fragment key={label}>
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="truncate text-right text-text-2">{value}</dd>
-          </React.Fragment>
-        ))}
-      </dl>
+      <Facts items={facts.map(([label, value]) => [label, value] as const)} />
     </aside>
   )
 }
@@ -543,26 +538,19 @@ export function SaveStatus({
 }) {
   if (state === 'conflict')
     return (
-      <span
-        role="alert"
-        className="inline-flex items-center gap-1.5 text-bad-text"
-      >
+      <Said tone="bad" as="span" className="inline-flex items-center gap-1.5">
         Someone changed this file since you opened it.
-        <button
-          type="button"
-          onClick={onReload}
-          className="text-link underline underline-offset-2"
-        >
+        <Button variant="link" onClick={onReload}>
           Reload it
-        </button>
+        </Button>
         (your edits here will be lost)
-      </span>
+      </Said>
     )
   if (state === 'error')
     return (
-      <span role="alert" className="text-bad-text">
+      <Said tone="bad" as="span">
         Not saved. {error}
-      </span>
+      </Said>
     )
   if (state === 'saving') return <span>Saving…</span>
   return <span>{dirty ? 'Unsaved changes · ⌘S to save' : 'Saved'}</span>

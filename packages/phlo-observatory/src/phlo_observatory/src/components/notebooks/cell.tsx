@@ -38,6 +38,8 @@ import {
 import { Segmented } from '@/components/ui/toggle-group'
 import { Dot } from '@/components/phlo/status'
 import { cn } from '@/lib/utils'
+import { Notice } from '@/components/ui/notice'
+import { Input } from '@/components/ui/input'
 import {
   onSelectedEngine,
   useEngineLabel,
@@ -130,18 +132,14 @@ function Outputs({ run }: { run: CellRun }) {
           )
         if (output.type === 'error')
           return (
-            <div
-              key={index}
-              role="alert"
-              className="rounded-md border border-bad-line bg-bad-wash px-3 py-2"
-            >
+            <Notice tone="bad" key={index}>
               <div className="text-[12.5px] font-medium text-bad-text">
                 {output.ename ?? 'Error'}
               </div>
               <pre className="m-0 mt-1 max-h-72 overflow-auto font-mono text-[12px] leading-5 whitespace-pre-wrap text-text-2">
                 {output.text}
               </pre>
-            </div>
+            </Notice>
           )
         return (
           <pre
@@ -358,21 +356,21 @@ function TextCell(props: CellProps) {
         </>
       ) : (
         <div className="flex items-start gap-2 px-0.5 py-1">
-          <button
-            type="button"
+          <Button
+            variant="bare"
             aria-label={`Edit text cell ${index + 1}`}
             onDoubleClick={() => editable && setEditing(true)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && editable) setEditing(true)
             }}
-            className="min-w-0 flex-1 cursor-text rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
+            className="block min-w-0 flex-1 cursor-text"
           >
             {cell.source.trim() ? (
               <Markdown source={cell.source} />
             ) : (
               <span className="text-sm text-faint">Empty text cell</span>
             )}
-          </button>
+          </Button>
           <div className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
             {menu}
           </div>
@@ -397,7 +395,7 @@ function NameField({
   React.useEffect(() => setDraft(cell.name ?? ''), [cell.name])
   const valid = draft === '' || RESULT_NAME.test(draft)
   return (
-    <input
+    <Input
       aria-label={`Result name for cell ${index + 1}`}
       aria-invalid={!valid}
       value={draft}
@@ -414,10 +412,6 @@ function NameField({
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()
       }}
-      className={cn(
-        'h-6 max-w-[16rem] min-w-[4ch] rounded-md bg-transparent px-1 [field-sizing:content] font-mono text-[13px] font-medium text-foreground outline-none placeholder:font-normal placeholder:text-faint hover:bg-soft focus:bg-soft',
-        !valid && 'text-bad-text',
-      )}
     />
   )
 }
@@ -472,12 +466,9 @@ function CellResults({
   return (
     <>
       {state?.message ? (
-        <div
-          role="alert"
-          className="border-t border-bad-line bg-bad-wash px-3.5 py-2 text-[12.5px] text-bad-text"
-        >
+        <Notice tone="bad" className="border-t">
           {state.message}
-        </div>
+        </Notice>
       ) : null}
       {state?.run ? <Outputs run={state.run} /> : null}
       {state?.run?.table ? (
@@ -505,20 +496,21 @@ function RunButton({
   onRun: () => void
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon-sm"
       aria-label={`Run ${label}`}
       title={canRun ? 'Run cell (Shift+Enter)' : (blocked ?? 'Kernels are off')}
       disabled={!canRun || running}
       onClick={onRun}
-      className="inline-flex size-7 items-center justify-center rounded-md text-primary hover:bg-primary-soft disabled:cursor-not-allowed disabled:text-faint disabled:hover:bg-transparent"
+      className="text-primary"
     >
       {running ? (
         <Loader2Icon className="size-3.5 animate-spin" />
       ) : (
         <PlayIcon className="size-3.5 fill-current" />
       )}
-    </button>
+    </Button>
   )
 }
 

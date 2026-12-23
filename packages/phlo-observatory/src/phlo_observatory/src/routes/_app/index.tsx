@@ -19,7 +19,6 @@ import { homeRest, homeTitle, homeView } from '@/lib/home'
 import { remember, useRemembered } from '@/lib/remembered'
 import { ago } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { cn } from '@/lib/utils'
 import {
   are,
   counted,
@@ -41,11 +40,12 @@ import { Start } from '@/components/file-tables/start'
 import { FixRowLink } from '@/components/file-tables/fix-link'
 import { EmptyState, PanelUnavailable } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
+import { Heading } from '@/components/ui/heading'
 import type * as React from 'react'
 import type { LucideIcon } from 'lucide-react'
-import type { HomeView, Problem } from '@/lib/home'
+import type { HomeView } from '@/lib/home'
 import type { Activity } from '@/lib/data/api/activity'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
 import type { Env } from '@/lib/data/types'
@@ -268,9 +268,9 @@ function TeamChoice({
         {names.map((team) => {
           const on = chosen.includes(team)
           return (
-            <button
+            <Button
+              variant="chip"
               key={team}
-              type="button"
               aria-pressed={on}
               onClick={() =>
                 remember(
@@ -280,13 +280,9 @@ function TeamChoice({
                     : [...chosen, team],
                 )
               }
-              className={cn(
-                'h-8 cursor-pointer rounded-full border border-border px-3 text-[13px] text-text-2 hover:bg-soft',
-                on && 'border-primary bg-primary-soft text-foreground',
-              )}
             >
               {teamName(team)}
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -312,9 +308,9 @@ function Item({
       {tile}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline gap-3">
-          <h3 className="m-0 min-w-0 flex-1 text-sm font-semibold break-words">
+          <Heading level={3} className="min-w-0 flex-1">
             {title}
-          </h3>
+          </Heading>
           {when ? (
             <span className="shrink-0 text-[12.5px] text-muted-foreground">
               {when}
@@ -530,9 +526,9 @@ function Later({
   return (
     <section aria-labelledby="later-heading" className="flex flex-col gap-2">
       <Eyebrow>
-        <h2 id="later-heading" className="m-0 text-[inherit] font-normal">
+        <Heading level={2} id="later-heading">
           When you have a minute
-        </h2>
+        </Heading>
       </Eyebrow>
       <Panel className="px-4">
         <ul className="m-0 list-none p-0">

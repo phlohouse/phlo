@@ -1,7 +1,7 @@
 /** Presents merge evidence and collects approval for a branch merge. */
 import * as React from 'react'
 import { CircleCheckIcon, ClockIcon, GitMergeIcon } from 'lucide-react'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { ActionGroup } from '@/components/ui/action-group'
 import {
   Dialog,
@@ -14,6 +14,7 @@ import {
 import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
+import { Said } from '@/components/ui/notice'
 import type {
   BranchAction,
   BranchCheck,
@@ -99,7 +100,7 @@ export function MergeDialog({
           </p>
           <ChecksSummary checks={checks} />
           <ActionGroup>
-            <Button
+            <ActionButton
               operation="v1_branch_checks"
               actionContext={{ branch_name: branch.name }}
               variant="outline"
@@ -107,8 +108,8 @@ export function MergeDialog({
               onClick={onChecks}
             >
               Run checks
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               operation="v1_branch_trial_merge"
               actionContext={{ branch_name: branch.name }}
               variant="outline"
@@ -116,7 +117,7 @@ export function MergeDialog({
               onClick={() => onTrial(message.trim())}
             >
               Trial merge
-            </Button>
+            </ActionButton>
           </ActionGroup>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="merge-message">
@@ -154,24 +155,20 @@ export function MergeDialog({
                 : ''}
             </p>
           ) : null}
-          {error ? (
-            <p className="m-0 text-sm text-bad-text" role="alert">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
         <DialogFooter className="flex-wrap">
-          <Button variant="outline" onClick={onClose}>
+          <ActionButton variant="outline" onClick={onClose}>
             Cancel
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             operation="v1_branch_merge"
             actionContext={{ branch_name: branch.name }}
             disabled={busy || !message.trim() || !version}
             onClick={() => version && onMerge(message.trim(), version)}
           >
             Sign and merge
-          </Button>
+          </ActionButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

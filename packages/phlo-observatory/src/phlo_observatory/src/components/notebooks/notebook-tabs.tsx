@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { XIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   dirtyPaths,
   dropDraft,
@@ -94,14 +95,15 @@ export function NotebookTabs({
                 />
               ) : null}
             </Link>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-xs"
               aria-label={`Close ${fileName(path)}`}
               onClick={() => close(path)}
-              className="mr-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-faint hover:bg-soft hover:text-foreground"
+              className="mr-1"
             >
               <XIcon className="size-3" />
-            </button>
+            </Button>
           </div>
         )
       })}
