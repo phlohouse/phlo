@@ -107,7 +107,7 @@ export const getSources = createServerFn({ method: 'GET' })
         }),
       ),
     ])
-    return { ...sources, jobs }
+    return { ...sources, jobs, observed_at: new Date().toISOString() }
   })
 
 /** Source kinds declared by the installed ingestion packages. */
@@ -168,7 +168,7 @@ async function validated(
     valid: false,
     warnings: [] as Array<string>,
     errors: [
-      'Files were created, but validation could not be completed. Inspect the files before continuing.',
+      'The file is written, but phlo could not check it. Read it before you go on.',
     ],
   }))
   return { file, ...outcome }

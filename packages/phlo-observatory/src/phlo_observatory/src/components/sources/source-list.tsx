@@ -1,0 +1,201 @@
+/** The tables that are loaded straight from a source, and what loads each of them. */
+import { Link } from '@tanstack/react-router'
+import { sourceJobIds } from '@/lib/data/api/sources'
+import { moment } from '@/lib/time'
+import { formatJobLabel } from '@/lib/utils'
+import { tableName } from '@/lib/words'
+import { StateMark } from '@/components/ui/marks'
+import { buttonVariants } from '@/components/ui/button'
+import { FactStrip } from '@/components/ui/facts'
+import { Said } from '@/components/ui/notice'
+import { Block, Line, Lines, PickHeader } from '@/components/ui/split'
+import { DataTable, RowButton } from '@/components/ui/table'
+import type * as React from 'react'
+import type { Steps } from '@/components/activity/cause'
+import type { MarkTone } from '@/components/ui/marks'
+import type { Column } from '@/components/ui/table'
+import type { Source, getSources } from '@/lib/data/api/sources'
+
+type Jobs = Awaited<ReturnType<typeof getSources>>['jobs']
+
+const freshness: Record<
+  NonNullable<Source['freshness_status']>,
+  { tone: MarkTone; says: string }
+> = {
+  fresh: { tone: 'ok', says: 'Up to date' },
+  stale: { tone: 'warn', says: 'Behind' },
+  unknown: { tone: 'none', says: 'Not known' },
+}
+const freshnessOf = (source: Source) =>
+  freshness[source.freshness_status ?? 'unknown']
+
+const cameFrom = (source: Source) =>
+  source.source_name ?? source.compute_kind ?? 'Not said'
+
+const loadedAt = (source: Source, zone: string, now: string) =>
+  source.last_materialization_at
+    ? moment(source.last_materialization_at, zone, now)
+    : 'Never'
+
+const columns = (
+  zone: string,
+  now: string,
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<Source>> => [
+  {
+    key: 'table',
+    head: 'Table',
+    title: ({ id }) => id,
+    className: 'max-lg:flex-1',
+    cell: (source) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <StateMark tone={freshnessOf(source).tone} />
+        <RowButton
+          onClick={() => onPick(source.id)}
+          aria-current={source.id === picked ? 'true' : undefined}
+          className="font-mono text-[12.5px]"
+        >
+          {tableName(source.id)}
+        </RowButton>
+      </span>
+    ),
+  },
+  {
+    key: 'from',
+    head: 'Comes from',
+    width: '26%',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    title: cameFrom,
+    cell: cameFrom,
+  },
+  {
+    key: 'state',
+    head: 'Up to date?',
+    width: '104px',
+    className: 'text-muted-foreground',
+    cell: (source) => freshnessOf(source).says,
+  },
+  {
+    key: 'loaded',
+    head: 'Last loaded',
+    width: '116px',
+    className: 'text-muted-foreground',
+    cell: (source) => loadedAt(source, zone, now),
+  },
+]
+
+export function SourceRows({
+  rows,
+  zone,
+  now,
+  picked,
+  onPick,
+  empty,
+}: {
+  rows: Array<Source>
+  zone: string
+  now: string
+  picked: string | undefined
+  onPick: (id: string) => void
+  empty: React.ReactNode
+}) {
+  return (
+    <DataTable
+      label="Sources"
+      frameless
+      stacks
+      rows={rows}
+      rowKey={({ id }) => id}
+      isSelected={({ id }) => id === picked}
+      columns={columns(zone, now, picked, onPick)}
+      empty={empty}
+    />
+  )
+}
+
+export function SourcePane({
+  env,
+  source,
+  jobs,
+  zone,
+  now,
+  ...steps
+}: Steps & {
+  env: string
+  source: Source
+  jobs: Jobs
+  zone: string
+  now: string
+}) {
+  const quiet = buttonVariants({ variant: 'outline' })
+  const loadedBy =
+    jobs.state === 'available' ? sourceJobIds(source, jobs.data.items) : []
+  return (
+    <>
+      <PickHeader
+        mark={<StateMark tone={freshnessOf(source).tone} />}
+        title={<span title={source.id}>{tableName(source.id)}</span>}
+        code
+        {...steps}
+        actions={
+          <>
+            {source.last_run_id ? (
+              <Link
+                to="/runs/$runId"
+                params={{ runId: source.last_run_id }}
+                search={{ env }}
+                className={quiet}
+              >
+                Its last run
+              </Link>
+            ) : null}
+            <Link
+              to="/assets/$assetId"
+              params={{ assetId: source.id }}
+              search={{ env }}
+              className={quiet}
+            >
+              Open the table
+            </Link>
+          </>
+        }
+      >
+        {source.description ?? 'Nobody has said what this is yet.'}
+      </PickHeader>
+      <FactStrip
+        items={[
+          ['Comes from', cameFrom(source)],
+          ['Last loaded', loadedAt(source, zone, now)],
+          ['Is it up to date?', freshnessOf(source).says],
+          ['Owner', source.owner ?? 'Nobody named'],
+        ]}
+      />
+      <Block title="Jobs that load it" flush={loadedBy.length > 0}>
+        {loadedBy.length ? (
+          <Lines label="Jobs that load it" lined>
+            {loadedBy.map((job) => (
+              <Line key={job}>
+                <Link
+                  to="/pipelines/$jobName"
+                  params={{ jobName: job }}
+                  search={{ env }}
+                  className="font-mono text-[12.5px]"
+                >
+                  {formatJobLabel(job)}
+                </Link>
+              </Line>
+            ))}
+          </Lines>
+        ) : (
+          <Said>
+            {jobs.state === 'unavailable'
+              ? `The jobs could not be read. ${jobs.error}`
+              : 'No job loads it. Someone has to load it by hand.'}
+          </Said>
+        )}
+      </Block>
+    </>
+  )
+}

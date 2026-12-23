@@ -62,7 +62,7 @@ describe('metric preview', () => {
         env="sandbox"
       />,
     )
-    const button = screen.getByRole('button', { name: 'Run preview' })
+    const button = screen.getByRole('button', { name: 'Run' })
     expect((button as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByRole('status').textContent).toContain(
       'The saved table was removed from this ref.',
@@ -95,10 +95,8 @@ describe('metric preview', () => {
     const user = userEvent.setup()
     render(<MetricModelPreview model={model} env="sandbox" />)
     await user.click(screen.getByRole('checkbox', { name: /product/ }))
-    await user.click(screen.getByRole('button', { name: 'Run preview' }))
-    expect((await screen.findByRole('status')).textContent).toContain(
-      '1 returned rows',
-    )
+    await user.click(screen.getByRole('button', { name: 'Run' }))
+    expect((await screen.findByRole('status')).textContent).toContain('1 row')
     expect(execute).toHaveBeenCalledWith({ data: { env: 'sandbox', sql } })
     expect(previewSql).toHaveBeenCalledWith({
       data: { env: 'sandbox', id: 'batch_release', group_by: ['product'] },
@@ -109,16 +107,16 @@ describe('metric preview', () => {
     previewSql.mockResolvedValue({ version: 2, sql: 'SELECT1' })
     const user = userEvent.setup()
     const rendered = render(<MetricModelPreview model={model} env="sandbox" />)
-    await user.click(screen.getByRole('button', { name: 'Run preview' }))
+    await user.click(screen.getByRole('button', { name: 'Run' }))
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'model changed',
+      'draft changed',
     )
     expect(execute).not.toHaveBeenCalled()
     rendered.unmount()
     previewSql.mockResolvedValue({ version: 1, sql: 'SELECT1' })
     execute.mockRejectedValue(new Error('Dataset query permission denied'))
     render(<MetricModelPreview model={model} env="sandbox" />)
-    await user.click(screen.getByRole('button', { name: 'Run preview' }))
+    await user.click(screen.getByRole('button', { name: 'Run' }))
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Dataset query permission denied',
     )

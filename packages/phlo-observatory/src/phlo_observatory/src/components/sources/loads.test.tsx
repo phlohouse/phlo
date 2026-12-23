@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-/** Filters real evidence and keeps unknown counts and private receipt identity visible. */
+/** Narrows and reads on through the loads, and says what phlo does not know. */
 import {
   act,
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -73,46 +74,40 @@ const data: LoadsPage = {
     },
   ],
 }
-describe('Loads inventory', () => {
-  it('continues through empty pages, preserves loaded filters and retries the same failed cursor', async () => {
+const list = () => screen.getByRole('table', { name: 'Loads' })
+const find = (words: string) =>
+  fireEvent.change(screen.getByLabelText('Find a file, table or run'), {
+    target: { value: words },
+  })
+const fact = (name: string) => screen.getByText(name).nextElementSibling
+
+describe('the list of loads', () => {
+  it('reads on through empty pages, keeps what was typed, and tries the same page again', async () => {
     vi.mocked(getLoads)
       .mockResolvedValueOnce({ ...data, items: [], next_cursor: 'scan-next' })
-      .mockRejectedValueOnce(new Error('Provider temporarily unavailable'))
+      .mockRejectedValueOnce(new Error('The lakehouse did not answer'))
       .mockResolvedValueOnce({
         ...data,
         items: [{ ...base, id: 'older', name: 'older-results.csv' }],
       })
     render(<LoadsInventory data={{ ...data, next_cursor: 'first-next' }} />)
-    fireEvent.change(screen.getByLabelText('Find a file, table or run'), {
-      target: { value: 'older' },
-    })
+    find('older')
+    expect(await screen.findByText('No load matches.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Show older loads' }))
+    await waitFor(() => expect(getLoads).toHaveBeenCalledTimes(1))
     fireEvent.click(
-      screen.getByRole('button', { name: 'Load more observations' }),
-    )
-    await screen.findByText(/loaded across 2 pages/)
-    expect(
-      screen.getByText('No authorized observations match these filters.'),
-    ).toBeTruthy()
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Load more observations' }),
+      await screen.findByRole('button', { name: 'Show older loads' }),
     )
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Provider temporarily unavailable',
+      'The lakehouse did not answer',
     )
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry loading observations' }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(
-      await screen.findByRole('button', { name: /older-results.csv/ }),
+      await within(list()).findByRole('button', { name: 'older-results.csv' }),
     ).toBeTruthy()
+    expect(screen.getByText('1 of 3 loads.')).toBeTruthy()
     expect(
-      screen.getByText(/1 visible observations from 3 loaded across 3 pages/),
-    ).toBeTruthy()
-    expect(
-      screen.getByText(/Filters and export apply only to loaded pages/),
-    ).toBeTruthy()
-    expect(
-      screen.queryByRole('button', { name: 'Load more observations' }),
+      screen.queryByRole('button', { name: 'Show older loads' }),
     ).toBeNull()
     expect(getLoads).toHaveBeenNthCalledWith(2, {
       data: { env: 'sandbox', after: 'scan-next' },
@@ -121,7 +116,8 @@ describe('Loads inventory', () => {
       data: { env: 'sandbox', after: 'scan-next' },
     })
   })
-  it('does not append a late old-environment page to the new inventory', async () => {
+
+  it('does not add a late page of one environment to the list of another', async () => {
     let finish!: (page: LoadsPage) => void
     vi.mocked(getLoads).mockReturnValue(
       new Promise((resolve) => {
@@ -131,13 +127,10 @@ describe('Loads inventory', () => {
     const view = render(
       <LoadsInventory data={{ ...data, next_cursor: 'old-cursor' }} />,
     )
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Load more observations' }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Show older loads' }))
     expect(
-      screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Loading observations…',
-      }).disabled,
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Reading…' })
+        .disabled,
     ).toBe(true)
     view.rerender(
       <LoadsInventory
@@ -154,46 +147,40 @@ describe('Loads inventory', () => {
         items: [{ ...base, id: 'late', name: 'late-old-results.csv' }],
       }),
     )
-    expect(screen.getByRole('button', { name: /qa-results.csv/ })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'qa-results.csv' })).toBeTruthy()
     expect(
-      screen.queryByRole('button', { name: /late-old-results.csv/ }),
+      screen.queryByRole('button', { name: 'late-old-results.csv' }),
     ).toBeNull()
-    expect(
-      screen.getByText(/1 visible observations from 1 loaded across 1 page/),
-    ).toBeTruthy()
+    expect(screen.getByText('1 load.')).toBeTruthy()
   })
-  it('opens the actual loaded receipt, preserves exact snapshot and avoids cross-grain totals', () => {
+
+  it('shows the exact run and snapshot of a file, and the way to the file', () => {
     render(<LoadsInventory data={data} />)
-    const aside = screen.getByRole('complementary', {
-      name: 'Selected load evidence',
-    })
-    expect(within(aside).getByText('9007199254740993')).toBeTruthy()
-    expect(within(aside).getByText('actual-candidate-run')).toBeTruthy()
-    expect(
-      within(aside).getByRole('link', { name: 'Open private upload' }),
-    ).toBeTruthy()
-    expect(within(aside).queryByRole('link', { name: 'Open run' })).toBeNull()
-    expect(
-      screen.getByText(/their row counts are not added together/),
-    ).toBeTruthy()
+    expect(screen.getByText('9007199254740993')).toBeTruthy()
+    expect(screen.getByText('actual-candidate-run')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Open the file' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Open the run' })).toBeNull()
   })
-  it('filters by status and source, showing absent failure counts as unknown', async () => {
+
+  it('narrows by how it went and by source, and says when a count is not known', async () => {
     render(<LoadsInventory data={data} />)
-    await choose('Status', 'run failure')
-    expect(screen.getByText(/1 visible observations/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /lims.csv/ })).toBeNull()
-    const aside = screen.getByRole('complementary', {
-      name: 'Selected load evidence',
-    })
-    expect(within(aside).getByText('failed-run')).toBeTruthy()
-    expect(within(aside).getAllByText('Not recorded').length).toBeGreaterThan(0)
-    expect(within(aside).getByRole('link', { name: 'Open run' })).toBeTruthy()
+    await choose('How it went', 'Failed')
+    expect(screen.getByText('1 of 2 loads.')).toBeTruthy()
+    expect(
+      within(list()).queryByRole('button', { name: 'lims.csv' }),
+    ).toBeNull()
+    expect(screen.getByText('failed-run')).toBeTruthy()
+    expect(
+      screen
+        .getAllByText('Rows')
+        .some((name) => name.nextElementSibling?.textContent === 'Not known'),
+    ).toBe(true)
+    expect(screen.getByRole('link', { name: 'Open the run' })).toBeTruthy()
     await choose('Source', 'Reviewed CSV')
-    expect(
-      screen.getByText('No authorized observations match these filters.'),
-    ).toBeTruthy()
+    expect(screen.getByText('No load matches.')).toBeTruthy()
   })
-  it('searches actual run and reference identifiers and exports only visible observations', () => {
+
+  it('finds a load by its run, and saves only what is shown', async () => {
     const create = vi.fn(() => 'blob:local')
     const revoke = vi.fn()
     vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke })
@@ -201,18 +188,19 @@ describe('Loads inventory', () => {
       .spyOn(HTMLAnchorElement.prototype, 'click')
       .mockImplementation(() => {})
     render(<LoadsInventory data={data} />)
-    fireEvent.change(screen.getByLabelText('Find a file, table or run'), {
-      target: { value: 'actual-candidate-run' },
-    })
-    expect(screen.getByText(/1 visible observations/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Export observations' }))
+    find('actual-candidate-run')
+    expect(await screen.findByText('1 of 2 loads.')).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Save this list as a file' }),
+    )
     expect(create).toHaveBeenCalledTimes(1)
     expect(click).toHaveBeenCalledTimes(1)
     expect(revoke).toHaveBeenCalledWith('blob:local')
     click.mockRestore()
     vi.unstubAllGlobals()
   })
-  it('keeps upload creation separate from unknown load time and actual run timing', () => {
+
+  it('does not show the time of an upload as the time of a load', () => {
     render(
       <LoadsInventory
         data={{
@@ -224,28 +212,20 @@ describe('Loads inventory', () => {
               upload_filename: 'original-results.csv',
               upload_created_at: '2026-10-20T10:00:00Z',
               upload_actor: 'quality-owner',
-              timestamp_basis: 'unavailable',
-              run_started_at: null,
-              run_ended_at: null,
             },
           ],
         }}
       />,
     )
-    const evidence = within(
-      screen.getByRole('complementary', { name: 'Selected load evidence' }),
-    )
     expect(
-      screen.getByRole('button', { name: /original-results.csv/ }),
+      screen.getByRole('button', { name: 'original-results.csv' }),
     ).toBeTruthy()
-    expect(evidence.getByText('quality-owner')).toBeTruthy()
+    expect(fact('Uploaded by')?.textContent).toBe('quality-owner')
+    expect(fact('Uploaded')?.textContent).toContain('20 Oct')
     expect(
-      evidence.getByText('Uploaded at (not load time)').nextElementSibling
-        ?.textContent,
-    ).toBe('2026-10-20T10:00:00Z')
-    for (const label of ['Observation timestamp', 'Run started', 'Run ended'])
-      expect(evidence.getByText(label).nextElementSibling?.textContent).toBe(
-        'Not recorded',
-      )
+      screen
+        .getAllByText('Loaded')
+        .some((name) => name.nextElementSibling?.textContent === 'Not known'),
+    ).toBe(true)
   })
 })

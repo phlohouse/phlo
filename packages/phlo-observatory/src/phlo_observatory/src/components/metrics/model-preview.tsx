@@ -6,8 +6,8 @@ import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { ResultsGrid } from '@/components/query/result-views'
 import { ActionButton } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
-import { SidePanel } from '@/components/ui/side'
-import { Heading } from '@/components/ui/heading'
+import { Block } from '@/components/ui/split'
+import { counted } from '@/lib/words'
 import { Said } from '@/components/ui/notice'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Fold } from '@/components/ui/fold'
@@ -45,7 +45,7 @@ export function MetricModelPreview({
       })
       if (!active.current) return
       if (generated.version !== model.version)
-        throw new Error('The model changed. Reload it before previewing.')
+        throw new Error('The draft changed. Load the page again first.')
       setSql(generated.sql)
       let next = await submitQuery({ data: { env, sql: generated.sql } })
       while (
@@ -63,91 +63,87 @@ export function MetricModelPreview({
     } catch (caught) {
       if (active.current)
         setError(
-          caught instanceof Error ? caught.message : 'Metric preview failed.',
+          caught instanceof Error ? caught.message : 'That did not work.',
         )
     } finally {
       if (active.current) setBusy(false)
     }
   }
   return (
-    <SidePanel from="xl" aria-label="Metric preview" className="xl:w-[360px]">
-      <Heading level={2}>Try this model</Heading>
-      <p className="m-0 text-xs text-muted-foreground">
-        Runs the saved version against current data on {model.nessie_ref}.
-        Requires Query preview and dataset query permission.
-      </p>
-      <fieldset className="grid gap-2 border-0 p-0">
-        <legend className="mb-2 text-xs text-muted-foreground">Group by</legend>
-        {model.dimensions.map((dimension) => (
-          <CheckLine
-            key={dimension.name}
-            checked={groups.includes(dimension.name)}
-            onCheckedChange={(on) =>
-              setGroups((items) =>
-                on
-                  ? [...items, dimension.name]
-                  : items.filter((item) => item !== dimension.name),
-              )
-            }
-          >
-            {dimension.name}
-            <span className="ml-auto text-xs text-muted-foreground">
-              {dimension.kind}
-            </span>
-          </CheckLine>
-        ))}
-      </fieldset>
-      <ActionButton
-        operation="v1_metric_model_preview"
-        onClick={() => void preview()}
-        disabled={
-          busy ||
-          model.source_status === 'unavailable' ||
-          !queryPermission.allowed
-        }
-      >
-        {busy ? `Query ${session?.status ?? 'starting'}…` : 'Run preview'}
-      </ActionButton>
-      {model.source_status === 'unavailable' ? (
-        <Said tone="warn">
-          {model.source_reason ??
-            'The saved source is unavailable. Edit the draft to select an available source before previewing.'}
-        </Said>
-      ) : null}
-      {!queryPermission.allowed ? (
-        <p className="m-0 text-xs text-muted-foreground">
-          {queryPermission.reason}
-        </p>
-      ) : null}
-      {error ? <Said tone="bad">{error}</Said> : null}
-      {session?.status === 'completed' && session.result ? (
-        <div className="flex max-h-[320px] min-h-[150px] flex-col overflow-hidden rounded-lg border border-line">
-          <Said tone="ok" className="border-b border-line px-3 py-2">
-            {session.result.rows.length} returned rows
-            {session.result.has_more ? ' · truncated' : ''}
+    <Block title="Try it">
+      <div className="flex flex-col gap-2">
+        {model.dimensions.length ? (
+          <fieldset className="m-0 flex flex-wrap gap-x-5 gap-y-1 border-0 p-0">
+            <legend className="mb-1 p-0 text-[12.5px] text-muted-foreground">
+              Split it by
+            </legend>
+            {model.dimensions.map((dimension) => (
+              <CheckLine
+                key={dimension.name}
+                checked={groups.includes(dimension.name)}
+                onCheckedChange={(on) =>
+                  setGroups((items) =>
+                    on
+                      ? [...items, dimension.name]
+                      : items.filter((item) => item !== dimension.name),
+                  )
+                }
+              >
+                {dimension.name}
+              </CheckLine>
+            ))}
+          </fieldset>
+        ) : null}
+        <ActionButton
+          operation="v1_metric_model_preview"
+          className="self-start"
+          onClick={() => void preview()}
+          disabled={
+            busy ||
+            model.source_status === 'unavailable' ||
+            !queryPermission.allowed
+          }
+        >
+          {busy ? 'Running…' : 'Run'}
+        </ActionButton>
+        {model.source_status === 'unavailable' ? (
+          <Said tone="warn">
+            {model.source_reason ??
+              'phlo can’t read its table. Edit the draft and choose another one.'}
           </Said>
-          <ResultsGrid result={session.result} />
-        </div>
-      ) : null}
-      {sql ? (
-        <>
-          <Fold title="Show SQL">
-            <pre className="max-h-72 overflow-auto rounded-lg bg-background p-3 font-mono text-xs whitespace-pre-wrap">
-              {sql}
-            </pre>
-          </Fold>
-          <ActionButton
-            variant="outline"
-            render={<Link to="/query" search={{ env, sql }} />}
-          >
-            Open in Query
-          </ActionButton>
-        </>
-      ) : null}
-      <p className="m-0 border-t border-line pt-4 text-xs text-muted-foreground">
-        Draft preview is not a verified question or a published semantic model.
-        Definitions do not change data or access.
-      </p>
-    </SidePanel>
+        ) : null}
+        {!queryPermission.allowed ? (
+          <p className="m-0 text-[12.5px] text-muted-foreground">
+            {queryPermission.reason}
+          </p>
+        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
+        {session?.status === 'completed' && session.result ? (
+          <div className="flex max-h-[320px] min-h-[150px] flex-col overflow-hidden rounded-lg border border-line">
+            <Said tone="ok" className="border-b border-line px-2.5 py-1">
+              {counted(session.result.rows.length, 'row')}
+              {session.result.has_more ? ', and there are more' : ''}
+            </Said>
+            <ResultsGrid result={session.result} />
+          </div>
+        ) : null}
+        {sql ? (
+          <>
+            <Fold title="Show SQL">
+              <pre className="max-h-72 overflow-auto rounded-md bg-sunken p-2 font-mono text-xs whitespace-pre-wrap">
+                {sql}
+              </pre>
+            </Fold>
+            <ActionButton
+              variant="outline"
+              className="self-start"
+              render={<Link to="/query" search={{ env, sql }} />}
+            >
+              Open in Query
+            </ActionButton>
+          </>
+        ) : null}
+      </div>
+    </Block>
   )
 }

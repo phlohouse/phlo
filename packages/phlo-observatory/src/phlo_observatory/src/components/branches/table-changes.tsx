@@ -1,12 +1,11 @@
 /** Expands real table changes into schema differences pinned to observed branch heads. */
 import * as React from 'react'
-import { ChevronDownIcon } from 'lucide-react'
 import { getBranchSchemaDiff } from '@/lib/data/api/branches'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/table'
 import { Said } from '@/components/ui/notice'
-import { Heading } from '@/components/ui/heading'
+import { Block } from '@/components/ui/split'
+import { counted } from '@/lib/words'
 import type {
   BranchDiff,
   BranchSchemaComparison,
@@ -44,66 +43,57 @@ function TableChange({
       setError(
         caught instanceof Error
           ? caught.message
-          : 'Schema comparison unavailable.',
+          : 'The columns could not be read.',
       )
     } finally {
       setPending(false)
     }
   }
   return (
-    <li className="overflow-hidden rounded-lg border border-line">
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-raised px-3 py-3">
-        <span className="min-w-0 break-all font-mono text-xs">
+    <li className="flex flex-col gap-1.5 border-t border-line-soft px-3 py-1.5 first:border-t-0">
+      <span className="flex min-w-0 items-center gap-2">
+        <span
+          className="min-w-0 flex-1 truncate font-mono text-[12.5px]"
+          title={change.key}
+        >
           {change.key}
         </span>
-        <Badge variant="outline">{change.status}</Badge>
-      </div>
-      <div className="space-y-3 p-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          onClick={() => void load()}
-        >
-          <ChevronDownIcon className="size-3.5" />
-          {pending
-            ? 'Loading schemas…'
-            : schema
-              ? 'Refresh column comparison'
-              : 'Compare columns'}
+        <span className="text-muted-foreground">{change.status}</span>
+        <Button variant="link" disabled={pending} onClick={() => void load()}>
+          {pending ? 'Reading…' : schema ? 'Read again' : 'Its columns'}
         </Button>
-        {schema ? (
-          <DataTable
-            label={`Observed column changes for ${change.key}`}
-            rows={schema.columns}
-            rowKey={(column) => column.name}
-            empty="No primitive column changes. Table content changed without a field-definition difference."
-            columns={[
-              {
-                key: 'target',
-                head: `On ${diff.target}`,
-                kind: 'code',
-                className: 'bg-bad-soft text-bad-text',
-                cell: (column) =>
-                  column.target
-                    ? `- ${column.target.name} ${column.target.type}`
-                    : 'Absent',
-              },
-              {
-                key: 'source',
-                head: `On ${diff.source}`,
-                kind: 'code',
-                className: 'bg-ok-wash text-ok-text',
-                cell: (column) =>
-                  column.source
-                    ? `+ ${column.source.name} ${column.source.type}`
-                    : 'Absent',
-              },
-            ]}
-          />
-        ) : null}
-        {error ? <Said tone="bad">{error}</Said> : null}
-      </div>
+      </span>
+      {schema ? (
+        <DataTable
+          label={`Columns of ${change.key} that change`}
+          rows={schema.columns}
+          rowKey={(column) => column.name}
+          empty="Its columns stay the same. Only its rows change."
+          columns={[
+            {
+              key: 'target',
+              head: `On ${diff.target}`,
+              kind: 'code',
+              className: 'bg-bad-soft text-bad-text',
+              cell: (column) =>
+                column.target
+                  ? `- ${column.target.name} ${column.target.type}`
+                  : 'Not there',
+            },
+            {
+              key: 'source',
+              head: `On ${diff.source}`,
+              kind: 'code',
+              className: 'bg-ok-wash text-ok-text',
+              cell: (column) =>
+                column.source
+                  ? `+ ${column.source.name} ${column.source.type}`
+                  : 'Not there',
+            },
+          ]}
+        />
+      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
     </li>
   )
 }
@@ -116,12 +106,19 @@ export function BranchTableChanges({
   diff: BranchDiff
 }) {
   return (
-    <section className="space-y-3">
-      <Heading level={3} size="label">
-        Table changes{diff.truncated ? ' · first 500' : ''}
-      </Heading>
+    <Block
+      title="Tables that change"
+      aside={
+        diff.truncated
+          ? 'The first 500'
+          : diff.items.length
+            ? counted(diff.items.length, 'table')
+            : undefined
+      }
+      flush={diff.items.length > 0}
+    >
       {diff.items.length ? (
-        <ul className="m-0 list-none space-y-3 p-0">
+        <ul className="m-0 list-none p-0">
           {diff.items.map((change) => (
             <TableChange
               key={`${change.key}:${diff.source_hash}:${diff.target_hash}`}
@@ -132,10 +129,8 @@ export function BranchTableChanges({
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] text-muted-foreground">
-          No table changes against {diff.target}.
-        </p>
+        <Said>No table differs from {diff.target}.</Said>
       )}
-    </section>
+    </Block>
   )
 }

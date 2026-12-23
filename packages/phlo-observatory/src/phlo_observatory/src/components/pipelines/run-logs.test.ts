@@ -13,9 +13,9 @@ import {
   runLogVirtualizerOptions,
   visibleRunLogRows,
 } from './run-logs'
-import type { getPipelineJob } from '@/lib/data/api/pipelines'
+import type { getRunLogPage } from '@/lib/data/api/pipelines'
 
-type Events = NonNullable<Awaited<ReturnType<typeof getPipelineJob>>['events']>
+type Events = Awaited<ReturnType<typeof getRunLogPage>>
 type Event = Events['items'][number]
 
 it('reports unavailable initial log evidence instead of presenting an empty run', () => {

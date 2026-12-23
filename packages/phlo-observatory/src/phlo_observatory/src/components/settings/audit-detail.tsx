@@ -1,123 +1,137 @@
-/** Displays the signed details and payload of an audit record. */
-import { Mono } from '@/components/phlo/status'
-import { Heading } from '@/components/ui/heading'
-import { Facts } from '@/components/ui/facts'
-import { Card } from '@/components/ui/card'
+/** One event of the audit log: who did what, whether it was allowed, and its signature. */
+import { dayAndClock } from '@/lib/time'
+import { number, sentence } from '@/lib/words'
+import { FactStrip, Facts } from '@/components/ui/facts'
 import { Fold } from '@/components/ui/fold'
-import { Notice } from '@/components/ui/notice'
+import { StateMark } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
+import { Block, PickHeader } from '@/components/ui/split'
+import type { Steps } from '@/components/activity/cause'
 import type { AuditRecord, AuditSignature } from '@/lib/data/api/admin'
+
+const said = (value: string | null | undefined) =>
+  value ? sentence(value.replaceAll('_', ' ')) : 'Not said'
+
+const decisions: Record<string, string> = {
+  allow: 'Allowed',
+  deny: 'Refused',
+}
 
 export function AuditDetail({
   record,
   signature,
-}: {
+  zone,
+  ...steps
+}: Steps & {
   record: AuditRecord
   signature?: AuditSignature
+  zone: string
 }) {
-  const event = record.event
-  const actorOrReason = describeActorOrReason(record)
+  const { event } = record
+  const refused = event.decision === 'deny'
+  const more = event.attributes ?? {}
   return (
     <>
-      <div className="flex flex-col gap-1.5">
-        <Heading level={3} size="label">
-          Event #{record.sequence_number}
-        </Heading>
-        <Heading level={2}>{event.action}</Heading>
-        <Mono className="truncate text-xs">
-          {event.resource_type ?? 'resource'} · {event.resource_id ?? '—'}
-        </Mono>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <div className="text-[13.5px] text-muted-foreground">
-          {actorOrReason.label}
-        </div>
-        <div className="text-[13.5px] leading-normal">
-          {actorOrReason.value}
-        </div>
-      </div>
-      <Facts
-        keyWidth={96}
+      <PickHeader
+        mark={<StateMark tone={refused ? 'bad' : 'ok'} />}
+        title={event.action}
+        code
+        {...steps}
+      >
+        {event.reason_code ? said(event.reason_code) : null}
+      </PickHeader>
+      <FactStrip
         items={[
-          ['Decision', event.decision ?? '—'],
-          ['Outcome', event.outcome ?? '—'],
+          ['Who', event.actor_subject],
+          ['When', dayAndClock(record.sealed_at, zone)],
+          ['Allowed?', decisions[event.decision ?? ''] ?? said(event.decision)],
+          ['How it ended', said(event.outcome)],
         ]}
       />
-      <SignatureEvidence event={event} signature={signature} />
-      <div className="flex flex-col gap-1.5">
-        <div className="text-[13.5px] text-muted-foreground">
-          Linked resource
-        </div>
-        <Mono className="truncate text-xs">
-          {event.resource_type ?? 'resource'} · {event.resource_id ?? '—'}
-        </Mono>
-      </div>
-      {event.attributes && Object.keys(event.attributes).length > 0 ? (
-        <Fold title="Raw event attributes">
-          <pre className="m-0 overflow-x-auto rounded-[10px] border border-border bg-card p-3 text-[11px] whitespace-pre-wrap break-all">
-            {JSON.stringify(event.attributes, null, 2)}
-          </pre>
-        </Fold>
+      <Block title="What it was done to">
+        <Facts
+          keyWidth={96}
+          items={[
+            ['Kind', said(event.resource_type)],
+            [
+              'Name',
+              <span key="name" className="font-mono text-[12.5px]">
+                {event.resource_id ?? 'Not said'}
+              </span>,
+            ],
+            ['Done by', said(event.actor_type)],
+          ]}
+        />
+      </Block>
+      <Block title="Signature">
+        {signature ? (
+          <Signed signature={signature} zone={zone} />
+        ) : (
+          <Said>
+            {typeof more.signature_id === 'string'
+              ? 'It was signed, but you may not see the signature.'
+              : refused
+                ? 'It was refused, so nobody signed it.'
+                : 'Nobody had to sign this.'}
+          </Said>
+        )}
+      </Block>
+      {Object.keys(more).length ? (
+        <Block title="More about it">
+          <Fold title="Everything phlo wrote down">
+            <pre className="m-0 font-mono text-[12px] break-all whitespace-pre-wrap">
+              {JSON.stringify(more, null, 2)}
+            </pre>
+          </Fold>
+        </Block>
       ) : null}
-      <div className="flex flex-col gap-1 xl:mt-auto">
-        <div className="text-[13.5px] text-muted-foreground">Record hash</div>
-        <div className="font-mono text-[11.5px] break-all text-text-3">
-          {record.record_hash}
-        </div>
-        <div className="font-mono text-[11.5px] break-all text-text-3">
-          Previous: {record.previous_hash}
-        </div>
-      </div>
+      <Block title="Its place in the log">
+        <Facts
+          keyWidth={96}
+          items={[
+            ['Number', number(record.sequence_number)],
+            ['Hash', <Hash key="own">{record.record_hash}</Hash>],
+            ['One before', <Hash key="before">{record.previous_hash}</Hash>],
+          ]}
+        />
+      </Block>
     </>
   )
 }
 
-function SignatureEvidence({
-  event,
-  signature,
-}: {
-  event: AuditRecord['event']
-  signature?: AuditSignature
-}) {
-  return signature ? (
-    <Card className="gap-2.5 p-3.5">
-      <Heading level={3} size="label">
-        Signature manifest
-      </Heading>
-      <Facts
-        keyWidth={96}
-        items={[
-          ['Signed by', signature.signer_subject],
-          ['Meaning', signature.meaning],
-          ['Signed at', signature.signed_at],
-          ['Assurance', signature.authentication_assurance],
-          ['Action', signature.action],
-          ['Record', `${signature.target_type} · ${signature.target_id}`],
-          ['Revision', signature.target_version],
-          ['Consumed', signature.consumed_at ?? 'Not consumed'],
-          ...(signature.justification
-            ? [['Justification', signature.justification] as const]
-            : []),
-          ['Signature', signature.signature_hash],
-        ]}
-      />
-    </Card>
-  ) : (
-    <Notice tone={event.decision === 'deny' ? 'bad' : 'quiet'}>
-      {typeof event.attributes?.signature_id === 'string'
-        ? 'Signature evidence is linked, but its manifest is not accessible to your account.'
-        : event.decision === 'deny'
-          ? 'This action was refused. No signature evidence is recorded.'
-          : 'No signature evidence is recorded for this action.'}
-    </Notice>
-  )
+function Hash({ children }: { children: string }) {
+  return <span className="font-mono text-[12px] break-all">{children}</span>
 }
 
-function describeActorOrReason(record: AuditRecord) {
-  const event = record.event
-  return event.reason_code
-    ? { label: 'Reason', value: event.reason_code }
-    : {
-        label: 'Actor',
-        value: `${event.actor_subject} (${event.actor_type ?? 'unknown'}) · ${record.sealed_at}`,
-      }
+function Signed({
+  signature,
+  zone,
+}: {
+  signature: AuditSignature
+  zone: string
+}) {
+  return (
+    <Facts
+      keyWidth={96}
+      items={[
+        ['By', signature.signer_subject],
+        ['Meaning', signature.meaning],
+        ['When', dayAndClock(signature.signed_at, zone)],
+        ['Signed in with', signature.authentication_assurance],
+        ['For', signature.action],
+        ['On', `${signature.target_type} ${signature.target_id}`],
+        ['Version', signature.target_version],
+        [
+          'Used',
+          signature.consumed_at
+            ? dayAndClock(signature.consumed_at, zone)
+            : 'Not yet',
+        ],
+        ...(signature.justification
+          ? [['Why', signature.justification] as const]
+          : []),
+        ['Hash', <Hash key="hash">{signature.signature_hash}</Hash>],
+      ]}
+    />
+  )
 }

@@ -1,12 +1,11 @@
-/** Investigates current failing rows using the existing scoped query service. */
+/** The rows of a table that fail its check now, read when someone asks. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { ExternalLinkIcon, PlayIcon } from 'lucide-react'
+import { clock } from '@/lib/time'
 import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { DataTable } from '@/components/ui/table'
-import { Heading } from '@/components/ui/heading'
+import { Block } from '@/components/ui/split'
 import { Said } from '@/components/ui/notice'
 import type { Column } from '@/components/ui/table'
 import type { QueryResult, QuerySession } from '@/lib/data/api/query'
@@ -58,7 +57,7 @@ function useIncidentQuery(env: string) {
             setError(
               caught instanceof Error
                 ? caught.message
-                : 'Could not refresh query status.',
+                : 'phlo could not see how the question is doing.',
             )
         })
     }, 600)
@@ -81,7 +80,7 @@ function useIncidentQuery(env: string) {
         setError(
           caught instanceof Error
             ? caught.message
-            : 'Could not load failing rows.',
+            : 'phlo could not read the rows.',
         )
     } finally {
       if (mounted.current) setSubmitting(false)
@@ -90,6 +89,7 @@ function useIncidentQuery(env: string) {
   return { session, error, pending: submitting || (!!running && !error), start }
 }
 
+/** Which batch, assay or analyst has most of the rows that fail. */
 function AuditFailureGroups({ result }: { result: QueryResult }) {
   const column = ['batch_id', 'assay', 'analyst'].find((name) =>
     result.columns.some((item) => item.name === name),
@@ -97,50 +97,44 @@ function AuditFailureGroups({ result }: { result: QueryResult }) {
   if (!column || !result.rows.length) return null
   const counts = new Map<string, number>()
   for (const row of result.rows) {
-    const value = String(row[column] ?? 'Unknown')
+    const value = String(row[column] ?? 'Nothing')
     counts.set(value, (counts.get(value) ?? 0) + 1)
   }
   const groups = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8)
   const max = Math.max(...groups.map(([, count]) => count))
   return (
-    <section aria-label="Failure distribution" className="space-y-3">
-      <Heading level={3}>
-        Where the failures come from{' '}
-        <span className="font-normal text-muted-foreground">
-          · by {column.replaceAll('_', ' ')}
-        </span>
-      </Heading>
-      <ul className="m-0 list-none space-y-2 p-0">
+    <Block
+      title={`By ${column.replaceAll('_', ' ')}`}
+      aside={
+        groups.length < counts.size
+          ? `The 8 biggest of ${counts.size}`
+          : undefined
+      }
+    >
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {groups.map(([label, count]) => (
           <li
             key={label}
-            className="grid grid-cols-[minmax(80px,130px)_1fr_36px] items-center gap-3 text-xs"
+            className="grid grid-cols-[minmax(80px,130px)_1fr_36px] items-center gap-3"
           >
-            <span className="truncate font-mono" title={label}>
+            <span className="truncate font-mono text-[12.5px]" title={label}>
               {label}
             </span>
-            <span className="h-2 overflow-hidden rounded-sm bg-raised">
+            <span className="h-1.5 overflow-hidden rounded-sm bg-soft">
               <span
                 className="block h-full rounded-sm bg-bad"
                 style={{ width: `${(count / max) * 100}%` }}
               />
             </span>
-            <span className="text-right font-mono tabular-nums">{count}</span>
+            <span className="text-right tabular-nums">{count}</span>
           </li>
         ))}
       </ul>
-      <p className="m-0 text-xs text-muted-foreground">
-        Counts describe{' '}
-        {result.has_more ? 'the first 100 returned' : 'the returned'} current
-        failing rows
-        {groups.length < counts.size
-          ? `. Showing the 8 largest of ${counts.size} groups`
-          : ''}
-        .
-      </p>
-    </section>
+    </Block>
   )
 }
+
+const SHOWN = 8
 
 function FailingRowsTable({ result }: { result: QueryResult }) {
   const preferred = [
@@ -160,8 +154,9 @@ function FailingRowsTable({ result }: { result: QueryResult }) {
     : result.columns.slice(0, 7).map((column) => column.name)
   return (
     <DataTable
-      label="Current failing rows"
-      rows={result.rows.slice(0, 8)}
+      label="The rows that fail now"
+      frameless
+      rows={result.rows.slice(0, SHOWN)}
       columns={visible.map((name): Column<QueryResult['rows'][number]> => ({
         key: name,
         head: name,
@@ -173,82 +168,76 @@ function FailingRowsTable({ result }: { result: QueryResult }) {
   )
 }
 
-function AuditRowsResult({
+function howMany({ rows, has_more }: QueryResult) {
+  const all = `${rows.length}${has_more ? '+' : ''}`
+  return rows.length > SHOWN ? `${SHOWN} of ${all}` : all
+}
+
+/** What to make of the rows, and when they were read. */
+function RowsNote({
+  session,
   result,
+  zone,
 }: {
-  result: QueryResult | null | undefined
+  session?: QuerySession
+  result?: QueryResult | null
+  zone: string
 }) {
-  if (!result) return null
-  if (!result.rows.length)
-    return (
-      <p className="rounded-lg border border-line p-4 text-[13px]">
-        No rows currently fail this predicate. The original incident evidence
-        remains unchanged.
-      </p>
-    )
   return (
-    <>
-      <FailingRowsTable result={result} />
-      <AuditFailureGroups result={result} />
-    </>
+    <Said>
+      {result && !result.rows.length
+        ? 'No row fails now.'
+        : 'These are the rows that fail now. The table can have changed since the incident was opened.'}
+      {session?.status === 'completed'
+        ? ` Read at ${clock(session.updated_at, zone)}.`
+        : ''}
+    </Said>
   )
 }
 
-export function AuditRows({ env, sql }: { env: string; sql: string }) {
+export function AuditRows({
+  env,
+  sql,
+  zone,
+}: {
+  env: string
+  sql: string
+  zone: string
+}) {
   const { session, error, pending, start } = useIncidentQuery(env)
   const result = session?.status === 'completed' ? session.result : undefined
+  const problem = error ?? session?.error
   return (
-    <section aria-label="Failing row investigation" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Heading level={3}>Failing rows</Heading>
-          {result ? (
-            <span className="text-xs text-muted-foreground">
-              {result.rows.length}
-              {result.has_more ? '+' : ''} rows · showing{' '}
-              {Math.min(result.rows.length, 8)}
-            </span>
-          ) : null}
-          <Badge variant="outline">Current data</Badge>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to="/query"
-            search={{ env, sql }}
-            className="inline-flex items-center gap-1.5 text-xs"
-          >
-            <ExternalLinkIcon className="size-3.5" /> Open in Query
-          </Link>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pending}
-            onClick={() => void start(sql)}
-          >
-            <PlayIcon className="size-3.5" />
-            {pending
-              ? 'Loading…'
-              : result
-                ? 'Refresh rows'
-                : 'Load failing rows'}
-          </Button>
-        </div>
-      </div>
-      <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-        Runs a read-only query in {env} using your dataset permissions. Results
-        show the current table, which may differ from the rows at incident
-        detection.
-      </p>
-      {error || session?.error ? (
-        <Said tone="bad">{error ?? session?.error}</Said>
+    <>
+      <Block
+        title="The rows that fail"
+        aside={
+          <>
+            {result?.rows.length ? howMany(result) : null}
+            <Link to="/query" search={{ env, sql }}>
+              Open in Query
+            </Link>
+            <Button
+              variant="link"
+              disabled={pending}
+              onClick={() => void start(sql)}
+            >
+              {pending ? 'Looking…' : result ? 'Look again' : 'Look for them'}
+            </Button>
+          </>
+        }
+      >
+        {problem ? <Said tone="bad">{problem}</Said> : null}
+        <RowsNote session={session} result={result} zone={zone} />
+      </Block>
+      {result?.rows.length ? (
+        <>
+          <div className="shrink-0 border-b border-line">
+            <FailingRowsTable result={result} />
+          </div>
+          <AuditFailureGroups result={result} />
+        </>
       ) : null}
-      {pending ? <Said>Reading failing rows…</Said> : null}
-      <AuditRowsResult result={result} />
-      {session?.status === 'completed' ? (
-        <p className="m-0 break-all text-xs text-muted-foreground">
-          Query {session.id} · ref {session.nessie_ref} · {session.updated_at}
-        </p>
-      ) : null}
-    </section>
+    </>
   )
 }

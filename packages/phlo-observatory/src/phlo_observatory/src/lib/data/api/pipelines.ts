@@ -113,7 +113,6 @@ export type JobSchedule = z.infer<typeof schedulesSchema>['items'][number]
 const jobRequest = z.object({
   env: environmentSchema,
   id: z.string().min(1),
-  run: z.string().min(1).optional(),
 })
 const runLogRequest = z.object({
   env: environmentSchema,
@@ -186,74 +185,22 @@ export const getPipelineList = createServerFn({ method: 'GET' })
 
 export const getPipelineJob = createServerFn({ method: 'GET' })
   .validator(jobRequest)
-  .handler(async ({ data: { env, id, run } }) => {
-    const job = await phloApi(
-      `api/v1/jobs/${encodeURIComponent(id)}?env=${env}`,
-      jobSchema,
-    )
-    const [runs, schedules, summary, patterns, jobs, maintenance] =
-      await Promise.all([
-        readRuns(env, id),
-        phloApi(
-          `api/v1/jobs/${encodeURIComponent(id)}/schedules?env=${env}`,
-          schedulesSchema,
-          { env },
-        ),
-        phloApi(
-          `api/v1/jobs/${encodeURIComponent(id)}/summary?env=${env}`,
-          z.object({
-            env: environmentSchema,
-            scanned_runs: z.number(),
-            counts_by_status: z.record(z.string(), z.number()),
-            duration_histogram_seconds: z.record(z.string(), z.number()),
-          }),
-          { env },
-        ),
-        phloApi(
-          `api/v1/jobs/${encodeURIComponent(id)}/patterns?env=${env}`,
-          z.object({
-            env: environmentSchema,
-            scanned_runs: z.number(),
-            items: z.array(
-              z.object({
-                kind: z.enum(['failure', 'slow_run']),
-                count: z.number(),
-                run_ids: z.array(z.string()),
-              }),
-            ),
-          }),
-          { env },
-        ),
-        phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env }),
-        phloApi(`api/v1/maintenance-windows?env=${env}`, maintenanceSchema, {
-          env,
-        }),
-      ])
-    const selected = run
-      ? await phloApi(
-          `api/v1/runs/${encodeURIComponent(run)}?env=${env}`,
-          runSchema,
-        )
-      : (runs[0] ?? null)
-    if (selected && selected.job_id !== id)
-      throw new Error('The selected run belongs to a different job.')
-    let events: z.infer<typeof eventsSchema> | null = null
-    if (selected) {
-      events = await readRunLogPage({ env, id, run: selected.run_id })
-    }
+  .handler(async ({ data: { env, id } }) => {
+    const [job, runs, schedules] = await Promise.all([
+      phloApi(`api/v1/jobs/${encodeURIComponent(id)}?env=${env}`, jobSchema),
+      readRuns(env, id),
+      phloApi(
+        `api/v1/jobs/${encodeURIComponent(id)}/schedules?env=${env}`,
+        schedulesSchema,
+        { env },
+      ),
+    ])
     return {
       job,
       runs,
       schedules: schedules.items,
-      summary,
-      patterns,
-      siblings: job.domain
-        ? jobs.items.filter((item) => item.domain === job.domain)
-        : [],
-      maintenance,
-      selected,
-      events,
       env,
+      observed_at: new Date().toISOString(),
     }
   })
 
@@ -287,8 +234,6 @@ async function readRunLogPage({
     throw new Error('Run event cursor did not advance.')
   return page
 }
-
-export const getRunTimeline = getPipelineList
 
 const operationRequest = z.object({
   env: environmentSchema,

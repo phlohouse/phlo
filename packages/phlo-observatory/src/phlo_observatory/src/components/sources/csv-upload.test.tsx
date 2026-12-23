@@ -92,7 +92,7 @@ describe('retained CSV review', () => {
     expect(screen.queryByRole('link', { name: upload.filename })).toBeNull()
     const user = userEvent.setup()
     await user.click(
-      screen.getByRole('button', { name: 'Retry payload reclamation' }),
+      screen.getByRole('button', { name: 'Finish deleting the file' }),
     )
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
@@ -138,9 +138,7 @@ describe('retained CSV review', () => {
       />,
     )
     const user = userEvent.setup()
-    await user.click(
-      screen.getByRole('button', { name: 'Reclaim file payload' }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Delete the file' }))
     await user.type(
       screen.getByLabelText('Confirmation identity'),
       upload.upload_id,
@@ -238,7 +236,7 @@ describe('retained CSV review', () => {
       <CsvUploadReview env="sandbox" initial={upload} onRetained={vi.fn()} />,
     )
     await userEvent.click(
-      screen.getByRole('button', { name: 'Review recorded candidate' }),
+      screen.getByRole('button', { name: 'Read what was kept' }),
     )
     await userEvent.click(
       await screen.findByRole('button', { name: 'Prepare source handoff' }),
@@ -261,7 +259,7 @@ describe('retained CSV review', () => {
     ).toBeNull()
     expect(screen.queryByText(/Candidate evidence verified/)).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Review recorded candidate' }),
+      screen.getByRole('button', { name: 'Read what was kept' }),
     ).toBeTruthy()
   })
   it('accepts metadata-only archive responses while retaining the saved preview as read-only evidence', async () => {

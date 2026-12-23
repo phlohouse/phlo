@@ -7,6 +7,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
+import { PickHeader } from '@/components/ui/split'
 import { Labelled } from '@/components/ui/field'
 import type {
   MetricDefinition,
@@ -156,28 +157,31 @@ export function MetricModelEditor({
       onSubmit={(event) => void save(event)}
       className="flex min-h-0 flex-1 flex-col overflow-auto"
     >
-      <div className="flex items-center gap-3 border-b border-line px-5 py-3">
-        <Heading level={2}>
-          {model ? `Edit ${model.model_id}` : 'New metric model'}
-        </Heading>
-        <ActionButton
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="ml-auto"
-          onClick={onCancel}
-          aria-label="Close model editor"
-        >
-          <XIcon />
-        </ActionButton>
-      </div>
-      <div className="grid gap-5 p-5">
-        <p className="m-0 max-w-[75ch] text-[13px] text-muted-foreground">
-          Draft definitions are stored in this environment and ref. Saving does
-          not publish a semantic provider, approve a model, or change Ask.
-        </p>
+      <PickHeader
+        title={model ? `Change ${model.model_id}` : 'A new draft'}
+        actions={
+          <>
+            <ActionButton type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </ActionButton>
+            <ActionButton
+              operation={
+                model ? 'v1_metric_model_update' : 'v1_metric_model_create'
+              }
+              type="submit"
+              disabled={busy || !source || !definition.measures.length}
+            >
+              {busy ? 'Saving…' : 'Save draft model'}
+            </ActionButton>
+          </>
+        }
+      >
+        Only this page uses a draft, so you can’t break anything with it.
+      </PickHeader>
+      <div className="grid max-w-3xl gap-2.5 px-3 py-2">
+        {error ? <Said tone="bad">{error}</Said> : null}
         <SourceRepairNotice model={model} />
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-2.5 md:grid-cols-2">
           <Labelled label="Model ID">
             <Input
               required
@@ -220,10 +224,9 @@ export function MetricModelEditor({
             options={sourceOptions(sources, definition.asset_id)}
           />
         </Labelled>
-        <p className="m-0 text-xs text-muted-foreground">
-          Changing source clears column mappings so they can be verified against
-          the replacement schema. For an asset outside the inventory page, enter
-          its exact authorized ID below.
+        <p className="m-0 text-[12.5px] text-muted-foreground">
+          When you choose another table, you have to choose the columns again.
+          If yours is not in the list, write its name below.
         </p>
         <Labelled label="Source asset ID">
           <Input
@@ -272,21 +275,6 @@ export function MetricModelEditor({
             ]}
           />
         </Labelled>
-        {error ? <Said tone="bad">{error}</Said> : null}
-        <div className="flex gap-2">
-          <ActionButton
-            operation={
-              model ? 'v1_metric_model_update' : 'v1_metric_model_create'
-            }
-            type="submit"
-            disabled={busy || !source || !definition.measures.length}
-          >
-            {busy ? 'Saving…' : 'Save draft model'}
-          </ActionButton>
-          <ActionButton type="button" variant="outline" onClick={onCancel}>
-            Cancel
-          </ActionButton>
-        </div>
       </div>
     </form>
   )

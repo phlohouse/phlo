@@ -20,7 +20,9 @@ afterEach(cleanup)
 const props = (kind: string, evidence: Record<string, unknown> = {}) =>
   ({
     env: 'sandbox',
+    zone: 'UTC',
     incident: {
+      created_at: '2026-10-22T12:00:00Z',
       kind,
       asset_id: 'silver/qc_results',
       description: 'Recorded source freshness failure',
@@ -55,9 +57,11 @@ describe('incident investigation signals', () => {
     )
     expect(screen.getByText('37 of 96')).toBeTruthy()
     expect(
-      screen.getByRole('link', { name: 'Open in Query' }).getAttribute('href'),
+      screen
+        .getByRole('link', { name: 'Look in the table' })
+        .getAttribute('href'),
     ).toContain('silver')
-    expect(screen.getByText(/no failing-row sample/)).toBeTruthy()
+    expect(screen.getByText(/did not say which rows/)).toBeTruthy()
   })
   it('shows actual merge revisions rather than fabricated per-column decisions', () => {
     render(
@@ -70,18 +74,17 @@ describe('incident investigation signals', () => {
         })}
       />,
     )
-    expect(screen.getByText('HTTP 409')).toBeTruthy()
     expect(screen.getByText('Table changed on both branches')).toBeTruthy()
     expect(
       screen
-        .getByRole('link', { name: 'Compare and resolve branch' })
+        .getByRole('link', { name: 'Open the branch' })
         .getAttribute('href'),
     ).toContain('branch=fix-schema')
   })
   it('separates current table freshness from the original source-reading incident', () => {
     render(<IncidentSignals {...props('freshness')} />)
-    expect(screen.getByText('fresh')).toBeTruthy()
-    expect(screen.getByText(/Source-reading age and table/)).toBeTruthy()
+    expect(screen.getByText('Up to date')).toBeTruthy()
+    expect(screen.getByText(/still bring old data in/)).toBeTruthy()
   })
   it('does not manufacture a historical baseline for slow loads', () => {
     render(
@@ -93,7 +96,6 @@ describe('incident investigation signals', () => {
       />,
     )
     expect(screen.getByText('7.3 s')).toBeTruthy()
-    expect(screen.getByText(/historical baseline and step timing/)).toBeTruthy()
-    expect(screen.getByText('No measured runs returned.')).toBeTruthy()
+    expect(screen.getByText('phlo has not timed a run of it yet.')).toBeTruthy()
   })
 })

@@ -7,7 +7,6 @@ import { getModelsPage } from '@/lib/data/api/models'
 import { isOpen, pickModels } from '@/lib/models'
 import { counted, tableName } from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
-import { PageTitle } from '@/components/activity/panel'
 import { ChecksTab } from '@/components/assets/checks'
 import { ColumnsTab } from '@/components/assets/columns'
 import { ChangeTable } from '@/components/changes/change-table'
@@ -21,6 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
+import { Block, Pane, PickHeader } from '@/components/ui/split'
 import { SideList, SidePanel, SideSection } from '@/components/ui/side'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { PickedModel } from '@/lib/data/api/models'
@@ -188,18 +188,24 @@ function Start({
 }) {
   const open = changes.filter(isOpen)
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-3 lg:p-4">
-      <PageTitle title={`${counted(count, 'table')} made with SQL`}>
+    <Pane>
+      <PickHeader title={`${counted(count, 'table')} made with SQL`}>
         Each one is a model: a query that {engine} keeps as a table. Pick one to
         read or change its SQL. The live table carries on as it was until you
         put the change live.
-      </PageTitle>
-      <ChangeTable
-        env={env}
-        changes={open}
-        empty="Nobody is changing a model now."
-      />
-    </div>
+      </PickHeader>
+      <Block
+        title="Being changed"
+        aside={open.length ? counted(open.length, 'change') : undefined}
+        flush
+      >
+        <ChangeTable
+          env={env}
+          changes={open}
+          empty="Nobody is changing a model now."
+        />
+      </Block>
+    </Pane>
   )
 }
 
@@ -274,13 +280,11 @@ function Model({
                 <About env={env} picked={picked} source={source} />
               </div>
             ) : tab === 'changes' ? (
-              <div className="p-3 lg:p-4">
-                <ChangeTable
-                  env={env}
-                  changes={picked.changes}
-                  empty="Nobody has changed it from here yet."
-                />
-              </div>
+              <ChangeTable
+                env={env}
+                changes={picked.changes}
+                empty="Nobody has changed it from here yet."
+              />
             ) : (
               <Detail env={env} detail={page.detail} />
             )}

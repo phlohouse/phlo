@@ -1,108 +1,122 @@
-/** Provides pipeline status indicators, health summaries, and view controls. */
+/** What the jobs list and the run timeline share: the address, the filters and the switch between them. */
 import { Link } from '@tanstack/react-router'
 import { z } from 'zod'
 import { cn } from '@/lib/utils'
-import type * as React from 'react'
-import type { Env, ScaleStatus } from '@/lib/data/types'
-import type { ApiRun } from '@/lib/data/api/pipelines'
+import { number } from '@/lib/words'
+import { SearchBox } from '@/components/activity/search-box'
+import { Select } from '@/components/ui/select'
+import type { Env } from '@/lib/data/types'
+import type { Job } from './jobs'
+
+export const jobStates = ['failed', 'worked', 'other', 'never'] as const
 
 export const pipelineSearchSchema = z.object({
-  q: z.string().default(''),
-  by: z.enum(['domain', 'owner', 'source']).default('domain'),
-  owners: z.array(z.string()).default([]),
-  sources: z.array(z.string()).default([]),
-  states: z
-    .array(z.enum(['failed', 'succeeded', 'other', 'unknown']))
-    .default(['failed', 'succeeded', 'other', 'unknown']),
-  saved: z.array(z.enum(['mine', 'release'])).default([]),
+  q: z.string().optional().catch(undefined),
+  last: z.enum(jobStates).optional().catch(undefined),
+  owner: z.string().optional().catch(undefined),
+  source: z.string().optional().catch(undefined),
+  saved: z.enum(['mine', 'release']).optional().catch(undefined),
 })
+export type PipelineSearch = z.infer<typeof pipelineSearchSchema>
 
-export function runColor(status: ApiRun['status']) {
-  return status === 'FAILURE'
-    ? 'bg-bad'
-    : status === 'SUCCESS'
-      ? 'bg-sla-ok'
-      : status === 'CANCELED'
-        ? 'bg-skip-line'
-        : 'bg-warn-bar'
+const stateWords = {
+  failed: 'Failed last time',
+  worked: 'Worked last time',
+  other: 'Running or stopped',
+  never: 'Never ran',
 }
 
-export function runBadge(status: ApiRun['status']) {
-  return status === 'FAILURE'
-    ? 'bad'
-    : status === 'SUCCESS'
-      ? 'ok'
-      : status === 'CANCELED'
-        ? 'neutral'
-        : 'warn'
+/** The value that finds the jobs with no owner or no source. */
+export const NOT_SAID = 'none'
+
+const choices = (names: Array<string | null>, every: string, none: string) => {
+  const known = [...new Set(names)].filter((name) => name !== null).sort()
+  return [
+    { value: '', label: every },
+    ...known.map((name) => ({ value: name, label: name })),
+    ...(names.includes(null) ? [{ value: NOT_SAID, label: none }] : []),
+  ]
 }
 
-export function runDuration(seconds: number | null) {
-  if (seconds === null) return 'Not available'
-  if (seconds < 60) return `${seconds.toFixed(2)} seconds`
-  return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`
-}
-
-export const statusDot: Record<ScaleStatus, string> = {
-  failing: 'bg-bad',
-  slow: 'bg-warn-bar',
-  paused: 'bg-skip-line',
-  ok: 'bg-ok',
-}
-
-export const statusText: Record<ScaleStatus, string> = {
-  failing: 'text-bad-text',
-  slow: 'text-warn-ink',
-  paused: 'text-muted-foreground',
-  ok: 'text-text-2',
-}
-
-export function StatusDot({
-  status,
-  className,
+export function JobFilters({
+  jobs,
+  counts,
+  search,
+  onPick,
 }: {
-  status: ScaleStatus
-  className?: string
+  jobs: Array<Job>
+  /** How many jobs there are of each state. */
+  counts: Record<(typeof jobStates)[number], number>
+  search: PipelineSearch
+  onPick: (next: PipelineSearch) => void
 }) {
+  const owners = choices(
+    jobs.flatMap((job) => (job.owners.length ? job.owners : [null])),
+    'Every owner',
+    'No owner',
+  )
+  const sources = choices(
+    jobs.map((job) => job.source),
+    'Every source',
+    'No source',
+  )
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'inline-block size-2 shrink-0 rounded-full',
-        statusDot[status],
-        className,
-      )}
-    />
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5">
+      <SearchBox
+        value={search.q ?? ''}
+        placeholder="Find a job"
+        onChange={(q) => onPick({ q: q || undefined })}
+        className="w-full min-w-40 sm:flex-1"
+      />
+      <Select
+        aria-label="How it went"
+        className="w-[158px]"
+        value={search.last ?? ''}
+        onValueChange={(state) => onPick({ last: state || undefined })}
+        options={[
+          { value: '' as const, label: 'Every job' },
+          ...jobStates.map((state) => ({
+            value: state,
+            label: `${stateWords[state]} ${number(counts[state])}`,
+          })),
+        ]}
+      />
+      {owners.length > 2 || search.owner ? (
+        <Select
+          aria-label="Owner"
+          className="w-[142px]"
+          value={search.owner ?? ''}
+          onValueChange={(owner) => onPick({ owner: owner || undefined })}
+          options={owners}
+        />
+      ) : null}
+      {sources.length > 2 || search.source ? (
+        <Select
+          aria-label="Source"
+          className="w-[142px]"
+          value={search.source ?? ''}
+          onValueChange={(source) => onPick({ source: source || undefined })}
+          options={sources}
+        />
+      ) : null}
+      {jobs.some((job) => job.owners.length || job.feeds_batch_release) ? (
+        <Select
+          aria-label="Which jobs"
+          className="w-[158px]"
+          value={search.saved ?? ''}
+          onValueChange={(saved) => onPick({ saved: saved || undefined })}
+          options={[
+            { value: '', label: 'Anyone’s jobs' },
+            { value: 'mine', label: 'My jobs' },
+            { value: 'release', label: 'Feeds batch release' },
+          ]}
+        />
+      ) : null}
+    </div>
   )
 }
 
-/** Proportional bar: failing · slow · paused · healthy. */
-export function HealthMix({
-  parts,
-  className,
-  label,
-}: {
-  parts: Array<{ n: number; cls: string }>
-  className?: string
-  label?: string
-}) {
-  return (
-    <span
-      role={label ? 'img' : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      className={cn('flex h-2 gap-px overflow-hidden rounded-[3px]', className)}
-    >
-      {parts
-        .filter((p) => p.n > 0)
-        .map((p, i) => (
-          <span key={i} className={p.cls} style={{ flexGrow: p.n }} />
-        ))}
-    </span>
-  )
-}
-
-/** "List | Timeline" switch. Real links, styled like the segmented control. */
+/** "List" or "Timeline". Real links, styled like the segmented control. */
 export function ViewSwitch({
   current,
   env,
@@ -120,7 +134,7 @@ export function ViewSwitch({
     >
       <Link
         to="/pipelines"
-        search={(previous) => ({ ...previous, env })}
+        search={(previous) => ({ ...previous, env, pick: undefined })}
         aria-current={current === 'list' ? 'page' : undefined}
         className={cn(item, current === 'list' && on)}
       >
@@ -139,44 +153,5 @@ export function ViewSwitch({
         Timeline
       </Link>
     </nav>
-  )
-}
-
-/** Correlated-failures icon (three linked nodes). */
-export function LinkedIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={cn('size-3.5 shrink-0', className)}
-    >
-      <circle cx="4" cy="8" r="2" />
-      <circle cx="12" cy="3.5" r="2" />
-      <circle cx="12" cy="12.5" r="2" />
-      <path d="M6 7l4-2.5" />
-      <path d="M6 9l4 2.5" />
-    </svg>
-  )
-}
-
-export function Facet({
-  title,
-  children,
-}: {
-  title: string
-  children: React.ReactNode
-}) {
-  return (
-    <fieldset className="m-0 flex flex-col gap-0.5 border-0 p-0">
-      <legend className="px-1.5 pb-1.5 text-[12.5px] text-muted-foreground">
-        {title}
-      </legend>
-      {children}
-    </fieldset>
   )
 }

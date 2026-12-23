@@ -1,36 +1,18 @@
-/** Real load receipts and scoped ingestion runs with explicit provenance boundaries. */
+/** Every file and run that loaded a table from a source. */
 import * as React from 'react'
-import { Link } from '@tanstack/react-router'
 import { DownloadIcon } from 'lucide-react'
 import { getLoads } from '@/lib/data/api/loads'
-import { Badge } from '@/components/ui/badge'
+import { useTimeZone } from '@/lib/time'
+import { counted, number } from '@/lib/words'
+import { SearchBox } from '@/components/activity/search-box'
 import { Button } from '@/components/ui/button'
-import { DataTable } from '@/components/ui/table'
-import { Said } from '@/components/ui/notice'
-import { SidePanel } from '@/components/ui/side'
-import { Heading } from '@/components/ui/heading'
-import { Input } from '@/components/ui/input'
-import { FactGrid } from '@/components/ui/facts'
-import { Mono } from '@/components/phlo/status'
-import { Select } from '@/components/ui/select'
-import { Labelled } from '@/components/ui/field'
 import { Fold } from '@/components/ui/fold'
+import { Said } from '@/components/ui/notice'
+import { Select } from '@/components/ui/select'
+import { ListPad, Split, usePicked } from '@/components/ui/split'
+import { LoadPane, LoadRows, loadState } from './load-list'
 import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 
-function statusLabel(status: string) {
-  return status.replaceAll('_', ' ')
-}
-function statusVariant(status: string) {
-  return status === 'loaded' || status === 'run_success'
-    ? 'ok'
-    : /fail|cancel/.test(status)
-      ? 'bad'
-      : 'neutral'
-}
-function formatBytes(bytes: number | null) {
-  if (bytes === null) return 'Not recorded'
-  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KiB`
-}
 function exportObservations(
   data: LoadsPage,
   items: Array<LoadObservation>,
@@ -71,23 +53,21 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
   const [pages, setPages] = React.useState(1)
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState('')
-  const [status, setStatus] = React.useState('all')
-  const [source, setSource] = React.useState('all')
+  const [status, setStatus] = React.useState('')
+  const [source, setSource] = React.useState('')
   const [search, setSearch] = React.useState('')
-  const [selectedId, setSelectedId] = React.useState(
-    data.items.find((item) => item.status === 'loaded')?.id ??
-      data.items[0]?.id,
-  )
+  const [pick, setPick] = React.useState<string>()
+  const zone = useTimeZone()
   const items = data.items.filter(
     (item) =>
-      (status === 'all' || item.status === status) &&
-      (source === 'all' || item.source === source) &&
+      (!status || item.status === status) &&
+      (!source || item.source === source) &&
       [item.name, item.upload_filename, item.relation, item.run_id, item.ref]
         .join(' ')
         .toLowerCase()
         .includes(search.toLowerCase()),
   )
-  const selected = items.find((item) => item.id === selectedId) ?? items[0]
+  const picking = usePicked(items, ({ id }) => id, pick, setPick)
   const statuses = [...new Set(data.items.map((item) => item.status))].sort()
   const sources = [...new Set(data.items.map((item) => item.source))].sort()
   async function more() {
@@ -117,269 +97,118 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
       setError(
         cause instanceof Error
           ? cause.message
-          : 'More load observations could not be read.',
+          : 'phlo could not read more loads.',
       )
     } finally {
       setLoading(false)
     }
   }
+  const now = data.observed_at
   return (
-    <div className="grid min-h-0 min-w-0 flex-1 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_340px]">
-      <section aria-label="Load inventory" className="min-w-0 space-y-4 p-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <Labelled label="Source">
+    <Split
+      side="detail"
+      picked={pick !== undefined && picking.row !== undefined}
+      list={
+        <>
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5">
+            <SearchBox
+              value={search}
+              placeholder="Find a file, table or run"
+              onChange={(words) => {
+                setSearch(words)
+                setPick(undefined)
+              }}
+              className="w-full min-w-40 sm:flex-1"
+            />
             <Select
               aria-label="Source"
+              className="w-[158px]"
               value={source}
-              onValueChange={setSource}
+              onValueChange={(next) => {
+                setSource(next)
+                setPick(undefined)
+              }}
               options={[
-                { value: 'all', label: 'All sources' },
+                { value: '', label: 'Every source' },
                 ...sources.map((value) => ({ value, label: value })),
               ]}
             />
-          </Labelled>
-          <Labelled label="Status">
             <Select
-              aria-label="Status"
+              aria-label="How it went"
+              className="w-[142px]"
               value={status}
-              onValueChange={setStatus}
+              onValueChange={(next) => {
+                setStatus(next)
+                setPick(undefined)
+              }}
               options={[
-                { value: 'all', label: 'All statuses' },
+                { value: '', label: 'However it went' },
                 ...statuses.map((value) => ({
                   value,
-                  label: statusLabel(value),
+                  label: loadState(value),
                 })),
               ]}
             />
-          </Labelled>
-          <Labelled
-            label="Find a file, table or run"
-            className="flex-1 basis-48"
-          >
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="min-w-0"
-            />
-          </Labelled>
-          <Button
-            variant="outline"
-            onClick={() => exportObservations(data, items, pages)}
-          >
-            <DownloadIcon className="size-4" /> Export observations
-          </Button>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {items.length} visible observations from {data.items.length} loaded
-          across {pages} {pages === 1 ? 'page' : 'pages'}. Filters and export
-          apply only to loaded pages
-          {data.truncated ? ' · bounded results, more may exist' : ''}. CSV
-          receipts and ingestion runs have different grains; their row counts
-          are not added together.
-        </p>
-        {items.length ? (
-          <DataTable
-            label="Loads"
-            rows={items}
-            rowKey={(item) => item.id}
-            isSelected={(item) => selected?.id === item.id}
-            columns={[
-              {
-                key: 'name',
-                head: 'File or observation',
-                cell: (item) => (
-                  <>
-                    <Button
-                      variant="link"
-                      onClick={() => setSelectedId(item.id)}
-                      aria-pressed={selected?.id === item.id}
-                      className="block max-w-60 truncate font-mono text-[12.5px]"
-                    >
-                      {item.upload_filename ?? item.name}
-                    </Button>
-                    <span className="block text-xs text-muted-foreground">
-                      {item.evidence_kind === 'ingestion_run'
-                        ? 'Ingestion run · file not recorded'
-                        : item.evidence_kind === 'csv_attempt'
-                          ? 'Prior CSV attempt'
-                          : 'Private CSV receipt'}
-                    </span>
-                  </>
-                ),
-              },
-              { key: 'source', head: 'Source', cell: (item) => item.source },
-              {
-                key: 'observed',
-                head: 'Observed',
-                cell: (item) => (
-                  <>
-                    {item.observed_at
-                      ? new Date(item.observed_at).toLocaleString()
-                      : 'Not recorded'}
-                    <span className="block text-xs text-muted-foreground">
-                      {item.timestamp_basis?.replaceAll('_', ' ') ??
-                        'Timestamp basis not recorded'}
-                    </span>
-                  </>
-                ),
-              },
-              {
-                key: 'rows',
-                head: 'Rows',
-                kind: 'number',
-                cell: (item) => item.rows?.toLocaleString() ?? 'Not recorded',
-              },
-              {
-                key: 'size',
-                head: 'Size',
-                kind: 'number',
-                cell: (item) => formatBytes(item.byte_count),
-              },
-              {
-                key: 'into',
-                head: 'Into',
-                kind: 'code',
-                cell: (item) => item.relation ?? 'Not recorded',
-              },
-              {
-                key: 'status',
-                head: 'Status',
-                cell: (item) => (
-                  <Badge variant={statusVariant(item.status)}>
-                    {statusLabel(item.status)}
-                  </Badge>
-                ),
-              },
-            ]}
-          />
-        ) : (
-          <p className="rounded-lg border border-line p-6 text-[13px]">
-            No authorized observations match these filters.
-          </p>
-        )}
-        {data.next_cursor ? (
-          <div className="grid justify-items-start gap-2">
             <Button
               variant="outline"
+              size="icon"
+              aria-label="Save this list as a file"
+              title="Save this list as a file"
+              onClick={() => exportObservations(data, items, pages)}
+            >
+              <DownloadIcon />
+            </Button>
+          </div>
+          <LoadRows
+            rows={items}
+            zone={zone}
+            now={now}
+            picked={picking.id}
+            onPick={setPick}
+          />
+          {data.next_cursor ? (
+            <Button
+              variant="more"
               disabled={loading}
               onClick={() => void more()}
             >
-              {loading
-                ? 'Loading observations…'
-                : error
-                  ? 'Retry loading observations'
-                  : 'Load more observations'}
+              {loading ? 'Reading…' : error ? 'Try again' : 'Show older loads'}
             </Button>
+          ) : null}
+          <ListPad className="flex flex-col gap-1">
+            {error ? <Said tone="bad">{error}</Said> : null}
             <Said>
-              More authorized observations may exist, even when this filter has
-              no matches.
+              {items.length === data.items.length
+                ? `${counted(items.length, 'load')}.`
+                : `${number(items.length)} of ${counted(data.items.length, 'load')}.`}
+              {data.next_cursor
+                ? ' There are older ones. Searching looks only at those shown so far.'
+                : ''}
             </Said>
-          </div>
-        ) : (
-          <Said>
-            No continuation is available. Coverage may still be incomplete; see
-            evidence limits.
-          </Said>
-        )}
-        {error ? <Said tone="bad">{error}</Said> : null}
-        <Fold title="Evidence coverage and limits">
-          <ul className="mt-3 list-disc space-y-2 pl-4">
-            {data.limitations.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-          <p className="mt-3">
-            Inventory read at {new Date(data.observed_at).toLocaleString()}.
-          </p>
-        </Fold>
-      </section>
-      <SidePanel from="xl" aria-label="Selected load evidence">
-        {selected ? (
-          <LoadEvidence item={selected} env={data.env} />
-        ) : (
-          <p className="text-[13px] text-muted-foreground">
-            Choose an observation to inspect its recorded evidence.
-          </p>
-        )}
-      </SidePanel>
-    </div>
-  )
-}
-function LoadEvidence({ item, env }: { item: LoadObservation; env: string }) {
-  const fields = [
-    ['Original filename', item.upload_filename],
-    ['Uploaded by', item.upload_actor],
-    ['Uploaded at (not load time)', item.upload_created_at],
-    ['Observation timestamp', item.observed_at],
-    ['Timestamp basis', item.timestamp_basis?.replaceAll('_', ' ')],
-    ['Run started', item.run_started_at],
-    ['Run ended', item.run_ended_at],
-    ['Source', item.source],
-    ['Into', item.relation],
-    ['Reference', item.ref],
-    ['Rows', item.rows === null ? null : String(item.rows)],
-    ['Row meaning', item.rows_basis],
-    [
-      'Original bytes',
-      item.byte_count === null ? null : String(item.byte_count),
-    ],
-    ['Checksum', item.checksum],
-    ['Run', item.run_id],
-    ['Job', item.job_id],
-    ['Reference hash', item.ref_hash],
-    ['Snapshot', item.snapshot_id],
-    [
-      'Review revision',
-      item.review_version === null ? null : String(item.review_version),
-    ],
-    ['Recipe digest', item.recipe_digest],
-  ]
-  return (
-    <>
-      <Badge variant={statusVariant(item.status)}>
-        {statusLabel(item.status)}
-      </Badge>
-      <Heading level={2}>{item.name}</Heading>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        {item.detail}
-      </p>
-      <FactGrid
-        items={fields.map(
-          ([name, value]) =>
-            [name, <Mono>{value ?? 'Not recorded'}</Mono>] as const,
-        )}
-      />
-      <div className="flex flex-wrap gap-3 border-t border-line pt-4 text-xs">
-        <Link
-          to="/assets/$assetId"
-          params={{ assetId: item.asset_id }}
-          search={{ env }}
-          className="text-link"
-        >
-          Inspect asset
-        </Link>
-        {item.run_id &&
-        item.job_id &&
-        item.evidence_kind === 'ingestion_run' ? (
-          <Link
-            to="/runs/$runId"
-            params={{ runId: item.run_id }}
-            search={{ env }}
-            className="text-link"
-          >
-            Open run
-          </Link>
-        ) : null}
-        {item.upload_id ? (
-          <Link
-            to="/sources"
-            search={{ env, tab: 'upload', upload: item.upload_id }}
-            className="text-link"
-          >
-            Open private upload
-          </Link>
-        ) : null}
-      </div>
-    </>
+            <Fold title="How to read this list">
+              <ul className="m-0 list-disc space-y-1 pl-4">
+                {data.limitations.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </Fold>
+          </ListPad>
+        </>
+      }
+      detail={
+        picking.row ? (
+          <LoadPane
+            key={picking.row.id}
+            env={data.env}
+            item={picking.row}
+            zone={zone}
+            now={now}
+            previous={picking.previous}
+            next={picking.next}
+            onBack={() => setPick(undefined)}
+          />
+        ) : undefined
+      }
+    />
   )
 }

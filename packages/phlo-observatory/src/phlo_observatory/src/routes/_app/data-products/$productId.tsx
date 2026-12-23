@@ -1,311 +1,44 @@
-/** Shows collection metadata alongside real inventory and canonical member governance. */
-import * as React from 'react'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { Share2Icon } from 'lucide-react'
-import { getDataProduct, productQuery } from '@/lib/data/api/data-products'
+/** One data product on a page of its own. */
+import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { getDataProduct } from '@/lib/data/api/data-products'
+import { ProductView } from '@/components/data-products/product'
 import { PageHeader } from '@/components/phlo/page'
-import { buttonVariants } from '@/components/ui/button'
-import { ActionButton } from '@/components/phlo/action-button'
-import { Badge } from '@/components/ui/badge'
-import { NewProduct } from '@/components/data-products/new-product'
-import { DraftLifecycleActions } from '@/components/phlo/draft-lifecycle'
-import { Heading } from '@/components/ui/heading'
-import { SidePanel } from '@/components/ui/side'
-import { Facts } from '@/components/ui/facts'
-import { Fold } from '@/components/ui/fold'
-import type { ListedTable } from '@/lib/data/api/tables'
-import type { DataProduct } from '@/lib/data/api/data-products'
+import { PageSkeleton } from '@/components/phlo/states'
+import { Pane } from '@/components/ui/split'
 
 export const Route = createFileRoute('/_app/data-products/$productId')({
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: ({ deps, params }) =>
     getDataProduct({ data: { env: deps.env, product_id: params.productId } }),
   head: () => ({ meta: [{ title: 'Data product · phlo' }] }),
+  pendingComponent: PageSkeleton,
   component: ProductPage,
 })
+
 function ProductPage() {
   const { product, tables } = Route.useLoaderData()
   const router = useRouter()
   const navigate = Route.useNavigate()
-  const [editing, setEditing] = React.useState(false)
-  const first = product.member_dataset_ids[0]
-  const ready = product.members.filter(
-    (member) => member.canonical?.readiness.ready,
-  ).length
   return (
     <>
       <PageHeader
         crumbs={[{ label: 'Data products', to: '/data-products' }]}
         title={product.name}
-        meta={`${product.status} · v${product.version}`}
-        actions={
-          <>
-            <ActionButton
-              operation="v1_data_product_update"
-              variant="outline"
-              disabled={product.status === 'archived'}
-              onClick={() => setEditing(true)}
-            >
-              Edit draft
-            </ActionButton>
-            <DraftLifecycleActions
-              key={`${product.product_id}:${product.version}`}
-              kind="product"
-              env={product.env}
-              id={product.product_id}
-              version={product.version}
-              status={product.status}
-              onChanged={() => {
-                setEditing(false)
-                void router.invalidate()
-              }}
-              onReclaimed={() =>
-                void navigate({
-                  to: '/data-products',
-                  search: { env: product.env },
-                })
-              }
-            />
-            {first ? (
-              <Link
-                to="/query"
-                search={{ env: product.env, sql: productQuery(first) }}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                Query it
-              </Link>
-            ) : null}
-            <ActionButton
-              variant="outline"
-              disabled
-              title={product.sharing_reason}
-            >
-              <Share2Icon />
-              Share with a client
-            </ActionButton>
-          </>
-        }
       />
-      <div className="flex shrink-0 gap-5 border-b border-line px-5 py-3 text-[13px]">
-        <span className="font-medium">Overview</span>
-        <span className="text-muted-foreground">
-          {product.status === 'archived'
-            ? 'Archived definition · restore before editing'
-            : 'Draft declaration · no access grants'}
-        </span>
-      </div>
-      <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-6 p-5">
-          {editing && product.status === 'draft' ? (
-            <NewProduct
-              key={`${product.env}:${product.product_id}:${product.version}`}
-              env={product.env}
-              product={product}
-              tables={tables}
-              onCancel={() => setEditing(false)}
-              onCreated={() => {
-                setEditing(false)
-                void router.invalidate()
-              }}
-            />
-          ) : null}
-          <p className="max-w-[75ch] text-[13px] leading-relaxed">
-            {product.purpose}
-          </p>
-          <section aria-labelledby="product-review-title">
-            <Heading
-              level={2}
-              size="label"
-              id="product-review-title"
-              className="mb-2.5"
-            >
-              Declaration and review
-            </Heading>
-            <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
-              {[
-                [
-                  'Collection state',
-                  product.status === 'archived' ? 'Archived' : 'Draft',
-                  'No product publication recorded',
-                ],
-                [
-                  'Member readiness',
-                  `${ready} of ${product.members.length}`,
-                  'Canonical Dataset verdicts',
-                ],
-                [
-                  'Included Datasets',
-                  String(product.members.length),
-                  'Membership grants no access',
-                ],
-                [
-                  'Version',
-                  String(product.version),
-                  `Updated ${new Date(product.updated_at).toLocaleDateString('en-GB')}`,
-                ],
-              ].map(([label, value, sub]) => (
-                <div
-                  key={label}
-                  className="space-y-1.5 rounded-xl border border-line p-3"
-                >
-                  <div className="text-xs text-muted-foreground">{label}</div>
-                  <div className="text-[15px] font-medium">{value}</div>
-                  <div className="text-xs text-muted-foreground">{sub}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-          <section aria-labelledby="product-members-title">
-            <Heading
-              level={2}
-              size="label"
-              id="product-members-title"
-              className="mb-2.5"
-            >
-              What's in it · {product.members.length} Datasets
-            </Heading>
-            <div className="divide-y divide-line rounded-xl border border-line">
-              {product.members.map((member) => (
-                <ProductMember
-                  key={member.dataset_id}
-                  member={member}
-                  env={product.env}
-                  table={tables.find(
-                    (item) => item.relation === member.dataset_id,
-                  )}
-                />
-              ))}
-            </div>
-          </section>
-          <section>
-            <Heading level={2} size="label" className="mb-2">
-              Who reads it
-            </Heading>
-            <p className="text-[13px] text-muted-foreground">
-              Product-level usage and client shares are not recorded. Existing
-              Dataset grants are separate from this collection declaration.
-            </p>
-          </section>
-        </div>
-        <SidePanel>
-          <Heading level={2}>Details</Heading>
-          <Facts
-            keyWidth={95}
-            items={[
-              ['Owner', product.owner],
-              ['Classification', product.classifications.join(', ')],
-              ['Environment', product.env],
-              ['Version', product.version],
-              ['Created', new Date(product.created_at).toLocaleString('en-GB')],
-            ]}
-          />
-          <Heading level={3} className="border-t border-line pt-4">
-            Publication and sharing
-          </Heading>
-          <p className="text-muted-foreground">{product.sharing_reason}</p>
-          <p className="text-muted-foreground">
-            Classification and ownership here are declared collection metadata.
-            They do not override member policies, grant access or attest that a
-            batch was released.
-          </p>
-          <Link to="/datasets" search={{ env: product.env }}>
-            Inspect canonical Dataset authority
-          </Link>
-        </SidePanel>
-      </div>
-    </>
-  )
-}
-
-function ProductMember({
-  member,
-  table,
-  env,
-}: {
-  member: DataProduct['members'][number]
-  table: ListedTable | undefined
-  env: string
-}) {
-  return (
-    <article className="space-y-2 p-3.5">
-      <MemberHeader table={table} datasetId={member.dataset_id} env={env} />
-      <p className="text-xs text-muted-foreground">
-        {table?.description ?? 'Nobody has said what this is yet.'}
-      </p>
-      <MemberGovernance member={member} />
-    </article>
-  )
-}
-
-const standing = {
-  up_to_date: { label: 'Up to date', tone: 'ok' },
-  late: { label: 'Late', tone: 'bad' },
-  stopped: { label: 'Failed', tone: 'bad' },
-  never_loaded: { label: 'Never loaded', tone: 'neutral' },
-} as const
-
-function MemberHeader({
-  table,
-  datasetId,
-  env,
-}: {
-  table: ListedTable | undefined
-  datasetId: string
-  env: string
-}) {
-  const state = table ? standing[table.state] : null
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      {table ? (
-        <Link
-          to="/assets/$assetId"
-          params={{ assetId: table.asset_id }}
-          search={{ env }}
-          className="break-all font-mono text-[13px]"
-        >
-          {datasetId}
-        </Link>
-      ) : (
-        <code className="text-[13px]">{datasetId}</code>
-      )}
-      <Badge variant={state?.tone ?? 'neutral'}>
-        {state?.label ?? 'Not a table here'}
-      </Badge>
-    </div>
-  )
-}
-
-function MemberGovernance({
-  member,
-}: {
-  member: DataProduct['members'][number]
-}) {
-  const canonical = member.canonical
-  return (
-    <>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>
-          Governance: {canonical?.declared ? 'Declared' : 'Incomplete'}
-        </span>
-        <span>
-          Publication: {canonical?.publication_state ?? 'Not recorded'}
-        </span>
-        <span>
-          Readiness: {canonical?.readiness.ready ? 'Ready' : 'Blocked'}
-        </span>
-      </div>
-      {member.reason ? (
-        <p className="text-xs text-warn-ink">{member.reason}</p>
-      ) : null}
-      {canonical?.readiness.reasons.length ? (
-        <Fold title="Canonical readiness reasons">
-          <ul className="mt-2 list-disc space-y-1 pl-4">
-            {canonical.readiness.reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        </Fold>
-      ) : null}
+      <Pane>
+        <ProductView
+          product={product}
+          tables={tables}
+          alone
+          onChanged={() => void router.invalidate()}
+          onDeleted={() =>
+            void navigate({
+              to: '/data-products',
+              search: { env: product.env },
+            })
+          }
+        />
+      </Pane>
     </>
   )
 }

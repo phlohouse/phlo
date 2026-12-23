@@ -49,15 +49,8 @@ describe('Dedicated run navigation', () => {
     expect(getPipelineJob).not.toHaveBeenCalled()
   })
 
-  it('redirects a legacy run link without fetching the latest run', async () => {
-    const initial = runRouter('/pipelines/scoped-job?env=staging&run=older-run')
-    await initial.load()
-    const normalized = initial._serverResult
-    if (normalized?.type !== 'redirect')
-      throw new Error('Expected search normalization.')
-    const href = normalized.redirect.headers.get('Location')
-    if (!href) throw new Error('Expected a redirect location.')
-    const router = runRouter(href)
+  it('sends the link of one run of a job to that run', async () => {
+    const router = runRouter('/pipelines/scoped-job?env=staging&run=older-run')
     await router.load()
     const result = router._serverResult
     expect(result?.type).toBe('redirect')

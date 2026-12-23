@@ -1,4 +1,4 @@
-/** Verifies WAP observations distinguish run status from verified publication evidence. */
+/** A run that worked is not the same as a run that changed the live tables. */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { wapPageSchema } from '@/lib/data/api/branches'
@@ -12,11 +12,12 @@ vi.mock('@tanstack/react-router', () => ({
     search,
   }: {
     children: React.ReactNode
-    params: { jobName: string }
+    params: Record<string, string>
     search: { env: string }
   }) => (
-    <a href={`/pipelines/${params.jobName}?env=${search.env}`}>{children}</a>
+    <a href={`/${Object.values(params)[0]}?env=${search.env}`}>{children}</a>
   ),
+  useRouter: () => ({}),
 }))
 
 const page = wapPageSchema.parse({
@@ -44,72 +45,75 @@ const page = wapPageSchema.parse({
   catalog_available: true,
 })
 
-describe('WAP observations', () => {
-  it('keeps run success separate from publication and offers no mutations', () => {
-    const html = renderToStaticMarkup(<WapObservations data={page} />)
+const shown = (
+  data: Partial<typeof page>,
+  onReview?: (run: (typeof page.items)[number]) => void,
+) =>
+  renderToStaticMarkup(
+    <WapObservations
+      data={{ ...page, ...data }}
+      zone="UTC"
+      onReview={onReview}
+    />,
+  )
+
+describe('runs that are checked first', () => {
+  it('does not take a run that worked as one that changed the live tables', () => {
+    const html = shown({})
     expect(html).toContain('pipeline-run-observed-run')
-    expect(html).toContain('Present in Nessie')
-    expect(html).toContain('Report not available')
-    expect(html).toContain('success does not establish that data was published')
-    expect(html).toContain('/pipelines/daily?env=prod')
-    expect(html).toContain('3 Oct 2026, 09:11:12 UTC')
-    expect(html).not.toContain('<button')
-    expect(html).not.toContain('promoted')
+    expect(html).toContain('It is still there')
+    expect(html).toContain('No report')
+    expect(html).toContain('A run that worked has not always changed them')
+    expect(html).toContain('/daily?env=prod')
+    expect(html).toContain('3 Oct, 09:11')
+    expect(html).not.toContain('Decide')
   })
 
-  it('distinguishes verified snapshot namespaces from unverifiable reports', () => {
+  it('tells a report it checked from one it can’t trust', () => {
     const run = page.items[0]
-    const data = wapPageSchema.parse({
-      ...page,
-      items: [
-        {
-          ...run,
-          strategy: 'snapshot',
-          branch_state: 'not_applicable',
-          branch_hash: null,
-          report_state: 'verified',
-          lifecycle_status: 'candidates_staged',
-          reported_at: '2026-10-03T10:11:12Z',
-        },
-        {
-          ...run,
-          run_id: 'other-run',
-          report_state: 'invalid',
-          lifecycle_status: null,
-        },
-      ],
+    const html = shown({
+      items: wapPageSchema.parse({
+        ...page,
+        items: [
+          {
+            ...run,
+            strategy: 'snapshot',
+            branch_state: 'not_applicable',
+            branch_hash: null,
+            report_state: 'verified',
+            lifecycle_status: 'candidates_staged',
+            reported_at: '2026-10-03T10:11:12Z',
+          },
+          {
+            ...run,
+            run_id: 'other-run',
+            report_state: 'invalid',
+            lifecycle_status: null,
+          },
+        ],
+      }).items,
     })
-    const html = renderToStaticMarkup(<WapObservations data={data} />)
-    expect(html).toContain('Candidate namespace · no Nessie branch')
-    expect(html).toContain('candidates staged')
-    expect(html).toContain('Report could not be verified')
-    expect(html).toContain('2026-10-03T10:11:12Z')
+    expect(html).toContain('Kept as a snapshot, not as a branch')
+    expect(html).toContain('Candidates staged')
+    expect(html).toContain('Report can’t be trusted')
+    expect(html).toContain('3 Oct, 10:11')
   })
 
-  it('does not describe an incomplete inventory as no existing branches', () => {
-    const html = renderToStaticMarkup(
-      <WapObservations
-        data={{
-          ...page,
-          items: [],
-          scanned_runs: 500,
-          scan_limited: true,
-          catalog_available: false,
-        }}
-      />,
-    )
-    expect(html).toContain('500 most recent orchestrator runs')
-    expect(html).toContain('complete Nessie reference list is unavailable')
-    expect(html).toContain(
-      'This does not prove that no temporary branches exist',
-    )
-    expect(html).toContain('No WAP runs observed')
+  it('says what it could not look at', () => {
+    const html = shown({
+      items: [],
+      scanned_runs: 500,
+      scan_limited: true,
+      catalog_available: false,
+    })
+    expect(html).toContain('phlo looked at the last 500 runs')
+    expect(html).toContain('phlo could not read the list of branches')
+    expect(html).toContain('None of the last 500 runs')
   })
 
-  it('shows what a held run waits on and offers review only when it can be decided', () => {
-    const run = page.items[0]
+  it('says what a run waits for, and lets only someone who can decide do so', () => {
     const held = {
-      ...run,
+      ...page.items[0],
       report_state: 'verified' as const,
       lifecycle_status: 'promotion_blocked',
       failure_reason: 'approval_required',
@@ -124,50 +128,42 @@ describe('WAP observations', () => {
         reason: null,
       },
     }
-    const reviewable = renderToStaticMarkup(
-      <WapObservations data={{ ...page, items: [held] }} onReview={() => {}} />,
-    )
-    expect(reviewable).toContain('Waiting for approval')
-    expect(reviewable).toContain('Required by dlt_orders, project policy')
-    expect(reviewable).toContain('Review')
-    const readOnly = renderToStaticMarkup(
-      <WapObservations data={{ ...page, items: [held] }} />,
-    )
-    expect(readOnly).toContain('Waiting for approval')
-    expect(readOnly).not.toContain('<button')
+    const html = shown({ items: [held] }, () => {})
+    expect(html).toContain('Waits for approval')
+    expect(html).toContain('dlt_orders, the whole project')
+    expect(html).toContain('Decide')
+    const only = shown({ items: [held] })
+    expect(only).toContain('Waits for approval')
+    expect(only).not.toContain('Decide')
   })
 
-  it('records who decided, when and why', () => {
-    const run = page.items[0]
-    const html = renderToStaticMarkup(
-      <WapObservations
-        data={{
-          ...page,
-          items: [
-            {
-              ...run,
-              report_state: 'verified',
-              lifecycle_status: 'promotion_blocked',
-              failure_reason: 'approval_rejected',
-              approval: {
-                state: 'rejected',
-                candidate: 'abc123',
-                required_by: ['asset:dlt_orders'],
-                stale: false,
-                requested_at: '2026-12-08T06:00:00Z',
-                decided_by: 'alice@example.com',
-                decided_at: '2026-12-08T07:30:00Z',
-                reason: 'Totals do not reconcile',
-              },
+  it('says who decided, when and why', () => {
+    const html = shown(
+      {
+        items: [
+          {
+            ...page.items[0],
+            report_state: 'verified',
+            lifecycle_status: 'promotion_blocked',
+            failure_reason: 'approval_rejected',
+            approval: {
+              state: 'rejected',
+              candidate: 'abc123',
+              required_by: ['asset:dlt_orders'],
+              stale: false,
+              requested_at: '2026-12-08T06:00:00Z',
+              decided_by: 'alice@example.com',
+              decided_at: '2026-12-08T07:30:00Z',
+              reason: 'Totals do not reconcile',
             },
-          ],
-        }}
-        onReview={() => {}}
-      />,
+          },
+        ],
+      },
+      () => {},
     )
-    expect(html).toContain('Rejected')
-    expect(html).toContain('by alice@example.com · 8 Dec 2026, 07:30:00 UTC')
+    expect(html).toContain('Rejected by')
+    expect(html).toContain('alice@example.com, 8 Dec, 07:30')
     expect(html).toContain('Totals do not reconcile')
-    expect(html).not.toContain('Review')
+    expect(html).not.toContain('Decide')
   })
 })

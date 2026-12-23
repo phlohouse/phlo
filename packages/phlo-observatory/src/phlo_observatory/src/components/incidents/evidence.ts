@@ -42,8 +42,3 @@ export function incidentEvidenceNumber(evidence: Evidence, name: string) {
   const value = entry?.intValue ?? entry?.floatValue
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
-
-export function incidentDuration(seconds: number) {
-  if (seconds < 60) return `${seconds.toFixed(1)} s`
-  return `${Math.floor(seconds / 60)} m ${Math.round(seconds % 60)} s`
-}

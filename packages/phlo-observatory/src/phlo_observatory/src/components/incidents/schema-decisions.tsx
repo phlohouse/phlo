@@ -1,7 +1,6 @@
 /** Records schema choices from observed branches and revision-bound field differences. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { GitBranchIcon, RefreshCwIcon } from 'lucide-react'
 import {
   getBranchSchemaDiff,
   getBranchDetail as loadBranchDetail,
@@ -16,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { Heading } from '@/components/ui/heading'
+import { Block } from '@/components/ui/split'
 import { Said } from '@/components/ui/notice'
 import { OptionCard, RadioGroup } from '@/components/ui/checkbox'
 import { Labelled } from '@/components/ui/field'
@@ -155,15 +154,15 @@ function ColumnChoice({
       <legend className="sr-only">
         Choose the definition of {column.name}
       </legend>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-2.5 py-1">
         <span className="font-mono text-[13px]">{column.name}</span>
         <Badge variant={choice ? 'ok' : 'warn'}>
-          {choice ? 'Choice recorded in draft' : 'Decision needed'}
+          {choice ? 'Chosen' : 'Decision needed'}
         </Badge>
       </div>
       <RadioGroup
         aria-label={`The definition of ${column.name}`}
-        className="grid gap-2 p-3 sm:grid-cols-2"
+        className="grid gap-1.5 p-1.5 sm:grid-cols-2"
         value={choice ?? ''}
         onValueChange={(side) => onChange(side as Choice)}
       >
@@ -201,7 +200,7 @@ function SchemaBranchSelection({
 }) {
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <Labelled label="Source branch">
           <Select
             aria-label="Source branch"
@@ -225,12 +224,12 @@ function SchemaBranchSelection({
         </Labelled>
       </div>
       {!context.source && context.refs ? (
-        <p className="rounded-lg border border-line p-4 text-[13px]">
-          No working branch is visible in {env}.{' '}
+        <p className="m-0 text-[13px]">
+          {env} has no branch to compare with.{' '}
           <Link to="/branches" search={{ env, dialog: 'new-branch' }}>
-            Create a scoped branch
-          </Link>{' '}
-          to review a schema change.
+            Make one
+          </Link>
+          .
         </p>
       ) : null}
       {context.detail ? (
@@ -247,8 +246,8 @@ function SchemaBranchSelection({
         </Labelled>
       ) : null}
       {context.detail && !context.detail.diff.items.length ? (
-        <p className="text-[13px] text-muted-foreground">
-          No table differences were observed between these revisions.
+        <p className="m-0 text-[13px] text-muted-foreground">
+          No table differs between these two branches.
         </p>
       ) : null}
     </>
@@ -350,110 +349,102 @@ function SchemaDecisionWorkspace({
     }
   }
   return (
-    <section
-      aria-label="Per-column schema decisions"
-      className="space-y-4 border-t border-line pt-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Heading level={2}>
-          {recorded ? 'Decision recorded' : 'Decision needed'}
-        </Heading>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={context.refresh}
-          disabled={pending}
-        >
-          <RefreshCwIcon className="size-3.5" /> Refresh revisions
+    <Block
+      title={recorded ? 'Decision recorded' : 'Decision needed'}
+      aside={
+        <Button variant="link" onClick={context.refresh} disabled={pending}>
+          Read the branches again
         </Button>
-      </div>
-      <p className="text-[13px] leading-relaxed text-muted-foreground">
-        Compare the actual branch schemas and choose the definition for each
-        changed column. The saved decision stays bound to both observed
-        revisions.
-      </p>
-      <SchemaBranchSelection env={env} context={context} />
-      {recorded ? (
-        <article
-          aria-label="Recorded decision for current revisions"
-          className="space-y-3 rounded-lg border border-line bg-raised p-4 text-[13px]"
+      }
+    >
+      <div className="flex flex-col gap-2.5">
+        <Said>
+          For each column that differs, choose which of the two branches is
+          right. A choice holds for the branches as they are now.
+        </Said>
+        <SchemaBranchSelection env={env} context={context} />
+        {recorded ? (
+          <article
+            aria-label="Recorded decision for current revisions"
+            className="flex flex-col gap-1.5 [&>*]:m-0"
+          >
+            <Badge variant="ok">Recorded for these revisions</Badge>
+            <p className="break-all font-mono">{recorded.table_key}</p>
+            <ul className="space-y-1">
+              {Object.entries(recorded.columns).map(([name, side]) => (
+                <li key={name}>
+                  <span className="font-mono">{name}</span>: keep {side} branch
+                </li>
+              ))}
+            </ul>
+            <p>{recorded.justification}</p>
+            <p className="text-xs text-muted-foreground">
+              {recorded.actor} · {recorded.created_at}
+            </p>
+            <p className="break-all font-mono text-xs text-muted-foreground">
+              {recorded.source_ref}@{recorded.source_hash.slice(0, 12)} →{' '}
+              {recorded.target_ref}@{recorded.target_hash.slice(0, 12)}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              The branch still has to pass its checks and be approved before
+              someone can merge it.
+            </p>
+          </article>
+        ) : schema ? (
+          <SchemaChoiceForm
+            schema={schema}
+            choices={choices}
+            onChoice={(name, side) =>
+              setChoices((value) => ({ ...value, [name]: side }))
+            }
+            note={note}
+            onNote={setNote}
+            pending={pending}
+            complete={!!complete}
+            onSubmit={(event) => void submit(event)}
+          />
+        ) : null}
+        {context.error || error ? (
+          <Said tone="bad">{context.error ?? error}</Said>
+        ) : null}
+        {decisions ? (
+          <Fold title={<>Recorded decisions · {decisions.items.length}</>}>
+            <div className="flex flex-col gap-2">
+              {decisions.items.map((decision) => (
+                <article
+                  key={decision.id}
+                  className="flex flex-col gap-0.5 border-t border-line-soft pt-1.5 text-[12.5px] [&>*]:m-0"
+                >
+                  <p className="break-all font-mono">{decision.table_key}</p>
+                  <p className="text-muted-foreground">
+                    {decision.actor} · {decision.created_at}
+                  </p>
+                  <p className="break-all font-mono text-muted-foreground">
+                    {decision.source_ref}@{decision.source_hash.slice(0, 12)} →{' '}
+                    {decision.target_ref}@{decision.target_hash.slice(0, 12)}
+                  </p>
+                  <ul>
+                    {Object.entries(decision.columns).map(([name, side]) => (
+                      <li key={name}>
+                        {name}: {side}
+                      </li>
+                    ))}
+                  </ul>
+                  <p>{decision.justification}</p>
+                </article>
+              ))}
+            </div>
+          </Fold>
+        ) : null}
+        <Link
+          to="/branches"
+          search={{ env, branch: context.source || undefined }}
+          className="self-start"
         >
-          <Badge variant="ok">Recorded for these revisions</Badge>
-          <p className="break-all font-mono">{recorded.table_key}</p>
-          <ul className="space-y-1">
-            {Object.entries(recorded.columns).map(([name, side]) => (
-              <li key={name}>
-                <span className="font-mono">{name}</span>: keep {side} branch
-              </li>
-            ))}
-          </ul>
-          <p>{recorded.justification}</p>
-          <p className="text-xs text-muted-foreground">
-            {recorded.actor} · {recorded.created_at}
-          </p>
-          <p className="break-all font-mono text-xs text-muted-foreground">
-            {recorded.source_ref}@{recorded.source_hash.slice(0, 12)} →{' '}
-            {recorded.target_ref}@{recorded.target_hash.slice(0, 12)}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            This immutable choice applies only to these pinned revisions.
-            Checks, trial merge, signing and MFA remain required before merge.
-          </p>
-        </article>
-      ) : schema ? (
-        <SchemaChoiceForm
-          schema={schema}
-          choices={choices}
-          onChoice={(name, side) =>
-            setChoices((value) => ({ ...value, [name]: side }))
-          }
-          note={note}
-          onNote={setNote}
-          pending={pending}
-          complete={!!complete}
-          onSubmit={(event) => void submit(event)}
-        />
-      ) : null}
-      {context.error || error ? (
-        <Said tone="bad">{context.error ?? error}</Said>
-      ) : null}
-      {decisions ? (
-        <Fold title={<>Recorded decisions · {decisions.items.length}</>} framed>
-          <div className="mt-3 space-y-3">
-            {decisions.items.map((decision) => (
-              <article
-                key={decision.id}
-                className="border-t border-line-soft pt-3 text-xs"
-              >
-                <p className="break-all font-mono">{decision.table_key}</p>
-                <p className="text-muted-foreground">
-                  {decision.actor} · {decision.created_at}
-                </p>
-                <p className="break-all font-mono text-muted-foreground">
-                  {decision.source_ref}@{decision.source_hash.slice(0, 12)} →{' '}
-                  {decision.target_ref}@{decision.target_hash.slice(0, 12)}
-                </p>
-                <ul>
-                  {Object.entries(decision.columns).map(([name, side]) => (
-                    <li key={name}>
-                      {name}: {side}
-                    </li>
-                  ))}
-                </ul>
-                <p>{decision.justification}</p>
-              </article>
-            ))}
-          </div>
-        </Fold>
-      ) : null}
-      <Link
-        to="/branches"
-        search={{ env, branch: context.source || undefined }}
-        className="inline-flex items-center gap-2 text-[13px]"
-      >
-        <GitBranchIcon className="size-4" /> Review checks and merge in Branches
-      </Link>
-    </section>
+          Check and merge the branch
+        </Link>
+      </div>
+    </Block>
   )
 }
 
@@ -477,12 +468,12 @@ function SchemaChoiceForm({
   onSubmit: (event: React.FormEvent) => void
 }) {
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
-      <fieldset disabled={pending} className="space-y-4">
+    <form onSubmit={onSubmit}>
+      <fieldset disabled={pending} className="flex flex-col gap-2.5">
         <legend className="sr-only">
           Schema choices for {schema.table_key}
         </legend>
-        <Fold title="Observed revisions" framed>
+        <Fold title="The commits you compare">
           <p className="break-all font-mono">
             {schema.source}@{schema.source_hash}
           </p>
@@ -500,8 +491,8 @@ function SchemaChoiceForm({
             />
           ))
         ) : (
-          <p className="text-[13px] text-muted-foreground">
-            The pinned table schemas have no differing primitive fields.
+          <p className="m-0 text-[13px] text-muted-foreground">
+            The columns of this table are the same on both.
           </p>
         )}
         <Labelled label="Note for the audit log">
@@ -514,11 +505,11 @@ function SchemaChoiceForm({
           />
         </Labelled>
         <Button type="submit" disabled={!complete || !note.trim() || pending}>
-          {pending ? 'Recording…' : 'Record schema decision'}
+          {pending ? 'Recording…' : 'Keep the decision'}
         </Button>
         <p className="m-0 text-xs leading-relaxed text-muted-foreground">
-          This saves column choices for the observed revisions. Trial merge,
-          branch checks, signing and MFA remain required before merge.
+          This keeps your choices with the incident. The branch still has to
+          pass its checks and be approved before someone can merge it.
         </p>
       </fieldset>
     </form>
