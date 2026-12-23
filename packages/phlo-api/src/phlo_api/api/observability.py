@@ -166,7 +166,7 @@ class TraceSpanListPage(BaseModel):
 def get_health_summary(
     backend: str | None = Query(default=None, description="Observability backend name"),
 ) -> HealthSummaryResponse:
-    """Get platform health summary from observability backend."""
+    """Say how the stack is doing, as the monitoring service sees it."""
     try:
         provider = _resolve_observability_backend(backend)
         health = provider.health_summary()
@@ -184,7 +184,7 @@ def get_health_summary(
 def get_service_status(
     backend: str | None = Query(default=None, description="Observability backend name"),
 ) -> list[ServiceStatusResponse]:
-    """Get service status list from observability backend."""
+    """List the services, as the monitoring service sees them."""
     try:
         provider = _resolve_observability_backend(backend)
         services = provider.service_status()
@@ -206,7 +206,7 @@ def get_platform_metrics(
     period: str = Query(default="24h"),
     backend: str | None = Query(default=None, description="Observability backend name"),
 ) -> PlatformMetricsResponse:
-    """Get platform metrics for a time period from observability backend."""
+    """Read the stack's numbers over a period from the monitoring service."""
     try:
         provider = _resolve_observability_backend(backend)
         metrics = provider.platform_metrics(period)
@@ -226,7 +226,7 @@ def get_recent_alerts(
     cursor: Annotated[str | None, Query()] = None,
     backend: Annotated[str | None, Query(description="Observability backend name")] = None,
 ) -> list[AlertResponse] | AlertListPage:
-    """Get recent alerts from observability backend."""
+    """List the recent alerts from the monitoring service."""
     try:
         provider = _resolve_observability_backend(backend)
         alerts = provider.recent_alerts(limit + 100)
@@ -252,7 +252,7 @@ def get_recent_alerts(
 def get_dashboard_links(
     backend: Annotated[str | None, Query(description="Observability backend name")] = None,
 ) -> list[DashboardLinkResponse]:
-    """Get dashboard links from observability backend."""
+    """List the links to the monitoring dashboards."""
     try:
         provider = _resolve_observability_backend(backend)
         links = provider.dashboard_links()
@@ -274,7 +274,7 @@ def get_logs_query_link(
     service: str | None = None,
     backend: Annotated[str | None, Query(description="Observability backend name")] = None,
 ) -> dict[str, str | None]:
-    """Get log query link from observability backend."""
+    """Make a link that opens a log search in the monitoring service."""
     try:
         provider = _resolve_observability_backend(backend)
         link = provider.logs_query_link(service)
@@ -289,7 +289,7 @@ def get_metrics_query_link(
     metric: str | None = None,
     backend: Annotated[str | None, Query(description="Observability backend name")] = None,
 ) -> dict[str, str | None]:
-    """Get metrics query link from observability backend."""
+    """Make a link that opens a chart in the monitoring service."""
     try:
         provider = _resolve_observability_backend(backend)
         link = provider.metrics_query_link(metric)
@@ -306,7 +306,7 @@ def get_run_trace_spans(
     cursor: Annotated[str | None, Query()] = None,
     backend: Annotated[str | None, Query(description="Observability backend name")] = None,
 ) -> list[TraceSpanResponse] | TraceSpanListPage:
-    """Get OTEL spans correlated to a run id from the observability backend."""
+    """Read the traces of one run."""
     try:
         provider = _resolve_observability_backend(backend)
         if hasattr(provider, "trace_spans"):
@@ -337,7 +337,7 @@ def get_trace_spans(
     cursor: Annotated[str | None, Query()] = None,
     backend: Annotated[str | None, Query(description="Observability backend name")] = None,
 ) -> list[TraceSpanResponse] | TraceSpanListPage:
-    """Get OTEL spans matching bounded observability filters."""
+    """Search the traces in the monitoring service."""
     try:
         provider = _resolve_observability_backend(backend)
         filters = TraceSpanFilter(

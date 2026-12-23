@@ -68,7 +68,7 @@ class DltSettings(BaseConfig):
 
     dlt_default_namespace: str = Field(
         default="raw",
-        description="Default namespace/schema used for generated ingestion table names.",
+        description="The schema of loaded tables.",
     )
 
 

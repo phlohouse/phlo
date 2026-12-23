@@ -33,30 +33,16 @@ Each page explains one idea of data engineering with a diagram, and then how Phl
 
 ## Reference
 
-Use these to look up a command, a setting or an exact rule:
+[Reference](reference/index.md) is for looking things up. The pages people open most:
 
-- [CLI](reference/cli.md): every command and its options.
-- [Configuration](reference/configuration.md): what you can put in `phlo.yaml`.
-- [Settings inventory](reference/settings.md): every setting of every package.
-- [Project layout](reference/project-layout.md): the files in a project.
-- [Python API](reference/python-api.md): the decorators and functions you use in your code.
-- [Plugin API](reference/plugin-api.md): the classes and files for writing a plugin.
-- [Capabilities and plugins](reference/capabilities-and-plugins.md): how Phlo finds plugins and chooses between them.
-- [Observatory extensions](reference/observatory-extensions.md): adding pages to Observatory.
-- [Quality checks](reference/quality-checks.md): every check and its options.
+- [Commands](reference/cli.md): what every command does.
+- [Configuration](reference/configuration.md): everything you can write in `phlo.yaml`.
+- [All settings](reference/settings.md): every environment variable.
+- [Python API](reference/python-api.md): the options of your loads, models, checks and exports.
 - [Packages](reference/packages.md): what each package adds.
-- [Support matrix](reference/support-matrix.md): how ready each part is.
-- [Scale envelope](reference/scale-envelope.md): how much data is tested every night, and on what machine.
-- [HTTP API](reference/http-api.md): every address of the Phlo API.
-- [Auth and access](reference/auth-and-access.md): users, roles and what they may do.
-- [Backup and restore](reference/backup-and-restore.md): what a backup contains.
+- [Sign-in and permissions](reference/auth-and-access.md): who may do what.
+- [HTTP API](reference/http-api.md): every address of the API.
 - [Glossary](concepts/glossary.md): what the terms mean.
-- [Templates](reference/templates.md): what `phlo init` can start you with.
-- [Hooks and events](reference/hooks-and-events.md): running your own code when something happens.
-- [Write-audit-publish details](reference/write-audit-publish.md): every setting and state of a run that is checked before it is published.
-- [Security details](reference/security-details.md): what each security setting does.
-- [API with several workers](reference/api-workers.md): settings for a busy API.
-- [Upgrade details](reference/upgrade-details.md): what an upgrade plan contains and how it is undone.
 
 ## Architecture and contributing
 

@@ -39,7 +39,7 @@ class NessieSettings(BaseConfig):
     )
     nessie_query_engine: str | None = Field(
         default=None,
-        description="Optional query_engine capability name for catalog scan fallbacks",
+        description="The query engine to use when Nessie must look inside tables, if you installed more than one.",
     )
 
     def model_post_init(self, __context: Any) -> None:

@@ -114,7 +114,7 @@ def v1_notifications(
     after: str | None = None,
     unread_only: bool = False,
 ) -> NotificationPage:
-    """Return page-scoped unread counts and a continuation even across denied events."""
+    """List your notifications, and count the unread ones."""
     subject = incidents._actor(request)
     scope = f"notifications:{sha256(subject.encode()).hexdigest()}:{view}:{unread_only}"
     position = incidents._decode_cursor(after, env, scope)
@@ -179,6 +179,7 @@ def _require_read_intent(request: Request) -> None:
 def v1_notifications_read(
     request: Request, body: NotificationReadInput, env: Environment = Query()
 ) -> NotificationReadResult:
+    """Mark notifications as read."""
     _require_read_intent(request)
     subject = incidents._actor(request)
     ids = list(dict.fromkeys(body.event_ids))
@@ -207,6 +208,7 @@ def v1_notifications_read(
 def v1_incident_subscription(
     request: Request, incident_id: str, env: Environment = Query()
 ) -> incidents.IncidentSubscriptionView:
+    """Say whether you follow an incident."""
     subject = incidents._actor(request)
     with incidents._transaction() as connection, connection.cursor() as cur:
         cur.execute(

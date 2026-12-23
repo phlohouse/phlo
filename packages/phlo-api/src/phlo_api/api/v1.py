@@ -526,6 +526,7 @@ def _permissions(request: Request) -> dict[Environment, list[ReadPermission]]:
 
 @router.get("/me", response_model=MeResponse)
 def v1_me(request: Request) -> MeResponse:
+    """Say who you are to the API: your roles and what you may do."""
     principal = get_request_principal(request)
     assert principal is not None
     canonical = _canonical(request, principal)
@@ -542,6 +543,7 @@ def v1_me(request: Request) -> MeResponse:
 
 @router.get("/environments", response_model=EnvironmentsResponse)
 async def v1_environments(request: Request) -> EnvironmentsResponse:
+    """List the environments, and whether each one is available."""
     targets = _targets()
     items = []
     permissions = _permissions(request)
@@ -576,6 +578,7 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
 
 @router.get("/services", response_model=ServicesResponse)
 async def v1_services(request: Request, env: Annotated[Environment, Query()]) -> ServicesResponse:
+    """List the services of an environment, and whether each one is healthy."""
     target = _target(request, env)
     return ServicesResponse(
         env=env,
@@ -597,6 +600,7 @@ def _frame(kind: str, data: dict[str, Any], cursor: str | None = None) -> str:
     responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}},
 )
 async def v1_events(request: Request, env: Annotated[Environment, Query()]) -> StreamingResponse:
+    """Stream changes to runs and services while you stay connected."""
     if request.headers.get("last-event-id"):
         raise BadInputError(
             "Event replay is not supported; resync from /services.", code="resync_required"

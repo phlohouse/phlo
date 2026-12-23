@@ -27,7 +27,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_authz_token: SecretStr | None = Field(
         None,
         validation_alias="PHLO_AUTHZ_TOKEN",
-        description="Caller bearer credential for explicit trusted-endpoint CLI verification; never persisted.",
+        description="Token with which `phlo authz verify` asks a running service what it allows. Phlo does not keep it.",
     )
 
     phlo_private_run: bool = Field(
@@ -65,282 +65,282 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_observatory_environment: str | None = Field(
         None,
         validation_alias="PHLO_OBSERVATORY_ENVIRONMENT",
-        description="Explicit prod/staging operational target for sensors; no inferred default.",
+        description="The environment, prod or staging, whose failed runs Dagster reports.",
     )
     phlo_maintenance_policy_path: str | None = Field(
         None,
         validation_alias="PHLO_MAINTENANCE_POLICY_PATH",
-        description="Maintenance policy file override; default maintenance_policy.yaml.",
+        description="File with the maintenance policy. Without it, maintenance_policy.yaml.",
     )
     phlo_service_nonce_db_url: str | None = Field(
         None,
         validation_alias="PHLO_SERVICE_NONCE_DB_URL",
-        description="Service replay-prevention database DSN, before run-evidence DSN fallback.",
+        description="Database that stops a service request from being used twice. Without it, Phlo uses PHLO_RUN_EVIDENCE_DB_URL.",
     )
     phlo_authentication_method: str | None = Field(
         None,
         validation_alias="PHLO_AUTHENTICATION_METHOD",
-        description="Authentication method override, stripped before YAML fallback.",
+        description="The way people sign in. Wins over phlo.yaml.",
     )
     phlo_authentication_provider: str | None = Field(
         None,
         validation_alias="PHLO_AUTHENTICATION_PROVIDER",
-        description="Authentication provider override, stripped before YAML fallback.",
+        description="The package that signs people in. Wins over phlo.yaml.",
     )
     phlo_authorization_backend: str | None = Field(
         None,
         validation_alias="PHLO_AUTHORIZATION_BACKEND",
-        description="Authorization backend override, stripped before YAML fallback.",
+        description="The package that decides who may do what. Wins over phlo.yaml.",
     )
     phlo_authorization_mode: str | None = Field(
         None,
         validation_alias="PHLO_AUTHORIZATION_MODE",
-        description="HTTP authorization mode override. An explicit optional opts out of the production requirement with a one-time warning.",
+        description="Whether the API checks permissions. Wins over phlo.yaml. With optional, production runs without them, and Phlo warns once.",
     )
     phlo_auth_dev_mode: bool | None = Field(
         None,
         validation_alias="PHLO_AUTH_DEV_MODE",
-        description="Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; honoured with a loud warning in production and regulated mode.",
+        description="With 1, true or yes, signs everyone in as a fixed test user. Wins over phlo.yaml. Phlo warns loudly if you use it in production.",
     )
     phlo_auth_static_enabled: bool = Field(
         False,
         validation_alias="PHLO_AUTH_STATIC_ENABLED",
-        description="Static-provider enabling override; any nonempty value, including false, selects the provider before YAML.",
+        description="With any value, even false, sign-in uses a fixed list of users, whatever phlo.yaml says.",
     )
     phlo_auth_static_users: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_STATIC_USERS",
-        description="JSON static-user override; invalid JSON retains the YAML user map.",
+        description="The fixed list of users, as JSON. Wins over phlo.yaml, unless the JSON is not valid.",
     )
     phlo_auth_proxy_enabled: bool = Field(
         False,
         validation_alias="PHLO_AUTH_PROXY_ENABLED",
-        description="Proxy-provider enabling override; any nonempty value selects the provider before YAML.",
+        description="With any value, Phlo trusts a sign-in proxy to say who someone is, whatever phlo.yaml says.",
     )
     phlo_auth_proxy_trusted_proxies: Annotated[list[str] | None, NoDecode] = Field(
         None,
         validation_alias="PHLO_AUTH_PROXY_TRUSTED_PROXIES",
-        description="Comma-separated trusted proxies, stripped individually without dropping empty entries; absent/blank falls back to YAML, then loopback defaults.",
+        description="The addresses that a sign-in proxy may call from, separated by commas. Wins over phlo.yaml. Without either, only this computer.",
     )
     phlo_auth_proxy_header_subject: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_PROXY_HEADER_SUBJECT",
-        description="Proxy subject header override; blank falls back to YAML.",
+        description="The header in which the sign-in proxy sends who the person is. Wins over phlo.yaml.",
     )
     phlo_auth_proxy_header_email: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_PROXY_HEADER_EMAIL",
-        description="Proxy email header override; blank falls back to YAML.",
+        description="The header in which the sign-in proxy sends a person's email address. Wins over phlo.yaml.",
     )
     phlo_auth_proxy_header_groups: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_PROXY_HEADER_GROUPS",
-        description="Proxy groups header override; blank falls back to YAML.",
+        description="The header in which the sign-in proxy sends a person's groups. Wins over phlo.yaml.",
     )
     phlo_auth_proxy_shared_secret: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_PROXY_SHARED_SECRET",
-        description="Proxy shared-secret override; blank falls back to YAML.",
+        description="Secret that the sign-in proxy sends to prove that it is the proxy. Wins over phlo.yaml.",
     )
     phlo_auth_service_enabled: bool = Field(
         False,
         validation_alias="PHLO_AUTH_SERVICE_ENABLED",
-        description="Service-token provider override; any nonempty value selects the provider before YAML.",
+        description="With any value, programs can sign in with service tokens, whatever phlo.yaml says.",
     )
     phlo_auth_service_tokens: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_SERVICE_TOKENS",
-        description="JSON service-token map override. Invalid JSON or missing explicit subjects fail validation.",
+        description="The service tokens and who each one stands for, as JSON. Wins over phlo.yaml. Every token must name its subject.",
     )
     phlo_auth_jwt_enabled: bool = Field(
         False,
         validation_alias="PHLO_AUTH_JWT_ENABLED",
-        description="JWT provider override; any nonempty value selects the provider before YAML.",
+        description="With any value, sign-in uses tokens (JWT), whatever phlo.yaml says.",
     )
     phlo_auth_jwt_secret: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_SECRET",
-        description="JWT secret override; presence including blank takes precedence over YAML.",
+        description="Shared secret that signs the tokens, for trying things out. Wins over phlo.yaml, also when it is empty.",
     )
     phlo_auth_jwt_issuer: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_ISSUER",
-        description="JWT issuer override; presence including blank takes precedence over YAML.",
+        description="The sign-in service that a token must come from. Wins over phlo.yaml, also when it is empty.",
     )
     phlo_auth_jwt_audience: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_AUDIENCE",
-        description="JWT audience override; presence including blank takes precedence over YAML.",
+        description="The audience that a sign-in token must name. Wins over phlo.yaml, also when it is empty.",
     )
     phlo_auth_jwt_jwks_url: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_JWKS_URL",
-        description="JWT JWKS URL override; presence including blank takes precedence over YAML.",
+        description="Address of the sign-in service's public keys. Wins over phlo.yaml, also when it is empty.",
     )
     phlo_auth_jwt_groups_claim: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_GROUPS_CLAIM",
-        description="JWT groups claim override; final default groups.",
+        description="The part of the token that lists a person's groups. Wins over phlo.yaml. Without either, it is groups.",
     )
     phlo_auth_jwt_ca_file: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_CA_FILE",
-        description="JWT CA-file override; blank clears the YAML value.",
+        description="Certificate file to trust when Phlo talks to the sign-in service. Wins over phlo.yaml, and an empty value clears it.",
     )
     phlo_auth_jwt_allow_insecure_http: bool | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP",
-        description="JWT loopback HTTP override; stripped lowercase 1/true/yes/on enable; YAML then disabled.",
+        description="With true, allows http instead of https for a sign-in service on this computer. Wins over phlo.yaml.",
     )
     phlo_auth_subject: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_SUBJECT",
-        description="CLI principal subject; absent uses service-account or development identity resolution.",
+        description="Who you are when you use the phlo command. Without it, Phlo uses the service account or the development user.",
     )
     phlo_auth_type: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_TYPE",
-        description="CLI principal type; default user for resolution, unknown for audit attribution.",
+        description="What you are when you use the phlo command: user (the default) or service.",
     )
     phlo_auth_groups: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         validation_alias="PHLO_AUTH_GROUPS",
-        description="CLI principal groups, comma-separated, stripped with blanks removed; default empty.",
+        description="The groups that you belong to when you use the phlo command, separated by commas.",
     )
     phlo_service_account: str | None = Field(
         None,
         validation_alias="PHLO_SERVICE_ACCOUNT",
-        description="CLI service-account identity override.",
+        description="The service account that the phlo command acts as.",
     )
     phlo_dev_mode: bool = Field(
         False,
         validation_alias="PHLO_DEV_MODE",
-        description="CLI local development identity fallback; any nonempty value opts in, including false; production checks still apply.",
+        description="With any value, even false, the phlo command may use a development user when it does not know who you are. Production still checks.",
     )
     phlo_request_id: str | None = Field(
         None,
         validation_alias="PHLO_REQUEST_ID",
-        description="CLI request correlation identifier override.",
+        description="An id to find one use of the phlo command in the logs.",
     )
     phlo_container_backend: str | None = Field(
         None,
         validation_alias="PHLO_CONTAINER_BACKEND",
-        description="Container backend override after explicit CLI argument, before project config; final default docker.",
+        description="What runs the containers. Wins over phlo.yaml. Without either, it is docker.",
     )
     phlo_operations_journal_dir: str | None = Field(
         None,
         validation_alias="PHLO_OPERATIONS_JOURNAL_DIR",
-        description="Operation journal directory override; absent uses each consumer's project-local journal.",
+        description="Folder where Phlo records maintenance and other operations. Without it, a folder in the project. Computers that start runs for the same stack must share one.",
     )
     phlo_trivy_cache_dir: str | None = Field(
         None,
         validation_alias="PHLO_TRIVY_CACHE_DIR",
-        description="Trivy cache directory override for plugin checks.",
+        description="Folder where the security scanner Trivy keeps its downloads when it checks plugins.",
     )
     phlo_dev_source: str | None = Field(
         None,
         validation_alias="PHLO_DEV_SOURCE",
-        description="Development source checkout override for generated services.",
+        description="Folder with a copy of Phlo's own code to run the services from, for people who work on Phlo.",
     )
     phlo_audit_hmac_key: str | None = Field(
         None,
         validation_alias="PHLO_AUDIT_HMAC_KEY",
-        description="Audit HMAC key, also fallback for evidence and signature keys. No deployed default.",
+        description="Secret key that seals audit records. It also seals evidence and signatures that have no key of their own.",
     )
     phlo_evidence_hmac_key: str | None = Field(
         None,
         validation_alias="PHLO_EVIDENCE_HMAC_KEY",
-        description="Evidence HMAC key; blank falls back to audit key.",
+        description="Secret key that seals evidence. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
     )
     phlo_signature_hmac_key: str | None = Field(
         None,
         validation_alias="PHLO_SIGNATURE_HMAC_KEY",
-        description="Signature HMAC key; blank falls back to audit key.",
+        description="Secret key that seals electronic signatures. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
     )
     phlo_dataset_state_store: str | None = Field(
         None,
         validation_alias="PHLO_DATASET_STATE_STORE",
-        description="Dataset-state storage override after explicit argument; final default durable.",
+        description="Where Phlo keeps the state of datasets. Without it, durable storage.",
     )
     phlo_identity_authority_enabled: bool = Field(
         False,
         validation_alias="PHLO_IDENTITY_AUTHORITY_ENABLED",
-        description="Identity-authority deployment opt-in; only exact 1 enables.",
+        description="With 1, Phlo keeps its own list of people, roles and service accounts, which an administrator changes in Observatory.",
     )
     phlo_deployment_id: str | None = Field(
         None,
         validation_alias="PHLO_DEPLOYMENT_ID",
-        description="Deployment identity override, stripped; blank falls back to project and hostname.",
+        description="A name for this installation. Without it, Phlo makes one from the project and the computer.",
     )
     phlo_project_name: str | None = Field(
         None,
         validation_alias="PHLO_PROJECT_NAME",
-        description="Project name override. Operation identity strips it; API resource fallback is project.",
+        description="The project's name. Wins over phlo.yaml.",
     )
     phlo_v1_environments: str | None = Field(
         None,
         validation_alias="PHLO_V1_ENVIRONMENTS",
-        description="Required JSON map of operational environment targets; validated by the environment contract at use.",
+        description="The environments, as JSON. Replaces everything under environments in phlo.yaml.",
     )
     phlo_run_evidence_db_url: str | None = Field(
         None,
         validation_alias="PHLO_RUN_EVIDENCE_DB_URL",
-        description="Run-evidence PostgreSQL DSN; required in production, staging and regulated environments unless PHLO_RUN_EVIDENCE_SQLITE_PATH is set explicitly (warns).",
+        description="PostgreSQL address for run evidence. Production, staging and regulated projects need it, unless you choose a file with PHLO_RUN_EVIDENCE_SQLITE_PATH.",
     )
     phlo_api_db_url: str | None = Field(
         None,
         validation_alias="PHLO_API_DB_URL",
-        description="PostgreSQL DSN for what phlo-api itself keeps: incidents, query history and usage, and the durable audit trail. Default PHLO_RUN_EVIDENCE_DB_URL; set it when run evidence is a file.",
+        description="PostgreSQL address for what the API itself keeps: incidents, query history and the audit trail. Without it, the API uses PHLO_RUN_EVIDENCE_DB_URL. Set it when run evidence is a file.",
     )
     phlo_run_evidence_sqlite_path: str | None = Field(
         None,
         validation_alias="PHLO_RUN_EVIDENCE_SQLITE_PATH",
-        description="Local run-evidence SQLite path; default .phlo/run-evidence.sqlite.",
+        description="File for run evidence, when you do not use PostgreSQL. Without it, .phlo/run-evidence.sqlite.",
     )
     phlo_regulated: bool | None = Field(
         None,
         validation_alias="PHLO_REGULATED",
-        description="Regulated-mode override. Stripped lowercase 1/true/yes/on or 0/false/no/off; unknown falls through to configuration.",
+        description="Turns regulated mode on (true) or off (false). Wins over phlo.yaml.",
     )
     phlo_regulated_mode: str | None = Field(
         None,
         validation_alias="PHLO_REGULATED_MODE",
-        description="Removed in 0.19.0; read only to fail closed. A non-empty value raises when PHLO_REGULATED and explicit config are absent. Use PHLO_REGULATED.",
+        description="Removed in 0.19.0. Use PHLO_REGULATED. Phlo stops with an error if only this one is set.",
     )
     phlo_service_credentials_file: str | None = Field(
         None,
         validation_alias="PHLO_SERVICE_CREDENTIALS_FILE",
-        description="Scoped service-identity JSON credentials file; must be an owner-controlled regular file.",
+        description="File with the credentials that services use to talk to each other, as JSON. Only its owner may be able to change it.",
     )
     phlo_service_secret: str | None = Field(
         None,
         validation_alias="PHLO_SERVICE_SECRET",
-        description="Legacy shared service-token secret, allowed only in local development; no scheduled removal release is declared.",
+        description="One secret that all services share. It works only in local development.",
     )
     phlo_enabled_services: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         validation_alias="PHLO_ENABLED_SERVICES",
-        description="Comma-separated enabled service names used by security validation, stripped with blanks removed; default empty, combined with project enabled/disabled selections.",
+        description="More services that the security check should look at, separated by commas. The ones in phlo.yaml always count.",
     )
     phlo_observability_public_host: str | None = Field(
         None,
         validation_alias="PHLO_OBSERVABILITY_PUBLIC_HOST",
-        description="Public observability host; default localhost.",
+        description="The host name in links to the monitoring services.",
     )
     phlo_observability_public_scheme: str | None = Field(
         None,
         validation_alias="PHLO_OBSERVABILITY_PUBLIC_SCHEME",
-        description="Public observability URL scheme; default http.",
+        description="http or https, in links to the monitoring services.",
     )
     phlo_telemetry_path: str | None = Field(
         None,
         validation_alias="PHLO_TELEMETRY_PATH",
-        description="Telemetry JSONL path override; blank leaves the capability's default path.",
+        description="File to write telemetry to, one JSON object on each line.",
     )
     phlo_registry_db_url: str | None = Field(
         None,
         validation_alias="PHLO_REGISTRY_DB_URL",
-        description="Schema registry database override, before lineage and Dagster database fallback.",
+        description="Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's.",
     )
 
     @field_validator("phlo_auth_proxy_trusted_proxies", mode="before")
@@ -422,7 +422,7 @@ class LineageDatabaseSettings(BaseSettings):
         validation_alias=AliasChoices(
             "LINEAGE_DB_URL", "PHLO_LINEAGE_DB_URL", "DAGSTER_PG_DB_CONNECTION_STRING"
         ),
-        description="Lineage database DSN. Resolved project config selects the first present alias including blank; fresh process resolvers skip blank in this order. Registry uses PHLO_REGISTRY_DB_URL, then only PHLO_LINEAGE_DB_URL, then DAGSTER_PG_DB_CONNECTION_STRING. Default absent; PostgreSQL connection fallback is consumer-specific.",
+        description="PostgreSQL address of the lineage database. If several of these names are set, the first one in this list is used.",
     )
 
 
@@ -433,7 +433,7 @@ class RunEvidencePoolSettings(BaseSettings):
     max_connections: int = Field(
         10,
         validation_alias="PHLO_RUN_EVIDENCE_POOL_MAX",
-        description="PostgreSQL pool capacity, int syntax; clamped to at least 1. Invalid overrides fail only at first pool connection, not for injected factories or SQLite.",
+        description="The most connections that Phlo opens to the evidence database. At least 1.",
     )
 
     @field_validator("max_connections", mode="before")
@@ -449,17 +449,17 @@ class JwtTimingSettings(BaseSettings):
     phlo_auth_jwt_leeway: int | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_LEEWAY",
-        description="JWT integer leeway override; absent uses YAML then 60 seconds. Invalid strings fail at authentication-provider configuration, not unrelated core settings reads.",
+        description="How many seconds a token may be past its time, because clocks differ. Wins over phlo.yaml. Without either, 60.",
     )
     phlo_auth_jwt_jwks_cache_ttl_seconds: int | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS",
-        description="JWT integer cache TTL override; absent uses YAML then 300 seconds. Read at authentication-provider configuration.",
+        description="How long Phlo keeps the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 300.",
     )
     phlo_auth_jwt_refresh_min_interval_seconds: int | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS",
-        description="JWT integer refresh interval override; absent uses YAML then 5 seconds. Read at authentication-provider configuration.",
+        description="The least time between two downloads of the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 5.",
     )
 
     @field_validator(
@@ -485,7 +485,7 @@ class PluginDiscoverySettings(BaseSettings):
     no_auto_discover: bool = Field(
         False,
         validation_alias="PHLO_NO_AUTO_DISCOVER",
-        description="Bootstrap auto-discovery override (also set by phlo init). Stripped lowercase 0/false/no/off/blank permit discovery; any other value disables, with a warning for unknown tokens. Default false; plugins_enabled remains independent.",
+        description="With true, Phlo does not look for installed plugins when it starts.",
     )
 
     @field_validator("no_auto_discover", mode="before")

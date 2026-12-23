@@ -67,23 +67,23 @@ class SourceKindPage(WireModel):
 
 @router.get("/authoring/source-kinds", response_model=SourceKindPage)
 def v1_source_kinds() -> dict[str, Any]:
-    """List the source kinds the installed packages can add; nothing is hard-coded."""
+    """List the kinds of source that the installed packages can load from."""
     return {"items": list_source_kinds()}
 
 
 @router.post("/authoring/workflows", response_model=WorkflowCreationView)
 def v1_create_workflow(payload: CreateWorkflowRequest, request: Request) -> dict[str, Any]:
-    """Create source files with the same scope, rate limit and audit controls as CLI authoring."""
+    """Write the files of a new workflow."""
     return authoring.create_workflow(payload, request)
 
 
 @router.post("/authoring/workflows/validate", response_model=ValidationView)
 def v1_validate_workflow(payload: PathValidationRequest, request: Request) -> dict[str, Any]:
-    """Validate a project workflow without bypassing project-write scope checks."""
+    """Check a workflow file."""
     return authoring.validate_workflow(payload, request)
 
 
 @router.post("/authoring/schemas/validate", response_model=ValidationView)
 def v1_validate_schema(payload: PathValidationRequest, request: Request) -> dict[str, Any]:
-    """Validate a project schema using the established path-containment checks."""
+    """Check a schema file."""
     return authoring.validate_schema(payload, request)

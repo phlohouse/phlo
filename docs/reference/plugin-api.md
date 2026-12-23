@@ -1,187 +1,314 @@
-# Plugin API reference
+# Plugin API
 
-Phlo plugins are Python classes discovered through entry points. Base classes are exported from `phlo.plugins.base`.
+The classes a Phlo plugin can use. [Write a plugin](../guides/write-a-plugin.md) builds one step by step, and [Plugins and capabilities](../concepts/plugins-and-capabilities.md) explains the idea. Use this page to look up a class or a method.
 
-## Plugin
+A plugin is a Python class in a package. The package names the class in its `pyproject.toml`, and Phlo finds it there once the package is installed.
 
-`Plugin` is the base class. Subclasses implement the `metadata` property.
+## Choose a class
 
-| Member | Type | Meaning |
+| To add this | Extend | Group in `pyproject.toml` |
 | --- | --- | --- |
-| `metadata` | `PluginMetadata` property | Plugin identity and metadata. |
-| `initialize` | `(config: dict[str, Any]) -> None` | Initialise plugin state. |
-| `cleanup` | `() -> None` | Release plugin state. |
+| A container or program that runs with the stack | [`ServicePlugin`](#services) | `phlo.plugins.services` |
+| Assets that are ready to run | [`AssetProviderPlugin`](#assets) | `phlo.plugins.assets` |
+| Somewhere to store or query tables, send alerts, keep secrets and so on | [`ResourceProviderPlugin`](#capabilities) | `phlo.plugins.resources` |
+| A `phlo` command | [`CliCommandPlugin`](#commands) | `phlo.plugins.cli` |
+| Code that runs when something happens | [`HookPlugin`](hooks-and-events.md) | `phlo.plugins.hooks` |
+| A kind of quality check | [`QualityCheckPlugin`](#quality) | `phlo.plugins.quality` |
+| Another tool that runs quality rules | [`QualityProviderPlugin`](#quality) | `phlo.plugins.quality_providers` |
+| A way to load data | [`IngestionProviderPlugin`](#loading-data) | `phlo.plugins.ingestion_providers` |
+| A source of records | [`SourceConnectorPlugin`](#loading-data) | `phlo.plugins.sources` |
+| A tool for SQL models | [`TransformationProviderPlugin`](#sql-models) | `phlo.plugins.transformation_providers` |
+| A catalogue for a query engine | [`CatalogPlugin`](#catalogues) | `phlo.plugins.catalogs` |
+| An orchestrator | [`OrchestratorAdapterPlugin`](#orchestrators) | `phlo.plugins.orchestrators` |
+| A template for `phlo init` | a function that returns templates | `phlo.project_templates` |
 
-`PluginMetadata` contains `name`, `version`, `plugin_api`, `description`, `author`, `license`, `homepage`, `tags`, `dependencies`, and capability support metadata.
+Import `HookPlugin` from `phlo.plugins.hooks` and the others from `phlo.plugins.base`. For example, this names a service:
 
-## Plugin API version
+```toml
+[project.entry-points."phlo.plugins.services"]
+widget = "acme_widget.plugin:WidgetService"
+```
 
-`phlo.plugins.base.PLUGIN_API_VERSION` is the version of the plugin contracts on this page, as `MAJOR.MINOR` (currently `1.0`). The major number changes only when a contract changes incompatibly, and the minor number when one grows.
+## Every plugin
 
-Each plugin declares the versions it works with as a version range in `PluginMetadata.plugin_api`, normally from the version it was written against up to the next major:
+| Member | Meaning |
+| --- | --- |
+| `metadata` | Required. A `PluginMetadata` that says what the plugin is. |
+| `initialize(config)` | Runs when the plugin is loaded. |
+| `cleanup()` | Runs when it is removed. |
+
+`PluginMetadata` has a `name`, a `version` and a `plugin_api`, and optionally `description`, `author`, `license`, `homepage`, `tags` and `dependencies`. `requires_capabilities` lists what must be installed too, as `table_store` or `table_store:iceberg`.
+
+### Plugin API version
+
+`plugin_api` says which versions of this page the plugin works with. The version is now `1.0`, in `phlo.plugins.base.PLUGIN_API_VERSION`. The first number changes only when an existing plugin would break.
 
 ```python
 PluginMetadata(name="mydb", version="0.1.0", plugin_api=">=1.0,<2")
 ```
 
-`service_plugin_class` and `cli_command_plugin_class` take the same `plugin_api` argument. Discovery refuses an installed plugin whose range is empty, unreadable, or excludes the running version. The plugin is not loaded, and discovery reports `plugin_api_undeclared`, `plugin_api_invalid` or `plugin_api_incompatible` with the plugin name and both versions; strict discovery raises `PluginDiscoveryError` with that reason. Upgrade or pin the plugin package to fix it. The [stability policy](stability-policy.md) says when the version changes.
+A plugin without a range, or with one that leaves out the running version, is not loaded. Phlo says which plugin it is and gives both versions. The [stability policy](stability-policy.md) says when the version changes.
 
-## Provider plugin classes
+### How plugins are loaded
 
-### ServicePlugin
+1. `PLUGINS_ENABLED=false` turns all plugins off.
+2. A name in `PLUGINS_BLACKLIST` is never loaded. If `PLUGINS_WHITELIST` has names, only those are loaded.
+3. Phlo imports the class, creates it without arguments, and checks that it has the right type.
+4. If two plugins have the same name, the later one replaces the earlier one.
 
-`ServicePlugin` provides container-backed infrastructure.
+A plugin that fails is logged and left out, and the others still load. `uv run phlo plugin check` shows what is wrong.
 
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `service_definition` | `dict[str, Any]` property | Service declaration. |
-| `category` | `str` property | Service category. |
-| `is_default` | `bool` property | Whether the service is default. |
-| `profile` | `str \| None` property | Optional profile. |
-| `requires_capabilities` | `list[str]` property | Required capabilities. |
-| `optional_capabilities` | `list[str]` property | Optional capabilities. |
-| `get_compose_fragment` | `() -> dict[str, Any]` | Compose fragment. |
-| `get_files` | `() -> list[dict[str, str]]` | Initialisation files. |
-| `get_dependencies` | `() -> list[str]` | Service dependencies. |
+## Services
 
-`PackageYamlServicePlugin` is the service subclass that reads a package service declaration.
+`ServicePlugin` adds a container. `service_plugin_class` makes one from a `service.yaml` in your package, so you rarely write the class yourself:
 
-### SourceConnectorPlugin
+```python
+from phlo.plugins import service_plugin_class
 
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `fetch_data` | `(config: dict[str, Any]) -> Iterator[dict[str, Any]]` | Fetch source records. |
-| `get_schema` | `(config: dict[str, Any]) -> dict[str, str] \| None` | Return source schema. |
-| `test_connection` | `(config: dict[str, Any]) -> bool` | Test source connectivity. |
+WidgetService = service_plugin_class(
+    "WidgetService",
+    name="widget",
+    version="1.0.0",
+    plugin_api=">=1.0,<2",
+    service_definition_file="service.yaml",
+)
+```
 
-### QualityCheckPlugin
+Put `service.yaml` next to the module, and make sure that the wheel contains it.
 
-`QualityCheckPlugin[TQualityCheck]` creates provider-specific checks.
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `create_check` | `(*args: Any, **kwargs: Any) -> TQualityCheck` | Build a quality check. |
-
-### QualityProviderPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `get_decorator` | `() -> Callable` | Return the provider decorator. |
-| `get_check_classes` | `() -> dict[str, type]` | Return named check classes. |
-| `get_schema_extractor` | `() -> Any \| None` | Return schema extractor. |
-| `get_schema_base_import` | `() -> tuple[str, str] \| None` | Return schema import. |
-| `render_schema_field` | `(...) -> str` | Render a schema field. |
-| `render_schema_module` | `(...) -> str` | Render a schema module. |
-| `get_reconciliation_checks` | `() -> dict[str, type] \| None` | Return reconciliation checks. |
-| `build_checks_from_rules` | `(rules: list[Any]) -> list[Any] \| None` | Convert neutral rules. |
-
-### IngestionProviderPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `get_decorator` | `() -> Callable` | Return the ingestion decorator. |
-| `get_asset_retriever` | `() -> Callable[[], list[Any]]` | Return the asset registry accessor. |
-| `check_workflow` | `(workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]` | Optional. Check the assets one workflow file defined with this provider; `error` findings make it invalid, `warning` findings are shown. Shared validation has already imported the file and checked cron expressions. |
-
-### TransformationProviderPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `get_asset_retriever` | `() -> Callable[[], list[Any]]` | Return transformation assets. |
-| `get_cli_plugin` | `() -> Any \| None` | Return an optional CLI plugin. |
-| `get_compiler` | `() -> Any \| None` | Return an optional compiler. |
-| `get_manifest_loader` | `() -> Any \| None` | Return an optional manifest loader. |
-
-### CatalogPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `targets` | `list[str]` property | Engine targets. |
-| `catalog_name` | `str` property | Catalog identifier. |
-| `get_properties` | `() -> dict[str, Any]` | Catalog properties. |
-| `supports_target` | `(target: str) -> bool` | Check engine support. |
-
-### GovernancePlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `list_policies` | `(*, table_name: str \| None) -> list[dict[str, Any]]` | List policies. |
-| `apply_policy` | `(*, policy: AccessPolicy) -> None` | Apply a policy. |
-| `revoke_policy` | `(*, policy_id: str) -> None` | Revoke a policy. |
-| `check_access` | `(*, principal: str, table_name: str, action: str) -> bool` | Check access. |
-| `get_masking_rules` | `(*, table_name: str) -> list[dict[str, Any]]` | Return masking rules. |
-| `get_row_filters` | `(*, table_name: str) -> list[dict[str, Any]]` | Return row filters. |
-| `get_data_classifications` | `() -> Iterable[dict[str, Any]]` | Return classifications. |
-
-### AssetProviderPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `requires_capabilities` | `list[str]` property | Required capabilities. |
-| `optional_capabilities` | `list[str]` property | Optional capabilities. |
-| `get_assets` | `() -> Iterable[AssetSpec]` | Return asset specs. |
-| `get_checks` | `() -> Iterable[AssetCheckSpec]` | Return check specs. |
-
-### ResourceProviderPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `requires_capabilities` | `list[str]` property | Required capabilities. |
-| `optional_capabilities` | `list[str]` property | Optional capabilities. |
-| `get_resources` | `() -> Iterable[ResourceSpec]` | Return resource specs. |
-| `get_table_stores` | `() -> Iterable[TableStoreSpec]` | Return table stores. |
-| `get_catalogs` | `() -> Iterable[CatalogSpec]` | Return catalogs. |
-| `get_event_sources` | `() -> Iterable[EventSourceSpec]` | Return what `/v1/events` can observe: a run source (`locations()`, `list_runs(limit)`) or a ref health source (`probe_ref(ref)`). `metadata["service_id"]` names the service it reports on. |
-| `get_query_engines` | `() -> Iterable[QueryEngineSpec]` | Return query engines. |
-| `get_read_only_queries` | `() -> Iterable[ReadOnlyQuerySpec]` | Return read-only query paths, named like the query engine they serve. |
-
-The class also defines provider accessors for maintenance executors, object stores, quality backends, metadata catalogs, lineage sinks, governance backends, authentication providers, publish targets, alert sinks, alert destinations, export destinations, alert sources, API backends, secret backends, schema migrators, data migration sources, observability backends, monitoring sources, semantic sinks, security advisor checks, and `phlo connect` endpoints and clients. Their names are `get_maintenance_executors`, `get_object_stores`, `get_quality_backends`, `get_maintenance_read_models`, `get_metadata_catalogs`, `get_lineage_sinks`, `get_governance_backends`, `get_authorization_policy_backends`, `get_authentication_providers`, `get_publish_targets`, `get_alert_sinks`, `get_alert_destinations`, `get_export_destinations`, `get_alert_sources`, `get_api_backends`, `get_secret_backends`, `get_schema_migrators`, `get_data_migration_sources`, `get_observability_backends`, `get_monitoring_sources`, `get_semantic_sinks`, `get_security_advisor_checks`, `get_connect_endpoints`, and `get_connect_clients`.
-
-`get_semantic_sinks` returns `SemanticSinkSpec` entries for BI tools that take the project's semantic models (`semantic/*.yml`) as their own datasets. The provider implements `phlo.semantic.sinks.SemanticSink`: `publish(layer, dry_run=False)` makes the tool match the layer and returns a `SemanticPublishReport`, and raises `SemanticSinkUnavailable` when the tool cannot be used. `phlo.semantic.compiler.build_dataset(layer, model, dialect)` flattens one semantic model into a SELECT and metric expressions in the tool's SQL dialect, so a sink only maps them into the tool. `phlo semantic publish` calls every installed sink; core names none.
-
-`get_monitoring_sources` returns `MonitoringSourceSpec` entries, one per monitoring tool the package brings. The provider implements whichever optional protocols its tool supports: `MonitoringLinks` (`dashboard_links`, `logs_query_link`, `metrics_query_link`) for links into the tool's own UI, and `LogReader` (`log_store_status`, `read_logs`, `log_labels`) for reading the logs it has collected. Core names no monitoring tool: the default observability backend gathers links from every installed source, and `/api/v1/logs` reads through the one source that reads logs (the `store` query parameter chooses when a project has several). A reader raises `LogStoreUnavailableError` when its store cannot be reached and `LogStoreResponseError` when it answers with something unusable. `ServiceWebAddress` builds browser links from a service's public URL or published port.
-
-`get_access_policy_enforcers` returns `AccessPolicyEnforcerSpec` entries declaring that the engine enforces the project's `access_policies` (column masks and row filters). The provider has a `validate(policies)` method that raises `ValueError` naming the `access_policies` key for what only the engine can check, such as its SQL dialect; the engine's service plugin renders the policies into its own files through `generate_service_files`. Core never names the engine and fails with an error derived from this capability when the key is set and the selected `query_engine` is not among the declared enforcers (matched by spec name); only that engine's `validate` runs. An engine without a per-user model may instead apply the policies to everyone on its shared read paths, as `phlo-duckdb` does. Each spec may declare `surfaces`, `AccessPolicySurface(name, description, applies_to)` entries saying where the engine applies the policies and to whom: `listed_users` (the entry's users), `everyone` (a service identity, such as a preview server) or `nobody` (raw reads, such as pipelines); Observatory's Access tab shows them, and a spec without surfaces is shown as one `listed_users` surface named after it. A `query_engine` provider whose `preview` applies the policies itself sets `previews_apply_access_policies = True`; otherwise Observatory refuses a raw table preview of a protected table.
-
-`get_security_advisor_checks` returns `SecurityAdvisorSpec` entries whose provider has an `advise(context)` method. It returns `AdvisorCheck` results for the provider's own service, built from `phlo.security.advisor` (`ok`, `finding` and `not_applicable`). `phlo doctor --security` runs it read-only, so it must only read `context` and must not contact a running service.
-
-### OrchestratorAdapterPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `exec_service_name` | `() -> str \| None` | Optional execution service. |
-| `build_definitions` | `(...) -> Any` | Build orchestrator definitions. |
-
-### CliCommandPlugin
-
-| Member | Type | Meaning |
-| --- | --- | --- |
-| `get_cli_commands` | `() -> list[click.Command]` | Return CLI commands. |
-
-## Runtime capability interfaces
-
-Runtime capability interfaces live in `phlo.capabilities.interfaces`, not in the plugin base package. Plugins provide implementations through provider specifications and entry points.
-
-## Hook interfaces
-
-`HookProvider` defines `get_hooks() -> Iterable[HookRegistration]`. `HookHandler` defines `handle_event(event: HookEvent) -> None`. `AsyncHookHandler` defines `handle_event_async(event: HookEvent) -> None`. `HookPlugin` combines `Plugin` and `HookProvider`.
-
-`HookFilter` and `HookRegistration` are dataclasses. `FailurePolicy` is the string enum used by hook registrations.
-
-## Entry point registration
-
-Declare plugin classes in `pyproject.toml` entry-point groups:
-
-| Plugin type | Group |
+| Member | Meaning |
 | --- | --- |
-| Source | `phlo.plugins.sources` |
-| Quality | `phlo.plugins.quality` |
-| Service | `phlo.plugins.services` |
-| CLI | `phlo.plugins.cli` |
-| Hook | `phlo.plugins.hooks` |
-| Catalog | `phlo.plugins.catalogs` |
-| Asset | `phlo.plugins.assets` |
-| Resource | `phlo.plugins.resources` |
-| Orchestrator | `phlo.plugins.orchestrators` |
+| `service_definition` | The contents of `service.yaml`. |
+| `category`, `is_default`, `profile` | Where the service is listed, and whether a new project gets it. |
+| `requires_capabilities`, `optional_capabilities` | What it needs, and what it uses if it is there. |
+| `get_dependencies()` | Services that start first. |
+| `get_compose_fragment()` | The Docker Compose part. |
+| `get_files()` | Files to generate. |
+| `generate_service_files(project_config)` | Files that depend on `phlo.yaml`. |
+| `validate_service_file(destination, content)` | Checks a file that [the project changed](change-generated-files.md). |
+| `generate_provides(...)` | Values for other services that depend on `phlo.yaml`. |
 
-Discovery validates each entry point against the expected plugin base class.
+## Assets
+
+`AssetProviderPlugin` adds assets that a project can run at once:
+
+```python
+from phlo.capabilities import AssetSpec
+from phlo.plugins import AssetProviderPlugin, PluginMetadata
+
+
+class WidgetAssets(AssetProviderPlugin):
+    metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
+
+    def get_assets(self):
+        return [
+            AssetSpec(
+                key="widget/orders",
+                group="widget",
+                description="Orders imported by Widget",
+            )
+        ]
+```
+
+| Member | Returns |
+| --- | --- |
+| `get_assets()` | `AssetSpec` values. |
+| `get_checks()` | `AssetCheckSpec` values. |
+| `requires_capabilities`, `optional_capabilities` | The names of what it needs, and of what it can use. |
+
+## Capabilities
+
+A *capability* is a job, such as storing tables. `ResourceProviderPlugin` says which jobs your package can do. Core Phlo asks for a job, never for a package by name, so your package works everywhere that the job is needed.
+
+```python
+from phlo.capabilities import ObjectStoreSpec, ResourceSpec
+from phlo.plugins import PluginMetadata, ResourceProviderPlugin
+
+
+class WidgetResources(ResourceProviderPlugin):
+    metadata = PluginMetadata(name="widget", version="1.0.0", plugin_api=">=1.0,<2")
+
+    def get_resources(self):
+        return [ResourceSpec(name="widget_client", resource=WidgetClient())]
+
+    def get_object_stores(self):
+        return [ObjectStoreSpec(name="widget", provider=WidgetObjectStore())]
+```
+
+Each method returns a list. Write only those that you need.
+
+| Job | Method |
+| --- | --- |
+| Give assets an object to work with | `get_resources` |
+| Store tables | `get_table_stores` |
+| Keep the list of tables | `get_catalogs`, `get_catalog_scanners` |
+| Run queries | `get_query_engines` |
+| Run people's queries safely | `get_read_only_queries` |
+| Apply [`access_policies`](access-policies.md) | `get_access_policy_enforcers` |
+| Store files | `get_object_stores` |
+| Look after tables | `get_maintenance_executors`, `get_maintenance_read_models` |
+| Change a table's columns | `get_schema_migrators` |
+| Move data in from another system | `get_data_migration_sources` |
+| Connect to a database outside the stack | `get_connection_types` |
+| Publish tables | `get_publish_targets` |
+| Send exported files | [`get_export_destinations`](../guides/export-files.md#add-a-destination) |
+| Send alerts | [`get_alert_destinations`](../guides/send-alerts.md#send-alerts-somewhere-else), `get_alert_sinks` |
+| Raise alerts | `get_alert_sources` |
+| Keep secrets | `get_secret_backends` |
+| Decide who someone is | `get_authentication_providers` |
+| Decide what they may do | `get_authorization_policy_backends`, `get_governance_backends` |
+| Run quality rules | `get_quality_backends` |
+| Record where data came from | `get_lineage_sinks`, `get_metadata_catalogs` |
+| Watch the stack | `get_monitoring_sources`, `get_observability_backends`, `get_event_sources` |
+| Give metrics to a BI tool | `get_semantic_sinks` |
+| Serve tables through an API | `get_api_backends` |
+| Explain how to connect a tool | `get_connect_endpoints`, `get_connect_clients` |
+| Check that the setup is secure | `get_security_advisor_checks` |
+
+What the provider object must be able to do is in [`phlo.capabilities.interfaces`](../../src/phlo/capabilities/interfaces.py). The values that these methods return are in [`phlo.capabilities.specs`](../../src/phlo/capabilities/specs.py).
+
+### Which package is used
+
+If two installed packages can do the same job, Phlo chooses like this:
+
+1. The one that the asset names in its own `capabilities`.
+2. The one in `PHLO_DEFAULT_CAPABILITIES`.
+3. The one in [`capabilities.defaults`](configuration.md#capabilities) in `phlo.yaml`.
+4. For storing files, the one whose service you turned on, or else MinIO.
+5. The only one that is installed.
+
+If this gives no answer, Phlo does not guess. The feature that needed it says what is missing.
+
+Say honestly what your package can do: every spec has a `support` value for that, a `CapabilitySupport`. Phlo refuses an option that the package does not declare, before any data is touched.
+
+### Store tables
+
+A table store says which [load options](load-options.md) it can do:
+
+| To support | Declare | Implement |
+| --- | --- | --- |
+| `schema_policy` | `TableStoreSupport.schema_policies` | `SchemaPolicyTableStore` |
+| `on_schema_change` | | `TableSchemaObserver.observe_table_schema` |
+| `merge_strategy="history"` | `TableStoreSupport.supports_history` | `HistoryTableStore` |
+| `change_tracking` | `TableStoreSupport.merge_policies` | `ChangeMergeTableStore.change_merge_parquet` |
+| `rejected_rows` | | `ArrowSchemaTableStore` |
+| `retention` | `CapabilitySupport.supports_row_delete`, `supports_snapshot_expiry` | `RetentionTableStore` |
+
+### Run people's queries safely
+
+Observatory's Query page and notebooks run SQL that people type. The engine needs a separate path that can only read. Return a `ReadOnlyQuerySpec` with the same name as your query engine. The provider has three methods:
+
+| Method | What it does |
+| --- | --- |
+| `scope(env, ref)` | Says which catalogue and schemas a query may read. |
+| `validate(sql, scope)` | Refuses anything but one query that reads inside the scope. |
+| `run(...)` | Runs it, with a limit on rows, bytes and time. |
+
+If the project's engine has no such path, the page says so. Phlo does not use another engine instead.
+
+### Protect tables in your query engine
+
+`get_access_policy_enforcers` says that your engine applies `access_policies`. The provider needs `validate(policies)`, which raises `ValueError` with the key for a mask or filter that your engine cannot run. Your service plugin writes the rules into the engine's own files with `generate_service_files`.
+
+- `surfaces` says where the rules apply and to whom: `listed_users`, `everyone` or `nobody`. Observatory shows this under **Who can see it**.
+- If your engine's own table preview applies the rules, set `previews_apply_access_policies = True`. Otherwise Observatory does not show a preview of a protected table.
+
+### Connect a monitoring tool
+
+`get_monitoring_sources` returns one `MonitoringSourceSpec` for each tool. The provider has the parts that its tool can do:
+
+| Part | Methods | Used for |
+| --- | --- | --- |
+| `MonitoringLinks` | `dashboard_links`, `logs_query_link`, `metrics_query_link` | Links from Observatory into the tool. |
+| `LogReader` | `log_store_status`, `read_logs`, `log_labels` | Reading logs in Observatory and the API. |
+
+Raise `LogStoreUnavailableError` if the tool cannot be reached, and `LogStoreResponseError` if its answer makes no sense.
+
+### Give metrics to a BI tool
+
+`get_semantic_sinks` returns a `SemanticSinkSpec`. Its provider has `publish(layer, dry_run=False)`, which makes the tool match the project's metrics and returns a `SemanticPublishReport`. `phlo.semantic.compiler.build_dataset(layer, model, dialect)` writes the SQL for you. Raise `SemanticSinkUnavailable` if the tool cannot be used. `uv run phlo semantic publish` calls every installed one.
+
+### Check that the setup is secure
+
+`get_security_advisor_checks` returns a `SecurityAdvisorSpec`. Its provider has `advise(context)`, which returns `ok`, `finding` or `not_applicable` results from `phlo.security.advisor`. `uv run phlo doctor --security` calls it. It may only read `context`, and must not contact a running service.
+
+## Loading data
+
+`IngestionProviderPlugin` adds a decorator like `@phlo.ingest.dlt`:
+
+| Member | Meaning |
+| --- | --- |
+| `get_decorator()` | The decorator. |
+| `get_asset_retriever()` | A function that returns the assets it made. |
+| `ingestion_support` | Whether `pii` and `on_schema_change` work: `in_flight`, `staged` or `none`. The default is `none`, and Phlo then refuses the two options. |
+| `check_workflow(workflow)` | Looks for mistakes in a workflow file. An `error` makes the file invalid, a `warning` is shown. |
+| `build_row_asset(request)` | Makes an asset that loads rows from Python, for other packages to use. |
+
+`SourceConnectorPlugin` reads records from somewhere:
+
+| Method | Returns |
+| --- | --- |
+| `fetch_data(config)` | The records, one dictionary each. |
+| `get_schema(config)` | Column names and types, or `None`. |
+| `test_connection(config)` | Whether the source answers. |
+
+## Quality
+
+`QualityCheckPlugin` has one method, `create_check(...)`, which returns a check.
+
+`QualityProviderPlugin` runs quality rules with another tool:
+
+| Method | Returns |
+| --- | --- |
+| `get_decorator()` | The decorator. |
+| `get_check_classes()` | Check classes, by name. |
+| `build_checks_from_rules(rules)` | Checks made from [Phlo's own rules](quality-checks.md#rules). Without it, `@phlo.quality.rules` does not work with this tool. |
+| `get_reconciliation_checks()` | Checks that compare tables. |
+| `get_schema_extractor()`, `get_schema_base_import()`, `render_schema_field(...)`, `render_schema_module(...)` | What Phlo needs to read and write schema files for this tool. |
+
+## SQL models
+
+`TransformationProviderPlugin`:
+
+| Method | Returns |
+| --- | --- |
+| `get_asset_retriever()` | A function that returns the models as assets. |
+| `get_cli_plugin()` | Its commands. |
+| `get_compiler()` | A function that turns a model into SQL. |
+| `get_manifest_loader()` | A function that reads the tool's description of the project. |
+| `get_view_builder()` | How to create views without running the models. |
+| `get_model_folders(project)` | The folders that hold models. |
+| `get_model_promotion()` | How a query on the Query page becomes a model. |
+
+Only the first is required.
+
+## Catalogues
+
+`CatalogPlugin` describes a catalogue to a query engine:
+
+| Member | Meaning |
+| --- | --- |
+| `catalog_name` | Its name in the engine. |
+| `targets` | The engines it works with. |
+| `get_properties()` | The engine's settings for it. |
+| `supports_target(target)` | Whether it works with this engine. |
+
+## Commands
+
+`CliCommandPlugin` has `get_cli_commands()`, which returns Click commands. Set `orchestrator` if a command is only for one orchestrator.
+
+## Orchestrators
+
+`OrchestratorAdapterPlugin`:
+
+| Member | Meaning |
+| --- | --- |
+| `build_definitions(...)` | Turns Phlo's assets, checks and schedules into the orchestrator's own. |
+| `load_user_workflows()` | Imports the project's workflow files. |
+| `code_location` | The name under which it serves the assets. |
+| `exec_service_name()` | The container that commands run in, if there is one. |
+| `run_ref_tag_services` | The services that keep each run's branch. |
+
+## Observatory pages
+
+A package can store settings and files for an Observatory page through the API, in the `phlo.plugins.observatory` group. Observatory does not show such pages yet, so do not build one.

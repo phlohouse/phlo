@@ -26,7 +26,7 @@ def get_observatory_run_report(
     attempt: int = Path(..., ge=1),
     store: RunEvidenceStore = Depends(get_run_evidence_store),
 ) -> RunReport:
-    """Return the durable evidence projection for one exact run attempt."""
+    """Read the evidence that was kept for one try of a run."""
     try:
         return build_run_report(store, project_id, run_id, attempt)
     except RunReportNotFound as exc:

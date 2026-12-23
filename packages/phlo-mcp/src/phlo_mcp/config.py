@@ -50,33 +50,37 @@ class McpSettings(BaseSettings):
     port: int = Field(
         8000,
         validation_alias="PHLO_MCP_PORT",
-        description="MCP server port, parsed with int rather than accepting decimal strings.",
+        description="The port that the MCP server listens on.",
     )
     transport: Transport = Field(
         "stdio",
         validation_alias="PHLO_MCP_TRANSPORT",
-        description="MCP transport: stdio, sse or streamable-http; case-sensitive.",
+        description="How agents reach the MCP server: stdio, sse or streamable-http.",
     )
     api_base_url: str = Field(
         _DEFAULT_API_BASE_URL,
         validation_alias="PHLO_MCP_API_BASE_URL",
-        description="API base URL; trailing slashes removed.",
+        description="Address of the API that the MCP server uses.",
     )
     api_token: str | None = Field(
         None,
         validation_alias="PHLO_MCP_API_TOKEN",
-        description="API bearer token; blank means absent.",
+        description="Token with which the MCP server signs in to the API.",
     )
     enable_write_tools: bool = Field(
         False,
         validation_alias="PHLO_MCP_ENABLE_WRITE_TOOLS",
-        description="Write-tool opt-in; lowercase 1/true/yes/on enable, without trimming.",
+        description="With true, agents can also change things, and not only read.",
     )
     host: str = Field(
-        "127.0.0.1", validation_alias="PHLO_MCP_HOST", description="MCP server bind host."
+        "127.0.0.1",
+        validation_alias="PHLO_MCP_HOST",
+        description="The address that the MCP server listens on.",
     )
     streamable_http_path: str = Field(
-        "/mcp", validation_alias="PHLO_MCP_HTTP_PATH", description="Streamable HTTP endpoint path."
+        "/mcp",
+        validation_alias="PHLO_MCP_HTTP_PATH",
+        description="The path of the MCP server, when agents reach it over HTTP.",
     )
 
     @field_validator("port", mode="before")

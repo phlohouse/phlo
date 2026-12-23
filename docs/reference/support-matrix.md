@@ -1,8 +1,10 @@
 # Support matrix
 
-> Generated from `registry/support/v1.json` by `scripts/generate_reference_docs.py`. Do not edit this page directly.
+<!-- Generated from registry/support/v1.json by scripts/generate_reference_docs.py. Do not edit this page directly. -->
 
 Release `0.20.0` has `alpha` maturity. Production readiness is `false`.
+
+This page is for people who prepare a release. To see which packages you can rely on, read [Package support](package-support.md).
 
 A target profile states the intended support boundary. Maturity and readiness state what is available now. Gates and blockers state what must pass before release.
 

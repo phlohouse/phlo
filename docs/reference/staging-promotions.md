@@ -1,32 +1,37 @@
-# Staging promotions
+# Promote code from staging
 
-Code promotion and data resynchronisation require the API settings below. Candidate-check execution additionally requires three configured, executable Dagster jobs in the staging code location:
+For a team that keeps two copies of a project, staging and production, on one lake. It moves code that was tested in staging to production, after three groups of tests pass and a person signs.
 
-- `PHLO_STAGING_SINGLE_REPLICA=true` and `WEB_CONCURRENCY=1` assert that one API process controls promotion.
-- `PHLO_PROMOTION_PROD_WORKTREE` and `PHLO_PROMOTION_STAGING_WORKTREE` identify distinct, clean, linked Git worktrees. The worktrees must share one Git object store, and the production revision must be an ancestor of the staging revision.
-- `PHLO_PROMOTION_PROD_REF` and `PHLO_PROMOTION_STAGING_REF` identify the Nessie branches. Each value must match the corresponding `nessie_ref` in `PHLO_V1_ENVIRONMENTS`.
-- `PHLO_PROMOTION_DAGSTER_LOCATION` identifies the production Dagster code location to reload. The value must match the production `dagster_location` in `PHLO_V1_ENVIRONMENTS`.
-- For candidate checks, `PHLO_PROMOTION_DAGSTER_CHECK_JOBS` must contain exactly three distinct, comma-separated Dagster job names in `tests,contracts,audits` order. Each named job must exist in the staging Dagster location. Candidate inspection remains available when this setting or a job is missing; the Observatory reports the required setup.
+Most projects do not need this. To put a Git version live, and go back if it is wrong, follow [Put a version live](../guides/put-a-version-live.md).
 
-Every route requires exactly one `env=staging` query parameter. The API rejects `env=prod`, a missing or repeated `env`, and caller-supplied target overrides.
+It needs Dagster and Nessie, so it works on a lake and not on a puddle or a pond. You use it from Observatory or through the [HTTP API](http-api.md#staging).
 
-## Candidate and checks
+## Set it up
 
-`GET /api/v1/staging/promotions/candidate?env=staging` returns the pinned Git revisions, Nessie hashes, changed code paths, jobs, check-job configuration, candidate-bound check readiness, and table-copy inventory. Check readiness identifies unconfigured and missing jobs, absent evidence, evidence with mismatched location/ref/revision/hash/candidate bindings, failed and running checks, and Dagster evidence outages. The candidate ID covers its underlying code and data identity, not the changing readiness observation. The API rejects dirty, unrelated, or non-fast-forward worktrees. It also rejects symlinks, Git submodules, path escapes, and paths for secrets, dependencies, or generated state.
+1. Name both environments in `phlo.yaml`, under [`environments`](configuration.md#environments). Each has its own Dagster code location and Nessie branch. If you do not call them `staging` and `prod`, say which is which under `promotion`.
 
-`POST /api/v1/staging/promotions/candidate/checks?env=staging` requires `lakehouse:operate`, an `Idempotency-Key` header, and this body:
+2. Make one Git worktree for each. A worktree is a second folder of the same repository. Both must be free of uncommitted changes, and production must be an earlier version of the same history as staging.
 
-```json
-{"candidate_id": "<64-character candidate ID>"}
-```
+3. Give the API these settings:
 
-The request launches the three configured jobs against the mapped staging branch. Missing or stale prior evidence does not block this action; a fresh run is how operators create candidate-bound evidence. Each run is tagged with the staging environment, Nessie ref, Git revision, Nessie hash, and candidate ID. The API rejects the result if the candidate changes while the jobs run. Promotion separately requires all three checks to have successful evidence bound to the exact current candidate.
+    | Setting | Value |
+    | --- | --- |
+    | `PHLO_PROMOTION_PROD_WORKTREE` | The folder of the production worktree |
+    | `PHLO_PROMOTION_STAGING_WORKTREE` | The folder of the staging worktree |
+    | `PHLO_PROMOTION_PROD_REF` | The Nessie branch of production, as in `phlo.yaml` |
+    | `PHLO_PROMOTION_STAGING_REF` | The Nessie branch of staging, as in `phlo.yaml` |
+    | `PHLO_PROMOTION_DAGSTER_LOCATION` | The Dagster code location of production, as in `phlo.yaml` |
+    | `PHLO_PROMOTION_DAGSTER_CHECK_JOBS` | The names of the three test jobs, in the order tests, contracts, audits |
+    | `PHLO_STAGING_SINGLE_REPLICA` | `true`: you promise that only one copy of the API runs |
+    | `WEB_CONCURRENCY` | `1` |
 
-### Add executable check jobs
+4. Add the three test jobs, as below.
 
-Phlo does not invent generic test, contract, or audit checks. Each project must select real pytest suites that represent those categories and are safe to run against staging. Do not select suites that promote data, mutate production, or otherwise write shared state. Install `pytest` in the Dagster code-location environment.
+### Add the test jobs
 
-Add a workflow module that explicitly constructs the three jobs. This example uses existing Phlo unit and contract suites; review the selected paths for your environment before using them. In `workflows/promotion_checks.py`:
+You choose which of your tests must pass. They run against staging, so do not pick a test that writes to production or to anything shared.
+
+Put this in `workflows/promotion_checks.py`, with your own test folders:
 
 ```python
 from pathlib import Path
@@ -34,52 +39,70 @@ from pathlib import Path
 import dagster as dg
 from phlo_dagster.promotion_checks import build_promotion_check_jobs
 
-project_root = Path(__file__).resolve().parents[1]
 defs = dg.Definitions(
     jobs=build_promotion_check_jobs(
-        project_root=project_root,
+        project_root=Path(__file__).resolve().parents[1],
         check_paths={
             "tests": ("tests/unit",),
-            "contracts": ("tests/contracts/test_support_status_installed_artifact.py",),
-            "audits": ("tests/unit/phlo/audit",),
+            "contracts": ("tests/contracts",),
+            "audits": ("tests/audits",),
         },
     ),
 )
 ```
 
-Replace the example paths with existing project suites; every path must exist beneath the project root. The factory creates real `pytest`-backed jobs named `phlo_promotion_tests`, `phlo_promotion_contracts`, and `phlo_promotion_audits`. Failed pytest runs fail their Dagster jobs; no check returns success without executing tests. Set the API's `PHLO_PROMOTION_DAGSTER_CHECK_JOBS` to those exact names, then reload the staging Dagster code location and verify the jobs appear in its job inventory. A project without suitable read-only pytest suites must first implement or select those project-specific suites; the factory cannot safely guess them.
+This makes the jobs `phlo_promotion_tests`, `phlo_promotion_contracts` and `phlo_promotion_audits`. Set `PHLO_PROMOTION_DAGSTER_CHECK_JOBS` to those three names. Install `pytest` where Dagster runs, reload the staging code location, and check that Dagster lists the jobs.
 
-Promotion-tagged jobs require the project root's Git HEAD to match `phlo/code_version` and its source worktree to be clean before pytest starts. They check HEAD and cleanliness again after pytest, refusing candidate evidence if either changed. Pytest runs without its cache or Python bytecode writes. The factory drains combined output and retains only an 8,000-byte tail within its configured timeout.
+## Promote
 
-For each mutating route, the idempotency record binds the key to the authenticated actor, operation, and request body. Retrying the same intent replays the stored result. Reusing the key for another actor, operation, or body returns `409`.
+In each request, `env` is the name of the staging environment. Each `POST` also needs an `Idempotency-Key` header: a text you make up, so that sending the request twice does the work once.
 
-## Code promotion
+1. **See what would change.** `GET /api/v1/staging/promotions/candidate?env=staging` gives a `candidate_id`, the changed files, and what is still missing. The id belongs to this exact code and data. If either changes, you get a new one and start again.
 
-`POST /api/v1/staging/promotions?env=staging` requires `project:write`, an `Idempotency-Key` header, and this body:
+2. **Run the tests.** `POST /api/v1/staging/promotions/candidate/checks?env=staging` needs the `lakehouse:operate` permission.
+
+    ```json
+    {"candidate_id": "<candidate_id>"}
+    ```
+
+3. **Sign.** Approve `staging.promote` for this candidate. This gives a signature id. See [Sign-in and permissions](auth-and-access.md).
+
+4. **Promote.** `POST /api/v1/staging/promotions?env=staging` needs the `project:write` permission. The reason must be the one you signed.
+
+    ```json
+    {
+      "candidate_id": "<candidate_id>",
+      "signature_id": "<signature id>",
+      "justification": "<the reason>",
+      "confirm": true
+    }
+    ```
+
+Phlo moves the production worktree to the tested version and reloads production in Dagster. It moves **code only**. The tables in production change when the next run builds them.
+
+## When it refuses
+
+| It says no when | Do this |
+| --- | --- |
+| A worktree has uncommitted changes | Commit or remove them |
+| Production has commits that staging lacks | Merge production into staging, and test again |
+| A changed file is a link, a Git submodule, a password file or a generated file | Take it out of Git |
+| A test failed, or ran for an earlier candidate | Run the tests again |
+| The code changed while the tests ran | Start again with the new candidate |
+| You used an `Idempotency-Key` again for something else (`409`) | Use a new key |
+
+## Make staging a copy of production again
+
+This throws away every table change that exists only in staging. It cannot be undone from here.
+
+`POST /api/v1/staging/resync?env=staging` needs the `lakehouse:operate` permission and an `Idempotency-Key`:
 
 ```json
 {
-  "candidate_id": "<64-character candidate ID>",
-  "signature_id": "<signature ID>",
-  "justification": "<approval justification>",
+  "expected_prod_hash": "<production's current Nessie hash>",
+  "expected_staging_hash": "<staging's current Nessie hash>",
   "confirm": true
 }
 ```
 
-The consumed signature must approve `staging.promote` for the candidate ID, the mapped production and staging refs, the authenticated signer, and the same justification. All three candidate-tagged check runs must have succeeded.
-
-Promotion advances the production worktree to the staging Git revision with a compare-and-swap fast-forward, updates the checked-out files, and reloads the mapped production Dagster location. It promotes code only. It does not merge or move a Nessie branch.
-
-## Destructive Nessie resync
-
-`POST /api/v1/staging/resync?env=staging` is a separate destructive operation. It requires `lakehouse:operate`, an `Idempotency-Key` header, and this body:
-
-```json
-{
-  "expected_prod_hash": "<current production Nessie hash>",
-  "expected_staging_hash": "<current staging Nessie hash>",
-  "confirm": true
-}
-```
-
-The operation assigns the mapped staging Nessie branch to the pinned production hash. It uses the expected staging hash as the compare-and-swap guard and returns `409` if either supplied hash is stale. It does not change Git.
+Both hashes are in the answer of step 1. If one is out of date, the request fails with `409` and nothing changes. Git is not touched.

@@ -198,7 +198,7 @@ async def v1_action_availability(
     run_id: str | None = Query(default=None, min_length=1, max_length=500),
     branch_name: str | None = Query(default=None, min_length=1, max_length=128),
 ) -> ActionAvailabilityPage:
-    """Preflight existing controls; allowed is not an execution authorization token."""
+    """Say which actions you can take now, and why the others are not possible."""
     target = _target(
         request, env, allowed_query=frozenset({"env", "job_id", "run_id", "branch_name"})
     )

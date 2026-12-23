@@ -32,7 +32,7 @@ class SlingProcessSettings(BaseSettings):
     object_store: str | None = Field(
         None,
         validation_alias="PHLO_OBJECT_STORE",
-        description="Object-store capability override; missing/blank falls back to phlo.yaml env then capability resolution.",
+        description="The object store to use, if you installed more than one. Wins over phlo.yaml.",
     )
 
 

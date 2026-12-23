@@ -298,5 +298,5 @@ or a `phlo materialize` WAP launch. The script deliberately permits workflow
 promotion before it tests the separate publication policy. Main is never merged
 or overwritten. It invokes the registered public quality checks directly with
 a runtime context; it does not exercise Dagster scheduling. The
-[constraint reference](../../../docs/reference/quality-checks.md#dataset-grain)
+[constraint reference](../../../docs/reference/quality-checks.md#one-row-for-each-thing)
 defines empty, null, partition, provider, and discovery semantics.

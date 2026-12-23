@@ -18,7 +18,7 @@
           "alias": "PHLO_API_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "PostgreSQL DSN for what phlo-api itself keeps: incidents, query history and usage, and the durable audit trail. Default PHLO_RUN_EVIDENCE_DB_URL; set it when run evidence is a file.",
+          "description": "PostgreSQL address for what the API itself keeps: incidents, query history and the audit trail. Without it, the API uses PHLO_RUN_EVIDENCE_DB_URL. Set it when run evidence is a file.",
           "environment_names": [
             "PHLO_API_DB_URL"
           ],
@@ -29,7 +29,7 @@
           "alias": "PHLO_AUDIT_HMAC_KEY",
           "annotation": "str | None",
           "default": null,
-          "description": "Audit HMAC key, also fallback for evidence and signature keys. No deployed default.",
+          "description": "Secret key that seals audit records. It also seals evidence and signatures that have no key of their own.",
           "environment_names": [
             "PHLO_AUDIT_HMAC_KEY"
           ],
@@ -40,7 +40,7 @@
           "alias": "PHLO_AUTH_DEV_MODE",
           "annotation": "bool | None",
           "default": null,
-          "description": "Static development authentication override; lowercase 1/true/yes enable. Blank falls back to YAML; honoured with a loud warning in production and regulated mode.",
+          "description": "With 1, true or yes, signs everyone in as a fixed test user. Wins over phlo.yaml. Phlo warns loudly if you use it in production.",
           "environment_names": [
             "PHLO_AUTH_DEV_MODE"
           ],
@@ -51,7 +51,7 @@
           "alias": "PHLO_AUTH_GROUPS",
           "annotation": "list[str]",
           "default": [],
-          "description": "CLI principal groups, comma-separated, stripped with blanks removed; default empty.",
+          "description": "The groups that you belong to when you use the phlo command, separated by commas.",
           "environment_names": [
             "PHLO_AUTH_GROUPS"
           ],
@@ -62,7 +62,7 @@
           "alias": "PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP",
           "annotation": "bool | None",
           "default": null,
-          "description": "JWT loopback HTTP override; stripped lowercase 1/true/yes/on enable; YAML then disabled.",
+          "description": "With true, allows http instead of https for a sign-in service on this computer. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP"
           ],
@@ -73,7 +73,7 @@
           "alias": "PHLO_AUTH_JWT_AUDIENCE",
           "annotation": "str | None",
           "default": null,
-          "description": "JWT audience override; presence including blank takes precedence over YAML.",
+          "description": "The audience that a sign-in token must name. Wins over phlo.yaml, also when it is empty.",
           "environment_names": [
             "PHLO_AUTH_JWT_AUDIENCE"
           ],
@@ -84,7 +84,7 @@
           "alias": "PHLO_AUTH_JWT_CA_FILE",
           "annotation": "str | None",
           "default": null,
-          "description": "JWT CA-file override; blank clears the YAML value.",
+          "description": "Certificate file to trust when Phlo talks to the sign-in service. Wins over phlo.yaml, and an empty value clears it.",
           "environment_names": [
             "PHLO_AUTH_JWT_CA_FILE"
           ],
@@ -95,7 +95,7 @@
           "alias": "PHLO_AUTH_JWT_ENABLED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "JWT provider override; any nonempty value selects the provider before YAML.",
+          "description": "With any value, sign-in uses tokens (JWT), whatever phlo.yaml says.",
           "environment_names": [
             "PHLO_AUTH_JWT_ENABLED"
           ],
@@ -106,7 +106,7 @@
           "alias": "PHLO_AUTH_JWT_GROUPS_CLAIM",
           "annotation": "str | None",
           "default": null,
-          "description": "JWT groups claim override; final default groups.",
+          "description": "The part of the token that lists a person's groups. Wins over phlo.yaml. Without either, it is groups.",
           "environment_names": [
             "PHLO_AUTH_JWT_GROUPS_CLAIM"
           ],
@@ -117,7 +117,7 @@
           "alias": "PHLO_AUTH_JWT_ISSUER",
           "annotation": "str | None",
           "default": null,
-          "description": "JWT issuer override; presence including blank takes precedence over YAML.",
+          "description": "The sign-in service that a token must come from. Wins over phlo.yaml, also when it is empty.",
           "environment_names": [
             "PHLO_AUTH_JWT_ISSUER"
           ],
@@ -128,7 +128,7 @@
           "alias": "PHLO_AUTH_JWT_JWKS_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "JWT JWKS URL override; presence including blank takes precedence over YAML.",
+          "description": "Address of the sign-in service's public keys. Wins over phlo.yaml, also when it is empty.",
           "environment_names": [
             "PHLO_AUTH_JWT_JWKS_URL"
           ],
@@ -139,7 +139,7 @@
           "alias": "PHLO_AUTH_JWT_SECRET",
           "annotation": "str | None",
           "default": null,
-          "description": "JWT secret override; presence including blank takes precedence over YAML.",
+          "description": "Shared secret that signs the tokens, for trying things out. Wins over phlo.yaml, also when it is empty.",
           "environment_names": [
             "PHLO_AUTH_JWT_SECRET"
           ],
@@ -150,7 +150,7 @@
           "alias": "PHLO_AUTH_PROXY_ENABLED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Proxy-provider enabling override; any nonempty value selects the provider before YAML.",
+          "description": "With any value, Phlo trusts a sign-in proxy to say who someone is, whatever phlo.yaml says.",
           "environment_names": [
             "PHLO_AUTH_PROXY_ENABLED"
           ],
@@ -161,7 +161,7 @@
           "alias": "PHLO_AUTH_PROXY_HEADER_EMAIL",
           "annotation": "str | None",
           "default": null,
-          "description": "Proxy email header override; blank falls back to YAML.",
+          "description": "The header in which the sign-in proxy sends a person's email address. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTH_PROXY_HEADER_EMAIL"
           ],
@@ -172,7 +172,7 @@
           "alias": "PHLO_AUTH_PROXY_HEADER_GROUPS",
           "annotation": "str | None",
           "default": null,
-          "description": "Proxy groups header override; blank falls back to YAML.",
+          "description": "The header in which the sign-in proxy sends a person's groups. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTH_PROXY_HEADER_GROUPS"
           ],
@@ -183,7 +183,7 @@
           "alias": "PHLO_AUTH_PROXY_HEADER_SUBJECT",
           "annotation": "str | None",
           "default": null,
-          "description": "Proxy subject header override; blank falls back to YAML.",
+          "description": "The header in which the sign-in proxy sends who the person is. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTH_PROXY_HEADER_SUBJECT"
           ],
@@ -194,7 +194,7 @@
           "alias": "PHLO_AUTH_PROXY_SHARED_SECRET",
           "annotation": "str | None",
           "default": null,
-          "description": "Proxy shared-secret override; blank falls back to YAML.",
+          "description": "Secret that the sign-in proxy sends to prove that it is the proxy. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTH_PROXY_SHARED_SECRET"
           ],
@@ -205,7 +205,7 @@
           "alias": "PHLO_AUTH_PROXY_TRUSTED_PROXIES",
           "annotation": "list[str] | None",
           "default": null,
-          "description": "Comma-separated trusted proxies, stripped individually without dropping empty entries; absent/blank falls back to YAML, then loopback defaults.",
+          "description": "The addresses that a sign-in proxy may call from, separated by commas. Wins over phlo.yaml. Without either, only this computer.",
           "environment_names": [
             "PHLO_AUTH_PROXY_TRUSTED_PROXIES"
           ],
@@ -216,7 +216,7 @@
           "alias": "PHLO_AUTH_SERVICE_ENABLED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Service-token provider override; any nonempty value selects the provider before YAML.",
+          "description": "With any value, programs can sign in with service tokens, whatever phlo.yaml says.",
           "environment_names": [
             "PHLO_AUTH_SERVICE_ENABLED"
           ],
@@ -227,7 +227,7 @@
           "alias": "PHLO_AUTH_SERVICE_TOKENS",
           "annotation": "str | None",
           "default": null,
-          "description": "JSON service-token map override. Invalid JSON or missing explicit subjects fail validation.",
+          "description": "The service tokens and who each one stands for, as JSON. Wins over phlo.yaml. Every token must name its subject.",
           "environment_names": [
             "PHLO_AUTH_SERVICE_TOKENS"
           ],
@@ -238,7 +238,7 @@
           "alias": "PHLO_AUTH_STATIC_ENABLED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Static-provider enabling override; any nonempty value, including false, selects the provider before YAML.",
+          "description": "With any value, even false, sign-in uses a fixed list of users, whatever phlo.yaml says.",
           "environment_names": [
             "PHLO_AUTH_STATIC_ENABLED"
           ],
@@ -249,7 +249,7 @@
           "alias": "PHLO_AUTH_STATIC_USERS",
           "annotation": "str | None",
           "default": null,
-          "description": "JSON static-user override; invalid JSON retains the YAML user map.",
+          "description": "The fixed list of users, as JSON. Wins over phlo.yaml, unless the JSON is not valid.",
           "environment_names": [
             "PHLO_AUTH_STATIC_USERS"
           ],
@@ -260,7 +260,7 @@
           "alias": "PHLO_AUTH_SUBJECT",
           "annotation": "str | None",
           "default": null,
-          "description": "CLI principal subject; absent uses service-account or development identity resolution.",
+          "description": "Who you are when you use the phlo command. Without it, Phlo uses the service account or the development user.",
           "environment_names": [
             "PHLO_AUTH_SUBJECT"
           ],
@@ -271,7 +271,7 @@
           "alias": "PHLO_AUTH_TYPE",
           "annotation": "str | None",
           "default": null,
-          "description": "CLI principal type; default user for resolution, unknown for audit attribution.",
+          "description": "What you are when you use the phlo command: user (the default) or service.",
           "environment_names": [
             "PHLO_AUTH_TYPE"
           ],
@@ -282,7 +282,7 @@
           "alias": "PHLO_AUTHENTICATION_METHOD",
           "annotation": "str | None",
           "default": null,
-          "description": "Authentication method override, stripped before YAML fallback.",
+          "description": "The way people sign in. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTHENTICATION_METHOD"
           ],
@@ -293,7 +293,7 @@
           "alias": "PHLO_AUTHENTICATION_PROVIDER",
           "annotation": "str | None",
           "default": null,
-          "description": "Authentication provider override, stripped before YAML fallback.",
+          "description": "The package that signs people in. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTHENTICATION_PROVIDER"
           ],
@@ -304,7 +304,7 @@
           "alias": "PHLO_AUTHORIZATION_BACKEND",
           "annotation": "str | None",
           "default": null,
-          "description": "Authorization backend override, stripped before YAML fallback.",
+          "description": "The package that decides who may do what. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_AUTHORIZATION_BACKEND"
           ],
@@ -315,7 +315,7 @@
           "alias": "PHLO_AUTHORIZATION_MODE",
           "annotation": "str | None",
           "default": null,
-          "description": "HTTP authorization mode override. An explicit optional opts out of the production requirement with a one-time warning.",
+          "description": "Whether the API checks permissions. Wins over phlo.yaml. With optional, production runs without them, and Phlo warns once.",
           "environment_names": [
             "PHLO_AUTHORIZATION_MODE"
           ],
@@ -326,7 +326,7 @@
           "alias": "PHLO_AUTHZ_TOKEN",
           "annotation": "pydantic.types.SecretStr | None",
           "default": null,
-          "description": "Caller bearer credential for explicit trusted-endpoint CLI verification; never persisted.",
+          "description": "Token with which `phlo authz verify` asks a running service what it allows. Phlo does not keep it.",
           "environment_names": [
             "PHLO_AUTHZ_TOKEN"
           ],
@@ -337,7 +337,7 @@
           "alias": "PHLO_CONTAINER_BACKEND",
           "annotation": "str | None",
           "default": null,
-          "description": "Container backend override after explicit CLI argument, before project config; final default docker.",
+          "description": "What runs the containers. Wins over phlo.yaml. Without either, it is docker.",
           "environment_names": [
             "PHLO_CONTAINER_BACKEND"
           ],
@@ -348,7 +348,7 @@
           "alias": "PHLO_DATASET_STATE_STORE",
           "annotation": "str | None",
           "default": null,
-          "description": "Dataset-state storage override after explicit argument; final default durable.",
+          "description": "Where Phlo keeps the state of datasets. Without it, durable storage.",
           "environment_names": [
             "PHLO_DATASET_STATE_STORE"
           ],
@@ -359,7 +359,7 @@
           "alias": "PHLO_DEPLOYMENT_ID",
           "annotation": "str | None",
           "default": null,
-          "description": "Deployment identity override, stripped; blank falls back to project and hostname.",
+          "description": "A name for this installation. Without it, Phlo makes one from the project and the computer.",
           "environment_names": [
             "PHLO_DEPLOYMENT_ID"
           ],
@@ -370,7 +370,7 @@
           "alias": "PHLO_DEV_MODE",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "CLI local development identity fallback; any nonempty value opts in, including false; production checks still apply.",
+          "description": "With any value, even false, the phlo command may use a development user when it does not know who you are. Production still checks.",
           "environment_names": [
             "PHLO_DEV_MODE"
           ],
@@ -381,7 +381,7 @@
           "alias": "PHLO_DEV_SOURCE",
           "annotation": "str | None",
           "default": null,
-          "description": "Development source checkout override for generated services.",
+          "description": "Folder with a copy of Phlo's own code to run the services from, for people who work on Phlo.",
           "environment_names": [
             "PHLO_DEV_SOURCE"
           ],
@@ -392,7 +392,7 @@
           "alias": "PHLO_ENABLED_SERVICES",
           "annotation": "list[str]",
           "default": [],
-          "description": "Comma-separated enabled service names used by security validation, stripped with blanks removed; default empty, combined with project enabled/disabled selections.",
+          "description": "More services that the security check should look at, separated by commas. The ones in phlo.yaml always count.",
           "environment_names": [
             "PHLO_ENABLED_SERVICES"
           ],
@@ -403,7 +403,7 @@
           "alias": "PHLO_EVIDENCE_HMAC_KEY",
           "annotation": "str | None",
           "default": null,
-          "description": "Evidence HMAC key; blank falls back to audit key.",
+          "description": "Secret key that seals evidence. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
           "environment_names": [
             "PHLO_EVIDENCE_HMAC_KEY"
           ],
@@ -414,7 +414,7 @@
           "alias": "PHLO_IDENTITY_AUTHORITY_ENABLED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Identity-authority deployment opt-in; only exact 1 enables.",
+          "description": "With 1, Phlo keeps its own list of people, roles and service accounts, which an administrator changes in Observatory.",
           "environment_names": [
             "PHLO_IDENTITY_AUTHORITY_ENABLED"
           ],
@@ -425,7 +425,7 @@
           "alias": "PHLO_MAINTENANCE_POLICY_PATH",
           "annotation": "str | None",
           "default": null,
-          "description": "Maintenance policy file override; default maintenance_policy.yaml.",
+          "description": "File with the maintenance policy. Without it, maintenance_policy.yaml.",
           "environment_names": [
             "PHLO_MAINTENANCE_POLICY_PATH"
           ],
@@ -436,7 +436,7 @@
           "alias": "PHLO_OBSERVABILITY_PUBLIC_HOST",
           "annotation": "str | None",
           "default": null,
-          "description": "Public observability host; default localhost.",
+          "description": "The host name in links to the monitoring services.",
           "environment_names": [
             "PHLO_OBSERVABILITY_PUBLIC_HOST"
           ],
@@ -447,7 +447,7 @@
           "alias": "PHLO_OBSERVABILITY_PUBLIC_SCHEME",
           "annotation": "str | None",
           "default": null,
-          "description": "Public observability URL scheme; default http.",
+          "description": "http or https, in links to the monitoring services.",
           "environment_names": [
             "PHLO_OBSERVABILITY_PUBLIC_SCHEME"
           ],
@@ -458,7 +458,7 @@
           "alias": "PHLO_OBSERVATORY_ENVIRONMENT",
           "annotation": "str | None",
           "default": null,
-          "description": "Explicit prod/staging operational target for sensors; no inferred default.",
+          "description": "The environment, prod or staging, whose failed runs Dagster reports.",
           "environment_names": [
             "PHLO_OBSERVATORY_ENVIRONMENT"
           ],
@@ -469,7 +469,7 @@
           "alias": "PHLO_OPERATIONS_JOURNAL_DIR",
           "annotation": "str | None",
           "default": null,
-          "description": "Operation journal directory override; absent uses each consumer's project-local journal.",
+          "description": "Folder where Phlo records maintenance and other operations. Without it, a folder in the project. Computers that start runs for the same stack must share one.",
           "environment_names": [
             "PHLO_OPERATIONS_JOURNAL_DIR"
           ],
@@ -491,7 +491,7 @@
           "alias": "PHLO_PROJECT_NAME",
           "annotation": "str | None",
           "default": null,
-          "description": "Project name override. Operation identity strips it; API resource fallback is project.",
+          "description": "The project's name. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_PROJECT_NAME"
           ],
@@ -502,7 +502,7 @@
           "alias": "PHLO_REGISTRY_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Schema registry database override, before lineage and Dagster database fallback.",
+          "description": "Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's.",
           "environment_names": [
             "PHLO_REGISTRY_DB_URL"
           ],
@@ -513,7 +513,7 @@
           "alias": "PHLO_REGULATED",
           "annotation": "bool | None",
           "default": null,
-          "description": "Regulated-mode override. Stripped lowercase 1/true/yes/on or 0/false/no/off; unknown falls through to configuration.",
+          "description": "Turns regulated mode on (true) or off (false). Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_REGULATED"
           ],
@@ -524,7 +524,7 @@
           "alias": "PHLO_REGULATED_MODE",
           "annotation": "str | None",
           "default": null,
-          "description": "Removed in 0.19.0; read only to fail closed. A non-empty value raises when PHLO_REGULATED and explicit config are absent. Use PHLO_REGULATED.",
+          "description": "Removed in 0.19.0. Use PHLO_REGULATED. Phlo stops with an error if only this one is set.",
           "environment_names": [
             "PHLO_REGULATED_MODE"
           ],
@@ -535,7 +535,7 @@
           "alias": "PHLO_REQUEST_ID",
           "annotation": "str | None",
           "default": null,
-          "description": "CLI request correlation identifier override.",
+          "description": "An id to find one use of the phlo command in the logs.",
           "environment_names": [
             "PHLO_REQUEST_ID"
           ],
@@ -546,7 +546,7 @@
           "alias": "PHLO_RUN_EVIDENCE_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Run-evidence PostgreSQL DSN; required in production, staging and regulated environments unless PHLO_RUN_EVIDENCE_SQLITE_PATH is set explicitly (warns).",
+          "description": "PostgreSQL address for run evidence. Production, staging and regulated projects need it, unless you choose a file with PHLO_RUN_EVIDENCE_SQLITE_PATH.",
           "environment_names": [
             "PHLO_RUN_EVIDENCE_DB_URL"
           ],
@@ -557,7 +557,7 @@
           "alias": "PHLO_RUN_EVIDENCE_SQLITE_PATH",
           "annotation": "str | None",
           "default": null,
-          "description": "Local run-evidence SQLite path; default .phlo/run-evidence.sqlite.",
+          "description": "File for run evidence, when you do not use PostgreSQL. Without it, .phlo/run-evidence.sqlite.",
           "environment_names": [
             "PHLO_RUN_EVIDENCE_SQLITE_PATH"
           ],
@@ -568,7 +568,7 @@
           "alias": "PHLO_SERVICE_ACCOUNT",
           "annotation": "str | None",
           "default": null,
-          "description": "CLI service-account identity override.",
+          "description": "The service account that the phlo command acts as.",
           "environment_names": [
             "PHLO_SERVICE_ACCOUNT"
           ],
@@ -579,7 +579,7 @@
           "alias": "PHLO_SERVICE_CREDENTIALS_FILE",
           "annotation": "str | None",
           "default": null,
-          "description": "Scoped service-identity JSON credentials file; must be an owner-controlled regular file.",
+          "description": "File with the credentials that services use to talk to each other, as JSON. Only its owner may be able to change it.",
           "environment_names": [
             "PHLO_SERVICE_CREDENTIALS_FILE"
           ],
@@ -590,7 +590,7 @@
           "alias": "PHLO_SERVICE_NONCE_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Service replay-prevention database DSN, before run-evidence DSN fallback.",
+          "description": "Database that stops a service request from being used twice. Without it, Phlo uses PHLO_RUN_EVIDENCE_DB_URL.",
           "environment_names": [
             "PHLO_SERVICE_NONCE_DB_URL"
           ],
@@ -601,7 +601,7 @@
           "alias": "PHLO_SERVICE_SECRET",
           "annotation": "str | None",
           "default": null,
-          "description": "Legacy shared service-token secret, allowed only in local development; no scheduled removal release is declared.",
+          "description": "One secret that all services share. It works only in local development.",
           "environment_names": [
             "PHLO_SERVICE_SECRET"
           ],
@@ -612,7 +612,7 @@
           "alias": "PHLO_SIGNATURE_HMAC_KEY",
           "annotation": "str | None",
           "default": null,
-          "description": "Signature HMAC key; blank falls back to audit key.",
+          "description": "Secret key that seals electronic signatures. Without it, Phlo uses PHLO_AUDIT_HMAC_KEY.",
           "environment_names": [
             "PHLO_SIGNATURE_HMAC_KEY"
           ],
@@ -623,7 +623,7 @@
           "alias": "PHLO_TELEMETRY_PATH",
           "annotation": "str | None",
           "default": null,
-          "description": "Telemetry JSONL path override; blank leaves the capability's default path.",
+          "description": "File to write telemetry to, one JSON object on each line.",
           "environment_names": [
             "PHLO_TELEMETRY_PATH"
           ],
@@ -634,7 +634,7 @@
           "alias": "PHLO_TRIVY_CACHE_DIR",
           "annotation": "str | None",
           "default": null,
-          "description": "Trivy cache directory override for plugin checks.",
+          "description": "Folder where the security scanner Trivy keeps its downloads when it checks plugins.",
           "environment_names": [
             "PHLO_TRIVY_CACHE_DIR"
           ],
@@ -645,7 +645,7 @@
           "alias": "PHLO_V1_ENVIRONMENTS",
           "annotation": "str | None",
           "default": null,
-          "description": "Required JSON map of operational environment targets; validated by the environment contract at use.",
+          "description": "The environments, as JSON. Replaces everything under environments in phlo.yaml.",
           "environment_names": [
             "PHLO_V1_ENVIRONMENTS"
           ],
@@ -668,7 +668,7 @@
           "alias": "PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS",
           "annotation": "int | None",
           "default": null,
-          "description": "JWT integer cache TTL override; absent uses YAML then 300 seconds. Read at authentication-provider configuration.",
+          "description": "How long Phlo keeps the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 300.",
           "environment_names": [
             "PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS"
           ],
@@ -679,7 +679,7 @@
           "alias": "PHLO_AUTH_JWT_LEEWAY",
           "annotation": "int | None",
           "default": null,
-          "description": "JWT integer leeway override; absent uses YAML then 60 seconds. Invalid strings fail at authentication-provider configuration, not unrelated core settings reads.",
+          "description": "How many seconds a token may be past its time, because clocks differ. Wins over phlo.yaml. Without either, 60.",
           "environment_names": [
             "PHLO_AUTH_JWT_LEEWAY"
           ],
@@ -690,7 +690,7 @@
           "alias": "PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS",
           "annotation": "int | None",
           "default": null,
-          "description": "JWT integer refresh interval override; absent uses YAML then 5 seconds. Read at authentication-provider configuration.",
+          "description": "The least time between two downloads of the sign-in service's public keys, in seconds. Wins over phlo.yaml. Without either, 5.",
           "environment_names": [
             "PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS"
           ],
@@ -711,7 +711,7 @@
           "alias": "AliasChoices(choices=['LINEAGE_DB_URL', 'PHLO_LINEAGE_DB_URL', 'DAGSTER_PG_DB_CONNECTION_STRING'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Lineage database DSN. Resolved project config selects the first present alias including blank; fresh process resolvers skip blank in this order. Registry uses PHLO_REGISTRY_DB_URL, then only PHLO_LINEAGE_DB_URL, then DAGSTER_PG_DB_CONNECTION_STRING. Default absent; PostgreSQL connection fallback is consumer-specific.",
+          "description": "PostgreSQL address of the lineage database. If several of these names are set, the first one in this list is used.",
           "environment_names": [
             "LINEAGE_DB_URL",
             "PHLO_LINEAGE_DB_URL",
@@ -734,7 +734,7 @@
           "alias": "PHLO_NO_AUTO_DISCOVER",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Bootstrap auto-discovery override (also set by phlo init). Stripped lowercase 0/false/no/off/blank permit discovery; any other value disables, with a warning for unknown tokens. Default false; plugins_enabled remains independent.",
+          "description": "With true, Phlo does not look for installed plugins when it starts.",
           "environment_names": [
             "PHLO_NO_AUTO_DISCOVER"
           ],
@@ -755,7 +755,7 @@
           "alias": "PHLO_RUN_EVIDENCE_POOL_MAX",
           "annotation": "<class 'int'>",
           "default": 10,
-          "description": "PostgreSQL pool capacity, int syntax; clamped to at least 1. Invalid overrides fail only at first pool connection, not for injected factories or SQLite.",
+          "description": "The most connections that Phlo opens to the evidence database. At least 1.",
           "environment_names": [
             "PHLO_RUN_EVIDENCE_POOL_MAX"
           ],
@@ -785,7 +785,7 @@
           "alias": "PHLO_PROJECT_PATH",
           "annotation": "str | None",
           "default": null,
-          "description": "Process project-root override. Otherwise use the caller's root or working directory; API deployment defaults may use /app/project.",
+          "description": "The project's folder. Without it, the folder you are in.",
           "environment_names": [
             "PHLO_PROJECT_PATH"
           ],
@@ -806,7 +806,7 @@
           "alias": "postgres_db",
           "annotation": "<class 'str'>",
           "default": "phlo",
-          "description": null,
+          "description": "Database in the project's PostgreSQL.",
           "environment_names": [
             "POSTGRES_DB"
           ],
@@ -817,7 +817,7 @@
           "alias": "postgres_host",
           "annotation": "<class 'str'>",
           "default": "postgres",
-          "description": null,
+          "description": "Host name of the project's PostgreSQL.",
           "environment_names": [
             "POSTGRES_HOST"
           ],
@@ -828,7 +828,7 @@
           "alias": "postgres_password",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": null,
+          "description": "Password of the project's PostgreSQL.",
           "environment_names": [
             "POSTGRES_PASSWORD"
           ],
@@ -839,7 +839,7 @@
           "alias": "postgres_port",
           "annotation": "<class 'int'>",
           "default": 5432,
-          "description": null,
+          "description": "Port of the project's PostgreSQL.",
           "environment_names": [
             "POSTGRES_PORT"
           ],
@@ -850,7 +850,7 @@
           "alias": "postgres_user",
           "annotation": "<class 'str'>",
           "default": "phlo",
-          "description": null,
+          "description": "User of the project's PostgreSQL.",
           "environment_names": [
             "POSTGRES_USER"
           ],
@@ -882,7 +882,7 @@
           "alias": "AliasChoices(choices=['PHLO_DEFAULT_CAPABILITIES'])",
           "annotation": "dict[str, str]",
           "default": {},
-          "description": "Default capability provider names keyed by capability type (for example {'table_store': 'iceberg'})",
+          "description": "Which package does each job, when several can, as JSON. For example {\"table_store\": \"iceberg\"}.",
           "environment_names": [
             "PHLO_DEFAULT_CAPABILITIES"
           ],
@@ -893,7 +893,7 @@
           "alias": "AliasChoices(choices=['PHLO_ENVIRONMENT', 'ENVIRONMENT'])",
           "annotation": "<class 'str'>",
           "default": "dev",
-          "description": "Runtime environment attached to structured logs; resolved PHLO_ENVIRONMENT then ENVIRONMENT then dev, including project dotenv. Security projects only the exact process PHLO_ENVIRONMENT value, preserving absence/blank and consumer-local dev defaults.",
+          "description": "The environment that this is, such as dev or prod. It appears in the logs, and production turns on stricter checks.",
           "environment_names": [
             "PHLO_ENVIRONMENT",
             "ENVIRONMENT"
@@ -905,7 +905,7 @@
           "alias": "phlo_log_export_level",
           "annotation": "str | None",
           "default": null,
-          "description": "Lowest log level sent to log destinations that subscribe to Phlo's logs (OpenTelemetry, so ClickStack), when lower than PHLO_LOG_LEVEL; the console and log files keep PHLO_LOG_LEVEL. Unset sends what the console shows. A telemetry service (ClickStack) sets INFO for the services that export to it.",
+          "description": "The lowest level of log message to send to a monitoring service, when that should be lower than PHLO_LOG_LEVEL. Without it, the service gets what the console shows. ClickStack sets it to INFO.",
           "environment_names": [
             "PHLO_LOG_EXPORT_LEVEL"
           ],
@@ -916,7 +916,7 @@
           "alias": "phlo_log_file_template",
           "annotation": "<class 'str'>",
           "default": ".phlo/logs/{YMD}.log",
-          "description": "Optional log file path template (empty to disable)",
+          "description": "Name of the log file, with the date in it. Empty means no file.",
           "environment_names": [
             "PHLO_LOG_FILE_TEMPLATE"
           ],
@@ -927,7 +927,7 @@
           "alias": "phlo_log_format",
           "annotation": "<class 'str'>",
           "default": "auto",
-          "description": "Log format (auto|json|console)",
+          "description": "How logs look: console for people, json for programs. auto chooses.",
           "environment_names": [
             "PHLO_LOG_FORMAT"
           ],
@@ -938,7 +938,7 @@
           "alias": "phlo_log_level",
           "annotation": "<class 'str'>",
           "default": "WARNING",
-          "description": "Resolved default log level for Phlo. Telemetry also projects the exact process override alone: absent is blank, stripped uppercase DEBUG preserves framework logs; no dotenv fallback in that projection.",
+          "description": "The lowest level of log message to show: DEBUG, INFO, WARNING or ERROR.",
           "environment_names": [
             "PHLO_LOG_LEVEL"
           ],
@@ -949,7 +949,7 @@
           "alias": "phlo_log_router_enabled",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "Emit structured log events to the hook bus",
+          "description": "With true, log messages also go to hooks, as telemetry.log events.",
           "environment_names": [
             "PHLO_LOG_ROUTER_ENABLED"
           ],
@@ -960,7 +960,7 @@
           "alias": "AliasChoices(choices=['PHLO_SERVICE_NAME', 'OTEL_SERVICE_NAME', 'PHLO_LOG_SERVICE_NAME'])",
           "annotation": "<class 'str'>",
           "default": "phlo",
-          "description": "Name this process reports itself by in logs, telemetry and OpenTelemetry resources; first present of PHLO_SERVICE_NAME, OTEL_SERVICE_NAME, PHLO_LOG_SERVICE_NAME. Generated service containers set PHLO_SERVICE_NAME to their service name; elsewhere (the host CLI) it is phlo.",
+          "description": "The name of this process in logs and telemetry. Each service has its own name, and the command you type is phlo. If several of these names are set, the first one in this list is used.",
           "environment_names": [
             "PHLO_SERVICE_NAME",
             "OTEL_SERVICE_NAME",
@@ -973,7 +973,7 @@
           "alias": "AliasChoices(choices=['PHLO_ORCHESTRATOR', 'PHLO_ORCHESTRATOR_NAME'])",
           "annotation": "<class 'str'>",
           "default": "dagster",
-          "description": "Active orchestrator adapter name",
+          "description": "The package that runs your assets: dagster, airflow or dbos.",
           "environment_names": [
             "PHLO_ORCHESTRATOR",
             "PHLO_ORCHESTRATOR_NAME"
@@ -985,7 +985,7 @@
           "alias": "AliasChoices(choices=['PHLO_PROJECT'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Optional project identifier attached to observability resources. OpenTelemetry projects the process PHLO_PROJECT override before resolved project/service-name fallback, preserving explicit blank.",
+          "description": "The project's name in telemetry.",
           "environment_names": [
             "PHLO_PROJECT"
           ],
@@ -996,7 +996,7 @@
           "alias": "AliasChoices(choices=['PHLO_SERVICE_INSTANCE_ID', 'OTEL_SERVICE_INSTANCE_ID'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Optional default service instance identifier for observability resources",
+          "description": "A name for this copy of the process in telemetry, when several run.",
           "environment_names": [
             "PHLO_SERVICE_INSTANCE_ID",
             "OTEL_SERVICE_INSTANCE_ID"
@@ -1008,7 +1008,7 @@
           "alias": "AliasChoices(choices=['PHLO_SERVICE_NAMESPACE', 'OTEL_SERVICE_NAMESPACE'])",
           "annotation": "<class 'str'>",
           "default": "phlo",
-          "description": "Default service namespace attached to observability resources",
+          "description": "The group that the services belong to in telemetry.",
           "environment_names": [
             "PHLO_SERVICE_NAMESPACE",
             "OTEL_SERVICE_NAMESPACE"
@@ -1020,7 +1020,7 @@
           "alias": "AliasChoices(choices=['PHLO_SERVICE_VERSION', 'OTEL_SERVICE_VERSION'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Optional default service version attached to observability resources",
+          "description": "The version of the process in telemetry.",
           "environment_names": [
             "PHLO_SERVICE_VERSION",
             "OTEL_SERVICE_VERSION"
@@ -1032,7 +1032,7 @@
           "alias": "plugin_registry_cache_ttl_seconds",
           "annotation": "<class 'int'>",
           "default": 3600,
-          "description": "Registry cache TTL in seconds",
+          "description": "How long Phlo keeps the list of packages that can be installed, in seconds.",
           "environment_names": [
             "PLUGIN_REGISTRY_CACHE_TTL_SECONDS"
           ],
@@ -1043,7 +1043,7 @@
           "alias": "plugin_registry_timeout_seconds",
           "annotation": "<class 'int'>",
           "default": 10,
-          "description": "Registry fetch timeout in seconds",
+          "description": "How long Phlo waits for the list of packages that can be installed, in seconds.",
           "environment_names": [
             "PLUGIN_REGISTRY_TIMEOUT_SECONDS"
           ],
@@ -1054,7 +1054,7 @@
           "alias": "plugin_registry_url",
           "annotation": "<class 'str'>",
           "default": "https://registry.phlohouse.com/plugins.json",
-          "description": "URL for the plugin registry catalog",
+          "description": "Address of the list of packages that can be installed.",
           "environment_names": [
             "PLUGIN_REGISTRY_URL"
           ],
@@ -1065,7 +1065,7 @@
           "alias": "plugins_auto_discover",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "Automatically discover plugins from entry points on import",
+          "description": "With true, Phlo finds the installed plugins by itself.",
           "environment_names": [
             "PLUGINS_AUTO_DISCOVER"
           ],
@@ -1076,7 +1076,7 @@
           "alias": "plugins_blacklist",
           "annotation": "list[str]",
           "default": [],
-          "description": "Blacklist of plugin names to exclude",
+          "description": "Plugins that Phlo must not load, as a JSON list of names.",
           "environment_names": [
             "PLUGINS_BLACKLIST"
           ],
@@ -1087,7 +1087,7 @@
           "alias": "plugins_enabled",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "Enable plugin system",
+          "description": "With false, Phlo loads no plugins at all.",
           "environment_names": [
             "PLUGINS_ENABLED"
           ],
@@ -1098,7 +1098,7 @@
           "alias": "plugins_whitelist",
           "annotation": "list[str]",
           "default": [],
-          "description": "Whitelist of plugin names to load (empty = all allowed)",
+          "description": "The only plugins that Phlo may load, as a JSON list of names. Empty means all of them.",
           "environment_names": [
             "PLUGINS_WHITELIST"
           ],
@@ -1119,7 +1119,7 @@
           "alias": "PHLO_OBSERVE_ENABLED",
           "annotation": "bool | None",
           "default": null,
-          "description": "Telemetry opt-in/out. Unset keeps auto-selection from OBSERVE drains/endpoint; stripped lowercase 1/true/yes/on enable; other strings disable.",
+          "description": "Turns telemetry on (true) or off (false). Without it, telemetry is on if you set somewhere to send it.",
           "environment_names": [
             "PHLO_OBSERVE_ENABLED"
           ],
@@ -1130,7 +1130,7 @@
           "alias": "PHLO_OBSERVE_PRETTY",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Pretty drain request; stripped lowercase 1/true/yes/on enable, otherwise disabled.",
+          "description": "With true, prints telemetry in a form that people can read.",
           "environment_names": [
             "PHLO_OBSERVE_PRETTY"
           ],
@@ -1141,7 +1141,7 @@
           "alias": "PHLO_OBSERVE_PRETTY_VERBOSE",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Verbose pretty drain request; stripped lowercase 1/true/yes/on enable, otherwise disabled.",
+          "description": "With true, prints telemetry with every detail.",
           "environment_names": [
             "PHLO_OBSERVE_PRETTY_VERBOSE"
           ],
@@ -1152,7 +1152,7 @@
           "alias": "PHLO_RUN_JOURNAL",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Keep the run journal under .phlo/runs that `phlo logs --run` reads; stripped lowercase 1/true/yes/on enable. Orchestrator services set it to true.",
+          "description": "With true, keeps the record of each run in .phlo/runs that `phlo logs --run` reads. The services that run your work set it.",
           "environment_names": [
             "PHLO_RUN_JOURNAL"
           ],
@@ -1163,7 +1163,7 @@
           "alias": "PHLO_RUN_JOURNAL_DAYS",
           "annotation": "<class 'int'>",
           "default": 14,
-          "description": "Days of run journal to keep before whole days are deleted.",
+          "description": "How many days Phlo keeps the record of each run.",
           "environment_names": [
             "PHLO_RUN_JOURNAL_DAYS"
           ],
@@ -1174,7 +1174,7 @@
           "alias": "PHLO_RUN_KEEP_DEBUG",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "Hold each step's debug-level log lines in memory and write them to the run journal only if the step fails; stripped lowercase 1/true/yes/on enable, other strings disable.",
+          "description": "With true, a step that fails also keeps its DEBUG messages in the run's record.",
           "environment_names": [
             "PHLO_RUN_KEEP_DEBUG"
           ],
@@ -1185,7 +1185,7 @@
           "alias": "PHLO_RUN_SESSION",
           "annotation": "str | None",
           "default": null,
-          "description": "Name of the command that started this process's runs, so that command can follow its own events in the run journal.",
+          "description": "Set by Phlo, so that a command can follow the runs it started.",
           "environment_names": [
             "PHLO_RUN_SESSION"
           ],
@@ -1206,7 +1206,7 @@
           "alias": "AliasChoices(choices=['PHLO_OBSERVATORY_SETTINGS_DB_URL'])",
           "annotation": "str | None",
           "default": null,
-          "description": "PostgreSQL DSN override shared by Observatory UI and settings storage. Default absent; storage resolves its database fallback at use.",
+          "description": "PostgreSQL address for Observatory's settings. Without it, Phlo uses the project's database.",
           "environment_names": [
             "PHLO_OBSERVATORY_SETTINGS_DB_URL"
           ],
@@ -1227,7 +1227,7 @@
           "alias": "AliasChoices(choices=['PHLO_OBSERVATORY_SETTINGS_BACKEND'])",
           "annotation": "Literal['postgres', 'memory']",
           "default": "postgres",
-          "description": "Settings storage backend: 'postgres' (durable, default) or 'memory' (dev/test only)",
+          "description": "Where Observatory keeps its settings: postgres, or memory for tests, which forgets them.",
           "environment_names": [
             "PHLO_OBSERVATORY_SETTINGS_BACKEND"
           ],
@@ -1250,7 +1250,7 @@
           "alias": "airbyte_api_url",
           "annotation": "<class 'str'>",
           "default": "https://api.airbyte.com/v1",
-          "description": "Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, your Airbyte's URL followed by /api/public/v1 for a self-managed Airbyte",
+          "description": "Address of Airbyte's API. For Airbyte Cloud, leave it. For your own Airbyte, its address followed by /api/public/v1.",
           "environment_names": [
             "AIRBYTE_API_URL"
           ],
@@ -1304,7 +1304,7 @@
           "alias": "phlo_alert_consumer_recipients",
           "annotation": "dict[str, list[str]]",
           "default": {},
-          "description": null,
+          "description": "Email addresses for each group of readers, as JSON. An alert sent to consumer:NAME goes there.",
           "environment_names": [
             "PHLO_ALERT_CONSUMER_RECIPIENTS"
           ],
@@ -1370,7 +1370,7 @@
           "alias": "phlo_alert_owner_recipients",
           "annotation": "dict[str, list[str]]",
           "default": {},
-          "description": null,
+          "description": "Email addresses for each owner, as JSON. An alert sent to owner:NAME goes there.",
           "environment_names": [
             "PHLO_ALERT_OWNER_RECIPIENTS"
           ],
@@ -1392,7 +1392,7 @@
           "alias": "phlo_alert_qa_email_recipients",
           "annotation": "list[str]",
           "default": [],
-          "description": null,
+          "description": "Email addresses of the destination named qa_email, as a JSON list.",
           "environment_names": [
             "PHLO_ALERT_QA_EMAIL_RECIPIENTS"
           ],
@@ -1435,7 +1435,7 @@
           "alias": "PHLO_V1_ACTIONS_REF_TAG_CONTRACT",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only environment-pinned ref/tag contract assertion. Only '1' enables.",
+          "description": "With 1, you state that every run reads the branch in its phlo/ref tag. Starting runs from the API needs this.",
           "environment_names": [
             "PHLO_V1_ACTIONS_REF_TAG_CONTRACT"
           ],
@@ -1446,7 +1446,7 @@
           "alias": "PHLO_V1_ACTIONS_SINGLE_PROCESS",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only single API process assertion for v1 actions. Only '1' enables.",
+          "description": "With 1, you state that the API runs as one process. Starting runs from the API needs this, unless its copies share a database.",
           "environment_names": [
             "PHLO_V1_ACTIONS_SINGLE_PROCESS"
           ],
@@ -1457,7 +1457,7 @@
           "alias": "PHLO_V1_ACTIONS_SINGLE_REPLICA",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only single API replica assertion for v1 actions. Only '1' enables.",
+          "description": "With 1, you state that only one copy of the API runs. Starting runs from the API needs this, unless its copies share a database.",
           "environment_names": [
             "PHLO_V1_ACTIONS_SINGLE_REPLICA"
           ],
@@ -1523,7 +1523,7 @@
           "alias": "PHLO_NOTEBOOK_GATEWAY_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Notebook kernel host URL, such as http://phlo-notebook-kernels:8890 inside the stack or http://127.0.0.1:10090 from the host. Absent leaves kernels unavailable.",
+          "description": "Address of the service that runs notebooks, such as http://phlo-notebook-kernels:8890 inside the stack. Without it, notebooks cannot run.",
           "environment_names": [
             "PHLO_NOTEBOOK_GATEWAY_URL"
           ],
@@ -1534,7 +1534,7 @@
           "alias": "PHLO_NOTEBOOK_GIT_COMMIT",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only opt-in for committing notebooks to git from Observatory. Only '1' enables.",
+          "description": "With 1, people can commit notebooks to Git from Observatory.",
           "environment_names": [
             "PHLO_NOTEBOOK_GIT_COMMIT"
           ],
@@ -1556,7 +1556,7 @@
           "alias": "PHLO_NOTEBOOK_KERNEL_DIR",
           "annotation": "str | None",
           "default": null,
-          "description": "Private folder for kernel records and sockets. Absent uses a per-user folder in the system temp directory.",
+          "description": "Private folder for running notebooks. Without it, one in the system's temporary folder.",
           "environment_names": [
             "PHLO_NOTEBOOK_KERNEL_DIR"
           ],
@@ -1567,7 +1567,7 @@
           "alias": "PHLO_NOTEBOOK_KERNELS",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only opt-in for Observatory notebook kernels, which run Python in the phlo-notebook-kernels service. Only '1' enables.",
+          "description": "With 1, notebooks in Observatory can run Python.",
           "environment_names": [
             "PHLO_NOTEBOOK_KERNELS"
           ],
@@ -1600,7 +1600,7 @@
           "alias": "PHLO_NOTEBOOK_PACKAGES",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only opt-in letting notebooks list Python packages, installed into per-package-set environments in the kernel host. Only '1' enables.",
+          "description": "With 1, a notebook can list Python packages to install for itself.",
           "environment_names": [
             "PHLO_NOTEBOOK_PACKAGES"
           ],
@@ -1622,7 +1622,7 @@
           "alias": "PHLO_NOTEBOOK_SCHEDULE_KEY",
           "annotation": "str | None",
           "default": null,
-          "description": "Key the API signs notebook schedules with; generated by phlo services init. Absent leaves schedules unavailable.",
+          "description": "Key that protects notebook schedules from being changed by hand. `phlo services init` makes it. Without it, notebooks cannot have a schedule.",
           "environment_names": [
             "PHLO_NOTEBOOK_SCHEDULE_KEY"
           ],
@@ -1633,7 +1633,7 @@
           "alias": "PHLO_NOTEBOOK_SCHEDULES",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only opt-in for running notebooks on their saved cron schedules. Only '1' enables.",
+          "description": "With 1, notebooks run on the schedule saved with them.",
           "environment_names": [
             "PHLO_NOTEBOOK_SCHEDULES"
           ],
@@ -1644,7 +1644,7 @@
           "alias": "PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only assertion of configured Trino preview server limits. Only '1' enables.",
+          "description": "With 1, you state that the Trino behind the Query page has its own limits on time and memory.",
           "environment_names": [
             "PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED"
           ],
@@ -1655,7 +1655,7 @@
           "alias": "PHLO_V1_QUERY_SINGLE_PROCESS",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Explicit single API process assertion; active query sessions are process-local.",
+          "description": "With 1, you state that the API runs as one process. The Query page needs this.",
           "environment_names": [
             "PHLO_V1_QUERY_SINGLE_PROCESS"
           ],
@@ -1666,7 +1666,7 @@
           "alias": "PHLO_V1_QUERY_SINGLE_REPLICA",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only single API replica assertion for query workspace. Only '1' enables.",
+          "description": "With 1, you state that only one copy of the API runs. The Query page needs this.",
           "environment_names": [
             "PHLO_V1_QUERY_SINGLE_REPLICA"
           ],
@@ -1677,7 +1677,7 @@
           "alias": "PHLO_STAGING_SINGLE_REPLICA",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Process-only single API replica assertion for staging promotion. Only 'true' enables.",
+          "description": "With true, you state that only one copy of the API runs. Promoting code from staging needs this.",
           "environment_names": [
             "PHLO_STAGING_SINGLE_REPLICA"
           ],
@@ -1688,7 +1688,7 @@
           "alias": "WEB_CONCURRENCY",
           "annotation": "<class 'int'>",
           "default": 1,
-          "description": null,
+          "description": "How many processes the API runs as.",
           "environment_names": [
             "WEB_CONCURRENCY"
           ],
@@ -1699,7 +1699,7 @@
           "alias": "WEB_CONCURRENCY",
           "annotation": "<class 'int'>",
           "default": 1,
-          "description": "Configured API worker count; local operation controls require one worker",
+          "description": "How many processes the API runs as. More than one needs a shared database.",
           "environment_names": [
             "WEB_CONCURRENCY"
           ],
@@ -1720,7 +1720,7 @@
           "alias": "PHLO_API_TOKENS",
           "annotation": "str | None",
           "default": null,
-          "description": "JSON API token map. Missing/blank disables configured tokens; validation stays in the authentication request boundary.",
+          "description": "Tokens that may use the API, as JSON.",
           "environment_names": [
             "PHLO_API_TOKENS"
           ],
@@ -1731,7 +1731,7 @@
           "alias": "PHLO_COMPOSE_PROJECT",
           "annotation": "str | None",
           "default": null,
-          "description": "Compose project override before COMPOSE_PROJECT_NAME and project discovery.",
+          "description": "The name of the Docker Compose project. Without it, Phlo uses COMPOSE_PROJECT_NAME, then works it out.",
           "environment_names": [
             "PHLO_COMPOSE_PROJECT"
           ],
@@ -1742,7 +1742,7 @@
           "alias": "PHLO_LINEAGE_SINK",
           "annotation": "str | None",
           "default": null,
-          "description": "Lineage sink capability name; absent uses capability selection.",
+          "description": "The package that stores lineage, if you installed more than one.",
           "environment_names": [
             "PHLO_LINEAGE_SINK"
           ],
@@ -1753,7 +1753,7 @@
           "alias": "PHLO_MAINTENANCE_READ_MODEL",
           "annotation": "str | None",
           "default": null,
-          "description": "Maintenance read-model capability name; absent uses capability selection.",
+          "description": "The package that reports on maintenance, if you installed more than one.",
           "environment_names": [
             "PHLO_MAINTENANCE_READ_MODEL"
           ],
@@ -1764,7 +1764,7 @@
           "alias": "PHLO_OBSERVABILITY_BACKEND",
           "annotation": "str | None",
           "default": null,
-          "description": "Observability backend name after explicit argument; absent uses capability selection.",
+          "description": "The package that answers questions about monitoring, if you installed more than one.",
           "environment_names": [
             "PHLO_OBSERVABILITY_BACKEND"
           ],
@@ -1775,7 +1775,7 @@
           "alias": "PHLO_PROMOTION_DAGSTER_CHECK_JOBS",
           "annotation": "list[str]",
           "default": [],
-          "description": "Comma-separated promotion check jobs, stripped while preserving blank positions for status validation. Default unconfigured. Launch validation filters blanks and requires three distinct job names in tests/contracts/audits order.",
+          "description": "The three Dagster jobs that must pass before code is promoted, separated by commas, in the order tests, contracts, audits.",
           "environment_names": [
             "PHLO_PROMOTION_DAGSTER_CHECK_JOBS"
           ],
@@ -1786,7 +1786,7 @@
           "alias": "PHLO_PROMOTION_DAGSTER_LOCATION",
           "annotation": "str | None",
           "default": null,
-          "description": "Required promotion Dagster location; must agree with the environment contract.",
+          "description": "The Dagster code location of production, for promoting code. It must be the one in phlo.yaml.",
           "environment_names": [
             "PHLO_PROMOTION_DAGSTER_LOCATION"
           ],
@@ -1797,7 +1797,7 @@
           "alias": "PHLO_PROMOTION_PROD_REF",
           "annotation": "str | None",
           "default": null,
-          "description": "Required production promotion ref; must agree with the environment contract.",
+          "description": "The Nessie branch of production, for promoting code. It must be the one in phlo.yaml.",
           "environment_names": [
             "PHLO_PROMOTION_PROD_REF"
           ],
@@ -1808,7 +1808,7 @@
           "alias": "PHLO_PROMOTION_PROD_WORKTREE",
           "annotation": "str | None",
           "default": null,
-          "description": "Required production worktree for staging promotion.",
+          "description": "Folder with the production version of the code, for promoting code.",
           "environment_names": [
             "PHLO_PROMOTION_PROD_WORKTREE"
           ],
@@ -1819,7 +1819,7 @@
           "alias": "PHLO_PROMOTION_STAGING_REF",
           "annotation": "str | None",
           "default": null,
-          "description": "Required staging promotion ref; must agree with the environment contract.",
+          "description": "The Nessie branch of staging, for promoting code. It must be the one in phlo.yaml.",
           "environment_names": [
             "PHLO_PROMOTION_STAGING_REF"
           ],
@@ -1830,7 +1830,7 @@
           "alias": "PHLO_PROMOTION_STAGING_WORKTREE",
           "annotation": "str | None",
           "default": null,
-          "description": "Required staging worktree for promotion.",
+          "description": "Folder with the staging version of the code, for promoting code.",
           "environment_names": [
             "PHLO_PROMOTION_STAGING_WORKTREE"
           ],
@@ -1841,7 +1841,7 @@
           "alias": "PHLO_UV_PROJECT",
           "annotation": "str | None",
           "default": null,
-          "description": "Package-install UV project override before UV_PROJECT and project discovery.",
+          "description": "The folder with the pyproject.toml that Observatory installs packages into. Without it, Phlo uses UV_PROJECT, then works it out.",
           "environment_names": [
             "PHLO_UV_PROJECT"
           ],
@@ -1852,7 +1852,7 @@
           "alias": "PHLO_V1_BRANCH_CHECK_JOBS",
           "annotation": "str | None",
           "default": null,
-          "description": "JSON branch-check job configuration, validated at use.",
+          "description": "The jobs that check a branch before it is merged, for each environment, as JSON.",
           "environment_names": [
             "PHLO_V1_BRANCH_CHECK_JOBS"
           ],
@@ -1863,7 +1863,7 @@
           "alias": "PHLO_V1_GIT_REVIEW_BASE_BRANCH",
           "annotation": "str | None",
           "default": null,
-          "description": "Required Git review base branch; no inferred default.",
+          "description": "The Git branch that proposed checks are merged into.",
           "environment_names": [
             "PHLO_V1_GIT_REVIEW_BASE_BRANCH"
           ],
@@ -1874,7 +1874,7 @@
           "alias": "PHLO_V1_GIT_REVIEW_REPOSITORY",
           "annotation": "str | None",
           "default": null,
-          "description": "Required GitHub review repository; absent fails closed in review configuration.",
+          "description": "The GitHub repository where proposed checks are opened as pull requests. Without it, that is not possible.",
           "environment_names": [
             "PHLO_V1_GIT_REVIEW_REPOSITORY"
           ],
@@ -1885,7 +1885,7 @@
           "alias": "PHLO_V1_GIT_REVIEW_TOKEN",
           "annotation": "str | None",
           "default": null,
-          "description": "Required Git review credential; no development default.",
+          "description": "GitHub token that opens pull requests for proposed checks.",
           "environment_names": [
             "PHLO_V1_GIT_REVIEW_TOKEN"
           ],
@@ -1896,7 +1896,7 @@
           "alias": "PHLO_V1_MAINTENANCE_WINDOWS",
           "annotation": "str | None",
           "default": null,
-          "description": "JSON maintenance-window configuration, validated at the request boundary.",
+          "description": "The times when maintenance is planned, as JSON.",
           "environment_names": [
             "PHLO_V1_MAINTENANCE_WINDOWS"
           ],
@@ -1907,7 +1907,7 @@
           "alias": "PHLO_V1_PREVIEW_CATALOGS",
           "annotation": "str | None",
           "default": null,
-          "description": "Required JSON environment-to-preview catalog map; validated at use.",
+          "description": "The Trino catalogue that the Query page reads in each environment, as JSON.",
           "environment_names": [
             "PHLO_V1_PREVIEW_CATALOGS"
           ],
@@ -1940,7 +1940,7 @@
           "alias": "PHLO_V1_PREVIEW_TRINO_CA_FILE",
           "annotation": "str | None",
           "default": null,
-          "description": "Preview trusted PEM CA bundle; absent uses platform trust, never disables verification.",
+          "description": "Certificate file to trust for the Trino that serves the Query page. Without it, the certificates of the system.",
           "environment_names": [
             "PHLO_V1_PREVIEW_TRINO_CA_FILE"
           ],
@@ -1951,7 +1951,7 @@
           "alias": "PHLO_V1_PREVIEW_TRINO_PASSWORD_FILES",
           "annotation": "str | None",
           "default": null,
-          "description": "JSON configured-environment to private password file map, reread for rotation.",
+          "description": "The file with the Query page's password for each environment, as JSON. Phlo reads them again when they change.",
           "environment_names": [
             "PHLO_V1_PREVIEW_TRINO_PASSWORD_FILES"
           ],
@@ -1962,7 +1962,7 @@
           "alias": "PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD",
           "annotation": "str | None",
           "default": null,
-          "description": "Required production preview Trino credential; absent/blank fails preview configuration.",
+          "description": "Password with which the Query page reads production.",
           "environment_names": [
             "PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD"
           ],
@@ -1973,7 +1973,7 @@
           "alias": "PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING",
           "annotation": "str | None",
           "default": null,
-          "description": "Required staging preview Trino credential; absent/blank fails preview configuration.",
+          "description": "Password with which the Query page reads staging.",
           "environment_names": [
             "PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING"
           ],
@@ -1984,7 +1984,7 @@
           "alias": "PHLO_V1_PREVIEW_TRINO_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Dedicated authenticated HTTPS preview coordinator, never the ingestion URL fallback.",
+          "description": "The https address of the Trino that serves the Query page. It is separate from the one that loads data.",
           "environment_names": [
             "PHLO_V1_PREVIEW_TRINO_URL"
           ],
@@ -1995,7 +1995,7 @@
           "alias": "PHLO_V1_USAGE_TRINO_SOURCES",
           "annotation": "str | None",
           "default": null,
-          "description": "Required JSON usage-source configuration; validated at use.",
+          "description": "The Trino servers that report which tables were read, as JSON.",
           "environment_names": [
             "PHLO_V1_USAGE_TRINO_SOURCES"
           ],
@@ -2006,7 +2006,7 @@
           "alias": "PHLO_WORKFLOW_WIZARD_SECRET",
           "annotation": "str | None",
           "default": null,
-          "description": "Workflow wizard signing secret; absent uses persisted project-local secret.",
+          "description": "Secret that signs the workflows proposed in Observatory. Without it, Phlo makes one and keeps it in the project.",
           "environment_names": [
             "PHLO_WORKFLOW_WIZARD_SECRET"
           ],
@@ -2027,7 +2027,7 @@
           "alias": "phlo_api_audit_max_bytes",
           "annotation": "<class 'int'>",
           "default": 10485760,
-          "description": "Size in bytes at which the operation audit journal rotates (0 disables rotation)",
+          "description": "How big the API's audit file may get before a new one starts, in bytes. 0 means one file.",
           "environment_names": [
             "PHLO_API_AUDIT_MAX_BYTES"
           ],
@@ -2038,7 +2038,7 @@
           "alias": "phlo_api_audit_max_files",
           "annotation": "<class 'int'>",
           "default": 5,
-          "description": "Rotated operation audit segments to retain (0 disables rotation; reads require 1-20)",
+          "description": "How many full audit files to keep, up to 20. 0 means one file that is never closed.",
           "environment_names": [
             "PHLO_API_AUDIT_MAX_FILES"
           ],
@@ -2049,7 +2049,7 @@
           "alias": "phlo_api_cors_origins",
           "annotation": "<class 'str'>",
           "default": "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3005,http://127.0.0.1:3005,http://localhost:4000,http://127.0.0.1:4000",
-          "description": "Comma-separated browser origins allowed by CORS. Use '*' to allow any origin without credentials.",
+          "description": "The websites whose pages may call the API from a browser, separated by commas. * allows any, without sign-in.",
           "environment_names": [
             "PHLO_API_CORS_ORIGINS"
           ],
@@ -2060,7 +2060,7 @@
           "alias": "phlo_api_operation_controls_db_url",
           "annotation": "str | None",
           "default": null,
-          "description": "PostgreSQL DSN for shared API idempotency, exclusion and rate limits",
+          "description": "PostgreSQL address through which several copies of the API agree on who does what.",
           "environment_names": [
             "PHLO_API_OPERATION_CONTROLS_DB_URL"
           ],
@@ -2071,7 +2071,7 @@
           "alias": "phlo_api_operation_controls_namespace",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Stable project identity shared by every API replica; required with the controls DSN",
+          "description": "A name for the project in that database, the same on every copy of the API.",
           "environment_names": [
             "PHLO_API_OPERATION_CONTROLS_NAMESPACE"
           ],
@@ -2082,7 +2082,7 @@
           "alias": "phlo_api_rate_limit_cancel",
           "annotation": "<class 'int'>",
           "default": 60,
-          "description": "Run cancel requests allowed per principal per minute",
+          "description": "How many runs one person may stop in a minute.",
           "environment_names": [
             "PHLO_API_RATE_LIMIT_CANCEL"
           ],
@@ -2093,7 +2093,7 @@
           "alias": "phlo_api_rate_limit_materialize",
           "annotation": "<class 'int'>",
           "default": 10,
-          "description": "Materialize and backfill requests allowed per principal per minute",
+          "description": "How many runs one person may start in a minute.",
           "environment_names": [
             "PHLO_API_RATE_LIMIT_MATERIALIZE"
           ],
@@ -2104,7 +2104,7 @@
           "alias": "phlo_api_rate_limit_mutation",
           "annotation": "<class 'int'>",
           "default": 60,
-          "description": "Other mutation requests allowed per principal per minute",
+          "description": "How many other changes one person may make in a minute.",
           "environment_names": [
             "PHLO_API_RATE_LIMIT_MUTATION"
           ],
@@ -2115,7 +2115,7 @@
           "alias": "phlo_api_rate_limit_retry",
           "annotation": "<class 'int'>",
           "default": 30,
-          "description": "Failed-run retry requests allowed per principal per minute",
+          "description": "How many failed runs one person may retry in a minute.",
           "environment_names": [
             "PHLO_API_RATE_LIMIT_RETRY"
           ],
@@ -2244,7 +2244,7 @@
           "alias": "PHLO_DAGSTER_OIDC_JWKS_CACHE_TTL_SECONDS",
           "annotation": "<class 'int'>",
           "default": 300,
-          "description": "JWKS cache TTL, integer seconds from 1 through 86400; ignored while identity is unconfigured.",
+          "description": "How long Dagster keeps the sign-in service's public keys, from 1 to 86400 seconds.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_JWKS_CACHE_TTL_SECONDS"
           ],
@@ -2255,7 +2255,7 @@
           "alias": "PHLO_DAGSTER_OIDC_LEEWAY_SECONDS",
           "annotation": "<class 'int'>",
           "default": 30,
-          "description": "OIDC leeway, integer seconds from 0 through 300; ignored while identity is unconfigured.",
+          "description": "How many seconds a token may be past its time, because clocks differ. At most 300.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_LEEWAY_SECONDS"
           ],
@@ -2266,7 +2266,7 @@
           "alias": "PHLO_DAGSTER_OIDC_REFRESH_MIN_INTERVAL_SECONDS",
           "annotation": "<class 'int'>",
           "default": 5,
-          "description": "JWKS refresh interval, integer seconds from 1 through 300; ignored while identity is unconfigured.",
+          "description": "The least time between two downloads of the sign-in service's public keys, from 1 to 300 seconds.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_REFRESH_MIN_INTERVAL_SECONDS"
           ],
@@ -2287,7 +2287,7 @@
           "alias": "PHLO_AUTO_REFRESH_CONTRACTS",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Contract refresh opt-in. Stripped lowercase 1/true/yes enable (not on); default disabled.",
+          "description": "With 1, true or yes, contracts are refreshed when their tables are built.",
           "environment_names": [
             "PHLO_AUTO_REFRESH_CONTRACTS"
           ],
@@ -2298,7 +2298,7 @@
           "alias": "PHLO_CONTRACT_REFRESH_SELECTION",
           "annotation": "str | None",
           "default": null,
-          "description": "Optional selection for automatic contract refresh.",
+          "description": "The assets whose contracts Phlo refreshes by itself, written as for --select.",
           "environment_names": [
             "PHLO_CONTRACT_REFRESH_SELECTION"
           ],
@@ -2309,7 +2309,7 @@
           "alias": "PHLO_DAGSTER_ACCESS_TOKEN",
           "annotation": "str | None",
           "default": null,
-          "description": "Dagster access token for CLI operations; no default.",
+          "description": "Token with which the phlo command signs in to Dagster.",
           "environment_names": [
             "PHLO_DAGSTER_ACCESS_TOKEN"
           ],
@@ -2322,7 +2322,7 @@
           "default": [
             "phlo-api"
           ],
-          "description": "Comma-separated allowed service callers, stripped with blanks removed; default phlo-api. Explicit blank allows no callers.",
+          "description": "The services that may call Dagster, separated by commas. An empty value allows none.",
           "environment_names": [
             "PHLO_DAGSTER_ALLOWED_SERVICE_IDS"
           ],
@@ -2333,7 +2333,7 @@
           "alias": "PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP",
           "annotation": "str | None",
           "default": null,
-          "description": "Incident location-to-environment map, validated by the incident sensor.",
+          "description": "Which environment each Dagster code location belongs to, as JSON, for reporting failed runs.",
           "environment_names": [
             "PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP"
           ],
@@ -2344,7 +2344,7 @@
           "alias": "PHLO_DAGSTER_OIDC_ALLOW_INSECURE_HTTP",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "OIDC loopback HTTP opt-in; lowercase true enables, without trimming.",
+          "description": "With true, allows http instead of https for a sign-in service on this computer.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_ALLOW_INSECURE_HTTP"
           ],
@@ -2355,7 +2355,7 @@
           "alias": "PHLO_DAGSTER_OIDC_AUDIENCE",
           "annotation": "str | None",
           "default": null,
-          "description": "OIDC audience; stripped, default blank.",
+          "description": "The audience that a token for Dagster must name.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_AUDIENCE"
           ],
@@ -2366,7 +2366,7 @@
           "alias": "PHLO_DAGSTER_OIDC_CA_FILE",
           "annotation": "str | None",
           "default": null,
-          "description": "OIDC CA file; stripped, blank means absent.",
+          "description": "Certificate file to trust when Dagster talks to the sign-in service.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_CA_FILE"
           ],
@@ -2377,7 +2377,7 @@
           "alias": "PHLO_DAGSTER_OIDC_GROUPS_CLAIM",
           "annotation": "str | None",
           "default": null,
-          "description": "OIDC groups claim; default groups, explicit blank preserved.",
+          "description": "The part of the token that lists a person's groups. Without it, groups.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_GROUPS_CLAIM"
           ],
@@ -2388,7 +2388,7 @@
           "alias": "PHLO_DAGSTER_OIDC_ISSUER",
           "annotation": "str | None",
           "default": null,
-          "description": "OIDC issuer; stripped, default blank.",
+          "description": "The sign-in service that a token for Dagster must come from.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_ISSUER"
           ],
@@ -2399,7 +2399,7 @@
           "alias": "PHLO_DAGSTER_OIDC_JWKS_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "OIDC JWKS URL; stripped, default blank.",
+          "description": "Address of the sign-in service's public keys, for Dagster.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_JWKS_URL"
           ],
@@ -2410,7 +2410,7 @@
           "alias": "PHLO_DAGSTER_OIDC_REQUIRED",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "OIDC-required override; stripped lowercase true enables. Production authorization policy remains independent.",
+          "description": "With true, Dagster refuses anyone without a token.",
           "environment_names": [
             "PHLO_DAGSTER_OIDC_REQUIRED"
           ],
@@ -2421,7 +2421,7 @@
           "alias": "PHLO_INCIDENT_API_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "Incident ingestion API URL; sensor handles absent configuration.",
+          "description": "Address to which Dagster reports failed runs, so that they become incidents.",
           "environment_names": [
             "PHLO_INCIDENT_API_URL"
           ],
@@ -2432,7 +2432,7 @@
           "alias": "PHLO_LAUNCHED_BY",
           "annotation": "str | None",
           "default": null,
-          "description": "Who ran `phlo materialize` on the host, passed to the launcher it runs in the Dagster container; no default.",
+          "description": "Set by Phlo: who typed `phlo materialize`.",
           "environment_names": [
             "PHLO_LAUNCHED_BY"
           ],
@@ -2443,7 +2443,7 @@
           "alias": "PHLO_OBSERVATORY_MAINTENANCE_EXECUTE",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Maintenance execution opt-in; only exact 1 enables, otherwise dry-run.",
+          "description": "With 1, planned maintenance changes the tables. Otherwise it only says what it would do.",
           "environment_names": [
             "PHLO_OBSERVATORY_MAINTENANCE_EXECUTE"
           ],
@@ -2475,7 +2475,7 @@
           "alias": "phlo_force_in_process_executor",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Force use of in-process executor",
+          "description": "With true, all the steps of a run share one process.",
           "environment_names": [
             "PHLO_FORCE_IN_PROCESS_EXECUTOR"
           ],
@@ -2486,7 +2486,7 @@
           "alias": "phlo_force_multiprocess_executor",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Force use of multiprocess executor",
+          "description": "With true, each step of a run has its own process.",
           "environment_names": [
             "PHLO_FORCE_MULTIPROCESS_EXECUTOR"
           ],
@@ -2497,7 +2497,7 @@
           "alias": "phlo_host_platform",
           "annotation": "str | None",
           "default": null,
-          "description": "Host platform for executor selection (Darwin/Linux/Windows). Auto-detected in CLI; set explicitly for daemon/webserver on macOS.",
+          "description": "The system that the stack runs on: Darwin (macOS), Linux or Windows. Phlo usually works it out.",
           "environment_names": [
             "PHLO_HOST_PLATFORM"
           ],
@@ -2508,7 +2508,7 @@
           "alias": "AliasChoices(choices=['PHLO_WORKFLOWS_PATH', 'WORKFLOWS_PATH', 'workflows_path'])",
           "annotation": "<class 'str'>",
           "default": "workflows",
-          "description": "Path to user workflows directory (for external projects)",
+          "description": "Folder with your workflows.",
           "environment_names": [
             "PHLO_WORKFLOWS_PATH",
             "WORKFLOWS_PATH",
@@ -2531,7 +2531,7 @@
           "alias": "PHLO_DAGSTER_GRAPHQL_WS_INIT_TIMEOUT_SECONDS",
           "annotation": "<class 'float'>",
           "default": 10.0,
-          "description": "Websocket connection_init timeout, float seconds greater than 0 and at most 60.",
+          "description": "How long a browser may take to open a live connection to Dagster, up to 60 seconds.",
           "environment_names": [
             "PHLO_DAGSTER_GRAPHQL_WS_INIT_TIMEOUT_SECONDS"
           ],
@@ -2552,7 +2552,7 @@
           "alias": "PHLO_WAP_BACKFILL_POLL_SECONDS",
           "annotation": "<class 'float'>",
           "default": 2,
-          "description": "WAP backfill polling interval; float syntax, no additional range restriction.",
+          "description": "How often a backfill looks whether a partition is published, in seconds.",
           "environment_names": [
             "PHLO_WAP_BACKFILL_POLL_SECONDS"
           ],
@@ -2563,7 +2563,7 @@
           "alias": "PHLO_WAP_BACKFILL_TIMEOUT_SECONDS",
           "annotation": "<class 'float'>",
           "default": 3600,
-          "description": "WAP backfill wait timeout; float syntax, no additional range restriction.",
+          "description": "How long a backfill waits for each partition to be published, in seconds.",
           "environment_names": [
             "PHLO_WAP_BACKFILL_TIMEOUT_SECONDS"
           ],
@@ -2584,7 +2584,7 @@
           "alias": "PHLO_WAP_CLEANUP_INTERVAL_SECONDS",
           "annotation": "<class 'int'>",
           "default": 3600,
-          "description": "Cleanup sensor interval, int syntax; read at sensor module import.",
+          "description": "How often Phlo looks for old branches to delete, in seconds.",
           "environment_names": [
             "PHLO_WAP_CLEANUP_INTERVAL_SECONDS"
           ],
@@ -2595,7 +2595,7 @@
           "alias": "PHLO_WAP_PROMOTION_INTERVAL_SECONDS",
           "annotation": "<class 'int'>",
           "default": 60,
-          "description": "Promotion sensor interval, int syntax; read at sensor module import.",
+          "description": "How often Phlo looks for runs to publish, in seconds.",
           "environment_names": [
             "PHLO_WAP_PROMOTION_INTERVAL_SECONDS"
           ],
@@ -2616,7 +2616,7 @@
           "alias": "PHLO_DBOS_IN_WORKER",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Set in the dbos-worker container, where phlo commands run what they are asked to instead of handing it over; default false.",
+          "description": "Set by Phlo inside the container that runs your assets.",
           "environment_names": [
             "PHLO_DBOS_IN_WORKER"
           ],
@@ -2627,7 +2627,7 @@
           "alias": "PHLO_DBOS_LAUNCHED_BY",
           "annotation": "str | None",
           "default": null,
-          "description": "Who ran `phlo materialize` on the host, passed to the command in the dbos-worker container; no default.",
+          "description": "Set by Phlo: who typed `phlo materialize`.",
           "environment_names": [
             "PHLO_DBOS_LAUNCHED_BY"
           ],
@@ -2648,7 +2648,7 @@
           "alias": "phlo_dbos_database_url",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Database that keeps runs, their finished steps and schedules, for example postgresql://user:password@host/phlo_runs. Empty means a SQLite file at .phlo/dbos/runs.sqlite in the project.",
+          "description": "Database that keeps runs and schedules, for example postgresql://user:password@host/phlo_runs. Without it, a file in the project: .phlo/dbos/runs.sqlite.",
           "environment_names": [
             "PHLO_DBOS_DATABASE_URL"
           ],
@@ -2659,7 +2659,7 @@
           "alias": "phlo_dbos_history_days",
           "annotation": "<class 'int'>",
           "default": 90,
-          "description": "Days finished runs are kept in the run database",
+          "description": "How many days finished runs are kept.",
           "environment_names": [
             "PHLO_DBOS_HISTORY_DAYS"
           ],
@@ -2670,7 +2670,7 @@
           "alias": "phlo_dbos_max_concurrency",
           "annotation": "<class 'int'>",
           "default": 8,
-          "description": "Assets one launch runs at the same time",
+          "description": "How many assets one run builds at the same time.",
           "environment_names": [
             "PHLO_DBOS_MAX_CONCURRENCY"
           ],
@@ -2681,7 +2681,7 @@
           "alias": "phlo_dbos_max_launches",
           "annotation": "<class 'int'>",
           "default": 4,
-          "description": "Launches phlo worker runs at the same time",
+          "description": "How many runs go at the same time.",
           "environment_names": [
             "PHLO_DBOS_MAX_LAUNCHES"
           ],
@@ -2702,7 +2702,7 @@
           "alias": "PHLO_DBT_INCLUDE_COMPILED_SQL_IN_DESCRIPTION",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Include compiled SQL in descriptions; stripped lowercase 1/true/yes/y/on enable.",
+          "description": "With true, a model's description in Dagster has the SQL that dbt made of it.",
           "environment_names": [
             "PHLO_DBT_INCLUDE_COMPILED_SQL_IN_DESCRIPTION"
           ],
@@ -2723,7 +2723,7 @@
           "alias": "dbt_catalog_path",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Path to dbt catalog.json for column-level documentation",
+          "description": "Path to dbt's catalog.json, which has the columns of each table.",
           "environment_names": [
             "DBT_CATALOG_PATH"
           ],
@@ -2734,7 +2734,7 @@
           "alias": "dbt_group_execution",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "Build compatible assets together; disable for legacy per-model Dagster op configuration",
+          "description": "With true, dbt builds models together, which is faster. With false, each model is a step of its own.",
           "environment_names": [
             "DBT_GROUP_EXECUTION"
           ],
@@ -2745,7 +2745,7 @@
           "alias": "dbt_keep_build_snapshots",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Keep every snapshot a dbt build commits. By default, in a table store whose history is lake-wide (DuckLake), the half-built snapshots between the states before and after a successful build are expired.",
+          "description": "With true, keeps the versions of the lake that a dbt build makes halfway. By default they are removed once the build works. Only a lake with one shared history, such as DuckLake, has them.",
           "environment_names": [
             "DBT_KEEP_BUILD_SNAPSHOTS"
           ],
@@ -2767,7 +2767,7 @@
           "alias": "dbt_namespaced_asset_keys",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Prefix dbt-derived asset keys with the dbt project name (e.g. sales.deal_pipeline) to prevent cross-domain collisions. Recommended when multiple projects are activated.",
+          "description": "With true, puts the dbt project's name in front of each asset, such as sales.deal_pipeline. Use it when you have several dbt projects.",
           "environment_names": [
             "DBT_NAMESPACED_ASSET_KEYS"
           ],
@@ -2778,7 +2778,7 @@
           "alias": "dbt_project_dir",
           "annotation": "<class 'str'>",
           "default": "workflows/transforms/dbt",
-          "description": "Path to dbt project directory",
+          "description": "Folder of the dbt project.",
           "environment_names": [
             "DBT_PROJECT_DIR"
           ],
@@ -2789,7 +2789,7 @@
           "alias": "dbt_project_dirs",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Comma-separated list of dbt project directories to activate together (multi-project federation). Overrides dbt_project_dir.",
+          "description": "Folders of several dbt projects to use together, separated by commas. Wins over DBT_PROJECT_DIR.",
           "environment_names": [
             "DBT_PROJECT_DIRS"
           ],
@@ -2910,7 +2910,7 @@
           "alias": "dbt_shared_schema",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Keep the shared dbt_query_schema for every activated project. By default, multi-project activation isolates each project in its own schema ({project_name}_{schema}) so independent domains do not write into the same relations.",
+          "description": "With true, all dbt projects write to one schema. By default, each project of several has its own.",
           "environment_names": [
             "DBT_SHARED_SCHEMA"
           ],
@@ -2931,7 +2931,7 @@
           "alias": "PHLO_DBT_COMPILED_SQL_MAX_BYTES",
           "annotation": "<class 'int'>",
           "default": 64000,
-          "description": "Compiled SQL UTF-8 byte limit. Integer syntax; invalid values warn once and fall back to 64000. Read only for enabled descriptions or metadata; no new range restriction.",
+          "description": "The longest compiled SQL to show, in bytes.",
           "environment_names": [
             "PHLO_DBT_COMPILED_SQL_MAX_BYTES"
           ],
@@ -3052,7 +3052,7 @@
           "alias": "dlt_default_namespace",
           "annotation": "<class 'str'>",
           "default": "raw",
-          "description": "Default namespace/schema used for generated ingestion table names.",
+          "description": "The schema of loaded tables.",
           "environment_names": [
             "DLT_DEFAULT_NAMESPACE"
           ],
@@ -3127,7 +3127,7 @@
           "alias": "ducklake_catalog",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project, and postgres alone means the project's own PostgreSQL. A duckdb catalogue file allows only one process at a time.",
+          "description": "Where DuckLake keeps its catalogue, as BACKEND:LOCATION, with sqlite, postgres, mysql or duckdb. Without it, a file: .phlo/ducklake/catalog.sqlite. postgres alone means the project's own PostgreSQL. A duckdb file allows only one process at a time.",
           "environment_names": [
             "DUCKLAKE_CATALOG"
           ],
@@ -3182,7 +3182,7 @@
           "alias": "ducklake_metadata_schema",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Schema of the catalogue database that holds DuckLake's own ducklake_* tables. Empty means ducklake in the project's own PostgreSQL, and the backend's default elsewhere (public on Postgres). Set it, for example to ducklake, to keep them out of a schema a hosted Postgres exposes over its API. Not available with a sqlite catalogue. Set it before the lake is created.",
+          "description": "The database schema for DuckLake's own tables. Without it, ducklake in the project's PostgreSQL, and the usual schema elsewhere. Set it before you make the lake. It does not work with sqlite.",
           "environment_names": [
             "DUCKLAKE_METADATA_SCHEMA"
           ],
@@ -3215,7 +3215,7 @@
           "alias": "ducklake_s3_endpoint",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Endpoint of an S3-compatible service, such as https://ACCOUNT_ID.r2.cloudflarestorage.com. http:// turns TLS off. Empty means AWS, or the endpoint of phlo.yaml's object_store block.",
+          "description": "Address of an S3-compatible service, such as https://ACCOUNT_ID.r2.cloudflarestorage.com. Without it, AWS or the object_store of phlo.yaml.",
           "environment_names": [
             "DUCKLAKE_S3_ENDPOINT"
           ],
@@ -3237,7 +3237,7 @@
           "alias": "ducklake_s3_secret_access_key",
           "annotation": "<class 'pydantic.types.SecretStr'>",
           "default": "SecretStr('')",
-          "description": "Secret key for an S3 data path, set together with DUCKLAKE_S3_ACCESS_KEY_ID. Empty means the in-stack object store's, or the S3_SECRET_ACCESS_KEY secret.",
+          "description": "Secret key for tables kept in S3. Set DUCKLAKE_S3_ACCESS_KEY_ID too. Without it, the key of the project's object store.",
           "environment_names": [
             "DUCKLAKE_S3_SECRET_ACCESS_KEY"
           ],
@@ -3674,7 +3674,7 @@
           "alias": "PHLO_MCP_API_BASE_URL",
           "annotation": "<class 'str'>",
           "default": "http://127.0.0.1:4000",
-          "description": "API base URL; trailing slashes removed.",
+          "description": "Address of the API that the MCP server uses.",
           "environment_names": [
             "PHLO_MCP_API_BASE_URL"
           ],
@@ -3685,7 +3685,7 @@
           "alias": "PHLO_MCP_API_TOKEN",
           "annotation": "str | None",
           "default": null,
-          "description": "API bearer token; blank means absent.",
+          "description": "Token with which the MCP server signs in to the API.",
           "environment_names": [
             "PHLO_MCP_API_TOKEN"
           ],
@@ -3696,7 +3696,7 @@
           "alias": "PHLO_MCP_ENABLE_WRITE_TOOLS",
           "annotation": "<class 'bool'>",
           "default": false,
-          "description": "Write-tool opt-in; lowercase 1/true/yes/on enable, without trimming.",
+          "description": "With true, agents can also change things, and not only read.",
           "environment_names": [
             "PHLO_MCP_ENABLE_WRITE_TOOLS"
           ],
@@ -3707,7 +3707,7 @@
           "alias": "PHLO_MCP_HOST",
           "annotation": "<class 'str'>",
           "default": "127.0.0.1",
-          "description": "MCP server bind host.",
+          "description": "The address that the MCP server listens on.",
           "environment_names": [
             "PHLO_MCP_HOST"
           ],
@@ -3718,7 +3718,7 @@
           "alias": "PHLO_MCP_PORT",
           "annotation": "<class 'int'>",
           "default": 8000,
-          "description": "MCP server port, parsed with int rather than accepting decimal strings.",
+          "description": "The port that the MCP server listens on.",
           "environment_names": [
             "PHLO_MCP_PORT"
           ],
@@ -3729,7 +3729,7 @@
           "alias": "PHLO_MCP_HTTP_PATH",
           "annotation": "<class 'str'>",
           "default": "/mcp",
-          "description": "Streamable HTTP endpoint path.",
+          "description": "The path of the MCP server, when agents reach it over HTTP.",
           "environment_names": [
             "PHLO_MCP_HTTP_PATH"
           ],
@@ -3740,7 +3740,7 @@
           "alias": "PHLO_MCP_TRANSPORT",
           "annotation": "Literal['stdio', 'sse', 'streamable-http']",
           "default": "stdio",
-          "description": "MCP transport: stdio, sse or streamable-http; case-sensitive.",
+          "description": "How agents reach the MCP server: stdio, sse or streamable-http.",
           "environment_names": [
             "PHLO_MCP_TRANSPORT"
           ],
@@ -3881,7 +3881,7 @@
           "alias": "nessie_query_engine",
           "annotation": "str | None",
           "default": null,
-          "description": "Optional query_engine capability name for catalog scan fallbacks",
+          "description": "The query engine to use when Nessie must look inside tables, if you installed more than one.",
           "environment_names": [
             "NESSIE_QUERY_ENGINE"
           ],
@@ -3924,7 +3924,7 @@
           "alias": "PHLO_POSTGRES_MART_SCHEMA",
           "annotation": "<class 'str'>",
           "default": "marts",
-          "description": "Publish-event schema fallback for unqualified table names; explicit empty string is preserved.",
+          "description": "The schema of a published table whose name does not say one.",
           "environment_names": [
             "PHLO_POSTGRES_MART_SCHEMA"
           ],
@@ -4109,7 +4109,7 @@
           "alias": "PHLO_SCHEMA_SEARCH_PATHS",
           "annotation": "list[str] | None",
           "default": null,
-          "description": "Comma-separated paths, stripped with blanks removed. Missing/empty falls back to PHLO_PROJECT_PATH/examples and workflows, or local examples and workflows. A nonempty all-blank list selects no paths.",
+          "description": "Folders to look for schemas in, separated by commas. Without it, examples and workflows in the project.",
           "environment_names": [
             "PHLO_SCHEMA_SEARCH_PATHS"
           ],
@@ -4326,7 +4326,7 @@
           "alias": "dbt_manifest_path",
           "annotation": "<class 'str'>",
           "default": "workflows/transforms/dbt/target/manifest.json",
-          "description": "Path to dbt manifest.json",
+          "description": "Path to dbt's manifest.json, which has the project's models.",
           "environment_names": [
             "DBT_MANIFEST_PATH"
           ],
@@ -4543,7 +4543,7 @@
           "alias": "PHLO_OBJECT_STORE",
           "annotation": "str | None",
           "default": null,
-          "description": "Object-store capability override; missing/blank falls back to phlo.yaml env then capability resolution.",
+          "description": "The object store to use, if you installed more than one. Wins over phlo.yaml.",
           "environment_names": [
             "PHLO_OBJECT_STORE"
           ],
@@ -4879,7 +4879,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_ADAPTER'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Execution adapter (trino or duckdb); inferred from the query engine when unset.",
+          "description": "The engine that runs the models: trino or duckdb. Without it, the project's query engine.",
           "environment_names": [
             "PHLO_TRANSFORM_ADAPTER"
           ],
@@ -4890,7 +4890,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_ASSET_KEY'])",
           "annotation": "<class 'str'>",
           "default": "leaf",
-          "description": "Asset key shape for workspace models: leaf uses the last dotted name segment (dbt-compatible); logical keeps the namespace prefix.",
+          "description": "How assets are named after models: leaf uses only the last part of the name, as dbt does, and logical uses the whole name.",
           "environment_names": [
             "PHLO_TRANSFORM_ASSET_KEY"
           ],
@@ -4901,7 +4901,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_BIN'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Path to the phlo-transform executable; overrides project and PATH lookup.",
+          "description": "The phlo-transform program to use. Wins over the project's own and over PATH.",
           "environment_names": [
             "PHLO_TRANSFORM_BIN"
           ],
@@ -4912,7 +4912,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_DUCKDB_PATH'])",
           "annotation": "str | None",
           "default": null,
-          "description": "DuckDB database file used when the adapter is duckdb.",
+          "description": "DuckDB file to use when the engine is duckdb.",
           "environment_names": [
             "PHLO_TRANSFORM_DUCKDB_PATH"
           ],
@@ -4923,7 +4923,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_GROUP_EXECUTION'])",
           "annotation": "<class 'bool'>",
           "default": true,
-          "description": "Run compatible workspace assets together; disable for legacy per-model Dagster op configuration.",
+          "description": "With true, models are built together, which is faster. With false, each model is a step of its own.",
           "environment_names": [
             "PHLO_TRANSFORM_GROUP_EXECUTION"
           ],
@@ -4934,7 +4934,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_JOBS'])",
           "annotation": "<class 'int'>",
           "default": 4,
-          "description": "Maximum concurrent model builds.",
+          "description": "How many models are built at the same time.",
           "environment_names": [
             "PHLO_TRANSFORM_JOBS"
           ],
@@ -4945,7 +4945,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_ROOT'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Transform workspace containing phlo.toml; auto-discovered when unset.",
+          "description": "Folder that has phlo.toml. Without it, Phlo looks for it.",
           "environment_names": [
             "PHLO_TRANSFORM_ROOT"
           ],
@@ -4967,7 +4967,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_TIMEOUT_SECONDS'])",
           "annotation": "<class 'float'>",
           "default": 900.0,
-          "description": "Upper bound for one phlo-transform command.",
+          "description": "How long one phlo-transform command may take, in seconds.",
           "environment_names": [
             "PHLO_TRANSFORM_TIMEOUT_SECONDS"
           ],
@@ -4978,7 +4978,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_TRINO_CATALOG'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Trino catalog for model targets; defaults to the query engine catalog.",
+          "description": "The Trino catalogue that models are written to. Without it, the project's own.",
           "environment_names": [
             "PHLO_TRANSFORM_TRINO_CATALOG"
           ],
@@ -4989,7 +4989,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_TRINO_ENDPOINT'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Trino HTTP endpoint; defaults to the resolved query engine.",
+          "description": "Address of Trino. Without it, the project's own.",
           "environment_names": [
             "PHLO_TRANSFORM_TRINO_ENDPOINT"
           ],
@@ -5000,7 +5000,7 @@
           "alias": "AliasChoices(choices=['PHLO_TRANSFORM_TRINO_PASSWORD'])",
           "annotation": "str | None",
           "default": null,
-          "description": "Trino password; prefer the environment over checked-in files.",
+          "description": "Password for Trino. Do not write it in a file that goes in Git.",
           "environment_names": [
             "PHLO_TRANSFORM_TRINO_PASSWORD"
           ],
@@ -5043,7 +5043,7 @@
           "alias": "postgres_mart_schema",
           "annotation": "<class 'str'>",
           "default": "marts",
-          "description": "Default mart schema",
+          "description": "The schema that published tables go to.",
           "environment_names": [
             "POSTGRES_MART_SCHEMA"
           ],
@@ -5097,7 +5097,7 @@
           "alias": "trino_default_ref",
           "annotation": "<class 'str'>",
           "default": "main",
-          "description": "Default branch/tag suffix",
+          "description": "The branch that Trino reads.",
           "environment_names": [
             "TRINO_DEFAULT_REF"
           ],
@@ -5119,7 +5119,7 @@
           "alias": "trino_password",
           "annotation": "pydantic.types.SecretStr | None",
           "default": null,
-          "description": "That identity's password",
+          "description": "Password of TRINO_USER.",
           "environment_names": [
             "TRINO_PASSWORD"
           ],
@@ -5141,7 +5141,7 @@
           "alias": "trino_user",
           "annotation": "str | None",
           "default": null,
-          "description": "Identity this process signs in as",
+          "description": "The user that Phlo signs in to Trino as.",
           "environment_names": [
             "TRINO_USER"
           ],

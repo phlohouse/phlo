@@ -78,4 +78,4 @@ and `tests/plugins/test_package_dependency_declarations.py`. A further check in
   [ADR 0041](0041-capability-primitives-and-orchestrator-adapters.md): the discovery mechanisms this rule relies on.
 - [ADR 0048](0048-blessed-run-evidence-composition.md): provider evidence contributions under the same rule.
 - [ADR 0056](0056-core-layering-and-acyclic-imports.md): layering inside core.
-- [Capabilities and plugins reference](../../reference/capabilities-and-plugins.md).
+- [Capabilities and plugins reference](../../reference/plugin-api.md).

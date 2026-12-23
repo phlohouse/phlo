@@ -10,17 +10,19 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from pydantic import Field
+
 from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
 from phlo.config.secrets import require_secret
 
 
 class _ProjectDatabaseSettings(BaseConfig):
-    postgres_host: str = "postgres"
-    postgres_port: int = 5432
-    postgres_user: str = "phlo"
-    postgres_password: str = ""
-    postgres_db: str = "phlo"
+    postgres_host: str = Field("postgres", description="Host name of the project's PostgreSQL.")
+    postgres_port: int = Field(5432, description="Port of the project's PostgreSQL.")
+    postgres_user: str = Field("phlo", description="User of the project's PostgreSQL.")
+    postgres_password: str = Field("", description="Password of the project's PostgreSQL.")
+    postgres_db: str = Field("phlo", description="Database in the project's PostgreSQL.")
 
 
 def project_database_url() -> str:

@@ -37,5 +37,5 @@ Phlo then insists on settings that are otherwise optional, such as signing the a
 ## Related
 
 - [Collect and verify evidence](../guides/collect-evidence.md)
-- [Auth and access](../reference/auth-and-access.md)
+- [Sign-in and permissions](../reference/auth-and-access.md)
 - [How long run records are supported](../reference/packages.md#durable-run-report-support-boundary)

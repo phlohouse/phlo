@@ -1,12 +1,12 @@
-# Scale envelope
+# Tested size
 
-The scale envelope is the workload Phlo is tested to handle on a single host. It is part of the support boundary: a deployment inside the envelope, on at least the documented host, is one the project checks every night. A larger deployment may work, but nothing tests it.
+This is how much work Phlo is tested to handle on one computer. The project calls it the scale envelope. It is part of the support boundary: a deployment inside the envelope, on at least the documented host, is one the project checks every night. A larger deployment may work, but nothing tests it.
 
 The envelope, its workload sizes and its budgets live in [`scale-envelope.json`](../../scripts/benchmarks/scale-envelope.json). The benchmark that enforces them is [`scale_envelope.py`](../../scripts/benchmarks/scale_envelope.py).
 
 ## Host
 
-GitHub's `ubuntu-latest` runner: 4 vCPUs and 16 GiB of memory, with the default `lakehouse` stack (Iceberg on MinIO, Nessie, Trino, PostgreSQL and Dagster) running in Docker on the same host.
+GitHub's `ubuntu-latest` runner: 4 vCPUs and 16 GiB of memory, with the default stack, a lake (Iceberg on MinIO, Nessie, Trino, PostgreSQL and Dagster) running in Docker on the same host.
 
 ## Workload
 

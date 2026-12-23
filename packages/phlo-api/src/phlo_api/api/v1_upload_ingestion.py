@@ -326,6 +326,7 @@ async def _new_relation(ref: str, table: str) -> None:
 async def v1_csv_destination(
     request: Request, upload_id: str, payload: DestinationRequest, env: Environment = Query()
 ) -> CandidateReceipt:
+    """Choose the table that one CSV file goes to."""
     target = _target(request, env)
     auth = uploads._upload_auth(request)
     require_scope(request, "lakehouse:operate")
@@ -452,6 +453,7 @@ async def v1_csv_destination(
 async def v1_csv_candidate(
     request: Request, upload_id: str, env: Environment = Query()
 ) -> CandidateReceipt:
+    """Say how far the load of one CSV file is."""
     _target(request, env)
     async with candidate_lock(env, upload_id):
         _, receipt = _receipt(request, env, upload_id)
@@ -467,6 +469,7 @@ async def v1_csv_candidate(
 async def v1_csv_candidate_plan(
     request: Request, upload_id: str, env: Environment = Query()
 ) -> CandidateReceipt:
+    """Say what loading one CSV file would do."""
     _target(request, env)
     uploads._upload_auth(request)
     require_scope(request, "lakehouse:operate")
@@ -525,6 +528,7 @@ async def v1_csv_candidate_plan(
 async def v1_csv_candidate_load(
     request: Request, upload_id: str, payload: CandidateLoad, env: Environment = Query()
 ) -> CandidateReceipt:
+    """Load one CSV file into a branch."""
     _target(request, env)
     auth = uploads._upload_auth(request)
     require_scope(request, "lakehouse:operate")
@@ -651,6 +655,7 @@ class CsvCandidateReview(WireModel):
 async def v1_csv_candidate_preview(
     request: Request, upload_id: str, env: Environment = Query()
 ) -> CsvCandidatePreview:
+    """Read the first rows that were loaded from one CSV file."""
     _target(request, env)
     async with candidate_lock(env, upload_id):
         record, receipt = _receipt(request, env, upload_id)
@@ -738,6 +743,7 @@ async def _candidate_review(request: Request, env: Environment, upload_id: str) 
 async def v1_csv_candidate_review(
     request: Request, upload_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
+    """Compare what was loaded from one CSV file with the file."""
     _target(request, env)
     async with candidate_lock(env, upload_id):
         return await _candidate_review(request, env, upload_id)
@@ -747,7 +753,7 @@ async def v1_csv_candidate_review(
 async def v1_csv_candidate_reconcile(
     request: Request, upload_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
-    """Read the exact confirmed run and snapshot; never launch or retry ingestion."""
+    """Read the result of a load again. It never starts one."""
     _target(request, env)
     auth = uploads._upload_auth(request)
     require_scope(request, "lakehouse:operate")
@@ -819,6 +825,7 @@ async def v1_csv_candidate_reconcile(
 async def v1_csv_candidate_handoff(
     request: Request, upload_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
+    """Download the code that loads one CSV file, to keep in Git."""
     _target(request, env)
     async with candidate_lock(env, upload_id):
         review = await _candidate_review(request, env, upload_id)

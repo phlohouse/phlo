@@ -35,41 +35,40 @@ class ApiSettings(BaseConfig):
 
     phlo_api_operation_controls_db_url: str | None = Field(
         default=None,
-        description="PostgreSQL DSN for shared API idempotency, exclusion and rate limits",
+        description="PostgreSQL address through which several copies of the API agree on who does what.",
     )
     phlo_api_operation_controls_namespace: str = Field(
         default="",
-        description="Stable project identity shared by every API replica; required with the controls DSN",
+        description="A name for the project in that database, the same on every copy of the API.",
     )
     phlo_api_cors_origins: str = Field(
         default=DEFAULT_CORS_ORIGINS,
         description=(
-            "Comma-separated browser origins allowed by CORS. Use '*' to allow any "
-            "origin without credentials."
+            "The websites whose pages may call the API from a browser, separated by commas. * allows any, without sign-in."
         ),
     )
     phlo_api_audit_max_bytes: int = Field(
         default=10 * 1024 * 1024,
-        description="Size in bytes at which the operation audit journal rotates (0 disables rotation)",
+        description="How big the API's audit file may get before a new one starts, in bytes. 0 means one file.",
     )
     phlo_api_audit_max_files: int = Field(
         default=5,
         description=(
-            "Rotated operation audit segments to retain (0 disables rotation; reads require 1-20)"
+            "How many full audit files to keep, up to 20. 0 means one file that is never closed."
         ),
     )
     phlo_api_rate_limit_materialize: int = Field(
         default=10,
-        description="Materialize and backfill requests allowed per principal per minute",
+        description="How many runs one person may start in a minute.",
     )
     phlo_api_rate_limit_retry: int = Field(
-        default=30, description="Failed-run retry requests allowed per principal per minute"
+        default=30, description="How many failed runs one person may retry in a minute."
     )
     phlo_api_rate_limit_cancel: int = Field(
-        default=60, description="Run cancel requests allowed per principal per minute"
+        default=60, description="How many runs one person may stop in a minute."
     )
     phlo_api_rate_limit_mutation: int = Field(
-        default=60, description="Other mutation requests allowed per principal per minute"
+        default=60, description="How many other changes one person may make in a minute."
     )
 
     @field_validator(
@@ -111,64 +110,61 @@ class ApiDeploymentSettings(BaseSettings):
         1,
         ge=1,
         validation_alias="WEB_CONCURRENCY",
-        description="Configured API worker count; local operation controls require one worker",
+        description="How many processes the API runs as. More than one needs a shared database.",
     )
     actions_single_replica: bool = Field(
         False,
         validation_alias="PHLO_V1_ACTIONS_SINGLE_REPLICA",
-        description="Process-only single API replica assertion for v1 actions. Only '1' enables.",
+        description="With 1, you state that only one copy of the API runs. Starting runs from the API needs this, unless its copies share a database.",
     )
     actions_single_process: bool = Field(
         False,
         validation_alias="PHLO_V1_ACTIONS_SINGLE_PROCESS",
-        description="Process-only single API process assertion for v1 actions. Only '1' enables.",
+        description="With 1, you state that the API runs as one process. Starting runs from the API needs this, unless its copies share a database.",
     )
     actions_ref_tag_contract: bool = Field(
         False,
         validation_alias="PHLO_V1_ACTIONS_REF_TAG_CONTRACT",
-        description="Process-only environment-pinned ref/tag contract assertion. Only '1' enables.",
+        description="With 1, you state that every run reads the branch in its phlo/ref tag. Starting runs from the API needs this.",
     )
     query_single_replica: bool = Field(
         False,
         validation_alias="PHLO_V1_QUERY_SINGLE_REPLICA",
-        description="Process-only single API replica assertion for query workspace. Only '1' enables.",
+        description="With 1, you state that only one copy of the API runs. The Query page needs this.",
     )
     query_single_process: bool = Field(
         False,
         validation_alias="PHLO_V1_QUERY_SINGLE_PROCESS",
-        description="Explicit single API process assertion; active query sessions are process-local.",
+        description="With 1, you state that the API runs as one process. The Query page needs this.",
     )
-    web_concurrency: int = Field(1, validation_alias="WEB_CONCURRENCY", ge=1)
+    web_concurrency: int = Field(
+        1,
+        validation_alias="WEB_CONCURRENCY",
+        ge=1,
+        description="How many processes the API runs as.",
+    )
     notebook_kernels: bool = Field(
         False,
         validation_alias="PHLO_NOTEBOOK_KERNELS",
-        description=(
-            "Process-only opt-in for Observatory notebook kernels, which run Python in the "
-            "phlo-notebook-kernels service. Only '1' enables."
-        ),
+        description=("With 1, notebooks in Observatory can run Python."),
     )
     notebook_kernel_dir: str | None = Field(
         None,
         validation_alias="PHLO_NOTEBOOK_KERNEL_DIR",
         description=(
-            "Private folder for kernel records and sockets. "
-            "Absent uses a per-user folder in the system temp directory."
+            "Private folder for running notebooks. Without it, one in the system's temporary folder."
         ),
     )
     notebook_packages: bool = Field(
         False,
         validation_alias="PHLO_NOTEBOOK_PACKAGES",
-        description=(
-            "Process-only opt-in letting notebooks list Python packages, installed into "
-            "per-package-set environments in the kernel host. Only '1' enables."
-        ),
+        description=("With 1, a notebook can list Python packages to install for itself."),
     )
     notebook_gateway_url: str | None = Field(
         None,
         validation_alias="PHLO_NOTEBOOK_GATEWAY_URL",
         description=(
-            "Notebook kernel host URL, such as http://phlo-notebook-kernels:8890 inside the stack "
-            "or http://127.0.0.1:10090 from the host. Absent leaves kernels unavailable."
+            "Address of the service that runs notebooks, such as http://phlo-notebook-kernels:8890 inside the stack. Without it, notebooks cannot run."
         ),
     )
     notebook_gateway_token_value: str | None = Field(
@@ -185,8 +181,7 @@ class ApiDeploymentSettings(BaseSettings):
         None,
         validation_alias="PHLO_NOTEBOOK_SCHEDULE_KEY",
         description=(
-            "Key the API signs notebook schedules with; generated by phlo services init. "
-            "Absent leaves schedules unavailable."
+            "Key that protects notebook schedules from being changed by hand. `phlo services init` makes it. Without it, notebooks cannot have a schedule."
         ),
     )
     notebook_schedule_key_file: str | None = Field(
@@ -231,15 +226,12 @@ class ApiDeploymentSettings(BaseSettings):
     notebook_schedules: bool = Field(
         False,
         validation_alias="PHLO_NOTEBOOK_SCHEDULES",
-        description=(
-            "Process-only opt-in for running notebooks on their saved cron schedules. "
-            "Only '1' enables."
-        ),
+        description=("With 1, notebooks run on the schedule saved with them."),
     )
     notebook_git_commit: bool = Field(
         False,
         validation_alias="PHLO_NOTEBOOK_GIT_COMMIT",
-        description="Process-only opt-in for committing notebooks to git from Observatory. Only '1' enables.",
+        description="With 1, people can commit notebooks to Git from Observatory.",
     )
     notebook_git_protected_branches: str = Field(
         "main,master",
@@ -249,12 +241,12 @@ class ApiDeploymentSettings(BaseSettings):
     preview_server_limits_configured: bool = Field(
         False,
         validation_alias="PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED",
-        description="Process-only assertion of configured Trino preview server limits. Only '1' enables.",
+        description="With 1, you state that the Trino behind the Query page has its own limits on time and memory.",
     )
     staging_single_replica: bool = Field(
         False,
         validation_alias="PHLO_STAGING_SINGLE_REPLICA",
-        description="Process-only single API replica assertion for staging promotion. Only 'true' enables.",
+        description="With true, you state that only one copy of the API runs. Promoting code from staging needs this.",
     )
 
     def notebook_gateway_token(self) -> str | None:
@@ -320,112 +312,112 @@ class ApiProcessSettings(ProcessOverrides):
     phlo_api_tokens: str | None = Field(
         None,
         validation_alias="PHLO_API_TOKENS",
-        description="JSON API token map. Missing/blank disables configured tokens; validation stays in the authentication request boundary.",
+        description="Tokens that may use the API, as JSON.",
     )
     phlo_maintenance_read_model: str | None = Field(
         None,
         validation_alias="PHLO_MAINTENANCE_READ_MODEL",
-        description="Maintenance read-model capability name; absent uses capability selection.",
+        description="The package that reports on maintenance, if you installed more than one.",
     )
     phlo_observability_backend: str | None = Field(
         None,
         validation_alias="PHLO_OBSERVABILITY_BACKEND",
-        description="Observability backend name after explicit argument; absent uses capability selection.",
+        description="The package that answers questions about monitoring, if you installed more than one.",
     )
     phlo_lineage_sink: str | None = Field(
         None,
         validation_alias="PHLO_LINEAGE_SINK",
-        description="Lineage sink capability name; absent uses capability selection.",
+        description="The package that stores lineage, if you installed more than one.",
     )
     phlo_v1_branch_check_jobs: str | None = Field(
         None,
         validation_alias="PHLO_V1_BRANCH_CHECK_JOBS",
-        description="JSON branch-check job configuration, validated at use.",
+        description="The jobs that check a branch before it is merged, for each environment, as JSON.",
     )
     phlo_v1_git_review_repository: str | None = Field(
         None,
         validation_alias="PHLO_V1_GIT_REVIEW_REPOSITORY",
-        description="Required GitHub review repository; absent fails closed in review configuration.",
+        description="The GitHub repository where proposed checks are opened as pull requests. Without it, that is not possible.",
     )
     phlo_v1_git_review_base_branch: str | None = Field(
         None,
         validation_alias="PHLO_V1_GIT_REVIEW_BASE_BRANCH",
-        description="Required Git review base branch; no inferred default.",
+        description="The Git branch that proposed checks are merged into.",
     )
     phlo_v1_git_review_token: str | None = Field(
         None,
         validation_alias="PHLO_V1_GIT_REVIEW_TOKEN",
-        description="Required Git review credential; no development default.",
+        description="GitHub token that opens pull requests for proposed checks.",
     )
     phlo_v1_maintenance_windows: str | None = Field(
         None,
         validation_alias="PHLO_V1_MAINTENANCE_WINDOWS",
-        description="JSON maintenance-window configuration, validated at the request boundary.",
+        description="The times when maintenance is planned, as JSON.",
     )
     phlo_promotion_dagster_check_jobs: Annotated[list[str], NoDecode] = Field(
         default_factory=list,
         validation_alias="PHLO_PROMOTION_DAGSTER_CHECK_JOBS",
-        description="Comma-separated promotion check jobs, stripped while preserving blank positions for status validation. Default unconfigured. Launch validation filters blanks and requires three distinct job names in tests/contracts/audits order.",
+        description="The three Dagster jobs that must pass before code is promoted, separated by commas, in the order tests, contracts, audits.",
     )
     phlo_promotion_prod_worktree: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_PROD_WORKTREE",
-        description="Required production worktree for staging promotion.",
+        description="Folder with the production version of the code, for promoting code.",
     )
     phlo_promotion_staging_worktree: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_STAGING_WORKTREE",
-        description="Required staging worktree for promotion.",
+        description="Folder with the staging version of the code, for promoting code.",
     )
     phlo_promotion_prod_ref: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_PROD_REF",
-        description="Required production promotion ref; must agree with the environment contract.",
+        description="The Nessie branch of production, for promoting code. It must be the one in phlo.yaml.",
     )
     phlo_promotion_staging_ref: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_STAGING_REF",
-        description="Required staging promotion ref; must agree with the environment contract.",
+        description="The Nessie branch of staging, for promoting code. It must be the one in phlo.yaml.",
     )
     phlo_promotion_dagster_location: str | None = Field(
         None,
         validation_alias="PHLO_PROMOTION_DAGSTER_LOCATION",
-        description="Required promotion Dagster location; must agree with the environment contract.",
+        description="The Dagster code location of production, for promoting code. It must be the one in phlo.yaml.",
     )
     phlo_compose_project: str | None = Field(
         None,
         validation_alias="PHLO_COMPOSE_PROJECT",
-        description="Compose project override before COMPOSE_PROJECT_NAME and project discovery.",
+        description="The name of the Docker Compose project. Without it, Phlo uses COMPOSE_PROJECT_NAME, then works it out.",
     )
     phlo_workflow_wizard_secret: str | None = Field(
         None,
         validation_alias="PHLO_WORKFLOW_WIZARD_SECRET",
-        description="Workflow wizard signing secret; absent uses persisted project-local secret.",
+        description="Secret that signs the workflows proposed in Observatory. Without it, Phlo makes one and keeps it in the project.",
     )
     phlo_uv_project: str | None = Field(
         None,
         validation_alias="PHLO_UV_PROJECT",
-        description="Package-install UV project override before UV_PROJECT and project discovery.",
+        description="The folder with the pyproject.toml that Observatory installs packages into. Without it, Phlo uses UV_PROJECT, then works it out.",
     )
     phlo_v1_preview_catalogs: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_CATALOGS",
-        description="Required JSON environment-to-preview catalog map; validated at use.",
+        description="The Trino catalogue that the Query page reads in each environment, as JSON.",
     )
     phlo_v1_preview_trino_url: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_TRINO_URL",
-        description="Dedicated authenticated HTTPS preview coordinator, never the ingestion URL fallback.",
+        description="The https address of the Trino that serves the Query page. It is separate from the one that loads data.",
     )
     phlo_v1_preview_trino_ca_file: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_TRINO_CA_FILE",
-        description="Preview trusted PEM CA bundle; absent uses platform trust, never disables verification.",
+        description="Certificate file to trust for the Trino that serves the Query page. Without it, the certificates of the system.",
     )
     phlo_v1_preview_trino_password_files: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_TRINO_PASSWORD_FILES",
-        description="JSON configured-environment to private password file map, reread for rotation.",
+        description="The file with the Query page's password for each environment, as JSON. Phlo reads them again when they change.",
     )
     phlo_v1_preview_state_dir: str | None = Field(
         None,
@@ -440,17 +432,17 @@ class ApiProcessSettings(ProcessOverrides):
     phlo_v1_preview_trino_password_prod: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD",
-        description="Required production preview Trino credential; absent/blank fails preview configuration.",
+        description="Password with which the Query page reads production.",
     )
     phlo_v1_preview_trino_password_staging: str | None = Field(
         None,
         validation_alias="PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING",
-        description="Required staging preview Trino credential; absent/blank fails preview configuration.",
+        description="Password with which the Query page reads staging.",
     )
     phlo_v1_usage_trino_sources: str | None = Field(
         None,
         validation_alias="PHLO_V1_USAGE_TRINO_SOURCES",
-        description="Required JSON usage-source configuration; validated at use.",
+        description="The Trino servers that report which tables were read, as JSON.",
     )
 
     @field_validator("phlo_promotion_dagster_check_jobs", mode="before")

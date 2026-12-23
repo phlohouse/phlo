@@ -116,7 +116,7 @@ Before you turn on `soft_delete`, check these:
 - For a child table built from parent records, `{"soft_delete": {"scope": ["paper_id"]}}` deletes only within the parents that the batch contains.
 - `@phlo.ingest.sling` takes the same argument. There, soft deletes need `mode="full-refresh"`, and a `where` clause needs a `scope` that names the columns it filters on.
 
-Your table format must support this. DuckLake, which a [puddle or a pond](run-a-puddle-or-pond.md) uses, does. With one that does not, the run fails before it reads the source. The [reference](../reference/python-api.md#change-tracking) lists every option.
+Your table format must support this. DuckLake, which a [puddle or a pond](run-a-puddle-or-pond.md) uses, does. With one that does not, the run fails before it reads the source. The [reference](../reference/load-options.md#write-only-what-changed) lists every option.
 
 If records contain lists of objects, dlt splits them into child tables such as `papers__authors`. Phlo refuses that run and names the field, because it writes one table per asset. Either store the field as JSON, with `columns={"authors": {"data_type": "json"}}` on the resource, or set `max_table_nesting=0` on the source.
 
@@ -226,7 +226,7 @@ When a version conflicts, correct it at the source. Never overwrite the stored o
 - Leave arrival times and the `_phlo_` and `_dlt_` columns out of `payload_columns`. They differ on every load.
 - Do not deduplicate in the source function, because that hides conflicts.
 
-A table that already holds rows needs a migration first: see [Adopt a history table](../reference/adopt-history-table.md). The [history mode reference](../reference/python-api.md#immutable-history-mode) states the guarantees for concurrent writers.
+A table that already holds rows needs a migration first: see [Adopt a history table](../reference/adopt-history-table.md). The [history mode reference](../reference/load-options.md#keep-every-version) states the guarantees for concurrent writers.
 
 ## Decide what happens when the source schema changes
 
@@ -264,7 +264,7 @@ After a `freeze` failure, decide whether you want the column. Switch to `evolve`
 | `additive` | Are added as nullable columns. |
 | `drop_extra` | Are dropped. Values that do not fit their column still fail. |
 
-The [schema policy reference](../reference/python-api.md#iceberg-write-schema-policies) covers compatibility and concurrent writers, and [source schema change policy](../reference/python-api.md#source-schema-change-policy) covers what Sling and Airbyte support.
+The [schema policy reference](../reference/load-options.md#how-rows-are-fitted-to-the-table) covers compatibility and concurrent writers, and [source schema change policy](../reference/load-options.md#when-the-sources-columns-change) covers what Sling and Airbyte support.
 
 ### Pass an explicit table schema
 

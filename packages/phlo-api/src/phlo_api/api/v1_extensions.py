@@ -55,7 +55,7 @@ def _typed_error(exc: HTTPException) -> PhloApiError:
 
 @router.get("/extensions", response_model=ExtensionManifestList)
 def v1_extensions(request: Request) -> ExtensionManifestList:
-    """List compatible installed extensions and the asset path each one is served from."""
+    """List the installed packages that add pages to Observatory."""
     reject_unknown_query(request, _NO_QUERY)
     return ExtensionManifestList(
         items=[
@@ -85,7 +85,7 @@ def v1_extensions(request: Request) -> ExtensionManifestList:
 def v1_extension_asset(
     request: Request, name: str, asset_path: str, background_tasks: BackgroundTasks
 ) -> FileResponse:
-    """Serve one packaged asset file of a compatible installed extension."""
+    """Read one file of a package that adds pages to Observatory."""
     reject_unknown_query(request, _NO_QUERY)
     try:
         return extensions.get_extension_asset(name, asset_path, background_tasks)
@@ -95,7 +95,7 @@ def v1_extension_asset(
 
 @router.get("/extensions/{name}/settings", response_model=ExtensionSettingsView)
 async def v1_extension_settings(request: Request, name: str) -> ExtensionSettingsView:
-    """Read stored extension settings, or the manifest defaults when none are stored."""
+    """Read the settings of a package that adds pages to Observatory."""
     reject_unknown_query(request, _NO_QUERY)
     try:
         stored = await run_sync(extension_settings._fetch_settings_sync, name)

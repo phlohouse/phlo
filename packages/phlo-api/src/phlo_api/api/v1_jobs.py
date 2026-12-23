@@ -927,12 +927,14 @@ def _schedules(repositories: list[dict[str, Any]]) -> list[Schedule]:
 
 @router.get("/jobs", response_model=JobPage)
 async def v1_jobs(request: Request, env: Environment = Query()) -> JobPage:
+    """List the jobs."""
     _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
     return JobPage(env=env, items=_jobs(repositories, env, assets))
 
 
 @router.get("/jobs/{job_id}", response_model=Job)
 async def v1_job(request: Request, job_id: str, env: Environment = Query()) -> Job:
+    """Describe one job."""
     _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
     matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
     if len(matches) != 1:
@@ -944,6 +946,7 @@ async def v1_job(request: Request, job_id: str, env: Environment = Query()) -> J
 async def v1_job_schedules(
     request: Request, job_id: str, env: Environment = Query()
 ) -> SchedulePage:
+    """List the schedules that start one job."""
     _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
     if not any(item.id == job_id for item in _jobs(repositories, env, assets)):
         raise NotFoundError("Job was not found.")
@@ -961,6 +964,7 @@ async def v1_runs(
     status: RunStatus | None = None,
     cursor: Annotated[str | None, Query(max_length=4096)] = None,
 ) -> RunPage:
+    """List the runs, newest first."""
     target = _target(
         request, env, allowed_query=frozenset({"env", "limit", "job_id", "status", "cursor"})
     )
@@ -1093,6 +1097,7 @@ async def _read_model_captured_logs(model: Any, run_id: str) -> list[CapturedRun
 
 @router.get("/runs/{run_id}", response_model=Run)
 async def v1_run(request: Request, run_id: str, env: Environment = Query()) -> Run:
+    """Describe one run."""
     run, _ = await _run_detail(request, env, run_id, 1)
     return run
 
@@ -1230,6 +1235,7 @@ async def v1_run_timeline(
     limit: Limit = 100,
     after_cursor: Annotated[str | None, Query(max_length=4096)] = None,
 ) -> RunTimeline:
+    """List the steps of one run, with their start and end times."""
     run, value = await _run_detail(request, env, run_id, limit, after_cursor)
     items, truncated, cursor = _events(value, limit)
     return RunTimeline(
@@ -1249,6 +1255,7 @@ async def v1_run_logs(
     limit: Limit = 100,
     after_cursor: Annotated[str | None, Query(max_length=4096)] = None,
 ) -> RunLogs:
+    """Read what one run logged."""
     run, value = await _run_detail(request, env, run_id, limit, after_cursor)
     items, truncated, cursor = _events(value, limit)
     capture_events: dict[str, list[str]] = {}
@@ -1282,6 +1289,7 @@ async def v1_run_logs(
 
 @router.get("/jobs/{job_id}/patterns", response_model=PatternPage)
 async def v1_job_patterns(request: Request, job_id: str, env: Environment = Query()) -> PatternPage:
+    """List failures and slow runs that keep coming back in one job."""
     target = _target(request, env, allowed_query=frozenset({"env"}))
     _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
     if not any(item.id == job_id for item in _jobs(repositories, env, assets)):
@@ -1326,6 +1334,7 @@ async def v1_job_patterns(request: Request, job_id: str, env: Environment = Quer
 
 @router.get("/jobs/{job_id}/summary", response_model=JobSummary)
 async def v1_job_summary(request: Request, job_id: str, env: Environment = Query()) -> JobSummary:
+    """Count the recent runs of one job by result and by how long they took."""
     target = _target(request, env, allowed_query=frozenset({"env"}))
     _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
     if not any(item.id == job_id for item in _jobs(repositories, env, assets)):
@@ -1363,6 +1372,7 @@ async def v1_job_summary(request: Request, job_id: str, env: Environment = Query
 
 @router.get("/schedules", response_model=SchedulePage)
 async def v1_schedules(request: Request, env: Environment = Query()) -> SchedulePage:
+    """List the schedules, and whether each one is on."""
     _, repositories, _ = await _job_data(request, env, frozenset({"env"}))
     return SchedulePage(env=env, items=_schedules(repositories))
 
@@ -1371,6 +1381,7 @@ async def v1_schedules(request: Request, env: Environment = Query()) -> Schedule
 async def v1_maintenance_windows(
     request: Request, env: Environment = Query()
 ) -> MaintenanceWindowPage:
+    """List the times when maintenance is planned."""
     from phlo.plugins.observatory_settings import StorageUnavailableError
 
     from phlo_api.observatory_api.settings import get_operational_maintenance_windows
@@ -1444,6 +1455,7 @@ async def v1_job_launch(
     payload: JobLaunchRequest,
     env: Environment = Query(),
 ) -> ActionResult:
+    """Start a run of one job."""
     auth = operation_controls.require_scope(request, "lakehouse:operate")
     operation_controls.enforce_rate_limit(auth["subject"], "launch_job")
     _require_single_replica_actions()
@@ -1583,6 +1595,7 @@ async def v1_schedule_action(
     payload: ScheduleActionRequest,
     env: Environment = Query(),
 ) -> ActionResult:
+    """Turn a schedule on or off."""
     auth = operation_controls.require_scope(request, "lakehouse:operate")
     operation_controls.enforce_rate_limit(auth["subject"], f"schedule_{action}")
     _require_single_replica_actions()
@@ -1813,6 +1826,7 @@ async def _act_on_run(
 async def v1_run_cancel(
     request: Request, run_id: str, payload: RunActionRequest, env: Environment = Query()
 ) -> ActionResult:
+    """Stop a run."""
     return await _run_action(request, run_id, payload, env, "cancel")
 
 
@@ -1823,6 +1837,7 @@ async def v1_run_cancel(
 async def v1_run_retry(
     request: Request, run_id: str, payload: RunActionRequest, env: Environment = Query()
 ) -> ActionResult:
+    """Run it again."""
     return await _run_action(request, run_id, payload, env, "retry")
 
 

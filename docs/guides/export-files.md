@@ -48,7 +48,7 @@ def event_report(context: ExportContext) -> None:
 
 ### Why use `context.select`
 
-The files leave your stack, so nobody can check later who reads them. `context.select(table, columns)` writes the query with the table's [access policy](../reference/configuration.md#column-masks-and-row-filters-access_policies) applied: masked columns stay masked and filtered rows are left out. Without a policy it is a plain `SELECT`. A query you write yourself reads the raw table.
+The files leave your stack, so nobody can check later who reads them. `context.select(table, columns)` writes the query with the table's [access policy](../reference/access-policies.md) applied: masked columns stay masked and filtered rows are left out. Without a policy it is a plain `SELECT`. A query you write yourself reads the raw table.
 
 ## 2. Run it
 

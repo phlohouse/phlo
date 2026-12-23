@@ -44,7 +44,7 @@ runtime access permissions; the bootstrap does not change them recursively.
 Optional and off by default. A `trino.guardrails` block in `phlo.yaml` sets
 `query.max-run-time`, `query.max-memory` and (with `resource_groups`) Trino's
 file-based resource groups, then `phlo services init` renders them. See
-[Trino query guardrails](../../docs/reference/configuration.md#trino-query-guardrails).
+[Trino query guardrails](../../docs/reference/trino-settings.md#trino-query-guardrails).
 
 ## Query audit log
 
@@ -52,7 +52,7 @@ Optional and off by default. A `trino.audit_log` block in `phlo.yaml` records ev
 completed query on Trino and the preview Trino (user, SQL, time, duration, rows, bytes,
 status) in `.phlo/audit/trino` through Trino's HTTP event listener and a small
 `trino-audit` service; read it with `phlo audit queries`. See
-[Trino query audit log](../../docs/reference/configuration.md#trino-query-audit-log).
+[Trino query audit log](../../docs/reference/trino-settings.md#trino-query-audit-log).
 
 ## Column masks and row filters
 
@@ -60,7 +60,7 @@ Optional and off by default. Trino declares the `access_policy_enforcer`
 capability: the engine-agnostic top-level `access_policies` key in `phlo.yaml`
 is rendered as Trino's file-based access control and merged into the preview
 Trino. See
-[Column masks and row filters](../../docs/reference/configuration.md#column-masks-and-row-filters-access_policies).
+[Column masks and row filters](../../docs/reference/access-policies.md).
 
 ## Auto-Configuration
 

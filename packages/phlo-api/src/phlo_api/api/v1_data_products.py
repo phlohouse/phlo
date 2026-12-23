@@ -201,7 +201,7 @@ def _records(env: Environment) -> list[ProductRecord | ProductTombstone]:
 async def v1_data_products(
     request: Request, env: Environment = Query(), include_archived: bool = Query(False)
 ) -> ProductInventory:
-    """List declared collections; every product remains an unpublished draft."""
+    """List the data products. A data product is a named collection of tables."""
     _target(request, env, allowed_query=frozenset({"env", "include_archived"}))
     scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
     authority = _authority()
@@ -232,6 +232,7 @@ def _record(request: Request, env: Environment, product_id: str) -> ProductRecor
 async def v1_data_product(
     request: Request, product_id: ProductId, env: Environment = Query()
 ) -> ProductView:
+    """Read one data product."""
     record = _record(request, env, product_id)
     return _view(record, _authority(), await _visible_relations(request, env))
 
@@ -315,6 +316,7 @@ async def _write_product(
 async def v1_data_product_create(
     request: Request, payload: ProductDeclaration, env: Environment = Query()
 ) -> ProductView:
+    """Make a data product: a named collection of tables."""
     if payload.expected_version != 0:
         raise UnprocessableInputError("New product declarations require expected_version zero.")
     return await _write_product(request, env, payload)
@@ -324,6 +326,7 @@ async def v1_data_product_create(
 async def v1_data_product_update(
     request: Request, product_id: ProductId, payload: ProductDeclaration, env: Environment = Query()
 ) -> ProductView:
+    """Change one data product."""
     if product_id != payload.product_id or payload.expected_version < 1:
         raise UnprocessableInputError("Updates require a matching product ID and current version.")
     return await _write_product(request, env, payload)
@@ -389,6 +392,7 @@ async def v1_data_product_archive(
     payload: ProductLifecycleWrite,
     env: Environment = Query(),
 ) -> ProductView:
+    """Put a data product away. You can restore it."""
     return await _set_status(request, env, product_id, payload, "archived")
 
 
@@ -399,6 +403,7 @@ async def v1_data_product_restore(
     payload: ProductLifecycleWrite,
     env: Environment = Query(),
 ) -> ProductView:
+    """Bring back a data product that was put away."""
     return await _set_status(request, env, product_id, payload, "draft")
 
 
@@ -409,7 +414,7 @@ async def v1_data_product_reclaim(
     payload: ProductReclaimWrite,
     env: Environment = Query(),
 ) -> ProductTombstone:
-    """Remove only an archived local definition, never canonical Dataset state or policy."""
+    """Delete a data product that was put away. Its tables stay."""
     _target(request, env)
     try:
         original = _record(request, env, product_id)
@@ -467,7 +472,7 @@ async def v1_data_product_reclaim(
 async def v1_data_product_export(
     request: Request, product_id: ProductId, env: Environment = Query()
 ) -> ProductExport:
-    """Export only declared metadata, never canonical Dataset details or access grants."""
+    """Download the description of one data product."""
     record = _record(request, env, product_id)
     return ProductExport(
         env=env,

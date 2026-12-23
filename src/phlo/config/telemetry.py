@@ -15,38 +15,38 @@ class TelemetryProcessSettings(BaseSettings):
     enabled: bool | None = Field(
         None,
         validation_alias="PHLO_OBSERVE_ENABLED",
-        description="Telemetry opt-in/out. Unset keeps auto-selection from OBSERVE drains/endpoint; stripped lowercase 1/true/yes/on enable; other strings disable.",
+        description="Turns telemetry on (true) or off (false). Without it, telemetry is on if you set somewhere to send it.",
     )
     pretty: bool = Field(
         False,
         validation_alias="PHLO_OBSERVE_PRETTY",
-        description="Pretty drain request; stripped lowercase 1/true/yes/on enable, otherwise disabled.",
+        description="With true, prints telemetry in a form that people can read.",
     )
     pretty_verbose: bool = Field(
         False,
         validation_alias="PHLO_OBSERVE_PRETTY_VERBOSE",
-        description="Verbose pretty drain request; stripped lowercase 1/true/yes/on enable, otherwise disabled.",
+        description="With true, prints telemetry with every detail.",
     )
     run_journal: bool = Field(
         False,
         validation_alias="PHLO_RUN_JOURNAL",
-        description="Keep the run journal under .phlo/runs that `phlo logs --run` reads; stripped lowercase 1/true/yes/on enable. Orchestrator services set it to true.",
+        description="With true, keeps the record of each run in .phlo/runs that `phlo logs --run` reads. The services that run your work set it.",
     )
     run_journal_days: int = Field(
         14,
         ge=1,
         validation_alias="PHLO_RUN_JOURNAL_DAYS",
-        description="Days of run journal to keep before whole days are deleted.",
+        description="How many days Phlo keeps the record of each run.",
     )
     run_keep_debug: bool = Field(
         True,
         validation_alias="PHLO_RUN_KEEP_DEBUG",
-        description="Hold each step's debug-level log lines in memory and write them to the run journal only if the step fails; stripped lowercase 1/true/yes/on enable, other strings disable.",
+        description="With true, a step that fails also keeps its DEBUG messages in the run's record.",
     )
     run_session: str | None = Field(
         None,
         validation_alias="PHLO_RUN_SESSION",
-        description="Name of the command that started this process's runs, so that command can follow its own events in the run journal.",
+        description="Set by Phlo, so that a command can follow the runs it started.",
     )
     _log_level: str | None = PrivateAttr(None)
 

@@ -417,6 +417,7 @@ def _action_audit(
 
 @router.get("/admin/settings", response_model=AdminSettings)
 def v1_admin_settings_get() -> AdminSettings:
+    """Read the settings that an administrator can change in Observatory."""
     try:
         record = get_settings_service().get(SettingsScope.GLOBAL, _SETTINGS_KEY)
     except StorageUnavailableError as exc:
@@ -430,6 +431,7 @@ def v1_admin_settings_get() -> AdminSettings:
 
 @router.put("/admin/settings", response_model=AdminSettings)
 def v1_admin_settings_put(payload: AdminSettingsUpdate, request: Request) -> AdminSettings:
+    """Change the settings that an administrator can change in Observatory."""
     result: AdminSettings | None = None
     actor = _actor(request)
     _audit(
@@ -487,7 +489,7 @@ def v1_admin_settings_put(payload: AdminSettingsUpdate, request: Request) -> Adm
 
 @router.get("/admin/roles", response_model=RoleCatalog)
 def v1_admin_roles() -> RoleCatalog:
-    """List supported assignments and loaded candidate rules, never inferred grants."""
+    """List the roles, and what each one allows."""
     backend = get_authorization_backend()
     available = isinstance(backend, DefaultAuthorizationPolicyBackend)
     rules = backend.policy_rules() if isinstance(backend, DefaultAuthorizationPolicyBackend) else ()
@@ -523,7 +525,7 @@ def v1_admin_permissions(
     resource_id: Annotated[str, Query(min_length=1, max_length=512)],
     environment: str | None = None,
 ) -> PermissionView:
-    """Evaluate the caller through the same enforcement path as API operations.
+    """List what you are allowed to do.
 
     This checks only the supplied resource identity, without resource attributes;
     it does not authorize a mutation or bypass that operation's own checks.
@@ -542,12 +544,14 @@ def v1_admin_permissions(
 
 @router.get("/admin/members", response_model=MemberPage)
 def v1_admin_members() -> MemberPage:
+    """List the people who can sign in, with their roles."""
     members = _identity_call(lambda: _authority().members())
     return MemberPage(items=[_view_member(member) for member in members])
 
 
 @router.patch("/admin/members/{subject}/roles", response_model=MemberView)
 def v1_admin_member_roles(subject: str, payload: MemberRolesUpdate, request: Request) -> MemberView:
+    """Change the roles of one person."""
     actor = _actor(request)
     roles = list(validate_roles(payload.roles))
     email = payload.email.strip().casefold() if payload.email else None
@@ -618,12 +622,14 @@ def v1_admin_member_roles(subject: str, payload: MemberRolesUpdate, request: Req
 
 @router.get("/admin/invitations", response_model=InvitationPage)
 def v1_admin_invitations() -> InvitationPage:
+    """List the people who are invited but have not joined yet."""
     invitations = _identity_call(lambda: _authority().invitations())
     return InvitationPage(items=[_view_invitation(item) for item in invitations])
 
 
 @router.post("/admin/invitations", response_model=InvitationCreated, status_code=201)
 def v1_admin_invitation_create(payload: InvitationCreate, request: Request) -> InvitationCreated:
+    """Invite a person and choose their roles."""
     actor = _actor(request)
     email = payload.email.strip().casefold()
     roles = list(validate_roles(payload.roles))
@@ -666,6 +672,7 @@ def v1_admin_invitation_create(payload: InvitationCreate, request: Request) -> I
 
 @router.post("/invitations/accept", response_model=MemberView)
 def v1_invitation_accept(payload: InvitationAccept, request: Request) -> MemberView:
+    """Accept an invitation."""
     actor = _actor(request)
     if actor.email is None:
         raise HTTPException(status_code=403, detail="Authenticated email is required.")
@@ -718,6 +725,7 @@ def v1_invitation_accept(payload: InvitationAccept, request: Request) -> MemberV
 
 @router.get("/admin/service-accounts", response_model=ServiceAccountPage)
 def v1_admin_service_accounts() -> ServiceAccountPage:
+    """List the accounts that programs use."""
     accounts = _identity_call(lambda: _authority().service_accounts())
     return ServiceAccountPage(items=[_view_service_account(item) for item in accounts])
 
@@ -728,6 +736,7 @@ def v1_admin_service_account_create(
     request: Request,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
 ) -> ServiceAccountCreated:
+    """Make an account for a program. Its token is shown once."""
     actor = _actor(request)
     name = payload.name.strip()
     roles = list(validate_roles(payload.roles))
@@ -780,6 +789,7 @@ def v1_admin_service_account_revoke(
     expected_version: Annotated[int, Header(ge=1)],
     signature_id: Annotated[str, Header(min_length=1, max_length=100)],
 ) -> ServiceAccountView:
+    """Stop a program's account from working."""
     actor = _actor(request)
     authority = _authority()
     _consume_signature(
@@ -825,6 +835,7 @@ def v1_signature_create(
         str | None, Header(alias="Idempotency-Key", min_length=1, max_length=200)
     ] = None,
 ) -> SignatureView:
+    """Sign something electronically."""
     result = authenticate_request(request)
     if not result.authenticated or result.principal is None or result.session is None:
         raise HTTPException(status_code=401, detail="Authenticated session is required.")
@@ -908,6 +919,7 @@ def v1_signature_create(
 
 @router.get("/signatures", response_model=SignaturePage)
 def v1_signatures(request: Request) -> SignaturePage:
+    """List your electronic signatures."""
     actor = _actor(request)
     signatures = _identity_call(lambda: _authority().signatures(actor.subject))
     return SignaturePage(items=[_view_signature(item) for item in signatures])

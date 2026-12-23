@@ -28,7 +28,7 @@ my-lakehouse/
     └── schemas/csv.py
 ```
 
-[Project layout](../reference/project-layout.md) lists the rest.
+[Project files and templates](../reference/project-layout.md) lists the rest.
 
 ## Read the asset
 

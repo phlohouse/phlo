@@ -47,10 +47,7 @@ class DuckLakeSettings(BaseConfig):
     ducklake_catalog: str = Field(
         default="",
         description=(
-            "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). "
-            "Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project, and "
-            "postgres alone means the project's own PostgreSQL. "
-            "A duckdb catalogue file allows only one process at a time."
+            "Where DuckLake keeps its catalogue, as BACKEND:LOCATION, with sqlite, postgres, mysql or duckdb. Without it, a file: .phlo/ducklake/catalog.sqlite. postgres alone means the project's own PostgreSQL. A duckdb file allows only one process at a time."
         ),
     )
     ducklake_data_path: str = Field(
@@ -64,11 +61,7 @@ class DuckLakeSettings(BaseConfig):
     ducklake_metadata_schema: str = Field(
         default="",
         description=(
-            "Schema of the catalogue database that holds DuckLake's own ducklake_* tables. "
-            "Empty means ducklake in the project's own PostgreSQL, and the backend's default "
-            "elsewhere (public on Postgres). Set it, for example "
-            "to ducklake, to keep them out of a schema a hosted Postgres exposes over its "
-            "API. Not available with a sqlite catalogue. Set it before the lake is created."
+            "The database schema for DuckLake's own tables. Without it, ducklake in the project's PostgreSQL, and the usual schema elsewhere. Set it before you make the lake. It does not work with sqlite."
         ),
     )
     ducklake_default_namespace: str = Field(
@@ -92,8 +85,7 @@ class DuckLakeSettings(BaseConfig):
     ducklake_s3_secret_access_key: SecretStr = Field(
         default=SecretStr(""),
         description=(
-            "Secret key for an S3 data path, set together with DUCKLAKE_S3_ACCESS_KEY_ID. Empty "
-            "means the in-stack object store's, or the S3_SECRET_ACCESS_KEY secret."
+            "Secret key for tables kept in S3. Set DUCKLAKE_S3_ACCESS_KEY_ID too. Without it, the key of the project's object store."
         ),
     )
     # The s3 object store provider's project secrets.
@@ -106,9 +98,7 @@ class DuckLakeSettings(BaseConfig):
     ducklake_s3_endpoint: str = Field(
         default="",
         description=(
-            "Endpoint of an S3-compatible service, such as "
-            "https://ACCOUNT_ID.r2.cloudflarestorage.com. http:// turns TLS off. "
-            "Empty means AWS, or the endpoint of phlo.yaml's object_store block."
+            "Address of an S3-compatible service, such as https://ACCOUNT_ID.r2.cloudflarestorage.com. Without it, AWS or the object_store of phlo.yaml."
         ),
     )
     ducklake_s3_region: str = Field(

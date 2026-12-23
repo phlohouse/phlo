@@ -24,4 +24,4 @@ Claims fence the same canonical action and target. Snapshot-expiry action aliase
 
 Unclassified exceptions after submission record `unknown` with the available evidence. They retain the target fence until explicit reconciliation.
 
-Lakehouse backup and restore do not use this journal; they hold a per-project lock instead. See [Backup and restore](backup-and-restore.md).
+Lakehouse backup and restore do not use this journal; they hold a per-project lock instead. See [Backup and restore](../reference/backup-and-restore.md).

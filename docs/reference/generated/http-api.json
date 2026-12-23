@@ -8,6 +8,7 @@
   "endpoints": [
     {
       "deprecated": false,
+      "description": "Say which actions you can take now, and why the others are not possible.",
       "method": "GET",
       "operation_id": "v1_action_availability_api_v1_action_availability_get",
       "path": "/api/v1/action-availability",
@@ -18,6 +19,7 @@
     },
     {
       "deprecated": false,
+      "description": "Count the runs and tables of the last hours, hour by hour.",
       "method": "GET",
       "operation_id": "activity_api_v1_activity_get",
       "path": "/api/v1/activity",
@@ -28,6 +30,7 @@
     },
     {
       "deprecated": false,
+      "description": "Download the audit records that a search finds.",
       "method": "GET",
       "operation_id": "v1_admin_audit_export_api_v1_admin_audit_export_get",
       "path": "/api/v1/admin/audit/export",
@@ -38,6 +41,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the audit records: who did what, and when.",
       "method": "GET",
       "operation_id": "v1_admin_audit_records_api_v1_admin_audit_records_get",
       "path": "/api/v1/admin/audit/records",
@@ -48,6 +52,7 @@
     },
     {
       "deprecated": false,
+      "description": "Check that nobody changed the audit records.",
       "method": "GET",
       "operation_id": "v1_admin_audit_verify_api_v1_admin_audit_verify_get",
       "path": "/api/v1/admin/audit/verify",
@@ -58,6 +63,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the people who are invited but have not joined yet.",
       "method": "GET",
       "operation_id": "v1_admin_invitations_api_v1_admin_invitations_get",
       "path": "/api/v1/admin/invitations",
@@ -68,6 +74,7 @@
     },
     {
       "deprecated": false,
+      "description": "Invite a person and choose their roles.",
       "method": "POST",
       "operation_id": "v1_admin_invitation_create_api_v1_admin_invitations_post",
       "path": "/api/v1/admin/invitations",
@@ -78,6 +85,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the people who can sign in, with their roles.",
       "method": "GET",
       "operation_id": "v1_admin_members_api_v1_admin_members_get",
       "path": "/api/v1/admin/members",
@@ -88,6 +96,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change the roles of one person.",
       "method": "PATCH",
       "operation_id": "v1_admin_member_roles_api_v1_admin_members__subject__roles_patch",
       "path": "/api/v1/admin/members/{subject}/roles",
@@ -98,6 +107,7 @@
     },
     {
       "deprecated": false,
+      "description": "Install a package, following a plan that you confirmed.",
       "method": "POST",
       "operation_id": "v1_package_install_api_v1_admin_packages__package_name__install_post",
       "path": "/api/v1/admin/packages/{package_name}/install",
@@ -108,6 +118,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say what installing a package would change, without installing it.",
       "method": "POST",
       "operation_id": "v1_package_install_plan_api_v1_admin_packages__package_name__install_plan_post",
       "path": "/api/v1/admin/packages/{package_name}/install-plan",
@@ -118,6 +129,7 @@
     },
     {
       "deprecated": false,
+      "description": "List what you are allowed to do.",
       "method": "GET",
       "operation_id": "v1_admin_permissions_api_v1_admin_permissions_get",
       "path": "/api/v1/admin/permissions",
@@ -128,6 +140,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the roles, and what each one allows.",
       "method": "GET",
       "operation_id": "v1_admin_roles_api_v1_admin_roles_get",
       "path": "/api/v1/admin/roles",
@@ -138,6 +151,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the accounts that programs use.",
       "method": "GET",
       "operation_id": "v1_admin_service_accounts_api_v1_admin_service_accounts_get",
       "path": "/api/v1/admin/service-accounts",
@@ -148,6 +162,7 @@
     },
     {
       "deprecated": false,
+      "description": "Make an account for a program. Its token is shown once.",
       "method": "POST",
       "operation_id": "v1_admin_service_account_create_api_v1_admin_service_accounts_post",
       "path": "/api/v1/admin/service-accounts",
@@ -158,6 +173,7 @@
     },
     {
       "deprecated": false,
+      "description": "Stop a program's account from working.",
       "method": "DELETE",
       "operation_id": "v1_admin_service_account_revoke_api_v1_admin_service_accounts__subject__delete",
       "path": "/api/v1/admin/service-accounts/{subject}",
@@ -168,6 +184,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the settings that an administrator can change in Observatory.",
       "method": "GET",
       "operation_id": "v1_admin_settings_get_api_v1_admin_settings_get",
       "path": "/api/v1/admin/settings",
@@ -178,6 +195,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change the settings that an administrator can change in Observatory.",
       "method": "PUT",
       "operation_id": "v1_admin_settings_put_api_v1_admin_settings_put",
       "path": "/api/v1/admin/settings",
@@ -188,6 +206,7 @@
     },
     {
       "deprecated": false,
+      "description": "Whether phlo tells someone when something goes wrong, and where.",
       "method": "GET",
       "operation_id": "v1_alerts_api_v1_alerts_get",
       "path": "/api/v1/alerts",
@@ -198,6 +217,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the assets: tables, files and models that Phlo builds.",
       "method": "GET",
       "operation_id": "v1_assets_api_v1_assets_get",
       "path": "/api/v1/assets",
@@ -208,6 +228,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one asset: owner, columns, state and latest run.",
       "method": "GET",
       "operation_id": "v1_asset_detail_api_v1_assets__asset_id__get",
       "path": "/api/v1/assets/{asset_id}",
@@ -218,6 +239,7 @@
     },
     {
       "deprecated": false,
+      "description": "Propose a new quality check as a change to review. Nothing is installed.",
       "method": "POST",
       "operation_id": "v1_asset_audit_proposal_api_v1_assets__asset_id__audits_post",
       "path": "/api/v1/assets/{asset_id}/audits",
@@ -228,6 +250,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read a proposed quality check.",
       "method": "GET",
       "operation_id": "v1_asset_audit_proposal_detail_api_v1_assets__asset_id__audits__proposal_id__get",
       "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}",
@@ -238,6 +261,7 @@
     },
     {
       "deprecated": false,
+      "description": "Open a draft pull request for a proposed quality check.",
       "method": "POST",
       "operation_id": "v1_asset_audit_proposal_pull_request_api_v1_assets__asset_id__audits__proposal_id__pull_request_post",
       "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}/pull-request",
@@ -248,6 +272,7 @@
     },
     {
       "deprecated": false,
+      "description": "Try a proposed quality check on at most 100 real rows.",
       "method": "POST",
       "operation_id": "v1_asset_audit_proposal_test_api_v1_assets__asset_id__audits__proposal_id__test_post",
       "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}/test",
@@ -258,6 +283,7 @@
     },
     {
       "deprecated": false,
+      "description": "Start runs for past partitions of one asset.",
       "method": "POST",
       "operation_id": "v1_asset_backfill_api_v1_assets__asset_id__backfill_post",
       "path": "/api/v1/assets/{asset_id}/backfill",
@@ -268,6 +294,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the quality checks of one asset, with their latest results.",
       "method": "GET",
       "operation_id": "v1_asset_checks_api_v1_assets__asset_id__checks_get",
       "path": "/api/v1/assets/{asset_id}/checks",
@@ -278,6 +305,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read who owns the incidents of one asset, and how fresh it must be.",
       "method": "GET",
       "operation_id": "get_asset_incident_policy_api_v1_assets__asset_id__incident_policy_get",
       "path": "/api/v1/assets/{asset_id}/incident-policy",
@@ -288,6 +316,7 @@
     },
     {
       "deprecated": false,
+      "description": "Set who owns the incidents of one asset, and how fresh it must be.",
       "method": "PUT",
       "operation_id": "put_asset_incident_policy_api_v1_assets__asset_id__incident_policy_put",
       "path": "/api/v1/assets/{asset_id}/incident-policy",
@@ -298,6 +327,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say what a run of one asset would build, before you start it.",
       "method": "GET",
       "operation_id": "v1_materialization_estimate_api_v1_assets__asset_id__materialization_estimate_get",
       "path": "/api/v1/assets/{asset_id}/materialization-estimate",
@@ -308,6 +338,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the successful builds of one asset.",
       "method": "GET",
       "operation_id": "v1_asset_materializations_api_v1_assets__asset_id__materializations_get",
       "path": "/api/v1/assets/{asset_id}/materializations",
@@ -318,6 +349,7 @@
     },
     {
       "deprecated": false,
+      "description": "Start a run that builds one asset.",
       "method": "POST",
       "operation_id": "v1_asset_materialize_api_v1_assets__asset_id__materialize_post",
       "path": "/api/v1/assets/{asset_id}/materialize",
@@ -328,6 +360,7 @@
     },
     {
       "deprecated": false,
+      "description": "List what one asset is built from and what is built from it.",
       "method": "GET",
       "operation_id": "v1_asset_neighbors_api_v1_assets__asset_id__neighbors_get",
       "path": "/api/v1/assets/{asset_id}/neighbors",
@@ -338,6 +371,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the asset's partition keys, newest first, from its environment's code location.",
       "method": "GET",
       "operation_id": "v1_asset_partitions_api_v1_assets__asset_id__partitions_get",
       "path": "/api/v1/assets/{asset_id}/partitions",
@@ -348,6 +382,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the first rows of one asset.",
       "method": "GET",
       "operation_id": "v1_asset_preview_api_v1_assets__asset_id__preview_get",
       "path": "/api/v1/assets/{asset_id}/preview",
@@ -358,6 +393,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the Trino queries that read one table. Queries that Trino did not report are missing.",
       "method": "GET",
       "operation_id": "v1_asset_query_usage_api_v1_assets__asset_id__query_usage_get",
       "path": "/api/v1/assets/{asset_id}/query-usage",
@@ -368,6 +404,7 @@
     },
     {
       "deprecated": false,
+      "description": "Count every row of one asset.",
       "method": "POST",
       "operation_id": "v1_asset_exact_row_count_api_v1_assets__asset_id__row_count_post",
       "path": "/api/v1/assets/{asset_id}/row-count",
@@ -378,6 +415,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the runs that built one asset, newest first.",
       "method": "GET",
       "operation_id": "v1_asset_runs_api_v1_assets__asset_id__runs_get",
       "path": "/api/v1/assets/{asset_id}/runs",
@@ -388,6 +426,7 @@
     },
     {
       "deprecated": false,
+      "description": "Compare the table schema a run wrote with a later run's, or with the current schema.",
       "method": "GET",
       "operation_id": "v1_asset_schema_diff_api_v1_assets__asset_id__schema_diff_get",
       "path": "/api/v1/assets/{asset_id}/schema-diff",
@@ -398,6 +437,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the times that this API showed rows of one asset.",
       "method": "GET",
       "operation_id": "v1_asset_usage_api_v1_assets__asset_id__usage_get",
       "path": "/api/v1/assets/{asset_id}/usage",
@@ -408,6 +448,7 @@
     },
     {
       "deprecated": false,
+      "description": "Run the same diagnostic engine as `phlo doctor --json`.",
       "method": "GET",
       "operation_id": "v1_run_doctor_api_v1_authoring_doctor_get",
       "path": "/api/v1/authoring/doctor",
@@ -418,6 +459,7 @@
     },
     {
       "deprecated": false,
+      "description": "Check the project for common mistakes.",
       "method": "POST",
       "operation_id": "v1_lint_project_api_v1_authoring_project_lint_post",
       "path": "/api/v1/authoring/project/lint",
@@ -428,6 +470,7 @@
     },
     {
       "deprecated": false,
+      "description": "Check a schema file.",
       "method": "POST",
       "operation_id": "v1_validate_schema_api_v1_authoring_schemas_validate_post",
       "path": "/api/v1/authoring/schemas/validate",
@@ -438,6 +481,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the kinds of source that the installed packages can load from.",
       "method": "GET",
       "operation_id": "v1_source_kinds_api_v1_authoring_source_kinds_get",
       "path": "/api/v1/authoring/source-kinds",
@@ -448,6 +492,7 @@
     },
     {
       "deprecated": false,
+      "description": "List project starter templates.",
       "method": "GET",
       "operation_id": "v1_list_templates_api_v1_authoring_templates_get",
       "path": "/api/v1/authoring/templates",
@@ -458,6 +503,7 @@
     },
     {
       "deprecated": false,
+      "description": "List workflow Python files discovered in the project.",
       "method": "GET",
       "operation_id": "v1_list_workflows_api_v1_authoring_workflows_get",
       "path": "/api/v1/authoring/workflows",
@@ -468,6 +514,7 @@
     },
     {
       "deprecated": false,
+      "description": "Write the files of a new workflow.",
       "method": "POST",
       "operation_id": "v1_create_workflow_api_v1_authoring_workflows_post",
       "path": "/api/v1/authoring/workflows",
@@ -478,6 +525,7 @@
     },
     {
       "deprecated": false,
+      "description": "Check a workflow file.",
       "method": "POST",
       "operation_id": "v1_validate_workflow_api_v1_authoring_workflows_validate_post",
       "path": "/api/v1/authoring/workflows/validate",
@@ -488,6 +536,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the installed packages that offer data through an API.",
       "method": "GET",
       "operation_id": "v1_get_api_backends_api_v1_backends_get",
       "path": "/api/v1/backends",
@@ -496,6 +545,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one package that offers data through an API.",
       "method": "GET",
       "operation_id": "v1_get_api_backend_info_api_v1_backends__name__get",
       "path": "/api/v1/backends/{name}",
@@ -504,6 +554,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the branches of the tables.",
       "method": "GET",
       "operation_id": "v1_branches_api_v1_branches_get",
       "path": "/api/v1/branches",
@@ -514,6 +565,7 @@
     },
     {
       "deprecated": false,
+      "description": "Make a branch of the tables.",
       "method": "POST",
       "operation_id": "v1_branch_create_api_v1_branches_post",
       "path": "/api/v1/branches",
@@ -524,6 +576,7 @@
     },
     {
       "deprecated": false,
+      "description": "List every branch and tag that the catalogue knows.",
       "method": "GET",
       "operation_id": "v1_branch_refs_api_v1_branches_refs_get",
       "path": "/api/v1/branches/refs",
@@ -534,6 +587,7 @@
     },
     {
       "deprecated": false,
+      "description": "Delete a branch.",
       "method": "DELETE",
       "operation_id": "v1_branch_delete_api_v1_branches__branch_name__delete",
       "path": "/api/v1/branches/{branch_name}",
@@ -544,6 +598,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one branch.",
       "method": "GET",
       "operation_id": "v1_branch_detail_api_v1_branches__branch_name__get",
       "path": "/api/v1/branches/{branch_name}",
@@ -554,6 +609,7 @@
     },
     {
       "deprecated": false,
+      "description": "Run the quality checks on a branch.",
       "method": "POST",
       "operation_id": "v1_branch_checks_api_v1_branches__branch_name__checks_post",
       "path": "/api/v1/branches/{branch_name}/checks",
@@ -564,6 +620,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the commits of a branch, newest first.",
       "method": "GET",
       "operation_id": "v1_branch_commits_api_v1_branches__branch_name__commits_get",
       "path": "/api/v1/branches/{branch_name}/commits",
@@ -574,6 +631,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say how far a branch is ahead of another, and behind it.",
       "method": "GET",
       "operation_id": "v1_branch_compare_api_v1_branches__branch_name__compare_get",
       "path": "/api/v1/branches/{branch_name}/compare",
@@ -584,6 +642,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the tables that differ between two branches.",
       "method": "GET",
       "operation_id": "v1_branch_diff_api_v1_branches__branch_name__diff_get",
       "path": "/api/v1/branches/{branch_name}/diff",
@@ -594,6 +653,7 @@
     },
     {
       "deprecated": false,
+      "description": "Merge a branch into another.",
       "method": "POST",
       "operation_id": "v1_branch_merge_api_v1_branches__branch_name__merge_post",
       "path": "/api/v1/branches/{branch_name}/merge",
@@ -604,6 +664,7 @@
     },
     {
       "deprecated": false,
+      "description": "Bring a branch up to date with another.",
       "method": "POST",
       "operation_id": "v1_branch_rebase_api_v1_branches__branch_name__rebase_post",
       "path": "/api/v1/branches/{branch_name}/rebase",
@@ -614,6 +675,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the columns that differ between two branches.",
       "method": "GET",
       "operation_id": "v1_branch_schema_diff_api_v1_branches__branch_name__schema_diff_get",
       "path": "/api/v1/branches/{branch_name}/schema-diff",
@@ -624,6 +686,7 @@
     },
     {
       "deprecated": false,
+      "description": "Check whether a merge would work, without merging.",
       "method": "POST",
       "operation_id": "v1_branch_trial_merge_api_v1_branches__branch_name__trial_merge_post",
       "path": "/api/v1/branches/{branch_name}/trial-merge",
@@ -634,6 +697,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the assets in phlo-catalog.",
       "method": "GET",
       "operation_id": "v1_catalog_search_assets_api_v1_catalog_assets_get",
       "path": "/api/v1/catalog/assets",
@@ -644,6 +708,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read one asset from phlo-catalog.",
       "method": "GET",
       "operation_id": "v1_catalog_get_asset_api_v1_catalog_assets__asset_id__get",
       "path": "/api/v1/catalog/assets/{asset_id}",
@@ -654,6 +719,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change the description, owner or tags of one asset in phlo-catalog.",
       "method": "PATCH",
       "operation_id": "v1_catalog_patch_asset_api_v1_catalog_assets__asset_id__patch",
       "path": "/api/v1/catalog/assets/{asset_id}",
@@ -664,6 +730,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the lineage of one asset from phlo-catalog.",
       "method": "GET",
       "operation_id": "v1_catalog_get_lineage_api_v1_catalog_assets__asset_id__lineage_get",
       "path": "/api/v1/catalog/assets/{asset_id}/lineage",
@@ -674,6 +741,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the latest changes in phlo-catalog.",
       "method": "GET",
       "operation_id": "v1_catalog_list_changes_api_v1_catalog_changes_get",
       "path": "/api/v1/catalog/changes",
@@ -684,6 +752,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say whether phlo-catalog is set up and healthy.",
       "method": "GET",
       "operation_id": "v1_catalog_status_api_v1_catalog_status_get",
       "path": "/api/v1/catalog/status",
@@ -694,6 +763,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the glossary of phlo-catalog.",
       "method": "GET",
       "operation_id": "v1_catalog_term_tree_api_v1_catalog_terms_tree_get",
       "path": "/api/v1/catalog/terms/tree",
@@ -704,6 +774,7 @@
     },
     {
       "deprecated": false,
+      "description": "Pass any other delete request on to phlo-catalog.",
       "method": "DELETE",
       "operation_id": "v1_catalog_proxy_delete_api_v1_catalog__subpath__delete",
       "path": "/api/v1/catalog/{subpath}",
@@ -714,6 +785,7 @@
     },
     {
       "deprecated": false,
+      "description": "Pass any other read request on to phlo-catalog.",
       "method": "GET",
       "operation_id": "v1_catalog_proxy_read_api_v1_catalog__subpath__get",
       "path": "/api/v1/catalog/{subpath}",
@@ -724,6 +796,7 @@
     },
     {
       "deprecated": false,
+      "description": "Pass any other change request on to phlo-catalog.",
       "method": "PATCH",
       "operation_id": "v1_catalog_proxy_patch_api_v1_catalog__subpath__patch",
       "path": "/api/v1/catalog/{subpath}",
@@ -734,6 +807,7 @@
     },
     {
       "deprecated": false,
+      "description": "Pass any other create request on to phlo-catalog.",
       "method": "POST",
       "operation_id": "v1_catalog_proxy_post_api_v1_catalog__subpath__post",
       "path": "/api/v1/catalog/{subpath}",
@@ -744,6 +818,7 @@
     },
     {
       "deprecated": false,
+      "description": "Every change, or those to one model. The one that was touched last is first.",
       "method": "GET",
       "operation_id": "v1_changes_api_v1_changes_get",
       "path": "/api/v1/changes",
@@ -754,6 +829,7 @@
     },
     {
       "deprecated": false,
+      "description": "Keep a new text for a model. The model itself stays as it is.",
       "method": "POST",
       "operation_id": "v1_change_create_api_v1_changes_post",
       "path": "/api/v1/changes",
@@ -764,6 +840,7 @@
     },
     {
       "deprecated": false,
+      "description": "Keep a query as a new model. Its table is made when the change goes live.",
       "method": "POST",
       "operation_id": "v1_change_new_model_api_v1_changes_new_model_post",
       "path": "/api/v1/changes/new-model",
@@ -774,6 +851,7 @@
     },
     {
       "deprecated": false,
+      "description": "One change: its text, its tries, its review and what the host did with it.",
       "method": "GET",
       "operation_id": "v1_change_api_v1_changes__change_id__get",
       "path": "/api/v1/changes/{change_id}",
@@ -784,6 +862,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change its text or what it is for.",
       "method": "PUT",
       "operation_id": "v1_change_edit_api_v1_changes__change_id__put",
       "path": "/api/v1/changes/{change_id}",
@@ -794,6 +873,7 @@
     },
     {
       "deprecated": false,
+      "description": "Ask for a review.",
       "method": "POST",
       "operation_id": "v1_change_ask_api_v1_changes__change_id__ask_post",
       "path": "/api/v1/changes/{change_id}/ask",
@@ -804,6 +884,7 @@
     },
     {
       "deprecated": false,
+      "description": "Write something under it.",
       "method": "POST",
       "operation_id": "v1_change_comment_api_v1_changes__change_id__comments_post",
       "path": "/api/v1/changes/{change_id}/comments",
@@ -814,6 +895,7 @@
     },
     {
       "deprecated": false,
+      "description": "Write its files into the project and build the tables it changes.",
       "method": "POST",
       "operation_id": "v1_change_live_api_v1_changes__change_id__live_post",
       "path": "/api/v1/changes/{change_id}/live",
@@ -824,6 +906,7 @@
     },
     {
       "deprecated": false,
+      "description": "Approve exactly this text, or say what has to be different.",
       "method": "POST",
       "operation_id": "v1_change_review_api_v1_changes__change_id__review_post",
       "path": "/api/v1/changes/{change_id}/review",
@@ -834,6 +917,7 @@
     },
     {
       "deprecated": false,
+      "description": "Close it without putting it live. Nothing in the project moves.",
       "method": "POST",
       "operation_id": "v1_change_throw_away_api_v1_changes__change_id__throw_away_post",
       "path": "/api/v1/changes/{change_id}/throw-away",
@@ -844,6 +928,7 @@
     },
     {
       "deprecated": false,
+      "description": "Delete a try's copy before its seven days are over.",
       "method": "DELETE",
       "operation_id": "v1_change_try_delete_api_v1_changes__change_id__tries__name__delete",
       "path": "/api/v1/changes/{change_id}/tries/{name}",
@@ -854,6 +939,7 @@
     },
     {
       "deprecated": false,
+      "description": "Some rows of one table that a try made different.",
       "method": "GET",
       "operation_id": "v1_change_try_rows_api_v1_changes__change_id__tries__name__rows_get",
       "path": "/api/v1/changes/{change_id}/tries/{name}/rows",
@@ -864,6 +950,7 @@
     },
     {
       "deprecated": false,
+      "description": "Build it and what depends on it in a copy of the lake, and compare with live.",
       "method": "POST",
       "operation_id": "v1_change_try_api_v1_changes__change_id__try_post",
       "path": "/api/v1/changes/{change_id}/try",
@@ -874,6 +961,7 @@
     },
     {
       "deprecated": false,
+      "description": "Write back what the files said before, and build the tables again.",
       "method": "POST",
       "operation_id": "v1_change_undo_api_v1_changes__change_id__undo_post",
       "path": "/api/v1/changes/{change_id}/undo",
@@ -884,6 +972,7 @@
     },
     {
       "deprecated": false,
+      "description": "Get the parsed phlo.yaml configuration.",
       "method": "GET",
       "operation_id": "v1_get_config_api_v1_config_get",
       "path": "/api/v1/config",
@@ -892,6 +981,7 @@
     },
     {
       "deprecated": false,
+      "description": "The project's endpoints for outside tools, and each tool's way in (no secrets).",
       "method": "GET",
       "operation_id": "v1_connect_plan_api_v1_connect_get",
       "path": "/api/v1/connect",
@@ -902,6 +992,7 @@
     },
     {
       "deprecated": false,
+      "description": "Carry out table maintenance that you planned and confirmed.",
       "method": "POST",
       "operation_id": "v1_post_continuity_apply_api_v1_continuity_apply_post",
       "path": "/api/v1/continuity/apply",
@@ -912,6 +1003,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the maintenance that can be planned here, and what cannot.",
       "method": "GET",
       "operation_id": "v1_list_continuity_operations_api_v1_continuity_operations_get",
       "path": "/api/v1/continuity/operations",
@@ -922,6 +1014,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say what maintenance of one table would do, without doing it.",
       "method": "POST",
       "operation_id": "v1_post_continuity_plan_api_v1_continuity_plan_post",
       "path": "/api/v1/continuity/plan",
@@ -932,6 +1025,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the recorded result of maintenance.",
       "method": "GET",
       "operation_id": "v1_get_continuity_verification_api_v1_continuity_verifications__operation_id__get",
       "path": "/api/v1/continuity/verifications/{operation_id}",
@@ -942,6 +1036,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the contracts of the tables.",
       "method": "GET",
       "operation_id": "v1_get_contracts_api_v1_contracts_get",
       "path": "/api/v1/contracts",
@@ -950,6 +1045,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the contract of one table.",
       "method": "GET",
       "operation_id": "v1_get_contract_api_v1_contracts__table_name__get",
       "path": "/api/v1/contracts/{table_name}",
@@ -958,6 +1054,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the data products. A data product is a named collection of tables.",
       "method": "GET",
       "operation_id": "v1_data_products_api_v1_data_products_get",
       "path": "/api/v1/data-products",
@@ -968,6 +1065,7 @@
     },
     {
       "deprecated": false,
+      "description": "Make a data product: a named collection of tables.",
       "method": "POST",
       "operation_id": "v1_data_product_create_api_v1_data_products_post",
       "path": "/api/v1/data-products",
@@ -978,6 +1076,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read one data product.",
       "method": "GET",
       "operation_id": "v1_data_product_api_v1_data_products__product_id__get",
       "path": "/api/v1/data-products/{product_id}",
@@ -988,6 +1087,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change one data product.",
       "method": "PUT",
       "operation_id": "v1_data_product_update_api_v1_data_products__product_id__put",
       "path": "/api/v1/data-products/{product_id}",
@@ -998,6 +1098,7 @@
     },
     {
       "deprecated": false,
+      "description": "Put a data product away. You can restore it.",
       "method": "POST",
       "operation_id": "v1_data_product_archive_api_v1_data_products__product_id__archive_post",
       "path": "/api/v1/data-products/{product_id}/archive",
@@ -1008,6 +1109,7 @@
     },
     {
       "deprecated": false,
+      "description": "Download the description of one data product.",
       "method": "GET",
       "operation_id": "v1_data_product_export_api_v1_data_products__product_id__export_get",
       "path": "/api/v1/data-products/{product_id}/export",
@@ -1018,6 +1120,7 @@
     },
     {
       "deprecated": false,
+      "description": "Delete a data product that was put away. Its tables stay.",
       "method": "POST",
       "operation_id": "v1_data_product_reclaim_api_v1_data_products__product_id__reclaim_post",
       "path": "/api/v1/data-products/{product_id}/reclaim",
@@ -1028,6 +1131,7 @@
     },
     {
       "deprecated": false,
+      "description": "Bring back a data product that was put away.",
       "method": "POST",
       "operation_id": "v1_data_product_restore_api_v1_data_products__product_id__restore_post",
       "path": "/api/v1/data-products/{product_id}/restore",
@@ -1038,6 +1142,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the datasets that the project declares.",
       "method": "GET",
       "operation_id": "v1_datasets_api_v1_datasets_get",
       "path": "/api/v1/datasets",
@@ -1048,6 +1153,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the environments, and whether each one is available.",
       "method": "GET",
       "operation_id": "v1_environments_api_v1_environments_get",
       "path": "/api/v1/environments",
@@ -1058,6 +1164,7 @@
     },
     {
       "deprecated": false,
+      "description": "Stream changes to runs and services while you stay connected.",
       "method": "GET",
       "operation_id": "v1_events_api_v1_events_get",
       "path": "/api/v1/events",
@@ -1068,6 +1175,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the installed packages that add pages to Observatory.",
       "method": "GET",
       "operation_id": "v1_extensions_api_v1_extensions_get",
       "path": "/api/v1/extensions",
@@ -1078,6 +1186,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read one file of a package that adds pages to Observatory.",
       "method": "GET",
       "operation_id": "v1_extension_asset_api_v1_extensions__name__assets__asset_path__get",
       "path": "/api/v1/extensions/{name}/assets/{asset_path}",
@@ -1088,6 +1197,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the settings of a package that adds pages to Observatory.",
       "method": "GET",
       "operation_id": "v1_extension_settings_api_v1_extensions__name__settings_get",
       "path": "/api/v1/extensions/{name}/settings",
@@ -1098,6 +1208,7 @@
     },
     {
       "deprecated": false,
+      "description": "The tables made from files.",
       "method": "GET",
       "operation_id": "v1_file_tables_api_v1_file_tables_get",
       "path": "/api/v1/file-tables",
@@ -1108,6 +1219,7 @@
     },
     {
       "deprecated": false,
+      "description": "Write a table's description and its first file to the project. Loading comes next.",
       "method": "POST",
       "operation_id": "v1_file_table_create_api_v1_file_tables_post",
       "path": "/api/v1/file-tables",
@@ -1118,6 +1230,7 @@
     },
     {
       "deprecated": false,
+      "description": "Take the table back: it goes, with what phlo wrote to the project. The files are kept.",
       "method": "DELETE",
       "operation_id": "v1_file_table_undo_api_v1_file_tables__table__delete",
       "path": "/api/v1/file-tables/{table}",
@@ -1128,6 +1241,7 @@
     },
     {
       "deprecated": false,
+      "description": "One table made from files, with every row checked against its rules again.",
       "method": "GET",
       "operation_id": "v1_file_table_api_v1_file_tables__table__get",
       "path": "/api/v1/file-tables/{table}",
@@ -1138,6 +1252,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say what must always be true. It counts from the next load.",
       "method": "PUT",
       "operation_id": "v1_file_table_checks_api_v1_file_tables__table__checks_put",
       "path": "/api/v1/file-tables/{table}/checks",
@@ -1148,6 +1263,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say how often a new file is due. When none arrives in that time, alerts say so.",
       "method": "PUT",
       "operation_id": "v1_file_table_expectation_api_v1_file_tables__table__expectation_put",
       "path": "/api/v1/file-tables/{table}/expectation",
@@ -1158,6 +1274,7 @@
     },
     {
       "deprecated": false,
+      "description": "Put a file in the table's folder. It is read on the next load.",
       "method": "POST",
       "operation_id": "v1_file_table_file_api_v1_file_tables__table__files_post",
       "path": "/api/v1/file-tables/{table}/files",
@@ -1168,6 +1285,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the folder again and load the table, once the orchestrator knows about it.",
       "method": "POST",
       "operation_id": "v1_file_table_load_api_v1_file_tables__table__load_post",
       "path": "/api/v1/file-tables/{table}/load",
@@ -1178,6 +1296,7 @@
     },
     {
       "deprecated": false,
+      "description": "Add the sample's next file, which has one order without a country.",
       "method": "POST",
       "operation_id": "v1_file_table_practice_api_v1_file_tables__table__practice_post",
       "path": "/api/v1/file-tables/{table}/practice",
@@ -1188,6 +1307,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say when phlo looks in the folder for new files, or that it should not.",
       "method": "PUT",
       "operation_id": "v1_file_table_schedule_api_v1_file_tables__table__schedule_put",
       "path": "/api/v1/file-tables/{table}/schedule",
@@ -1198,6 +1318,7 @@
     },
     {
       "deprecated": false,
+      "description": "Leave these rows out until their file is corrected, so the others can load.",
       "method": "POST",
       "operation_id": "v1_file_table_set_aside_api_v1_file_tables__table__set_aside_post",
       "path": "/api/v1/file-tables/{table}/set-aside",
@@ -1208,6 +1329,7 @@
     },
     {
       "deprecated": false,
+      "description": "Whether the host takes requests, and what it did lately.",
       "method": "GET",
       "operation_id": "v1_host_jobs_api_v1_host_jobs_get",
       "path": "/api/v1/host-jobs",
@@ -1218,6 +1340,7 @@
     },
     {
       "deprecated": false,
+      "description": "Ask the host for something on the list. It starts within a second or so.",
       "method": "POST",
       "operation_id": "v1_host_job_ask_api_v1_host_jobs_post",
       "path": "/api/v1/host-jobs",
@@ -1228,6 +1351,7 @@
     },
     {
       "deprecated": false,
+      "description": "One request: how it is going, and what the command says.",
       "method": "GET",
       "operation_id": "v1_host_job_api_v1_host_jobs__job_id__get",
       "path": "/api/v1/host-jobs/{job_id}",
@@ -1238,6 +1362,7 @@
     },
     {
       "deprecated": false,
+      "description": "What the host saw when it last looked, such as which backups there are.",
       "method": "GET",
       "operation_id": "v1_host_look_api_v1_host_looks__kind__get",
       "path": "/api/v1/host-looks/{kind}",
@@ -1248,6 +1373,7 @@
     },
     {
       "deprecated": false,
+      "description": "How long each service has been up and the memory it uses.",
       "method": "GET",
       "operation_id": "v1_host_services_api_v1_host_services_get",
       "path": "/api/v1/host-services",
@@ -1258,6 +1384,7 @@
     },
     {
       "deprecated": false,
+      "description": "List who owns the incidents of each asset, and how fresh each must be.",
       "method": "GET",
       "operation_id": "list_asset_incident_policies_api_v1_incident_policies_get",
       "path": "/api/v1/incident-policies",
@@ -1268,6 +1395,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the incidents.",
       "method": "GET",
       "operation_id": "list_incidents_api_v1_incidents_get",
       "path": "/api/v1/incidents",
@@ -1278,6 +1406,7 @@
     },
     {
       "deprecated": false,
+      "description": "Open an incident.",
       "method": "POST",
       "operation_id": "create_incident_api_v1_incidents_post",
       "path": "/api/v1/incidents",
@@ -1288,6 +1417,7 @@
     },
     {
       "deprecated": false,
+      "description": "Count the incidents by state.",
       "method": "GET",
       "operation_id": "incident_stats_api_v1_incidents_stats_get",
       "path": "/api/v1/incidents/stats",
@@ -1298,6 +1428,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read one incident.",
       "method": "GET",
       "operation_id": "incident_detail_api_v1_incidents__incident_id__get",
       "path": "/api/v1/incidents/{incident_id}",
@@ -1308,6 +1439,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change one incident, for example its state or its owner.",
       "method": "PATCH",
       "operation_id": "update_incident_api_v1_incidents__incident_id__patch",
       "path": "/api/v1/incidents/{incident_id}",
@@ -1318,6 +1450,7 @@
     },
     {
       "deprecated": false,
+      "description": "List what is left to do after an incident.",
       "method": "GET",
       "operation_id": "list_follow_ups_api_v1_incidents__incident_id__follow_ups_get",
       "path": "/api/v1/incidents/{incident_id}/follow-ups",
@@ -1328,6 +1461,7 @@
     },
     {
       "deprecated": false,
+      "description": "Add something to do after an incident.",
       "method": "POST",
       "operation_id": "create_follow_up_api_v1_incidents__incident_id__follow_ups_post",
       "path": "/api/v1/incidents/{incident_id}/follow-ups",
@@ -1338,6 +1472,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change something that is left to do after an incident.",
       "method": "PATCH",
       "operation_id": "update_follow_up_api_v1_incidents__incident_id__follow_ups__follow_up_id__patch",
       "path": "/api/v1/incidents/{incident_id}/follow-ups/{follow_up_id}",
@@ -1348,6 +1483,7 @@
     },
     {
       "deprecated": false,
+      "description": "List what was decided about a changed schema.",
       "method": "GET",
       "operation_id": "list_schema_decisions_api_v1_incidents__incident_id__schema_decisions_get",
       "path": "/api/v1/incidents/{incident_id}/schema-decisions",
@@ -1358,6 +1494,7 @@
     },
     {
       "deprecated": false,
+      "description": "Write down what was decided about a changed schema.",
       "method": "POST",
       "operation_id": "create_schema_decision_api_v1_incidents__incident_id__schema_decisions_post",
       "path": "/api/v1/incidents/{incident_id}/schema-decisions",
@@ -1368,6 +1505,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say whether you follow an incident.",
       "method": "GET",
       "operation_id": "v1_incident_subscription_api_v1_incidents__incident_id__subscriptions_get",
       "path": "/api/v1/incidents/{incident_id}/subscriptions",
@@ -1378,6 +1516,7 @@
     },
     {
       "deprecated": false,
+      "description": "Follow an incident, or stop following it.",
       "method": "PUT",
       "operation_id": "subscribe_incident_api_v1_incidents__incident_id__subscriptions_put",
       "path": "/api/v1/incidents/{incident_id}/subscriptions",
@@ -1388,6 +1527,7 @@
     },
     {
       "deprecated": false,
+      "description": "List what happened in an incident, in order.",
       "method": "GET",
       "operation_id": "incident_timeline_api_v1_incidents__incident_id__timeline_get",
       "path": "/api/v1/incidents/{incident_id}/timeline",
@@ -1398,6 +1538,7 @@
     },
     {
       "deprecated": false,
+      "description": "Accept an invitation.",
       "method": "POST",
       "operation_id": "v1_invitation_accept_api_v1_invitations_accept_post",
       "path": "/api/v1/invitations/accept",
@@ -1408,6 +1549,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the jobs.",
       "method": "GET",
       "operation_id": "v1_jobs_api_v1_jobs_get",
       "path": "/api/v1/jobs",
@@ -1418,6 +1560,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one job.",
       "method": "GET",
       "operation_id": "v1_job_api_v1_jobs__job_id__get",
       "path": "/api/v1/jobs/{job_id}",
@@ -1428,6 +1571,7 @@
     },
     {
       "deprecated": false,
+      "description": "Start a run of one job.",
       "method": "POST",
       "operation_id": "v1_job_launch_api_v1_jobs__job_id__launch_post",
       "path": "/api/v1/jobs/{job_id}/launch",
@@ -1438,6 +1582,7 @@
     },
     {
       "deprecated": false,
+      "description": "List failures and slow runs that keep coming back in one job.",
       "method": "GET",
       "operation_id": "v1_job_patterns_api_v1_jobs__job_id__patterns_get",
       "path": "/api/v1/jobs/{job_id}/patterns",
@@ -1448,6 +1593,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the schedules that start one job.",
       "method": "GET",
       "operation_id": "v1_job_schedules_api_v1_jobs__job_id__schedules_get",
       "path": "/api/v1/jobs/{job_id}/schedules",
@@ -1458,6 +1604,7 @@
     },
     {
       "deprecated": false,
+      "description": "Count the recent runs of one job by result and by how long they took.",
       "method": "GET",
       "operation_id": "v1_job_summary_api_v1_jobs__job_id__summary_get",
       "path": "/api/v1/jobs/{job_id}/summary",
@@ -1468,6 +1615,7 @@
     },
     {
       "deprecated": false,
+      "description": "Count the assets in each group and layer, and say how fresh they are.",
       "method": "GET",
       "operation_id": "v1_layers_api_v1_layers_get",
       "path": "/api/v1/layers",
@@ -1478,6 +1626,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the loads, newest first.",
       "method": "GET",
       "operation_id": "v1_loads_api_v1_loads_get",
       "path": "/api/v1/loads",
@@ -1488,6 +1637,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the logs of one asset.",
       "method": "GET",
       "operation_id": "v1_query_asset_logs_api_v1_logs_assets__asset_key__get",
       "path": "/api/v1/logs/assets/{asset_key}",
@@ -1498,6 +1648,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say whether the log store can be reached.",
       "method": "GET",
       "operation_id": "v1_check_connection_api_v1_logs_connection_get",
       "path": "/api/v1/logs/connection",
@@ -1508,6 +1659,7 @@
     },
     {
       "deprecated": false,
+      "description": "Get the names logs can be filtered on.",
       "method": "GET",
       "operation_id": "v1_get_log_labels_api_v1_logs_labels_get",
       "path": "/api/v1/logs/labels",
@@ -1518,6 +1670,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the logs.",
       "method": "GET",
       "operation_id": "v1_query_logs_api_v1_logs_query_get",
       "path": "/api/v1/logs/query",
@@ -1528,6 +1681,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the logs of one run.",
       "method": "GET",
       "operation_id": "v1_query_run_logs_api_v1_logs_runs__run_id__get",
       "path": "/api/v1/logs/runs/{run_id}",
@@ -1538,6 +1692,7 @@
     },
     {
       "deprecated": false,
+      "description": "Stream the logs of one run while it runs.",
       "method": "GET",
       "operation_id": "v1_stream_run_logs_api_v1_logs_runs__run_id__stream_get",
       "path": "/api/v1/logs/runs/{run_id}/stream",
@@ -1548,6 +1703,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the times when maintenance is planned.",
       "method": "GET",
       "operation_id": "v1_maintenance_windows_api_v1_maintenance_windows_get",
       "path": "/api/v1/maintenance-windows",
@@ -1558,6 +1714,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the maintenance numbers in Prometheus format.",
       "method": "GET",
       "operation_id": "v1_get_maintenance_metrics_api_v1_maintenance_metrics_get",
       "path": "/api/v1/maintenance/metrics",
@@ -1568,6 +1725,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say when table maintenance last ran, and what it did.",
       "method": "GET",
       "operation_id": "v1_get_maintenance_status_api_v1_maintenance_status_get",
       "path": "/api/v1/maintenance/status",
@@ -1578,6 +1736,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say who you are to the API: your roles and what you may do.",
       "method": "GET",
       "operation_id": "v1_me_api_v1_me_get",
       "path": "/api/v1/me",
@@ -1588,6 +1747,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the metrics that were made in Observatory.",
       "method": "GET",
       "operation_id": "v1_metric_models_api_v1_metric_models_get",
       "path": "/api/v1/metric-models",
@@ -1598,6 +1758,7 @@
     },
     {
       "deprecated": false,
+      "description": "Make a metric.",
       "method": "POST",
       "operation_id": "v1_metric_model_create_api_v1_metric_models_post",
       "path": "/api/v1/metric-models",
@@ -1608,6 +1769,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read one metric.",
       "method": "GET",
       "operation_id": "v1_metric_model_api_v1_metric_models__model_id__get",
       "path": "/api/v1/metric-models/{model_id}",
@@ -1618,6 +1780,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change one metric.",
       "method": "PUT",
       "operation_id": "v1_metric_model_update_api_v1_metric_models__model_id__put",
       "path": "/api/v1/metric-models/{model_id}",
@@ -1628,6 +1791,7 @@
     },
     {
       "deprecated": false,
+      "description": "Put a metric away. You can restore it.",
       "method": "POST",
       "operation_id": "v1_metric_model_archive_api_v1_metric_models__model_id__archive_post",
       "path": "/api/v1/metric-models/{model_id}/archive",
@@ -1638,6 +1802,7 @@
     },
     {
       "deprecated": false,
+      "description": "Download the definition of one metric.",
       "method": "GET",
       "operation_id": "v1_metric_model_export_api_v1_metric_models__model_id__export_get",
       "path": "/api/v1/metric-models/{model_id}/export",
@@ -1648,6 +1813,7 @@
     },
     {
       "deprecated": false,
+      "description": "Show the SQL that one metric becomes.",
       "method": "POST",
       "operation_id": "v1_metric_model_preview_api_v1_metric_models__model_id__preview_sql_post",
       "path": "/api/v1/metric-models/{model_id}/preview-sql",
@@ -1658,6 +1824,7 @@
     },
     {
       "deprecated": false,
+      "description": "Delete the text of a metric that was put away, and keep its record.",
       "method": "POST",
       "operation_id": "v1_metric_model_reclaim_api_v1_metric_models__model_id__reclaim_post",
       "path": "/api/v1/metric-models/{model_id}/reclaim",
@@ -1668,6 +1835,7 @@
     },
     {
       "deprecated": false,
+      "description": "Bring back a metric that was put away.",
       "method": "POST",
       "operation_id": "v1_metric_model_restore_api_v1_metric_models__model_id__restore_post",
       "path": "/api/v1/metric-models/{model_id}/restore",
@@ -1678,6 +1846,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the notebooks.",
       "method": "GET",
       "operation_id": "v1_notebooks_api_v1_notebooks_get",
       "path": "/api/v1/notebooks",
@@ -1688,6 +1857,7 @@
     },
     {
       "deprecated": false,
+      "description": "Delete a notebook, only if it is still the version the caller last saw.",
       "method": "DELETE",
       "operation_id": "v1_notebook_delete_api_v1_notebooks_content_delete",
       "path": "/api/v1/notebooks/content",
@@ -1698,6 +1868,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read one notebook.",
       "method": "GET",
       "operation_id": "v1_notebook_api_v1_notebooks_content_get",
       "path": "/api/v1/notebooks/content",
@@ -1708,6 +1879,7 @@
     },
     {
       "deprecated": false,
+      "description": "Save cells and packages; the schedule is kept as it is (it has its own route).",
       "method": "PUT",
       "operation_id": "v1_notebook_save_api_v1_notebooks_content_put",
       "path": "/api/v1/notebooks/content",
@@ -1718,6 +1890,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say which notebooks changed since the last Git commit.",
       "method": "GET",
       "operation_id": "v1_notebook_git_api_v1_notebooks_git_get",
       "path": "/api/v1/notebooks/git",
@@ -1728,6 +1901,7 @@
     },
     {
       "deprecated": false,
+      "description": "Commit changed notebooks to Git.",
       "method": "POST",
       "operation_id": "v1_notebook_git_commit_api_v1_notebooks_git_commit_post",
       "path": "/api/v1/notebooks/git/commit",
@@ -1738,6 +1912,7 @@
     },
     {
       "deprecated": false,
+      "description": "List your running kernels. A kernel is the process that runs a notebook's cells.",
       "method": "GET",
       "operation_id": "v1_notebook_kernels_api_v1_notebooks_kernels_get",
       "path": "/api/v1/notebooks/kernels",
@@ -1748,6 +1923,7 @@
     },
     {
       "deprecated": false,
+      "description": "Start this person's kernel for a notebook, with the packages its file lists.",
       "method": "POST",
       "operation_id": "v1_notebook_kernel_start_api_v1_notebooks_kernels_post",
       "path": "/api/v1/notebooks/kernels",
@@ -1758,6 +1934,7 @@
     },
     {
       "deprecated": false,
+      "description": "Stop a kernel.",
       "method": "DELETE",
       "operation_id": "v1_notebook_kernel_stop_api_v1_notebooks_kernels__kernel_id__delete",
       "path": "/api/v1/notebooks/kernels/{kernel_id}",
@@ -1768,6 +1945,7 @@
     },
     {
       "deprecated": false,
+      "description": "Python completions from the live kernel; empty while it runs a cell.",
       "method": "POST",
       "operation_id": "v1_notebook_kernel_complete_api_v1_notebooks_kernels__kernel_id__complete_post",
       "path": "/api/v1/notebooks/kernels/{kernel_id}/complete",
@@ -1778,6 +1956,7 @@
     },
     {
       "deprecated": false,
+      "description": "Stop the cell that a kernel is running.",
       "method": "POST",
       "operation_id": "v1_notebook_kernel_interrupt_api_v1_notebooks_kernels__kernel_id__interrupt_post",
       "path": "/api/v1/notebooks/kernels/{kernel_id}/interrupt",
@@ -1788,6 +1967,7 @@
     },
     {
       "deprecated": false,
+      "description": "Every importable distribution in the kernel, marking the notebook's own.",
       "method": "GET",
       "operation_id": "v1_notebook_kernel_packages_api_v1_notebooks_kernels__kernel_id__packages_get",
       "path": "/api/v1/notebooks/kernels/{kernel_id}/packages",
@@ -1798,6 +1978,7 @@
     },
     {
       "deprecated": false,
+      "description": "Start a kernel again, with nothing in its memory.",
       "method": "POST",
       "operation_id": "v1_notebook_kernel_restart_api_v1_notebooks_kernels__kernel_id__restart_post",
       "path": "/api/v1/notebooks/kernels/{kernel_id}/restart",
@@ -1808,6 +1989,7 @@
     },
     {
       "deprecated": false,
+      "description": "Start running a cell. Poll the run for output; it keeps going if the page leaves.",
       "method": "POST",
       "operation_id": "v1_notebook_kernel_run_api_v1_notebooks_kernels__kernel_id__runs_post",
       "path": "/api/v1/notebooks/kernels/{kernel_id}/runs",
@@ -1818,6 +2000,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the output of a cell that is running or has finished.",
       "method": "GET",
       "operation_id": "v1_notebook_kernel_run_status_api_v1_notebooks_kernels__kernel_id__runs__run_id__get",
       "path": "/api/v1/notebooks/kernels/{kernel_id}/runs/{run_id}",
@@ -1828,6 +2011,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the variables in a kernel's memory.",
       "method": "GET",
       "operation_id": "v1_notebook_kernel_variables_api_v1_notebooks_kernels__kernel_id__variables_get",
       "path": "/api/v1/notebooks/kernels/{kernel_id}/variables",
@@ -1838,6 +2022,7 @@
     },
     {
       "deprecated": false,
+      "description": "Rename or move a notebook; its saved outputs and run history move with it.",
       "method": "POST",
       "operation_id": "v1_notebook_move_api_v1_notebooks_move_post",
       "path": "/api/v1/notebooks/move",
@@ -1848,6 +2033,7 @@
     },
     {
       "deprecated": false,
+      "description": "Each cell's last output, with the hash of the source that produced it.",
       "method": "GET",
       "operation_id": "v1_notebook_outputs_api_v1_notebooks_outputs_get",
       "path": "/api/v1/notebooks/outputs",
@@ -1858,6 +2044,7 @@
     },
     {
       "deprecated": false,
+      "description": "Whole-notebook runs, newest first: Run in background and scheduled runs.",
       "method": "GET",
       "operation_id": "v1_notebook_runs_api_v1_notebooks_runs_get",
       "path": "/api/v1/notebooks/runs",
@@ -1868,6 +2055,7 @@
     },
     {
       "deprecated": false,
+      "description": "Run the saved notebook top to bottom in its own kernel, in the background.",
       "method": "POST",
       "operation_id": "v1_notebook_run_start_api_v1_notebooks_runs_post",
       "path": "/api/v1/notebooks/runs",
@@ -1878,6 +2066,7 @@
     },
     {
       "deprecated": false,
+      "description": "Set or clear a notebook's cron schedule; runs execute as the person who set it.",
       "method": "PUT",
       "operation_id": "v1_notebook_schedule_api_v1_notebooks_schedule_put",
       "path": "/api/v1/notebooks/schedule",
@@ -1888,6 +2077,7 @@
     },
     {
       "deprecated": false,
+      "description": "List your notifications, and count the unread ones.",
       "method": "GET",
       "operation_id": "v1_notifications_api_v1_notifications_get",
       "path": "/api/v1/notifications",
@@ -1898,6 +2088,7 @@
     },
     {
       "deprecated": false,
+      "description": "Mark notifications as read.",
       "method": "PUT",
       "operation_id": "v1_notifications_read_api_v1_notifications_read_state_put",
       "path": "/api/v1/notifications/read-state",
@@ -1908,6 +2099,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the recent alerts from the monitoring service.",
       "method": "GET",
       "operation_id": "v1_get_recent_alerts_api_v1_observability_alerts_get",
       "path": "/api/v1/observability/alerts",
@@ -1918,6 +2110,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the links to the monitoring dashboards.",
       "method": "GET",
       "operation_id": "v1_get_dashboard_links_api_v1_observability_dashboards_get",
       "path": "/api/v1/observability/dashboards",
@@ -1928,6 +2121,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say how the stack is doing, as the monitoring service sees it.",
       "method": "GET",
       "operation_id": "v1_get_health_summary_api_v1_observability_health_get",
       "path": "/api/v1/observability/health",
@@ -1938,6 +2132,7 @@
     },
     {
       "deprecated": false,
+      "description": "Make a link that opens a log search in the monitoring service.",
       "method": "GET",
       "operation_id": "v1_get_logs_query_link_api_v1_observability_links_logs_get",
       "path": "/api/v1/observability/links/logs",
@@ -1948,6 +2143,7 @@
     },
     {
       "deprecated": false,
+      "description": "Make a link that opens a chart in the monitoring service.",
       "method": "GET",
       "operation_id": "v1_get_metrics_query_link_api_v1_observability_links_metrics_get",
       "path": "/api/v1/observability/links/metrics",
@@ -1958,6 +2154,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the stack's numbers over a period from the monitoring service.",
       "method": "GET",
       "operation_id": "v1_get_platform_metrics_api_v1_observability_metrics_get",
       "path": "/api/v1/observability/metrics",
@@ -1968,6 +2165,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the services, as the monitoring service sees them.",
       "method": "GET",
       "operation_id": "v1_get_service_status_api_v1_observability_services_get",
       "path": "/api/v1/observability/services",
@@ -1978,6 +2176,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the traces in the monitoring service.",
       "method": "GET",
       "operation_id": "v1_get_trace_spans_api_v1_observability_traces_get",
       "path": "/api/v1/observability/traces",
@@ -1988,6 +2187,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the traces of one run.",
       "method": "GET",
       "operation_id": "v1_get_run_trace_spans_api_v1_observability_traces_runs__run_id__get",
       "path": "/api/v1/observability/traces/runs/{run_id}",
@@ -1998,6 +2198,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the operations that Phlo recorded, such as maintenance and publishing, newest first.",
       "method": "GET",
       "operation_id": "v1_operations_api_v1_operations_get",
       "path": "/api/v1/operations",
@@ -2008,6 +2209,7 @@
     },
     {
       "deprecated": false,
+      "description": "Collect what a coding agent needs to look into one operation.",
       "method": "GET",
       "operation_id": "v1_operation_agent_context_api_v1_operations__operation_id__agent_context_get",
       "path": "/api/v1/operations/{operation_id}/agent-context",
@@ -2018,6 +2220,7 @@
     },
     {
       "deprecated": false,
+      "description": "Count the assets, runs, checks and incidents of an environment.",
       "method": "GET",
       "operation_id": "v1_overview_api_v1_overview_get",
       "path": "/api/v1/overview",
@@ -2028,6 +2231,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the packages that can be installed.",
       "method": "GET",
       "operation_id": "v1_get_registry_api_v1_plugin_registry_get",
       "path": "/api/v1/plugin-registry",
@@ -2036,6 +2240,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the installed plugins by type.",
       "method": "GET",
       "operation_id": "v1_get_plugins_api_v1_plugins_get",
       "path": "/api/v1/plugins",
@@ -2044,6 +2249,7 @@
     },
     {
       "deprecated": false,
+      "description": "List plugins of a specific type.",
       "method": "GET",
       "operation_id": "v1_get_plugins_by_type_api_v1_plugins__plugin_type__get",
       "path": "/api/v1/plugins/{plugin_type}",
@@ -2052,6 +2258,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one plugin.",
       "method": "GET",
       "operation_id": "v1_get_plugin_info_api_v1_plugins__plugin_type___name__get",
       "path": "/api/v1/plugins/{plugin_type}/{name}",
@@ -2060,6 +2267,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the evidence that was kept for one try of a run.",
       "method": "GET",
       "operation_id": "v1_run_report_api_v1_projects__project_id__runs__run_id__attempts__attempt__report_get",
       "path": "/api/v1/projects/{project_id}/runs/{run_id}/attempts/{attempt}/report",
@@ -2070,6 +2278,7 @@
     },
     {
       "deprecated": false,
+      "description": "List every quality check, with its latest result.",
       "method": "GET",
       "operation_id": "v1_quality_checks_api_v1_quality_checks_get",
       "path": "/api/v1/quality-checks",
@@ -2080,6 +2289,7 @@
     },
     {
       "deprecated": false,
+      "description": "Run a read-only SQL query.",
       "method": "POST",
       "operation_id": "v1_query_submit_api_v1_queries_post",
       "path": "/api/v1/queries",
@@ -2090,6 +2300,7 @@
     },
     {
       "deprecated": false,
+      "description": "Show how the engine would run a query, without running it.",
       "method": "POST",
       "operation_id": "v1_query_explain_api_v1_queries_explain_post",
       "path": "/api/v1/queries/explain",
@@ -2100,6 +2311,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the queries that finished. Their SQL and rows are left out.",
       "method": "GET",
       "operation_id": "v1_query_history_api_v1_queries_history_get",
       "path": "/api/v1/queries/history",
@@ -2110,6 +2322,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the saved queries.",
       "method": "GET",
       "operation_id": "v1_saved_queries_api_v1_queries_saved_get",
       "path": "/api/v1/queries/saved",
@@ -2120,6 +2333,7 @@
     },
     {
       "deprecated": false,
+      "description": "Save a query.",
       "method": "POST",
       "operation_id": "v1_saved_query_create_api_v1_queries_saved_post",
       "path": "/api/v1/queries/saved",
@@ -2130,6 +2344,7 @@
     },
     {
       "deprecated": false,
+      "description": "Delete a saved query.",
       "method": "DELETE",
       "operation_id": "v1_saved_query_delete_api_v1_queries_saved__query_id__delete",
       "path": "/api/v1/queries/saved/{query_id}",
@@ -2140,6 +2355,7 @@
     },
     {
       "deprecated": false,
+      "description": "Change a saved query.",
       "method": "PUT",
       "operation_id": "v1_saved_query_update_api_v1_queries_saved__query_id__put",
       "path": "/api/v1/queries/saved/{query_id}",
@@ -2150,6 +2366,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the state and the rows of a query.",
       "method": "GET",
       "operation_id": "v1_query_result_api_v1_queries__query_id__get",
       "path": "/api/v1/queries/{query_id}",
@@ -2160,6 +2377,7 @@
     },
     {
       "deprecated": false,
+      "description": "Stop a query.",
       "method": "POST",
       "operation_id": "v1_query_cancel_api_v1_queries__query_id__cancel_post",
       "path": "/api/v1/queries/{query_id}/cancel",
@@ -2170,6 +2388,7 @@
     },
     {
       "deprecated": false,
+      "description": "Download the rows of a query as CSV.",
       "method": "GET",
       "operation_id": "v1_query_csv_api_v1_queries__query_id__csv_get",
       "path": "/api/v1/queries/{query_id}/csv",
@@ -2180,6 +2399,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the schemas and tables that a query can use.",
       "method": "GET",
       "operation_id": "v1_query_catalog_api_v1_query_catalog_get",
       "path": "/api/v1/query/catalog",
@@ -2190,6 +2410,7 @@
     },
     {
       "deprecated": false,
+      "description": "Columns with comments, the definition, and the size and snapshot the engine knows.",
       "method": "GET",
       "operation_id": "v1_query_catalog_details_api_v1_query_catalog_details_get",
       "path": "/api/v1/query/catalog/details",
@@ -2200,6 +2421,7 @@
     },
     {
       "deprecated": false,
+      "description": "Browse the databases, schemas and tables one level at a time.",
       "method": "GET",
       "operation_id": "v1_query_catalog_objects_api_v1_query_catalog_objects_get",
       "path": "/api/v1/query/catalog/objects",
@@ -2210,6 +2432,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the first rows of a table or view.",
       "method": "GET",
       "operation_id": "v1_query_catalog_sample_api_v1_query_catalog_sample_get",
       "path": "/api/v1/query/catalog/sample",
@@ -2220,6 +2443,7 @@
     },
     {
       "deprecated": false,
+      "description": "Find schemas, tables, views and columns by name across the whole catalog.",
       "method": "GET",
       "operation_id": "v1_query_catalog_search_api_v1_query_catalog_search_get",
       "path": "/api/v1/query/catalog/search",
@@ -2230,6 +2454,7 @@
     },
     {
       "deprecated": false,
+      "description": "Name the engine that runs the queries, and what it can do.",
       "method": "GET",
       "operation_id": "v1_query_engines_api_v1_query_engines_get",
       "path": "/api/v1/query/engines",
@@ -2240,6 +2465,7 @@
     },
     {
       "deprecated": false,
+      "description": "Name the branch that queries read.",
       "method": "GET",
       "operation_id": "v1_query_refs_api_v1_query_refs_get",
       "path": "/api/v1/query/refs",
@@ -2250,6 +2476,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say whether an environment is ready, and what to fix if it is not.",
       "method": "GET",
       "operation_id": "v1_readiness_api_v1_readiness_get",
       "path": "/api/v1/readiness",
@@ -2260,6 +2487,7 @@
     },
     {
       "deprecated": false,
+      "description": "How the environment's tables and runs are doing, and what is stopping them.",
       "method": "GET",
       "operation_id": "v1_activity_api_v1_run_activity_get",
       "path": "/api/v1/run-activity",
@@ -2270,6 +2498,7 @@
     },
     {
       "deprecated": false,
+      "description": "What every run and service said, with what is unusual picked out.",
       "method": "GET",
       "operation_id": "v1_activity_logs_api_v1_run_activity_logs_get",
       "path": "/api/v1/run-activity/logs",
@@ -2280,6 +2509,7 @@
     },
     {
       "deprecated": false,
+      "description": "One reason runs failed, with every table it stopped.",
       "method": "GET",
       "operation_id": "v1_activity_reason_api_v1_run_activity_reasons__reason_id__get",
       "path": "/api/v1/run-activity/reasons/{reason_id}",
@@ -2290,6 +2520,7 @@
     },
     {
       "deprecated": false,
+      "description": "Start failed runs of one reason again, each from where it failed.",
       "method": "POST",
       "operation_id": "v1_activity_retry_api_v1_run_activity_reasons__reason_id__retry_post",
       "path": "/api/v1/run-activity/reasons/{reason_id}/retry",
@@ -2300,6 +2531,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the runs, newest first.",
       "method": "GET",
       "operation_id": "v1_activity_runs_api_v1_run_activity_runs_get",
       "path": "/api/v1/run-activity/runs",
@@ -2310,6 +2542,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the tables that Observatory's Home page counts.",
       "method": "GET",
       "operation_id": "v1_activity_tables_api_v1_run_activity_tables_get",
       "path": "/api/v1/run-activity/tables",
@@ -2320,6 +2553,7 @@
     },
     {
       "deprecated": false,
+      "description": "What schedules start in the next hour.",
       "method": "GET",
       "operation_id": "v1_activity_upcoming_api_v1_run_activity_upcoming_get",
       "path": "/api/v1/run-activity/upcoming",
@@ -2330,6 +2564,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the runs, newest first.",
       "method": "GET",
       "operation_id": "v1_runs_api_v1_runs_get",
       "path": "/api/v1/runs",
@@ -2340,6 +2575,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one run.",
       "method": "GET",
       "operation_id": "v1_run_api_v1_runs__run_id__get",
       "path": "/api/v1/runs/{run_id}",
@@ -2350,6 +2586,7 @@
     },
     {
       "deprecated": false,
+      "description": "Stop a run.",
       "method": "POST",
       "operation_id": "v1_run_cancel_api_v1_runs__run_id__cancel_post",
       "path": "/api/v1/runs/{run_id}/cancel",
@@ -2360,6 +2597,7 @@
     },
     {
       "deprecated": false,
+      "description": "A run's log lines, by number.",
       "method": "GET",
       "operation_id": "v1_run_lines_api_v1_runs__run_id__lines_get",
       "path": "/api/v1/runs/{run_id}/lines",
@@ -2370,6 +2608,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read what one run logged.",
       "method": "GET",
       "operation_id": "v1_run_logs_api_v1_runs__run_id__logs_get",
       "path": "/api/v1/runs/{run_id}/logs",
@@ -2380,6 +2619,7 @@
     },
     {
       "deprecated": false,
+      "description": "Run it again.",
       "method": "POST",
       "operation_id": "v1_run_retry_api_v1_runs__run_id__retry_post",
       "path": "/api/v1/runs/{run_id}/retry",
@@ -2390,6 +2630,7 @@
     },
     {
       "deprecated": false,
+      "description": "What one run did, table by table and stage by stage, and why it stopped.",
       "method": "GET",
       "operation_id": "v1_run_story_api_v1_runs__run_id__story_get",
       "path": "/api/v1/runs/{run_id}/story",
@@ -2400,6 +2641,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the steps of one run, with their start and end times.",
       "method": "GET",
       "operation_id": "v1_run_timeline_api_v1_runs__run_id__timeline_get",
       "path": "/api/v1/runs/{run_id}/timeline",
@@ -2410,6 +2652,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the schedules, and whether each one is on.",
       "method": "GET",
       "operation_id": "v1_schedules_api_v1_schedules_get",
       "path": "/api/v1/schedules",
@@ -2420,6 +2663,7 @@
     },
     {
       "deprecated": false,
+      "description": "Turn a schedule on or off.",
       "method": "POST",
       "operation_id": "v1_schedule_action_api_v1_schedules__schedule_id___action__post",
       "path": "/api/v1/schedules/{schedule_id}/{action}",
@@ -2430,6 +2674,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search the assets and runs of an environment.",
       "method": "GET",
       "operation_id": "v1_search_api_v1_search_get",
       "path": "/api/v1/search",
@@ -2440,6 +2685,7 @@
     },
     {
       "deprecated": false,
+      "description": "The project's semantic models, metrics and the dimensions each metric can use.",
       "method": "GET",
       "operation_id": "v1_semantic_catalog_api_v1_semantic_get",
       "path": "/api/v1/semantic",
@@ -2450,6 +2696,7 @@
     },
     {
       "deprecated": false,
+      "description": "The SQL a semantic query becomes on the engine, without running it.",
       "method": "POST",
       "operation_id": "v1_semantic_compile_api_v1_semantic_compile_post",
       "path": "/api/v1/semantic/compile",
@@ -2460,6 +2707,7 @@
     },
     {
       "deprecated": false,
+      "description": "Compute metrics by dimensions on the engine's read-only path.",
       "method": "POST",
       "operation_id": "v1_semantic_query_api_v1_semantic_query_post",
       "path": "/api/v1/semantic/query",
@@ -2470,6 +2718,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the services that the installed packages can add.",
       "method": "GET",
       "operation_id": "v1_get_services_api_v1_service_definitions_get",
       "path": "/api/v1/service-definitions",
@@ -2478,6 +2727,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one service that a package can add.",
       "method": "GET",
       "operation_id": "v1_get_service_info_api_v1_service_definitions__name__get",
       "path": "/api/v1/service-definitions/{name}",
@@ -2486,6 +2736,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the services of an environment, and whether each one is healthy.",
       "method": "GET",
       "operation_id": "v1_services_api_v1_services_get",
       "path": "/api/v1/services",
@@ -2496,6 +2747,7 @@
     },
     {
       "deprecated": false,
+      "description": "List your electronic signatures.",
       "method": "GET",
       "operation_id": "v1_signatures_api_v1_signatures_get",
       "path": "/api/v1/signatures",
@@ -2506,6 +2758,7 @@
     },
     {
       "deprecated": false,
+      "description": "Sign something electronically.",
       "method": "POST",
       "operation_id": "v1_signature_create_api_v1_signatures_post",
       "path": "/api/v1/signatures",
@@ -2516,6 +2769,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the assets that bring data in.",
       "method": "GET",
       "operation_id": "v1_sources_api_v1_sources_get",
       "path": "/api/v1/sources",
@@ -2526,6 +2780,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the promotions from staging to production.",
       "method": "GET",
       "operation_id": "v1_staging_promotions_api_v1_staging_promotions_get",
       "path": "/api/v1/staging/promotions",
@@ -2536,6 +2791,7 @@
     },
     {
       "deprecated": false,
+      "description": "Promote what is in staging to production.",
       "method": "POST",
       "operation_id": "v1_staging_promote_api_v1_staging_promotions_post",
       "path": "/api/v1/staging/promotions",
@@ -2546,6 +2802,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say what would be promoted from staging.",
       "method": "GET",
       "operation_id": "v1_staging_candidate_api_v1_staging_promotions_candidate_get",
       "path": "/api/v1/staging/promotions/candidate",
@@ -2556,6 +2813,7 @@
     },
     {
       "deprecated": false,
+      "description": "Run the checks on what would be promoted.",
       "method": "POST",
       "operation_id": "v1_staging_checks_api_v1_staging_promotions_candidate_checks_post",
       "path": "/api/v1/staging/promotions/candidate/checks",
@@ -2566,6 +2824,7 @@
     },
     {
       "deprecated": false,
+      "description": "Bring staging back in line with production.",
       "method": "POST",
       "operation_id": "v1_staging_resync_api_v1_staging_resync_post",
       "path": "/api/v1/staging/resync",
@@ -2576,6 +2835,7 @@
     },
     {
       "deprecated": false,
+      "description": "The lists of tables that the person asking keeps.",
       "method": "GET",
       "operation_id": "v1_table_lists_api_v1_table_lists_get",
       "path": "/api/v1/table-lists",
@@ -2586,6 +2846,7 @@
     },
     {
       "deprecated": false,
+      "description": "Keep a list of tables, for the person asking only.",
       "method": "POST",
       "operation_id": "v1_table_list_create_api_v1_table_lists_post",
       "path": "/api/v1/table-lists",
@@ -2596,6 +2857,7 @@
     },
     {
       "deprecated": false,
+      "description": "Forget one of your lists, and say which are left. Its tables stay as they are.",
       "method": "DELETE",
       "operation_id": "v1_table_list_delete_api_v1_table_lists__list_id__delete",
       "path": "/api/v1/table-lists/{list_id}",
@@ -2606,6 +2868,7 @@
     },
     {
       "deprecated": false,
+      "description": "Rename one of your lists, or change which tables are on it.",
       "method": "PUT",
       "operation_id": "v1_table_list_update_api_v1_table_lists__list_id__put",
       "path": "/api/v1/table-lists/{list_id}",
@@ -2616,6 +2879,7 @@
     },
     {
       "deprecated": false,
+      "description": "Search every table by name, column and description, and narrow them by team and state.",
       "method": "GET",
       "operation_id": "v1_tables_api_v1_tables_get",
       "path": "/api/v1/tables",
@@ -2626,6 +2890,7 @@
     },
     {
       "deprecated": false,
+      "description": "How one table is doing: whether it is up to date, what stopped it, and its latest runs.",
       "method": "GET",
       "operation_id": "v1_table_about_api_v1_tables_about_get",
       "path": "/api/v1/tables/about",
@@ -2636,6 +2901,7 @@
     },
     {
       "deprecated": false,
+      "description": "What one table is built from and what is built from it, grouped so that it stays readable.",
       "method": "GET",
       "operation_id": "v1_table_map_api_v1_tables_map_get",
       "path": "/api/v1/tables/map",
@@ -2646,6 +2912,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe the `access_policies` that protect a table and where each engine applies them.",
       "method": "GET",
       "operation_id": "v1_table_access_api_v1_tables__table_name__access_get",
       "path": "/api/v1/tables/{table_name}/access",
@@ -2656,6 +2923,7 @@
     },
     {
       "deprecated": false,
+      "description": "Put a table back to an earlier snapshot.",
       "method": "POST",
       "operation_id": "v1_table_rollback_api_v1_tables__table_name__rollback_post",
       "path": "/api/v1/tables/{table_name}/rollback",
@@ -2666,6 +2934,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the earlier schemas of a table.",
       "method": "GET",
       "operation_id": "v1_table_schema_history_api_v1_tables__table_name__schema_history_get",
       "path": "/api/v1/tables/{table_name}/schema-history",
@@ -2676,6 +2945,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the snapshots of a table: its state after each write.",
       "method": "GET",
       "operation_id": "v1_table_snapshots_api_v1_tables__table_name__snapshots_get",
       "path": "/api/v1/tables/{table_name}/snapshots",
@@ -2686,6 +2956,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the SQL models, their tests and their sources.",
       "method": "GET",
       "operation_id": "v1_transform_api_v1_transform_get",
       "path": "/api/v1/transform",
@@ -2696,6 +2967,7 @@
     },
     {
       "deprecated": false,
+      "description": "A model's file as it is live.",
       "method": "GET",
       "operation_id": "v1_transform_model_source_api_v1_transform_models__model_id__source_get",
       "path": "/api/v1/transform/models/{model_id}/source",
@@ -2706,6 +2978,7 @@
     },
     {
       "deprecated": false,
+      "description": "Take a report of a finished query from Trino. Only Trino calls this.",
       "method": "POST",
       "operation_id": "v1_trino_query_completed_api_v1_trino_query_completed_post",
       "path": "/api/v1/trino/query-completed",
@@ -2716,6 +2989,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the CSV files that people uploaded.",
       "method": "GET",
       "operation_id": "v1_csv_upload_list_api_v1_uploads_csv_get",
       "path": "/api/v1/uploads/csv",
@@ -2726,6 +3000,7 @@
     },
     {
       "deprecated": false,
+      "description": "Upload a CSV file.",
       "method": "POST",
       "operation_id": "v1_csv_upload_api_v1_uploads_csv_post",
       "path": "/api/v1/uploads/csv",
@@ -2736,6 +3011,7 @@
     },
     {
       "deprecated": false,
+      "description": "Describe one uploaded CSV file: its columns and problems.",
       "method": "GET",
       "operation_id": "v1_csv_upload_detail_api_v1_uploads_csv__upload_id__get",
       "path": "/api/v1/uploads/csv/{upload_id}",
@@ -2746,6 +3022,7 @@
     },
     {
       "deprecated": false,
+      "description": "Put an uploaded CSV file away, or bring it back.",
       "method": "POST",
       "operation_id": "v1_csv_upload_archive_api_v1_uploads_csv__upload_id__archive_post",
       "path": "/api/v1/uploads/csv/{upload_id}/archive",
@@ -2756,6 +3033,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say how far the load of one CSV file is.",
       "method": "GET",
       "operation_id": "v1_csv_candidate_api_v1_uploads_csv__upload_id__candidate_get",
       "path": "/api/v1/uploads/csv/{upload_id}/candidate",
@@ -2766,6 +3044,7 @@
     },
     {
       "deprecated": false,
+      "description": "Download the code that loads one CSV file, to keep in Git.",
       "method": "GET",
       "operation_id": "v1_csv_candidate_handoff_api_v1_uploads_csv__upload_id__candidate_handoff_get",
       "path": "/api/v1/uploads/csv/{upload_id}/candidate/handoff",
@@ -2776,6 +3055,7 @@
     },
     {
       "deprecated": false,
+      "description": "Load one CSV file into a branch.",
       "method": "POST",
       "operation_id": "v1_csv_candidate_load_api_v1_uploads_csv__upload_id__candidate_load_post",
       "path": "/api/v1/uploads/csv/{upload_id}/candidate/load",
@@ -2786,6 +3066,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say what loading one CSV file would do.",
       "method": "POST",
       "operation_id": "v1_csv_candidate_plan_api_v1_uploads_csv__upload_id__candidate_plan_post",
       "path": "/api/v1/uploads/csv/{upload_id}/candidate/plan",
@@ -2796,6 +3077,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the first rows that were loaded from one CSV file.",
       "method": "GET",
       "operation_id": "v1_csv_candidate_preview_api_v1_uploads_csv__upload_id__candidate_preview_get",
       "path": "/api/v1/uploads/csv/{upload_id}/candidate/preview",
@@ -2806,6 +3088,7 @@
     },
     {
       "deprecated": false,
+      "description": "Read the result of a load again. It never starts one.",
       "method": "POST",
       "operation_id": "v1_csv_candidate_reconcile_api_v1_uploads_csv__upload_id__candidate_reconcile_post",
       "path": "/api/v1/uploads/csv/{upload_id}/candidate/reconcile",
@@ -2816,6 +3099,7 @@
     },
     {
       "deprecated": false,
+      "description": "Compare what was loaded from one CSV file with the file.",
       "method": "GET",
       "operation_id": "v1_csv_candidate_review_api_v1_uploads_csv__upload_id__candidate_review_get",
       "path": "/api/v1/uploads/csv/{upload_id}/candidate/review",
@@ -2826,6 +3110,7 @@
     },
     {
       "deprecated": false,
+      "description": "Correct the names and types of a CSV file's columns.",
       "method": "PUT",
       "operation_id": "v1_csv_upload_review_api_v1_uploads_csv__upload_id__columns_put",
       "path": "/api/v1/uploads/csv/{upload_id}/columns",
@@ -2836,6 +3121,7 @@
     },
     {
       "deprecated": false,
+      "description": "Choose the table that one CSV file goes to.",
       "method": "POST",
       "operation_id": "v1_csv_destination_api_v1_uploads_csv__upload_id__destination_post",
       "path": "/api/v1/uploads/csv/{upload_id}/destination",
@@ -2846,6 +3132,7 @@
     },
     {
       "deprecated": false,
+      "description": "Delete the contents of a CSV file that was put away, and keep its record.",
       "method": "POST",
       "operation_id": "v1_csv_upload_reclaim_api_v1_uploads_csv__upload_id__reclaim_post",
       "path": "/api/v1/uploads/csv/{upload_id}/reclaim",
@@ -2856,6 +3143,7 @@
     },
     {
       "deprecated": false,
+      "description": "Keep the made-up orders as if someone had uploaded them.",
       "method": "POST",
       "operation_id": "v1_sample_orders_api_v1_uploads_samples_orders_post",
       "path": "/api/v1/uploads/samples/orders",
@@ -2866,6 +3154,7 @@
     },
     {
       "deprecated": false,
+      "description": "List the runs that check rows on a branch before they are published.",
       "method": "GET",
       "operation_id": "v1_wap_runs_api_v1_wap_runs_get",
       "path": "/api/v1/wap/runs",
@@ -2876,6 +3165,7 @@
     },
     {
       "deprecated": false,
+      "description": "Approve or reject the candidate a held WAP run is waiting on.",
       "method": "POST",
       "operation_id": "v1_wap_approval_api_v1_wap_runs__logical_run_id__approval_post",
       "path": "/api/v1/wap/runs/{logical_run_id}/approval",
@@ -2886,6 +3176,7 @@
     },
     {
       "deprecated": false,
+      "description": "Say whether the API is running.",
       "method": "GET",
       "operation_id": "health_health_get",
       "path": "/health",

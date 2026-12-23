@@ -127,7 +127,7 @@ This lists the package versions that belong together, and whether yours match. `
 
 ## More than one API process
 
-Run one copy of the Phlo API, which is the default. If one is not enough, read [Run several API workers](../reference/api-workers.md) first.
+Run one copy of the Phlo API, which is the default. If one is not enough, read [Run several copies of the API](../reference/api-workers.md) first.
 
 ## Related
 

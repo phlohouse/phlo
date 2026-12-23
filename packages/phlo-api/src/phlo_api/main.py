@@ -627,7 +627,7 @@ def _get_contract_by_table(table_name: str) -> dict[str, Any] | None:
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Health check endpoint."""
+    """Say whether the API is running."""
     return {"status": "healthy"}
 
 
@@ -642,7 +642,7 @@ def get_config() -> dict[str, Any]:
 
 @app.get("/api/plugins")
 def get_plugins() -> dict[str, list[str]]:
-    """List installed plugins by type.
+    """List the installed plugins by type.
 
     Falls back to an empty per-type mapping when the plugin system cannot be
     imported.
@@ -708,7 +708,7 @@ def get_plugins_by_type(plugin_type: str) -> list[str]:
 
 @app.get("/api/plugins/{plugin_type}/{name}")
 def get_plugin_info(plugin_type: str, name: str) -> dict[str, Any]:
-    """Get detailed information about a specific plugin."""
+    """Describe one plugin."""
     logger.info("api_plugin_get_started", plugin_type=plugin_type, plugin_name=name)
     try:
         from phlo.plugins.discovery import get_plugin_info as _get_plugin_info
@@ -743,7 +743,7 @@ def get_plugin_info(plugin_type: str, name: str) -> dict[str, Any]:
 
 @app.get("/api/services")
 def get_services() -> list[dict[str, Any]]:
-    """List discovered services.
+    """List the services that the installed packages can add.
 
     Returns an empty list when service discovery is unavailable.
     """
@@ -774,7 +774,7 @@ def get_services() -> list[dict[str, Any]]:
 
 @app.get("/api/services/{name}")
 def get_service_info(name: str) -> dict[str, Any]:
-    """Get detailed information about a specific service."""
+    """Describe one service that a package can add."""
     logger.info("api_service_get_started", service_name=name)
     try:
         from phlo.plugins.discovery import ServiceDiscovery
@@ -810,7 +810,7 @@ def get_service_info(name: str) -> dict[str, Any]:
 
 @app.get("/api/registry")
 def get_registry() -> dict[str, Any]:
-    """Get the plugin registry (available plugins for installation)."""
+    """List the packages that can be installed."""
     try:
         from phlo.plugins.registry_client import get_registry_data
 
@@ -821,7 +821,7 @@ def get_registry() -> dict[str, Any]:
 
 @app.get("/api/backends")
 def get_api_backends() -> list[dict[str, Any]]:
-    """List capability-backed API and graph backends."""
+    """List the installed packages that offer data through an API."""
     logger.info("api_backends_list_started")
     backends = _list_api_backends()
     logger.info("api_backends_list_succeeded", backend_count=len(backends))
@@ -830,7 +830,7 @@ def get_api_backends() -> list[dict[str, Any]]:
 
 @app.get("/api/backends/{name}")
 def get_api_backend_info(name: str) -> dict[str, Any]:
-    """Get capability-backed API backend details by name."""
+    """Describe one package that offers data through an API."""
     logger.info("api_backend_get_started", backend_name=name)
     backend = _get_api_backend(name)
     if backend is None:
@@ -842,7 +842,7 @@ def get_api_backend_info(name: str) -> dict[str, Any]:
 
 @app.get("/api/contracts")
 def get_contracts() -> list[dict[str, Any]]:
-    """List resolved table contracts from registry and generated artifacts."""
+    """List the contracts of the tables."""
     logger.info("api_contracts_list_started")
     contracts = _list_contracts()
     logger.info("api_contracts_list_succeeded", contract_count=len(contracts))
@@ -851,7 +851,7 @@ def get_contracts() -> list[dict[str, Any]]:
 
 @app.get("/api/contracts/{table_name:path}")
 def get_contract(table_name: str) -> dict[str, Any]:
-    """Get the resolved contract payload for a single table.
+    """Read the contract of one table.
 
     Raises:
         HTTPException: 404 if the contract is not found.
