@@ -10,7 +10,7 @@ export function CommandLine({ command }: { command: string }) {
       <span aria-hidden className="text-muted-foreground">
         $
       </span>
-      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">
+      <code className="min-w-0 flex-1 leading-normal [overflow-wrap:anywhere]">
         {command}
       </code>
       <Button

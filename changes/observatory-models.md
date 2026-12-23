@@ -17,3 +17,5 @@
 ### Fixed
 - phlo: a failing `--json` command that another phlo command ran keeps its own error instead of one long string
 - phlo-dbt: a model whose file was removed leaves the list of models
+- phlo: when a table does not build, the reason comes before the checks that failed because of it, and `phlo try` no longer names those checks
+- phlo-transform: a failed model says what went wrong as a sentence instead of a printed record

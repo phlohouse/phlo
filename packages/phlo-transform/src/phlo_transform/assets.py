@@ -577,13 +577,19 @@ def _partition_date(partition_key: str) -> str:
     return partition_key.strip()[:10]
 
 
+# How a model ends when its table is what its SQL says.
+_BUILT = frozenset({"passed", "skipped", "cached"})
+
+
 def _failure_text(
     status: str, model_report: dict, results: list[MaterializeResult | CheckResult]
 ) -> dict[str, str]:
     """The failed result's ``error``: the model's own failure, else its failed tests."""
-    if status not in {"passed", "skipped", "cached"}:
-        reason = model_report.get("failure") or f"the engine reported status {status!r}"
-        return {"error": str(reason)}
+    if status not in _BUILT:
+        reason = model_report.get("failure")
+        if isinstance(reason, dict):
+            reason = reason.get("message") or reason
+        return {"error": str(reason or f"the engine reported status {status!r}")}
     failed = [
         f"{result.check_name} failed ({result.metadata.get('error') or result.metadata['status']})"
         for result in results
@@ -615,6 +621,7 @@ def _model_results(
         if isinstance(item, dict) and item.get("test")
     }
     lineage_metadata = _column_lineage_metadata(workspace, model, settings)
+    built = status in _BUILT
 
     results: list[MaterializeResult | CheckResult] = []
     for test in workspace.tests_for(model.name):
@@ -635,6 +642,7 @@ def _model_results(
                         if outcome
                         else "test did not report a result"
                     ),
+                    **({} if built else {"not_run": True}),
                 },
             )
         )
@@ -643,7 +651,7 @@ def _model_results(
         MaterializeResult(
             status=(
                 "success"
-                if status in {"passed", "skipped", "cached"}
+                if built
                 and all(result.passed for result in results if isinstance(result, CheckResult))
                 else "failure"
             ),

@@ -761,7 +761,11 @@ def is_blocking_severity(value: str | CheckSeverity | None) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class CheckResult:
-    """Result for a quality or contract check."""
+    """Result for a quality or contract check.
+
+    A check that could not run, because the table it looks at was not built,
+    still has to fail. It says so with ``not_run: True`` in its ``metadata``.
+    """
 
     check_name: str
     asset_key: str

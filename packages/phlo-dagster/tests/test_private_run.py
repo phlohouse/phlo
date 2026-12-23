@@ -104,6 +104,10 @@ def test_each_model_of_a_group_ends_with_its_own_error() -> None:
                     CheckResult("unique", "shop.bad", passed=False, severity="error"),
                     MaterializeResult(status="failure"),
                 ],
+                "shop.broken": [
+                    CheckResult("unique", "shop.broken", passed=False, metadata={"not_run": True}),
+                    MaterializeResult(status="failure"),
+                ],
             },
             error="the whole log of the build",
         )
@@ -112,13 +116,16 @@ def test_each_model_of_a_group_ends_with_its_own_error() -> None:
     assets = [
         _asset("shop.good", None, group=group),
         _asset("shop.bad", None, group=group, checks=[AssetCheckSpec("unique", "shop.bad")]),
+        _asset("shop.broken", None, group=group, checks=[AssetCheckSpec("unique", "shop.broken")]),
         _asset("shop.after", None, group=group, deps=["shop.bad"]),
     ]
 
-    good, bad, after = _run(assets)
+    good, bad, broken, after = _run(assets)
 
     assert (good["status"], after["status"]) == ("success", "skipped")
     assert (bad["status"], bad["failed_checks"]) == ("failed", ["unique"])
+    # Its check found nothing: there was no table to look at.
+    assert (broken["status"], broken["failed_checks"]) == ("failed", [])
     assert "whole log" not in bad["error"]
 
 

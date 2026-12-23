@@ -125,8 +125,8 @@ export function ModelList({
             {near.map(line)}
           </Listed>
           <Listed title="All models">
-            {teams.length === 1
-              ? teams[0].items.map(line)
+            {teams.length === 1 || models.length <= 12
+              ? teams.flatMap(({ items }) => items.map(line))
               : teams.map(({ team, items }) => (
                   <ListedGroup
                     key={team}

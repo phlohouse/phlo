@@ -16,7 +16,7 @@ from phlo.capabilities.specs import (
     RunSpec,
 )
 from phlo.orchestrators.execution import run_asset_function
-from phlo.orchestrators.results import json_safe, summarise_failed_run
+from phlo.orchestrators.results import json_safe, summarise_failed_run, summarise_results
 
 pytestmark = pytest.mark.core_regression
 
@@ -74,3 +74,24 @@ def test_checks_reported_before_an_asset_raises_are_kept() -> None:
         ("orders", "advice", False, "warning"),
     ]
     assert summarise_failed_run("test", spec, runtime, collected[:1]) is None  # type: ignore[arg-type]  # reason: stub runtime
+
+
+def test_what_went_wrong_with_the_asset_comes_before_its_checks() -> None:
+    """A model that does not build takes its checks with it; they are not the reason."""
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        checks=[AssetCheckSpec(name="unique", asset_key="orders", blocking=True)],
+    )
+    runtime = SimpleNamespace(partition_key=None, run_id="run-1", tags={}, attempt=1)
+    _, failures = summarise_results(
+        "test",
+        spec,
+        runtime,  # type: ignore[arg-type]  # reason: stub runtime
+        [
+            CheckResult("unique", "orders", passed=False, severity="error"),
+            MaterializeResult(status="failure", metadata={"error": "There is no table order"}),
+        ],
+    )
+    assert failures == ["There is no table order", "blocking check unique failed"]

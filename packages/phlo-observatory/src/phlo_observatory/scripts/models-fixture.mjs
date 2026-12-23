@@ -163,6 +163,14 @@ export function modelAnswers() {
     if (!change || !about.startsWith(`/changes/${changeId}`)) return undefined
     const move = about.slice(`/changes/${changeId}/`.length)
     if (!move) return view()
+    if (move.endsWith('/rows'))
+      return {
+        table: url.searchParams.get('table'),
+        added: [],
+        removed: [{ id: 7, note: 'seventh order' }],
+        changed: [],
+        note: null,
+      }
     if (method !== 'POST' || !Object.hasOwn(moves, move)) return undefined
     change = { ...change, ...moves[move](), last: `changes.${move}` }
     return job(change.last)

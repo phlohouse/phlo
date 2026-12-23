@@ -59,7 +59,7 @@ def summarize(
             )
         elif kind == "ASSET_CHECK_EVALUATION":
             check = event.asset_check_evaluation_data
-            if not check.passed:
+            if not check.passed and not check.metadata.get("not_run"):
                 failed_checks.setdefault(_name(check.asset_key), []).append(check.check_name)
         elif kind == "STEP_FAILURE":
             failures[event.step_key] = _failure_text(event)

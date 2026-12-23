@@ -105,10 +105,12 @@ def summarise_results(
     """Report an asset's writes and in-band checks; return their summary and what failed.
 
     A result with a failed status, or a failed blocking check, is a failure. An
-    asset that ran without reporting anything still counts as one write.
+    asset that ran without reporting anything still counts as one write. What
+    went wrong with the asset itself comes first: its checks often fail because of it.
     """
     summary: dict[str, Any] = {"asset": spec.key, "materializations": [], "checks": []}
     failures: list[str] = []
+    failed_checks: list[str] = []
     blocks = {check.name: check.blocking for check in spec.checks}
     for result in results:
         if isinstance(result, CheckResult):
@@ -124,18 +126,18 @@ def summarise_results(
                 )
             )
             if not result.passed and blocks.get(result.check_name) and severity not in NOT_BLOCKING:
-                failures.append(f"blocking check {result.check_name} failed")
+                failed_checks.append(f"blocking check {result.check_name} failed")
         elif isinstance(result, MaterializeResult):
             if str(result.status or "").lower() in _FAILED_STATUSES:
-                detail = failure_detail(result.metadata)
                 failures.append(
-                    f"asset run reported status '{result.status}'"
-                    + (f": {detail}" if detail else "")
+                    failure_detail(result.metadata)
+                    or f"asset run reported status '{result.status}'"
                 )
                 continue
             summary["materializations"].append(
                 materialization_entry(producer, runtime, spec.key, result)
             )
+    failures += failed_checks
     if not failures and not summary["materializations"]:
         summary["materializations"].append(materialization_entry(producer, runtime, spec.key, None))
     return summary, failures
