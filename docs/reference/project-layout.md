@@ -60,6 +60,7 @@ The exact service directories depend on installed service packages. Projects kee
 | `csv-batch` | `phlo-dlt`, `phlo-pandera` | CSV data, DLT workflow, and Pandera schema. | `phlo test` |
 | `dbt-medallion` | `phlo-dbt` | Bronze, silver, and gold dbt project. | `phlo test` |
 | `observability-demo` | `phlo-dlt`, `phlo-pandera`, `phlo-otel` | Pipeline with telemetry wiring. | `phlo test` |
+| `online-shop` | `phlo` | A small shop and a week of its data, for the [Learn course](../learn/index.md). | `phlo doctor` |
 | `sling-replication` | `phlo-sling` | Sling replication project. | `phlo test` |
 
 Template discovery uses the `phlo.project_templates` entry-point group. The list can vary with installed packages.

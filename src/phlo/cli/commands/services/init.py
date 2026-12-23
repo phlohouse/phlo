@@ -1061,6 +1061,7 @@ def _apply_observatory_dev(
     without sign-in. ``--auth`` adds sign-in. Only an explicit flag turns a
     refusal into an error.
     """
+    _restore_local_access(config, phlo_dir)
     if not (explicit or automatic):
         return False
     try:
@@ -1217,6 +1218,88 @@ def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> N
         raise click.ClickException("Existing API authorization will not be overwritten.")
 
 
+def _local_access_files(phlo_dir: Path, user: str, environments: Iterable[str]) -> dict[Path, str]:
+    """Return the files that let the local ``user`` do everything on this machine."""
+    policies = (
+        [
+            {
+                "policy_id": "observatory-dev-discovery",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "platform_metadata.read",
+                "resource": {"type": "platform_metadata", "id_pattern": "*"},
+            },
+            {
+                "policy_id": "observatory-dev-admin-read",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "admin.read",
+                "resource": {"type": "admin", "id_pattern": "*"},
+            },
+            {
+                "policy_id": "observatory-dev-settings-read",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "settings.read",
+                "resource": {"type": "settings", "id_pattern": "*"},
+            },
+            {
+                "policy_id": "observatory-dev-settings-manage",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "settings.manage",
+                "resource": {"type": "settings", "id_pattern": "*"},
+            },
+        ]
+        + [
+            {
+                "policy_id": f"observatory-dev-read-{environment}-{index}",
+                "effect": "allow",
+                "principal": {"roles": ["admin"]},
+                "action": "*.read",
+                "resource": {"type": "*", "id_pattern": pattern},
+            }
+            for environment in environments
+            for index, pattern in enumerate((f"env={environment}", f"env={environment}|*"))
+        ]
+        + dev_platform_read_policies()
+    )
+    return {
+        phlo_dir / "authorization" / "roles.yaml": dump_yaml(
+            {"roles": {"admin": {}}, "subjects": {"users": {user: ["admin"]}}}
+        ),
+        phlo_dir / "authorization" / "policies.yaml": dump_yaml(
+            {"policies": policies}, sort_keys=True
+        ),
+    }
+
+
+def _restore_local_access(config: dict, phlo_dir: Path) -> None:
+    """Write the local user's access again in a clone, which has phlo.yaml and not these files.
+
+    Without them the API refuses everybody. Only the setup that phlo itself writes
+    is restored; a project with its own sign-in or rules is left alone.
+    """
+    if (config.get("api") or {}).get("authorization", {}).get("backend") != "default":
+        return
+    authentication = config.get("authentication")
+    if authentication == NO_AUTH_AUTHENTICATION:
+        user = NO_AUTH_USER
+    elif authentication == {"provider": "jwt"} and (config.get("services") or {}).get(
+        "dex", {}
+    ).get("enabled"):
+        user = local_subject()
+    else:
+        return
+    files = _local_access_files(phlo_dir, user, config.get("environments") or {})
+    if any(path.exists() or path.is_symlink() for path in files):
+        return
+    for path, content in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    click.echo(f"Restored the access of {user}, which phlo.yaml sets up and git does not keep.")
+
+
 def _configure_observatory_dev(
     config: dict,
     project_name: str,
@@ -1303,59 +1386,11 @@ def _configure_observatory_dev(
             raise click.ClickException(
                 "Review custom UI/API port overrides before development onboarding."
             )
-    policies = (
-        [
-            {
-                "policy_id": "observatory-dev-discovery",
-                "effect": "allow",
-                "principal": {"roles": ["admin"]},
-                "action": "platform_metadata.read",
-                "resource": {"type": "platform_metadata", "id_pattern": "*"},
-            },
-            {
-                "policy_id": "observatory-dev-admin-read",
-                "effect": "allow",
-                "principal": {"roles": ["admin"]},
-                "action": "admin.read",
-                "resource": {"type": "admin", "id_pattern": "*"},
-            },
-            {
-                "policy_id": "observatory-dev-settings-read",
-                "effect": "allow",
-                "principal": {"roles": ["admin"]},
-                "action": "settings.read",
-                "resource": {"type": "settings", "id_pattern": "*"},
-            },
-            {
-                "policy_id": "observatory-dev-settings-manage",
-                "effect": "allow",
-                "principal": {"roles": ["admin"]},
-                "action": "settings.manage",
-                "resource": {"type": "settings", "id_pattern": "*"},
-            },
-        ]
-        + [
-            {
-                "policy_id": f"observatory-dev-read-{environment}-{index}",
-                "effect": "allow",
-                "principal": {"roles": ["admin"]},
-                "action": "*.read",
-                "resource": {"type": "*", "id_pattern": pattern},
-            }
-            for environment in config["environments"]
-            for index, pattern in enumerate((f"env={environment}", f"env={environment}|*"))
-        ]
-        + dev_platform_read_policies()
-    )
     files = {
         config_file: _render_project_config(config_file, original, config),
-        authorization / "roles.yaml": dump_yaml(
-            {
-                "roles": {"admin": {}},
-                "subjects": {"users": {NO_AUTH_USER if no_auth else local_subject(): ["admin"]}},
-            }
+        **_local_access_files(
+            phlo_dir, NO_AUTH_USER if no_auth else local_subject(), config["environments"]
         ),
-        authorization / "policies.yaml": dump_yaml({"policies": policies}, sort_keys=True),
     }
     if write:
         authorization.mkdir(parents=True, exist_ok=True)

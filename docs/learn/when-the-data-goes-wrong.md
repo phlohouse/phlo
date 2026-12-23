@@ -75,12 +75,14 @@ uv run phlo why dlt_order_items
 dlt_order_items has failed since 2026-12-23 15:19 (1 attempt in the last run, 1 run).
 
   Cause     NonRetryableRunError: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity fails greater_than(0) (1) (not retried: the same input fails the same way on every attempt)
-  Probably  dlt_order_items > validate > check pandera_contract: failed count 1, was 0
+  Probably  the code is 0a004a6e71 with uncommitted changes, and the last good run was on 0a004a6e71
   Not       as in the last good run: dlt_order_items > extract ok
   Effect    dlt_order_items: no table commit was recorded in this run
 ```
 
-The last line answers the question you should always ask: was half of it saved? It was not. The other 43 rows are not in the table either. A day is saved whole or not at all.
+`Cause` is what the run recorded. `Probably` is a guess: something in the project changed since the last good run. Here the guess is wrong, because you only changed the times in chapter 3, and the cause already says enough. On another day the guess is the answer.
+
+The line `Effect` answers the question you should always ask: was half of it saved? It was not. The other 43 rows are not in the table either. A day is saved whole or not at all.
 
 ### Repair it where it broke
 
@@ -178,7 +180,7 @@ So the data is right and your code is wrong. It worked for more than two weeks b
 @phlo.ingest.dlt(
     table_name="order_items",
     unique_key="item_id",
-    validation_schema=OrderItemSchema,
+    validation_schema=OrderItem,
     group="shop",
     owner="Sales",
     cron="0 6 * * *",
@@ -190,7 +192,7 @@ def order_items(partition_date: str):
         from order_items join orders using (order_id)
         where date(orders.updated_at) = ?
     """
-    return read_shop("order_items", query, partition_date)
+    return ask_shop(query, partition_date)
 ```
 
 Only the word after `date(orders.` is different, and the text that explains it. Load the day again, and look for the order:
@@ -236,7 +238,7 @@ This column is harmless and useful, so keep it. Change `orders` in `workflows/in
 @phlo.ingest.dlt(
     table_name="orders",
     unique_key="order_id",
-    validation_schema=OrderSchema,
+    validation_schema=Order,
     group="shop",
     owner="Sales",
     cron="0 6 * * *",
@@ -245,13 +247,13 @@ This column is harmless and useful, so keep it. Change `orders` in `workflows/in
 )
 def orders(partition_date: str):
     """Orders that were placed or changed on one day."""
-    return read_shop("orders", "select * from orders where date(updated_at) = ?", partition_date)
+    return ask_shop("select * from orders where date(updated_at) = ?", partition_date)
 ```
 
-Then say what the column holds. Change `OrderSchema` in `workflows/schemas/shop.py` to:
+Then say what the column holds. Change `Order` in `workflows/ingestion/shop.py` to:
 
 ```python
-class OrderSchema(pa.DataFrameModel):
+class Order(pa.DataFrameModel):
     order_id: int
     customer_id: str
     status: str = pa.Field(isin=["paid", "returned"])
@@ -349,9 +351,9 @@ These five are typical. When a run fails, ask the same questions in the same ord
 
 The last one matters most. Phlo finds only what you told it to look for. Each problem that you turn into a check is one that nobody has to find twice.
 
-## What you have built
+## What you have now
 
-You started with an empty folder. Now there is a project of about 250 lines that:
+You started with an empty folder. Now there is a small project that:
 
 - loads five tables from two systems, every day, without duplicates
 - refuses rows that make no sense, and hides email addresses
@@ -359,11 +361,11 @@ You started with an empty folder. Now there is a project of about 250 lines that
 - has one definition of revenue, compared with what was really paid
 - keeps its report right when a night goes wrong, and tells you about it
 
-The finished project is in [`examples/online-shop`](../../examples/online-shop/).
+It does all this on your own computer. The last step is to move it to a machine that is always on.
+
+**Next:** [Put it on a server](put-it-on-a-server.md)
 
 ## Go further
 
 - [Load your own data](../guides/ingest-data.md) in place of the shop's
-- [Move to a larger stack](../guides/move-between-stacks.md), when more people need the tables at the same time
-- [Run in production](../guides/run-in-production.md) on a server
 - [Work out what went wrong](../guides/monitor-and-debug.md), with more commands to look into a failure

@@ -41,6 +41,7 @@ def event_report(context: ExportContext) -> None:
 - `outputs` names every file the export promises. If one is missing when the function returns, the run fails and nothing is published.
 - `context.staging_dir` is where you write them. Create folders inside it for nested paths, and close each file.
 - `depends_on` runs the export after the assets it reads.
+- `cron`, which is not used here, runs the export on a schedule, such as `cron="0 6 * * *"`. Give it the same time as the table it reads, and it runs right after that table.
 - `resources` names what the function uses. `trino` runs a query and returns a list of rows.
 
 ### Why use `context.select`

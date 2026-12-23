@@ -128,7 +128,8 @@ def secrets_status(output_json: bool) -> None:
         click.echo(f"  {recipient}{marker}")
     if not data["readable"]:
         click.echo(
-            f"No age key on this machine opens them. Add the project's key to {data['key_file']}."
+            "No age key on this machine opens them. Run `phlo secrets key` here, then have "
+            "somebody who can read them run `phlo secrets recipients add` with that key."
         )
 
 
@@ -418,6 +419,27 @@ def recipients_group(ctx: click.Context) -> None:
         return
     for recipient in recipients:
         click.echo(f"{recipient}{' (this machine)' if recipient in local else ''}")
+
+
+@secrets_group.command("key", cls=PhloCommand)
+@json_option
+def secrets_key(output_json: bool) -> None:
+    """Show this machine's public age key, and make one if it has none.
+
+    Give the key to somebody who can already read a project's secrets. They run
+    `phlo secrets recipients add` with it. The private part stays on this machine.
+    """
+    # ensure_identity returns the private part, which is not for showing.
+    _, created = age_keys.ensure_identity()
+    recipient = age_keys.local_recipients()[0]
+    if output_json:
+        echo_json(
+            {"key": recipient, "created_age_key": str(created) if created is not None else None}
+        )
+        return
+    click.echo(recipient)
+    if created is not None:
+        click.echo(f"Created an age key in {created}. Back it up somewhere safe.", err=True)
 
 
 @recipients_group.command("add", cls=PhloCommand)

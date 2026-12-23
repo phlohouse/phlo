@@ -863,7 +863,7 @@ BUILTIN_CLIENTS: tuple[ConnectClient, ...] = (
         ("ducklake", "iceberg_rest"),
         _duckdb,
         "Read the lake's tables directly from DuckDB on this machine.",
-        "https://duckdb.org/docs/stable/core_extensions/iceberg/iceberg_rest_catalogs",
+        "https://duckdb.org/docs/stable/clients/overview",
     ),
     ConnectClient(
         "pyiceberg",

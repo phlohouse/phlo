@@ -292,3 +292,17 @@ def test_select_refuses_table_names_it_cannot_quote():
 
     with pytest.raises(ValueError):
         AccessPolicies().select_for_everyone('marts."x"; --', ["id"])
+
+
+def test_cron_puts_the_export_on_a_schedule(tmp_path):
+    @phlo.export(name="daily", destination=tmp_path, outputs={"a": "a.csv"}, cron="0 6 * * *")
+    def write(context: ExportContext):
+        """Write nothing."""
+
+    spec = get_capability_registry().list("asset")[0]
+    assert spec.run.cron == "0 6 * * *"
+
+
+def test_a_wrong_cron_is_refused_by_name(tmp_path):
+    with pytest.raises(ValueError, match="Export 'daily'.*must have 5 fields"):
+        phlo.export(name="daily", destination=tmp_path, outputs={"a": "a.csv"}, cron="daily")

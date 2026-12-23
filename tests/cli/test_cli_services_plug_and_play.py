@@ -344,6 +344,37 @@ def test_automatic_sign_in_reports_instead_of_failing(
         )
 
 
+@pytest.mark.parametrize("backend", ["default", "opa"])
+def test_clone_gets_back_the_local_access_that_git_does_not_keep(
+    tmp_path: Path, backend: str
+) -> None:
+    """Verify a clone, which has only phlo.yaml, does not refuse everybody."""
+    config = {
+        "authentication": init_module.NO_AUTH_AUTHENTICATION,
+        "api": {"authorization": {"backend": backend, "mode": "required"}},
+        "environments": {"sandbox": {}},
+    }
+
+    def apply() -> None:
+        init_module._apply_observatory_dev(
+            config, "demo", tmp_path, tmp_path / "phlo.yaml", explicit=False, automatic=False
+        )
+
+    apply()
+    policies = tmp_path / "authorization" / "policies.yaml"
+    if backend != "default":  # Rules somebody else keeps are theirs to bring.
+        assert not policies.exists()
+        return
+    ids = {item["policy_id"] for item in yaml.safe_load(policies.read_text())["policies"]}
+    assert {"observatory-dev-discovery", "observatory-dev-read-sandbox-0"} <= ids
+    roles = yaml.safe_load((tmp_path / "authorization" / "roles.yaml").read_text())
+    assert roles["subjects"]["users"] == {init_module.NO_AUTH_USER: ["admin"]}
+
+    policies.write_text("policies: []\n")
+    apply()
+    assert policies.read_text() == "policies: []\n"
+
+
 def test_sign_in_setup_keeps_phlo_yaml_comments(tmp_path: Path) -> None:
     """Verify new sections are appended and the operator's comments survive."""
     config_file = tmp_path / "phlo.yaml"
