@@ -117,7 +117,7 @@ class Helper:
                 logger.warning("host_job_unreadable", file=path.name)
                 path.unlink(missing_ok=True)
                 continue
-            job = store.Job(**{**request.model_dump(), "details": {}})
+            job = store.Job.model_validate({**request.model_dump(), "details": {}})
             try:
                 kind, details = checked(request.kind, request.details)
             except ValueError as exc:

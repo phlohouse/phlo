@@ -1,3 +1,4 @@
+/** Checks that the address alerts go to is right before anyone sends a test. */
 import { describe, expect, it } from 'vitest'
 import { alertAddress, emptyAlertForm } from './alert-address'
 import type { AlertForm } from './alert-address'

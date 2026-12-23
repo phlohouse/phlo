@@ -102,7 +102,7 @@ def ask(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> Job:
         asked_at=datetime.now(UTC),
     )
     write_private(root / REQUESTS / f"{request.id}.json", request.model_dump_json())
-    return Job(**{**request.model_dump(), "details": shown(fitting)})
+    return Job.model_validate({**request.model_dump(), "details": shown(fitting)})
 
 
 def helper_state(root: Path) -> HelperState | None:
@@ -165,7 +165,7 @@ def _waiting(path: Path) -> Job | None:
     details: dict[str, Any] = {}
     with contextlib.suppress(ValueError):
         details = shown(checked(request.kind, request.details)[1])
-    return Job(**{**request.model_dump(), "details": details})
+    return Job.model_validate({**request.model_dump(), "details": details})
 
 
 # -- answering, on the host -------------------------------------------------------
