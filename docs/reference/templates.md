@@ -7,7 +7,7 @@
 | Template | Packages | Purpose |
 | --- | --- | --- |
 | `minimal` | `phlo` | Empty project skeleton |
-| `online-shop` | `phlo` | The start of the [Learn course](../learn/index.md) |
+| `online-shop` | `phlo` | The start of the [course](../learn/index.md) |
 | `basic` | `phlo`, `phlo-dbt` | dbt-ready project |
 | `csv-batch` | `phlo`, `phlo-dlt`, `phlo-pandera` | Local CSV ingestion with validation |
 | `dbt-medallion` | `phlo`, `phlo-dbt` | Bronze, silver, and gold dbt models |
@@ -58,7 +58,7 @@ This template builds on `csv-batch` and adds `workflows/ingestion/observability/
 
 ## sling-replication
 
-The Sling package adds `replication/sling.yaml` and a sample `data/events.csv`. Run `phlo sling --help` to inspect the provider integration, then read [Ingest data](../guides/ingest-data.md) for Dagster asset execution.
+The Sling package adds `replication/sling.yaml` and a sample `data/events.csv`. Run `phlo sling --help` to inspect the provider integration, then read [Write a load in Python](../guides/ingest-data.md) for Dagster asset execution.
 
 ## First command
 

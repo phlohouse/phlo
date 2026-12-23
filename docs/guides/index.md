@@ -1,0 +1,88 @@
+# How-to guides
+
+Each guide has the steps for one job, in your own project. Read only the one you need. The order does not matter.
+
+If you have not used Phlo before, these pages are the wrong place to start. Take [the course](../learn/index.md), or [try Phlo in ten minutes](../getting-started/first-pipeline.md).
+
+## Get data in
+
+| I want to | Guide |
+| --- | --- |
+| Load from an API | [Load from an API](connect-your-first-api.md) |
+| Load from anything else that Python can read, or load past days | [Write a load in Python](ingest-data.md) |
+| Load spreadsheets, documents, emails or logs | [Load files](load-files.md) |
+| Fetch only what changed since last time | [Load records by when they changed](data-intervals.md) |
+| Add rows without updating, replace everything, or keep rejected rows | [Control how rows are written](control-how-rows-are-written.md) |
+| Copy tables from Snowflake, BigQuery or Databricks | [Read from and deliver to warehouses](connect-warehouses.md) |
+| Use the Fivetran or Airbyte I already have | [Fivetran](sync-fivetran-connections.md), [Airbyte](sync-airbyte-connections.md) |
+
+## Model and check it
+
+| I want to | Guide |
+| --- | --- |
+| Stop bad rows | [Add quality checks](add-quality-checks.md) |
+| Build tables with SQL | [Phlo Transform](transform-with-phlo-transform.md) on a puddle or a pond, [dbt](transform-with-dbt.md) on a lake |
+| Bring my dbt project | [Adopt a dbt project](adopt-a-dbt-project.md) |
+| See what a change to a model does, before it is live | [In a terminal](try-a-model-change.md), [in the browser](change-a-model.md) |
+| Add, rename or drop a column | [Evolve a schema](evolve-a-schema.md) |
+| Test my code without loading anything | [Test a project](test-a-project.md) |
+
+## Use it
+
+| I want to | Guide |
+| --- | --- |
+| Let a program read my tables | [Expose data](expose-data.md) |
+| Connect Power BI, Tableau, DBeaver, Spark and others | [Connect BI tools, SQL clients and engines](connect-tools.md) |
+| Give everybody the same number for revenue | [Define metrics](define-metrics.md) |
+| Explore in a notebook | [Use notebooks](use-notebooks.md) |
+| Send somebody a file | [Export and send files](export-files.md) |
+
+## Choose what it runs on
+
+| I want to | Guide |
+| --- | --- |
+| Decide between a puddle, a pond and a lake | [Choose your stack](choose-your-stack.md) |
+| Start a puddle or a pond | [Run a puddle or a pond](run-a-puddle-or-pond.md) |
+| Move to a larger or smaller one | [Move between stacks](move-between-stacks.md) |
+| Open the web interface | [Set up Observatory](set-up-observatory-locally.md) |
+| Keep my tables in S3, Google Cloud or Azure | [Keep tables in your own bucket](keep-tables-in-your-bucket.md) |
+| Use another scheduler | [Airflow](run-phlo-on-airflow.md), [DBOS](run-phlo-on-dbos.md) |
+
+## Keep it running
+
+| I want to | Guide |
+| --- | --- |
+| Find out why something failed | [Monitor and debug](monitor-and-debug.md) |
+| Look up a `PHLO-` code | [Troubleshoot Phlo errors](troubleshoot-errors.md) |
+| Repair a failed run | [Recover a failed run](recover-a-failed-run.md) |
+| Get a message when something fails | [Send alerts](send-alerts.md) |
+| Run Phlo on a server for other people | [Run in production](run-in-production.md) |
+| Put a new version of my project live, and go back | [Put a version live](put-a-version-live.md) |
+| Make a backup | [Back up and restore](back-up-and-restore.md) |
+| Move to a newer Phlo | [Upgrade Phlo](upgrade-phlo.md) |
+| Make a slow table faster | [Maintain an Iceberg table](maintain-a-table.md) |
+| Try a change on a copy of all tables | [Try changes on a branch](manage-catalog-branches-and-migrations.md) |
+| Collect logs and timings of every service | [Add observability](add-observability.md) |
+
+## Protect it
+
+| I want to | Guide |
+| --- | --- |
+| Add sign-in, hide columns, open it to other machines | [Secure the stack](secure-the-stack.md) |
+| Share passwords with my team safely | [Manage secrets](manage-secrets.md) |
+| Say who owns a table | [Govern a dataset](govern-a-dataset.md) |
+| Delete old rows | [Delete data past its retention window](retain-data.md) |
+| Show an auditor what happened | [Collect and verify evidence](collect-evidence.md) |
+
+To add a feature to Phlo itself, [write a plugin](write-a-plugin.md).
+
+## About the examples
+
+Many guides use a table called `raw.events`. A function called `csv_events` loads it, and Phlo calls that load `dlt_events`. Put your own names in their place. If you would like to run an example exactly as it is written, [this page](../getting-started/first-pipeline.md) makes that table.
+
+The commands are for a [lake](choose-your-stack.md#pick-a-stack), the default stack. On a puddle or a pond, two of them differ:
+
+| On a lake | On a puddle or a pond |
+| --- | --- |
+| `phlo services restart --service dagster-code`, after you change code | Leave it out. `phlo materialize` reads your files each time. |
+| `phlo trino query "SELECT ..."` | `phlo query "SELECT ..."`, and leave `iceberg.` out of table names |

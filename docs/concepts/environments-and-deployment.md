@@ -37,7 +37,7 @@ uv run phlo deploy v12
 
 ## An example from the shop
 
-Somebody at the shop from the [Learn course](../learn/index.md) wants to tidy up the orders and adds `where status = 'paid'` to the model. It is one line, and the SQL is correct. Then they try it on the real data:
+Somebody at the shop from the [course](../learn/index.md) wants to tidy up the orders and adds `where status = 'paid'` to the model. It is one line, and the SQL is correct. Then they try it on the real data:
 
 ```bash
 uv run phlo try run orders

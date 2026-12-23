@@ -1,6 +1,6 @@
 # Install Phlo
 
-This page gets your machine ready and checks that Phlo runs. When you finish, [build your first pipeline](first-pipeline.md).
+This page gets your machine ready and checks that Phlo runs. When you finish, [try Phlo in ten minutes](first-pipeline.md). [The course](../learn/index.md) does not need this page: its first chapter installs what it uses.
 
 ## Before you start
 
@@ -51,7 +51,7 @@ For a project with fewer packages than the default, replace `phlo[defaults]` in 
 
 ## Use the newest version, before it is released
 
-These docs describe the newest version of Phlo. Some of it is not in a release yet, such as the puddle and pond stacks, running without Docker, and the [Learn course](../learn/index.md). If Phlo does not know a command from these docs, this is the likely reason.
+These docs describe the newest version of Phlo. Some of it is not in a release yet, such as the puddle and pond stacks, running without Docker, and [the course](../learn/index.md). If Phlo does not know a command from these docs, this is the likely reason.
 
 To use the newest version, let uv take Phlo from GitHub. Put the extras you need between the brackets, here the ones for a puddle:
 

@@ -38,7 +38,7 @@ uv run phlo trino query "EXPLAIN SELECT name FROM iceberg.raw.events WHERE value
 
 Read it from the bottom up. The line that starts with `TableScan` or `ScanFilter` is where files are read. If your filter is on that line, the engine can skip files.
 
-On a puddle or a pond, `explain analyze` runs the query and shows what it really did. This asks the shop in the [Learn course](../learn/index.md) for the payments of one day:
+On a puddle or a pond, `explain analyze` runs the query and shows what it really did. This asks the shop in the [course](../learn/index.md) for the payments of one day:
 
 ```bash
 uv run phlo duckdb query "explain analyze select sum(amount) from raw.payments where _phlo_partition_date = '2025-03-10'"

@@ -6,7 +6,7 @@ Loads fail. The network drops, a server restarts, someone presses the button twi
 
 ## An example from the shop
 
-On 3 March the shop in the [Learn course](../learn/index.md) receives 17 payments, together 609.50. The load runs, and then somebody runs it again because they are not sure that it worked.
+On 3 March the shop in the [course](../learn/index.md) receives 17 payments, together 609.50. The load runs, and then somebody runs it again because they are not sure that it worked.
 
 | The load says | Payments in the table | Total |
 | --- | --- | --- |

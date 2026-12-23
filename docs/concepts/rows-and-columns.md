@@ -22,7 +22,7 @@ This kind of work is called OLAP, *online analytical processing*.
 
 ## An example from the shop
 
-This is how much room each column takes in one file of `fct_sales`, the sales table of the shop in the [Learn course](../learn/index.md):
+This is how much room each column takes in one file of `fct_sales`, the sales table of the shop in the [course](../learn/index.md):
 
 | Column | Bytes |
 | --- | --- |

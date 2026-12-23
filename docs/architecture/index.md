@@ -1,15 +1,9 @@
 # Architecture
 
-Phlo architecture records are organized as decision records and a regulated surface inventory.
+These pages are for people who change Phlo itself. You do not need them to use it.
 
-## Decision records
+- [Decision records](decisions/index.md) say why Phlo is built as it is. Each one covers one decision: the problem, what was chosen, and what follows from it.
+- [Service topology](service-topology.md) is a map of the services and how they connect.
+- [Regulated surface inventory](regulated-surface-inventory.md) lists the commands, settings and files that other people depend on. Read it before you change one of them, then read the decision record it names.
 
-The [decision record index](decisions/index.md) lists the accepted architecture decisions. Each record preserves the context, decision, and consequences for one bounded design question.
-
-## Regulated surface inventory
-
-The [regulated surface inventory](regulated-surface-inventory.md) identifies the interfaces and behaviors that require deliberate compatibility review.
-
-## Reading order
-
-Read the inventory first when changing a regulated interface. Read the relevant decision record next for the design context and constraints.
+To start working on the code, use the [engineering map](../contributing/engineering-map.md).

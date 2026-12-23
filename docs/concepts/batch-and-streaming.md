@@ -18,7 +18,7 @@ Fresher costs more: more loads, more small files, and more hours in which someth
 
 ## An example from the shop
 
-The shop in the [Learn course](../learn/index.md) gets about 20 orders a day.
+The shop in the [course](../learn/index.md) gets about 20 orders a day.
 
 | | Loads a day | Loads that find an order | How old the data gets |
 | --- | --- | --- | --- |
@@ -78,4 +78,4 @@ Each load writes at least one file. A load every ten minutes makes 144 a day, an
 
 - [Late data](late-data.md)
 - [Freshness and service levels](freshness-and-service-levels.md)
-- [Ingest data](../guides/ingest-data.md) to write a load and give it a schedule
+- [Write a load in Python](../guides/ingest-data.md) to write a load and give it a schedule

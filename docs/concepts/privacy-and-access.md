@@ -14,7 +14,7 @@ Your tables may hold names, addresses, salaries or medical results. The law, and
 
 ## An example from the shop
 
-The database of the shop in the [Learn course](../learn/index.md) knows each customer's email address. The lakehouse does not need it, so the load turns it into a code. This is Ada in both places. The code is 64 characters long, and only its start is shown:
+The database of the shop in the [course](../learn/index.md) knows each customer's email address. The lakehouse does not need it, so the load turns it into a code. This is Ada in both places. The code is 64 characters long, and only its start is shown:
 
 ```text
 the shop's database

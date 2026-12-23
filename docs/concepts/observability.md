@@ -16,7 +16,7 @@ The middle one is what makes data different. All programs can be fine while the 
 
 ## An example from the shop
 
-On 19 March, all the loads of the shop in the [Learn course](../learn/index.md) worked, all its services are up, and its tables are fresh. One sale is missing.
+On 19 March, all the loads of the shop in the [course](../learn/index.md) worked, all its services are up, and its tables are fresh. One sale is missing.
 
 This is how you find it:
 

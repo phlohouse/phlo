@@ -435,7 +435,7 @@ The tables in `raw` hold the data as it came. It is correct, but not easy to use
 
 ## Go further
 
-- [Ingest data](../guides/ingest-data.md) for loading from an API or a real database
+- [Write a load in Python](../guides/ingest-data.md) for loading from an API or a real database
 - [Control how rows are written](../guides/control-how-rows-are-written.md) for more than replacing on a key
 - [Data quality](../concepts/data-quality.md) on what is worth checking
 - [Full and incremental loads](../concepts/full-and-incremental-loads.md) on when to stop loading a whole table each time

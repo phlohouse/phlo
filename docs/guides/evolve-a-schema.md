@@ -2,7 +2,7 @@
 
 When your data gains, loses or renames a column, two things have to change: the schema file in your project, and the table. You edit the schema file. Phlo shows how the table differs and changes it when you say so.
 
-The examples add and then rename a column of `raw.events` from [Build your first pipeline](../getting-started/first-pipeline.md). Start the stack before you begin.
+You need a project with its services running, and a table in Iceberg or Delta. A lake keeps its tables in Iceberg. The examples add and then rename a column of `raw.events`, whose schema is `EventsSchema` in `workflows/schemas/csv.py`. Put your own names in their place.
 
 ## Know which changes are safe
 
@@ -20,7 +20,7 @@ A change applies completely or not at all.
 
 ## 1. Edit the schema
 
-Add the new column to `workflows/schemas/csv.py` and let it be null, because the rows you already have hold no value for it:
+Add the new column to your schema and let it be null, because the rows you already have hold no value for it:
 
 ```python
 class EventsSchema(pa.DataFrameModel):
