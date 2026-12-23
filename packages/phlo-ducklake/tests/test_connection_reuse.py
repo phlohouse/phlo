@@ -6,7 +6,7 @@ import os
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Event
+from threading import Barrier, Event
 
 import duckdb
 import pytest
@@ -103,6 +103,30 @@ def test_a_setting_a_borrower_left_does_not_reach_the_next_one(
     assert len(started) == 2
 
 
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "CREATE TABLE memory.main.left_behind AS SELECT 1 AS n",
+        "CREATE VIEW memory.main.left_behind AS SELECT 1 AS n",
+        "CREATE SCHEMA memory.left_behind",
+        "CREATE SEQUENCE memory.main.left_behind",
+        "CREATE TYPE memory.main.left_behind AS ENUM ('a')",
+        "ATTACH ':memory:' AS left_behind",
+        "CREATE SECRET left_behind (TYPE http, BEARER_TOKEN 'abc')",
+    ],
+)
+def test_an_object_a_borrower_left_does_not_reach_the_next_one(
+    lake_settings: DuckLakeSettings, started: list[str], statement: str
+) -> None:
+    with lake_connection(lake_settings) as conn:
+        if "SECRET" in statement:
+            conn.load_extension("httpfs")
+        conn.execute(statement)
+    with lake_connection(lake_settings):
+        pass
+    assert len(started) == 2
+
+
 def test_a_lake_that_cannot_be_detached_does_not_fail_the_write(
     lake_settings: DuckLakeSettings, started: list[str]
 ) -> None:
@@ -168,26 +192,51 @@ def test_secrets_do_not_outlive_the_operation(lake_settings: DuckLakeSettings) -
     assert engine.root.execute("SELECT count(*) FROM duckdb_secrets()").fetchone() == (0,)
 
 
-def test_writers_take_turns_and_readers_do_not_wait(lake_settings: DuckLakeSettings) -> None:
-    with lake_connection(lake_settings) as conn:
-        conn.execute("CREATE TABLE lake.main.t (n INTEGER)")
-    writing = Event()
+@pytest.mark.parametrize(
+    ("first_reads", "second_reads"), [(False, False), (False, True), (True, False)]
+)
+def test_a_writer_has_the_lake_to_itself(
+    lake_settings: DuckLakeSettings, first_reads: bool, second_reads: bool
+) -> None:
+    opened = Event()
+
+    def second() -> None:
+        with lake_connection(lake_settings, read_only=second_reads):
+            opened.set()
+
+    with lake_connection(lake_settings):
+        pass
+    with ThreadPoolExecutor(1) as pool:
+        with lake_connection(lake_settings, read_only=first_reads):
+            waiting = pool.submit(second)
+            assert not opened.wait(0.3)
+        waiting.result(timeout=30)
+    assert opened.is_set()
+
+
+def test_readers_share_the_lake(lake_settings: DuckLakeSettings) -> None:
+    together = Barrier(2, timeout=30)
+
+    def read(_: int) -> None:
+        with lake_connection(lake_settings, read_only=True):
+            together.wait()
+
+    with lake_connection(lake_settings):
+        pass
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(read, range(2)))
+
+
+def test_the_next_one_gets_its_turn_after_an_error(lake_settings: DuckLakeSettings) -> None:
+    with pytest.raises(ZeroDivisionError), lake_connection(lake_settings):
+        _ = 1 / 0
 
     def write() -> None:
-        with lake_connection(lake_settings) as conn:
-            writing.set()
-            conn.execute("INSERT INTO lake.main.t VALUES (2)")
+        with lake_connection(lake_settings):
+            pass
 
     with ThreadPoolExecutor(1) as pool:
-        with lake_connection(lake_settings) as conn:
-            second = pool.submit(write)
-            with lake_connection(lake_settings, read_only=True) as reader:
-                assert reader.execute("SELECT count(*) FROM lake.main.t").fetchall() == [(0,)]
-            assert not writing.wait(0.3)
-            conn.execute("INSERT INTO lake.main.t VALUES (1)")
-        second.result(timeout=30)
-    with lake_connection(lake_settings, read_only=True) as conn:
-        assert conn.execute("SELECT n FROM lake.main.t ORDER BY n").fetchall() == [(1,), (2,)]
+        pool.submit(write).result(timeout=30)
 
 
 def test_a_writer_can_open_the_lake_again(lake_settings: DuckLakeSettings) -> None:
@@ -197,8 +246,8 @@ def test_a_writer_can_open_the_lake_again(lake_settings: DuckLakeSettings) -> No
 
 @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork")
 def test_a_forked_child_does_not_wait_for_its_parent_s_writer() -> None:
-    with connection._writing:
+    with connection._turns.take(read_only=False):
         child = os.fork()
         if child == 0:
-            os._exit(0 if connection._writing.acquire(blocking=False) else 1)
+            os._exit(1 if connection._turns._writing else 0)
         assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0

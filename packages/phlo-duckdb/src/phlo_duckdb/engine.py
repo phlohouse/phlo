@@ -285,15 +285,10 @@ def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment
         conn.execute(f"USE {alias}.{quote_identifier(chosen)}")
 
 
-def open_connection(
-    attachment: EngineAttachment, *, extension_directory: str | None = None
-) -> duckdb.DuckDBPyConnection:
-    """Return an in-memory connection with ``attachment`` attached and selected."""
+def _start(attachment: EngineAttachment, extension_directory: str) -> duckdb.DuckDBPyConnection:
+    """Return an in-memory DuckDB with the attachment's extensions loaded, and nothing attached."""
     settings = get_settings()
-    config: dict[str, Any] = {
-        "extension_directory": extension_directory or settings.extension_directory(),
-        "TimeZone": "UTC",
-    }
+    config: dict[str, Any] = {"extension_directory": extension_directory, "TimeZone": "UTC"}
     if settings.duckdb_threads > 0:
         config["threads"] = settings.duckdb_threads
     if settings.duckdb_memory_limit.strip():
@@ -305,15 +300,51 @@ def open_connection(
         if ca_statements:
             load_extensions(conn, ("httpfs",))
             conn.execute(ca_statements[-1])
-        register_filesystems(conn, attachment)
-        for index, secret in enumerate(attachment.secrets):
-            conn.execute(secret_sql(f"phlo_{attachment.alias}_{index}", secret))
-        attach(conn, attachment)
+    except Exception:
+        conn.close()
+        raise
+    return conn
+
+
+def _secret_names(attachment: EngineAttachment) -> list[str]:
+    return [f"phlo_{attachment.alias}_{index}" for index in range(len(attachment.secrets))]
+
+
+def _attach_store(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
+    register_filesystems(conn, attachment)
+    for name, secret in zip(_secret_names(attachment), attachment.secrets, strict=True):
+        conn.execute(secret_sql(name, secret))
+    attach(conn, attachment)
+
+
+def open_connection(
+    attachment: EngineAttachment, *, extension_directory: str | None = None
+) -> duckdb.DuckDBPyConnection:
+    """Return an in-memory connection with ``attachment`` attached and selected."""
+    conn = _start(attachment, extension_directory or get_settings().extension_directory())
+    try:
+        _attach_store(conn, attachment)
         use_attachment(conn, attachment)
     except Exception:
         conn.close()
         raise
     return conn
+
+
+# DuckDBs between reads, with their extensions loaded and nothing attached:
+# starting one takes longer than most reads. The key says how one was started,
+# and by which process, since a forked child has none of its threads.
+_idle: dict[tuple[Any, ...], list[duckdb.DuckDBPyConnection]] = {}
+# As many as one run builds assets at the same time. Each idle one takes about 5 MB.
+MAX_IDLE = 8
+
+
+def _only_selects(conn: duckdb.DuckDBPyConnection, sql: str) -> bool:
+    try:
+        statements = conn.extract_statements(sql)
+    except duckdb.Error:
+        return False
+    return all(statement.type == duckdb.StatementType.SELECT for statement in statements)
 
 
 class DuckDBEngine:
@@ -366,6 +397,62 @@ class DuckDBEngine:
         finally:
             conn.close()
 
+    @contextmanager
+    def _reading(self, sql: str = "SELECT 1") -> Generator[duckdb.DuckDBPyConnection, None, None]:
+        """Yield a read-only session to run ``sql`` in, on a DuckDB kept from an earlier read.
+
+        A DuckDB is kept only when nothing but SELECTs ran in it: those cannot
+        leave a setting, a table or another database behind for the next read.
+        """
+        attachment = table_store_attachment(read_only=True)
+        if attachment.filesystems:
+            # They stay registered, and may hold credentials.
+            with self.connect(read_only=True) as conn:
+                yield conn
+            return
+        settings = get_settings()
+        directory = settings.extension_directory()
+        idle = _idle.setdefault(
+            (
+                os.getpid(),
+                directory,
+                attachment.extensions,
+                settings.duckdb_threads,
+                settings.duckdb_memory_limit,
+                tls_ca_statements(),
+            ),
+            [],
+        )
+        try:
+            root = idle.pop()
+        except IndexError:
+            root = _start(attachment, directory)
+        keep = False
+        try:
+            _attach_store(root, attachment)
+            attached = [attachment.alias]
+            for ref, alias in list(self._ref_catalogs.items()):
+                attach(root, replace(table_store_attachment(read_only=True, ref=ref), alias=alias))
+                attached.append(alias)
+            session = root.cursor()
+            try:
+                use_attachment(session, attachment)
+                only_selects = _only_selects(session, sql)
+                yield session
+            finally:
+                session.close()
+            if only_selects:
+                for alias in attached:
+                    root.execute(f"DETACH {quote_identifier(alias)}")
+                for name in _secret_names(attachment):
+                    root.execute(f"DROP TEMPORARY SECRET {quote_identifier(name)}")
+                keep = len(idle) < MAX_IDLE
+        finally:
+            if keep:
+                idle.append(root)
+            else:
+                root.close()
+
     def execute(
         self, sql: str, params: Any = None, schema: str | None = None
     ) -> list[tuple[Any, ...]]:
@@ -378,7 +465,7 @@ class DuckDBEngine:
 
     def query(self, sql: str) -> QueryRows:
         """Run one statement and return its columns, DuckDB type names and rows."""
-        with self.connect(read_only=True) as conn:
+        with self._reading(sql) as conn:
             cursor = conn.execute(sql)
             description = cursor.description or []
             rows = cursor.fetchall()
@@ -393,7 +480,7 @@ class DuckDBEngine:
 
     def relation_columns(self, catalog: str, schema: str, table: str) -> list[tuple[str, str]]:
         """Return ``(name, type)`` per column of a table or view, empty when it is absent."""
-        with self.connect(read_only=True) as conn:
+        with self._reading() as conn:
             rows = conn.execute(
                 "SELECT column_name, data_type FROM information_schema.columns "
                 "WHERE table_catalog = ? AND lower(table_schema) = lower(?) "
@@ -422,7 +509,7 @@ class DuckDBEngine:
         if schema and len(parts) == 1:
             parts = [schema, *parts]
         target = ".".join(quote_identifier(part.strip('"')) for part in parts)
-        with self.connect(read_only=True) as conn:
+        with self._reading() as conn:
             sql = apply_access_policies(
                 f"SELECT * FROM {target}", policies, LakeLayout.read(conn, self.catalog)
             )

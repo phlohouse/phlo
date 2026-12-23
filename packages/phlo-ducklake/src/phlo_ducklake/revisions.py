@@ -155,7 +155,7 @@ def read_table_revision(
     if row is None:
         raise LookupError(f"Table {name} does not exist in the lake")
     table_id = int(row[0])
-    history = list(reversed(_table_snapshots(conn, settings, name)[:HISTORY_LIMIT]))
+    history = list(reversed(_table_snapshots(conn, settings, name, limit=HISTORY_LIMIT)))
     columns = conn.execute(
         f"SELECT column_id, column_name, column_type, nulls_allowed, begin_snapshot, end_snapshot "
         f"FROM {metadata}.ducklake_column WHERE table_id = ? AND parent_column IS NULL "

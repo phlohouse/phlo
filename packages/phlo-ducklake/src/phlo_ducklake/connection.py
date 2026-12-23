@@ -16,7 +16,7 @@ import random
 import threading
 import time
 from collections.abc import Callable, Generator, Iterable, Mapping
-from contextlib import contextmanager, nullcontext
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -138,10 +138,8 @@ def _secret_names(attachment: EngineAttachment) -> list[str]:
 def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
     """Register the attachment's secrets and attach it under its alias.
 
-    ``conn`` has the attachment's extensions loaded.
+    ``conn`` has the attachment's extensions loaded, and trusts the stack's CA.
     """
-    if "httpfs" in attachment.extensions:
-        trust_stack_ca(conn)
     for name, secret in zip(_secret_names(attachment), attachment.secrets, strict=True):
         conn.execute(secret_sql(name, secret))
     statement = (
@@ -189,6 +187,20 @@ def new_connection(extension_directory: str) -> duckdb.DuckDBPyConnection:
     return duckdb.connect(config={"extension_directory": extension_directory, "TimeZone": "UTC"})
 
 
+# What a borrower can leave in the DuckDB itself, outside the lake and its own session.
+# Not macros: they hold no data, and listing functions takes longer than all of this.
+_LEFTOVERS = """
+SELECT (SELECT count(*) FROM duckdb_databases() WHERE NOT internal AND database_name <> 'memory')
+     + (SELECT count(*) FROM duckdb_schemas() WHERE NOT internal AND database_name = 'memory'
+        AND schema_name <> 'main')
+     + (SELECT count(*) FROM duckdb_tables() WHERE NOT internal)
+     + (SELECT count(*) FROM duckdb_views() WHERE NOT internal)
+     + (SELECT count(*) FROM duckdb_sequences())
+     + (SELECT count(*) FROM duckdb_types() WHERE NOT internal)
+     + (SELECT count(*) FROM duckdb_secrets())
+"""
+
+
 @dataclass
 class _Engine:
     """An in-memory DuckDB with its extensions loaded, and the settings it started with."""
@@ -197,18 +209,23 @@ class _Engine:
     settings: dict[str, str | None] = field(default_factory=dict)
 
     def unchanged(self) -> bool:
-        """Whether no borrower left a setting that would apply to the next one.
+        """Whether no borrower left a setting, table or secret for the next one.
 
         A read-only query, for example, shuts its DuckDB off from all files.
         Extensions that DuckDB loads by itself add settings, which is harmless.
         """
-        return self.settings.items() <= self.read_settings().items()
+        try:
+            if not self.settings.items() <= self.read_settings().items():
+                return False
+            return self.root.execute(_LEFTOVERS).fetchall() == [(0,)]
+        except duckdb.Error:
+            return False
 
     def read_settings(self) -> dict[str, str | None]:
         return dict(self.root.execute("SELECT name, value FROM duckdb_settings()").fetchall())
 
-    def release(self, attachment: EngineAttachment) -> bool:
-        """Let go of the lake; return whether the next operation can use this engine.
+    def detach(self, attachment: EngineAttachment) -> bool:
+        """Let go of the lake; return whether that worked.
 
         The operation is already done, so trouble here must not fail it: a
         write reported as failed would be written again.
@@ -217,9 +234,9 @@ class _Engine:
             self.root.execute(f"DETACH {quote_identifier(attachment.alias)}")
             for name in _secret_names(attachment):
                 self.root.execute(f"DROP TEMPORARY SECRET {quote_identifier(name)}")
-            return self.unchanged()
         except duckdb.Error:
             return False
+        return True
 
 
 # Engines between operations, with nothing attached. The key says what an engine
@@ -232,12 +249,15 @@ MAX_IDLE = 8
 
 @contextmanager
 def _borrowed(
-    extension_directory: str, attachment: EngineAttachment
+    extension_directory: str,
+    attachment: EngineAttachment,
+    turn: AbstractContextManager[None] | None = None,
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
     """Attach ``attachment`` in an idle engine, or a new one, and yield a session of it.
 
     The session's temporary tables and registered data go with it. An engine
-    whose operation raised is closed, whatever state it was left in.
+    whose operation raised is closed, whatever state it was left in. Only what
+    needs the lake happens during ``turn``, not starting or checking an engine.
     """
     key = (os.getpid(), extension_directory, attachment.extensions)
     idle = _idle.setdefault(key, [])
@@ -249,15 +269,18 @@ def _borrowed(
     try:
         if not engine.settings:
             load_extensions(engine.root, attachment.extensions)
-        attach(engine.root, attachment)
-        if not engine.settings:
+            if "httpfs" in attachment.extensions:
+                trust_stack_ca(engine.root)
             engine.settings = engine.read_settings()
-        session = engine.root.cursor()
-        try:
-            yield session
-        finally:
-            session.close()
-        reusable = engine.release(attachment)
+        with turn or nullcontext():
+            attach(engine.root, attachment)
+            session = engine.root.cursor()
+            try:
+                yield session
+            finally:
+                session.close()
+            detached = engine.detach(attachment)
+        reusable = detached and engine.unchanged()
     finally:
         if reusable and len(idle) < MAX_IDLE:
             idle.append(engine)
@@ -265,20 +288,59 @@ def _borrowed(
             engine.root.close()
 
 
-# Writers of one process take turns on a catalogue that is a file. An open
-# transaction keeps the file from being committed to, so writers that overlap
-# hold each other up, for five seconds at a time (SQLite's busy timeout).
-# Re-entrant: cleaning up a private copy opens the lake inside another write.
-_writing = threading.RLock()
+class _Turns:
+    """Let one writer, or any number of readers, open the lake at a time.
+
+    A thread that has the lake open opens it again without waiting: cleaning up
+    a private copy does so inside another write.
+    """
+
+    def __init__(self) -> None:
+        self._changed = threading.Condition()
+        self._readers = 0
+        self._writing = False
+        self._here = threading.local()
+
+    @contextmanager
+    def take(self, *, read_only: bool) -> Generator[None, None, None]:
+        if getattr(self._here, "open", False):
+            yield
+            return
+        with self._changed:
+            if read_only:
+                self._changed.wait_for(lambda: not self._writing)
+                self._readers += 1
+            else:
+                self._changed.wait_for(lambda: not self._writing and not self._readers)
+                self._writing = True
+        self._here.open = True
+        try:
+            yield
+        finally:
+            self._here.open = False
+            with self._changed:
+                if read_only:
+                    self._readers -= 1
+                else:
+                    self._writing = False
+                self._changed.notify_all()
 
 
-def _forget_parent_writers() -> None:
-    global _writing
-    _writing = threading.RLock()
+# Within one process, users of a catalogue that is a file take turns. SQLite
+# cannot commit while anything reads the file, and DuckDB reads it through more
+# than one connection: a reader waiting for its second one and a writer waiting
+# for the first to finish hold each other up until SQLite gives up, after five
+# seconds, and one of them fails.
+_turns = _Turns()
+
+
+def _forget_parent_turns() -> None:
+    global _turns
+    _turns = _Turns()
 
 
 if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_forget_parent_writers)
+    os.register_at_fork(after_in_child=_forget_parent_turns)
 
 
 @contextmanager
@@ -287,7 +349,8 @@ def lake_connection(
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
     """Yield a connection with the lake attached; let go of the lake afterwards.
 
-    Writers of a file catalogue wait here for the one before them; readers do not.
+    With a catalogue that is a file, one writer or several readers of this process
+    have it at a time; the others wait here.
     """
     settings = settings or get_settings()
     if read_only and settings.local_catalog_missing():
@@ -299,6 +362,6 @@ def lake_connection(
     if not read_only:
         settings.prepare_local_paths()
     attachment = lake_attachment(settings, read_only=read_only)
-    turn = nullcontext() if read_only or not settings.catalog_is_local_file() else _writing
-    with turn, _borrowed(settings.extension_directory(), attachment) as conn:
+    turn = _turns.take(read_only=read_only) if settings.catalog_is_local_file() else nullcontext()
+    with _borrowed(settings.extension_directory(), attachment, turn) as conn:
         yield conn

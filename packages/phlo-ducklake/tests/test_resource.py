@@ -388,3 +388,34 @@ def test_an_engine_locked_away_from_files_still_reads_the_lake(
         assert conn.execute(f"SELECT count(name) FROM {table}").fetchall() == [(5000,)]
         with pytest.raises(duckdb.PermissionException):
             conn.execute(f"SELECT * FROM {quote_literal(str(path))}")
+
+
+def test_snapshots_of_a_table_are_told_apart_from_its_neighbours(store: DuckLakeResource) -> None:
+    """Ids that contain each other, and names that need quoting, do not match by accident."""
+    with store.connect() as conn:
+        conn.execute("CREATE SCHEMA lake.raw")
+        for index in range(12):
+            conn.execute(f"CREATE TABLE lake.raw.t{index} (n INTEGER)")
+        conn.execute('CREATE TABLE lake.raw."odd "" name.x" (n INTEGER)')
+        conn.execute("INSERT INTO lake.raw.t1 SELECT * FROM range(1000)")
+        conn.execute("INSERT INTO lake.raw.t11 SELECT * FROM range(1000)")
+        expected = {
+            name: [
+                row[0]
+                for row in conn.execute(
+                    "SELECT snapshot_id FROM lake.snapshots() WHERE list_has_any("
+                    "flatten(map_values(changes)), [?, (SELECT table_id::VARCHAR FROM "
+                    f"{store.settings.metadata_database()}.ducklake_table WHERE table_name = ?)]) "
+                    "ORDER BY snapshot_id DESC",
+                    [f"raw.{name}", name],
+                ).fetchall()
+            ]
+            for name in ("t0", "t1", "t11")
+        }
+    for name, wanted in expected.items():
+        found = store.list_snapshots(table_name=f"raw.{name}")
+        assert [entry["snapshot_id"] for entry in found] == wanted
+        observed = store.observe_table_state(table_name=f"raw.{name}")
+        assert observed.revision == str(wanted[0])
+        assert len(store.list_snapshots(table_name=f"raw.{name}", limit=1)) == 1
+    assert [len(expected[name]) for name in ("t0", "t1", "t11")] == [1, 2, 2]
