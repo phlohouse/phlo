@@ -15,4 +15,6 @@
 
 ### Fixed
 
+- phlo-transform: a test that fails says why in one sentence, such as `test returned 1 row(s)`, instead of printing the whole record of it.
+- phlo: a service's line that names its level as INFO no longer counts as a warning because of a word further on.
 - phlo-superset: when its first start cannot install the Trino driver or prepare its database, it now stops there and says so. It used to carry on and fail later with `no such table: tables`.

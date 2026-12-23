@@ -184,8 +184,9 @@ export function PickLine({
   )
 }
 
-export const pickedClass =
-  'bg-primary-soft shadow-[inset_2px_0_0_var(--primary)]'
+// On a small screen the list hides what was picked, so nothing is.
+const pickedClass =
+  'lg:bg-primary-soft lg:shadow-[inset_2px_0_0_var(--primary)]'
 
 /** Says what the pane is about, with what can be done to it. */
 export function PickHeader({
