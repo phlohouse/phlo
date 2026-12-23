@@ -287,6 +287,17 @@ The command to do the same in a terminal is next to each problem and run.
 
 Dagster at `http://localhost:10006` shows the steps, schedules and asset checks. `phlo services ports` lists the address of everything that is running.
 
+### Restart a service from the browser
+
+**Lakehouse**, **Services** shows what each service does, how long it has been up and how much memory it uses. An administrator can restart one there. A small helper on the computer that runs the services does the work. `uv run phlo services start` starts it.
+
+```bash
+uv run phlo helper status
+uv run phlo helper show
+```
+
+The first command says whether the helper is running. The second lists what the pages asked for and how it went. To do without the helper, set `helper: false` in `phlo.yaml`. The page then shows you the command instead.
+
 ## Common problems
 
 | You see | Do this |
