@@ -485,12 +485,13 @@ def _verify_observatory_query(run: GoldenPathRun, env: str) -> None:
     try:
         _browser(session, "open", f"{_observatory_url(run)}/query?env={env}")
         _browser(session, "wait", ".cm-content")
-        label = _browser(
+        # The bar above the answer starts with the engine's name.
+        engine = _browser(
             session,
             "eval",
-            "document.querySelector('[aria-label^=\"Engine:\"]')?.getAttribute('aria-label')",
+            "document.querySelector('[title^=\"Only reads\"]')?.textContent.split(',')[0].trim()",
         ).get("result")
-        _expect(label == "Engine: DuckDB", f"Query page engine is {label!r}, expected DuckDB")
+        _expect(engine == "DuckDB", f"Query page engine is {engine!r}, expected DuckDB")
         _browser(session, "click", ".cm-content")
         _browser(session, "press", "Meta+A" if sys.platform == "darwin" else "Control+A")
         _browser(session, "press", "Backspace")
