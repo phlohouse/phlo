@@ -21,6 +21,8 @@ permissions:
 jobs:
   build:
     uses: ./.github/workflows/docs-build.yml
+    with:
+      keep-site: true
 
   deploy:
     name: docs / deploy

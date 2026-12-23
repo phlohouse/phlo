@@ -2,6 +2,11 @@ name: Docs build
 
 on:
   workflow_call:
+    inputs:
+      keep-site:
+        description: Upload the built site (about 500 MB) for a later job to deploy
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,6 +67,7 @@ jobs:
           done
           exit 1
       - name: Upload docs site artifact
+        if: inputs.keep-site
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: docs-site-out
