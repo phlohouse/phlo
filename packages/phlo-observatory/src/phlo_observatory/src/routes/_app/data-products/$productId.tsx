@@ -3,14 +3,13 @@ import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { Share2Icon } from 'lucide-react'
 import { getDataProduct, productQuery } from '@/lib/data/api/data-products'
-import { formatInventoryCount } from '@/lib/data/assets-table'
 import { PageHeader } from '@/components/phlo/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { NewProduct } from '@/components/data-products/new-product'
 import { DraftLifecycleActions } from '@/components/phlo/draft-lifecycle'
-import type { ApiAsset } from '@/lib/data/api/assets'
+import type { ListedTable } from '@/lib/data/api/tables'
 import type { DataProduct } from '@/lib/data/api/data-products'
 
 export const Route = createFileRoute('/_app/data-products/$productId')({
@@ -21,7 +20,7 @@ export const Route = createFileRoute('/_app/data-products/$productId')({
   component: ProductPage,
 })
 function ProductPage() {
-  const { product, assets } = Route.useLoaderData()
+  const { product, tables } = Route.useLoaderData()
   const router = useRouter()
   const navigate = Route.useNavigate()
   const [editing, setEditing] = React.useState(false)
@@ -94,7 +93,7 @@ function ProductPage() {
               key={`${product.env}:${product.product_id}:${product.version}`}
               env={product.env}
               product={product}
-              assets={assets.items}
+              tables={tables}
               onCancel={() => setEditing(false)}
               onCreated={() => {
                 setEditing(false)
@@ -159,7 +158,7 @@ function ProductPage() {
                   key={member.dataset_id}
                   member={member}
                   env={product.env}
-                  asset={assets.items.find(
+                  table={tables.find(
                     (item) => item.relation === member.dataset_id,
                   )}
                 />
@@ -210,44 +209,47 @@ function ProductPage() {
 
 function ProductMember({
   member,
-  asset,
+  table,
   env,
 }: {
   member: DataProduct['members'][number]
-  asset: ApiAsset | undefined
+  table: ListedTable | undefined
   env: string
 }) {
   return (
     <article className="space-y-2 p-3.5">
-      <MemberAssetHeader
-        asset={asset}
-        datasetId={member.dataset_id}
-        env={env}
-      />
+      <MemberHeader table={table} datasetId={member.dataset_id} env={env} />
       <p className="text-xs text-muted-foreground">
-        {asset?.description ?? 'No asset description available.'}
+        {table?.description ?? 'Nobody has said what this is yet.'}
       </p>
       <MemberGovernance member={member} />
     </article>
   )
 }
-function MemberAssetHeader({
-  asset,
+
+const standing = {
+  up_to_date: { label: 'Up to date', tone: 'ok' },
+  late: { label: 'Late', tone: 'bad' },
+  stopped: { label: 'Failed', tone: 'bad' },
+  never_loaded: { label: 'Never loaded', tone: 'neutral' },
+} as const
+
+function MemberHeader({
+  table,
   datasetId,
   env,
 }: {
-  asset: ApiAsset | undefined
+  table: ListedTable | undefined
   datasetId: string
   env: string
 }) {
-  const freshness = asset?.freshness_status ?? 'unknown'
-  const tones = { fresh: 'ok', stale: 'bad', unknown: 'neutral' } as const
+  const state = table ? standing[table.state] : null
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      {asset ? (
+      {table ? (
         <Link
           to="/assets/$assetId"
-          params={{ assetId: asset.id }}
+          params={{ assetId: table.asset_id }}
           search={{ env }}
           className="break-all font-mono text-[13px]"
         >
@@ -256,17 +258,13 @@ function MemberAssetHeader({
       ) : (
         <code className="text-[13px]">{datasetId}</code>
       )}
-      <span className="text-xs text-muted-foreground">
-        {asset?.row_count == null
-          ? 'Rows not observed'
-          : `${formatInventoryCount(asset.row_count)} rows`}
-      </span>
-      <Badge variant={tones[freshness]}>
-        {freshness === 'unknown' ? 'Freshness unknown' : freshness}
+      <Badge variant={state?.tone ?? 'neutral'}>
+        {state?.label ?? 'Not a table here'}
       </Badge>
     </div>
   )
 }
+
 function MemberGovernance({
   member,
 }: {

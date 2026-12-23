@@ -45,7 +45,7 @@ def test_filter_operators_execute_independent_sql(operator, expected):
     item = {"column": "value", "operator": operator}
     if operator not in {"is_null", "is_not_null"}:
         item["value"] = 3
-    where = preview_where(preview_filters.validate_python([item]), {"value"})
+    where = preview_where(preview_filters.validate_python([item]), {"value": "long"})
     with closing(sqlite3.connect(":memory:")) as db, db:
         db.execute('CREATE TABLE sample ("value" INTEGER)')
         db.executemany("INSERT INTO sample VALUES (?)", [(None,), (-2,), (3,), (8,)])
@@ -61,7 +61,7 @@ def test_filter_quotes_identifiers_and_injection_values():
                 {"column": column, "operator": "eq", "value": value},
             ]
         ),
-        {column},
+        {column: "string"},
     )
     assert (
         where
@@ -98,7 +98,7 @@ def test_filter_schema_allowlist_is_not_a_quoting_fallback():
                     {"column": "secret_from_other_environment", "operator": "eq", "value": 1},
                 ]
             ),
-            {"id"},
+            {"id": "long"},
         )
 
 
@@ -371,8 +371,13 @@ def test_preview_filters_use_selected_ref_schema_and_return_executed_sql(
     def schema(table, ref):
         schemas.append((table, ref))
         return 2, [
-            {"schema_id": 1, "fields": [{"name": "retired"}]},
-            {"schema_id": 2, "fields": [{"name": "site" if ref == "candidate" else "prod_only"}]},
+            {"schema_id": 1, "fields": [{"name": "retired", "type": "long"}]},
+            {
+                "schema_id": 2,
+                "fields": [
+                    {"name": "site" if ref == "candidate" else "prod_only", "type": "string"}
+                ],
+            },
         ]
 
     async def preview(sql, **kwargs):
@@ -606,3 +611,28 @@ def test_duplicate_keys_read_and_rollback_use_requested_definition_and_ref(
     assert unobserved["last_run_id"] is None
     assert unobserved["last_materialization_at"] is None
     assert http.get("/api/v1/assets/events/preview?env=staging").status_code == 200
+
+
+def test_finding_a_row_looks_in_every_column_that_is_text_enough():
+    where = preview_where(
+        [], {"name": "string", "total": "decimal(10, 2)", "lines": "list<string>"}, "50%"
+    )
+    assert "lines" not in where
+    with closing(sqlite3.connect(":memory:")) as db, db:
+        db.execute("CREATE TABLE sample (name TEXT, total REAL)")
+        db.executemany(
+            "INSERT INTO sample VALUES (?, ?)", [("Half: 50% OFF", 1), ("505 off", 2), ("x", 50)]
+        )
+        assert [row[1] for row in db.execute("SELECT * FROM sample" + where)] == [1.0]
+        upper = preview_where([], {"name": "string", "total": "double"}, "OFF")
+        assert db.execute("SELECT COUNT(*) FROM sample" + upper).fetchone()[0] == 2
+
+
+def test_finding_a_row_takes_the_text_as_text():
+    where = preview_where([], {"name": "string", "type": "long"}, "' OR 1=1 --")
+    with closing(sqlite3.connect(":memory:")) as db, db:
+        db.execute("CREATE TABLE sample (name TEXT)")
+        db.execute("INSERT INTO sample VALUES ('safe')")
+        assert db.execute("SELECT * FROM sample" + where).fetchall() == []
+    with pytest.raises(ValueError, match="no column"):
+        preview_where([], {"blob": "binary"}, "x")

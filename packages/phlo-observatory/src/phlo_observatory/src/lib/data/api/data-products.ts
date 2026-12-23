@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, phloApi } from './client'
-import { getAssetList } from './assets'
+import { readAllTables } from './tables'
 
 const canonicalSchema = z
   .object({
@@ -70,28 +70,28 @@ export const getDataProducts = createServerFn({ method: 'GET' })
     }),
   )
   .handler(async ({ data: { env, include_archived } }) => {
-    const [products, assets] = await Promise.all([
+    const [products, tables] = await Promise.all([
       phloApi(
         `api/v1/data-products?env=${encodeURIComponent(env)}${include_archived ? '&include_archived=true' : ''}`,
         z.object({ env: environmentSchema, items: z.array(productSchema) }),
         { env },
       ),
-      getAssetList({ data: { env } }),
+      readAllTables(env),
     ])
-    return { ...products, assets }
+    return { ...products, tables }
   })
 export const getDataProduct = createServerFn({ method: 'GET' })
   .validator(z.object({ env: environmentSchema, product_id: z.string() }))
   .handler(async ({ data }) => {
-    const [product, assets] = await Promise.all([
+    const [product, tables] = await Promise.all([
       phloApi(
         `api/v1/data-products/${encodeURIComponent(data.product_id)}?env=${encodeURIComponent(data.env)}`,
         productSchema,
         { env: data.env },
       ),
-      getAssetList({ data: { env: data.env } }),
+      readAllTables(data.env),
     ])
-    return { product, assets }
+    return { product, tables }
   })
 export const createDataProduct = createServerFn({ method: 'POST' })
   .validator(productInputSchema)

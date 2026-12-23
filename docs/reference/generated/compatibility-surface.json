@@ -12566,7 +12566,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 268,
+    "http_routes": 275,
     "python_api_names": 60
   },
   "entry_points": {
@@ -12911,6 +12911,13 @@
     "GET /api/v1/staging/promotions/candidate",
     "POST /api/v1/staging/promotions/candidate/checks",
     "POST /api/v1/staging/resync",
+    "GET /api/v1/table-lists",
+    "POST /api/v1/table-lists",
+    "DELETE /api/v1/table-lists/{list_id}",
+    "PUT /api/v1/table-lists/{list_id}",
+    "GET /api/v1/tables",
+    "GET /api/v1/tables/about",
+    "GET /api/v1/tables/map",
     "GET /api/v1/tables/{table_name}/access",
     "POST /api/v1/tables/{table_name}/rollback",
     "GET /api/v1/tables/{table_name}/schema-history",

@@ -546,9 +546,14 @@ function TablesPanel({ env, view }: { env: Env; view: HomeView }) {
             key={row.team}
             className="grid grid-cols-[84px_minmax(0,1fr)_28px] items-center gap-2 text-[12.5px]"
           >
-            <span className="truncate" title={row.team}>
+            <Link
+              to="/assets"
+              search={{ env, team: row.team, state: 'attention' }}
+              title={row.team}
+              className="truncate text-foreground hover:text-link"
+            >
               {teamName(row.team)}
-            </span>
+            </Link>
             <span
               aria-hidden
               className="flex h-[5px] overflow-hidden rounded-full bg-ok-bar"

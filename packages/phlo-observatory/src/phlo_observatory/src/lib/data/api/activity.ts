@@ -1,7 +1,7 @@
 /** Reads what the lakehouse has been doing: runs by outcome, team and cause, and their logs. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, optionalRead, phloApi } from './client'
+import { environmentSchema, optionalRead, phloApi, query } from './client'
 import { maintenanceSchema } from './pipelines'
 
 const count = z.number().int().nonnegative()
@@ -283,13 +283,6 @@ export const rangeHours: Record<ActivityRange, number> = {
   '24h': 24,
   '7d': 168,
   '30d': 720,
-}
-
-function query(values: Record<string, string | number | undefined>) {
-  const params = new URLSearchParams()
-  for (const [name, value] of Object.entries(values))
-    if (value !== undefined && value !== '') params.set(name, String(value))
-  return params.toString()
 }
 
 export const readActivity = (env: string, range: ActivityRange) =>

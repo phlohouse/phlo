@@ -174,31 +174,23 @@ try {
     ['staging', 'staging_orders', 7, 'candidate'],
   ]) {
     browser('open', `${base}/assets?env=${env}`)
-    browser('wait', 'table[aria-label="Assets"] tbody')
-    const inventory = browser('get', 'text', 'table[aria-label="Assets"]').text
-    assert.match(inventory, new RegExp(`raw/${asset}`))
-    assert.doesNotMatch(
-      inventory,
-      env === 'prod' ? /raw\/staging_/ : /raw\/production_/,
-    )
+    browser('wait', '[aria-label="Tables"] li')
+    const inventory = browser('get', 'text', '[aria-label="Tables"]').text
+    assert.match(inventory, new RegExp(asset))
+    assert.doesNotMatch(inventory, env === 'prod' ? /staging_/ : /production_/)
     browser('open', `${base}/assets/raw%2F${asset}?env=${env}&tab=data`)
-    browser('wait', 'table[aria-label="Asset preview"] tbody')
+    browser('wait', 'main table tbody')
     assert.equal(
       browser('eval', 'document.querySelector("main table tbody").rows.length')
         .result,
       rows,
     )
     const preview = browser('get', 'text', 'main').text
-    assert.match(preview, new RegExp(`${rows} preview rows · ref ${ref}`))
+    assert.match(preview, new RegExp(`${rows} rows`))
     assert.match(preview, /O-20260701-0001/)
     assert.doesNotMatch(preview, /fixture-only/)
-    browser('open', `${base}/assets/raw%2F${asset}?env=${env}&tab=snapshots`)
-    browser('wait', 'table[aria-label="Iceberg snapshots"] tbody')
-    const snapshot = browser(
-      'eval',
-      'document.querySelector("main table tbody td").textContent',
-    ).result
-    assert.match(snapshot, /^\d{16,19}$/)
+    browser('open', `${base}/assets/raw%2F${asset}?env=${env}&tab=history`)
+    browser('wait', '--text', 'In use now')
     browser('open', `${base}/pipelines?env=${env}`)
     browser('wait', 'table[aria-label="Jobs"] tbody')
     assert.match(

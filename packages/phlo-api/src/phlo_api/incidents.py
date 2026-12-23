@@ -506,6 +506,20 @@ def list_query_executions(env: Environment, nessie_ref: str, limit: int) -> list
         ]
 
 
+def count_query_statements(
+    env: Environment, nessie_ref: str, since: datetime
+) -> list[tuple[str, int]]:
+    """How often each statement ran. For counting what was read, never for showing a statement."""
+    with _transaction() as connection, connection.cursor() as cur:
+        cur.execute(
+            """SELECT statement,count(*) FROM phlo.query_execution
+               WHERE env=%s AND nessie_ref=%s AND completed_at >= %s
+               GROUP BY statement ORDER BY count(*) DESC LIMIT 5000""",
+            (env, nessie_ref, since),
+        )
+        return [(row[0], row[1]) for row in cur.fetchall()]
+
+
 def load_query_execution(query_id: str, env: Environment, actor: str) -> dict[str, Any] | None:
     """Return confidential evidence only to its initiating actor in the same environment."""
     with _transaction() as connection, connection.cursor() as cur:

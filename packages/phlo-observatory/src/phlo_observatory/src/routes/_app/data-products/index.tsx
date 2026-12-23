@@ -82,7 +82,7 @@ function ProductsPage() {
           {creating ? (
             <NewProduct
               env={data.env}
-              assets={data.assets.items}
+              tables={data.tables}
               onCancel={() => setCreating(false)}
               onCreated={(product) => {
                 void router.invalidate()
@@ -139,11 +139,6 @@ function ProductsPage() {
               {data.items.length
                 ? 'No products match this search.'
                 : 'No data products declared in this environment. Create a draft collection from the actual asset inventory.'}
-            </p>
-          ) : null}
-          {data.assets.next_cursor ? (
-            <p className="text-xs text-muted-foreground">
-              The new-product picker is limited to the first 100 asset records.
             </p>
           ) : null}
         </div>

@@ -117,14 +117,15 @@ describe('Incident query parity contracts', () => {
       ),
     )
     vi.mocked(getAssetDetail).mockResolvedValue({
-      kind: 'schema',
-      data: { items: [] },
+      kind: 'columns',
+      history: null,
+      access: null,
     } as never)
     const detail = await getIncidentDetail({
       data: { env: 'staging', id: incident.id },
     })
     expect(getAssetDetail).toHaveBeenCalledWith({
-      data: { env: 'staging', id: 'bronze/orders', tab: 'schema' },
+      data: { env: 'staging', id: 'bronze/orders', tab: 'columns' },
     })
     expect(phloApi).toHaveBeenCalledWith(
       'api/v1/assets/bronze%2Forders/runs?env=staging&limit=100',
@@ -138,6 +139,6 @@ describe('Incident query parity contracts', () => {
     ).toBe(false)
     expect(detail.runs.items.map((run) => run.run_id)).toEqual(['related'])
     expect(detail.runs.truncated).toBe(true)
-    expect(detail.investigation.kind).toBe('schema')
+    expect(detail.investigation.kind).toBe('columns')
   })
 })

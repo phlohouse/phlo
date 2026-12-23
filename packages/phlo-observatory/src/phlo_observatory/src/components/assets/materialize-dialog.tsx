@@ -129,7 +129,7 @@ function useMaterialization({
           setRefError(
             error instanceof Error
               ? error.message
-              : 'Write references unavailable.',
+              : 'The branches could not be read.',
           )
       })
     return () => {
@@ -189,7 +189,9 @@ function useMaterialization({
           kind: 'failed',
           intent,
           message:
-            error instanceof Error ? error.message : 'Estimate unavailable.',
+            error instanceof Error
+              ? error.message
+              : 'phlo could not work out what will run.',
         })
     }
   }
@@ -278,9 +280,7 @@ function useMaterialization({
       setState({
         kind: 'failed',
         message:
-          error instanceof Error
-            ? error.message
-            : 'Materialization request failed.',
+          error instanceof Error ? error.message : 'It could not be started.',
       })
     } finally {
       submitting.current = false
@@ -354,23 +354,22 @@ function LoadingFields({
     <>
       {namedJobs.length ? (
         <Field>
-          <FieldLabel htmlFor="mz-job">Execution</FieldLabel>
+          <FieldLabel htmlFor="mz-job">How to run it</FieldLabel>
           {op.locked ? (
-            <Mono>{op.job || 'Automatic asset run'}</Mono>
+            <Mono>{op.job || 'The table by itself'}</Mono>
           ) : (
             <Select
               id="mz-job"
               value={op.job}
               onValueChange={op.setJob}
               options={[
-                { value: '', label: 'Automatic asset run' },
+                { value: '', label: 'The table by itself' },
                 ...namedJobs.map((name) => ({ value: name, label: name })),
               ]}
             />
           )}
           <FieldDescription>
-            Choose a named job when its configuration matters. Automatic runs
-            use the selected assets' default configuration.
+            Choose a job when the table needs that job’s settings.
           </FieldDescription>
         </Field>
       ) : null}
@@ -390,18 +389,18 @@ function LoadingFields({
         >
           <OptionCard
             value="latest"
-            title="Next increment only"
-            hint="Runs the latest available partition, or the source's configured incremental load."
+            title="What’s new"
+            hint="Loads the newest day, or whatever its source has added since the last load."
           />
           <OptionCard
             value="backfill"
-            title="Backfill a time range"
-            hint="Reloads available time-window partitions using their orchestrator configuration."
+            title="Some older days"
+            hint="Loads the days you choose again."
           />
           <OptionCard
             value="full"
-            title="Full refresh"
-            hint="Rebuilds a dbt table on a work branch. Requires confirmation and recent MFA."
+            title="Everything again"
+            hint="Builds a dbt table from the start, on a branch. You need to have signed in with a second step in the last five minutes."
           />
         </RadioGroup>
       </div>
@@ -421,7 +420,9 @@ function LoadingFields({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="mz-to">To (UTC, exclusive)</FieldLabel>
+              <FieldLabel htmlFor="mz-to">
+                Up to, not including (UTC)
+              </FieldLabel>
               <Input
                 id="mz-to"
                 type="datetime-local"
@@ -440,7 +441,7 @@ function LoadingFields({
               disabled={op.locked}
               onClick={onExplicitPartitions}
             >
-              Use explicit partition keys
+              Name the days or parts yourself
             </Button>
           ) : null}
         </>
@@ -449,26 +450,20 @@ function LoadingFields({
   )
 }
 
-function WriteTargetField({
-  operation: op,
-  env,
-}: {
-  operation: Materialization
-  env: Env
-}) {
+function WriteTargetField({ operation: op }: { operation: Materialization }) {
   if (op.noBranches)
     return (
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13.5px] font-medium">Write to</span>
+        <span className="text-[13.5px] font-medium">Where it goes</span>
         <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
-          The live tables. This project&apos;s table store has no branches.
+          The table everyone sees.
         </p>
       </div>
     )
   return (
     <div className="flex flex-col gap-1.5">
       <span id="mz-target" className="text-[13.5px] font-medium">
-        Write to
+        Where it goes
       </span>
       {op.locked ? (
         <Mono>{op.target}</Mono>
@@ -498,12 +493,10 @@ function WriteTargetField({
         onClick={() => op.setBranchOpen(true)}
         className="self-start"
       >
-        Create work branch
+        Make a branch to try it on
       </Button>
       <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
-        Only existing branches in {env} are writable. New work branches are
-        selected and planned here. Protected writes are blocked in regulated
-        mode; merge separately with a signature.
+        On a branch, nobody’s reports use it until you merge it.
       </p>
       {op.refError ? (
         <p role="alert" className="m-0 text-sm text-bad-text">
@@ -525,12 +518,12 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           aria-label="Verified materialization plan"
         >
           <Stat
-            label="Planned runs"
+            label="Runs"
             value={op.ready.partition_count}
             className="[&>span:first-of-type]:text-[15px]"
           />
           <Stat
-            label="Selected assets"
+            label="Tables"
             value={op.ready.selected_assets.length}
             className="[&>span:first-of-type]:text-[15px]"
           />
@@ -547,7 +540,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
         }
         onClick={() => void op.refreshEstimate()}
       >
-        {pending ? 'Planning…' : 'Review plan'}
+        {pending ? 'Looking…' : 'See what will run'}
       </Button>
       {op.estimate.kind === 'failed' && op.estimate.intent === op.intent ? (
         <p role="alert" className="m-0 text-sm text-bad-text">
@@ -560,7 +553,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           className="flex flex-col gap-1.5 break-words text-[12.5px] text-muted-foreground"
         >
           <span>
-            Write ref{' '}
+            Goes to{' '}
             <Mono>
               {op.ready.nessie_ref}
               {op.ready.ref_hash ? `@${op.ready.ref_hash.slice(0, 12)}` : null}
@@ -568,22 +561,22 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           </span>
           <span>
             {op.ready.job_selection === 'automatic'
-              ? 'Automatic asset run'
+              ? 'The table by itself'
               : op.ready.job_name}{' '}
-            · execution revision{' '}
+            · its code as of{' '}
             <Mono>{op.ready.job_snapshot_id?.slice(0, 12)}</Mono>
           </span>
-          <span>Assets: {op.ready.selected_assets.join(', ')}</span>
+          <span>Tables: {op.ready.selected_assets.join(', ')}</span>
           <span>
             {op.ready.partition_keys.length
-              ? `Partitions: ${op.ready.partition_keys.join(', ')}`
-              : 'No partition key. One configured run.'}
+              ? `For ${op.ready.partition_keys.join(', ')}`
+              : 'All in one run.'}
           </span>
         </div>
       ) : null}
       <p className="m-0 text-[12.5px] text-muted-foreground">
-        The plan verifies run count, asset selection and write ref. Future rows,
-        bytes, duration and cost are not estimated.
+        This shows what will run before anything does. phlo can’t say yet how
+        long it takes or how many rows come in.
       </p>
     </>
   )
@@ -599,10 +592,9 @@ function OperationResult({
   if (op.state.kind === 'failed')
     return (
       <div role="alert" className="text-sm text-bad-text">
-        {op.state.message} Retry reuses the same operation key. Inspect run
-        history if the response was lost.{' '}
+        {op.state.message} Trying again never runs it twice.{' '}
         <Button type="button" variant="outline" onClick={() => op.reset(false)}>
-          Edit and re-estimate
+          Change something
         </Button>
       </div>
     )
@@ -611,9 +603,9 @@ function OperationResult({
   return (
     <div role="status" className="flex flex-col gap-2 text-sm">
       {result.accepted
-        ? 'The orchestrator accepted the planned runs.'
-        : 'The orchestrator did not accept every planned run. Check the launched runs before starting another operation.'}{' '}
-      Acceptance is not completion.
+        ? 'It has started.'
+        : 'Not every run started. Look at the ones that did before you try again.'}{' '}
+      It isn’t done yet: follow it in the run.
       {result.run_ids.map((run) => (
         <Link
           key={run}
@@ -621,18 +613,18 @@ function OperationResult({
           params={{ jobName: result.job_name }}
           search={{ env, run }}
         >
-          View run {run}
+          See the run {run.slice(0, 8)}
         </Link>
       ))}
       {result.runs
         .filter((run) => !run.accepted)
         .map((run, index) => (
           <p key={index} role="alert">
-            {run.message || 'Run was not accepted.'}
+            {run.message || 'This run did not start.'}
           </p>
         ))}
       <Button type="button" variant="outline" onClick={() => op.reset(true)}>
-        New materialization
+        Update it again
       </Button>
     </div>
   )
@@ -648,7 +640,7 @@ function OperationFooter({
   return (
     <DialogFooter className="flex-wrap">
       <span className="w-full text-[13px] text-muted-foreground sm:w-auto">
-        Runs in the orchestrator with a pinned plan
+        Runs exactly what is listed above
       </span>
       <Button
         type="button"
@@ -671,14 +663,14 @@ function OperationFooter({
         }
       >
         {op.state.kind === 'pending'
-          ? 'Submitting…'
+          ? 'Starting…'
           : op.state.kind === 'failed'
-            ? 'Retry request'
+            ? 'Try again'
             : op.mode === 'latest'
-              ? 'Run now'
+              ? 'Update now'
               : op.mode === 'full'
-                ? 'Start full refresh'
-                : 'Start backfill'}
+                ? 'Load everything again'
+                : 'Load these days'}
       </Button>
     </DialogFooter>
   )
@@ -700,10 +692,14 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
           className="flex min-h-0 flex-col"
         >
           <DialogHeader>
-            <DialogTitle>Materialize</DialogTitle>
+            <DialogTitle>
+              {props.initialMode === 'backfill'
+                ? 'Load older days'
+                : 'Update now'}
+            </DialogTitle>
             <DialogDescription>
               <Mono className="text-foreground">{assetId}</Mono> · via{' '}
-              <Mono>{op.job || 'Automatic asset run'}</Mono> · {env}
+              <Mono>{op.job || 'The table by itself'}</Mono> · {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
@@ -712,19 +708,19 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
               jobs={jobs}
               onExplicitPartitions={onExplicitPartitions}
             />
-            <WriteTargetField operation={op} env={env} />
+            <WriteTargetField operation={op} />
             <CheckLine
               checked={op.rebuild}
               disabled={op.locked}
               onCheckedChange={op.setRebuild}
             >
-              Also rebuild downstream assets in the same execution
+              Also update the tables built from it
             </CheckLine>
             <EstimatePanel operation={op} />
             {op.mode === 'full' ? (
               <Field>
                 <FieldLabel htmlFor="mz-confirm">
-                  Type {assetId} to confirm full refresh
+                  Type {assetId} to load everything again
                 </FieldLabel>
                 <Input
                   id="mz-confirm"
@@ -733,8 +729,8 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
                   onChange={(event) => op.setDestructive(event.target.value)}
                 />
                 <FieldDescription>
-                  Full refresh replaces data. The API requires a verified human
-                  MFA session from the last five minutes.
+                  This replaces every row. You need to have signed in with a
+                  second step in the last five minutes.
                 </FieldDescription>
               </Field>
             ) : null}
@@ -743,9 +739,9 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
               disabled={op.locked || !op.ready}
               onCheckedChange={op.setConfirmed}
             >
-              I confirm this operation in {env} on{' '}
+              Yes, change {env} on{' '}
               {op.target ||
-                (op.noBranches ? 'the live tables' : 'the selected branch')}
+                (op.noBranches ? 'the table everyone sees' : 'this branch')}
               .
             </CheckLine>
             <OperationResult operation={op} env={env} />

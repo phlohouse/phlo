@@ -14,11 +14,10 @@ import binascii
 import json
 import statistics
 from collections import Counter, defaultdict
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from croniter import CroniterError, croniter
@@ -37,7 +36,8 @@ from phlo_api.activity import (
     RunState,
     Scene,
     SeenRun,
-    Table,
+    TableStanding,
+    downstream,
     failure_reasons,
     read_scene,
 )
@@ -51,9 +51,9 @@ from phlo_api.v1_contract import Environment, WireModel
 router = APIRouter(tags=["v1 activity"])
 
 _AHEAD = timedelta(hours=1)
+# Something that runs less often than this has no next time worth showing.
+_FAR_AHEAD = timedelta(days=366)
 _MOST_TURNS = 60
-
-TableStanding = Literal["stopped", "late", "never_loaded", "up_to_date"]
 
 
 class TeamTables(WireModel):
@@ -153,21 +153,10 @@ class ActivityRunPage(WireModel):
     next_cursor: str | None = None
 
 
-def _table_state(scene: Scene, asset: str, table: Table) -> TableStanding:
-    stop = scene.stops.get(asset)
-    if stop is not None and stop.state != "recovered":
-        return "stopped"
-    if table.late:
-        return "late"
-    if scene.never_loaded(asset):
-        return "never_loaded"
-    return "up_to_date"
-
-
 def _table_counts(scene: Scene) -> TableCounts:
     teams: dict[str, Counter[str]] = defaultdict(Counter)
     for asset, table in scene.tables.items():
-        teams[table.team][_table_state(scene, asset, table)] += 1
+        teams[table.team][scene.standing(asset)] += 1
     rows = [
         TeamTables(
             team=team,
@@ -307,7 +296,7 @@ async def v1_activity_tables(
     found = [
         StandingTable(asset_id=asset, team=table.team, state=standing, owned=table.owned)
         for asset, table in sorted(scene.tables.items())
-        if (standing := _table_state(scene, asset, table)) == (state or standing)
+        if (standing := scene.standing(asset)) == (state or standing)
         and (owned is None or table.owned == owned)
         and (not team or table.team in team)
     ]
@@ -347,8 +336,8 @@ async def v1_activity_reason(
         tables=tables,
         retry_run_ids=list(retry),
         downstream_count=sum(
-            _table_state(scene, asset, scene.tables[asset]) in {"up_to_date", "late"}
-            for asset in _downstream(scene.tables, standing)
+            scene.standing(asset) in {"up_to_date", "late"}
+            for asset in downstream(scene.tables, standing)
             if asset in scene.tables
         ),
     )
@@ -424,17 +413,46 @@ async def v1_activity_retry(
     return RetryResult(env=env, reason_id=reason_id, items=items)
 
 
-def _turns(cron: str, timezone: str | None, start: datetime, end: datetime) -> list[datetime]:
+def _turns(
+    cron: str,
+    timezone: str | None,
+    start: datetime,
+    end: datetime,
+    most: int = _MOST_TURNS,
+) -> list[datetime]:
     """When a cron starts something between two moments."""
     try:
         zone = ZoneInfo(timezone) if timezone else UTC
         turns = croniter(cron, start.astimezone(zone))
         found: list[datetime] = []
-        while len(found) < _MOST_TURNS and (turn := turns.get_next(datetime)) < end:
+        while len(found) < most and (turn := turns.get_next(datetime)) < end:
             found.append(turn)
     except (CroniterError, ZoneInfoNotFoundError, ValueError):
         return []
     return found
+
+
+async def next_load(
+    request: Request, env: Environment, asset: str, allowed: frozenset[str]
+) -> datetime | None:
+    """When a schedule next loads this table, or ``None`` when nothing starts it on a clock."""
+    _, repositories, assets = await v1_jobs._job_data(request, env, allowed)
+    jobs = {
+        job for (_, job), keys in assets.items() if asset in {"/".join(parts) for parts in keys}
+    }
+    now = datetime.now(UTC)
+    turns: list[datetime] = []
+    for schedule in v1_jobs._schedules(repositories):
+        if schedule.status != "RUNNING":
+            continue
+        if schedule.kind == "schedule":
+            crons = [(schedule.cron, schedule.timezone)] if schedule.job_id in jobs else []
+        else:
+            crons = [(own.cron, own.timezone) for own in schedule.assets if own.asset_id == asset]
+        for cron, timezone in crons:
+            if cron:
+                turns += _turns(cron, timezone, now, now + _FAR_AHEAD, most=1)
+    return min(turns, default=None)
 
 
 @router.get("/run-activity/upcoming", response_model=Upcoming)
@@ -463,18 +481,6 @@ async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> 
         next=sorted(name for turn, name in turns if turn == first)[:LISTED_TABLES],
         paused=sum(schedule.status != "RUNNING" for schedule in schedules),
     )
-
-
-def _downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
-    found: set[str] = set()
-    waiting = list(start)
-    while waiting:
-        table = tables.get(waiting.pop())
-        for asset in table.feeds if table is not None else ():
-            if asset not in found and asset not in start:
-                found.add(asset)
-                waiting.append(asset)
-    return found
 
 
 def _activity_run(scene: Scene, seen: SeenRun) -> ActivityRun:

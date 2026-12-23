@@ -270,18 +270,13 @@ class DbtSpecTranslator:
         return name
 
     def get_description(self, dbt_resource_props: Mapping[str, Any]) -> str:
-        """Build the asset description from the model's dbt description text.
+        """Return the model's dbt description, empty when nobody has written one.
 
-        Prefixes the model name and, when
-        PHLO_DBT_INCLUDE_COMPILED_SQL_IN_DESCRIPTION is enabled, appends the
+        When PHLO_DBT_INCLUDE_COMPILED_SQL_IN_DESCRIPTION is enabled, appends the
         compiled SQL (truncated per PHLO_DBT_COMPILED_SQL_MAX_BYTES).
         """
-        model_name = str(dbt_resource_props.get("name", ""))
-        docstring = str(dbt_resource_props.get("description") or "")
-
-        parts = [f"dbt model {model_name}"]
-        if docstring:
-            parts.append(docstring)
+        docstring = str(dbt_resource_props.get("description") or "").strip()
+        parts = [docstring] if docstring else []
 
         if DbtDescriptionSettings().include_compiled_sql_in_description:
             max_bytes = DbtTranslatorSettings().compiled_sql_max_bytes

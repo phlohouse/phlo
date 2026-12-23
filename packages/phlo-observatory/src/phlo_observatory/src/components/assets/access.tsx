@@ -7,15 +7,21 @@ import {
   restrictedLabel,
   restrictedReaders,
 } from '@/lib/table-access'
-import { Eyebrow } from '@/components/phlo/page'
+import { moment, useTimeZone } from '@/lib/time'
+import { Eyebrow, KeyValues } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import type { ColumnAccess } from '@/lib/table-access'
-import type { ApiAssetDetail, TableAccess } from '@/lib/data/api/assets'
+import type {
+  ApiAssetDetail,
+  ApiAssetQueryUsage,
+  ApiAssetUsage,
+  TableAccess,
+} from '@/lib/data/api/assets'
 
-const pad = 'px-4 py-5 lg:px-7'
+const pad = 'px-4 py-6 lg:px-8'
 
 type Policy = NonNullable<TableAccess['policy']>
 
@@ -23,14 +29,14 @@ const statusBadge: Record<
   TableAccess['status'],
   { label: string; variant: 'ok' | 'bad' | 'warn' | 'neutral' }
 > = {
-  protected: { label: 'Protected by access_policies', variant: 'ok' },
-  open: { label: 'No access policy', variant: 'neutral' },
+  protected: { label: 'Some of it is hidden', variant: 'ok' },
+  open: { label: 'Open to everyone', variant: 'neutral' },
   not_configured: {
-    label: 'access_policies not configured',
+    label: 'Open to everyone',
     variant: 'neutral',
   },
-  invalid: { label: 'access_policies invalid', variant: 'bad' },
-  unenforced: { label: 'access_policies not enforced', variant: 'bad' },
+  invalid: { label: 'The rules are wrong', variant: 'bad' },
+  unenforced: { label: 'The rules aren’t applied', variant: 'bad' },
 }
 
 const surfaceVariant = {
@@ -45,7 +51,7 @@ function Surfaces({ data }: { data: TableAccess }) {
   )
   return (
     <div className="flex flex-col gap-3">
-      <Eyebrow>Where masks apply</Eyebrow>
+      <Eyebrow>Where this holds</Eyebrow>
       {enforcers.map((enforcer) => (
         <div
           key={enforcer.engine}
@@ -55,7 +61,7 @@ function Surfaces({ data }: { data: TableAccess }) {
             <Mono className="text-[13px] font-medium">{enforcer.engine}</Mono>
             {enforcer.selected ? (
               <Badge variant="branch" size="sm">
-                Selected engine
+                Used here
               </Badge>
             ) : null}
           </div>
@@ -82,17 +88,17 @@ function Surfaces({ data }: { data: TableAccess }) {
       ))}
       {!enforcers.length ? (
         <span className="text-[13px] text-muted-foreground">
-          No installed engine declares the access_policy_enforcer capability.
+          No installed engine can hide columns or rows.
         </span>
       ) : null}
       {data.unenforced_engines.length ? (
         <div className="flex flex-col gap-1.5 rounded-[10px] bg-warn-soft p-3 text-[12.5px] text-warn-ink">
-          <span className="font-medium">Not covered</span>
+          <span className="font-medium">Not hidden everywhere</span>
           <span>
             {data.unenforced_engines.join(', ')}{' '}
-            {data.unenforced_engines.length === 1 ? 'does' : 'do'} not apply
-            access_policies. Anyone reading this data there, such as a published
-            copy, sees raw values.
+            {data.unenforced_engines.length === 1 ? 'does' : 'do'} not hide
+            anything. Whoever reads this data there, such as from a published
+            copy, sees all of it.
           </span>
         </div>
       ) : null}
@@ -108,15 +114,15 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
   )
   return (
     <div className="flex flex-col gap-2.5">
-      <Eyebrow>Check a user</Eyebrow>
+      <Eyebrow>See what one person gets</Eyebrow>
       <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-        <span>User name, as the engine sees it</span>
+        <span>Their user name</span>
         <Input
           value={user}
           onChange={(event) => setUser(event.target.value)}
           placeholder="analyst"
           className="max-w-[320px] font-mono"
-          aria-label="User name to check"
+          aria-label="Their user name"
         />
       </label>
       {name ? (
@@ -141,7 +147,7 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
                       ? 'No access'
                       : restricted
                         ? restrictedLabel(policy)
-                        : 'Raw data'}
+                        : 'Everything'}
                   </Badge>
                 </span>
               </div>
@@ -155,14 +161,14 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
 
 function summary(data: TableAccess, policy: Policy | null) {
   if (policy)
-    return `${restrictedReaders(policy)} Where an engine runs as a service identity, every reader is restricted.`
+    return `${restrictedReaders(policy)} Some places, such as Observatory itself, read for everyone at once, so there nobody sees more.`
   if (data.status === 'open' && data.allow_listed_denied.length)
-    return `No access_policies entry masks ${data.table_name}. Every reader sees every column and row, except users an allow-list limits to other tables, who cannot read it.`
+    return 'Whoever can read it sees every column and every row. The people listed here cannot read it at all.'
   if (data.status === 'open')
-    return `No access_policies entry covers ${data.table_name}, so every reader sees every column and row.`
+    return `Everyone sees every column and every row. To hide some of it, add an entry for ${data.table_name} under access_policies in phlo.yaml.`
   if (data.status === 'not_configured')
-    return 'phlo.yaml has no access_policies, so every reader sees every column and row. Add an entry for this table to mask columns or filter rows.'
-  return 'The policies cannot be applied as configured, so this view cannot say who sees what.'
+    return `Everyone sees every column and every row. To hide some of it, add access_policies to phlo.yaml with an entry for ${data.table_name}.`
+  return 'The rules in phlo.yaml can’t be applied as they are written, so phlo can’t say who sees what.'
 }
 
 function AccessSummary({
@@ -176,7 +182,7 @@ function AccessSummary({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 text-[15px] font-medium">Column access</h3>
+        <h3 className="m-0 text-sm font-medium">Who sees what</h3>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
       <span className="text-[13px] text-muted-foreground">
@@ -207,7 +213,7 @@ function ColumnRow({ row }: { row: ColumnAccess }) {
         <Mono className="truncate">{row.name}</Mono>
         {!row.observed ? (
           <span className="text-[11.5px] text-warn-ink">
-            Not in the observed schema
+            Not a column of this table
           </span>
         ) : null}
       </span>
@@ -218,18 +224,18 @@ function ColumnRow({ row }: { row: ColumnAccess }) {
         {row.mask ? (
           <>
             <Badge variant="info" size="sm">
-              Masked
+              Hidden
             </Badge>
             <Mono className="text-[12.5px] [overflow-wrap:anywhere]">
               {row.mask}
             </Mono>
           </>
         ) : (
-          <span className="text-muted-foreground">Raw value</span>
+          <span className="text-muted-foreground">The value</span>
         )}
       </span>
       <span role="cell" className="text-muted-foreground">
-        Raw value
+        The value
       </span>
     </div>
   )
@@ -250,15 +256,15 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
         >
           <span role="columnheader">Column</span>
           <span role="columnheader">Type</span>
-          <span role="columnheader">Restricted readers see</span>
-          <span role="columnheader">Everyone else sees</span>
+          <span role="columnheader">Hidden from some</span>
+          <span role="columnheader">Everyone else</span>
         </div>
         {rows.map((row) => (
           <ColumnRow key={row.name} row={row} />
         ))}
         {!rows.length ? (
           <p className="px-4 py-3 text-sm text-muted-foreground">
-            No column schema has been observed.
+            phlo hasn’t read its columns yet.
           </p>
         ) : null}
       </div>
@@ -272,7 +278,7 @@ function RowFilter({ policy }: { policy: Policy }) {
       <Eyebrow>Rows</Eyebrow>
       {policy.row_filter ? (
         <span className="text-[13.5px]">
-          Restricted readers only see rows where{' '}
+          Those people only see rows where{' '}
           <Mono className="rounded-[5px] bg-soft px-1.5 py-0.5 text-[12.5px]">
             {policy.row_filter}
           </Mono>
@@ -280,7 +286,7 @@ function RowFilter({ policy }: { policy: Policy }) {
         </span>
       ) : (
         <span className="text-[13px] text-muted-foreground">
-          No row filter: every reader sees every row.
+          Everyone sees every row.
         </span>
       )}
     </div>
@@ -290,9 +296,7 @@ function RowFilter({ policy }: { policy: Policy }) {
 function PolicyUsers({ policy }: { policy: Policy }) {
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>
-        {policy.users ? 'Restricted users' : 'Unrestricted users'}
-      </Eyebrow>
+      <Eyebrow>{policy.users ? 'Hidden from' : 'Who sees everything'}</Eyebrow>
       <div className="flex flex-wrap gap-1.5">
         {(policy.users ?? policy.except_users ?? []).map((user) => (
           <Badge key={user} variant="outline">
@@ -302,16 +306,16 @@ function PolicyUsers({ policy }: { policy: Policy }) {
       </div>
       <span className="text-[12.5px] text-muted-foreground">
         {policy.users
-          ? 'Engines that know the user restrict only these users.'
-          : 'Engines that know the user restrict everyone but these users.'}{' '}
-        Policy entry <Mono>{policy.table}</Mono>
+          ? 'Everyone else sees everything.'
+          : 'It is hidden from everyone else.'}{' '}
+        The rule is <Mono>{policy.table}</Mono>
         {policy.catalog ? (
           <>
             {' '}
-            in catalog <Mono>{policy.catalog}</Mono>
+            in the catalogue <Mono>{policy.catalog}</Mono>
           </>
         ) : (
-          ' in every catalog'
+          ''
         )}
         .
       </span>
@@ -337,47 +341,104 @@ function AllowLists({ data }: { data: TableAccess }) {
     ) : null
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>Table allow-lists</Eyebrow>
-      {group('Allowed to read this table', data.allow_listed_readers)}
+      <Eyebrow>Who can read it at all</Eyebrow>
+      {group('Can read this table', data.allow_listed_readers)}
       {group('Cannot read this table', data.allow_listed_denied)}
       <span className="text-[12.5px] text-muted-foreground">
-        These users read only the tables their allow-lists name, on engines that
-        know the user.
+        These people can only read the tables that are named for them.
       </span>
     </div>
   )
 }
 
-const applicable = new Set<TableAccess['status']>([
-  'protected',
-  'open',
-  'not_configured',
-])
+/** How often people looked at the table lately. Only what phlo saw itself is counted. */
+function Use({
+  opened,
+  queries,
+}: {
+  opened: ApiAssetUsage | null
+  queries: ApiAssetQueryUsage | null
+}) {
+  const zone = useTimeZone()
+  const latest = [
+    ...(opened?.items ?? []).map((item) => item.observed_at),
+    ...(queries?.items ?? []).map((item) => item.occurred_at),
+  ]
+    .sort()
+    .at(-1)
+  const times = (
+    page: { items: Array<unknown>; next_cursor: string | null } | null,
+  ) =>
+    page
+      ? `${page.items.length}${page.next_cursor ? ' or more' : ''}`
+      : 'Not known'
+  return (
+    <div className="flex flex-col gap-2">
+      <Eyebrow>How much it’s used</Eyebrow>
+      <KeyValues
+        keyWidth={150}
+        className="text-[13px]"
+        items={[
+          ['Opened here', times(opened)],
+          ['Read by queries', times(queries)],
+          [
+            'Last used',
+            latest
+              ? moment(latest, zone, new Date().toISOString())
+              : 'Not seen yet',
+          ],
+        ]}
+      />
+      <span className="text-[12.5px] text-muted-foreground">
+        phlo counts what it sees. Tools that read the files themselves aren’t in
+        it.
+      </span>
+    </div>
+  )
+}
 
 export function AccessTab({
   asset,
   data,
+  opened,
+  queries,
 }: {
   asset: ApiAssetDetail
-  data: TableAccess
+  data: TableAccess | null
+  opened: ApiAssetUsage | null
+  queries: ApiAssetQueryUsage | null
 }) {
-  const policy = data.status === 'protected' ? data.policy : null
+  const policy = data?.status === 'protected' ? data.policy : null
   return (
-    <div className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section className={cn(pad, 'flex min-w-0 flex-col gap-[22px]')}>
-        <AccessSummary data={data} policy={policy} />
-        {applicable.has(data.status) ? (
-          <ColumnTable rows={columnAccess(asset.columns, policy)} />
-        ) : null}
-        {policy ? <RowFilter policy={policy} /> : null}
-        {policy && data.enforcers.length ? (
-          <UserCheck policy={policy} data={data} />
-        ) : null}
+        {data ? (
+          <>
+            <AccessSummary data={data} policy={policy} />
+            {policy ? (
+              <ColumnTable rows={columnAccess(asset.columns, policy)} />
+            ) : null}
+            {policy ? <RowFilter policy={policy} /> : null}
+            {policy && data.enforcers.length ? (
+              <UserCheck policy={policy} data={data} />
+            ) : null}
+          </>
+        ) : (
+          <p className="m-0 text-[13px] text-text-3">
+            phlo doesn’t know which table in the lakehouse this is, so it can’t
+            say who sees it.
+          </p>
+        )}
       </section>
-      <aside className="flex flex-col gap-[22px] border-t border-line px-4 py-5 lg:border-t-0 lg:border-l lg:px-6">
+      <aside className="flex flex-col gap-[22px] border-t border-line px-4 py-6 lg:border-t-0 lg:border-l lg:px-[22px]">
         {policy ? <PolicyUsers policy={policy} /> : null}
-        <AllowLists data={data} />
-        <Surfaces data={data} />
+        {data ? (
+          <>
+            <AllowLists data={data} />
+            {policy ? <Surfaces data={data} /> : null}
+          </>
+        ) : null}
+        <Use opened={opened} queries={queries} />
       </aside>
     </div>
   )

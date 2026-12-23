@@ -30,6 +30,8 @@ import {
 } from '@/components/ui/table'
 import { IncidentSignals } from './signals'
 import { incidentEvidence, incidentEvidenceValue } from './evidence'
+import type { Env } from '@/lib/data/types'
+import type { AssetSchemaHistory } from '@/lib/data/api/assets'
 import type {
   IncidentFollowUp,
   IncidentRecord,
@@ -274,6 +276,70 @@ function IncidentSummary({
   )
 }
 
+function ColumnHistory({
+  env,
+  timeline,
+  history,
+}: {
+  env: Env
+  timeline: Awaited<ReturnType<typeof getIncidentDetail>>['timeline']
+  history: AssetSchemaHistory
+}) {
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <h3 className="m-0 text-sm font-medium">Schema history</h3>
+        <Badge variant="outline">Current #{history.current_schema_id}</Badge>
+      </div>
+      {history.items.map((schema) => (
+        <div
+          key={schema.schema_id}
+          className="overflow-x-auto rounded-lg border border-border-card"
+        >
+          <Table>
+            <caption className="px-3 py-2 text-left text-sm">
+              Schema #{schema.schema_id}
+              {schema.schema_id === history.current_schema_id
+                ? ' · current'
+                : ''}
+            </caption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Column</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Required</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {schema.fields.map((field) => (
+                <TableRow key={field.name}>
+                  <TableCell className="font-mono">{field.name}</TableCell>
+                  <TableCell className="font-mono">{field.type}</TableCell>
+                  <TableCell>{field.required ? 'Yes' : 'No'}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      ))}
+      <p className="m-0 text-sm text-muted-foreground">
+        Branch schema decisions remain bound to source and target hashes. Merge
+        requires checks, a fresh signature, and MFA.
+      </p>
+      <Link
+        to="/branches"
+        search={{
+          env,
+          branch: evidenceValue(timeline, ['source_ref', 'branch']),
+        }}
+        className="text-sm"
+      >
+        Compare and resolve in Branches
+      </Link>
+    </>
+  )
+}
+
 function FreshnessInvestigation({
   incident,
   timeline,
@@ -385,65 +451,17 @@ function IncidentInvestigation({
           evidence={evidence}
         />
       ) : null}
-      {investigation.kind === 'schema' ? (
-        <>
-          <div className="flex items-center gap-2">
-            <h3 className="m-0 text-sm font-medium">Schema history</h3>
-            <Badge variant="outline">
-              Current #{investigation.data.current_schema_id}
-            </Badge>
-          </div>
-          {investigation.data.items.map((schema) => (
-            <div
-              key={schema.schema_id}
-              className="overflow-x-auto rounded-lg border border-border-card"
-            >
-              <Table>
-                <caption className="px-3 py-2 text-left text-sm">
-                  Schema #{schema.schema_id}
-                  {schema.schema_id === investigation.data.current_schema_id
-                    ? ' · current'
-                    : ''}
-                </caption>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Column</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Required</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {schema.fields.map((field) => (
-                    <TableRow key={field.name}>
-                      <TableCell className="font-mono">{field.name}</TableCell>
-                      <TableCell className="font-mono">{field.type}</TableCell>
-                      <TableCell>{field.required ? 'Yes' : 'No'}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          ))}
-          <p className="m-0 text-sm text-muted-foreground">
-            Branch schema decisions remain bound to source and target hashes.
-            Merge requires checks, a fresh signature, and MFA.
-          </p>
-          <Link
-            to="/branches"
-            search={{
-              env,
-              branch: evidenceValue(timeline, ['source_ref', 'branch']),
-            }}
-            className="text-sm"
-          >
-            Compare and resolve in Branches
-          </Link>
-        </>
+      {investigation.kind === 'columns' && investigation.history ? (
+        <ColumnHistory
+          env={env}
+          timeline={timeline}
+          history={investigation.history}
+        />
       ) : null}
-      {investigation.kind === 'audits' ? (
+      {investigation.kind === 'checks' ? (
         <>
           <h3 className="m-0 text-sm font-medium">Audit results</h3>
-          {investigation.data.executions.length ? (
+          {investigation.checks.executions.length ? (
             <div className="overflow-x-auto rounded-lg border border-border-card">
               <Table>
                 <TableHeader>
@@ -456,7 +474,7 @@ function IncidentInvestigation({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {investigation.data.executions.map((check, index) => (
+                  {investigation.checks.executions.map((check, index) => (
                     <TableRow
                       key={`${check.run_id}:${check.check_name}:${index}`}
                     >
@@ -490,8 +508,8 @@ function IncidentInvestigation({
             </div>
           ) : (
             <EmptyState title="No audit executions">
-              {investigation.data.definitions.length} check definitions, but no
-              execution evidence was returned.
+              {investigation.checks.definitions.length} check definitions, but
+              no execution evidence was returned.
             </EmptyState>
           )}
           <p className="m-0 text-sm text-text-3">
@@ -1096,7 +1114,7 @@ export function IncidentDetail({
               <Link
                 to="/assets/$assetId"
                 params={{ assetId: incident.asset_id }}
-                search={{ env, tab: 'snapshots' }}
+                search={{ env, tab: 'history' }}
                 className="inline-flex items-center gap-2 text-sm"
               >
                 <ExternalLinkIcon className="size-4" /> Open asset snapshots

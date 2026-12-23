@@ -41,6 +41,15 @@ def fail_on_fork_from_multithreaded_process(monkeypatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def read_definitions_every_time(monkeypatch) -> None:
+    """A test changes what the orchestrator answers and expects the next request to see it."""
+    from phlo_api.api import v1_assets
+    from phlo_api.kept import Kept
+
+    monkeypatch.setattr(v1_assets, "_nodes", Kept(fresh=0, kept=0))
+
+
+@pytest.fixture(autouse=True)
 def use_memory_observatory_settings_store(monkeypatch, tmp_path) -> None:
     """API unit tests explicitly use the non-durable development backends."""
     monkeypatch.setenv("PHLO_OBSERVATORY_SETTINGS_BACKEND", "memory")

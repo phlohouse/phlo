@@ -116,7 +116,7 @@ Some changes, such as removing a column, need the whole table to be rebuilt. The
 uv run phlo transform run --select analytics.daily_orders --full-refresh
 ```
 
-In Observatory, use the full refresh action on the asset.
+In Observatory, open the table, choose **Update now** and then **Everything again**.
 
 ## Switch an existing dbt project
 

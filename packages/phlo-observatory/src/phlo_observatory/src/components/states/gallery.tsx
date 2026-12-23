@@ -311,7 +311,7 @@ export function NothingFound() {
           <div className="mt-1 flex flex-col items-center gap-2">
             <Link
               to="/assets"
-              search={{ q: 'bioreactor', filter: 'all' }}
+              search={{ q: 'bioreactor' }}
               className="text-[13.5px]"
             >
               Did you mean <Mono>bioreactor</Mono>? 6 tables
