@@ -24,6 +24,7 @@ from phlo.capabilities.model_promotion import (
     PromotedFile,
 )
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 DBT_ROOT = "workflows/transforms/dbt"
 PROMOTED_DIR = f"{DBT_ROOT}/models/notebooks"
@@ -130,7 +131,7 @@ class DbtModelPromotion:
         origin = f"notebooks/{notebook}" + (f", cell {cell_name}" if cell_name else "")
         body = render_model(project, sql, catalog, dialect)
         content = f"-- Promoted from {origin}.\n{{{{ config(materialized='table') }}}}\n\n{body}\n"
-        description = yaml.safe_dump(
+        description = dump_yaml(
             {
                 "version": 2,
                 "models": [
@@ -140,8 +141,7 @@ class DbtModelPromotion:
                         "meta": {"phlo": {"notebook": notebook, "cell": cell_name}},
                     }
                 ],
-            },
-            sort_keys=False,
+            }
         )
         return [
             PromotedFile(

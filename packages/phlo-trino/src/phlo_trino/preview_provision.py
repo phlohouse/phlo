@@ -11,10 +11,10 @@ import ssl
 from importlib.resources import files
 from pathlib import Path
 
-import yaml
 from phlo.config.env import resolve_project_root
 from phlo.config.project import get_environment_targets, load_project_config
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from phlo_trino.access_control import merge_table_rules, preview_table_rules
@@ -247,7 +247,7 @@ def _write_bundle(
         "networks": {"preview": {"external": True, "name": config.network}},
         "volumes": {"preview-config": {}, "preview-secrets": {}},
     }
-    write("compose.yaml", yaml.safe_dump(compose, sort_keys=False))
+    write("compose.yaml", dump_yaml(compose))
     api = {
         "PHLO_V1_PREVIEW_TRINO_URL": "https://trino-preview:8443",
         "PHLO_V1_PREVIEW_TRINO_CA_FILE": str((output / "api-secrets/ca.pem").resolve()),

@@ -31,12 +31,13 @@ def test_values_that_are_not_plain_are_refused() -> None:
         dump_yaml({"colour": Colour.RED})
 
 
-def test_core_uses_the_fast_writer() -> None:
+def test_product_code_uses_the_one_writer() -> None:
     slow = re.compile(r"\byaml\.(safe_dump|dump)(_all)?\(")
     allowed = ROOT / "src/phlo/yaml_writer.py"
     found = [
         str(path.relative_to(ROOT))
-        for path in (ROOT / "src").rglob("*.py")
+        for source in [ROOT / "src", *ROOT.glob("packages/*/src")]
+        for path in source.rglob("*.py")
         if path != allowed and slow.search(path.read_text(encoding="utf-8"))
     ]
     assert found == []

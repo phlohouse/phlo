@@ -13,8 +13,6 @@ from typing import Any
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import RefHealthSource, RunEventSource, get_capability_registry
 
-_discovered = False
-
 
 @dataclass(frozen=True, slots=True)
 class DeclaredSource:
@@ -26,12 +24,14 @@ class DeclaredSource:
 
 
 def declared_sources() -> list[DeclaredSource]:
-    """Return every installed event source, discovering plugins on first use."""
-    global _discovered
+    """Return every installed event source, discovering plugins when none is registered.
+
+    Discovery does nothing when neither its inputs nor the registry changed, so a
+    project without event sources can ask each time.
+    """
     registry = get_capability_registry()
-    if not _discovered and not registry.list("event_source"):
+    if not registry.list("event_source"):
         discover_capabilities()
-        _discovered = True
     return [
         DeclaredSource(
             name=spec.name,

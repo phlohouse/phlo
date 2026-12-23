@@ -42,6 +42,7 @@ from phlo.sql_portability import (
     validate_dialect,
 )
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 _SKIP_DIRS = frozenset(
     {
@@ -359,7 +360,7 @@ def _apply_edits(text: str, edits: list[_YamlEdit], inserts: list[tuple[yaml.Nod
                 prefix = line[: edit.value.start_mark.column]
                 last = edit.value.end_mark.line
                 rest = lines[last][edit.value.end_mark.column :] if last < len(lines) else "\n"
-                lines[start] = prefix + yaml.safe_dump(edit.replacement).splitlines()[0] + rest
+                lines[start] = prefix + dump_yaml(edit.replacement).splitlines()[0] + rest
                 del lines[start + 1 : last + 1]
                 return
             dash = line[:column].rstrip().endswith("-")
@@ -478,7 +479,7 @@ def _edit_yaml_file(
         if load_yaml(updated) != expected:
             raise ValueError("edit changed more than asked")
     except (yaml.YAMLError, ValueError):
-        updated = yaml.safe_dump(expected, sort_keys=False)
+        updated = dump_yaml(expected)
         kept = False
     path.write_text(updated, encoding="utf-8")
     return len(edits) + len(inserts), kept
@@ -804,7 +805,7 @@ def _give_seed_schemas(project: Path, seeds: list[_Resource], schema: str) -> Pa
     }
     path.write_text(
         "# Written by phlo dbt adopt: these seeds share a name with a source table.\n"
-        + yaml.safe_dump(document, sort_keys=False),
+        + dump_yaml(document),
         encoding="utf-8",
     )
     return path
