@@ -147,7 +147,7 @@ Four things happen here that a script with a `COPY` command would not do for you
 - **It leaves a record.** Next to the file is a `manifest.json` with the run that made it, its size and its checksum. If someone asks which numbers they had on Tuesday, `.phlo/exports` still has every version.
 - **It tells you when it fails.** It is an asset like all others, so the alerts from chapter 3 cover it.
 
-A real finance team will not look in a folder on your computer. Change `to:` to the place where they do look, such as an SFTP server, cloud storage or a database. The Python stays the same. [Deliver exports](../guides/deliver-exports.md) has the settings for each.
+A real finance team will not look in a folder on your computer. Change `to:` to the place where they do look, such as an SFTP server, cloud storage or a database. The Python stays the same. [Export and send files](../guides/export-files.md#4-store-the-passwords-of-the-destinations) has the settings for each.
 
 ## 4. Let a dashboard ask for the revenue
 
@@ -194,7 +194,7 @@ Know what you give away. A puddle is a folder, and someone who can read that fol
 Two things to check before you share any table:
 
 - **Can a row still be about one person?** More than a third of the rows in `daily_sales` are about a single order. Somebody who knows that Ann was the only one in Glasgow to buy paper on Monday now knows what she paid. For finance that is fine, since they send the bills. For a public dashboard you would show weeks instead of days.
-- **Does a column have to be hidden from some people?** You can say so once in `phlo.yaml`, under `access_policies`. The export above respects it, because it asks for its columns with `context.select`. A query that you write out yourself does not. [Export files](../guides/export-files.md#why-use-contextselect) explains the difference.
+- **Does a column have to be hidden from some people?** You can say so once in `phlo.yaml`, under `access_policies`. The export above respects it, because it asks for its columns with `context.select`. A query that you write out yourself does not. [Export and send files](../guides/export-files.md#why-use-contextselect) explains the difference.
 
 [Privacy and access](../concepts/privacy-and-access.md) goes deeper into both.
 

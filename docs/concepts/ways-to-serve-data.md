@@ -35,7 +35,7 @@ Ask what people do with the data before you decide. Someone who asks for "access
 | Power BI, Tableau, Metabase, DBeaver | `phlo connect` | [Connect tools](../guides/connect-tools.md) |
 | Someone who writes Python or SQL | Notebooks, or Observatory's Query page | [Use notebooks](../guides/use-notebooks.md) |
 | An application, over REST or GraphQL | A copy in PostgreSQL | [Expose data](../guides/expose-data.md) |
-| A client who wants files or a filled table | `@phlo.export` | [Deliver exports](../guides/deliver-exports.md) |
+| A client who wants files or a filled table | `@phlo.export` | [Export and send files](../guides/export-files.md#4-store-the-passwords-of-the-destinations) |
 | Your own warehouse | An export to Snowflake, BigQuery or Databricks | [Connect warehouses](../guides/connect-warehouses.md) |
 | A coding agent | `phlo-mcp` | [Coding agents](../getting-started/coding-agents.md) |
 

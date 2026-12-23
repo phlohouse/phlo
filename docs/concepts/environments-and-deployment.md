@@ -47,13 +47,10 @@ It says that 41 orders and 79 sales would disappear. The returned orders are gon
 
 Compare that with a change that adds a column, `channel`:
 
-```text
-Table            Rows before   Rows after   Added   Removed   Changed
-silver.orders            360          360       0         0         0
-gold.fct_sales           723          723       0         0         0
-
-silver.orders: new column channel
-```
+| Table | Rows before | Rows after | Changed |
+| --- | --- | --- | --- |
+| `silver.orders` | 360 | 360 | 0 |
+| `gold.fct_sales` | 723 | 723 | 0 |
 
 One new column, and not one row that differs. That one can go live today.
 

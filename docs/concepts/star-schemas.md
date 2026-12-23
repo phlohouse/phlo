@@ -13,12 +13,12 @@ A question then almost writes itself. *Revenue by product category per month* is
 
 ## An example from the shop
 
-On 10 March, Ada buys three kettles and a notebook from the shop in the [Learn course](../learn/index.md). In the fact table that is two rows, almost all of it keys and numbers:
+On 10 March, Ada buys three kettles and a notebook from the shop in the [Learn course](../learn/index.md). In the fact table that is two rows, almost all of it keys and numbers. There is one more key, `customer_version_id`, which is `C01 2025-03-01T09:00:00` in both:
 
 ```text
-item_id  ordered_on  customer_version_id      product_id  quantity  amount
-6811-1   2025-03-10  C01 2025-03-01T09:00:00  P03         3         126.00
-6811-2   2025-03-10  C01 2025-03-01T09:00:00  P07         1         7.00
+item_id  ordered_on  product_id  quantity  amount
+6811-1   2025-03-10  P03         3         126.00
+6811-2   2025-03-10  P07         1         7.00
 ```
 
 The words are in the dimensions, once each:

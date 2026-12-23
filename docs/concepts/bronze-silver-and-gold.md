@@ -24,30 +24,30 @@ Three stages are common. Two are fine for a small project, and some tables need 
 
 Follow one order through the shop in the [Learn course](../learn/index.md). On 4 March at 20:07, Ivo buys three packs of mint tea and a notebook. The next morning he sends them back.
 
-**Bronze** has what the shop's database said. The times are text, the status is a word, and the items are in another table without an amount:
+**Bronze** has what the shop's database said. The times are text, the status is a word, and the items are in another table without an amount. These are the columns that matter here:
 
 ```text
 raw.orders
-order_id  customer_id  status    ordered_at
-6212      C09          returned  2025-03-04T20:07:00
+order_id  status    ordered_at
+6212      returned  2025-03-04T20:07:00
 
 raw.order_items
-item_id  order_id  product_id  quantity  unit_price
-6212-1   6212      P06         3         5.0
-6212-2   6212      P07         1         7.0
+item_id  product_id  quantity  unit_price
+6212-1   P06         3         5.0
+6212-2   P07         1         7.0
 ```
 
 **Silver** has the same facts in a form you can work with. There is a day to group by, and each item has its amount:
 
 ```text
 silver.orders
-order_id  customer_id  status    ordered_on
-6212      C09          returned  2025-03-04
+order_id  status    ordered_on
+6212      returned  2025-03-04
 
 silver.order_items
-item_id  order_id  product_id  quantity  amount
-6212-1   6212      P06         3         15.00
-6212-2   6212      P07         1         7.00
+item_id  product_id  quantity  amount
+6212-1   P06         3         15.00
+6212-2   P07         1         7.00
 ```
 
 **Gold** answers a question. Ivo's 22.00 is not in it, because he sent everything back:

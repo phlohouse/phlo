@@ -34,7 +34,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `tls` | `TlsConfig` | `TlsConfig()` | Opt-in TLS for traffic inside the generated stack. |
 | `query_auth` | `QueryAuthConfig` | `QueryAuthConfig()` | Opt-in sign-in for the stack's query engines. |
 | `alerts` | `AlertsConfig \| None` | `None` | Opt-in alerting. Absent means phlo sends no alerts. See [Send alerts](../guides/send-alerts.md). |
-| `exports` | `ExportsConfig \| None` | `None` | Opt-in delivery destinations for `@phlo.export(deliver_to=...)`. Absent means exports stay in their local folder. See [Deliver exports](../guides/deliver-exports.md). |
+| `exports` | `ExportsConfig \| None` | `None` | Opt-in delivery destinations for `@phlo.export(deliver_to=...)`. Absent means exports stay in their local folder. See [Export and send files](../guides/export-files.md#4-store-the-passwords-of-the-destinations). |
 | `connections` | `dict[str, ConnectionEntryConfig]` | `{}` | Named outside databases (warehouses) for Sling, dlt and export delivery, keyed by name. Absent means none. See [Connect warehouses](../guides/connect-warehouses.md). |
 
 ### NotebooksConfig
@@ -427,7 +427,7 @@ Things to know:
 - Phlo does not configure Trino authentication, so a Trino user name is whatever the client says and `users` stops nobody who picks another name. Keep Trino's port on loopback (the default) and prefer `except_users`. Earlier releases listed `TRINO_AUTH_TYPE`, `TRINO_LDAP_*`, `TRINO_OAUTH2_*`, `TRINO_HTTPS_ENABLED`, `TRINO_HTTPS_KEYSTORE_PATH` and `TRINO_ACCESS_CONTROL_*` settings that were never applied; setting one now stops `phlo services init` and `phlo services start` with what to use instead (`--tls` for HTTPS, `access_policies` for access control).
 - Policies apply in the query engine only. They do not cover object storage, Nessie or tools that read files directly.
 - Publishing marts with `phlo_trino.publishing` (`publish_marts_to_postgres`, `publish_marts_to_target`) copies a protected table the way the preview server shows it to everyone: masked columns hold their mask and only rows passing the row filter are copied, because readers of the copy (Postgres, Hasura, PostgREST, Superset on Postgres) are users Trino never sees. Pass `apply_access_policies=False` to publish the raw table on purpose. Publishing stops with an error when the policies are invalid, or are written for another selected query engine.
-- File exports read whatever their writer queries. A writer that builds its query with `context.select(table, columns)` gets every mask and the row filter applied ([Export files](../guides/export-files.md#why-use-contextselect)); one that writes its own query reads raw data.
+- File exports read whatever their writer queries. A writer that builds its query with `context.select(table, columns)` gets every mask and the row filter applied ([Export and send files](../guides/export-files.md#why-use-contextselect)); one that writes its own query reads raw data.
 - Observatory's Query page and notebook SQL cells run on the read-only `trino-preview` server as service identities, so there every identity is restricted by every entry, whatever `users` or `except_users` says. The preview entrypoint merges the generated rules (`trino-preview/table-rules.json`) ahead of its own.
 - Observatory's legacy table-preview endpoint reads as the API's own identity, so with an engine that masks per user it refuses a protected table (HTTP 403) and points to the asset page or a notebook, where the masks apply.
 

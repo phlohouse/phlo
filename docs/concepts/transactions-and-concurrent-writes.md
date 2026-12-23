@@ -21,8 +21,10 @@ The shop in the [Learn course](../learn/index.md) loads 44 items for 17 March, a
 None. The 43 good ones are not there either, and `phlo why` says so in its last line:
 
 ```text
-Cause     Pandera contract validation failed: 1 of 44 rows failed: quantity fails greater_than(0)
-Effect    dlt_order_items: no table commit was recorded in this run
+Cause   ... 1 of 44 rows failed:
+        quantity fails greater_than(0)
+Effect  no table commit was recorded
+        in this run
 ```
 
 That is easier to work with than 43 rows. The table has all of 16 March and nothing of 17 March, so every day in it is complete. After the shop has corrected the row, you load the day again and all 44 arrive at once. There is nothing to clean up first.

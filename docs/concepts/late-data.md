@@ -9,8 +9,9 @@ Every event has two times: when it happened and when it reached you. They are of
 On Monday 17 March, a customer of the shop in the [Learn course](../learn/index.md) orders a kettle for 42.00 on a phone without a signal. The phone sends the order on Wednesday:
 
 ```text
-order_id  ordered_at           updated_at
-7799      2025-03-17T16:20:00  2025-03-19T09:05:00
+order_id    7799
+ordered_at  2025-03-17T16:20:00
+updated_at  2025-03-19T09:05:00
 ```
 
 Three loads look for it in three ways:

@@ -28,8 +28,9 @@ Finance asks the shop in the [Learn course](../learn/index.md) for the sales. Th
 The second is the product. It has an owner, five columns that are promised, and a line that says who uses it. When somebody at the shop renames `city` to `town`, Phlo keeps the promise for them:
 
 ```text
-Nothing was built, because the transform workspace has errors:
-gold.daily_sales: contract column `city` is missing
+Nothing was built, because the transform
+workspace has errors: gold.daily_sales:
+contract column `city` is missing
 ```
 
 The table stays as it was, and finance does not notice. `fct_sales` can still change every week. One table is held still so that the others can move.

@@ -14,16 +14,16 @@ Your tables may hold names, addresses, salaries or medical results. The law, and
 
 ## An example from the shop
 
-The database of the shop in the [Learn course](../learn/index.md) knows each customer's email address. The lakehouse does not need it, so the load turns it into a code. This is Ada in both places:
+The database of the shop in the [Learn course](../learn/index.md) knows each customer's email address. The lakehouse does not need it, so the load turns it into a code. This is Ada in both places. The code is 64 characters long, and only its start is shown:
 
 ```text
 the shop's database
-customer_id  name  email
-C01          Ada   ada@example.com
+name   Ada
+email  ada@example.com
 
 raw.customers
-customer_id  name  email
-C01          Ada   4116fec221ee9db9ecde3cf0bccaa3f41d9d6d5b5a92addaf15e364ee1d0de83
+name   Ada
+email  4116fec221ee9db9ecde3cf0bccaa3...
 ```
 
 The same address always gives the same code. So you can still see that two rows belong to one person, and if the lakehouse's files leak, her address is not in them.

@@ -14,14 +14,15 @@ A number in a report looks wrong. Where does it come from? You want to change a 
 One night, the shop in the [Learn course](../learn/index.md) gets an item with a quantity of -1, and the load refuses it. Go downstream from that load, and you have the list of what cannot be built:
 
 ```text
-dlt_order_items                      failed
-└── order_items                      waits
-    └── fct_sales                    waits
-        └── daily_sales              waits
-            └── daily_sales_file     waits: the file for finance
+dlt_order_items            failed
+└── order_items            waits
+    └── fct_sales          waits
+        └── daily_sales    waits
+            └── daily_sales_file
+                           waits
 ```
 
-The last line matters to somebody outside your team, so now you know whom to tell. You also know that the customer and product tables are fine, because they are not in the list.
+The last one is the file for finance. That matters to somebody outside your team, so now you know whom to tell. You also know that the customer and product tables are fine, because they are not in the list.
 
 Go upstream when it starts at the other end. Finance says that the revenue of 17 March is 42.00 too low. `daily_sales` reads `fct_sales`, which reads `orders` and `order_items`. The missing order is in the first of those two and not in the second. So the mistake is in how the items are loaded, and you did not have to read the rest of the project to find it.
 

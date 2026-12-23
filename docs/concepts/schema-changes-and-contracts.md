@@ -30,7 +30,8 @@ Phlo never changes the type of an existing column by itself. If a number suddenl
 The shop in the [Learn course](../learn/index.md) starts to record whether an order came from its website or its app, and tells nobody. That night the load stops:
 
 ```text
-dlt_orders: ValueError: Unexpected columns for raw.orders: ['channel']
+Unexpected columns for raw.orders:
+['channel']
 ```
 
 The column is harmless, so you choose `evolve` and load the day again. Then you count the orders per channel:

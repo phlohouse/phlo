@@ -52,7 +52,7 @@ Keep the function small. It fetches rows and hands them over. If you find yourse
 
 ## Reverse ETL
 
-Sometimes the finished table has to go back to a tool that people work in, such as a customer system or a partner's database. This is called reverse ETL. In Phlo it is an [export](../guides/deliver-exports.md).
+Sometimes the finished table has to go back to a tool that people work in, such as a customer system or a partner's database. This is called reverse ETL. In Phlo it is an [export](../guides/export-files.md#4-store-the-passwords-of-the-destinations).
 
 ## Related
 

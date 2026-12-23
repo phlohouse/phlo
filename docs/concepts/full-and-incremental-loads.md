@@ -34,7 +34,7 @@ The shop in the [Learn course](../learn/index.md) has three tables that need thr
 **Orders: only what changed that day.** This is what each night's load of `raw.orders` brings in:
 
 ```text
-changed_on  rows  of which placed on an earlier day
+changed_on  rows  placed earlier
 2025-03-05  19    1
 2025-03-06  20    2
 2025-03-07  16    2
