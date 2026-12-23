@@ -426,6 +426,7 @@ files:
 
 # Dev mode: run as subprocess (no Docker)
 dev:
+    depends_on: [postgres]
     command:
         [
             "python",
@@ -433,9 +434,9 @@ dev:
             "uvicorn",
             "phlo_api.main:app",
             "--host",
-            "0.0.0.0",
+            "127.0.0.1",
             "--port",
-            "4000",
+            "${PHLO_API_PORT:-4000}",
         ]
     environment:
         PYTHONUNBUFFERED: "1"
@@ -482,6 +483,8 @@ dev:
         POSTGRES_USER: ${POSTGRES_USER:-phlo}
         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
         POSTGRES_DB: ${POSTGRES_DB:-phlo}
+        # Run evidence stays in the file the project's own runs write it to.
+        PHLO_API_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@127.0.0.1:${POSTGRES_PORT:-10000}/${POSTGRES_DB:-phlo}
         TRINO_URL: "http://127.0.0.1:${TRINO_PORT:-10005}"
         TRINO_HOST: 127.0.0.1
         TRINO_PORT: ${TRINO_PORT:-10005}
@@ -490,7 +493,7 @@ dev:
         CLICKSTACK_QUERY_URL: ${CLICKSTACK_QUERY_URL:-}
         CLICKSTACK_QUERY_USER: ${CLICKSTACK_QUERY_USER:-}
         CLICKSTACK_QUERY_PASSWORD: ${CLICKSTACK_QUERY_PASSWORD:-}
-    health_check: "http://127.0.0.1:4000/health"
+    health_check: "http://127.0.0.1:${PHLO_API_PORT:-4000}/health"
     cwd: "{project_root}"
 
 # Credentials reach the process from a file only its user can read, not

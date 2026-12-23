@@ -14,6 +14,7 @@ import yaml
 from phlo.cli.commands.services import init as init_module
 from phlo.cli.commands.services import start as start_module
 from phlo.cli.commands.services import utils as utils_module
+from phlo.cli.commands.services.preflight import prepare_observatory_start
 from phlo.cli.commands.services.upgrade import _bake_derived_defaults
 from phlo.cli.commands.services.utils import (
     apply_action_defaults,
@@ -306,6 +307,18 @@ def test_init_sets_up_local_observatory_only_in_development(
     )
     disabled = {"services": {"observatory": {"enabled": False}}}
     assert init_module._wants_local_observatory(disabled, installed, False, False) is False
+    # `phlo services remove observatory` records it in the list instead.
+    removed = {"services": {"disabled": ["observatory"], "observatory": {"enabled": True}}}
+    assert init_module._wants_local_observatory(removed, installed, False, False) is False
+    assert prepare_observatory_start(
+        project={**removed, "authentication": {"provider": "static", "static": {"dev_mode": True}}},
+        opt_in=False,
+        native=False,
+        profile=(),
+        service=(),
+        detach=True,
+        backend_name=None,
+    ) == ((), None)
 
 
 def test_automatic_sign_in_reports_instead_of_failing(

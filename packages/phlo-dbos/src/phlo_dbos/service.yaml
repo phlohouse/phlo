@@ -139,6 +139,13 @@ env_vars:
     default: ""
     description: Host platform the stack runs on (Darwin/Linux)
 
+# Without containers: the worker runs in the project's own environment, and keeps its
+# runs in the same file `phlo materialize` does.
+dev:
+  depends_on: []
+  command: [phlo, worker]
+  cwd: "{project_root}"
+
 hooks:
   post_start:
     - name: dbt-compile

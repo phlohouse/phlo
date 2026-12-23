@@ -10,8 +10,11 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+import shutil
 import signal
+import socket
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from contextlib import suppress
@@ -19,7 +22,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from re import Match
 from typing import TextIO
+from urllib.parse import urlsplit
 
+import click
 import httpx
 
 from phlo.logging import get_logger
@@ -36,7 +41,6 @@ class NativeProcess:
     process: subprocess.Popen[str]
     health_check_url: str | None = None
     started_at: float = field(default_factory=time.time)
-    log_file: TextIO | None = None
 
     @property
     def is_running(self) -> bool:
@@ -47,18 +51,6 @@ class NativeProcess:
     def pid(self) -> int:
         """Get process ID."""
         return self.process.pid
-
-    def close_log_file(self) -> None:
-        """Close the process log file handle when one is open."""
-
-        if self.log_file is None:
-            return
-        try:
-            self.log_file.close()
-        except Exception:
-            logger.exception("Failed to close log file for native process")
-        finally:
-            self.log_file = None
 
 
 class NativeProcessManager:
@@ -123,21 +115,36 @@ class NativeProcessManager:
                 "service_dev_value_unset", service_name=service.name, variable=missing.args[0]
             )
             return None
+        if shutil.which(command[0], path=env.get("PATH")) is None:
+            logger.error("service_program_missing", service_name=service.name, program=command[0])
+            click.echo(
+                f"    {service.name} runs the program {command[0]}, which is not installed here.",
+                err=True,
+            )
+            return None
+        if health_check_url and self._port_taken(health_check_url):
+            # Its answer would pass for the service's own.
+            logger.error("service_port_in_use", service_name=service.name, address=health_check_url)
+            click.echo(
+                f"    {urlsplit(health_check_url).port} is in use by another program; stop it, "
+                f"or give {service.name} another port under env: in phlo.yaml.",
+                err=True,
+            )
+            return None
         launched = self._launch_service_process(service, command, env, cwd)
         if launched is None:
             return None
-        process, log_file, previous_signal_mask = launched
+        process, previous_signal_mask = launched
 
         try:
             native_process = NativeProcess(
                 name=service.name,
                 process=process,
                 health_check_url=health_check_url,
-                log_file=log_file,
             )
             self._processes[service.name] = native_process
         except BaseException:
-            self._stop_untracked_process(process, log_file)
+            self._stop_untracked_process(process)
             raise
         finally:
             if previous_signal_mask is not None:
@@ -145,21 +152,26 @@ class NativeProcessManager:
 
         if not native_process.is_running:
             logger.warning("service_exited_during_start", service_name=service.name)
-            native_process.close_log_file()
             del self._processes[service.name]
             return None
 
-        if health_check_url and not await self._wait_for_health(health_check_url, timeout=30):
+        if health_check_url and not await self._wait_for_health(health_check_url, native_process):
             logger.warning("service_health_check_failed_after_start", service_name=service.name)
             await self.stop_service(service.name)
             return None
 
         if not native_process.is_running:
             logger.warning("service_exited_during_start", service_name=service.name)
-            native_process.close_log_file()
             del self._processes[service.name]
             return None
         return native_process
+
+    def environment_of(
+        self, service: ServiceDefinition, env_overrides: dict[str, str]
+    ) -> dict[str, str]:
+        """The environment the service's process gets, for a command run on its behalf."""
+        prepared = self._prepare_service_start(service, env_overrides)
+        return prepared[1] if prepared else {}
 
     def _prepare_service_start(
         self,
@@ -200,6 +212,9 @@ class NativeProcessManager:
         if project_venv_bin.exists():
             env["PATH"] = f"{project_venv_bin}{os.pathsep}{env.get('PATH', '')}"
             env["VIRTUAL_ENV"] = str(project_venv)
+        else:
+            # Without an environment of its own, the project uses the one phlo runs in.
+            env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{env.get('PATH', '')}"
 
         command = [self._expand_env_vars(arg, env) for arg in command if isinstance(arg, str)]
 
@@ -254,7 +269,7 @@ class NativeProcessManager:
         command: list[str],
         env: dict[str, str],
         cwd: Path,
-    ) -> tuple[subprocess.Popen[str], TextIO | None, set[int] | None] | None:
+    ) -> tuple[subprocess.Popen[str], set[int] | None] | None:
         logger.info(
             "service_dev_starting",
             service_name=service.name,
@@ -295,13 +310,11 @@ class NativeProcessManager:
             logger.exception("service_start_failed", service_name=service.name)
             if previous_signal_mask is not None:
                 signal.pthread_sigmask(signal.SIG_SETMASK, previous_signal_mask)
-            if log_file is not None:
-                try:
-                    log_file.close()
-                except Exception:
-                    logger.exception("Failed to close log file after start failure")
             return None
-        return process, log_file, previous_signal_mask
+        finally:
+            if log_file is not None:
+                log_file.close()  # The process has its own handle.
+        return process, previous_signal_mask
 
     async def stop_service(self, name: str, timeout: float = 10) -> bool:
         """Stop a native service, waiting up to ``timeout`` seconds for shutdown.
@@ -314,7 +327,6 @@ class NativeProcessManager:
 
         process = native_process.process
         if not native_process.is_running:
-            native_process.close_log_file()
             del self._processes[name]
             return True
 
@@ -353,7 +365,6 @@ class NativeProcessManager:
             logger.exception("service_reap_failed", service_name=name)
             return False
 
-        native_process.close_log_file()
         del self._processes[name]
         return True
 
@@ -377,9 +388,7 @@ class NativeProcessManager:
         except (AttributeError, OSError):
             process.send_signal(sig)
 
-    def _stop_untracked_process(
-        self, process: subprocess.Popen[str], log_file: TextIO | None
-    ) -> None:
+    def _stop_untracked_process(self, process: subprocess.Popen[str]) -> None:
         """Terminate and reap a process that failed before manager registration."""
         try:
             self._signal_process_group(process, signal.SIGTERM)
@@ -392,12 +401,6 @@ class NativeProcessManager:
                 logger.exception("service_untracked_cleanup_failed", pid=process.pid)
         except Exception:
             logger.exception("service_untracked_cleanup_failed", pid=process.pid)
-        finally:
-            if log_file is not None:
-                try:
-                    log_file.close()
-                except Exception:
-                    logger.exception("service_untracked_log_close_failed", pid=process.pid)
 
     async def _wait_for_process_group_exit(
         self, process: subprocess.Popen[str], deadline: float
@@ -434,16 +437,43 @@ class NativeProcessManager:
             resolved = resolved.replace("{source_path}", str(service.source_path))
         return Path(resolved)
 
-    async def _wait_for_health(self, url: str, timeout: int = 30) -> bool:
-        """Wait for health check to pass."""
-        start = time.time()
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            while time.time() - start < timeout:
+    async def _wait_for_health(
+        self, url: str, native_process: NativeProcess, timeout: float = 60
+    ) -> bool:
+        """Wait until the service answers at ``url`` (http, or tcp for a bare connection).
+
+        A process that has ended will never answer, so waiting stops with it.
+        """
+        deadline = time.monotonic() + timeout
+        async with httpx.AsyncClient(timeout=5.0, trust_env=False) as client:
+            while native_process.is_running and time.monotonic() < deadline:
                 try:
-                    response = await client.get(url)
-                    if response.status_code < 500:
+                    if await self._answers(client, url):
                         return True
-                except Exception:
+                except (OSError, httpx.HTTPError):
                     logger.debug("health_check_poll_failed", url=url)
-                await asyncio.sleep(1)
+                await asyncio.sleep(0.25)
         return False
+
+    async def _answers(self, client: httpx.AsyncClient, url: str) -> bool:
+        """Whether something serves ``url`` now."""
+        parts = urlsplit(url)
+        if parts.scheme != "tcp":
+            return (await client.get(url)).status_code < 500
+        _, writer = await asyncio.wait_for(
+            asyncio.open_connection(parts.hostname, parts.port), timeout=5
+        )
+        writer.close()
+        await writer.wait_closed()
+        return True
+
+    def _port_taken(self, url: str) -> bool:
+        """Whether another program already listens where the service is about to."""
+        parts = urlsplit(url)
+        if parts.hostname is None or parts.port is None:
+            return False
+        try:
+            with socket.create_connection((parts.hostname, parts.port), timeout=1):
+                return True
+        except OSError:
+            return False

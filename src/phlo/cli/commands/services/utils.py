@@ -23,7 +23,10 @@ import click
 from phlo.application.access_policies import check_access_policies
 from phlo.capabilities.model_promotion import NOTEBOOK_MODELS_ENV, active_model_promotion
 from phlo.cli.infrastructure.command import run_command
-from phlo.cli.infrastructure.container_backend import select_project_container_backend
+from phlo.cli.infrastructure.container_backend import (
+    ContainerRuntimeUnavailable,
+    select_project_container_backend,
+)
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.output import missing_compose_file_error, missing_phlo_project_error, user_error
 from phlo.config.env import resolve_project_root
@@ -199,7 +202,7 @@ def require_container_backend(backend_name: str | None = None) -> None:
     """Exit with helpful message if the selected container backend is unavailable."""
     try:
         backend = select_project_container_backend(cli_backend=backend_name)
-    except ValueError as exc:
+    except (ValueError, ContainerRuntimeUnavailable) as exc:
         raise click.ClickException(str(exc)) from exc
     try:
         available, fix = backend.check_available()

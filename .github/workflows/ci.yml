@@ -130,6 +130,10 @@ jobs:
       - name: Verify installed provider artifacts
         id: installed_provider_artifacts
         shell: bash
+        env:
+          # Compose would build in the container the MinIO step set up, and then copy
+          # every image out of it: over a minute each. Docker's own builder keeps them.
+          BUILDX_BUILDER: default
         run: |
           mkdir -p provider-artifacts
           python3 scripts/verify_installed_provider_artifacts.py \

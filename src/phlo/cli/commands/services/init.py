@@ -27,6 +27,7 @@ from phlo.cli.commands.services.common import (
     load_enabled_service_names,
 )
 from phlo.cli.commands.services.planner import ServiceSelectionPlan, build_service_selection_plan
+from phlo.cli.commands.services.processes import PROJECT_FILE, _enabled, _selected
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
     UV_LOCK_METADATA_FILES,
@@ -52,13 +53,14 @@ from phlo.cli.commands.services.utils import (
     resolve_phlo_package_dir,
     warn_unlisted_query_readers,
 )
+from phlo.cli.infrastructure.build_context import PROJECT_DATA, keep_out_of_builds
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, json_result, user_error
 from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
 from phlo.config import age_keys
 from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
-from phlo.config.project import get_enabled_disabled_service_names
+from phlo.config.project import get_enabled_disabled_service_names, runs_without_containers
 from phlo.config.project_secrets import (
     encrypted_secrets_path,
     parse_dotenv,
@@ -423,6 +425,25 @@ def init_cmd(
         phlo services init --tls --force  # Reissue leaf certificates
         phlo services init --query-auth  # Trino accepts only the stack's identities
     """
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import processes
+
+        processes.refuse_container_options(
+            {
+                "--dev": dev,
+                "--service-dev": service_dev,
+                "--observatory-dev": observatory_dev,
+                "--auth": auth,
+                "--production": production,
+                "--publish-all-interfaces": publish_all_interfaces,
+                "--tls": tls,
+                "--query-auth": query_auth,
+                "--secure": secure,
+                "--profile": profiles,
+            }
+        )
+        set_up(encrypt=encrypt_secrets)
+        return
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
     _check_auth_flags(observatory_dev, auth, no_auth, production, publish_all_interfaces)
@@ -475,11 +496,7 @@ def init_cmd(
         marker.write_text(render_shared_gitignore([]), encoding="utf-8")
         shared_layout = True
     if shared_layout:
-        (phlo_dir / "overrides").mkdir(exist_ok=True)
-        (phlo_dir / "secrets").mkdir(exist_ok=True)
-        attributes = phlo_dir / ".gitattributes"
-        if not attributes.exists():
-            attributes.write_text("* text=auto eol=lf\n", encoding="utf-8")
+        create_shared_layout(phlo_dir)
 
     # Discover services
     discovery = ServiceDiscovery()
@@ -683,6 +700,20 @@ def init_cmd(
             "  3. TLS is on: trust .phlo/certs/ca.crt on this host "
             "(see `phlo services ports` for examples)"
         )
+
+
+def create_shared_layout(phlo_dir: Path) -> None:
+    """Create the folders and git settings of the .phlo layout that can be committed."""
+    phlo_dir.mkdir(parents=True, exist_ok=True)
+    marker = phlo_dir / ".gitignore"
+    if not marker.exists():
+        marker.write_text(render_shared_gitignore([]), encoding="utf-8")
+    (phlo_dir / "overrides").mkdir(exist_ok=True)
+    (phlo_dir / "secrets").mkdir(exist_ok=True)
+    attributes = phlo_dir / ".gitattributes"
+    if not attributes.exists():
+        attributes.write_text("* text=auto eol=lf\n", encoding="utf-8")
+    keep_out_of_builds(phlo_dir, "data", PROJECT_DATA)
 
 
 def _check_auth_flags(
@@ -1020,6 +1051,7 @@ def _apply_observatory_dev(
     explicit: bool,
     automatic: bool,
     no_auth: bool = False,
+    enable: Sequence[str] = ("phlo-api", "observatory"),
 ) -> bool:
     """Set up the local Observatory when asked, or by default in development.
 
@@ -1038,6 +1070,7 @@ def _apply_observatory_dev(
             config_file,
             no_auth=no_auth,
             allow_non_development=explicit,
+            enable=enable,
         )
     except click.ClickException as exc:
         if explicit:
@@ -1092,10 +1125,8 @@ def _wants_local_observatory(
         return False
     if config.get("authentication"):
         return False
-    services = config.get("services") or {}
-    if any(
-        (services.get(name) or {}).get("enabled") is False for name in ("phlo-api", "observatory")
-    ):
+    _enabled, disabled = get_enabled_disabled_service_names(config)
+    if disabled & {"phlo-api", "observatory"}:
         return False
     environment = load_project_env(Path.cwd()).get("PHLO_ENVIRONMENT", "development")
     return environment.lower() in {"dev", "development", "local", "test"}
@@ -1193,6 +1224,7 @@ def _configure_observatory_dev(
     write: bool = True,
     no_auth: bool = False,
     allow_non_development: bool = False,
+    enable: Sequence[str] = ("phlo-api", "observatory"),
 ) -> dict[Path, str]:
     """Add the local development identity through the existing project config.
 
@@ -1245,9 +1277,9 @@ def _configure_observatory_dev(
     )
     config.setdefault("default_environment", next(iter(config["environments"])))
     services = config.setdefault("services", {})
-    for name in ("phlo-api", "observatory", *(() if no_auth else LOCAL_SIGN_IN_SERVICES)):
+    for name in (*enable, *(() if no_auth else LOCAL_SIGN_IN_SERVICES)):
         services.setdefault(name, {})["enabled"] = True
-    api_environment = services["phlo-api"].setdefault("environment", {})
+    api_environment = services.setdefault("phlo-api", {}).setdefault("environment", {})
     if not no_auth:
         # A stack moving from --no-auth to sign-in must not keep the no-login user.
         api_environment.pop("PHLO_AUTH_DEV_MODE", None)
@@ -1478,3 +1510,71 @@ def _resolve_dev_mode(
                 )
                 dev = False
     return dev, phlo_src_path
+
+
+def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
+    """Write the settings, credentials and access rules of the enabled services.
+
+    Safe to repeat: credentials and access rules a project already has are kept.
+    """
+    from phlo.cli.commands.services import utils
+    from phlo.config.layout import env_secrets_path
+    from phlo.config.project import clear_config_cache
+    from phlo.config.project_secrets import read_project_secrets
+    from phlo.plugins.compose.env import generate_env_local
+
+    root = Path.cwd()
+    phlo_dir, config_file = root / ".phlo", root / PROJECT_FILE
+    create_shared_layout(phlo_dir)
+    known = ServiceDiscovery().discover()
+    services = _selected(_enabled(root))
+    names = {service.name for service in services}
+    config = _load_existing_project_config(config_file)
+    if "observatory" in names:
+        _apply_observatory_dev(
+            config,
+            config.get("name") or root.name,
+            phlo_dir,
+            config_file,
+            explicit=False,
+            automatic=_wants_local_observatory(config, known, False, False),
+            no_auth=True,
+            # The API comes with it, and goes with it.
+            enable=("observatory",),
+        )
+        clear_config_cache()
+        config = _load_existing_project_config(config_file)
+    settings = _write_settings(phlo_dir, services, config)
+    _write_initial_secrets(
+        phlo_dir,
+        env_secrets_path(phlo_dir),
+        generate_env_local(
+            services,
+            env_overrides=settings,
+            existing_values=read_project_secrets(phlo_dir, strip_quotes=False),
+        ),
+        shared_layout=True,
+        allow_insecure=False,
+        encrypt=encrypt,
+    )
+    utils.grant_dev_access(phlo_dir, services, config.get("environments") or {})
+    if not services:
+        click.echo("No services are enabled. Add one with: phlo services add observatory")
+    return services
+
+
+def _write_settings(
+    phlo_dir: Path, services: list[ServiceDefinition], config: dict
+) -> dict[str, str]:
+    """Write the services' settings from phlo.yaml and return the ones it sets."""
+    from phlo.cli.commands.services import utils
+    from phlo.config.layout import env_defaults_path
+    from phlo.plugins.compose.env import generate_env
+
+    settings = utils._get_env_overrides(config)
+    settings = utils.apply_notebook_defaults(services, settings, config)
+    settings = utils.apply_action_defaults(services, settings)
+    env_defaults_path(phlo_dir).write_text(
+        generate_env(services, env_overrides=settings), encoding="utf-8"
+    )
+    return settings

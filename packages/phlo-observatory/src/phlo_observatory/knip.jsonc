@@ -7,6 +7,8 @@
     // Manual smoke check documented in README.md, run with `node` against a live app.
     "scripts/verify-api-client.mjs",
     "scripts/browser-smoke.mjs",
+    // Run by `make observatory-server`, which builds the server for the published package.
+    "scripts/third-party-licenses.mjs",
   ],
   "ignoreBinaries": [
     // Optional local browser driver the manual smoke check shells out to.

@@ -16,6 +16,7 @@ from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, user_error
+from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
@@ -106,7 +107,17 @@ def list_cmd(show_all: bool, output_json: bool, backend_name: str | None):
         if isinstance(cfg, dict) and cfg.get("type") == "inline":
             inline_services.append(ServiceDefinition.from_inline(name, cfg))
 
-    running_containers, runtime_available, warnings = _running_container_status(backend_name)
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import processes
+
+        available_services = processes.runnable()
+        running_containers = {
+            name: {"status": "running", "ports": ""} for name in processes.running_ports(Path.cwd())
+        }
+        runtime_available, warnings = True, []
+        show_all = True
+    else:
+        running_containers, runtime_available, warnings = _running_container_status(backend_name)
 
     # Separate services by type
     package_services = [

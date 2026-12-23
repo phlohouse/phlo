@@ -15,15 +15,12 @@ capability specs; it does not reimplement SQL analysis.
 
 ```bash
 uv add phlo-transform
-
-# The engine binary, downloaded into .phlo/bin with a verified checksum
-phlo transform install
 ```
 
-`phlo transform install` follows the `PHLO_TRANSFORM_RELEASE_VERSION` setting
-(default `0.1.0`) and resolves the portable release for Linux or macOS on
-x86_64/arm64. Alternatively, install the engine from source with
-`cargo install --path crates/phlo-transform-cli` and leave it on `PATH`.
+The Rust engine is downloaded into `.phlo/bin` the first time a command outside the
+stack needs it: one pinned revision, for Linux, macOS or Windows, checked against its
+digest. `phlo transform install` fetches it ahead of time, and `--from-source` builds the
+same revision with Rust's `cargo` instead. The stack's images carry it already.
 
 ## Declare transforms in Python
 
@@ -231,7 +228,6 @@ collide.
 | `PHLO_TRANSFORM_JOBS` | Maximum concurrent model builds. |
 | `PHLO_TRANSFORM_GROUP_EXECUTION` | Group compatible workspace assets, `true` by default; `false` retains legacy per-model Dagster ops. |
 | `PHLO_TRANSFORM_ASSET_KEY` | `leaf` (default) or `logical`. |
-| `PHLO_TRANSFORM_RELEASE_VERSION` | Release installed by `phlo transform install`. |
 | `PHLO_TRANSFORM_TIMEOUT_SECONDS` | Per-command timeout. |
 
 Values may live in `phlo.yaml` `env:`, `.phlo/.env`, or the process

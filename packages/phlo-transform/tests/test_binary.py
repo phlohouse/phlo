@@ -24,10 +24,12 @@ MACH_O = b"\xcf\xfa\xed\xfe\x07\x00\x00\x01"
 
 def test_find_binary_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PHLO_TRANSFORM_BIN", raising=False)
-    installed = tmp_path / ".phlo" / "bin" / binary_name()
+    monkeypatch.setattr(binary_module.platform, "system", lambda: "Linux")
+    installed = downloaded_binary(tmp_path)
     installed.parent.mkdir(parents=True)
     installed.write_bytes(ELF)
-    monkeypatch.setattr(binary_module.platform, "system", lambda: "Linux")
+    # What an older phlo installed under a name without a revision is left alone.
+    (installed.parent / binary_name()).write_bytes(ELF)
 
     assert find_binary(tmp_path, TransformSettings(_project_root=tmp_path)) == installed
 
@@ -86,7 +88,7 @@ def test_install_from_source_builds_the_pinned_revision(
 
     built = binary_module.install_from_source(tmp_path, TransformSettings(_project_root=tmp_path))
 
-    assert built == tmp_path / ".phlo" / "bin" / binary_name()
+    assert built == downloaded_binary(tmp_path)
     assert built.read_bytes() == ELF
     assert seen[0][seen[0].index("--rev") + 1] == binary_module.ENGINE_REVISION
     assert seen[0][seen[0].index("--git") + 1] == binary_module.SOURCE_REPOSITORY

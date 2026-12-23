@@ -3212,12 +3212,13 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "nodejs-wheel-binaries", marker = "extra == 'native'", specifier = ">=24.19,<25" },
     { name = "phlo", editable = "../../../" },
     { name = "phlo-postgres", marker = "extra == 'postgres'", editable = "../../../packages/phlo-postgres" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev", "postgres"]
+provides-extras = ["native", "dev", "postgres"]
 
 [[package]]
 name = "phlo-observe"
@@ -3342,12 +3343,13 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "phlo", editable = "../../../" },
+    { name = "pixeltable-pgserver", marker = "extra == 'native'", specifier = ">=0.7.2,<0.8" },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
     { name = "pyarrow", specifier = ">=14.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["native", "dev"]
 
 [[package]]
 name = "phlo-sling"

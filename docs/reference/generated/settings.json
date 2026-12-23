@@ -1,5 +1,5 @@
 {
-  "field_count": 409,
+  "field_count": 410,
   "model_count": 61,
   "models": [
     {
@@ -14,6 +14,17 @@
     {
       "class": "CoreProcessSettings",
       "fields": [
+        {
+          "alias": "PHLO_API_DB_URL",
+          "annotation": "str | None",
+          "default": null,
+          "description": "PostgreSQL DSN for what phlo-api itself keeps: incidents, query history and usage, and the durable audit trail. Default PHLO_RUN_EVIDENCE_DB_URL; set it when run evidence is a file.",
+          "environment_names": [
+            "PHLO_API_DB_URL"
+          ],
+          "name": "phlo_api_db_url",
+          "required": false
+        },
         {
           "alias": "PHLO_AUDIT_HMAC_KEY",
           "annotation": "str | None",

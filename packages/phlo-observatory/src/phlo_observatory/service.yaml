@@ -52,20 +52,14 @@ env_vars:
     default: ''
     description: Hostname Traefik routes to Observatory (empty means observatory.<TRAEFIK_DOMAIN>)
 
+# Without containers: the built server that ships in the package.
 dev:
-  command:
-    - npm
-    - run
-    - dev
-    - --
-    - --host
-    - 0.0.0.0
-    - --port
-    - '${OBSERVATORY_PORT:-3001}'
+  packages: ['phlo-observatory[native]']
+  depends_on: [phlo-api]
+  command: [python, -m, phlo_observatory.native]
   environment:
-    NODE_ENV: development
+    HOST: 127.0.0.1
+    PORT: ${OBSERVATORY_PORT:-3001}
     PHLO_API_URL: http://127.0.0.1:${PHLO_API_PORT:-4000}
-  volumes:
-    - '{source_path}:/app'
-    - '/app/node_modules'
-  cwd: '{source_path}'
+  health_check: http://127.0.0.1:${OBSERVATORY_PORT:-3001}/healthz
+  cwd: '{project_root}'

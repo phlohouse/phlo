@@ -2,7 +2,8 @@
 
 Each starts a fresh project with nothing but ``--stack``, loads data with dlt,
 builds a phlo-transform model from it and reads the result back. A puddle does
-that on this machine with no container running. A pond does it in its worker
+that on this machine with no container running, and so do the Observatory and
+the services it needs once they are added. A pond does it in its worker
 container, and must leave the catalogue in the stack's PostgreSQL and the
 tables' files in SeaweedFS, with nothing of the lake on disk.
 """
@@ -10,6 +11,7 @@ tables' files in SeaweedFS, with nothing of the lake on disk.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from uuid import uuid4
 
 import pytest
 import requests
@@ -67,6 +69,67 @@ def test_a_puddle_needs_no_containers() -> None:
         assert _rows(project, "select * from gold.by_name order by name") == ROWS
         _try_a_change(project)
         assert (project.phlo_dir / "ducklake" / "catalog.sqlite").is_file()
+        assert not (project.phlo_dir / "docker-compose.yml").exists()
+
+
+def _launch(api: str, query: dict[str, str], asset: str) -> str:
+    """Launch an asset as the Observatory does: ask for the plan, then confirm it."""
+    path, wanted = f"{api}/api/v1/assets/{asset}", {"mode": "latest"}
+    plan = requests.get(
+        f"{path}/materialization-estimate", params={**query, **wanted}, timeout=60
+    ).json()
+    launched = requests.post(
+        f"{path}/materialize",
+        params=query,
+        json={
+            **wanted,
+            "dry_run": False,
+            "confirmed": True,
+            "plan_hash": plan["plan_hash"],
+            "idempotency_key": str(uuid4()),
+        },
+        timeout=60,
+    )
+    assert launched.ok, launched.text
+    result = launched.json()["result"]
+    return result["run_ids"][0] if "run_ids" in result else result["run_id"]
+
+
+def test_a_puddle_takes_an_observatory_without_containers() -> None:
+    label = "puddle-observatory"
+    with live_project(label, template="csv-batch", stack="puddle", services=False) as project:
+        _build(project)
+        try:
+            project.phlo("services", "add", "observatory", timeout=600)
+            running = {row["service"] for row in project.phlo_json("services", "status")}
+            assert running == {"postgres", "phlo-api", "dbos-worker", "observatory"}
+            page = requests.get(project.url("observatory", "/assets"), timeout=60)
+            assert page.ok and "by_name" in page.text
+
+            api = project.url("phlo-api")
+            known = requests.get(f"{api}/api/v1/environments", timeout=30).json()
+            query = {"env": known["default_environment"]}
+            preview = requests.get(f"{api}/api/v1/assets/by_name/preview", params=query, timeout=60)
+            assert len(preview.json()["rows"]) == len(ROWS)
+
+            run = _launch(api, query, "by_name")
+            wait_until(
+                lambda: (
+                    requests.get(f"{api}/api/v1/runs/{run}", params=query, timeout=30)
+                    .json()["status"]
+                    .lower()
+                    == "success"
+                ),
+                describe="the launched run",
+            )
+
+            # A new password reaches PostgreSQL and everything that signs in to it.
+            project.phlo("secrets", "rotate", "POSTGRES_PASSWORD", "--yes", timeout=300)
+            incidents = requests.get(f"{api}/api/v1/incidents", params=query, timeout=30)
+            assert incidents.ok, incidents.text
+        finally:
+            project.phlo("services", "stop", check=False)
+        assert {row["state"] for row in project.phlo_json("services", "status")} == {"exited"}
         assert not (project.phlo_dir / "docker-compose.yml").exists()
 
 

@@ -29,8 +29,12 @@ def worker_service() -> str | None:
     """The stack's service that runs this project's assets; None when they run on this machine."""
     from phlo.cli.commands.services.common import load_enabled_service_names
     from phlo.config.env import resolve_project_root
+    from phlo.config.project import runs_without_containers
 
-    enabled = load_enabled_service_names(resolve_project_root(None))
+    root = resolve_project_root(None)
+    if runs_without_containers(root):  # Its worker is a process on this machine too.
+        return None
+    enabled = load_enabled_service_names(root)
     return WORKER_SERVICE if WORKER_SERVICE in enabled else None
 
 

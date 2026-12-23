@@ -155,7 +155,7 @@ def test_candidate_staging_supplies_required_provenance_to_the_real_iceberg_sche
     result = author_csv_upload(root, {"manifest": manifest})
 
     def setup_pipeline(pipeline_name, dataset_name):
-        # The default /tmp/phlo/dlt is shared by every process, and both
+        # The default folder is shared by every run of this checkout, and both
         # parametrisations use the same pipeline name, so stage under tmp_path.
         pipeline = dlt.pipeline(
             pipeline_name=pipeline_name,

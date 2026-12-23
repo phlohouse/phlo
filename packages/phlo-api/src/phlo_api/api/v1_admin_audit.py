@@ -68,7 +68,7 @@ class AuditChainVerification(WireModel):
 
 @contextmanager
 def _audit_store() -> Generator[AuditStore, None, None]:
-    dsn = get_process_settings().phlo_run_evidence_db_url
+    dsn = get_process_settings().api_database_url
     if not dsn:
         raise BackendUnavailableError("Durable audit storage is unavailable.")
     connection = None

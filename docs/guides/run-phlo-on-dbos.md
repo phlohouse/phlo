@@ -248,5 +248,5 @@ Your tables stay where they are. Dagster's list of old runs does not move. The s
 ## Limits
 
 - Write-audit-publish and `approve=` need a lake. On a puddle or a pond, a project with `wap.enabled` refuses to run.
-- A puddle has no Observatory. Use `phlo status` and `phlo logs`.
+- A new puddle has no Observatory. Use `phlo status` and `phlo logs`, or [add it](run-a-puddle-or-pond.md#add-observatory-to-a-puddle).
 - The first start on a pond or a lake takes longer, because the worker's Docker image is built on your machine until `phlo-dbos` is released.

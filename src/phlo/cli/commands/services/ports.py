@@ -25,6 +25,7 @@ from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, missing_phlo_project_error
+from phlo.config.project import runs_without_containers
 from phlo.config.project_secrets import project_env_layers
 from phlo.config.tls import tls_enabled
 from phlo.logging import get_logger
@@ -555,7 +556,13 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
     )
 
     project_name = get_project_name()
-    running_containers = _get_running_container_ports(project_name, backend_name)
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import processes
+
+        available_services = processes.runnable()
+        running_containers = processes.running_ports(Path.cwd())
+    else:
+        running_containers = _get_running_container_ports(project_name, backend_name)
 
     traefik = _get_active_traefik_context(
         available_services,

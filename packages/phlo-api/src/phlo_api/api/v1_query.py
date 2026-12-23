@@ -512,7 +512,7 @@ async def _execute_session(session: QuerySession) -> None:
             )
         if session.cancel_requested:
             raise asyncio.CancelledError
-        if get_process_settings().phlo_run_evidence_db_url:
+        if get_process_settings().api_database_url:
             from phlo_api.incidents import persist_query_execution
 
             await asyncio.to_thread(
@@ -941,7 +941,7 @@ async def v1_query_history(
 ) -> QueryHistoryPage:
     """Shared completed-execution metadata, never another actor's SQL or results."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit"}))
-    if not get_process_settings().phlo_run_evidence_db_url:
+    if not get_process_settings().api_database_url:
         return QueryHistoryPage(
             env=env,
             status="unavailable",
@@ -1037,7 +1037,7 @@ async def v1_query_explain(
 
 def _session_for_actor(query_id: str, request: Request, env: Environment) -> QuerySession:
     session = _QUERY_SESSIONS.get(query_id)
-    if session is None and get_process_settings().phlo_run_evidence_db_url:
+    if session is None and get_process_settings().api_database_url:
         from phlo_api.incidents import load_query_execution
 
         record = load_query_execution(query_id, env, _actor(request))

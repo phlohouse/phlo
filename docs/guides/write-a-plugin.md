@@ -142,6 +142,23 @@ secret_env:
 The image needs `/bin/sh`. A healthcheck runs outside the wrapper, so it must
 not read these variables from its environment.
 
+### Run without a container
+
+A `dev` section lets the service run as a process on the host, with
+`phlo services start --native` or in a project whose
+`infrastructure.container_backend` is `none`:
+
+```yaml
+dev:
+  command: ["mydb", "serve", "--port", "${MYDB_PORT:-9000}"]
+  health_check: "http://localhost:${MYDB_PORT:-9000}/health"  # or tcp://
+  packages: ["my-phlo-service[native]"]  # what brings the program, if it is on PyPI
+  depends_on: [postgres]                 # defaults to the service's own depends_on
+```
+
+A credential that the service sets in its own data each time it starts goes in
+`dev.sets_at_start`. Rotating it then only restarts the process.
+
 ### Say how a credential rotates
 
 `phlo secrets rotate` replaces generated credentials, and it rotates only those

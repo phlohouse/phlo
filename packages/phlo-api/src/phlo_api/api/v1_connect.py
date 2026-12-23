@@ -85,7 +85,7 @@ def _endpoint(endpoint: ConnectEndpoint) -> ConnectEndpointView:
         name=endpoint.name,
         protocol=endpoint.protocol,
         title=endpoint.title,
-        url=endpoint.url,
+        url=fill_secrets(endpoint.url),
         credential=ConnectCredentialView(
             sign_in=credential.sign_in,
             access=credential.access,
