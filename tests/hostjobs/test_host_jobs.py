@@ -193,6 +193,20 @@ def test_a_request_that_is_a_link_is_thrown_away_unread(root: Path) -> None:
     assert elsewhere.exists()
 
 
+@pytest.mark.parametrize("part", [store.REQUESTS, store.REQUESTS.parent])
+def test_a_link_in_place_of_the_folder_of_requests_leads_nowhere(root: Path, part: Path) -> None:
+    keep = root / "host-jobs"
+    keep.mkdir()
+    (keep / "settings.json").write_text("{}")
+    link = root / part
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(keep if part == store.REQUESTS else root, target_is_directory=True)
+    assert list((root / store.REQUESTS).glob("*.json"))
+    assert not list(store.requests(root))
+    store.discard(root, "settings.json")
+    assert (keep / "settings.json").exists()
+
+
 def test_a_change_to_the_services_runs_alone_and_in_turn(root: Path) -> None:
     order = [
         store.ask(root, "say", {"services": ["slow", "one"]}, "dana"),
@@ -236,7 +250,6 @@ def test_the_helper_is_there_only_while_it_says_so() -> None:
     assert not state.model_copy(update={"seen_at": now - timedelta(minutes=1)}).is_there
 
 
-@pytest.mark.skipif(os.name == "nt", reason="ends the process with a signal")
 @pytest.mark.filterwarnings("ignore:subprocess .* is still running:ResourceWarning")
 def test_one_helper_runs_until_it_is_asked_to_go(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -266,6 +279,7 @@ def test_one_helper_runs_until_it_is_asked_to_go(
         assert first and second and first.process == second.process
     finally:
         assert helper_module.ask_to_leave(tmp_path)
+        assert not there()
     wait(lambda: lock_is_free(lock))
     assert not there()
     assert not helper_module.ask_to_leave(tmp_path)

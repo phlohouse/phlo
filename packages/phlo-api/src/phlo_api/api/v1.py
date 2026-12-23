@@ -30,6 +30,7 @@ from phlo.config.project import (
 )
 from phlo.hostjobs.usage import service_processes
 from phlo.infrastructure.service_states import State
+from phlo.infrastructure.utils import compose_project_name
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.runs import journal, recorder
 from phlo.security import enforce, is_regulated
@@ -368,9 +369,8 @@ def _recorded_service_snapshots(target: EnvironmentTarget) -> dict[str, ServiceS
 def _process_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
     """The services of a stack without containers: processes beside this one."""
     root = project_root()
-    if not runs_without_containers(root) or target.compose_project != get_project_name_from_config(
-        root
-    ):
+    here = compose_project_name(get_project_name_from_config(root) or root.name)
+    if not runs_without_containers(root) or target.compose_project != here:
         return {}
     return {
         name: ServiceSnapshot(

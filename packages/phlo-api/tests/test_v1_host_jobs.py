@@ -41,11 +41,11 @@ def test_a_request_waits_for_the_host_and_then_shows_its_answer(root):
         (root / ".phlo/audit/operations.jsonl").read_text().replace(" ", "")
     )
 
-    [(path, _)] = store.requests(root)
+    [(name, _)] = store.requests(root)
     answered = store.Job(**{key: value for key, value in job.items() if key != "title"})
     answered.state, answered.said = "failed", "Trino did not start."
     store.keep(root, answered)
-    path.unlink()
+    store.discard(root, name)
     (root / store.RECORDS / f"{job['id']}.log").write_text("Restarting\nTrino is slow\n")
     one = client.get(f"/api/v1/host-jobs/{job['id']}?last=1").json()
     assert (one["state"], one["said"]) == ("failed", "Trino did not start.")
@@ -93,6 +93,9 @@ def test_alerts_say_where_they_go_without_the_secret(root):
     on = {"on": True, "to": "slack (https://hooks.slack.com)", "by_hand": False}
     assert client.get("/api/v1/alerts").json() == on
     file.write_text("name: demo\nalerts: https://example.org/hook\n")
+    assert client.get("/api/v1/alerts").json() == {"on": True, "to": None, "by_hand": True}
+    # The address of the page, with a filter that the page does not know.
+    file.write_text("name: demo\nalerts:\n  to: ${ALERTS_URL}\n  events: [run_failed]\n")
     assert client.get("/api/v1/alerts").json() == {"on": True, "to": None, "by_hand": True}
 
 

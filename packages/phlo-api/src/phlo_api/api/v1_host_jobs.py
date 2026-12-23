@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
-from phlo.alerts import ALERTS_REFERENCE, alerts_setting
+from phlo.alerts import alerts_by_hand, alerts_setting
 from phlo.hostjobs import store, usage
 from phlo.hostjobs.kinds import UnknownHostJob, kind_of
 from pydantic import AwareDatetime, Field
@@ -121,7 +121,7 @@ async def v1_alerts(request: Request) -> dict[str, Any]:
     require_scope(request, "admin")
     root = project_root()
     setting = await asyncio.to_thread(alerts_setting, root)
-    by_hand = setting is not None and setting.to != [ALERTS_REFERENCE]
+    by_hand = setting is not None and alerts_by_hand(setting)
     done = await asyncio.to_thread(store.latest, root, "alerts.on", "done")
     result = done.result if done and isinstance(done.result, dict) else {}
     label = result.get("label")

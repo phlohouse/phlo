@@ -65,6 +65,8 @@ def apply_setting(root: Path, config: dict[str, Any], *, setting: str) -> list[s
         set_up()
         processes = ProcessStack(root)
         orchestrator = [name for name in processes.running_services() if known[name].orchestrator]
+        if not orchestrator:
+            return []
         try:
             processes.recreate(orchestrator)
         except RotationError as exc:
