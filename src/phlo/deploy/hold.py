@@ -158,7 +158,7 @@ def _refusal(root: Path, hold: Hold) -> DeployUnderWay:
         )
     return DeployUnderWay(
         message=f"The deploy of {hold.version} stopped half-way, so nothing starts on this code",
-        suggestions=["Return to the version before it: phlo deploy --back"],
+        suggestions=["Undo it, so that jobs start again: phlo deploy --back"],
     )
 
 

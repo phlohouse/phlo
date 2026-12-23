@@ -340,7 +340,7 @@ def _show_runs(
     if run_ref is None:
         runs = journal.list_runs(root, private=True)[:30]
         if output_json:
-            click.echo(json.dumps([{**run.__dict__, "status": run.status} for run in runs]))
+            click.echo(json.dumps([run.to_dict() for run in runs]))
             return
         if not runs:
             click.echo("No runs recorded yet. Runs appear here once something is materialized.")

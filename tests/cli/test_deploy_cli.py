@@ -12,7 +12,7 @@ from click.testing import CliRunner, Result
 from phlo.cli.commands import deploy
 from phlo.cli.starts_runs import starts_runs
 from phlo.deploy.engine import Deployment, WrittenTable
-from phlo.deploy.hold import lift_hold, place_hold, running_commands
+from phlo.deploy.hold import current_hold, lift_hold, place_hold, running_commands
 from tests.deploy.conftest import (  # noqa: F401  # reason: fixtures
     Repository,
     deployment,
@@ -85,6 +85,25 @@ def test_json_and_dry_run(repository: Repository) -> None:  # noqa: F811  # reas
     assert status["deploying"] is None and status["stopped_half_way"] is None
 
 
+@pytest.mark.parametrize("as_json", [False, True])
+def test_back_after_a_deploy_that_changed_nothing_keeps_the_live_version(
+    repository: Repository,  # noqa: F811  # reason: fixture
+    as_json: bool,
+) -> None:
+    assert _phlo("v1", "--yes").exit_code == 0  # So there is a version before the live one.
+    place_hold(repository.root, "v2")
+    assert "The deploy of v2 stopped before it changed anything" in _phlo("--status").output
+    assert json.loads(_phlo("--status", "--json").stdout)["data"]["stopped_half_way"] == "v2"
+
+    result = _phlo("--back", "--yes", *(["--json"] if as_json else []))
+    assert result.exit_code == 0, result.output
+    if as_json:
+        assert json.loads(result.stdout)["status"] == "restored"
+    else:
+        assert "v1 is still live, and jobs start again" in result.output
+    assert repository.here == "v1" and current_hold(repository.root) is None
+
+
 def test_what_cannot_be_done_says_what_to_do() -> None:
     unknown = _phlo("v9", "--yes")
     assert (
@@ -129,3 +148,22 @@ def test_containers_with_the_project_are_found_in_its_compose_file(tmp_path: Pat
         encoding="utf-8",
     )
     assert deploy._Containers(tmp_path, "web").with_project() == {"web", "worker"}
+
+
+def test_a_versions_services_are_its_default_ones_and_those_it_enables(
+    repository: Repository,  # noqa: F811  # reason: fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository.write(
+        ".phlo/docker-compose.yml",
+        "services:\n  web: {}\n  search: {}\n  api: {profiles: [api]}\n  bi: {profiles: [bi]}\n",
+    )
+    repository.write("phlo.yaml", "services:\n  enabled: [api]\n  search: {enabled: false}\n")
+    containers = deploy._Containers(repository.root, "web")
+    assert containers.of_version(repository.version("v3")) == {"web", "api"}
+
+    def ran(*_arguments: object) -> None:
+        raise AssertionError("without a service, this would start the whole stack")
+
+    monkeypatch.setattr(deploy, "_quiet", ran)
+    containers.apply({"gone"}, packages=False)

@@ -199,17 +199,27 @@ class _Containers:
     def apply(self, services: Iterable[str], *, packages: bool) -> None:
         """Start them as ``phlo services start`` does: hooks, images and checks included."""
         names = sorted(set(services) & set(self._compose()))
+        if not names:
+            return  # Without a name, the command starts the whole stack.
         command = ["services", "start", "--service", ",".join(names)]
         _quiet([*command, *(["--build"] if packages else [])], self._root, "Starting the services")
 
     def of_version(self, commit: str) -> set[str]:
-        """The services its committed Compose file starts without a profile."""
+        """Those in its committed Compose file without a profile, or enabled in ``phlo.yaml``."""
+        from phlo.config.project import get_enabled_disabled_service_names
         from phlo.runs.code_version import git
         from phlo.yaml_reader import load_yaml
 
-        text = git(self._root, "show", f"{commit}:.phlo/docker-compose.yml")
-        services = (load_yaml(text or "") or {}).get("services") or {}
-        return {name for name, service in services.items() if not service.get("profiles")}
+        def committed(path: str) -> dict[str, Any]:
+            return load_yaml(git(self._root, "show", f"{commit}:{path}") or "") or {}
+
+        services = committed(".phlo/docker-compose.yml").get("services") or {}
+        enabled, disabled = get_enabled_disabled_service_names(committed("phlo.yaml"))
+        return {
+            name
+            for name, service in services.items()
+            if name not in disabled and (name in enabled or not service.get("profiles"))
+        }
 
 
 def _deployment(root: Path, *, wait_minutes: float) -> Deployment:
@@ -316,6 +326,11 @@ def _status(root: Path, output_json: bool) -> None:
             f"The deploy of {left.target.label} stopped half-way, and no run starts.\n"
             f"Return to {left.current.label} with: phlo deploy --back"
         )
+    elif hold is not None:
+        click.echo(
+            f"The deploy of {hold.version} stopped before it changed anything, and no run starts.\n"
+            "Let runs start again with: phlo deploy --back"
+        )
     live = versions.live
     if live is None:
         what = f"The folder has {folder.label}." if folder else "The project has no git commit."
@@ -343,6 +358,7 @@ def _status_data(
 ) -> dict[str, Any]:
     from dataclasses import asdict
 
+    stopped = left.target.label if left else hold.version if hold and not at_work else None
     return {
         "live": asdict(versions.live) if versions.live else None,
         "before": [asdict(item) for item in reversed(versions.before)],
@@ -350,7 +366,7 @@ def _status_data(
         if folder
         else None,
         "deploying": hold.version if at_work else None,
-        "stopped_half_way": left.target.label if left else None,
+        "stopped_half_way": stopped,
         "written_since": written,
         "history": versions.log,
     }
@@ -419,10 +435,23 @@ def _deploy(
     deployment: Deployment, version: str | None, *, dry_run: bool, yes: bool, output_json: bool
 ) -> None:
     from phlo.deploy import engine
+    from phlo.runs.code_version import read_code_version
 
     root = deployment.root
-    if not dry_run:
-        engine.drop_stale_hold(deployment)
+    if not dry_run and engine.drop_stale_hold(deployment) and version is None:
+        # The version before this one is not what a deploy that changed nothing asks for.
+        here = read_code_version(root)
+        if output_json:
+            click.echo(
+                json_envelope(data={"live": here.commit if here else None}, status="restored")
+            )
+        else:
+            what = here.label if here else "The project"
+            click.echo(
+                f"The last deploy stopped before it changed anything. {what} is still live, "
+                "and jobs start again."
+            )
+        return
     if version is None and engine.unfinished(root) is not None and not dry_run:
         restored = engine.finish_back(deployment)
         if output_json:

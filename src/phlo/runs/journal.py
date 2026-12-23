@@ -315,6 +315,16 @@ class RunSummary:
             return "failed"
         return "ok" if self.finished else "running"
 
+    def to_dict(self) -> dict[str, Any]:
+        """Plain-data form for ``--json``."""
+        plain = {**self.__dict__, "status": self.status}
+        del plain["version"]
+        return {
+            **plain,
+            "code_version": self.version.mark if self.version else None,
+            "code_version_name": self.version.name if self.version else None,
+        }
+
 
 _DOWN = {"out_of_memory", "killed", "died"}
 _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
