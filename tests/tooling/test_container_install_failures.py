@@ -151,7 +151,8 @@ def _install_steps() -> list[tuple[str, str, str]]:
 
 
 def test_image_steps_that_install_remove_the_uv_cache() -> None:
-    # Removing it in a later step leaves it in the image, only hidden.
+    # uv links installed files to its cache. Removed in a later step, the cache stays in the
+    # image and scanners skip the files linked to it, so vulnerable packages go unreported.
     keep = [
         f"{dockerfile}: {block[:80]}"
         for dockerfile, _shell, block in _install_steps()
