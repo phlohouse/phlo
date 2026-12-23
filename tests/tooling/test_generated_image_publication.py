@@ -451,6 +451,15 @@ def test_publication_workflow_publishes_attested_images_after_digest_scans() -> 
     assert "push-by-digest=true" in outputs_spec
     assert "matrix.target.image" not in outputs_spec
 
+    # A lost upload is tried once more, with exactly the same build.
+    first, second = (
+        step for step in build_steps if "docker/build-push-action@" in step.get("uses", "")
+    )
+    assert first["continue-on-error"] is True
+    assert second["if"] == "steps.first.outcome == 'failure'"
+    assert "continue-on-error" not in second
+    assert (first["uses"], first["with"]) == (second["uses"], second["with"])
+
     assert build_job["timeout-minutes"] == 45
     assert build_job["strategy"]["max-parallel"] == (
         "${{ github.event_name == 'pull_request' && 3 || 8 }}"
