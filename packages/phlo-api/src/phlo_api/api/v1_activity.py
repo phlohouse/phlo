@@ -348,7 +348,11 @@ async def v1_activity_reason(
         env=env,
         tables=tables,
         retry_run_ids=list(retry),
-        downstream_count=len(_downstream(scene.tables, standing)),
+        downstream_count=sum(
+            _table_state(scene, asset, scene.tables[asset]) in {"up_to_date", "late"}
+            for asset in _downstream(scene.tables, standing)
+            if asset in scene.tables
+        ),
     )
 
 

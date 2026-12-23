@@ -51,6 +51,8 @@ function heading(reason: ReasonDetail) {
   const tables = counted(stopped, 'table')
   if (kind === 'unreachable')
     return `${tables} ${are(stopped)} waiting for ${subject ?? 'a connection'}`
+  if (kind === 'table')
+    return `${tables} ${are(stopped, 'needs', 'need')} the table ${subject}`
   if (kind === 'column')
     return `${tables} ${are(stopped, 'needs', 'need')} the column ${subject}`
   return `${tables} stopped for the same reason`

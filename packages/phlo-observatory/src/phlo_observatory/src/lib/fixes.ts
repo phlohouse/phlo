@@ -31,6 +31,18 @@ export function fixesFor(reason: Failed): Array<Fix> {
           run: true,
         },
       ]
+    case 'table':
+      return [
+        {
+          title: 'It has not been loaded',
+          says: `Load ${subject} first, then run this again.`,
+          run: true,
+        },
+        {
+          title: 'The name is wrong',
+          says: `Correct it${where ? `, in ${where}` : ' where it is read'}. Then run this again.`,
+        },
+      ]
     case 'column':
       return [
         {

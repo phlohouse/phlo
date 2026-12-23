@@ -5,6 +5,7 @@ import {
   FileCodeIcon,
   LockKeyholeIcon,
   OctagonXIcon,
+  Table2Icon,
   UnplugIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -16,6 +17,7 @@ const icons: Record<FailureReason['kind'], LucideIcon> = {
   unreachable: UnplugIcon,
   refused: LockKeyholeIcon,
   stopped: OctagonXIcon,
+  table: Table2Icon,
   column: Columns3Icon,
   check: CircleXIcon,
   code: FileCodeIcon,
@@ -72,6 +74,7 @@ const why: Record<FailureReason['kind'], string> = {
   unreachable: 'could not be loaded without it.',
   refused: 'could not be loaded: it did not accept the sign-in.',
   stopped: 'stopped part way because the process loading them was ended.',
+  table: 'read from that table and stopped without it.',
   column: 'need that column and stopped without it.',
   check: 'did not pass a check, so nothing was written.',
   code: 'stopped on an error in the code.',
@@ -103,6 +106,7 @@ export function reasonStory(reason: FailureReason, stopped: number) {
     stopped === 1
       ? why[reason.kind]
           .replace(/^need /, 'needs ')
+          .replace(/^read /, 'reads ')
           .replace('loading them', 'loading it')
       : why[reason.kind]
   return `${stoppedTables(reason, stopped)} ${said} ${stillShown(reason, stopped)}.`

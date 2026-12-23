@@ -40,10 +40,13 @@ export function homeTitle(view: HomeView, down: number) {
   const { problems, stopped, total } = view
   if (problems.length)
     return `${counted(problems.length, 'problem')} ${are(problems.length)} holding up ${number(stopped)} of ${counted(total, 'table')}`
+  if (total && view.neverLoaded === total)
+    return down
+      ? `Nothing has been loaded yet, and ${counted(down, 'service')} ${are(down)} down`
+      : 'Nothing has been loaded yet'
   if (down)
     return `Tables are fine, but ${counted(down, 'service')} ${are(down)} down`
   if (!total) return 'There are no tables yet'
-  if (view.neverLoaded === total) return 'Nothing has been loaded yet'
   if (view.late)
     return `Nothing is broken, but ${counted(view.late, 'table')} ${are(view.late)} late`
   return 'Everything is working'

@@ -37,7 +37,9 @@ logger = get_logger(__name__)
 
 Hours = Annotated[int, Query(ge=1, le=720)]
 RunState = Literal["worked", "failed", "running", "waiting", "cancelled"]
-ReasonKind = Literal["unreachable", "refused", "stopped", "column", "check", "code", "error"]
+ReasonKind = Literal[
+    "unreachable", "refused", "stopped", "table", "column", "check", "code", "error"
+]
 TableState = Literal["failed", "held", "retrying", "recovered"]
 
 STATES: Mapping[str, RunState] = {

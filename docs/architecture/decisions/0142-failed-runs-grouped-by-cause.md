@@ -13,7 +13,7 @@ Observatory listed runs, one row each. When one source is down in a lakehouse wi
 
 ## Decision
 
-1. **A failure has a reason with an id that does not depend on the table.** The reason is worked out from the cause the run journal already holds: the host that did not answer, the column that is missing, the file the code broke in, or else the message with names and numbers taken out. The same host is the same reason, whatever each client says about it.
+1. **A failure has a reason with an id that does not depend on the table.** The reason is worked out from the cause the run journal already holds: the host that did not answer, the table or column that is missing, the file the code broke in, or else the message with names and numbers taken out. The same host is the same reason, whatever each client says about it.
 2. **Core works it out, not the web page.** `phlo.runs.causes` holds the rules, so the API, the command line and the web page can not disagree.
 3. **The orchestrator says which runs exist; the journal says why they failed.** Runs come from the orchestrator's read model, so they belong to the environment asked for, and this works on Dagster, Airflow and DBOS. A run whose process died before it wrote anything takes its reason from the orchestrator.
 4. **A table is stopped until it loads.** Each reason counts its tables as still stopped, loading again, or loaded since. A reason with nothing left to load is shown as fixed.

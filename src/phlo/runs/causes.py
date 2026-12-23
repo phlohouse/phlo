@@ -25,7 +25,9 @@ from typing import Any, Literal
 from phlo.runs import normal
 from phlo.runs.tree import Cause, RunTree
 
-ReasonKind = Literal["unreachable", "refused", "stopped", "column", "check", "code", "error"]
+ReasonKind = Literal[
+    "unreachable", "refused", "stopped", "table", "column", "check", "code", "error"
+]
 
 _TITLE_LENGTH = 120
 _DETAIL_LENGTH = 2000
@@ -60,12 +62,27 @@ _COLUMN = re.compile(
     r"(?:not in|is missing|not found|does not exist|cannot be resolved|is not (?:present|in))"
     r"|(?:unknown|missing|no such|unresolved|cannot resolve|did not find) column:? "
     r"[\"'`]?(?P<b>[\w.]+)"
-    r"|column_in_dataframe[^\n]*?[\"'](?P<c>[\w.]+)[\"']",
+    r"|column_in_dataframe[^\n]*?[\"'](?P<c>[\w.]+)[\"']"
+    r"|column [\"'`]?(?P<d>[\w.]+)[\"'`]? of (?:table|relation) \S+ does not exist",
+    re.IGNORECASE,
+)
+_TABLE = re.compile(
+    r"\b(?:table|relation|view)(?: with name)? [\"'`]?(?P<a>[\w.$-]*\w)[\"'`]? "
+    r"(?:is missing|(?:was |could )?not (?:be )?found|does not exist)"
+    r"|\b(?:no such|unknown|missing) (?:table|relation|view|source):? [\"'`]?(?P<b>[\w.$-]*\w)"
+    r"|\btable (?:does not exist|not found): [\"'`]?(?P<c>[\w.$-]*\w)",
     re.IGNORECASE,
 )
 _QUOTED = re.compile(r"\"[^\"\n]{1,200}\"|'[^'\n]{1,200}'|`[^`\n]{1,200}`")
 # "SomeError: what happened": tools often put the type in the message.
 _TYPED = re.compile(r"^(?:[\w]+\.)*(?P<type>\w*(?:Error|Exception|Failure))\s*:\s*")
+# A first line that says only where: "Database Error in model orders (models/orders.sql)".
+_WHERE = re.compile(r"^[\w ]*Error in \w+ \S+ \((?P<file>[^()\s]+\.\w+)\)$")
+# An error printed as the call that made it: SomeError(name=..., message="what happened", ...).
+_CALLED = re.compile(
+    r"^(?:\w+\.)*(?P<type>\w*(?:Error|Exception))\([^\n]*?\bmessage=(?P<q>[\"'])(?P<said>.*?)(?P=q)[,)]"
+)
+_POSITION = re.compile(r"^line \d+(?::\d+)?: ")
 # What a check says around the part that matters.
 _AROUND_CHECK = re.compile(
     r"^(?:\w+ )*(?:contract |schema )?validation failed:\s*|\s*\(not retried:[^)]*\)|\s+\(\d+\)(?=\s|$)",
@@ -146,7 +163,25 @@ def _missing_column(text: str) -> str | None:
     match = _COLUMN.search(text)
     if match is None:
         return None
+    return match["a"] or match["b"] or match["c"] or match["d"]
+
+
+def _missing_table(text: str) -> str | None:
+    match = _TABLE.search(text)
+    if match is None:
+        return None
     return match["a"] or match["b"] or match["c"]
+
+
+def _heart(message: str) -> tuple[str, str | None, str | None]:
+    """What went wrong, with the type and file that a tool printed around it."""
+    file = None
+    first, _, rest = message.strip().partition("\n")
+    if rest.strip() and (where := _WHERE.match(first.strip())):
+        file, message = where["file"], rest.strip()
+    if called := _CALLED.match(message):
+        return _POSITION.sub("", called["said"]), called["type"], file
+    return message, None, file
 
 
 def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
@@ -160,6 +195,9 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
     if typed := _TYPED.match(message):
         error_type = error_type or typed["type"]
         message = message[typed.end() :]
+    detail = message
+    message, inner_type, inner_file = _heart(message)
+    error_type, file = inner_type or error_type, cause.file or inner_file
     said = f"{error_type} {message}"
     kind: ReasonKind = "error"
     subject: str | None = None
@@ -178,23 +216,26 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
         kind, subject = "column", column
         title = f"The column {column} is missing"
         key = column
+    elif (table := _missing_table(_first_line(message))) is not None:
+        kind, subject, key = "table", table, table
+        title = f"The table {table} is not there"
     elif _CHECKS.search(f"{error_type} {cause.stage or ''}"):
         kind = "check"
         title = _sentence(_AROUND_CHECK.sub("", _first_line(message))) or title
         key = template(message, assets)
-    elif cause.file:
-        kind, subject = "code", cause.file
-        key = f"{cause.file}:{cause.function or ''}:{error_type}:{template(message, assets)}"
+    elif file:
+        kind, subject = "code", file
+        key = f"{file}:{cause.function or ''}:{error_type}:{template(message, assets)}"
     else:
         key = f"{error_type}:{template(message, assets)}"
     return Reason(
         id=_identity(kind, key),
         kind=kind,
         title=title,
-        detail=message[:_DETAIL_LENGTH] or error_type,
+        detail=detail[:_DETAIL_LENGTH] or error_type,
         subject=subject,
         error_type=error_type or None,
-        file=cause.file,
+        file=file,
         line=cause.line,
         stage=cause.stage,
         attempts=cause.attempts,

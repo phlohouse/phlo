@@ -108,6 +108,41 @@ def test_a_missing_column_is_named(said: str, column: str) -> None:
     assert reason.title == f"The column {column} is missing"
 
 
+@pytest.mark.parametrize(
+    "said",
+    [
+        """Database Error in model stg_orders (models/silver/stg_orders.sql)
+  SomeUserError(type=USER_ERROR, name=NOT_FOUND, message="line 10:28: Table 'raw.orders' does not exist", id=1)
+  compiled code at /app/target/run/stg_orders.sql""",
+        'relation "raw.orders" does not exist',
+        "Catalog Error: Table with name raw.orders does not exist!",
+        "no such table: raw.orders",
+        "NoSuchTableError: Table does not exist: raw.orders",
+    ],
+)
+def test_a_missing_table_is_named(said: str) -> None:
+    reason = reason_for(_cause(said))
+    assert (reason.kind, reason.subject) == ("table", "raw.orders")
+    assert reason.title == "The table raw.orders is not there"
+    assert reason.detail in said
+
+
+def test_a_missing_column_of_a_table_is_not_a_missing_table() -> None:
+    reason = reason_for(_cause('column "amount" of relation "orders" does not exist'))
+    assert (reason.kind, reason.subject) == ("column", "amount")
+
+
+def test_a_first_line_that_only_says_where_is_not_the_title() -> None:
+    reason = reason_for(
+        _cause(
+            "Database Error in model orders (models/orders.sql)\n"
+            "  SomeUserError(type=USER_ERROR, message=\"line 1:8: mismatched input 'form'\", id=1)"
+        )
+    )
+    assert (reason.kind, reason.file) == ("code", "models/orders.sql")
+    assert (reason.error_type, reason.title) == ("SomeUserError", "mismatched input 'form'")
+
+
 def test_a_failed_check_is_titled_by_what_it_found() -> None:
     reason = reason_for(
         _cause(

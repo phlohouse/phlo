@@ -18,6 +18,7 @@ const reasonKindSchema = z.enum([
   'unreachable',
   'refused',
   'stopped',
+  'table',
   'column',
   'check',
   'code',
