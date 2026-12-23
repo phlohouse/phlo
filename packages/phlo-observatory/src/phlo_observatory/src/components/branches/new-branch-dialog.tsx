@@ -1,6 +1,6 @@
 /** Collects and submits the details for a new branch. */
 import * as React from 'react'
-import { GitBranchIcon, InfoIcon } from 'lucide-react'
+import { GitBranchIcon } from 'lucide-react'
 import { ActionButton } from '@/components/phlo/action-button'
 import {
   Dialog,
@@ -36,7 +36,8 @@ export function NewBranchDialog({
 }) {
   const [suffix, setSuffix] = React.useState('')
   const [fromRef, setFromRef] = React.useState(refs[0]?.name ?? '')
-  const name = `${env}-${suffix}`
+  // Someone who types the whole name means the same branch.
+  const name = suffix.startsWith(`${env}-`) ? suffix : `${env}-${suffix}`
   const valid =
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(name) && suffix.length > 0
   return (
@@ -69,15 +70,7 @@ export function NewBranchDialog({
                 />
               </div>
               <span className="text-xs text-muted-foreground">
-                Letters, numbers, dots, underscores and hyphens. The environment
-                namespace is required by the API.
-              </span>
-            </div>
-            <div className="flex items-start gap-2.5 rounded-[10px] border border-primary-line bg-primary-soft px-3.5 py-3 text-[13.5px] leading-normal text-primary-ink">
-              <InfoIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>
-                The branch starts at the exact selected ref. No additional
-                branch settings are persisted by this form.
+                Letters, numbers, dots, underscores and hyphens.
               </span>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -91,6 +84,10 @@ export function NewBranchDialog({
                   label: `${ref.name} @ ${ref.hash.slice(0, 8)}`,
                 }))}
               />
+              <span className="text-xs text-muted-foreground">
+                The branch starts with the tables as they are there now. What
+                changes on it stays on it until someone merges it.
+              </span>
             </div>
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>

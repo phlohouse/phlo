@@ -1,6 +1,6 @@
 /** How an incident was resolved, and what still has to be done after it. */
 import * as React from 'react'
-import { dayAndClock } from '@/lib/time'
+import { day } from '@/lib/time'
 import {
   clearIncidentOperationKey,
   createFollowUp,
@@ -25,7 +25,6 @@ export function FollowUps({
   incident,
   timeline,
   items,
-  zone,
   pending,
   run,
 }: Doing & {
@@ -33,7 +32,6 @@ export function FollowUps({
   incident: IncidentRecord
   timeline: Array<IncidentTimelineEvent>
   items: Array<IncidentFollowUp>
-  zone: string
 }) {
   const [what, setWhat] = React.useState('')
   const [due, setDue] = React.useState('')
@@ -118,7 +116,7 @@ export function FollowUps({
                 </CheckLine>
                 {item.due_at ? (
                   <span className="text-[12.5px] text-muted-foreground">
-                    by {dayAndClock(item.due_at, zone)}
+                    by {day(item.due_at, 'UTC')}
                   </span>
                 ) : null}
               </li>
@@ -135,7 +133,8 @@ export function FollowUps({
               () =>
                 add(
                   what.trim(),
-                  due ? new Date(`${due}T00:00:00`).toISOString() : null,
+                  // A day, not a moment: it is the same day in every time zone.
+                  due ? `${due}T12:00:00Z` : null,
                 ),
               () => {
                 setWhat('')

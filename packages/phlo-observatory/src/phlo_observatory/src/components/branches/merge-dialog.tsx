@@ -1,47 +1,75 @@
-/** Presents merge evidence and collects approval for a branch merge. */
+/** Takes someone from checks to a try to a signed merge of a branch into the live tables. */
 import * as React from 'react'
-import { CircleCheckIcon, ClockIcon, GitMergeIcon } from 'lucide-react'
 import { ActionButton } from '@/components/phlo/action-button'
-import { ActionGroup } from '@/components/ui/action-group'
+import { SigningNote, useSigning } from '@/components/phlo/signing'
+import { Mono } from '@/components/phlo/status'
 import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
-import { Mono } from '@/components/phlo/status'
-import { Notice, Said } from '@/components/ui/notice'
+import { StateMark } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
+import type { MarkTone } from '@/components/ui/marks'
 import type {
   BranchAction,
   BranchCheck,
   BranchRef,
 } from '@/lib/data/api/branches'
 
-function ChecksSummary({ checks }: { checks?: Array<BranchCheck> }) {
-  const passed = checks?.every((check) => check.status === 'passed')
+type Standing = { says: string; tone: MarkTone }
+
+const running: Standing = { says: 'Running…', tone: 'now' }
+
+function checksStand(checks?: Array<BranchCheck>): Standing {
+  if (!checks?.length) return { says: 'Not run yet', tone: 'none' }
+  const passed = checks.filter((check) => check.status === 'passed').length
+  return {
+    says: `${passed} of ${checks.length} passed`,
+    tone: passed === checks.length ? 'ok' : 'bad',
+  }
+}
+
+function trialStands(trial?: BranchAction): Standing {
+  if (!trial) return { says: 'Not tried yet', tone: 'none' }
+  if (trial.status === 'succeeded')
+    return { says: 'It fits. Nothing was changed.', tone: 'ok' }
+  const { conflicts } = trial.details
+  return {
+    says:
+      Array.isArray(conflicts) && conflicts.length
+        ? `Both sides changed ${conflicts.join(', ')}`
+        : 'It does not fit',
+    tone: 'bad',
+  }
+}
+
+function Step({
+  name,
+  standing,
+  children,
+}: {
+  name: string
+  standing: Standing
+  children: React.ReactNode
+}) {
   return (
-    <Notice tone={passed ? 'ok' : 'warn'} className="flex items-start gap-2.5">
-      {passed ? (
-        <CircleCheckIcon className="mt-0.5 size-4 shrink-0" />
-      ) : (
-        <ClockIcon className="mt-0.5 size-4 shrink-0" />
-      )}
-      <div>
-        {checks?.length
-          ? checks.map((check) => (
-              <p key={check.name} className="m-0">
-                <strong>{check.name}</strong>: {check.status}
-                {check.run_id ? ` · ${check.run_id}` : ''}
-                {check.message ? ` · ${check.message}` : ''}
-              </p>
-            ))
-          : 'Checks have not been run for this pinned revision.'}
-      </div>
-    </Notice>
+    <li className="flex items-center gap-2 border-b border-line-soft px-3 py-1.5 last:border-b-0">
+      <StateMark tone={standing.tone} />
+      <span className="min-w-0 flex-1 text-[13.5px]">
+        {name}
+        <span className="block text-[12.5px] text-muted-foreground">
+          {standing.says}
+        </span>
+      </span>
+      {children}
+    </li>
   )
 }
 
@@ -73,6 +101,10 @@ export function MergeDialog({
   onMessageChange: () => void
 }) {
   const [message, setMessage] = React.useState('')
+  const [started, setStarted] = React.useState<'checks' | 'trial' | 'merge'>()
+  const underWay = busy ? started : undefined
+  const signing = useSigning()
+  const context = { branch_name: branch.name }
   const version =
     trial?.status === 'succeeded' &&
     typeof trial.details.signature_target_version === 'string'
@@ -80,43 +112,19 @@ export function MergeDialog({
       : undefined
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-w-[600px]">
+      <DialogContent className="max-w-[560px]">
         <DialogHeader>
           <DialogTitle>
-            <GitMergeIcon className="mr-2 inline size-4" />
             Merge <Mono>{branch.name}</Mono> into <Mono>{target.name}</Mono>
           </DialogTitle>
+          <DialogDescription>
+            {target.name} gets the tables that changed on this branch. If either
+            of the two changes before you merge, you start again.
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <p className="m-0 text-[13px] text-muted-foreground">
-            Pinned to {branch.hash.slice(0, 12)} → {target.hash.slice(0, 12)}.
-            Reload if either head changes.
-          </p>
-          <ChecksSummary checks={checks} />
-          <ActionGroup>
-            <ActionButton
-              operation="v1_branch_checks"
-              actionContext={{ branch_name: branch.name }}
-              variant="outline"
-              disabled={busy}
-              onClick={onChecks}
-            >
-              Run checks
-            </ActionButton>
-            <ActionButton
-              operation="v1_branch_trial_merge"
-              actionContext={{ branch_name: branch.name }}
-              variant="outline"
-              disabled={busy || !message.trim()}
-              onClick={() => onTrial(message.trim())}
-            >
-              Trial merge
-            </ActionButton>
-          </ActionGroup>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="merge-message">
-              Merge message and signature justification
-            </Label>
+            <Label htmlFor="merge-message">What changes, and why?</Label>
             <Textarea
               id="merge-message"
               value={message}
@@ -124,31 +132,46 @@ export function MergeDialog({
                 setMessage(event.target.value)
                 onMessageChange()
               }}
-              rows={3}
+              rows={2}
             />
           </div>
-          <fieldset className="m-0 flex flex-col gap-2 rounded-[10px] border border-border bg-raised p-4">
-            <legend className="px-1.5 text-[13.5px] font-medium">
-              Electronic signature
-            </legend>
-            <p className="m-0 text-[13px]">
-              The authenticated signer, date, justification and pinned target
-              version will be recorded by the signing service.
-            </p>
-            <p className="m-0 text-xs text-muted-foreground">
-              Recent MFA is required. This dialog does not accept or bypass
-              credentials.
-            </p>
-          </fieldset>
-          {trial ? (
-            <p className="m-0 text-[13px]">
-              Trial: <strong>{trial.status}</strong>
-              {Array.isArray(trial.details.conflicts) &&
-              trial.details.conflicts.length
-                ? ` · conflicts: ${trial.details.conflicts.join(', ')}`
-                : ''}
-            </p>
-          ) : null}
+          <ol className="m-0 list-none rounded-lg border border-border p-0">
+            <Step
+              name="Run the checks"
+              standing={underWay === 'checks' ? running : checksStand(checks)}
+            >
+              <ActionButton
+                operation="v1_branch_checks"
+                actionContext={context}
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setStarted('checks')
+                  onChecks()
+                }}
+              >
+                Run checks
+              </ActionButton>
+            </Step>
+            <Step
+              name="Try the merge"
+              standing={underWay === 'trial' ? running : trialStands(trial)}
+            >
+              <ActionButton
+                operation="v1_branch_trial_merge"
+                actionContext={context}
+                variant="outline"
+                disabled={busy || !message.trim()}
+                onClick={() => {
+                  setStarted('trial')
+                  onTrial(message.trim())
+                }}
+              >
+                Try it
+              </ActionButton>
+            </Step>
+          </ol>
+          <SigningNote />
           {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
         <DialogFooter className="flex-wrap">
@@ -157,11 +180,15 @@ export function MergeDialog({
           </ActionButton>
           <ActionButton
             operation="v1_branch_merge"
-            actionContext={{ branch_name: branch.name }}
-            disabled={busy || !message.trim() || !version}
-            onClick={() => version && onMerge(message.trim(), version)}
+            actionContext={context}
+            disabled={busy || !signing.allowed || !message.trim() || !version}
+            onClick={() => {
+              if (!version) return
+              setStarted('merge')
+              onMerge(message.trim(), version)
+            }}
           >
-            Sign and merge
+            {underWay === 'merge' ? 'Merging…' : 'Sign and merge'}
           </ActionButton>
         </DialogFooter>
       </DialogContent>

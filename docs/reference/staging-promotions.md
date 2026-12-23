@@ -65,7 +65,7 @@ In each request, `env` is the name of the staging environment. Each `POST` also 
     {"candidate_id": "<candidate_id>"}
     ```
 
-3. **Sign.** Approve `staging.promote` for this candidate. This gives a signature id. See [Sign-in and permissions](auth-and-access.md).
+3. **Sign.** Approve `staging.promote` for this candidate. This gives a signature id. You need to have signed in with a second factor in the last 5 minutes. See [Sign-in and permissions](auth-and-access.md).
 
 4. **Promote.** `POST /api/v1/staging/promotions?env=staging` needs the `project:write` permission. The reason must be the one you signed.
 

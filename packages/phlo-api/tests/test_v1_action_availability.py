@@ -7,6 +7,7 @@ import security_test_support
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthorizationDecision
+from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, AuthResult
 from phlo.exceptions import PhloConfigError
 from security_test_support import authenticated_client
 
@@ -78,6 +79,30 @@ def test_availability_distinguishes_read_query_and_write_policy(
     assert actions["v1_job_launch"]["allowed"] is False
     assert all(item["reason"] for item in actions.values() if not item["allowed"])
     assert "test-secret" not in response.text
+
+
+def test_signing_says_what_a_person_without_a_second_factor_needs(configured, monkeypatch):
+    person = AuthPrincipal(subject="maya", principal_type="user")
+    session = AuthenticatedSession(
+        principal=person, auth_method="bearer_token", provider_name="jwt"
+    )
+    monkeypatch.setattr(
+        availability,
+        "authenticate_request",
+        lambda _request: AuthResult(authenticated=True, principal=person, session=session),
+    )
+    response = authenticated_client("admin").get("/api/v1/action-availability?env=prod")
+    signing = response.json()["actions"]["v1_signature_create"]
+    assert signing["allowed"] is False
+    assert "second factor" in signing["reason"]
+
+
+def test_staging_actions_follow_the_role(configured):
+    for role, allowed in (("viewer", False), ("operator", True)):
+        response = authenticated_client(role).get("/api/v1/action-availability?env=staging")
+        actions = response.json()["actions"]
+        assert actions["v1_staging_checks"]["allowed"] is allowed
+        assert actions["v1_staging_resync"]["allowed"] is allowed
 
 
 def _no_orchestrator_launcher(*_args, **_kwargs):

@@ -213,7 +213,7 @@ export function LogPane({
   ]
   if (row.count > 1)
     facts.push([
-      row.reasonId ? 'Tables' : 'Times',
+      row.reasonId ? 'Runs that failed' : 'Times',
       row.since
         ? `${number(row.count)}, first ${moment(row.since, zone, now)}`
         : number(row.count),

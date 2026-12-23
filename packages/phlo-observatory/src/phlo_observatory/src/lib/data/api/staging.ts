@@ -44,7 +44,7 @@ const candidateSchema = z.object({
   observed_at: z.string(),
 })
 const checkSchema = z.object({
-  name: z.string(),
+  name: z.enum(['tests', 'contracts', 'audits']),
   status: z.enum(['passed', 'failed', 'unavailable']),
   run_id: z.string().nullable(),
   message: z.string().nullable().optional(),
@@ -64,7 +64,9 @@ const historySchema = z.object({
       target: z.string(),
       subject: z.string(),
       dry_run: z.boolean(),
-      result: z.object({ status: z.string().optional() }),
+      result: z.object({
+        resulting_code_version: z.string().optional(),
+      }),
     }),
   ),
 })

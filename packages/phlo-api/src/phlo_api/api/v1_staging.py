@@ -16,6 +16,7 @@ from anyio import to_thread
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.project import load_project_model
+from phlo.logging import get_logger
 from pydantic import ConfigDict, Field
 
 from phlo_api.api import v1, v1_jobs
@@ -35,6 +36,7 @@ from phlo_api.settings import get_deployment_settings, get_process_settings
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 staging"])
+logger = get_logger(__name__)
 
 _DENIED_PARTS = {
     ".git",
@@ -130,7 +132,7 @@ class PromotionCandidate(WireModel):
 
 
 class PromotionCheck(WireModel):
-    name: str
+    name: Literal["tests", "contracts", "audits"]
     status: Literal["passed", "failed", "unavailable"]
     run_id: str | None
     message: str | None = None
@@ -223,9 +225,12 @@ async def _git(path: Path, *args: str) -> str:
         *args,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
+        # Git trusts PWD when it names the same folder. The project is also mounted
+        # read-only at the API's own working folder, so say which one this is.
+        env={**os.environ, "PWD": str(path)},
     )
     try:
-        stdout, _ = await asyncio.wait_for(process.communicate(), timeout=20)
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=20)
     except TimeoutError as exc:
         process.kill()
         await process.wait()
@@ -233,7 +238,12 @@ async def _git(path: Path, *args: str) -> str:
             "Git promotion did not finish within its time limit."
         ) from exc
     if process.returncode:
-        raise HTTPException(409, "Git promotion precondition failed.")
+        logger.warning(
+            "staging_git_failed", command=args[0], error=stderr.decode(errors="replace").strip()
+        )
+        raise HTTPException(
+            409, f"Git could not finish `git {args[0]}`. The API's log says why. Nothing went live."
+        )
     if len(stdout) > 1024 * 1024:
         raise BackendUnavailableError("Git promotion inventory exceeds its supported bound.")
     return stdout.decode()
@@ -325,7 +335,9 @@ async def _state() -> dict[str, Any]:
     if Path(prod_common.strip()).resolve() != Path(staging_common.strip()).resolve():
         raise HTTPException(503, "Promotion worktrees do not share a Git object store.")
     if prod_status or staging_status:
-        raise HTTPException(409, "Promotion worktrees must be clean.")
+        raise HTTPException(
+            409, "Someone has changes in staging or production that are not in Git yet."
+        )
     await _git(prod, "merge-base", "--is-ancestor", prod_head, staging_head)
     changed = (
         await _git(prod, "diff", "--name-status", "--no-renames", "-z", prod_head, staging_head)
@@ -467,7 +479,7 @@ async def _check_readiness(state: dict[str, Any]) -> list[dict[str, Any]]:
             {
                 **item,
                 "status": "unavailable",
-                "message": "Dagster run evidence could not be read. Retry after Dagster is available.",
+                "message": "phlo could not ask Dagster about its runs.",
             }
             if item["status"] == "missing_evidence"
             else item
@@ -489,17 +501,17 @@ def _initial_check_readiness(
         if name is None:
             status, message = (
                 "unconfigured",
-                "Configure PHLO_PROMOTION_DAGSTER_CHECK_JOBS as tests,contracts,audits.",
+                "No job is set for it in PHLO_PROMOTION_DAGSTER_CHECK_JOBS.",
             )
         elif name not in staging_jobs:
             status, message = (
                 "missing_job",
-                f"Dagster job {name} is not present in the staging location.",
+                f"Dagster has no job {name} in staging.",
             )
         else:
             status, message = (
                 "missing_evidence",
-                f"No candidate-bound {kind} run has been recorded.",
+                "It has not run yet.",
             )
         readiness.append({"name": kind, "job_name": name, "status": status, "message": message})
     return readiness
@@ -544,7 +556,7 @@ def _check_run_readiness(
             "name": kind,
             "job_name": name,
             "status": "missing_evidence",
-            "message": f"No candidate-bound {kind} run has been recorded.",
+            "message": "It has not run yet.",
         }
     staging_location = [
         row
@@ -561,28 +573,26 @@ def _check_run_readiness(
         "phlo/nessie_hash": state["staging_hash"],
         "phlo/promotion_candidate": state["candidate_id"],
     }
-    missing = [key for key, value in expected.items() if tags.get(key) != value]
     location = row.get("repositoryOrigin")
+    run_id = row.get("runId")
     if (
-        not isinstance(location, dict)
+        any(tags.get(key) != value for key, value in expected.items())
+        or not isinstance(location, dict)
         or location.get("repositoryLocationName") != state["staging_location"]
     ):
-        missing.append("staging Dagster location")
-    run_id = row.get("runId")
-    if missing:
         return {
             "name": kind,
             "job_name": name,
             "status": "stale_evidence",
             "run_id": run_id,
-            "message": f"Latest {kind} run is not bound to this candidate: {', '.join(missing)}.",
+            "message": "It last ran on other files or tables than these.",
         }
     if not isinstance(run_id, str) or not run_id:
         return {
             "name": kind,
             "job_name": name,
             "status": "unavailable",
-            "message": f"Dagster did not return a run identifier for the {kind} evidence.",
+            "message": "Dagster did not say which run this was.",
         }
     status = row["status"]
     if status == "SUCCESS":
@@ -599,14 +609,14 @@ def _check_run_readiness(
             "job_name": name,
             "status": "running",
             "run_id": run_id,
-            "message": f"Candidate-bound {kind} check is still running.",
+            "message": "It is still running.",
         }
     return {
         "name": kind,
         "job_name": name,
         "status": "failed",
         "run_id": run_id,
-        "message": f"Candidate-bound {kind} check ended with status {status}.",
+        "message": f"Its run ended as {status}.",
     }
 
 
@@ -616,7 +626,7 @@ async def _checks(state: dict[str, Any]) -> list[dict[str, Any]]:
     blocked = [item for item in readiness if item["status"] != "ready"]
     if blocked:
         detail = "; ".join(f"{item['name']}: {item['message']}" for item in blocked)
-        raise HTTPException(409, f"Promotion checks are not ready: {detail}")
+        raise HTTPException(409, f"Not every check has passed: {detail}")
     return [
         {"name": kind, "status": "passed", "run_id": item["run_id"]}
         for kind, item in zip(_CHECK_KINDS, readiness, strict=True)
@@ -637,7 +647,7 @@ async def checks(
     auth = require_scope(request, "lakehouse:operate")
     state = await _state()
     if payload.candidate_id != state["candidate_id"]:
-        raise HTTPException(409, "Promotion candidate is stale.")
+        raise HTTPException(409, "The files or tables changed since you looked. Look again first.")
     target = _operation_target(
         auth["subject"], "staging.checks", payload.model_dump(), idempotency_key
     )
@@ -677,14 +687,13 @@ async def checks(
             ]
         )
         if (await _state())["candidate_id"] != payload.candidate_id:
-            raise HTTPException(409, "Promotion candidate changed while checks ran.")
+            raise HTTPException(
+                409, "The files or tables changed while the checks ran. Run them again."
+            )
         return {
             "env": env,
             "candidate_id": payload.candidate_id,
-            "items": [
-                {**row.model_dump(), "name": name}
-                for row, name in zip(check_rows, names, strict=True)
-            ],
+            "items": [row.model_dump() for row in check_rows],
             "passed": all(row.status == "passed" for row in check_rows),
         }
 
@@ -781,9 +790,11 @@ async def promote(
         settings = await to_thread.run_sync(load_operational_settings)
         state = await _state()
         if state["candidate_id"] != payload.candidate_id:
-            raise HTTPException(409, "Promotion candidate is stale.")
+            raise HTTPException(
+                409, "The files or tables changed since you looked. Look again first."
+            )
         if not state["code_paths"]:
-            raise HTTPException(409, "Production already has this code version.")
+            raise HTTPException(409, "These files are already live.")
         check_rows = await _checks(state)
         expected = SignatureRequest(
             signer_subject=principal.subject if principal else auth["subject"],
@@ -799,7 +810,9 @@ async def promote(
         prod, _, _, _, location = _configured()
         async with _PROMOTION_LOCK:
             if (await _state())["candidate_id"] != payload.candidate_id:
-                raise HTTPException(409, "Promotion candidate is stale.")
+                raise HTTPException(
+                    409, "The files or tables changed since you looked. Look again first."
+                )
             if (
                 await to_thread.run_sync(load_operational_settings)
             ).settings_revision != settings.settings_revision:

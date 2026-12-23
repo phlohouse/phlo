@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthPrincipal
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
@@ -405,6 +407,7 @@ def test_check_launch_pins_all_evidence_and_replays_without_running_twice(
     )
     assert first.status_code == replay.status_code == 200
     assert replay.json() == first.json()
+    assert [item["name"] for item in first.json()["items"]] == ["tests", "contracts", "audits"]
     assert [(call["check_name"], call["job_name"]) for call in calls] == [
         ("tests", "tests"),
         ("contracts", "contracts"),
@@ -504,7 +507,7 @@ def test_candidate_readiness_explains_missing_and_stale_evidence(
     readiness = asyncio.run(v1_staging._check_readiness(state))
     assert readiness[0]["status"] == expected
     if expected == "stale_evidence":
-        assert "phlo/code_version" in readiness[0]["message"]
+        assert "other files" in readiness[0]["message"]
 
 
 def test_candidate_readiness_distinguishes_failed_and_current_successful_runs(
@@ -712,3 +715,31 @@ def test_promotion_rejects_wrong_signature_and_stale_candidate_without_side_effe
     )
     assert stale.status_code == 409
     assert _git(context["prod"], "rev-parse", "HEAD") == context["base"]
+
+
+def test_git_is_told_the_folder_it_works_in_when_the_project_is_mounted_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Git trusts an inherited PWD for the same folder, and that mount can be read-only."""
+    monkeypatch.setenv("PWD", "/app")
+    script = tmp_path / "git"
+    script.write_text(f"#!{sys.executable}\nimport os\nprint(os.environ['PWD'])\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    worktree = tmp_path / "production"
+    worktree.mkdir()
+    assert asyncio.run(v1_staging._git(worktree, "status")).strip() == str(worktree)
+
+
+def test_a_failed_git_command_is_named_and_its_reason_is_logged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logged: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        v1_staging.logger, "warning", lambda _event, **fields: logged.append(fields)
+    )
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(v1_staging._git(tmp_path, "rev-parse", "HEAD"))
+    assert error.value.status_code == 409
+    assert "git rev-parse" in str(error.value.detail)
+    assert "not a git repository" in logged[0]["error"]

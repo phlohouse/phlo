@@ -224,6 +224,50 @@ def test_branch_diff_says_what_the_source_would_change(
     assert [item["status"] for item in response.json()["items"]] == [status]
 
 
+def test_branch_diff_starts_where_the_branch_split_off(branch_api) -> None:
+    """Tables that only the target changed since then are not changes of the branch."""
+    client, calls = branch_api
+    comparison = client.get("/api/v1/branches/prod-feature/compare?env=prod&target=main").json()
+    assert comparison["behind"] > 0
+
+    client.get("/api/v1/branches/prod-feature/diff?env=prod&target=main")
+
+    (asked,) = [path for path in calls["paths"] if "/diff/" in path]
+    assert asked.endswith(f"/diff/prod-feature@{comparison['merge_base']}")
+
+
+def _commit(name: str, *parents: str) -> v1_branch_workflows.BranchCommit:
+    return v1_branch_workflows.BranchCommit(
+        hash=name,
+        parent_hashes=list(parents),
+        message=None,
+        author=None,
+        committer=None,
+        committed_at=None,
+    )
+
+
+def test_a_merged_branch_has_nothing_new_until_it_changes_again() -> None:
+    split = v1_branch_workflows._split
+    root = _commit("root")
+    branch = [_commit("b2", "b1"), _commit("b1", "root"), root]
+    main = [_commit("m2", "merge"), _commit("merge", "m1", "b2"), _commit("m1", "root"), root]
+
+    assert split(branch, main[2:]) == v1_branch_workflows._Split(2, 1, merged=False)
+    assert split(branch, main) == v1_branch_workflows._Split(0, 1, merged=True)
+    assert split([_commit("b3", "b2"), *branch], main) == v1_branch_workflows._Split(
+        1, 1, merged=True
+    )
+    assert split([_commit("other")], main) is None
+
+
+def test_a_commit_names_the_person_that_nessie_lists_as_its_author() -> None:
+    author = v1_branch_workflows._author
+    assert author({"authors": ["maya@example.com"], "committer": ""}) == "maya@example.com"
+    assert author({"author": "maya@example.com"}) == "maya@example.com"
+    assert author({"authors": []}) is None
+
+
 def test_branch_diff_and_ahead_behind_use_the_selected_heads(branch_api) -> None:
     client, _ = branch_api
 
@@ -350,6 +394,7 @@ def test_branch_self_comparison_is_pinned_and_zero_ahead_behind(branch_api) -> N
         "merge_base": "p3",
         "ahead": 0,
         "behind": 0,
+        "merged": False,
         "status": "compared",
     }
 

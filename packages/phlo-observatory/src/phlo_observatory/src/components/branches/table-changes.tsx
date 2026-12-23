@@ -11,6 +11,8 @@ import type {
   BranchSchemaComparison,
 } from '@/lib/data/api/branches'
 
+const changes = { added: 'New', modified: 'Changed', deleted: 'Gone' }
+
 function TableChange({
   env,
   diff,
@@ -58,7 +60,7 @@ function TableChange({
         >
           {change.key}
         </span>
-        <span className="text-muted-foreground">{change.status}</span>
+        <span className="text-muted-foreground">{changes[change.status]}</span>
         <Button variant="link" disabled={pending} onClick={() => void load()}>
           {pending ? 'Reading…' : schema ? 'Read again' : 'Its columns'}
         </Button>
@@ -129,7 +131,7 @@ export function BranchTableChanges({
           ))}
         </ul>
       ) : (
-        <Said>No table differs from {diff.target}.</Said>
+        <Said>Nothing that {diff.target} does not have.</Said>
       )}
     </Block>
   )

@@ -517,6 +517,21 @@ def _held(**approval):
     }
 
 
+def test_a_run_names_the_tables_and_the_part_it_was_started_for(wap_api):
+    client, runs, _, root, _ = wap_api
+    _write_report(root, runs[0])
+    (item,) = client.get("/api/v1/wap/runs?env=prod").json()["items"]
+    assert (item["tables"], item["partition"]) == ([], None)
+    _write_report(
+        root,
+        runs[0],
+        asset_selection=["dlt_orders"],
+        partitioning={"partition_key": "2026-10-03"},
+    )
+    (item,) = client.get("/api/v1/wap/runs?env=prod").json()["items"]
+    assert (item["tables"], item["partition"]) == (["dlt_orders"], "2026-10-03")
+
+
 def test_held_run_shows_what_it_waits_on(wap_api):
     client, runs, _, root, _ = wap_api
     _write_report(root, runs[0], **_held())
@@ -563,6 +578,11 @@ def test_approval_records_the_signed_in_person_on_the_reviewed_candidate(wap_api
     assert audit["operation"] == "v1_wap_approval"
     assert audit["payload"] == {"decision": "approved", "candidate": "p1"}
     assert result["status"] == "succeeded"
+    # The report learns of it later, but nobody is asked to decide twice.
+    (item,) = client.get("/api/v1/wap/runs?env=prod").json()["items"]
+    assert item["approval"]["state"] == "approved"
+    assert item["approval"]["decided_by"] == "branch-reviewer"
+    assert item["approval"]["reason"] == "totals reconcile"
     # Replaying the same request returns the same decision without a second write.
     replay = client.post(
         "/api/v1/wap/runs/prod-one/approval?env=prod",

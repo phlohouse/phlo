@@ -6,7 +6,7 @@ import { decideWapApproval, getWapRuns } from '@/lib/data/api/branches'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { formatJobLabel } from '@/lib/utils'
-import { counted, number, sentence } from '@/lib/words'
+import { counted, listed, number, sentence, tableName } from '@/lib/words'
 import { stateLabel } from '@/components/activity/run-list'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Mono } from '@/components/phlo/status'
@@ -57,27 +57,52 @@ function requirement(item: string) {
   return item.replace(/^asset:/, '')
 }
 
-/** How far a run got on its way to the live tables, and how sure phlo is of it. */
-function standing(run: WapRun): { says: string; tone: MarkTone } {
-  if (run.report_state === 'invalid')
-    return { says: 'Report can’t be trusted', tone: 'bad' }
-  if (run.report_state === 'missing')
-    return {
-      says: 'No report',
-      tone: run.status === 'FAILURE' ? 'bad' : 'none',
-    }
-  const { approval } = run
-  if (approval?.state === 'awaiting')
+const underWay = { says: 'Not live yet', tone: 'now' } as const
+const stages: Partial<Record<string, { says: string; tone: MarkTone }>> = {
+  planned: underWay,
+  branch_created: underWay,
+  submitted: underWay,
+  launched: underWay,
+  promotion_pending: underWay,
+  promoted: { says: 'Live', tone: 'ok' },
+  cleanup_complete: { says: 'Live', tone: 'ok' },
+  failed: { says: 'Failed', tone: 'bad' },
+  promotion_failed: { says: 'Could not go live', tone: 'bad' },
+  launch_rejected: { says: 'Did not start', tone: 'bad' },
+  discarded: { says: 'Thrown away', tone: 'none' },
+}
+
+type Standing = { says: string; tone: MarkTone }
+
+function approvalStands(approval: Approval): Standing | undefined {
+  if (approval.state === 'awaiting')
     return {
       says: approval.stale ? 'Waits for approval again' : 'Waits for approval',
       tone: 'warn',
     }
-  if (approval?.state === 'rejected') return { says: 'Rejected', tone: 'bad' }
-  if (approval?.state === 'approved') return { says: 'Approved', tone: 'ok' }
-  return {
-    says: sentence((run.lifecycle_status ?? 'not known').replaceAll('_', ' ')),
-    tone: run.status === 'FAILURE' ? 'bad' : 'ok',
-  }
+  return approval.state === 'rejected'
+    ? { says: 'Rejected', tone: 'bad' }
+    : undefined
+}
+
+/** How far a run got on its way to the live tables, and how sure phlo is of it. */
+function standing(run: WapRun): Standing {
+  const failed = run.status === 'FAILURE'
+  if (run.report_state === 'invalid')
+    return { says: 'Report can’t be trusted', tone: 'bad' }
+  if (run.report_state === 'missing')
+    return { says: 'No report', tone: failed ? 'bad' : 'none' }
+  const decided = run.approval && approvalStands(run.approval)
+  if (decided) return decided
+  const stage = run.lifecycle_status ?? 'not known'
+  const known = stages[stage]
+  if (failed && known?.tone !== 'ok' && known?.tone !== 'bad')
+    return { says: 'Failed', tone: 'bad' }
+  if (known) return known
+  // The next look of the orchestrator takes an approved copy live.
+  return run.approval?.state === 'approved'
+    ? { says: 'Approved, not live yet', tone: 'now' }
+    : { says: sentence(stage.replaceAll('_', ' ')), tone: 'none' }
 }
 
 function decisionKey(env: string, run: WapRun, decision: string) {
@@ -142,18 +167,23 @@ function ApprovalDialog({
         </DialogHeader>
         <DialogBody>
           <p className="m-0 text-[13px] text-muted-foreground">
-            The checks passed on <Mono>{run.staging_ref}</Mono>. The live tables
-            change once someone approves this copy. If it changes, someone has
-            to approve it again.
+            The checks passed on this private copy of <Mono>{nameOf(run)}</Mono>
+            . The live tables change once someone approves it. If the copy
+            changes, someone has to approve it again.
           </p>
           <Facts
             items={[
-              ['The copy', <Mono>{candidate}</Mono>],
+              [
+                'The copy',
+                <Mono key="copy" title={candidate}>
+                  {candidate.slice(0, 12)}
+                </Mono>,
+              ],
               [
                 'Asked for by',
                 approval.required_by.map(requirement).join(', '),
               ],
-              ['Job', run.job_id],
+              ...(run.partition ? [['Part', run.partition] as const] : []),
             ]}
           />
           <div className="flex flex-col gap-1.5">
@@ -200,15 +230,19 @@ function ApprovalDialog({
   )
 }
 
+/** What a run was for. Its copy has a name that only phlo reads. */
+const nameOf = (run: WapRun) =>
+  run.tables.length ? listed(run.tables.map(tableName)) : run.staging_ref
+
 const columns = (
   zone: string,
   picked: string | undefined,
   onPick: (id: string) => void,
 ): Array<Column<WapRun>> => [
   {
-    key: 'copy',
-    head: 'Private copy',
-    title: (run) => run.staging_ref,
+    key: 'tables',
+    head: 'Tables',
+    title: (run) => run.tables.join(', ') || run.staging_ref,
     className: 'max-lg:w-full',
     cell: (run) => (
       <span className="flex min-w-0 items-center gap-2">
@@ -218,20 +252,20 @@ const columns = (
           aria-current={run.run_id === picked ? 'true' : undefined}
           className="font-mono text-[12.5px]"
         >
-          {run.staging_ref}
+          {nameOf(run)}
         </RowButton>
       </span>
     ),
   },
   {
-    key: 'job',
-    head: 'Job',
-    width: '18%',
+    key: 'partition',
+    head: 'Part',
+    width: '104px',
     kind: 'code',
     phone: 'hide',
     className: 'text-muted-foreground',
-    title: (run) => run.job_id,
-    cell: (run) => formatJobLabel(run.job_id),
+    title: (run) => run.partition ?? undefined,
+    cell: (run) => run.partition ?? '',
   },
   {
     key: 'state',
@@ -327,7 +361,7 @@ function RunPane({
     <>
       <PickHeader
         mark={<StateMark tone={tone} />}
-        title={run.staging_ref}
+        title={nameOf(run)}
         code
         {...steps}
         actions={
@@ -355,6 +389,7 @@ function RunPane({
         items={[
           ['How far it is', says],
           ['The run', stateLabel[stateOf(run)]],
+          ...(run.partition ? [['Part', run.partition] as const] : []),
           ['Started', dayAndClock(run.created_at, zone)],
           [
             'Reported',
@@ -369,6 +404,12 @@ function RunPane({
         <Facts
           keyWidth={96}
           items={[
+            [
+              'Name',
+              <Mono key="name" title={run.staging_ref}>
+                {run.staging_ref}
+              </Mono>,
+            ],
             ['Now', copies[run.branch_state]],
             ...(run.catalog_system
               ? [['Kept in', run.catalog_system] as const]

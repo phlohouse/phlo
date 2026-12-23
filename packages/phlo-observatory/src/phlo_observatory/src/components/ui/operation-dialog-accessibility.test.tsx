@@ -145,11 +145,8 @@ describe('current materialisation and signature dialogs', () => {
     )
     expect(
       within(dialog).getByRole('textbox', {
-        name: 'Merge message and signature justification',
+        name: 'What changes, and why?',
       }),
-    ).toBeTruthy()
-    expect(
-      within(dialog).getByRole('group', { name: 'Electronic signature' }),
     ).toBeTruthy()
     expect(
       within(dialog).getByRole('button', { name: 'Sign and merge' }),

@@ -3,13 +3,9 @@ import { CircleCheckIcon, CircleDashedIcon, CircleXIcon } from 'lucide-react'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Said } from '@/components/ui/notice'
 import { Block } from '@/components/ui/split'
+import { checkNames } from './check-names'
 import type { BranchCheck } from '@/lib/data/api/branches'
 
-const names = {
-  contracts: 'Columns are what they should be',
-  tests: 'Tests',
-  audits: 'Tables that use it',
-}
 const said = {
   none: 'not run yet',
   passed: 'passed',
@@ -60,7 +56,7 @@ export function BranchReadiness({
               />
               <div className="min-w-0">
                 <p className="m-0 text-[13px]">
-                  {names[name]}{' '}
+                  {checkNames[name]}{' '}
                   <span className="text-text-3">{said[status]}</span>
                 </p>
                 {check?.message ? (

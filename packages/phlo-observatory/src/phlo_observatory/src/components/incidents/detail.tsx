@@ -137,7 +137,6 @@ export function IncidentDetail({
               incident={incident}
               timeline={timeline}
               items={followUps}
-              zone={zone}
               pending={pending}
               run={run}
             />

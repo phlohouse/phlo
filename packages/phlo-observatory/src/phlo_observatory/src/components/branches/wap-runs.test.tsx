@@ -69,6 +69,46 @@ describe('runs that are checked first', () => {
     expect(html).not.toContain('Decide')
   })
 
+  it('names a run by its tables, and does not call a run that is under way live', () => {
+    const under = (more: object) =>
+      shown({
+        items: wapPageSchema.parse({
+          ...page,
+          items: [
+            {
+              ...page.items[0],
+              report_state: 'verified',
+              tables: ['dlt_orders'],
+              partition: '2026-10-03',
+              ...more,
+            },
+          ],
+        }).items,
+      })
+    const html = under({ lifecycle_status: 'launched' })
+    expect(html).toContain('dlt_orders')
+    expect(html).toContain('2026-10-03')
+    expect(html).toContain('Not live yet')
+    expect(html).not.toContain('bg-ok')
+    expect(under({ lifecycle_status: 'promoted' })).toContain('bg-ok')
+    const approved = {
+      state: 'approved',
+      candidate: 'p1',
+      required_by: ['asset:dlt_orders'],
+      stale: false,
+      requested_at: null,
+      decided_by: 'maya',
+      decided_at: null,
+      reason: null,
+    }
+    expect(
+      under({ lifecycle_status: 'promotion_blocked', approval: approved }),
+    ).toContain('Approved, not live yet')
+    expect(
+      under({ lifecycle_status: 'launched', status: 'FAILURE' }),
+    ).toContain('Failed')
+  })
+
   it('tells a report it checked from one it can’t trust', () => {
     const run = page.items[0]
     const html = shown({

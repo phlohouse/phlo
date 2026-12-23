@@ -86,24 +86,41 @@ type BranchCommit = Awaited<
   ReturnType<typeof getBranchDetail>
 >['commits']['items'][number]
 
-const commitColumns = (zone: string): ReadonlyArray<Column<BranchCommit>> => [
+/** Runs name their copies with 32 letters and digits. The first eight tell them apart. */
+const shortRuns = (message: string) =>
+  message.replace(/(pipeline-run-(?:[a-z]+-)?[0-9a-f]{8})[0-9a-f]{24}/g, '$1')
+
+function whoOf({ author, committer }: BranchCommit) {
+  const who = author || committer
+  return who?.startsWith('schedule:') ? 'A schedule' : who
+}
+
+const commitColumns = (
+  zone: string,
+  named: boolean,
+): ReadonlyArray<Column<BranchCommit>> => [
   {
     key: 'message',
     head: 'Change',
     heads: true,
-    cell: (commit) => commit.message ?? 'Nobody said what changed',
+    cell: (commit) =>
+      commit.message ? shortRuns(commit.message) : 'Nobody said what changed',
     title: (commit) => commit.message ?? undefined,
   },
-  {
-    key: 'who',
-    head: 'Who',
-    width: '150px',
-    cell: (commit) => commit.author || commit.committer || 'Not known',
-  },
+  ...(named
+    ? [
+        {
+          key: 'who',
+          head: 'Who',
+          width: '140px',
+          cell: (commit: BranchCommit) => whoOf(commit) || 'Not known',
+        },
+      ]
+    : []),
   {
     key: 'when',
     head: 'When',
-    width: '170px',
+    width: '112px',
     cell: (commit) =>
       commit.committed_at
         ? dayAndClock(commit.committed_at, zone)
@@ -113,7 +130,7 @@ const commitColumns = (zone: string): ReadonlyArray<Column<BranchCommit>> => [
     key: 'hash',
     head: 'Commit',
     kind: 'code',
-    width: '130px',
+    width: '116px',
     cell: (commit) => commit.hash.slice(0, 12),
     title: (commit) =>
       `${commit.hash}, after ${commit.parent_hashes.join(', ') || 'nothing'}`,
@@ -197,6 +214,9 @@ function BranchList({
 const known = (count: number | null) =>
   count === null ? 'Not known' : number(count)
 
+const allMerged = ({ comparison }: BranchDetail) =>
+  comparison.merged && comparison.ahead === 0
+
 function BranchEvidence({
   detail,
   target,
@@ -229,7 +249,7 @@ function BranchEvidence({
             ['New here', known(comparison.ahead)],
             [`New on ${target.name}`, known(comparison.behind)],
             [
-              'Split off at',
+              comparison.merged ? 'Last merged at' : 'Split off at',
               <Mono key="base">
                 {comparison.merge_base?.slice(0, 8) ?? 'Not known'}
               </Mono>,
@@ -239,6 +259,7 @@ function BranchEvidence({
         />
       )}
       {base >= 0 &&
+      !allMerged(detail) &&
       comparison.merge_base !== null &&
       comparison.behind !== null &&
       !selected.protected ? (
@@ -281,7 +302,7 @@ function BranchEvidence({
           frameless
           rows={commits.items}
           rowKey={(commit) => commit.hash}
-          columns={commitColumns(zone)}
+          columns={commitColumns(zone, commits.items.some(whoOf))}
           empty="Nothing has changed yet."
           stacks
         />
@@ -343,7 +364,9 @@ function BranchPane({
       >
         {selected.protected
           ? 'These are the live tables. A branch changes them when someone merges it.'
-          : `A copy of the tables. ${target.name} stays as it is until someone merges this.`}
+          : detail && allMerged(detail)
+            ? `${target.name} has everything that is on this branch.`
+            : `A copy of the tables. ${target.name} stays as it is until someone merges this.`}
       </PickHeader>
       {error ? (
         <Said tone="bad" className="border-b border-line px-3 py-1.5">
@@ -398,7 +421,7 @@ function BranchActions({
         disabled={busy}
         onClick={() =>
           window.confirm(
-            `Rebase ${selected.name} at ${selected.hash} onto ${target.name} at ${target.hash}?`,
+            `Rebase ${selected.name}? It gets what is new on ${target.name}, and its own changes go on top.`,
           ) &&
           run(
             () =>
@@ -441,7 +464,9 @@ function BranchActions({
         variant="destructive"
         disabled={busy}
         onClick={() =>
-          window.confirm(`Delete ${selected.name} at ${selected.hash}?`) &&
+          window.confirm(
+            `Delete ${selected.name}? What is only on this branch is lost.`,
+          ) &&
           run(
             () =>
               deleteBranch({
@@ -569,7 +594,7 @@ function BranchesPage() {
     })
   const run = async (
     work: () => Promise<BranchAction | void>,
-    done?: () => void,
+    done?: () => void | Promise<void>,
   ) => {
     if (busy) return
     setBusy(true)
@@ -678,7 +703,10 @@ function BranchesPage() {
                   ),
                 },
               }),
-            refresh,
+            async () => {
+              await navigate({ search: { env, branch: name }, replace: true })
+              await router.invalidate()
+            },
           )
         }
       />
@@ -693,10 +721,7 @@ function BranchesPage() {
           checks={checks}
           trial={trial}
           onClose={close}
-          onMessageChange={() => {
-            setChecks(undefined)
-            setTrial(undefined)
-          }}
+          onMessageChange={() => setTrial(undefined)}
           onChecks={() => run(checkBranch)}
           onTrial={(message) =>
             run(async () =>
