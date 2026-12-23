@@ -217,7 +217,7 @@ async function lookAfter() {
     'upgrades.apply',
   ])
   await browser('open', `${base}/?env=staging`)
-  await browser('wait', '--text', '5 of 7 up to date')
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
 try {
