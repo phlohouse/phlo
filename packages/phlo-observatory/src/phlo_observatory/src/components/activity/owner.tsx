@@ -41,6 +41,8 @@ export function Owner({
   const router = useRouter()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string>()
+  // Shown until the page has read the incidents again.
+  const [taken, setTaken] = React.useState<IncidentRecord>()
   const assets = reason.tables
     .filter((table) => table.state !== 'recovered')
     .map((table) => table.asset_id)
@@ -50,7 +52,7 @@ export function Owner({
         Incidents could not be read, so phlo cannot say.
       </p>
     )
-  const incident = incidentFor(incidents, assets)
+  const incident = incidentFor(incidents, assets) ?? taken
   if (incident)
     return (
       <p className="m-0 text-text-2">
@@ -75,7 +77,7 @@ export function Owner({
     setError(undefined)
     const intent = `${reason.id}:${reason.first_failed_at}`
     try {
-      await createIncident({
+      const opened = await createIncident({
         data: {
           env,
           idempotency_key: incidentOperationKey(env, 'new', 'take', intent),
@@ -93,6 +95,7 @@ export function Owner({
         },
       })
       clearIncidentOperationKey(env, 'new', 'take', intent)
+      setTaken(opened)
       await router.invalidate()
     } catch (caught) {
       setError(

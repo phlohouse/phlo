@@ -18,6 +18,7 @@ export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
   stopped_count: 38,
   recovered_count: 0,
   retrying_count: 0,
+  never_loaded_count: 0,
   teams: [
     { team: 'shop', count: 30 },
     { team: 'finance', count: 8 },

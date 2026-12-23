@@ -111,7 +111,7 @@ location. Configure preview credentials, server-enforced preview limits, policy
 grants, and the native engine before starting. Do not weaken those controls to
 make this check pass.
 
-1. Upload `id,label` with rows `7,retained` and `19,synthetic` in **Assets**.
+1. Upload `id,label` with rows `7,retained` and `19,synthetic` in **Data → Tables**.
    Verify the retained original bytes and review `id` as integer, `label` as
    string, with both non-nullable.
 2. Prepare a unique destination. Verify the immutable contract and workflow in

@@ -1,5 +1,6 @@
 /** Checks what Home says about a lakehouse with hundreds of tables. */
 import { describe, expect, it } from 'vitest'
+import { stillShown } from '@/components/activity/reason'
 import { fixesFor } from './fixes'
 import { activity, reason } from './activity.fixture'
 import { homeRest, homeTitle, homeView } from './home'
@@ -92,5 +93,18 @@ describe('words for times and names', () => {
   it('names a few and counts the rest', () => {
     expect(listed(['a', 'b', 'c'])).toBe('a, b and c')
     expect(listed(['a', 'b', 'c'], 38)).toBe('a, b and 36 others')
+  })
+})
+
+describe('what stopped tables show', () => {
+  it('does not promise old data for tables that never loaded', () => {
+    const say = (stopped_count: number, never_loaded_count: number) =>
+      stillShown(reason({ stopped_count, never_loaded_count }))
+    expect(say(4, 4)).toBe('They have never loaded')
+    expect(say(1, 1)).toBe('It has never loaded')
+    expect(say(4, 1)).toBe(
+      'Those that loaded before still show what they last loaded',
+    )
+    expect(say(1, 0)).toBe('It still shows what it last loaded')
   })
 })

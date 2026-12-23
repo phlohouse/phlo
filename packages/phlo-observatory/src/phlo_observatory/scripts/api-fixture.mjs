@@ -809,6 +809,7 @@ export function startApiFixture({
       stopped_count: 2,
       recovered_count: 0,
       retrying_count: 0,
+      never_loaded_count: 0,
       teams: [{ team: 'warehouse', count: 2 }],
       affected: ['bronze/orders', 'bronze/refunds'],
     }

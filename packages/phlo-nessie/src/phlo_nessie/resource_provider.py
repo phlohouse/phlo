@@ -72,7 +72,11 @@ class NessieResourceProvider(ResourceProviderPlugin):
         return [EvidenceProfileContributionSpec(name="nessie.catalog", provider=contribution)]
 
     def get_event_sources(self) -> list[EventSourceSpec]:
-        """Declare Nessie as the ``nessie`` event source (catalog ref health)."""
+        """Declare Nessie as the ``nessie`` event source, unless another catalog holds the tables."""
+        from phlo.capabilities.resolver import configured_capability_name
+
+        if configured_capability_name("catalog") not in {None, "nessie"}:
+            return []
         from phlo_nessie.event_source import NessieRefHealthSource
 
         return [

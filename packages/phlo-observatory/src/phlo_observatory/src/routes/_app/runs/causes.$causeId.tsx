@@ -8,6 +8,7 @@ import { moment, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
+import { stillShown } from '@/components/activity/reason'
 import { CommandLine } from '@/components/activity/command-line'
 import { Owner } from '@/components/activity/owner'
 import { PageTitle, Panel } from '@/components/activity/panel'
@@ -87,7 +88,7 @@ function CausePage() {
         <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 lg:p-8 xl:overflow-y-auto">
           <PageTitle title={heading(reason)}>
             {reason.stopped_count
-              ? `${are(reason.stopped_count, 'It still shows what it', 'They still show what they')} last loaded${lastWorked ? `, at the latest ${moment(lastWorked, zone, now)}` : ''}.`
+              ? `${stillShown(reason)}${lastWorked ? `, at the latest ${moment(lastWorked, zone, now)}` : ''}.`
               : `It last failed at ${moment(reason.last_failed_at, zone, now)}.`}
           </PageTitle>
           {reason.stopped_count ? <WhatToDo env={env} reason={reason} /> : null}

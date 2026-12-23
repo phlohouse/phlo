@@ -78,21 +78,32 @@ const why: Record<FailureReason['kind'], string> = {
   error: 'stopped with this error.',
 }
 
+/** What someone opening the stopped tables sees, without a full stop. */
+export function stillShown(
+  reason: FailureReason,
+  stopped = reason.stopped_count,
+) {
+  const never = reason.never_loaded_count
+  if (never >= reason.stopped_count)
+    return stopped === 1 ? 'It has never loaded' : 'They have never loaded'
+  if (never && stopped > 1)
+    return 'Those that loaded before still show what they last loaded'
+  return stopped === 1
+    ? 'It still shows what it last loaded'
+    : 'They still show what they last loaded'
+}
+
 /** What a reason stopped, and what that means for people using the tables. */
 export function reasonStory(reason: FailureReason, stopped: number) {
   if (stopped === 0)
     return `Everything it stopped has loaded since: ${counted(reason.recovered_count, 'table')}.`
   if (reason.retrying_count === reason.stopped_count)
     return `${stoppedTables(reason, stopped)} ${are(stopped)} being loaded again now.`
-  const still =
-    stopped === 1
-      ? 'It still shows what it last loaded.'
-      : 'They still show what they last loaded.'
   const said =
     stopped === 1
       ? why[reason.kind]
           .replace(/^need /, 'needs ')
           .replace('loading them', 'loading it')
       : why[reason.kind]
-  return `${stoppedTables(reason, stopped)} ${said} ${still}`
+  return `${stoppedTables(reason, stopped)} ${said} ${stillShown(reason, stopped)}.`
 }

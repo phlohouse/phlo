@@ -159,7 +159,7 @@ def _table_state(scene: Scene, asset: str, table: Table) -> TableStanding:
         return "stopped"
     if table.late:
         return "late"
-    if not table.loaded and asset not in scene.last_worked:
+    if scene.never_loaded(asset):
         return "never_loaded"
     return "up_to_date"
 

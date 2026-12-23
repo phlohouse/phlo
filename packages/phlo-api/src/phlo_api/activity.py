@@ -98,6 +98,8 @@ class FailureReason(WireModel):
     recovered_count: int = Field(ge=0)
     # Those of the stopped tables that are being loaded again.
     retrying_count: int = Field(ge=0)
+    # Those of the stopped tables that have nothing to show, because they never loaded.
+    never_loaded_count: int = Field(ge=0)
     teams: list[TeamCount]
     # A few of the tables, for naming them when there are few.
     affected: list[str]
@@ -185,6 +187,10 @@ class Scene:
     def team(self, asset: str) -> str:
         known = self.tables.get(asset)
         return known.team if known is not None else NO_TEAM
+
+    def never_loaded(self, asset: str) -> bool:
+        table = self.tables.get(asset)
+        return table is not None and not table.loaded and asset not in self.last_worked
 
     def teams(self, assets: Iterable[str]) -> list[str]:
         return sorted({self.team(asset) for asset in assets}) or [NO_TEAM]
@@ -465,6 +471,7 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     stopped_count=len(standing),
                     recovered_count=len(stopped) - len(standing),
                     retrying_count=sum(stopped[asset].state == "retrying" for asset in standing),
+                    never_loaded_count=sum(scene.never_loaded(asset) for asset in standing),
                     teams=team_counts(scene.team(asset) for asset in set(affected)),
                     affected=sorted(set(affected))[:LISTED_TABLES],
                 ),

@@ -33,7 +33,7 @@ The usage counters `phlo.legacy.dataset_production_name.uses` and
 
 | Name or API term | Actual consumer and meaning | Decision |
 | --- | --- | --- |
-| Jobs UI `/pipelines`, `/pipelines/timeline`, `/pipelines/$jobName`, and run detail URLs | Observatory links, browser bookmarks, route parameters, and search state; backed by `/api/v1/jobs` and `/api/v1/runs` | Labels are Jobs and runs after #1099. Retain these URL contracts indefinitely; do not add a parallel route family merely to rename a path. |
+| Jobs UI `/pipelines`, `/pipelines/timeline` and `/pipelines/$jobName` | Observatory links, browser bookmarks, route parameters, and search state; backed by `/api/v1/jobs` and `/api/v1/runs` | Labelled Jobs and schedules. A run's page is `/runs/$runId`; the former `/pipelines/$jobName/runs/$runId` is removed. |
 | Frontend `getPipelineList`, `getPipelineJob`, component directory names, and search helpers | Internal implementation of the Jobs routes in `src/lib/data/api/pipelines.ts` | Not public domain models. Retain implementation names with the routes; do not duplicate helpers with aliases. |
 | Dagster GraphQL `pipelineName`, `pipelines`, and `PipelineSelector` | Provider-native queries in the Dagster adapter and v1 jobs API | Retain exactly as Dagster defines them. V1 responses translate them to `Job.id`, `Run.job_id`, and `job_name` launch inputs. |
 | Legacy `DagsterRunStatus.pipeline_name` and raw Dagster run dictionaries | The legacy `/api/dagster` provider boundary | Retain the native projection for compatibility, not as a new neutral term. New clients use `/api/v1/runs` and `job_id`. Removal requires retirement of the legacy provider API as a whole, not a field-only break under #1020. |

@@ -115,8 +115,8 @@ def test_initialize_runs_real_cli_and_persists_onboarding_and_upgrade_contract(
     ("title", "text"),
     [
         ("Couldn't load this page", "Sign in to access Phlo."),
-        ("Overview", "Couldn't load this page"),
-        ("Overview", "Sign in to access Phlo."),
+        ("Home", "Couldn't load this page"),
+        ("Home", "Sign in to access Phlo."),
     ],
 )
 def test_browser_rejects_packaged_error_and_sign_in_pages(

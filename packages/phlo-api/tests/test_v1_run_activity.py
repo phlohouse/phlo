@@ -167,6 +167,7 @@ def test_a_table_that_loaded_since_is_not_held_up_any_more(lakehouse) -> None:
     house.ran("s0-later", "shop_0", 10)
     [reason] = _get(http, "run-activity")["reasons"]
     assert (reason["stopped_count"], reason["recovered_count"]) == (1, 1)
+    assert reason["never_loaded_count"] == 1
     detail = _get(http, f"run-activity/reasons/{reason['id']}")
     assert {table["asset_id"]: table["state"] for table in detail["tables"]} == {
         "shop_0": "recovered",
@@ -192,6 +193,7 @@ def test_running_them_all_again_says_what_happened_to_each(lakehouse) -> None:
     activity.forget()
     [after] = _get(http, "run-activity")["reasons"]
     assert (after["stopped_count"], after["retrying_count"]) == (2, 2)
+    assert after["never_loaded_count"] == 2
     assert _get(http, f"run-activity/reasons/{reason['id']}")["retry_run_ids"] == []
 
 
