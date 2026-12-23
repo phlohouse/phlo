@@ -6,6 +6,7 @@ Accepted (2026-12-15).
 
 - Decision owner: Phlo project maintainers
 - Amends [ADR 0121](0121-packages-extend-service-images.md), decision 6 (unknown API extras now fail the build).
+- Point 4 is replaced by [ADR 0147](0147-change-a-model-from-a-page.md): the API no longer mounts or writes a folder of models.
 
 ## Context
 

@@ -51,6 +51,8 @@ ROUTES = {
     "services": "Services",
     "pipelines": "Jobs and schedules",
     "query": "Query",
+    "models": "Models",
+    "changes": "Changes",
     "branches": "Branches",
 }
 SEED_COMMITS = 251

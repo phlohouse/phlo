@@ -144,14 +144,15 @@ const one = inEnv.extend({ id: z.string().min(1).max(200) })
 const text = z.string().max(256 * 1024)
 const note = z.string().max(4000)
 
-const address = (env: string, ...parts: Array<string>) =>
-  `api/v1/${['changes', ...parts].map(encodeURIComponent).join('/')}?${query({ env })}`
-
 export const readChanges = (env: string, model?: string) =>
   phloApi(`api/v1/changes?${query({ env, model })}`, pageSchema, { env })
 
 export const readChange = (env: string, id: string) =>
-  phloApi(address(env, id), changeSchema, { env })
+  phloApi(
+    `api/v1/changes/${encodeURIComponent(id)}?${query({ env })}`,
+    changeSchema,
+    { env },
+  )
 
 export const getChanges = createServerFn({ method: 'GET' })
   .validator(inEnv)
@@ -165,7 +166,11 @@ export const getChange = createServerFn({ method: 'GET' })
 export const startChange = createServerFn({ method: 'POST' })
   .validator(inEnv.extend({ model: z.string(), sql: text, note }))
   .handler(({ data: { env, ...body } }) =>
-    phloApi(address(env), changeSchema, { env, body, method: 'POST' }),
+    phloApi(`api/v1/changes?${query({ env })}`, changeSchema, {
+      env,
+      body,
+      method: 'POST',
+    }),
   )
 
 /** Keep a query as a model that isn't there yet. */
@@ -179,7 +184,7 @@ export const startModel = createServerFn({ method: 'POST' })
     }),
   )
   .handler(({ data: { env, ...body } }) =>
-    phloApi(address(env, 'new-model'), changeSchema, {
+    phloApi(`api/v1/changes/new-model?${query({ env })}`, changeSchema, {
       env,
       body,
       method: 'POST',
@@ -196,14 +201,22 @@ export const editChange = createServerFn({ method: 'POST' })
     }),
   )
   .handler(({ data: { env, id, ...body } }) =>
-    phloApi(address(env, id), changeSchema, { env, body, method: 'PUT' }),
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}?${query({ env })}`,
+      changeSchema,
+      { env, body, method: 'PUT' },
+    ),
   )
 
 /** Ask for a review, or close a change without putting it live. */
 export const moveChange = createServerFn({ method: 'POST' })
   .validator(one.extend({ to: z.enum(['ask', 'throw-away']) }))
   .handler(({ data: { env, id, to } }) =>
-    phloApi(address(env, id, to), changeSchema, { env, method: 'POST' }),
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/${to === 'ask' ? 'ask' : 'throw-away'}?${query({ env })}`,
+      changeSchema,
+      { env, method: 'POST' },
+    ),
   )
 
 export const reviewChange = createServerFn({ method: 'POST' })
@@ -215,37 +228,53 @@ export const reviewChange = createServerFn({ method: 'POST' })
     }),
   )
   .handler(({ data: { env, id, ...body } }) =>
-    phloApi(address(env, id, 'review'), changeSchema, {
-      env,
-      body,
-      method: 'POST',
-    }),
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/review?${query({ env })}`,
+      changeSchema,
+      {
+        env,
+        body,
+        method: 'POST',
+      },
+    ),
   )
 
 export const commentOnChange = createServerFn({ method: 'POST' })
   .validator(one.extend({ text: note.min(1) }))
   .handler(({ data: { env, id, ...body } }) =>
-    phloApi(address(env, id, 'comments'), changeSchema, {
-      env,
-      body,
-      method: 'POST',
-    }),
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/comments?${query({ env })}`,
+      changeSchema,
+      {
+        env,
+        body,
+        method: 'POST',
+      },
+    ),
   )
 
 /** Hand it to the lakehouse's computer: try it on a copy, put it live or undo it. */
 export const runChange = createServerFn({ method: 'POST' })
   .validator(one.extend({ what: z.enum(['try', 'live', 'undo']) }))
   .handler(({ data: { env, id, what } }) =>
-    phloApi(address(env, id, what), jobSchema, { env, method: 'POST' }),
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/${what === 'try' ? 'try' : what === 'live' ? 'live' : 'undo'}?${query({ env })}`,
+      jobSchema,
+      { env, method: 'POST' },
+    ),
   )
 
 export const deleteTry = createServerFn({ method: 'POST' })
   .validator(one.extend({ name: z.string() }))
   .handler(({ data: { env, id, name } }) =>
-    phloApi(address(env, id, 'tries', name), jobSchema, {
-      env,
-      method: 'DELETE',
-    }),
+    phloApi(
+      `api/v1/changes/${encodeURIComponent(id)}/tries/${encodeURIComponent(name)}?${query({ env })}`,
+      jobSchema,
+      {
+        env,
+        method: 'DELETE',
+      },
+    ),
   )
 
 /** Some rows of a table that a try made different. */
@@ -253,7 +282,7 @@ export const getTriedRows = createServerFn({ method: 'GET' })
   .validator(one.extend({ name: z.string(), table: z.string() }))
   .handler(({ data: { env, id, name, table } }) =>
     phloApi(
-      `${address(env, id, 'tries', name, 'rows')}&${query({ table, limit: 50 })}`,
+      `api/v1/changes/${encodeURIComponent(id)}/tries/${encodeURIComponent(name)}/rows?${query({ env, table, limit: 50 })}`,
       rowsSchema,
       { env, timeoutMs: 60_000 },
     ),

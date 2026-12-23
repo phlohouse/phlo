@@ -45,7 +45,7 @@ Shift+Enter runs one cell. To run a cell on another query engine, or to query th
 | Install Python packages | **Share > Packages** |
 | Run it on a timetable | **Choose a time**, beside the notebook |
 | Start from a query you already have | **Add to a notebook**, under its answer on the Query page |
-| Turn a SQL cell into a dbt model | The cell's **...** menu, **Promote to dbt model** |
+| Keep a SQL cell's answer as a table | The cell's **...** menu, [**Make it a table**](change-a-model.md#make-a-table-from-a-query) |
 | Commit it from the browser | **Share > Commit to git**, once it is [turned on](#commit-notebooks-to-git) |
 | Clear the Python state | The **Python 3** menu, **Restart kernel** |
 
@@ -65,7 +65,7 @@ If you [decide yourself who may do what](secure-the-stack.md#decide-who-may-do-w
 | Start a kernel | `run.execute` |
 | Run SQL cells | `dataset.query` |
 | Schedule a notebook | `run.manage` |
-| Promote a cell to a model | `asset.manage` |
+| Make a table from a cell | `object.write`, and `asset.manage` to put it live |
 
 ## Which engine SQL cells use
 
@@ -77,7 +77,7 @@ Cells use your project's query engine, and can only read:
 
 A cell can use another engine if you have added one, for example with `phlo services add clickhouse`. Choose it in the cell's header. If you remove that engine later, the cell fails and says so.
 
-Only cells that use the project's own engine can be turned into a dbt model.
+Only cells that use the project's own engine can be made into a table.
 
 ## Commit notebooks to git
 

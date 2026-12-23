@@ -7,6 +7,8 @@
 - A project whose models have run at least once. This works on every [stack](choose-your-stack.md), with models written for dbt or for Phlo Transform.
 - The services running (`phlo services start`). A puddle has none, so skip this there. If you run Dagster yourself with `phlo dev`, add `--local` to the commands below.
 
+You can do this from a page too, without touching the project's files: see [Change a model from Observatory](change-a-model.md).
+
 ## 1. Edit the model and try it
 
 Change the model's SQL, save the file, and name the model:

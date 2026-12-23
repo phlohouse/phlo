@@ -523,8 +523,8 @@ secret_env:
             TRINO_USER: ${PHLO_API_TRINO_USER:-phlo-api}
             TRINO_PASSWORD: ${PHLO_API_TRINO_PASSWORD:?Run phlo services init to generate PHLO_API_TRINO_PASSWORD}
 
-# With query sign-in on, Trino accepts the API (Query page, transform editor
-# candidates) as this identity. Candidates create catalogs, so it needs write.
+# With query sign-in on, Trino accepts the API (Query page, checks of
+# a model's SQL) as this identity. Candidates create catalogs, so it needs write.
 query_identity:
     user: ${PHLO_API_TRINO_USER:-phlo-api}
     access: write

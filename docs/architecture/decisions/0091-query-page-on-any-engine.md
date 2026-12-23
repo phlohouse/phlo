@@ -27,7 +27,7 @@ ADR 0088 moved notebook SQL onto the selected engine's `read_only_query` path, b
 - The Query page works out of the box on both `phlo init` stacks.
 - Query evidence records the engine that ran the query.
 - Trino role tables in `information_schema` are hidden from the browser instead of probed.
-- The transform editor's native preview and asset exact row counts remain Trino/Iceberg features.
+- Exact row counts of an asset remain a Trino/Iceberg feature.
 
 ## Alternatives considered
 

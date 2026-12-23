@@ -46,6 +46,10 @@ A table's page first says whether the table is up to date, whether it is right a
 
 **Map** shows the tables around one table. Use it before you change something, to see who depends on it.
 
+### Change a model
+
+Open **Models** to read a model's SQL, change it, see on a private copy which rows would change, and put it live. [Change a model from Observatory](change-a-model.md) shows the steps.
+
 ### Turn a file into a table
 
 You need a CSV file and nothing else. In a new project, **Home** offers it. Later, open **Data → Sources** and choose **Upload a CSV**.
@@ -89,8 +93,10 @@ By default there is no sign-in. Only programs on your own machine can reach Obse
 - create and merge branches
 - upload CSV files
 - edit queries, notebooks and metrics
+- change models, try them and put them live
+- restart services, and turn alerts on or off
 
-It cannot manage services, settings or other people's access.
+It cannot change settings or other people's access.
 
 The rules are in `.phlo/authorization/roles.yaml` and `policies.yaml`. Phlo writes these files once and does not overwrite your changes.
 

@@ -6,7 +6,8 @@ they always travel with the data. Secrets held by a secret manager stay there:
 the backup records the manager's version of them, and a restore puts that
 version back. Runtime state is every directory inside the
 project that a service mounts read-write (Observatory settings, API state,
-uploads, notebooks and their runs, and so on), plus the directories a service
+uploads, notebooks and their runs, and so on), the record of the changes that
+went live (:mod:`phlo.changes`), plus the directories a service
 declares with the ``phlo.backup.state`` label (an engine's state inside the
 project mount), found from the resolved Compose model rather than a fixed list
 so optional services are covered too.
@@ -26,6 +27,7 @@ from typing import Any
 
 from phlo.backup.capabilities import declared_state_paths
 from phlo.backup.stack import ComposeStack
+from phlo.changes.records import DONE as CHANGES_DONE
 from phlo.config import age_keys, project_secrets, sops_dotenv
 from phlo.config.layout import project_env_paths
 from phlo.config.project_secrets import ENCRYPTED_SECRETS_FILE
@@ -67,7 +69,8 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     """Return project-relative paths to back up, sorted, without overlaps."""
     project_dir = stack.project_dir
     generated = _generated_files(project_dir)
-    paths: set[Path] = {_SECRETS_DIR, _ENCRYPTED_SECRETS}
+    # Containers mount what the host did with each change read-only, so no mount names it.
+    paths: set[Path] = {_SECRETS_DIR, _ENCRYPTED_SECRETS, CHANGES_DONE}
     for env_path in project_env_paths(stack.phlo_dir):
         paths.add(env_path.relative_to(project_dir))
     # Personal Compose overrides are git-ignored, so only a backup keeps them.
