@@ -104,7 +104,7 @@ If a feature in Observatory does not work, open **Settings → Feature readiness
 Before you go live, write these down and try each one:
 
 - how Phlo starts again after the server restarts
-- how to go back after a change goes wrong
+- how to [put a new version of your project live, and go back](put-a-version-live.md) after a change goes wrong
 - how to [upgrade Phlo](upgrade-phlo.md)
 - who to call, and when
 

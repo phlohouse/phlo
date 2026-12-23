@@ -34,7 +34,7 @@ _DEFAULT_QUERY_ROWS = 100
     "--limit",
     type=click.IntRange(1, _MAX_ROWS),
     default=None,
-    help=f"Rows to return (default: {_DEFAULT_QUERY_ROWS}, or every table with --tables).",
+    help=f"Rows to return (default: {_DEFAULT_QUERY_ROWS}, or {_MAX_ROWS:,} tables with --tables).",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @click.option(

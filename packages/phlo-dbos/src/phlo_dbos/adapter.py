@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from phlo.capabilities.interfaces import PrivateRunResult
+from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
 from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
@@ -22,6 +22,9 @@ from phlo.capabilities.specs import (
     ResourceSpec,
 )
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
+
+# Answers a deploy's questions where runs execute; never imported on this side.
+_CODE_DEPLOY = "phlo_dbos.code_deploy"
 
 
 class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
@@ -67,6 +70,22 @@ class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
         from phlo_dbos.private_run import run_privately
 
         return run_privately(assets, ref=ref, partition=partition)
+
+    def services_starting_runs(self) -> Sequence[str]:
+        """None: the worker, which starts runs, also carries them (``CodeDeployOrchestrator``)."""
+        return ()
+
+    def hold_runs(self, project: HeldProject) -> Sequence[str]:
+        """What still runs while the worker holds the rest (``CodeDeployOrchestrator``)."""
+        return project.ask(_CODE_DEPLOY, "running", project.hold_id)["running"]
+
+    def release_runs(self, project: HeldProject) -> None:
+        """Nothing: the worker starts runs again once the hold is gone."""
+        return
+
+    def loaded_assets(self, project: HeldProject) -> int:
+        """Load the project as the worker does (``CodeDeployOrchestrator``)."""
+        return project.ask(_CODE_DEPLOY, "load")["assets"]
 
     def run_ref_tag_services(self) -> frozenset[str]:
         """Launches keep the ``phlo/ref`` tag they were made with in their plan."""

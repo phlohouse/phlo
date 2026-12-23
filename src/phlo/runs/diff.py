@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.runs import journal, services
+from phlo.runs.code_version import CodeVersion
 from phlo.runs.tree import Node, RunTree, build_run_tree
 
 HISTORY_RUNS = 10
@@ -86,6 +87,8 @@ class RunDiff:
     new_messages: list[str] = field(default_factory=list)
     new_warnings: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
+    # The project's code before and now, when it is another version.
+    code: tuple[str, str] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for ``--json``."""
@@ -102,6 +105,7 @@ class RunDiff:
             "new": self.new,
             "new_messages": self.new_messages,
             "missing": self.missing,
+            "code": {"before": self.code[0], "now": self.code[1]} if self.code else None,
         }
 
 
@@ -263,6 +267,14 @@ def _outside(measure: str, now: float, values: list[float]) -> float | None:
 # -- comparing -----------------------------------------------------------------
 
 
+def _code_change(before: CodeVersion | None, now: CodeVersion | None) -> tuple[str, str] | None:
+    """Both versions' names when the code may differ; None when it is the same or unknown."""
+    if before is None or now is None:
+        return None
+    # Two runs on one commit with uncommitted changes need not have had the same changes.
+    return None if before.mark == now.mark and not now.modified else (before.label, now.label)
+
+
 def compare(tree: RunTree, good: list[RunTree]) -> RunDiff:
     """Compare ``tree`` with earlier good runs, the most recent first in ``good``."""
     baseline = good[0]
@@ -275,6 +287,7 @@ def compare(tree: RunTree, good: list[RunTree]) -> RunDiff:
         baseline_started_at=baseline.started_at,
         baseline_duration_ms=baseline.duration_ms,
         history=len(good),
+        code=_code_change(baseline.version, tree.version),
     )
     for key, fact in now.items():
         earlier = [facts[key] for facts in before if key in facts]

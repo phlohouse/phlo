@@ -723,6 +723,59 @@ class PrivateRunOrchestrator(Protocol):
         ...
 
 
+class HeldProject(Protocol):
+    """The project whose code a deploy is changing, as an orchestrator sees it."""
+
+    @property
+    def root(self) -> Path:
+        """The project's folder on this machine."""
+        ...
+
+    @property
+    def hold_id(self) -> str:
+        """This hold's id, the one in the hold the project's folder has."""
+        ...
+
+    def ask(self, module: str, *arguments: str) -> Mapping[str, Any]:
+        """Run ``python -m module`` where the project's runs execute.
+
+        Returns the JSON object it printed last, and raises when it fails.
+        """
+        ...
+
+
+@runtime_checkable
+class CodeDeployOrchestrator(Protocol):
+    """Optional orchestrator capability: change the project's code between runs.
+
+    ``phlo deploy`` places a hold in the project's folder
+    (``phlo.deploy.hold``), stops :meth:`services_starting_runs`, and calls
+    :meth:`hold_runs` until nothing runs. It then changes the code, restarts
+    the services that have the project mounted, asks for :meth:`loaded_assets`
+    and calls :meth:`release_runs`, also when it returns to the old code.
+    """
+
+    def services_starting_runs(self) -> Sequence[str]:
+        """Services that only start runs and never execute one; stopped during the hold."""
+        ...
+
+    def hold_runs(self, project: HeldProject) -> Sequence[str]:
+        """Keep every new run waiting, and name the runs that are still going.
+
+        Called again and again until it returns nothing. What becomes due
+        meanwhile is not lost: it starts once the hold is over.
+        """
+        ...
+
+    def release_runs(self, project: HeldProject) -> None:
+        """Let runs start again; harmless when nothing was held."""
+        ...
+
+    def loaded_assets(self, project: HeldProject) -> int:
+        """Load the project as the orchestrator does; how many assets it has, or raise."""
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class CandidateSnapshot:
     """One run-scoped candidate result awaiting release promotion.

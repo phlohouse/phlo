@@ -566,6 +566,14 @@ def write_to_journal(records: list[dict[str, Any]]) -> None:
         return
 
 
+def _code_version() -> dict[str, Any]:
+    """The version of the project's code this process runs, for the run it works on."""
+    from phlo.runs.code_version import running_code_version
+
+    version = running_code_version()
+    return version.as_attributes() if version else {}
+
+
 def _note_started(kind: str, name: str | None) -> None:
     """Append a ``work.started`` line to the run journal (never raises)."""
     drain = _journal()
@@ -598,7 +606,7 @@ def _note_started(kind: str, name: str | None) -> None:
             "observed_at": now,
             "started_at": now,
             "correlation": correlation,
-            "attributes": {"kind": kind, "name": str(label)},
+            "attributes": {"kind": kind, "name": str(label), **_code_version()},
         }
         drain.emit_raw([json.dumps(record, separators=(",", ":")).encode()])
     except Exception:  # noqa: BLE001  # reason: a progress note must never fail the work

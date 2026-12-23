@@ -181,6 +181,10 @@ class Schedules:
         if reached and reached != cursor:
             self.store.set_cursor("wap_promotion", reached)
 
+    def idle(self) -> bool:
+        """Whether none of phlo's own jobs is at work."""
+        return not any(job.is_alive() for job in self._jobs.values())
+
     def close(self) -> None:
         """Stop polling."""
         self._pool.shutdown(wait=False, cancel_futures=True)

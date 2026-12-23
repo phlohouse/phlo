@@ -37,6 +37,7 @@
     "run-phlo-on-airflow",
     "run-phlo-on-dbos",
     "run-in-production",
+    "put-a-version-live",
     "govern-a-dataset",
     "collect-evidence",
     "add-observability",

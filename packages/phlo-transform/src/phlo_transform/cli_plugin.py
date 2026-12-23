@@ -14,6 +14,7 @@ from pathlib import Path
 import click
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
+from phlo.cli.starts_runs import starts_runs
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import (
     KNOWN_PROVIDERS,
@@ -207,6 +208,7 @@ def plan_cmd(
     help="Execution adapter (one the engine reports: phlo-transform capabilities).",
 )
 @click.option("--json", "as_json", is_flag=True, help="Emit the engine's JSON report.")
+@starts_runs
 def run_cmd(
     select: tuple[str, ...],
     exclude: tuple[str, ...],

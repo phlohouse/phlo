@@ -55,7 +55,7 @@ from typing import Any
 import dagster as dg
 import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
-from phlo.capabilities.interfaces import PrivateRunResult
+from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
 from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.refs import is_wap_ref
 from phlo.capabilities.runtime import (
@@ -330,6 +330,10 @@ class DagsterRuntime(RuntimeContext):
         return getattr(self.context.resources, name)
 
 
+# Answers a deploy's questions where runs execute; never imported on this side.
+_CODE_DEPLOY = "phlo_dagster.code_deploy"
+
+
 class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
     def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
         """Declare this provider's blessed run-evidence contribution."""
@@ -394,6 +398,22 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         discovery.discover_user_workflows(
             Path(get_settings().workflows_path), clear_registries=True
         )
+
+    def services_starting_runs(self) -> Sequence[str]:
+        """The daemon, which takes runs from the queue and ticks schedules and sensors."""
+        return ("dagster-daemon",)
+
+    def hold_runs(self, project: HeldProject) -> Sequence[str]:
+        """Hold new runs and name those still going (``CodeDeployOrchestrator``)."""
+        return project.ask(_CODE_DEPLOY, "running")["running"]
+
+    def release_runs(self, project: HeldProject) -> None:
+        """Nothing: the daemon takes runs from the queue again once it is started."""
+        return
+
+    def loaded_assets(self, project: HeldProject) -> int:
+        """Load the project as Dagster does (``CodeDeployOrchestrator``)."""
+        return project.ask(_CODE_DEPLOY, "load")["assets"]
 
     def run_privately(
         self, assets: Sequence[str], *, ref: str, partition: str | None = None

@@ -1,5 +1,5 @@
 {
-  "command_count": 275,
+  "command_count": 276,
   "commands": [
     {
       "capabilities": {
@@ -4799,6 +4799,126 @@
           "default": false,
           "envvar": null,
           "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": true,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo deploy",
+      "description": "Put one version of this project live, or go back to the one before it.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "version",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return to the version that was live before.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "back",
+          "nargs": 1,
+          "options": [
+            "--back"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Show what is live, since when, and what came before.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "status",
+          "nargs": 1,
+          "options": [
+            "--status"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Check the version and show what changes, no more.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": 60,
+          "envvar": null,
+          "help": "How long to wait for running jobs before giving up without a change.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "wait_minutes",
+          "nargs": 1,
+          "options": [
+            "--wait-minutes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Put it live without asking.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "-y",
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -10820,7 +10940,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Rows to return (default: 100, or every table with --tables).",
+          "help": "Rows to return (default: 100, or 10,000 tables with --tables).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

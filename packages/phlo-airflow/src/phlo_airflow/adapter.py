@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from phlo.capabilities.interfaces import HeldProject
 from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
@@ -22,6 +23,10 @@ from phlo.capabilities.specs import (
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 
 SCHEDULER_SERVICE = "airflow-scheduler"
+DAG_PROCESSOR_SERVICE = "airflow-dag-processor"
+
+# Answers a deploy's questions where runs execute; never imported on this side.
+_CODE_DEPLOY = "phlo_airflow.code_deploy"
 
 
 class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
@@ -51,6 +56,22 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
         from phlo_airflow.load_history import accept_loads
 
         return accept_loads(loads)
+
+    def services_starting_runs(self) -> Sequence[str]:
+        """The DAG processor, which would write back the limits a hold sets."""
+        return (DAG_PROCESSOR_SERVICE,)
+
+    def hold_runs(self, project: HeldProject) -> Sequence[str]:
+        """Hold new runs and name those still going (``CodeDeployOrchestrator``)."""
+        return project.ask(_CODE_DEPLOY, "hold")["running"]
+
+    def release_runs(self, project: HeldProject) -> None:
+        """Give the DAGs their limits of active runs back (``CodeDeployOrchestrator``)."""
+        project.ask(_CODE_DEPLOY, "release")
+
+    def loaded_assets(self, project: HeldProject) -> int:
+        """Load the project as Airflow does (``CodeDeployOrchestrator``)."""
+        return project.ask(_CODE_DEPLOY, "load")["assets"]
 
     def run_ref_tag_services(self) -> frozenset[str]:
         """Runs keep the ``phlo/ref`` tag they were launched with in their conf.
