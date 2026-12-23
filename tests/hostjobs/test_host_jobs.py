@@ -193,6 +193,7 @@ def test_a_request_that_is_a_link_is_thrown_away_unread(root: Path) -> None:
     assert elsewhere.exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
 @pytest.mark.parametrize("part", [store.REQUESTS, store.REQUESTS.parent])
 def test_a_link_in_place_of_the_folder_of_requests_leads_nowhere(root: Path, part: Path) -> None:
     keep = root / "host-jobs"
