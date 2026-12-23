@@ -9,10 +9,9 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.backup_remote import remote_group
+from phlo.cli.commands.backup_settings import set_backup_setting
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope
-from phlo.config.project import clear_config_cache
-from phlo.config.yaml_blocks import render_changes
 
 
 def _progress(message: str) -> None:
@@ -550,29 +549,6 @@ def schedule_status(output_json: bool) -> None:
     click.echo(f"State: {report['state']}")
     if report.get("problem"):
         click.echo(f"Problem: {report['problem']}")
-
-
-def set_backup_setting(key: str, value: Any) -> None:
-    """Set (or with None remove) ``backup.<key>`` in phlo.yaml, validating the result."""
-    from phlo.config_schema import BackupConfig
-    from phlo.yaml_reader import load_yaml
-
-    path = Path.cwd() / "phlo.yaml"
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    config = load_yaml(text) or {}
-    if not isinstance(config, dict):
-        raise click.ClickException("phlo.yaml is not a mapping")
-    block = dict(config.get("backup") or {})
-    if value is None:
-        block.pop(key, None)
-    else:
-        block[key] = value
-    BackupConfig.model_validate(block)
-    changed = {**config, "backup": block}
-    if not block:
-        del changed["backup"]
-    path.write_text(render_changes(text, changed), encoding="utf-8")
-    clear_config_cache()
 
 
 @backup_group.group("pitr", cls=PhloGroup)

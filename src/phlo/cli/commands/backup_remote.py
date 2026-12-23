@@ -14,6 +14,7 @@ from typing import Any
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.backup_settings import set_backup_setting
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_option, prompt_value, report, user_error
 
@@ -64,7 +65,6 @@ def remote_on(
         RemoteStore,
         load_backup_environment,
     )
-    from phlo.cli.commands.backup import set_backup_setting
     from phlo.config.project import load_backup_config
     from phlo.config.project_secrets import read_project_secrets, update_project_secrets
     from phlo.config_schema import BackupObjectLockConfig, BackupRemoteConfig
@@ -139,7 +139,6 @@ def remote_off(output_json: bool) -> None:
         phlo backup remote off
     """
     from phlo.backup.remote import ACCESS_KEY_VAR, SECRET_KEY_VAR
-    from phlo.cli.commands.backup import set_backup_setting
     from phlo.config.project import load_backup_config
     from phlo.config.project_secrets import update_project_secrets
 

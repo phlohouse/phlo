@@ -23,8 +23,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
 
-from phlo.hostjobs import JSON_LINES_ENV, store
+from phlo.hostjobs import store
 from phlo.hostjobs.kinds import HostJobKind, checked, shown
+from phlo.hostjobs.lines import JSON_LINES_ENV
 from phlo.hostjobs.usage import Watch
 from phlo.logging import get_logger
 from phlo.process_lock import hold_lock, lock_file, lock_is_free

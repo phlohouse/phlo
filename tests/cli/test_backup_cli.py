@@ -177,8 +177,8 @@ def test_prune_needs_a_policy_and_previews_by_default(engine, tmp_path: Path) ->
     assert "Nothing was deleted" in preview.output
 
 
-def testset_backup_setting_keeps_comments(tmp_path: Path, monkeypatch) -> None:
-    from phlo.cli.commands.backup import set_backup_setting
+def test_set_backup_setting_keeps_comments(tmp_path: Path, monkeypatch) -> None:
+    from phlo.cli.commands.backup_settings import set_backup_setting
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / "phlo.yaml").write_text(

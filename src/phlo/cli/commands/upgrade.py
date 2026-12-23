@@ -19,7 +19,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_forwarded_json, json_envelope
-from phlo.hostjobs import JSON_LINES_ENV
+from phlo.hostjobs.lines import JSON_LINES_ENV
 
 _RELAUNCHED = "--relaunched"
 

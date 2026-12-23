@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 
-from phlo.hostjobs import JSON_LINES_ENV
+from phlo.hostjobs.lines import JSON_LINES_ENV
 
 _COMMAND = """
 import click, os

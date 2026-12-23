@@ -30,7 +30,7 @@ import click
 
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.secrets import MissingSecretError
-from phlo.hostjobs import JSON_LINES_ENV
+from phlo.hostjobs.lines import JSON_LINES_ENV
 
 _CONFIGURED_COMMANDS: WeakSet[click.Command] = WeakSet()
 _GLOBAL_OPTION_COMMANDS: WeakSet[click.Command] = WeakSet()
