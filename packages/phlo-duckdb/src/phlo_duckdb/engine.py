@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Generator, Mapping
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -317,6 +317,10 @@ def _attach_store(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment)
     attach(conn, attachment)
 
 
+def _turn(attachment: EngineAttachment) -> AbstractContextManager[None]:
+    return attachment.turn() if attachment.turn else nullcontext()
+
+
 def open_connection(
     attachment: EngineAttachment, *, extension_directory: str | None = None
 ) -> duckdb.DuckDBPyConnection:
@@ -388,14 +392,15 @@ class DuckDBEngine:
         attachment = table_store_attachment(
             read_only=self.read_only if read_only is None else read_only
         )
-        conn = open_connection(attachment)
-        try:
-            for ref, alias in list(self._ref_catalogs.items()):
-                copy = table_store_attachment(read_only=True, ref=ref)
-                attach(conn, replace(copy, alias=alias))
-            yield conn
-        finally:
-            conn.close()
+        with _turn(attachment):
+            conn = open_connection(attachment)
+            try:
+                for ref, alias in list(self._ref_catalogs.items()):
+                    copy = table_store_attachment(read_only=True, ref=ref)
+                    attach(conn, replace(copy, alias=alias))
+                yield conn
+            finally:
+                conn.close()
 
     @contextmanager
     def _reading(self, sql: str = "SELECT 1") -> Generator[duckdb.DuckDBPyConnection, None, None]:
@@ -429,24 +434,27 @@ class DuckDBEngine:
             root = _start(attachment, directory)
         keep = False
         try:
-            _attach_store(root, attachment)
-            attached = [attachment.alias]
-            for ref, alias in list(self._ref_catalogs.items()):
-                attach(root, replace(table_store_attachment(read_only=True, ref=ref), alias=alias))
-                attached.append(alias)
-            session = root.cursor()
-            try:
-                use_attachment(session, attachment)
-                only_selects = _only_selects(session, sql)
-                yield session
-            finally:
-                session.close()
-            if only_selects:
-                for alias in attached:
-                    root.execute(f"DETACH {quote_identifier(alias)}")
-                for name in _secret_names(attachment):
-                    root.execute(f"DROP TEMPORARY SECRET {quote_identifier(name)}")
-                keep = len(idle) < MAX_IDLE
+            with _turn(attachment):
+                _attach_store(root, attachment)
+                attached = [attachment.alias]
+                for ref, alias in list(self._ref_catalogs.items()):
+                    attach(
+                        root, replace(table_store_attachment(read_only=True, ref=ref), alias=alias)
+                    )
+                    attached.append(alias)
+                session = root.cursor()
+                try:
+                    use_attachment(session, attachment)
+                    only_selects = _only_selects(session, sql)
+                    yield session
+                finally:
+                    session.close()
+                if only_selects:
+                    for alias in attached:
+                        root.execute(f"DETACH {quote_identifier(alias)}")
+                    for name in _secret_names(attachment):
+                        root.execute(f"DROP TEMPORARY SECRET {quote_identifier(name)}")
+                    keep = len(idle) < MAX_IDLE
         finally:
             if keep:
                 idle.append(root)

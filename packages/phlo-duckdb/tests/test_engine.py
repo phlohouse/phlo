@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -453,3 +454,24 @@ def test_a_failing_read_reports_its_own_error(
 ) -> None:
     with pytest.raises(duckdb.ParserException):
         DuckDBEngine().query("SELEC 1")
+
+
+def test_every_use_of_the_store_takes_its_turn(
+    attachment: EngineAttachment, started: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    turns: list[str] = []
+
+    @contextlib.contextmanager
+    def turn() -> Iterator[None]:
+        turns.append("start")
+        yield
+        turns.append("end")
+
+    fake = engine.table_store_attachment
+    monkeypatch.setattr(
+        engine, "table_store_attachment", lambda **kwargs: replace(fake(**kwargs), turn=turn)
+    )
+    db = DuckDBEngine()
+    db.query("SELECT 1")
+    db.execute("SELECT 1")
+    assert turns == ["start", "end"] * 2

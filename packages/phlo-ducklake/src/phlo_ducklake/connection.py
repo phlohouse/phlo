@@ -15,8 +15,9 @@ import os
 import random
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Generator, Iterable, Mapping
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -178,6 +179,9 @@ def lake_attachment(
         # An engine locked away from other files and URLs still reads the lake's own.
         locations=(settings.data_path(),),
         path_is_secret=settings.catalog_has_password(),
+        turn=(lambda: _turns.take(read_only=read_only))
+        if settings.catalog_is_local_file()
+        else None,
     )
 
 
@@ -249,15 +253,13 @@ MAX_IDLE = 8
 
 @contextmanager
 def _borrowed(
-    extension_directory: str,
-    attachment: EngineAttachment,
-    turn: AbstractContextManager[None] | None = None,
+    extension_directory: str, attachment: EngineAttachment
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
     """Attach ``attachment`` in an idle engine, or a new one, and yield a session of it.
 
     The session's temporary tables and registered data go with it. An engine
     whose operation raised is closed, whatever state it was left in. Only what
-    needs the lake happens during ``turn``, not starting or checking an engine.
+    needs the lake happens during its turn, not starting or checking an engine.
     """
     key = (os.getpid(), extension_directory, attachment.extensions)
     idle = _idle.setdefault(key, [])
@@ -272,7 +274,7 @@ def _borrowed(
             if "httpfs" in attachment.extensions:
                 trust_stack_ca(engine.root)
             engine.settings = engine.read_settings()
-        with turn or nullcontext():
+        with attachment.turn() if attachment.turn else nullcontext():
             attach(engine.root, attachment)
             session = engine.root.cursor()
             try:
@@ -291,12 +293,16 @@ def _borrowed(
 class _Turns:
     """Let one writer, or any number of readers, open the lake at a time.
 
+    They go in the order they came, so neither kind can keep the other waiting
+    for ever.
+
     A thread that has the lake open opens it again without waiting: cleaning up
     a private copy does so inside another write.
     """
 
     def __init__(self) -> None:
         self._changed = threading.Condition()
+        self._queue: deque[object] = deque()
         self._readers = 0
         self._writing = False
         self._here = threading.local()
@@ -306,13 +312,24 @@ class _Turns:
         if getattr(self._here, "open", False):
             yield
             return
+        place = object()
         with self._changed:
-            if read_only:
-                self._changed.wait_for(lambda: not self._writing)
-                self._readers += 1
-            else:
-                self._changed.wait_for(lambda: not self._writing and not self._readers)
-                self._writing = True
+            self._queue.append(place)
+            try:
+                self._changed.wait_for(
+                    lambda: (
+                        self._queue[0] is place
+                        and not self._writing
+                        and (read_only or not self._readers)
+                    )
+                )
+                if read_only:
+                    self._readers += 1
+                else:
+                    self._writing = True
+            finally:
+                self._queue.remove(place)
+                self._changed.notify_all()
         self._here.open = True
         try:
             yield
@@ -362,6 +379,5 @@ def lake_connection(
     if not read_only:
         settings.prepare_local_paths()
     attachment = lake_attachment(settings, read_only=read_only)
-    turn = _turns.take(read_only=read_only) if settings.catalog_is_local_file() else nullcontext()
-    with _borrowed(settings.extension_directory(), attachment, turn) as conn:
+    with _borrowed(settings.extension_directory(), attachment) as conn:
         yield conn

@@ -24,7 +24,7 @@ from phlo.exceptions import PhloConfigError
 
 from phlo_ducklake import resource as resource_module
 from phlo_ducklake.connection import lake_attachment, quote_literal
-from phlo_ducklake.resource import DuckLakeResource
+from phlo_ducklake.resource import DuckLakeResource, TableName, _table_snapshots
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 SCHEMA = pa.schema(
@@ -397,6 +397,8 @@ def test_snapshots_of_a_table_are_told_apart_from_its_neighbours(store: DuckLake
         for index in range(12):
             conn.execute(f"CREATE TABLE lake.raw.t{index} (n INTEGER)")
         conn.execute('CREATE TABLE lake.raw."odd "" name.x" (n INTEGER)')
+        odd = _table_snapshots(conn, store.settings, TableName("raw", 'odd " name.x'))
+        assert len(odd) == 1
         conn.execute("INSERT INTO lake.raw.t1 SELECT * FROM range(1000)")
         conn.execute("INSERT INTO lake.raw.t11 SELECT * FROM range(1000)")
         expected = {

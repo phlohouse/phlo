@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -225,6 +226,27 @@ def test_readers_share_the_lake(lake_settings: DuckLakeSettings) -> None:
         pass
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(read, range(2)))
+
+
+def test_a_reader_that_comes_after_a_waiting_writer_waits_too() -> None:
+    order: list[str] = []
+
+    def use(name: str, read_only: bool) -> None:
+        with connection._turns.take(read_only=read_only):
+            order.append(name)
+
+    with ThreadPoolExecutor(2) as pool:
+        with connection._turns.take(read_only=True):
+            writer = pool.submit(use, "writer", False)
+            while not connection._turns._queue:
+                time.sleep(0.01)
+            reader = pool.submit(use, "reader", True)
+            while len(connection._turns._queue) < 2:
+                time.sleep(0.01)
+            assert order == []
+        writer.result(timeout=30)
+        reader.result(timeout=30)
+    assert order == ["writer", "reader"]
 
 
 def test_the_next_one_gets_its_turn_after_an_error(lake_settings: DuckLakeSettings) -> None:
