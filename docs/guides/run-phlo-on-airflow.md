@@ -35,6 +35,7 @@ Only your own machine can open the page, and it does not ask for a password. To 
 | A declared check | A task after `materialize`; a failed blocking check fails the run |
 | Links between assets | Airflow assets named `phlo://asset/<key>` |
 | `cron=` | The DAG's timetable, in UTC. Times missed while Airflow was down are not made up |
+| Assets with the same `cron` that read each other | One DAG `phlo_cron_<number>`, which starts each asset's DAG once the ones it reads have succeeded |
 | `max_retries=`, `retry_delay_seconds=`, `max_runtime_seconds=` | The task's retries, retry delay and timeout |
 | Daily partitions | A `partition` setting on the run. A scheduled run loads the newest complete day |
 | `watch=` | A DAG `phlo_watch_<key>` that checks the source and starts the asset when it changed |

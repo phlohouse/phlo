@@ -96,6 +96,19 @@ In Observatory, the **Transform** page lists every model with its sources, its t
 
 To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset.
 
+## Rebuild models on a schedule
+
+A `cron` on a load runs that load only. To rebuild your models after it, give them the same `cron` in `phlo.toml`:
+
+```toml
+[phlo_transform.schedules]
+"*" = "0 6 * * *"
+```
+
+Each model then waits for the tables it reads, and is not built if one of them failed. Times are in UTC.
+
+The name on the left is a model, such as `analytics.orders`, or a pattern, such as `gold.*`. If several lines fit a model, the last one counts. Phlo refuses a line that fits no model.
+
 ## Build one day at a time
 
 To rebuild one day of a large table instead of all of it, put this line at the top of the model, with the name of its date column:

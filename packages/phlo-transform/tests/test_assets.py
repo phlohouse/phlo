@@ -659,6 +659,23 @@ def test_phlo_approve_model_tag_holds_publication(
     assert [spec.tags.get("phlo/approve") for spec in specs] == [None, "required"]
 
 
+def test_scheduled_models_carry_their_cron(
+    tmp_path: Path, transform_settings: TransformSettings, fake_workspace, monkeypatch
+) -> None:
+    from dataclasses import replace
+
+    monkeypatch.setattr(
+        "phlo_transform.assets.load_workspace",
+        lambda *args, **kwargs: replace(
+            fake_workspace, schedules={fake_workspace.models[1].name: "0 6 * * *"}
+        ),
+    )
+
+    specs = build_workspace_asset_specs(tmp_path, transform_settings)
+
+    assert [spec.run.cron for spec in specs] == [None, "0 6 * * *"]
+
+
 def _capture_runs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     seen: list[list[str]] = []
 

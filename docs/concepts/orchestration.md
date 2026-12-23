@@ -41,7 +41,9 @@ Put the schedule on the load:
 def csv_events(partition_date: str): ...
 ```
 
-To build a model and everything it needs, in order:
+A model needs the same `cron` to be rebuilt after the load. You set it once for all models, in [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or in [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule). Phlo then runs them in order, and leaves out a model whose load failed.
+
+To build a model and everything it needs yourself, in order:
 
 ```bash
 uv run phlo materialize --select "+event_summary" --partition 2025-01-15

@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
-from phlo.exceptions import PhloCapabilitySetupError
+from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_dbt.assets import build_dbt_asset_specs
@@ -620,3 +620,25 @@ def test_models_ask_for_approval_by_tag_or_meta(monkeypatch, tmp_path) -> None:
     tags = {spec.key: spec.tags.get("phlo/approve") for spec in build_dbt_asset_specs()}
 
     assert tags == {"orders": "required", "refunds": "required", "leads": None}
+
+
+def test_models_take_their_schedule_from_meta(monkeypatch, tmp_path) -> None:
+    _write_project(tmp_path, "sales", models=["orders", "refunds"])
+    manifest_file = (
+        tmp_path / "workflows" / "sales" / "transforms" / "dbt" / "target" / "manifest.json"
+    )
+    manifest = json.loads(manifest_file.read_text())
+    config = {"meta": {"phlo": {"cron": "0 6 * * *"}}}
+    manifest["nodes"]["model.sales.orders"]["config"] = config
+    manifest_file.write_text(json.dumps(manifest))
+    _stub_settings(
+        monkeypatch, [tmp_path / "workflows" / "sales" / "transforms" / "dbt"], namespaced=False
+    )
+
+    crons = {spec.key: spec.run.cron for spec in build_dbt_asset_specs()}
+    assert crons == {"orders": "0 6 * * *", "refunds": None}
+
+    config["meta"]["phlo"]["cron"] = "daily"
+    manifest_file.write_text(json.dumps(manifest))
+    with pytest.raises(PhloConfigError, match="dbt model orders cannot be used"):
+        build_dbt_asset_specs()

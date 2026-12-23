@@ -8,7 +8,9 @@ Mapping (ADR 0123):
 * each declared asset check -> a task after ``materialize``; a failed blocking
   check fails the run;
 * ``cron`` -> a cron trigger in UTC (as Dagster's ``on_cron``); no cron -> the
-  DAG runs only when launched (``phlo materialize``, the Observatory, Airflow);
+  DAG runs only when launched (``phlo materialize``, the Observatory, Airflow).
+  Assets on one cron that read each other are started in order by a
+  ``phlo_cron_<hash>`` DAG instead, so a model waits for the load it reads;
 * daily partitions -> the run's ``partition`` conf, else the newest complete day;
 * retries, retry delay and ``max_runtime_seconds`` -> the task's own settings;
 * ``watch`` -> a polling DAG that starts the asset's DAG (and ``with_assets``)
@@ -32,6 +34,7 @@ from typing import Any
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_selection import reachable, resolve_selection
 from phlo.orchestrators.grouping import group_asset_specs
 from phlo.orchestrators.results import checks_by_asset
 
@@ -43,10 +46,10 @@ START_DATE = datetime(2025, 1, 1, tzinfo=UTC)
 DEFAULT_RETRY_DELAY_SECONDS = 30
 
 
-def _schedule(spec: AssetSpec, *, wap_enabled: bool) -> Any:
+def _schedule(spec: AssetSpec, *, started_elsewhere: bool) -> Any:
     from airflow.sdk import CronTriggerTimetable
 
-    if wap_enabled or spec.run is None or not spec.run.cron:
+    if started_elsewhere or spec.run is None or not spec.run.cron:
         return None
     if spec.run.isolated_write is not None:
         return None
@@ -136,13 +139,13 @@ def _asset_dag(
     checks: list[AssetCheckSpec],
     resources: Mapping[str, Any],
     *,
-    wap_enabled: bool,
+    started_elsewhere: bool,
 ) -> Any:
     from airflow.providers.standard.operators.python import PythonOperator
 
     dag = _dag(
         naming.asset_dag_id(spec.key),
-        schedule=_schedule(spec, wap_enabled=wap_enabled),
+        schedule=_schedule(spec, started_elsewhere=started_elsewhere),
         description=spec.description,
         tags=[naming.ASSET_TAG, spec.group or "", *sorted(spec.kinds)],
     )
@@ -254,16 +257,61 @@ def _watch_dag(
     return dag
 
 
-def _wap_cron_dags(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> list[Any]:
-    """Under WAP, one batch DAG per cron: each tick is one WAP batch of its assets."""
-    from airflow.sdk import CronTriggerTimetable
-
+def _by_cron(assets: Iterable[AssetSpec]) -> dict[str, list[str]]:
     by_cron: dict[str, list[str]] = {}
     for spec in assets:
         if spec.run and spec.run.cron and spec.run.isolated_write is None:
             by_cron.setdefault(spec.run.cron, []).append(spec.key)
+    return dict(sorted(by_cron.items()))
+
+
+def _ordered_crons(assets: list[AssetSpec]) -> dict[str, list[str]]:
+    """The crons one DAG has to start, because some of their assets read each other."""
+    return {
+        cron: keys
+        for cron, keys in _by_cron(assets).items()
+        if any(_upstream(assets, key) & set(keys) for key in keys)
+    }
+
+
+def _upstream(assets: Iterable[AssetSpec], key: str) -> set[str]:
+    return reachable({key}, {spec.key: set(spec.deps) for spec in assets}) - {key}
+
+
+def _cron_dag(
+    cron: str, keys: list[str], assets: list[AssetSpec], dag_ids: Mapping[str, str]
+) -> Any:
+    """Start each asset's DAG once the DAGs it reads from succeeded, others side by side."""
+    from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+    from airflow.sdk import CronTriggerTimetable
+
+    dag = _dag(
+        naming.cron_dag_id(cron),
+        schedule=CronTriggerTimetable(cron, timezone="UTC"),
+        description=f"Runs {', '.join(sorted(keys))} on {cron} (UTC), in order.",
+        tags=["schedule"],
+    )
+    started: dict[str, Any] = {}
+    for key in resolve_selection(",".join(keys), assets):
+        started[key] = TriggerDagRunOperator(
+            task_id=f"run__{dag_ids[key]}",
+            trigger_dag_id=dag_ids[key],
+            conf={"tags": {"phlo/trigger": "cron"}},
+            wait_for_completion=True,
+            poke_interval=10,
+            dag=dag,
+        )
+        for earlier in _upstream(assets, key) & started.keys():
+            started[earlier] >> started[key]
+    return dag
+
+
+def _wap_cron_dags(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> list[Any]:
+    """Under WAP, one batch DAG per cron: each tick is one WAP batch of its assets."""
+    from airflow.sdk import CronTriggerTimetable
+
     dags = []
-    for cron, keys in sorted(by_cron.items()):
+    for cron, keys in _by_cron(assets).items():
         dag = _dag(
             naming.wap_cron_dag_id(cron),
             schedule=CronTriggerTimetable(cron, timezone="UTC"),
@@ -351,6 +399,8 @@ def build_dags(
 
     dags: dict[str, Any] = {}
     dag_for_asset: dict[str, str] = {}
+    ordered = {} if wap_enabled else _ordered_crons(asset_list)
+    in_order = {key for keys in ordered.values() for key in keys}
     for members in group_asset_specs(asset_list):
         run = members[0].run
         if len(members) > 1 and run is not None and run.group is not None:
@@ -359,12 +409,17 @@ def build_dags(
         else:
             spec = members[0]
             dag = _asset_dag(
-                spec, asset_checks.get(spec.key, []), resource_map, wap_enabled=wap_enabled
+                spec,
+                asset_checks.get(spec.key, []),
+                resource_map,
+                started_elsewhere=wap_enabled or spec.key in in_order,
             )
         _add_dag(dags, dag)
         for spec in members:
             dag_for_asset[spec.key] = dag.dag_id
 
+    for cron, keys in ordered.items():
+        _add_dag(dags, _cron_dag(cron, keys, asset_list, dag_for_asset))
     deps = {spec.key: set(spec.deps) for spec in asset_list}
     for spec in asset_list:
         if spec.run and spec.run.watch and spec.run.isolated_write is None:

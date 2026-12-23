@@ -11,6 +11,7 @@ from phlo_transform import workspace as workspace_module
 from phlo_transform.binary import Invocation
 from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import (
+    TransformWorkspace,
     WorkspaceModel,
     discover_workspaces,
     find_workspace,
@@ -89,6 +90,52 @@ def test_source_asset_bindings_are_read_from_the_workspace(tmp_path: Path) -> No
     )
 
     assert load_source_assets(root) == {"raw.orders": "sling_orders"}
+
+
+def _scheduled_workspace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, list_payload: dict, schedules: str
+) -> TransformWorkspace | None:
+    (tmp_path / "phlo.toml").write_text(f"[transform]\n\n[phlo_transform.schedules]\n{schedules}\n")
+    monkeypatch.setattr(workspace_module, "require_binary", lambda *args, **kwargs: tmp_path)
+    monkeypatch.setattr(
+        workspace_module, "run_json", lambda *args, **kwargs: (list_payload, _invocation())
+    )
+    return load_workspace(tmp_path, TransformSettings(_project_root=tmp_path))
+
+
+def test_the_last_schedule_that_fits_a_model_decides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, list_payload: dict
+) -> None:
+    loaded = _scheduled_workspace(
+        tmp_path,
+        monkeypatch,
+        list_payload,
+        '"analytics.*" = "0 6 * * *"\n"analytics.orders" = "0 * * * *"',
+    )
+
+    assert loaded is not None
+    assert loaded.cron_for("analytics.stg_orders") == "0 6 * * *"
+    assert loaded.cron_for("analytics.orders") == "0 * * * *"
+    assert loaded.cron_for("gold.orders") is None
+
+
+@pytest.mark.parametrize(
+    ("schedules", "problem"),
+    [
+        ('"gold.*" = "0 6 * * *"', "no model has a name like this"),
+        ('"analytics.*" = "every day"', "must have 5 fields"),
+        ('"analytics.*" = 6', "a cron expression in quotes"),
+    ],
+)
+def test_a_schedule_that_would_start_nothing_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    list_payload: dict,
+    schedules: str,
+    problem: str,
+) -> None:
+    with pytest.raises(PhloCapabilitySetupError, match=problem):
+        _scheduled_workspace(tmp_path, monkeypatch, list_payload, schedules)
 
 
 def test_load_workspace_without_binary_returns_none(

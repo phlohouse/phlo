@@ -40,10 +40,11 @@ from phlo.capabilities.asset_roles import (
 from phlo.capabilities.external_refs import EXTERNAL_DEPS_METADATA_KEY
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
-from phlo.exceptions import PhloCapabilitySetupError
+from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
 from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.wap_approval import model_approval
+from phlo.workflow_validation import cron_problems
 
 from phlo_dbt.asset_checks import (
     dbt_asset_check_index,
@@ -518,7 +519,7 @@ def _build_project_asset_specs(
                 partitions=None if resource_type == "seed" else PartitionSpec(kind="daily"),
                 deps=deps,
                 checks=checks,
-                run=RunSpec(fn=_runner, group=run_group),
+                run=RunSpec(fn=_runner, group=run_group, cron=_model_cron(model_name, props)),
             )
         )
 
@@ -532,9 +533,29 @@ def _build_project_asset_specs(
 
 def _model_approval(props: Mapping[str, Any]) -> dict[str, str]:
     """Read ``approve`` from a model's ``phlo:approve`` tag or ``meta.phlo.approve``."""
+    return model_approval(tags=props.get("tags") or (), meta=_model_meta(props))
+
+
+def _model_meta(props: Mapping[str, Any]) -> Any:
     config = props.get("config")
-    meta = props.get("meta") or (config.get("meta") if isinstance(config, Mapping) else None)
-    return model_approval(tags=props.get("tags") or (), meta=meta)
+    return props.get("meta") or (config.get("meta") if isinstance(config, Mapping) else None)
+
+
+def _model_cron(name: str, props: Mapping[str, Any]) -> str | None:
+    """Read when a model is rebuilt by itself from ``meta.phlo.cron``."""
+    meta = _model_meta(props)
+    phlo_meta = meta.get("phlo") if isinstance(meta, Mapping) else None
+    cron = phlo_meta.get("cron") if isinstance(phlo_meta, Mapping) else None
+    if cron is None:
+        return None
+    problems = cron_problems(cron) if isinstance(cron, str) else ["It is not text."]
+    if problems:
+        raise PhloConfigError(
+            message=f"The cron in meta.phlo of dbt model {name} cannot be used: "
+            + " ".join(problems),
+            suggestions=['Write a cron expression in quotes, such as cron: "0 6 * * *"'],
+        )
+    return cron
 
 
 def build_dbt_asset_specs() -> list[AssetSpec]:
