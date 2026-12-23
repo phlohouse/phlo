@@ -19,8 +19,8 @@ The first line of the output names the day, such as `Run 49f52e9b for 2026-12-22
 
 A load gets a time with one line. Add to each load in `workflows/ingestion/shop.py`:
 
-```python
-cron = ("0 6 * * *",)
+```text
+cron="0 6 * * *",
 ```
 
 It goes inside the brackets of `@phlo.ingest.dlt(...)`, as the last line. The five fields are minute, hour, day of the month, month and day of the week, so this is every day at 06:00. [crontab.guru](https://crontab.guru) explains any combination.
