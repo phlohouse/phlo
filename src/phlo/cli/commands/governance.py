@@ -1,8 +1,9 @@
 """Governance CLI commands.
 
 `check` validates governed tables and exits non-zero on failure for CI gating;
-`export` prints the browser-safe read model. Both optionally import user
-modules first so declarations register before the surface is built.
+`export` prints the browser-safe read model. Both import the project's
+workflows first (or only the modules named with ``--module``), so declarations
+register before the surface is built.
 Registered into the phlo CLI by src/phlo/cli/main.py; builds on phlo.flow and
 phlo.governance.
 """
@@ -48,7 +49,7 @@ def _datasets_section() -> dict[str, Any]:
     "--module",
     "modules",
     multiple=True,
-    help="Import a Python module or .py file that registers Phlo declarations.",
+    help="Read only this Python module or .py file instead of the project's workflows.",
 )
 def check_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     """Validate governed tables for publish and production readiness.
@@ -58,6 +59,7 @@ def check_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     _load_modules(modules)
     surface = build_governance_surface()
     payload = surface.to_check_result()
+    payload["tables_checked"] = len(surface.tables)
     payload["datasets"] = _datasets_section()
     if output_json:
         click.echo(json.dumps(payload, indent=2, sort_keys=True))
@@ -73,7 +75,7 @@ def check_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     "--module",
     "modules",
     multiple=True,
-    help="Import a Python module or .py file that registers Phlo declarations.",
+    help="Read only this Python module or .py file instead of the project's workflows.",
 )
 def export_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     """Export the browser-safe governance read model."""
@@ -92,7 +94,13 @@ def export_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
 
 def _echo_check_result(payload: dict[str, Any]) -> None:
     if payload["ok"]:
-        click.echo("Governance check passed")
+        count = payload["tables_checked"]
+        click.echo(
+            f"Governance check passed ({count} table{'' if count == 1 else 's'})"
+            if count
+            else "Nothing to check: no workflow declares @phlo.contract, @phlo.publish, "
+            "@phlo.access or @phlo.observe."
+        )
         return
     click.echo("Governance check failed")
     warnings = payload.get("warnings", [])
@@ -104,10 +112,14 @@ def _echo_check_result(payload: dict[str, Any]) -> None:
 
 
 def _load_modules(modules: tuple[str, ...]) -> None:
-    if modules:
-        from phlo.flow import clear_flow_declarations
+    if not modules:
+        from phlo.orchestrators.workflows import import_project_workflows
 
-        clear_flow_declarations()
+        import_project_workflows()
+        return
+    from phlo.flow import clear_flow_declarations
+
+    clear_flow_declarations()
     for module in modules:
         path = Path(module)
         if path.exists() or module.endswith(".py"):
