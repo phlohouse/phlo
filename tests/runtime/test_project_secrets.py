@@ -372,6 +372,16 @@ def test_secrets_key_makes_a_key_once_and_never_shows_the_private_part(key_file)
     assert again.output == first.stdout
 
 
+def test_secrets_key_skips_a_damaged_line_before_a_usable_key(key_file):
+    from phlo.cli.commands.secrets import secrets_group
+
+    shown = CliRunner().invoke(secrets_group, ["key"]).stdout
+    key_file.write_text("AGE-SECRET-KEY-1DAMAGED\n" + key_file.read_text())
+    again = CliRunner().invoke(secrets_group, ["key"])
+    assert again.exit_code == 0, again.output
+    assert again.output == shown
+
+
 def test_secrets_key_says_what_to_do_about_a_damaged_key(key_file):
     from phlo.cli.commands.secrets import secrets_group
 

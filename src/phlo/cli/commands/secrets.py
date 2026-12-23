@@ -298,7 +298,7 @@ def secrets_encrypt(recipients: tuple[str, ...], output_json: bool) -> None:
         )
     created: Path | None = None
     if not recipients:
-        _, created = age_keys.ensure_identity()
+        _, created = _guard(store.own_recipient)
     path = _guard(lambda: store.encrypt_project_secrets(phlo_dir, recipients))
     if output_json:
         echo_json(
@@ -429,15 +429,7 @@ def secrets_key(output_json: bool) -> None:
     Give the key to somebody who can already read a project's secrets. They run
     `phlo secrets recipients add` with it. The private part stays on this machine.
     """
-    # ensure_identity returns the private part, so show only the public key made from it.
-    try:
-        identity, created = age_keys.ensure_identity()
-        recipient = age_keys.public_key(identity)
-    except (OSError, ValueError) as exc:
-        raise click.ClickException(
-            f"the age key in {age_keys.key_file()} cannot be used: {exc}. "
-            "Restore it from your backup, or move the file away to make a new key."
-        ) from exc
+    recipient, created = _guard(store.own_recipient)
     if output_json:
         echo_json(
             {"key": recipient, "created_age_key": str(created) if created is not None else None}

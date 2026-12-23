@@ -59,11 +59,11 @@ from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, json_result, user_error
 from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
-from phlo.config import age_keys
 from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
 from phlo.config.project import get_enabled_disabled_service_names, runs_without_containers
 from phlo.config.project_secrets import (
     encrypted_secrets_path,
+    own_recipient,
     parse_dotenv,
     project_provider,
     project_recipients,
@@ -796,7 +796,7 @@ def _write_initial_secrets(
         return plaintext_file
     created_key: Path | None = None
     if form == "absent":
-        _, created_key = age_keys.ensure_identity()
+        _, created_key = own_recipient()
     path = write_project_secrets(phlo_dir, parse_dotenv(content, strip_quotes=False))
     recipients = ", ".join(project_recipients(phlo_dir))
     click.echo(f"Created: {path.relative_to(Path.cwd())} (encrypted to {recipients})")
