@@ -65,7 +65,11 @@ function ServicesPage() {
   const router = useRouter()
   const [restarting, setRestarting] = React.useState<Service | null>(null)
   // The first look asks the computer to look, and the next one has the answer.
-  useRefresh(host?.helper.running && !seen.seen_at ? 4 : 20)
+  // Not during a change: it can take the API away, and the page would go with it.
+  useRefresh(
+    host?.helper.running && !seen.seen_at ? 4 : 20,
+    restarting === null,
+  )
   if (!services)
     return (
       <>

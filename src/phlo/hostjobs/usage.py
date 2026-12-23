@@ -138,13 +138,22 @@ def _moment(text: str) -> datetime | None:
     return None
 
 
+def service_processes(root: Path) -> dict[str, bool]:
+    """The services that were started as processes here, and whether each still runs."""
+    return {
+        name: isinstance(pid := entry.get("pid"), int) and _alive(pid)
+        for name, entry in sorted(read_native_state(root).items())
+    }
+
+
 def _processes(root: Path) -> list[ServiceUsage]:
     """Each service is a process with a group of its own; the group's memory is its memory."""
     memory = _memory_of_groups()
     services = []
-    for name, entry in sorted(read_native_state(root).items()):
+    state = read_native_state(root)
+    for name, running in service_processes(root).items():
+        entry = state.get(name, {})
         pid, started = entry.get("pid"), entry.get("started_at")
-        running = isinstance(pid, int) and _alive(pid)
         services.append(
             ServiceUsage(
                 service=name,

@@ -293,10 +293,9 @@ Dagster at `http://localhost:10006` shows the steps, schedules and asset checks.
 
 ```bash
 uv run phlo helper status
-uv run phlo helper show
 ```
 
-The first command says whether the helper is running. The second lists what the pages asked for and how it went. To do without the helper, set `helper: false` in `phlo.yaml`. The page then shows you the command instead.
+This says whether the helper is running, what the pages asked for lately and how it went. To do without the helper, set `helper: false` in `phlo.yaml`. The page then shows you the command instead.
 
 ## Common problems
 
