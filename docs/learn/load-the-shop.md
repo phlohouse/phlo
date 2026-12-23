@@ -189,7 +189,8 @@ uv run phlo duckdb query "select count(*) as payments, sum(amount) as amount fro
 ```
 
 ```text
-
+payments	amount
+136	5584.0
 ```
 
 Loading days that are in the past is called a *backfill*. Two of these days were there already, and as you now know, that does no harm.
