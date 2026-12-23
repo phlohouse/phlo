@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import re
+import warnings
+from collections.abc import Sequence
+from typing import Any
 
 _UPSTREAM = re.compile(r"^\+(?=[^+*:]+$|[^+*:]+[+*]+$)")
 _DOWNSTREAM = re.compile(r"(?<=[^+*:])\+$")
@@ -20,3 +23,23 @@ def selection_terms(selection: str) -> list[str]:
     return [
         term if ":" in term else _DOWNSTREAM.sub("*", _UPSTREAM.sub("*", term)) for term in terms
     ]
+
+
+def unmatched_term(terms: Sequence[str], graph: Any) -> str | None:
+    """Return the first of ``terms`` that selects nothing in ``graph``, if any does.
+
+    Dagster drops a ``group:``, ``tag:`` or ``kind:`` term nothing matches. A
+    selection left empty that way reads to ``dagster asset materialize`` as no
+    selection at all, and builds every asset in the project.
+    """
+    # Dagster is imported here, not at module level: the CLI loads this module
+    # and must start without importing Dagster.
+    from dagster import AssetSelection, BetaWarning
+
+    with warnings.catch_warnings():
+        # group:/tag: parsing passes a beta parameter internally.
+        warnings.simplefilter("ignore", BetaWarning)
+        return next(
+            (term for term in terms if not AssetSelection.from_coercible([term]).resolve(graph)),
+            None,
+        )

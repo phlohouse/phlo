@@ -45,7 +45,7 @@ import yaml
 from phlo.yaml_reader import load_yaml
 
 from phlo_dagster import startup_gc
-from phlo_dagster.selection import selection_terms
+from phlo_dagster.selection import selection_terms, unmatched_term
 
 _USAGE = (
     "usage: tagged_materialize [--location NAME] [--default-partition KEY]"
@@ -126,6 +126,22 @@ def _remote_origin(server: dict[str, Any], job_name: str) -> Any:
         ),
         job_name=job_name,
     )
+
+
+def _refusing_unmatched(asset_cli: Any, materialize: Any) -> Any:
+    """``materialize``, after checking that every ``--select`` term names an asset."""
+
+    def execute(**kwargs: Any) -> Any:
+        import click
+
+        origin = asset_cli.get_repository_python_origin_from_cli_opts(kwargs["python_pointer_opts"])
+        graph = asset_cli.recon_repository_from_origin(origin).get_definition().asset_graph
+        unmatched = unmatched_term(selection_terms(kwargs["select"]), graph)
+        if unmatched is not None:
+            raise click.ClickException(f"{unmatched!r} selects no assets")
+        return materialize(**kwargs)
+
+    return execute
 
 
 def _selection_is_partitioned(asset_cli: Any, select: str, python_pointer_opts: Any) -> bool:
@@ -424,6 +440,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_ids=run_ids,
         )
         replacements.append((asset_cli, "execute_materialize_command", each))
+    # Outermost, so a selection is refused once however many partitions it has.
+    materialize = {name: replacement for _, name, replacement in replacements}[
+        "execute_materialize_command"
+    ]
+    replacements.append(
+        (
+            asset_cli,
+            "execute_materialize_command",
+            _refusing_unmatched(asset_cli, materialize),
+        )
+    )
     for owner, name, replacement in replacements:
         setattr(owner, name, replacement)
     sys.argv = ["dagster", "asset", "materialize", *rest]
