@@ -452,7 +452,9 @@ def test_publication_workflow_publishes_attested_images_after_digest_scans() -> 
     assert "matrix.target.image" not in outputs_spec
 
     assert build_job["timeout-minutes"] == 45
-    assert build_job["strategy"]["max-parallel"] == 8
+    assert build_job["strategy"]["max-parallel"] == (
+        "${{ github.event_name == 'pull_request' && 3 || 8 }}"
+    )
     assert (
         "org.opencontainers.image.source=https://github.com/${{ github.repository }}"
         in build_step["with"]["labels"]
