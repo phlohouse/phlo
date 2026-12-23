@@ -233,3 +233,18 @@ def test_the_client_keeps_pynessies_own_settings(monkeypatch):
     assert config["auth"]["type"].get() == "bearer"
     assert config["auth"]["token"].get() == "a-token"
     assert config["auth"]["timeout"].get(int) == 10
+
+
+def test_the_client_reads_the_users_nessie_config_file(monkeypatch, tmp_path):
+    """The file pynessie reads still counts, except for the address."""
+    pytest.importorskip("pynessie")
+    monkeypatch.setenv("NESSIEDIR", str(tmp_path))
+    (tmp_path / "config.yaml").write_text(
+        "endpoint: http://elsewhere:1/api/v1\nauth:\n  type: bearer\n  token: from-the-file\n"
+    )
+
+    config = cli_branch._client_config("http://nessie.example:10003/api/v1")
+
+    assert config["endpoint"].get() == "http://nessie.example:10003/api/v1"
+    assert config["auth"]["type"].get() == "bearer"
+    assert config["auth"]["token"].get() == "from-the-file"

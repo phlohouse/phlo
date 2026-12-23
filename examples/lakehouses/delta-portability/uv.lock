@@ -3194,7 +3194,7 @@ requires-dist = [
     { name = "phlo-iceberg", marker = "extra == 'iceberg-cli'", editable = "../../../packages/phlo-iceberg" },
     { name = "phlo-observatory", marker = "extra == 'observatory'", editable = "../../../packages/phlo-observatory" },
     { name = "phlo-trino", marker = "extra == 'trino'", editable = "../../../packages/phlo-trino" },
-    { name = "pynessie", specifier = ">=0.67.0" },
+    { name = "pynessie", specifier = ">=0.67.0,<0.68" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "requests", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },

@@ -329,10 +329,11 @@ jobs:
             echo "result=success" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # Only these fields: every step of a hundred jobs is too long for an argument.
           jobs='[]'
           page=1
           while :; do
-            batch="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100&page=$page" --jq '.jobs')"
+            batch="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100&page=$page" --jq '[.jobs[] | {name, conclusion, runner_name}]')"
             jobs="$(jq -c --argjson more "$batch" '. + $more' <<< "$jobs")"
             [ "$(jq 'length' <<< "$batch")" -eq 100 ] || break
             page=$((page + 1))

@@ -210,3 +210,18 @@ def test_missing_npm_packages_are_installed_before_the_frontend_checks(
     assert ("$ make setup-js" in planned) is not installed
     assert installed or planned[0] == "$ make setup-js"
     assert "$ make lint-ts format-ts typecheck-ts" in planned
+
+
+def test_the_commit_hooks_check_every_changed_file_that_is_left(monkeypatch, tmp_path) -> None:
+    for name in ("a file.py", "Dockerfile"):
+        (tmp_path / name).write_text("")
+    monkeypatch.setattr(check_changed.shutil, "which", lambda _name: "/usr/bin/docker")
+    changed = {"a file.py", "Dockerfile", "deleted.py"}
+    assert check_changed.hook_commands(changed, tmp_path) == [
+        ["make", "prek-files", "FILES=Dockerfile 'a file.py'"]
+    ]
+    assert check_changed.hook_commands({"deleted.py"}, tmp_path) == []
+    monkeypatch.setattr(check_changed.shutil, "which", lambda _name: None)
+    (command,) = check_changed.hook_commands(changed, tmp_path)
+    assert command[-1] == "SKIP=hadolint-docker"
+    assert len(check_changed.hook_commands({"a file.py"}, tmp_path)[0]) == 3
