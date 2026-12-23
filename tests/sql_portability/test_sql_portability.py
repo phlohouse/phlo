@@ -322,3 +322,9 @@ def test_dividing_whole_numbers_on_the_way_back_is_something_to_look_at() -> Non
 )
 def test_a_function_both_engines_have_is_not_reported(read: str, write: str, call: str) -> None:
     assert check_sql(f"select {call} as x from t", read=read, write=write) == []
+
+
+def test_a_name_that_only_one_engine_has_to_quote_is_no_issue() -> None:
+    sql = "select country from default.orders"
+    assert check_sql(sql, read="duckdb", write="trino") == []
+    assert check_sql(sql, read="trino", write="duckdb") == []

@@ -22,6 +22,7 @@ import hashlib
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -67,6 +68,9 @@ _NOT_READY = "did not become ready"
 BROKEN_BEFORE_TIMEOUT_SECONDS = 60
 HEALTH_TIMEOUT_SECONDS = 600.0
 OUTPUT_TAIL_LINES = 25
+# Between the name of the failed step and the line that closes its output.
+_FAILED_BUILD_STEP = re.compile(r"^------\n > \[.*\n((?:.*\n)+?)------$", re.MULTILINE)
+_BUILD_CLOCK = re.compile(r"^\d+\.\d+ ")
 
 
 class UpgradeError(Exception):
@@ -96,6 +100,12 @@ class DriverMismatch(UpgradeError):
         self.packages = dict(packages)
 
 
+def _failed_build_step(output: str) -> list[str]:
+    """What the step that failed said. Docker ends with a copy of the Dockerfile instead."""
+    found = _FAILED_BUILD_STEP.search(output)
+    return [_BUILD_CLOCK.sub("", line) for line in found[1].splitlines()] if found else []
+
+
 @dataclass(frozen=True, slots=True)
 class CommandResult:
     returncode: int
@@ -103,7 +113,9 @@ class CommandResult:
     stderr: str = ""
 
     def tail(self) -> str:
-        lines = (self.stdout + "\n" + self.stderr).strip().splitlines()
+        """The end of what it said, or for an image build, what the failed step said."""
+        lines = _failed_build_step(self.stdout + "\n" + self.stderr)
+        lines = lines or (self.stdout + "\n" + self.stderr).strip().splitlines()
         return "\n".join(lines[-OUTPUT_TAIL_LINES:])
 
     def reason(self) -> str:
