@@ -23,6 +23,7 @@ import { FactStrip, Facts } from '@/components/ui/facts'
 import { ColumnBars, StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import {
+  BackToList,
   Block,
   BlockPair,
   Line,
@@ -57,6 +58,7 @@ export function CausePane({
     <CauseView env={env} reason={read.value} {...steps} />
   ) : (
     <ListPad>
+      <BackToList onBack={steps.onBack} />
       <Ready read={read} lines={8}>
         {() => null}
       </Ready>
@@ -66,6 +68,9 @@ export function CausePane({
 
 const waits = (table: ReasonDetail['tables'][number]) =>
   table.state !== 'recovered'
+
+const every = (hours: number) =>
+  hours === 1 ? 'by hour' : hours === 24 ? 'by day' : `every ${hours} hours`
 
 function standing(reason: ReasonDetail) {
   if (!isStanding(reason)) return 'ok'
@@ -110,9 +115,7 @@ export function CauseView({
       <RetryProgress env={env} retries={retries} />
       <FactStrip items={topFacts(reason, zone, now)} />
       <BlockPair>
-        <Block
-          title={`Failures by ${reason.bucket_seconds < 86_400 ? 'hour' : 'day'}`}
-        >
+        <Block title={`Failures ${every(reason.bucket_seconds / 3600)}`}>
           <ColumnBars
             label={`Failures over time, ${counted(reason.run_count, 'run')} in all`}
             tone="bad"

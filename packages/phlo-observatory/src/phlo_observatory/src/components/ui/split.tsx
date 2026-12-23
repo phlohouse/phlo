@@ -188,6 +188,15 @@ export function PickLine({
 const pickedClass =
   'lg:bg-primary-soft lg:shadow-[inset_2px_0_0_var(--primary)]'
 
+/** The way back on a small screen, for a pane that has no header yet, or never gets one. */
+export function BackToList({ onBack }: { onBack?: () => void }) {
+  return onBack ? (
+    <Button variant="link" onClick={onBack} className="mb-1.5 lg:hidden">
+      <ArrowLeftIcon /> Back to the list
+    </Button>
+  ) : null
+}
+
 /** Says what the pane is about, with what can be done to it. */
 export function PickHeader({
   mark,
@@ -212,11 +221,7 @@ export function PickHeader({
   return (
     <div className="flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2 border-b border-line px-3 py-2">
       <div className="min-w-0 flex-1 basis-[180px]">
-        {onBack ? (
-          <Button variant="link" onClick={onBack} className="mb-1.5 lg:hidden">
-            <ArrowLeftIcon /> Back to the list
-          </Button>
-        ) : null}
+        <BackToList onBack={onBack} />
         <Heading level={2} code={code} className="flex items-center gap-2">
           {mark}
           <span className="min-w-0">{title}</span>

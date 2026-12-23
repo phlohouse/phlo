@@ -249,7 +249,7 @@ export function ColumnBars({
   )
 }
 
-/** A line over time, filled below. A gap stays a gap. */
+/** A line over time, filled to nought, which shows once a point is below it. A gap stays a gap. */
 export function Trend({
   label,
   points,
@@ -265,12 +265,15 @@ export function Trend({
   most?: number
 }) {
   const top = Math.max(1e-9, most ?? 0, ...points.map((point) => point ?? 0))
+  const bottom = Math.min(0, ...points.map((point) => point ?? 0))
+  const up = (value: number) => 100 - (96 * (value - bottom)) / (top - bottom)
+  const nought = up(0)
   const across = (index: number) =>
     points.length > 1 ? (100 * index) / (points.length - 1) : 0
   const pieces: Array<Array<[number, number]>> = [[]]
   points.forEach((point, index) => {
     if (point === null) pieces.push([])
-    else pieces.at(-1)?.push([across(index), 100 - (96 * point) / top])
+    else pieces.at(-1)?.push([across(index), up(point)])
   })
   return (
     <span className="block min-w-0">
@@ -281,6 +284,15 @@ export function Trend({
         preserveAspectRatio="none"
         className="block h-16 w-full"
       >
+        {bottom < 0 ? (
+          <line
+            x2={100}
+            y1={nought}
+            y2={nought}
+            stroke="var(--chart-line)"
+            vectorEffect="non-scaling-stroke"
+          />
+        ) : null}
         {pieces
           .filter((piece) => piece.length)
           .map((piece) => {
@@ -295,7 +307,7 @@ export function Trend({
             return (
               <g key={first[0]}>
                 <polygon
-                  points={`${first[0]},100 ${line} ${last[0]},100`}
+                  points={`${first[0]},${nought} ${line} ${last[0]},${nought}`}
                   fill={tones[tone].line}
                   opacity={0.12}
                 />

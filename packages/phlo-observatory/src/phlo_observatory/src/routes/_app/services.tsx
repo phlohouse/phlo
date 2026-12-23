@@ -25,7 +25,13 @@ import {
 import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { Ready } from '@/components/ui/ready'
-import { ListPad, ListStrip, Split, usePicked } from '@/components/ui/split'
+import {
+  BackToList,
+  ListPad,
+  ListStrip,
+  Split,
+  usePicked,
+} from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
 import type { Column } from '@/components/ui/table'
 import type { ServiceNow } from '@/lib/services'
@@ -65,6 +71,10 @@ function ServicesPage() {
       search: (previous) => ({ ...previous, pick: id }),
       replace: pick !== undefined,
       resetScroll: false,
+    })
+  const back = () =>
+    void navigate({
+      search: (previous) => ({ ...previous, pick: undefined }),
     })
   const picking = usePicked(listed, ({ id }) => id, pick, open)
   if (!services)
@@ -130,18 +140,17 @@ function ServicesPage() {
               onPick={open}
               previous={picking.previous}
               next={picking.next}
-              onBack={() =>
-                void navigate({
-                  search: (previous) => ({ ...previous, pick: undefined }),
-                })
-              }
+              onBack={back}
             />
           ) : (
-            <EmptyState className="m-6" title="Nothing to show">
-              {pick
-                ? `There is no service called ${pick} here.`
-                : 'No services are watched.'}
-            </EmptyState>
+            <ListPad>
+              <BackToList onBack={back} />
+              <EmptyState title="Nothing to show">
+                {pick
+                  ? `There is no service called ${pick} here.`
+                  : 'No services are watched.'}
+              </EmptyState>
+            </ListPad>
           )
         }
       />

@@ -14,6 +14,7 @@ import subprocess
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -217,7 +218,8 @@ def _describe(services: list[ServiceUsage]) -> None:
 
 def _reader(root: Path) -> Callable[[], list[ServiceUsage]]:
     if runs_without_containers(root):
-        return lambda: _processes(root)
+        processors = _Processors()
+        return lambda: _processes(root, processors)
     backend = select_project_container_backend()
     project = get_project_name()
 
@@ -265,9 +267,11 @@ def service_processes(root: Path) -> dict[str, bool]:
     }
 
 
-def _processes(root: Path) -> list[ServiceUsage]:
-    """Each service is a process with a group of its own; the group's memory is its memory."""
-    memory = _memory_of_groups()
+def _processes(root: Path, processors: _Processors) -> list[ServiceUsage]:
+    """Each service is a process with a group of its own; what the group uses, it uses."""
+    memory, cpu = Counter[int](), processors.since_last_time(listed := _listed())
+    for process in listed:
+        memory[process.group] += process.memory_bytes
     services = []
     state = read_native_state(root)
     for name, running in service_processes(root).items():
@@ -280,6 +284,7 @@ def _processes(root: Path) -> list[ServiceUsage]:
                 mark="ok" if running else "bad",
                 since=datetime.fromtimestamp(started, UTC) if running and started else None,
                 memory_bytes=memory.get(pid) if running and isinstance(pid, int) else None,
+                cpu_percent=cpu.get(pid) if running and isinstance(pid, int) else None,
             )
         )
     return services
@@ -297,15 +302,64 @@ def _alive(pid: int) -> bool:
     return True
 
 
-def _memory_of_groups() -> Counter[int]:
-    total: Counter[int] = Counter()
+@dataclass(frozen=True)
+class _Process:
+    pid: int
+    group: int
+    memory_bytes: int
+    #: Processor time since it started.
+    seconds: float
+
+
+def _listed() -> list[_Process]:
+    """Every process of this computer."""
     if os.name == "nt":
-        return total
+        return []
     listed = subprocess.run(
-        ["ps", "-A", "-o", "pgid=,rss="], capture_output=True, text=True, check=False, timeout=10
+        ["ps", "-A", "-o", "pid=,pgid=,rss=,time="],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
     )
+    processes = []
     for line in listed.stdout.splitlines():
         with contextlib.suppress(ValueError):
-            group, kilobytes = map(int, line.split())
-            total[group] += kilobytes * 1024
-    return total
+            pid, group, kilobytes, spent = line.split()
+            processes.append(
+                _Process(int(pid), int(group), int(kilobytes) * 1024, _spent(int(pid), spent))
+            )
+    return processes
+
+
+def _spent(pid: int, spent: str) -> float:
+    """Processor seconds. Linux's ``ps`` rounds to a whole one, so ask the kernel there."""
+    with contextlib.suppress(OSError, ValueError, IndexError):
+        # The name, in brackets, can hold spaces and brackets of its own.
+        counts = Path(f"/proc/{pid}/stat").read_text("utf-8").rpartition(")")[2].split()
+        return (int(counts[11]) + int(counts[12])) / os.sysconf("SC_CLK_TCK")
+    days, _, clock = spent.rpartition("-")
+    seconds = 0.0
+    for part in clock.split(":"):
+        seconds = seconds * 60 + float(part)
+    return int(days or 0) * 86_400 + seconds
+
+
+class _Processors:
+    """How busy each group of processes was between one reading and the next."""
+
+    def __init__(self) -> None:
+        self._before: dict[int, float] = {}
+        self._at: float | None = None
+
+    def since_last_time(self, processes: list[_Process]) -> dict[int, float]:
+        """A share of one core by group, like a container's. Nothing the first time."""
+        now, shares = time.monotonic(), defaultdict[int, float](float)
+        if self._at is not None and now > self._at:
+            for process in processes:
+                # A new process has spent it all since; a reused id cannot spend less than none.
+                spent = max(0.0, process.seconds - self._before.get(process.pid, 0.0))
+                shares[process.group] += 100 * spent / (now - self._at)
+        self._before = {process.pid: process.seconds for process in processes}
+        self._at = now
+        return dict(shares)

@@ -129,15 +129,14 @@ function ByDay({
     { at: 0, label: shown(first.day) },
     ...(days.length > 1 ? [{ at: 1, label: shown(last.day) }] : []),
   ]
-  // A line cannot go below its bottom, so amounts below nothing are bars from their lowest.
-  return line && Math.min(...values) >= 0 ? (
+  return line ? (
     <Trend label={label} points={values} ticks={ticks} />
   ) : (
     <ColumnBars
       label={label}
       className="h-16"
       bars={days.map((found, index) => ({
-        value: Math.max(0, values[index] ?? 0),
+        value: values[index] ?? 0,
         says: `${shown(found.day)}: ${shown(found.value)}`,
       }))}
       ticks={ticks}

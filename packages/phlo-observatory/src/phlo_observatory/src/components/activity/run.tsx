@@ -42,6 +42,7 @@ import { SpanBars, StateMark } from '@/components/ui/marks'
 import { Notice, Said } from '@/components/ui/notice'
 import { Ready } from '@/components/ui/ready'
 import {
+  BackToList,
   Block,
   BlockPair,
   Line,
@@ -74,6 +75,7 @@ export function RunPane({
     <RunView page={read.value} {...steps} />
   ) : (
     <ListPad>
+      <BackToList onBack={steps.onBack} />
       <Ready read={read} lines={8}>
         {() => null}
       </Ready>
@@ -537,12 +539,10 @@ function OtherRuns({
   current: string
 }) {
   const read = useRead(['runs-of', env, of], () =>
-    getActivityRuns({ data: { env, range: '30d', q: of } }),
+    getActivityRuns({ data: { env, range: '30d', subject: of } }),
   )
-  // The search also finds names that only contain this one.
-  const runs = (read.value?.items ?? []).filter(
-    (run) => run.job_id === of || run.tables.includes(of),
-  )
+  const runs = read.value?.items ?? []
+  const now = new Date().toISOString()
   return read.value ? (
     <Lines label={`Runs of ${of}`} lined>
       {runs.map((run) => (
@@ -555,8 +555,7 @@ function OtherRuns({
         >
           {run.run_id === current ? (
             <span className="font-medium">
-              {moment(run.created_at, zone, runs[0]?.created_at ?? '')}, this
-              one
+              {moment(run.created_at, zone, now)}, this one
             </span>
           ) : (
             <Link
@@ -564,7 +563,7 @@ function OtherRuns({
               params={{ runId: run.run_id }}
               search={{ env }}
             >
-              {moment(run.created_at, zone, runs[0]?.created_at ?? '')}
+              {moment(run.created_at, zone, now)}
             </Link>
           )}{' '}
           <span className="text-text-3">

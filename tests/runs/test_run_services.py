@@ -18,6 +18,7 @@ from phlo.infrastructure.container_activity import (
     parse_event,
 )
 from phlo.runs import journal, recorder, services
+from phlo.runs.normal import reduce
 from phlo.runs.render import render_answer, render_tree
 from phlo.runs.tree import build_run_tree
 from phlo.runs.why import explain, find_subject
@@ -549,6 +550,24 @@ def test_lines_are_levelled_by_what_they_say() -> None:
     # Trino lists its settings, and one is set to WARN.
     assert services.level_of("\x1b[32mINFO\x1b[0m main io.trino PROPERTY WARN") is None
     assert services.level_of("INFO Out of memory") == "error"
+
+
+@pytest.mark.parametrize(
+    ("line", "level"),
+    [
+        ('{"level":"info","msg":"warning: ERROR is a word here"}', None),
+        ('{"msg":"a warning","severity":"INFO"}', None),
+        ('time=12:00 level=info msg="warning about nothing"', None),
+        ('level="debug" msg=WARN', None),
+        ('{"level":"warning","msg":"slow"}', "warn"),
+        ("lvl=err msg=gone", "error"),
+        ('INFO wrote {"level": "error"}', None),
+        ("warning: this line gives no level of its own", "warn"),
+    ],
+)
+def test_the_level_that_a_line_gives_itself_decides(line: str, level: str | None) -> None:
+    assert services.level_of(line) == level
+    assert reduce(line)[2] == level
 
 
 def test_a_finished_command_reads_its_runs_again_with_the_services(

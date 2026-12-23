@@ -313,6 +313,8 @@ const runsFilter = z.object({
   team: z.string().optional(),
   reason: z.string().optional(),
   q: z.string().optional(),
+  /** The exact name of a table or a job. */
+  subject: z.string().optional(),
   start: z.string().optional(),
   end: z.string().optional(),
   cursor: z.string().optional(),

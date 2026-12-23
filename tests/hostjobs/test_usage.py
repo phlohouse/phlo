@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -110,22 +111,38 @@ def test_a_reading_that_fails_does_not_end_the_helper(
 
 @pytest.mark.skipif(os.name == "nt", reason="reads the process list with ps")
 def test_a_process_and_its_children_count_as_one_service(tmp_path: Path) -> None:
-    child = f"import subprocess, sys; subprocess.run([{sys.executable!r}, '-c', 'input()'])"
-    process = subprocess.Popen(
-        [sys.executable, "-c", child], stdin=subprocess.PIPE, start_new_session=True
-    )
+    works = "while True: sum(range(1000))"
+    child = f"import subprocess, sys; subprocess.run([{sys.executable!r}, '-c', {works!r}])"
+    process = subprocess.Popen([sys.executable, "-c", child], start_new_session=True)
     try:
         (tmp_path / ".phlo").mkdir()
         (tmp_path / ".phlo" / "native-processes.json").write_text(
             json.dumps({"api": {"pid": process.pid, "started_at": 1_700_000_000.0}})
         )
-        [service] = usage._processes(tmp_path)
+        processors = usage._Processors()
+        [first] = usage._processes(tmp_path, processors)
+        time.sleep(1.5)
+        [service] = usage._processes(tmp_path, processors)
     finally:
-        process.communicate(b"\n")
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+    assert first.cpu_percent is None
+    # It is never idle, but a busy computer may give it little.
+    assert service.cpu_percent and 1 < service.cpu_percent < 250
     assert service.running and service.since == datetime.fromtimestamp(1_700_000_000, UTC)
     assert service.memory_bytes and service.memory_bytes > 1024 * 1024
-    [gone] = usage._processes(tmp_path)
+    [gone] = usage._processes(tmp_path, processors)
     assert (gone.running, gone.since, gone.memory_bytes) == (False, None, None)
+    assert gone.cpu_percent is None
+
+
+@pytest.mark.parametrize(
+    ("spent", "seconds"),
+    [("0:01.25", 1.25), ("00:02:03", 123), ("2-01:00:00", 176_400)],
+)
+def test_processor_time_is_read_as_macos_and_linux_write_it(spent: str, seconds: float) -> None:
+    no_such_process = 2**30
+    assert usage._spent(no_such_process, spent) == seconds
 
 
 def test_containers_show_their_memory_and_how_long_they_are_up(

@@ -357,6 +357,26 @@ def test_a_failed_job_is_fixed_once_it_works(lakehouse) -> None:
     assert reason["jobs"][0]["state"] == "recovered"
 
 
+def test_the_runs_of_exactly_one_table_or_job_are_found(lakehouse) -> None:
+    http, house = lakehouse
+    many = tuple((f"shop_{number}",) for number in range(12))
+    house.ran("all", "", 30, assets=many)
+    house.ran("w1", "shop_1", 20)
+    house.ran("w11", "shop_11", 10)
+    house.runs[-1] = replace(house.runs[-1], job_id="shop_nightly")
+
+    def of(subject: str) -> list[str]:
+        page = _get(http, f"run-activity/runs?subject={subject}")
+        return [run["run_id"] for run in page["items"]]
+
+    # A run names only a few of its tables, and this one is not among them.
+    assert "shop_11" not in _get(http, "run-activity/runs?subject=shop_0")["items"][0]["tables"]
+    assert of("shop_11") == ["w11", "all"]
+    assert of("shop_1") == ["w1", "all"]
+    assert of("shop_nightly") == ["w11"]
+    assert of("shop") == []
+
+
 def test_a_failure_outside_any_table_stops_every_table_of_the_run(lakehouse) -> None:
     http, house = lakehouse
     both = (("shop_0",), ("shop_1",))

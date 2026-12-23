@@ -541,6 +541,10 @@ async def v1_activity_runs(
     team: Annotated[str | None, Query(max_length=512)] = None,
     reason: Annotated[str | None, Query(max_length=64)] = None,
     q: Annotated[str | None, Query(max_length=512)] = None,
+    subject: Annotated[
+        str | None,
+        Query(max_length=512, description="The exact name of a job, or of a table it loads."),
+    ] = None,
     start: AwareDatetime | None = None,
     end: AwareDatetime | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
@@ -548,7 +552,19 @@ async def v1_activity_runs(
 ) -> ActivityRunPage:
     """Search the runs, newest first."""
     allowed = frozenset(
-        {"env", "hours", "state", "team", "reason", "q", "start", "end", "limit", "cursor"}
+        {
+            "env",
+            "hours",
+            "state",
+            "team",
+            "reason",
+            "q",
+            "subject",
+            "start",
+            "end",
+            "limit",
+            "cursor",
+        }
     )
     target = _target(request, env, allowed_query=allowed)
     after = _decode_after(cursor)
@@ -560,6 +576,7 @@ async def v1_activity_runs(
         if (state is None or seen.state == state)
         and (team is None or team in scene.teams(seen.tables))
         and (reason is None or any(item.id == reason for item in seen.why))
+        and (subject is None or subject == seen.run.job_id or subject in seen.tables)
         and (start is None or seen.run.created_at >= start)
         and (end is None or seen.run.created_at < end)
         and (
