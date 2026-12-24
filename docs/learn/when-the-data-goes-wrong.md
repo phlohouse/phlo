@@ -141,7 +141,7 @@ uv run phlo materialize --select "*" --partition 2025-03-19
 
 ```text
 Did not materialize *
-  order_items: order_items: blocking check payments_match_orders failed
+  order_items: order_items: payments_match_orders failed (test returned 1 row(s))
 ```
 
 This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. Below the message, Phlo shows the rows that your check returned:
@@ -266,6 +266,8 @@ app      8
          337
 ```
 
+Your numbers are a little different, here and in the rest of this chapter. In chapter 3 you also made and loaded the orders of your own yesterday, and those are not the same as ours.
+
 The orders that were loaded before have no channel. That is what `nullable=True` allows. The empty value is honest: when they were loaded, nobody recorded it.
 
 `evolve` also accepts the next new column, without asking. That is fine for a source you trust. For one that holds personal data, leave it out and make each change yourself.
@@ -311,7 +313,7 @@ Compared with live
   silver.orders: new column channel
 ```
 
-Phlo built both tables in a separate place and compared them with the real ones. There is one new column, and not one row is different. That is exactly what you meant to do. If you had removed `ordered_on` as well, you would have read ``gold.fct_sales: unknown column `o.ordered_on` `` here, and not in a message at 06:00.
+Your numbers are a little different again, but the three columns on the right say the same. Phlo built both tables in a separate place and compared them with the real ones. There is one new column, and not one row is different. That is exactly what you meant to do. If you had removed `ordered_on` as well, you would have read ``gold.fct_sales: unknown column `o.ordered_on` `` here, and not in a message at 06:00.
 
 Now build it:
 
@@ -319,7 +321,7 @@ Now build it:
 uv run phlo materialize orders
 ```
 
-Try to break something as well. Add `where status = 'paid'` to the end of the file, run `phlo try run orders` again, and it says that 41 orders and 79 sales would disappear. Then take the line out.
+Try to break something as well. Add `where status = 'paid'` to the end of the file, run `phlo try run orders` again, and it says how many rows would disappear: 41 orders and 79 sales in our case. Then take the line out.
 
 ## Look back in Observatory
 

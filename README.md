@@ -51,7 +51,7 @@ That one function becomes a daily-partitioned Dagster asset. On each run Phlo ex
 You need Python 3.12 to 3.14, [`uv`](https://docs.astral.sh/uv/), and Docker with Compose v2. On Windows, use WSL 2.
 
 ```bash
-uvx --from "phlo[defaults]" phlo init my-lakehouse --template csv-batch
+uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse --template csv-batch
 cd my-lakehouse
 uv sync
 
@@ -104,8 +104,8 @@ Each part of the stack is a named capability. Phlo resolves it to an installed p
 
 ```bash
 uv add phlo-polaris                     # Iceberg tables on a Polaris catalog instead of Nessie
-uvx --from "phlo[defaults]" phlo init demo --stack puddle              # one person, no Docker: DuckLake and DuckDB
-uvx --from "phlo[defaults]" phlo init demo --stack pond                # one shared machine: DuckLake in PostgreSQL and SeaweedFS
+uvx --python 3.14 --from "phlo[defaults]" phlo init demo --stack puddle              # one person, no Docker: DuckLake and DuckDB
+uvx --python 3.14 --from "phlo[defaults]" phlo init demo --stack pond                # one shared machine: DuckLake in PostgreSQL and SeaweedFS
 ```
 
 ```yaml

@@ -118,3 +118,10 @@ jobs:
       ${{ !cancelled() && needs.wait.result == 'success' &&
       contains(fromJSON(needs.select.outputs.lanes), 'platform-support') }}
     uses: ./.github/workflows/platform-support.yml
+
+  course:
+    needs: [select, wait, crash-recovery, transform-stack, wap-matrix]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'course') }}
+    uses: ./.github/workflows/course.yml

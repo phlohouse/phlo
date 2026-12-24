@@ -1,0 +1,59 @@
+name: Course
+
+# Does the course of the docs as a reader does: every command and every file of all
+# six chapters, in an empty folder, with phlo installed the way the first command
+# says and a newest Python that phlo does not support yet. The runner is also the
+# server of chapter 5. Only here is phlo installed from a Git repository. Nightly calls
+# it, and so do pull requests that change the pages or what such an install builds.
+# macos.yml does the same chapters on a Mac, except the server.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      published:
+        description: Install phlo from GitHub's main branch, as readers do now
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: course-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  course:
+    name: course / all chapters
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PUBLISHED: ${{ inputs.published && 'yes' || '' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          enable-cache: false
+
+      # The image tells every user that settings are in the home of its own user. A reader's
+      # server does not.
+      - name: Let each user have settings of their own
+        run: sudo sed -i '/^XDG_CONFIG_HOME=/d' /etc/environment
+
+      - name: Do the course
+        run: python3 scripts/run_course.py --server ${PUBLISHED:+--published}
+
+      - name: Show what the services wrote
+        if: failure()
+        run: |
+          for log in /srv/shop/.phlo/logs/*.log /srv/shop/.phlo/native-logs/*.log /tmp/phlo-course-*/shop/.phlo/native-logs/*.log; do
+            [ -f "$log" ] || continue
+            echo "::group::$log"
+            sudo tail -n 100 "$log"
+            echo "::endgroup::"
+          done
