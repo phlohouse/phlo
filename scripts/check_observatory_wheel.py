@@ -1,7 +1,8 @@
 """Fail when a phlo-observatory wheel lacks the built web server.
 
-A project without containers runs Observatory from its wheel. One built before
-``make observatory-server`` installs but cannot serve, so a release refuses it.
+A project without containers runs Observatory from its wheel, and one that lacks the server
+installs but cannot serve. A release builds the server first, and a build from plain sources,
+as an install from GitHub is, builds it on the way (``packages/phlo-observatory/setup.py``).
 """
 
 from __future__ import annotations
