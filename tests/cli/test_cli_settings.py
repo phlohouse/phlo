@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 import yaml
+from click import ClickException
 from click.testing import CliRunner, Result
 
 from phlo.cli.commands import settings as settings_module
@@ -231,6 +232,29 @@ def test_a_service_that_does_not_come_back_gets_its_old_settings(
     assert containers.asked == [("recreate", ["engine"]), ("recreate", ["engine"])]
 
 
+def test_a_service_that_runs_as_a_process_restarts_as_one(
+    project: Path, containers: Containers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``phlo services start --native`` in a project that could use containers."""
+    monkeypatch.setattr(containers, "running_services", lambda: ["vault"])
+    monkeypatch.setattr(setting_change.processes, "running", lambda _root: ["engine", "phlo-api"])
+    asked: list[list[str]] = []
+
+    def restart(names: list[str]) -> None:
+        asked.append(names)
+        if len(asked) == 2:
+            raise ClickException("engine did not start again.")
+
+    monkeypatch.setattr(setting_change.processes, "restart", restart)
+    assert _answer("set", "env.ENGINE_RUNS=8")["restarts"] == ["engine"]
+    assert (asked, containers.asked) == ([["engine"]], [])
+
+    before = _files(project)
+    result = _run("set", "env.ENGINE_RUNS=4")
+    assert result.exit_code == 1 and "engine did not start again" in result.output
+    assert _files(project) == before and asked == [["engine"]] * 3
+
+
 @pytest.mark.parametrize(
     ("asked", "said"),
     [
@@ -283,7 +307,7 @@ def test_a_new_service_that_does_not_start_is_removed_again(
     result = _run("set", "changes.review=required")
     assert (result.exit_code, "vault did not start" in result.output) == (1, True)
     assert _files(project) == before
-    assert containers.asked == [("start", ["vault"]), ("remove", ["engine"]), ("recreate", [])]
+    assert containers.asked == [("start", ["vault"]), ("remove", ["engine"])]
 
 
 def test_a_page_can_turn_terminals_off_and_not_on(

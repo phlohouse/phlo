@@ -215,8 +215,14 @@ If the project's engine has no such path, the page says so. Phlo does not use an
 
 `get_access_policy_enforcers` says that your engine applies `access_policies`. The provider needs `validate(policies)`, which raises `ValueError` with the key for a mask or filter that your engine cannot run. Your service plugin writes the rules into the engine's own files with `generate_service_files`.
 
-- `surfaces` says where the rules apply and to whom: `listed_users`, `everyone` or `nobody`. Observatory shows this under **Who can see it**.
+- `surfaces` says where the rules apply and to whom: `readers` if Phlo tells the engine who reads, `listed_users` if the engine knows its users, or else `everyone` or `nobody`. Set `roles_hold=False` where a rule that names roles hides nothing. Observatory shows this under **Who can see it**.
+- `phlo.security.reader.current_reader()` says who reads now, with their names and roles. `policies.for_reader(reader)` gives the rules that count for them. If nobody is known, all of them count.
+- If your engine reads the rules from files, add `change_while_running(before, after)`. It returns a `PolicyChange` with the new files, the services that have to restart, and `notes` for whoever makes the change.
 - If your engine's own table preview applies the rules, set `previews_apply_access_policies = True`. Otherwise Observatory does not show a preview of a protected table.
+
+### Take changes in SQL
+
+`get_sql_writers` returns a `SqlWriteSpec`. Its provider has `change(...)`, which runs one statement in one transaction and records who made it, and `rows_query(given)`, which writes a query that gives the rows of a data frame. Queries still use the read-only path.
 
 ### Connect a monitoring tool
 

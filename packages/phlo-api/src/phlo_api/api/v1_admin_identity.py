@@ -16,11 +16,14 @@ from phlo.capabilities.interfaces import (
     AuthPrincipal,
     ResourceRef,
 )
+from phlo.capabilities.read_only_query import ReadOnlyQueryEngine, ReadOnlyQueryUnavailable
+from phlo.capabilities.resolver import resolve_read_only_query
 from phlo.compliance.audit.sealed import TamperEvidentAuditSink
 from phlo.compliance.signatures.service import SignatureService, SignatureServiceConfig
 from phlo.compliance.signatures.step_up import project_challenge, what_signing_needs
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.process import get_process_settings
+from phlo.config.project import get_environment_targets
 from phlo.identity.authority import (
     IdentityAuthority,
     IdentityConflictError,
@@ -48,6 +51,7 @@ from phlo_api.access_sql import (
     make_access_change,
     plan_access_sql,
     project_backend,
+    try_hiding,
 )
 from phlo_api.api.authentication import authenticate_request, get_request_principal
 from phlo_api.api.authorization import (
@@ -633,6 +637,16 @@ def _planned(request: Request, sql: str, reason: str | None) -> AccessWork:
     return work
 
 
+def _first_engine() -> tuple[ReadOnlyQueryEngine, str]:
+    """The project's query engine, on the first of its environments."""
+    try:
+        env, target = next(iter(get_environment_targets().items()))
+        _, engine = resolve_read_only_query()
+        return engine, engine.scope(env, target.nessie_ref)
+    except (ReadOnlyQueryUnavailable, OSError, TypeError, ValueError) as exc:
+        raise BackendUnavailableError("The query engine is not there to try this out.") from exc
+
+
 class AccessChange(WireModel):
     sql: str = Field(min_length=1, max_length=64 * 1024)
     # Kept in the audit log, and in the commit where the project commits its changes.
@@ -644,6 +658,12 @@ class AccessChange(WireModel):
 async def v1_admin_access_change(payload: AccessChange, request: Request) -> AccessView:
     """Change who may do what, with statements such as ``GRANT ROLE analyst TO USER anna``."""
     work = _planned(request, payload.sql, payload.reason)
+    if work.hides:
+        engine, scope = _first_engine()
+        try:
+            await try_hiding(work, engine, scope)
+        except StatementInvalid as exc:
+            raise UnprocessableInputError(str(exc), code="statement_invalid") from exc
     if not payload.check:
         await make_access_change(work)
     assert work.view is not None

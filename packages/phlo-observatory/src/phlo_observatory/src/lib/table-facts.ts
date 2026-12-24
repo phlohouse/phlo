@@ -222,12 +222,11 @@ export const isBookkeeping = (column: { name: string }) =>
 export type HiddenColumns = {
   masks: Map<string, string>
   rows: boolean
-  policy: NonNullable<TableAccess['policy']>
 }
 
-/** What is hidden from everyone who looks at a table in Observatory. */
+/** What is hidden from whoever looks at a table in Observatory now. */
 export function hiddenHere(access: TableAccess | null): HiddenColumns | null {
-  const policy = access?.policy
+  const policy = access?.hidden_from_you
   if (!policy || access.status !== 'protected') return null
   const here = access.enforcers
     .filter((enforcer) => enforcer.selected)
@@ -244,19 +243,18 @@ export function hiddenHere(access: TableAccess | null): HiddenColumns | null {
       ]),
     ),
     rows: policy.row_filter !== null,
-    policy,
   }
 }
 
-/** "2 columns are hidden here, because they hold something private." */
+/** "2 columns are hidden from you. Every row is still there." */
 export function hiddenWords({ masks, rows }: HiddenColumns) {
   const columns = masks.size
-    ? `${counted(masks.size, 'column')} ${are(masks.size)} hidden here`
+    ? `${counted(masks.size, 'column')} ${are(masks.size)} hidden from you`
     : null
   if (columns && rows) return `${columns}, and so are some rows.`
   return columns
     ? `${columns}. Every row is still there.`
-    : 'Some rows are hidden here.'
+    : 'Some rows are hidden from you.'
 }
 
 type SchemaVersion = AssetSchemaHistory['items'][number]

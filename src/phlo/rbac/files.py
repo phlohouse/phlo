@@ -22,6 +22,7 @@ import yaml
 from phlo.config.layout import POLICIES_FILE, ROLES_FILE
 from phlo.config.project_file import FileChange
 from phlo.config.yaml_blocks import render_changes
+from phlo.rbac.hidden import HiddenEditor
 from phlo.rbac.models import (
     BUILT_IN_ROLES,
     CanonicalAction,
@@ -30,6 +31,7 @@ from phlo.rbac.models import (
     PolicyRule,
     RolesConfig,
 )
+from phlo.rbac.refused import AccessRefused
 from phlo.rbac.starting_rules import rules_of_a_new_role
 from phlo.rbac.statements import (
     AccessChange,
@@ -37,8 +39,11 @@ from phlo.rbac.statements import (
     CreateUser,
     DropRole,
     DropUser,
+    HiddenChange,
+    Mask,
     Privilege,
     RoleGrant,
+    RowFilter,
     TableGrant,
     Tables,
 )
@@ -52,10 +57,6 @@ _MAY: Mapping[Privilege, str] = {"select": "read", "write": "change"}
 _SUBJECTS = {"user": "users", "service": "services"}
 
 
-class AccessRefused(ValueError):
-    """The change is not made, and the message says why."""
-
-
 @dataclass(frozen=True, slots=True)
 class AccessPlan:
     """What a change does to the access files, and what to tell the person who asked."""
@@ -67,6 +68,8 @@ class AccessPlan:
     notes: list[str] = field(default_factory=list)
     # Those whose roles the files decide from now on, whatever groups they are in.
     newly_listed: list[str] = field(default_factory=list)
+    # The project's settings afterwards, when what is hidden changes.
+    settings: dict[str, Any] | None = None
 
 
 def plan_access(root: Path, changes: Sequence[AccessChange]) -> AccessPlan:
@@ -78,7 +81,9 @@ def plan_access(root: Path, changes: Sequence[AccessChange]) -> AccessPlan:
     texts = {name: _read(root, name) for name in (ROLES_FILE, POLICIES_FILE)}
     documents = {name: _document(name, text) for name, text in texts.items()}
     before = _checked(documents)
-    editor = _Editor(copy.deepcopy(documents[ROLES_FILE]), copy.deepcopy(documents[POLICIES_FILE]))
+    editor = _Editor(
+        copy.deepcopy(documents[ROLES_FILE]), copy.deepcopy(documents[POLICIES_FILE]), root
+    )
     for change in changes:
         editor.make(change)
     updated = {ROLES_FILE: editor.roles, POLICIES_FILE: editor.policies}
@@ -96,13 +101,22 @@ def plan_access(root: Path, changes: Sequence[AccessChange]) -> AccessPlan:
     for change in files:
         if load_yaml(change.after) != updated[change.path]:
             raise AccessRefused(f"{change.path} is written in a way that phlo cannot change.")
-    return AccessPlan(editor.did, files, after, editor.notes, editor.newly_listed)
+    hidden = editor.hidden.files() if editor.hidden is not None else []
+    return AccessPlan(
+        editor.did,
+        [*files, *hidden],
+        after,
+        editor.notes,
+        editor.newly_listed,
+        editor.hidden.settings if editor.hidden is not None and hidden else None,
+    )
 
 
 def write_access(root: Path, plan: AccessPlan) -> None:
     """Write a plan. Nothing is written when someone edited one of the files meanwhile."""
     for change in plan.files:
-        if _read(root, change.path) != change.before:
+        path = root / change.path
+        if (path.read_text(encoding="utf-8") if path.is_file() else "") != change.before:
             raise AccessRefused(
                 f"{change.path} was edited in the meantime, so nothing was changed. Try again."
             )
@@ -158,12 +172,15 @@ def _covers(pattern: str, tables: str) -> bool:
 class _Editor:
     """Makes one change after another in the two documents."""
 
-    def __init__(self, roles: dict[str, Any], policies: dict[str, Any]) -> None:
+    def __init__(self, roles: dict[str, Any], policies: dict[str, Any], root: Path) -> None:
+        self._root = root
         self.roles = roles
         self.policies = policies
         self.did: list[str] = []
         self.notes: list[str] = []
         self.newly_listed: list[str] = []
+        # Read when a change is about it: the rest works without the project's settings.
+        self.hidden: HiddenEditor | None = None
 
     def make(self, change: AccessChange) -> None:
         match change:
@@ -181,6 +198,8 @@ class _Editor:
                 self._assign(change)
             case TableGrant():
                 self._grant_tables(change)
+            case Mask() | RowFilter():
+                self._hide(change)
 
     # -- roles ---------------------------------------------------------------------------------
 
@@ -208,6 +227,11 @@ class _Editor:
                 raise AccessRefused(_no_role(name))
             self.did.append(f"There was no role {name}.")
             return
+        if named := self._hidden().tables_about_role(name):
+            raise AccessRefused(
+                f"Rules that hide a part of {_listed(named)} name the role {name}. "
+                "SHOW MASKS lists them; change those first."
+            )
         del self._section(self.roles, "roles")[name]
         for other in self._section(self.roles, "roles").values():
             if isinstance(other, dict) and name in (other.get("inherits") or []):
@@ -305,6 +329,28 @@ class _Editor:
             )
 
     # -- tables --------------------------------------------------------------------------------
+
+    def _hide(self, change: HiddenChange) -> None:
+        who = change.who
+        hiding = change.instead if isinstance(change, Mask) else change.only
+        if who is not None and hiding is not None:
+            self._need_roles(who.roles)
+            unknown = [
+                one for one in who.users if not any(one in people for people in self._everyone())
+            ]
+            if unknown:
+                self.notes.append(
+                    f"{ROLES_FILE} does not name {_listed(unknown)}, so check how you wrote that."
+                )
+        hidden = self._hidden()
+        hidden.make(change)
+        self.did += hidden.did
+        self.notes += hidden.notes
+        hidden.did, hidden.notes = [], []
+
+    def _hidden(self) -> HiddenEditor:
+        self.hidden = self.hidden or HiddenEditor.of(self._root)
+        return self.hidden
 
     def _grant_tables(self, change: TableGrant) -> None:
         self._need_roles(change.roles)
@@ -495,7 +541,8 @@ def _document(name: str, text: str) -> dict[str, Any]:
 def _replace(path: Path, text: str) -> None:
     """Swap the file for its new text at once: a service may read it at any moment."""
     path = path.resolve()
-    mode = path.stat().st_mode & 0o777
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
     temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}")
     handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:

@@ -11,6 +11,10 @@ const plain = (name: string) =>
 
 const text = (words: string) => `'${words.replaceAll("'", "''")}'`
 
+/** How to hide a column of a table, to change and run on the Query page. */
+export const hideSql = (relation: string, column: string) =>
+  `ALTER TABLE ${relation} ALTER COLUMN ${plain(column)}\n  SET MASK '***' EXCEPT ROLE admin;`
+
 export type Receiver = { kind: 'user' | 'service'; subject: string }
 
 const receiver = ({ kind, subject }: Receiver) =>

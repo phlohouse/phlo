@@ -37,6 +37,8 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
+from phlo.capabilities.sql_write import GIVEN_TYPE, GivenRows
+
 _fcntl: Any = None
 with suppress(ImportError):  # Windows: kernels are reported as unavailable.
     import fcntl as _fcntl
@@ -46,6 +48,8 @@ MAX_KERNELS_PER_ACTOR = 2
 IDLE_SECONDS = 30 * 60
 READY_SECONDS = 60.0
 MAX_OUTPUT_CHARS = 400_000
+# A data frame that SQL saves becomes a part of the statement.
+MAX_SHARED_CHARS = 2_000_000
 PREVIEW_ROWS = 100
 MAX_PACKAGES = 50
 RUN_KEEP_SECONDS = 15 * 60
@@ -138,6 +142,126 @@ def __phlo_preview(name, limit):
         }
     print("__phlo_json__:" + __phlo_json.dumps(out, default=str))
 
+def __phlo_share(name, limit):
+    # The rows of a data frame as text, with a type for each column, for SQL that saves them.
+    import datetime as __dt, decimal as __dec, math as __math
+    value = globals().get(name)
+    shape = getattr(value, "shape", None)
+    if shape is not None and len(shape) == 1 and hasattr(value, "to_frame"):
+        value = value.to_frame(value.name or "value")
+        shape = value.shape
+    out = {"found": shape is not None and len(shape) == 2 and hasattr(value, "columns")}
+    def say():
+        print("__phlo_json__:" + __phlo_json.dumps(out))
+    if not out["found"]:
+        return say()
+    polars = hasattr(value, "to_dicts")
+    if not polars and any(level is not None for level in value.index.names):
+        value = value.reset_index()
+    names = [str(column) for column in value.columns]
+    if not names or len({column.lower() for column in names}) < len(names) or not all(names):
+        out["refused"] = "needs columns that each have a name of their own"
+        return say()
+    if len(value) * len(names) * 3 > limit:
+        out["too_large"] = True
+        return say()
+
+    def gone(item):
+        try:
+            return item is None or bool(item != item)
+        except (TypeError, ValueError):
+            return type(item).__name__ == "NAType"
+
+    def stamp(item):
+        if item.tzinfo is not None:
+            item = item.astimezone(__dt.timezone.utc)
+        return item.isoformat(sep=" ", timespec="microseconds")
+
+    def number(item):
+        if __math.isinf(item):
+            return "Infinity" if item > 0 else "-Infinity"
+        return repr(float(item))
+
+    def plain(item):
+        if isinstance(item, str):
+            return item
+        if hasattr(item, "tolist"):
+            item = item.tolist()
+        if isinstance(item, (list, tuple, dict)):
+            return __phlo_json.dumps(item, default=str)
+        return str(item)
+
+    def read(items, dtype):
+        there = [item for item in items if not gone(item)]
+        kinds = {type(item) for item in there}
+        def every(*classes):
+            return all(issubclass(kind, classes) for kind in kinds)
+        if not kinds:
+            dtype = dtype.lower()
+            for start, kind in (
+                ("bool", "boolean"), ("int", "bigint"), ("uint", "bigint"), ("float", "double"),
+                ("datetime", "timestamp"), ("date", "date"),
+            ):
+                if dtype.startswith(start):
+                    return kind, str
+            return "varchar", str
+        if any(issubclass(kind, (bytes, bytearray)) for kind in kinds):
+            raise TypeError("holds bytes, which SQL here cannot save")
+        if every(bool):
+            return "boolean", lambda item: "true" if item else "false"
+        if bool not in kinds and every(int):
+            most = max(abs(item) for item in there)
+            if most < 2**63:
+                return "bigint", str
+            return ("decimal(38,0)", str) if most < 10**38 else ("varchar", str)
+        if every(float) and not polars and len(there) < len(items) and all(
+            item.is_integer() and abs(item) < 2**53 for item in there
+        ):
+            # pandas turns whole numbers with a gap in them into floats.
+            return "bigint", lambda item: str(int(item))
+        if bool not in kinds and every(int, float):
+            return "double", number
+        if bool not in kinds and every(int, __dec.Decimal):
+            exact = [__dec.Decimal(item) for item in there]
+            if all(item.is_finite() for item in exact):
+                scale = max(0, *(-item.as_tuple().exponent for item in exact), 0)
+                whole = max(item.adjusted() + 1 for item in exact)
+                if scale <= 38 and max(whole, 1) + scale <= 38:
+                    return f"decimal(38,{scale})", lambda item: format(item, "f")
+            return "varchar", str
+        if every(__dt.datetime):
+            if len({item.tzinfo is None for item in there}) > 1:
+                return "varchar", str
+            if there[0].tzinfo is not None:
+                return "timestamp with time zone", stamp
+            # A date column of a table is a timestamp at midnight in pandas.
+            if not polars and all(item == item.replace(
+                hour=0, minute=0, second=0, microsecond=0
+            ) for item in there):
+                return "date", lambda item: item.isoformat()[:10]
+            return "timestamp", stamp
+        if every(__dt.date) and __dt.datetime not in kinds:
+            return "date", lambda item: item.isoformat()
+        return "varchar", plain
+
+    out["columns"], columns = [], []
+    for place, column in enumerate(names):
+        held = value.get_columns()[place] if polars else value.iloc[:, place]
+        items = held.to_list()
+        items = [item.item() if type(item).__module__ == "numpy" and getattr(
+            item, "shape", None) == () else item for item in items]
+        try:
+            kind, text = read(items, str(held.dtype))
+        except TypeError as exc:
+            out["refused"] = f"has the column {column}, which {exc}"
+            return say()
+        out["columns"].append([column, kind])
+        columns.append([None if gone(item) else text(item) for item in items])
+    out["rows"] = [list(row) for row in zip(*columns)]
+    if len(__phlo_json.dumps(out)) > limit:
+        out = {"found": True, "too_large": True}
+    say()
+
 def __phlo_variables():
     import types as __types
     items = []
@@ -183,6 +307,10 @@ class KernelLimitReached(RuntimeError):
 
 class KernelNotFound(LookupError):
     """No kernel with that id belongs to this person."""
+
+
+class FrameNotShared(RuntimeError):
+    """A data frame cannot be handed to SQL, with the reason."""
 
 
 class KernelBusy(RuntimeError):
@@ -851,6 +979,51 @@ class KernelRegistry:
                 run.table = await self._preview(client, name)
         return run
 
+    async def given_rows(self, record: KernelRecord, name: str) -> GivenRows | None:
+        """The rows of the data frame called ``name``, for SQL that saves them.
+
+        The caller holds the busy lock. What the kernel says is notebook code's
+        word, so only text and known types are taken from it.
+        """
+        if not _NAME.fullmatch(name):
+            return None
+        code = f"__phlo_share({json.dumps(name)}, {MAX_SHARED_CHARS})"
+        async with self._client(record) as client:
+            run = await self._execute(
+                client, code, silent=True, timeout=120, keep=MAX_SHARED_CHARS + 1000
+            )
+        # A long line can arrive in pieces.
+        text = "".join(output.text or "" for output in run.outputs if output.type == "stream")
+        _, marker, said = text.partition(_MARKER)
+        try:
+            data = json.loads(said) if marker else None
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            raise FrameNotShared(f"{name} could not be read from the notebook's memory.")
+        if not data.get("found"):
+            return None
+        if data.get("too_large"):
+            raise FrameNotShared(
+                f"{name} holds more than SQL can save at once, which is about "
+                f"{MAX_SHARED_CHARS // 1_000_000} MB of text. Save a part of it at a time, or "
+                "load the data with a workflow."
+            )
+        if data.get("refused"):
+            raise FrameNotShared(f"{name} {str(data['refused'])[:200]}.")
+        columns, rows = data.get("columns"), data.get("rows")
+        try:
+            kinds = tuple((str(column), str(kind)) for column, kind in columns)
+            sound = all(GIVEN_TYPE.fullmatch(kind) for _, kind in kinds) and all(
+                len(row) == len(kinds) and all(item is None or type(item) is str for item in row)
+                for row in rows
+            )
+        except (TypeError, ValueError):
+            sound = False
+        if not sound:
+            raise FrameNotShared(f"{name} could not be read from the notebook's memory.")
+        return GivenRows(kinds, json.dumps(rows))
+
     async def duckdb(
         self,
         record: KernelRecord,
@@ -902,6 +1075,7 @@ class KernelRegistry:
         timeout: float,
         progress: Callable[[ExecutionResult], None] | None = None,
         record: KernelRecord | None = None,
+        keep: int = MAX_OUTPUT_CHARS,
     ) -> ExecutionResult:
         started = time.monotonic()
         msg_id = client.execute(code, store_history=not silent, allow_stdin=False)
@@ -936,7 +1110,7 @@ class KernelRegistry:
                 if output.ename == "KeyboardInterrupt" and record is not None:
                     result.status = "cancelled"
             length = len(output.text or "") + len(output.png or "")
-            if size + length > MAX_OUTPUT_CHARS:
+            if size + length > keep:
                 result.truncated = True
                 continue
             size += length

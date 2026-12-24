@@ -63,7 +63,7 @@ def test_makes_private_credentials_the_server_can_verify(tmp_path: Path) -> None
 
     rules = json.loads((server / "access-control.json").read_text())
     assert rules["catalogs"][0] == {
-        "user": "phlo_api_preview_sandbox",
+        "user": r"phlo_api_preview_sandbox(\.[0-9a-f]{12})*",
         "catalog": "preview_sandbox",
         "allow": "read-only",
     }

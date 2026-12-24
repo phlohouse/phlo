@@ -226,6 +226,8 @@ GRANT ROLE finance TO USER "carla@example.com";
 | `SHOW GRANTS` | Says what you may do. |
 | `SHOW GRANTS TO ROLE finance`, `TO USER carla`, `OF ROLE finance`, `ON SCHEMA gold` | Says what a role or person may do, who has a role, and which roles can use a schema. |
 
+To hide a column or some rows from a role, see [Limit who sees what](access-policies.md#hide-something-with-sql).
+
 `REVOKE ... FROM` takes back what `GRANT ... TO` gave. Put a name between double quotes when it has other characters than letters, digits, `_` and `-`.
 
 From a terminal, `--check` shows what would change and changes nothing:
@@ -243,6 +245,7 @@ Good to know:
 - **You cannot lock everyone out.** Phlo refuses a change after which you, or everyone, would no longer be an administrator.
 - **Without sign-in**, everyone is the same administrator, so everyone can change access. The roles that you give others count once people sign in.
 - With `changes.commit: true` in `phlo.yaml`, each change is a commit.
+- [Settings](configuration.md#change-a-setting) can be changed with SQL too.
 - These statements do not limit accounts that connect to Trino directly. [`query_auth`](configuration.md#query_auth) does that.
 
 ### Let a program in

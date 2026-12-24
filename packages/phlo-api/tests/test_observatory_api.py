@@ -1160,7 +1160,7 @@ def test_preview_uses_one_bounded_neutral_query_without_a_count(monkeypatch) -> 
 
 @pytest.mark.parametrize("masks_previews", [False, True])
 def test_preview_of_a_protected_table_needs_an_engine_that_masks_it(
-    monkeypatch, masks_previews: bool
+    monkeypatch, tmp_path, masks_previews: bool
 ) -> None:
     """A table access_policies protect is only previewed by an engine that masks previews."""
     from phlo.capabilities import QueryPreviewResult
@@ -1182,13 +1182,14 @@ def test_preview_of_a_protected_table_needs_an_engine_that_masks_it(
         lambda *_: SimpleNamespace(provider=FakeQueryEngine()),
     )
     monkeypatch.setattr(
-        "phlo.config.project.load_project_config",
+        "phlo.security.policies_now.settings_now",
         lambda *_: {
             "access_policies": [
                 {"table": "Sales.Customers", "users": ["a"], "column_masks": {"email": "'***'"}}
             ]
         },
     )
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     protected = ObservatoryTable(
         id="sales.customers",
         name="customers",
@@ -1210,7 +1211,7 @@ def test_preview_of_a_protected_table_needs_an_engine_that_masks_it(
         with pytest.raises(HTTPException) as error:
             observatory._preview_from_query_engine(protected, limit=5, offset=0)
         assert error.value.status_code == 403
-        assert "access_policies" in error.value.detail
+        assert "hidden from you" in error.value.detail
 
 
 def test_preview_with_missing_relation_does_not_discover_catalog(monkeypatch) -> None:

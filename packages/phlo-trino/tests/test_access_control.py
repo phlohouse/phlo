@@ -12,8 +12,12 @@ from phlo.capabilities.sql_write import engine_user
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.security.access_policy import parse_access_policies
+from phlo.security.reader import Reader
 
 from phlo_trino.access_control import (
+    ACCESS_CONTROL_JSON,
+    ACCESS_CONTROL_PROPERTIES,
+    TrinoAccessPolicyEnforcer,
     generate_preview_files,
     generate_service_files,
     merge_table_rules,
@@ -48,7 +52,7 @@ def test_rules_restrict_the_listed_users_and_leave_everyone_else_alone() -> None
     generated = generate_service_files(_block(EMAIL))
     assert "access-control.name=file" in generated["trino/access-control.properties"]
     document = json.loads(generated["trino/access-control.json"])
-    metadata, table, _, for_people, fallback = document["tables"]
+    metadata, table, spared, _, for_people, fallback = document["tables"]
     assert metadata["table"] == r"customers\$.*" and metadata["privileges"] == []
     assert table["user"] == r"analyst|bi\.reader"
     assert table["schema"] == "sales" and table["table"] == "customers"
@@ -62,6 +66,13 @@ def test_rules_restrict_the_listed_users_and_leave_everyone_else_alone() -> None
     # A person who changes data with SQL sees what the Query page shows them.
     assert re.fullmatch(for_people["user"], engine_user("ana@example.com"))
     assert (for_people["columns"], for_people["filter"]) == (table["columns"], table["filter"])
+    # Unless phlo says that the entry is not about them. They cannot show it in a view.
+    policies = parse_trino_policies(_block(EMAIL))
+    assert policies is not None
+    keys = policies.keys_sparing(Reader(frozenset({"ana"}), frozenset(), frozenset()))
+    assert re.fullmatch(spared["user"], engine_user("ana@example.com", keys))
+    assert not re.fullmatch(spared["user"], engine_user("ana." + keys[0]))
+    assert "columns" not in spared and "GRANT_SELECT" not in spared["privileges"]
     # Anyone else keeps every privilege, as without the block.
     assert "user" not in fallback and "OWNERSHIP" in fallback["privileges"]
     # Catalogs stay as open as without the block: WAP creates and drops its
@@ -99,14 +110,14 @@ def test_except_users_restricts_everyone_else() -> None:
 def test_catalog_scope_is_optional() -> None:
     rules = render_table_rules(parse_trino_policies(_block({**EMAIL, "catalog": "iceberg"})))
     # In the branches' catalogs too for people, who can change a branch.
-    assert [rule["catalog"] for rule in rules] == ["iceberg"] * 2 + ["iceberg(_.*)?"] * 2
+    assert [rule["catalog"] for rule in rules] == ["iceberg"] * 2 + ["iceberg(_.*)?"] * 3
 
 
-def test_preview_applies_to_every_identity_and_merges_ahead_of_existing_rules() -> None:
+def test_preview_hides_from_everyone_it_does_not_know_and_merges_ahead() -> None:
     (rendered,) = generate_preview_files(_block(EMAIL)).values()
     document = {"tables": json.loads(rendered)[:-1]}
     assert json.loads(rendered)[-1]["privileges"]  # closing allow rule
-    assert {rule["user"] for rule in document["tables"]} == {".*"}
+    assert [rule["user"] for rule in document["tables"][1:]] == [".*"] * 2
     # A view that somebody made of the table can be read too, with the same masks.
     assert document["tables"][-1]["privileges"] == ["SELECT", "GRANT_SELECT"]
     assert document["tables"][-1]["columns"]
@@ -132,10 +143,10 @@ def test_preview_applies_to_every_identity_and_merges_ahead_of_existing_rules() 
             [{"table": "customers", "users": ["a"], "row_filter": "x = 1"}],
             "access_policies.0.table",
         ),
-        ([{"table": "s.t", "row_filter": "x = 1"}], "exactly one of users"),
+        ([{"table": "s.t", "row_filter": "x = 1"}], "set either users"),
         (
             [{"table": "s.t", "users": ["a"], "except_users": ["b"], "row_filter": "x = 1"}],
-            "exactly",
+            "set either users",
         ),
         ([{"table": "s.t", "users": ["a"]}], "column_masks and/or row_filter"),
         ([{"table": "s.t", "users": ["a b"], "row_filter": "x = 1"}], "access_policies.0.users"),
@@ -245,10 +256,10 @@ def test_trino_declares_the_enforcer_capability() -> None:
 
     (spec,) = TrinoResourceProvider().get_access_policy_enforcers()
     assert spec.name == "trino"
-    # The main server knows who queries; the preview server runs as a service identity.
+    # The main server knows its own users; phlo tells the preview server who reads.
     assert [(surface.name, surface.applies_to) for surface in spec.surfaces] == [
         ("trino", "listed_users"),
-        ("trino-preview", "everyone"),
+        ("trino-preview", "readers"),
     ]
     with pytest.raises(ValueError, match="access_policies.0.row_filter"):
         spec.provider.validate(
@@ -383,3 +394,102 @@ def test_empty_allow_list_holds_the_user_at_no_access() -> None:
     a_rules = [rule for rule in rules if rule.get("user") == "analyst_a"]
     assert a_rules == [{"user": "analyst_a", "privileges": []}]
     assert rules.index(a_rules[0]) < rules.index({"group": "phlo_read", "privileges": ["SELECT"]})
+
+
+def _first_match(rules: list[dict], user: str, table: str = "customers") -> dict:
+    """The rule that Trino goes by: the first one that matches."""
+    return next(
+        rule
+        for rule in rules
+        if re.fullmatch(rule.get("user", ".*"), user)
+        and "group" not in rule
+        and re.fullmatch(rule.get("schema", ".*"), "sales")
+        and re.fullmatch(rule.get("table", ".*"), table)
+    )
+
+
+@pytest.mark.parametrize("roles", [(), ("a",), ("b",), ("a", "b"), ("c",), ("a", "b", "c")])
+@pytest.mark.parametrize("name", ["ana", "bo", "zoe"])
+def test_each_reader_gets_every_entry_about_them_and_no_other(
+    roles: tuple[str, ...], name: str
+) -> None:
+    def entry(who: dict, column: str) -> dict:
+        return {"table": "sales.customers", **who, "column_masks": {column: "''"}}
+
+    config = _block(
+        entry({"roles": ["a"]}, "one"),
+        entry({"except_roles": ["b"]}, "two"),
+        entry({"users": ["ana"]}, "three"),
+        entry({"users": ["bo"]}, "four"),
+    )
+    policies = parse_trino_policies(config)
+    assert policies is not None
+    reader = Reader(frozenset({name}), frozenset(roles), frozenset(roles))
+    keys = policies.keys_sparing(reader)
+    expected = {
+        *(["one"] if "a" in roles else []),
+        *(["two"] if "b" not in roles else []),
+        *(["three"] if name == "ana" else []),
+        *(["four"] if name == "bo" else []),
+    }
+    preview = "phlo_api_preview_prod" + "".join(f".{key}" for key in keys)
+    main = json.loads(generate_service_files(config)["trino/access-control.json"])["tables"]
+    for rules, user in (
+        (preview_table_rules(config), preview),
+        (main, engine_user("someone@example.com", keys)),
+    ):
+        rule = _first_match(rules, user)
+        assert {column["name"] for column in rule.get("columns", [])} == expected
+        assert ("INSERT" in rule["privileges"]) is not bool(expected)
+        hidden = _first_match(rules, user, "customers$files")
+        assert (hidden["privileges"] == []) is bool(expected)
+
+
+def test_a_key_that_trino_does_not_know_spares_nobody() -> None:
+    config = _block(EMAIL)
+    for user in ("phlo_api_preview_prod.0123456789ab", "phlo_api_preview_prod", "dagster"):
+        assert _first_match(preview_table_rules(config), user)["columns"]
+
+
+def test_an_entry_about_roles_holds_for_all_who_sign_in_to_only_read() -> None:
+    rules = render_table_rules(
+        parse_trino_policies(
+            _block({**EMAIL, "users": None, "except_roles": ["finance"], "except_users": ["bi"]})
+        )
+    )
+    ours = [rule for rule in rules if rule.get("group") == "phlo_read"]
+    assert ours and all(rule["user"] == "(?!(?:bi)$).+" for rule in ours)
+
+
+def test_a_running_trino_is_told_of_a_change() -> None:
+    enforcer = TrinoAccessPolicyEnforcer()
+    hides = _block({"table": "gold.customers", "users": ["bi"], "column_masks": {"email": "'***'"}})
+
+    first = enforcer.change_while_running({}, hides)
+    again = enforcer.change_while_running(hides, hides)
+    last = enforcer.change_while_running(hides, {})
+
+    assert first.restart == ("trino",)
+    assert first.files[ACCESS_CONTROL_PROPERTIES] is not None
+    assert again.restart == ()
+    # It still reads the rules, which must not be missing then.
+    assert last.restart == ()
+    assert last.files[ACCESS_CONTROL_PROPERTIES] is None
+    assert json.loads(str(last.files[ACCESS_CONTROL_JSON]))["tables"][0].get("columns") is None
+
+
+def test_a_trino_without_sign_in_hides_nothing_by_role_and_phlo_says_so() -> None:
+    enforcer = TrinoAccessPolicyEnforcer()
+    hides = _block(
+        {"table": "gold.customers", "roles": ["sales"], "column_masks": {"email": "'***'"}}
+    )
+
+    change = enforcer.change_while_running({}, hides)
+    assert change.restart == ()
+    assert "does not know who they are" in change.notes[1]
+    assert "within 15 seconds" in change.notes[0]
+    assert change.files["trino-preview/table-rules.json"] is not None
+    assert not enforcer.change_while_running(hides, hides).notes
+
+    signed_in = {"query_auth": {"enabled": True}}
+    assert len(enforcer.change_while_running(signed_in, {**signed_in, **hides}).notes) == 1

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from phlo.capabilities.authorization import ProjectAuthorizationPolicyBackend
 from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, AuthResult
+from phlo.capabilities.read_only_query import ReadOnlyQueryRejected
 from phlo.identity.authority import IdentityAuthority
 from phlo.identity.bridge import ROLE_IN_USE
 from phlo.plugins.observatory_settings import InMemorySettingsService
@@ -93,7 +94,7 @@ def lake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         state.jobs.append({**details, "asked_by": auth["subject"]})
         return {"id": "1"}
 
-    async def finished(_job_id):
+    async def finished(_job_id, **_words):
         try:
             write_access(tmp_path, plan_access(tmp_path, read_statements(state.jobs[-1]["sql"])))
         except AccessRefused as exc:
@@ -101,7 +102,7 @@ def lake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         return SimpleNamespace(state="done", said=None)
 
     monkeypatch.setattr(access_sql, "ask_host", ask)
-    monkeypatch.setattr(access_sql, "_finished", finished)
+    monkeypatch.setattr(access_sql, "finished_on_host", finished)
     state.request = Request(
         {"type": "http", "method": "POST", "path": "/", "headers": [], "query_string": b""}
     )
@@ -167,6 +168,39 @@ def test_an_administrator_changes_access_on_the_query_page(client, lake) -> None
     assert shown["access"] is None
 
 
+def test_a_column_is_hidden_once_the_engine_can_show_the_mask(client, lake, monkeypatch) -> None:
+    (lake.root / "phlo.yaml").write_text("name: shop\n")
+    tried = []
+
+    async def run(_self, sql, **_more):
+        tried.append(sql)
+        if "emial" in sql:
+            raise ReadOnlyQueryRejected("There is no column emial.")
+        return {"columns": [], "rows": [], "has_more": False}
+
+    monkeypatch.setattr(_Engine, "validate", lambda _self, sql, _scope: sql, raising=False)
+    monkeypatch.setattr(_Engine, "run", run, raising=False)
+    monkeypatch.setattr(v1_admin_identity, "_first_engine", lambda: (_Engine(), "lake"))
+    hide = "ALTER TABLE gold.customers ALTER COLUMN {} SET MASK '***' FOR ROLE analyst"
+
+    refused = _run(client, hide.format("emial"))["refused"]
+    assert "There is no column emial." in str(refused)
+    assert lake.jobs == []
+
+    made = _run(client, hide.format("email"))
+    assert made["said"] == "Role analyst sees '***' for email in gold.customers now."
+    assert tried[-1] == (
+        "SELECT \"email\" AS as_it_is, ('***') AS as_shown FROM gold.customers LIMIT 1"
+    )
+    assert _run(client, "SHOW MASKS")["result"]["rows"] == [
+        {"table": "gold.customers", "hides": "email", "shows": "'***'", "from": "role analyst"}
+    ]
+    body = {"sql": hide.format("emial"), "check": True}
+    assert "no column emial" in client.post("/api/v1/admin/access", json=body).text
+    lake.who = "ben"
+    assert "Only an administrator" in str(_run(client, "SHOW MASKS")["refused"])
+
+
 def test_others_see_only_their_own_access_and_change_none(client, lake) -> None:
     lake.who = "ben"
     mine = _run(client, "SHOW GRANTS")
@@ -206,10 +240,10 @@ def test_a_caller_that_only_reads_cannot_change_access(client, lake) -> None:
 
 
 def test_the_host_has_the_last_word(client, lake, monkeypatch) -> None:
-    async def busy(_job_id):
+    async def busy(_job_id, **_words):
         return SimpleNamespace(state="failed", said="access/roles.yaml was edited in the meantime")
 
-    monkeypatch.setattr(access_sql, "_finished", busy)
+    monkeypatch.setattr(access_sql, "finished_on_host", busy)
     made = _run(client, "DROP USER ben")
     assert (made["status"], made["error"]) == (
         "failed",

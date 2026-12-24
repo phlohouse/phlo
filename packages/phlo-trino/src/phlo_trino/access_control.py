@@ -7,15 +7,19 @@ block becomes Trino's built-in file-based access control: an
 the per-column ``mask`` expressions and the row ``filter`` predicate.
 
 The same rules are handed to the read-only ``trino-preview`` server behind
-Observatory's Query page and notebook SQL cells, where they apply to every
-identity, so the Query page cannot read what a masked user may not.
+Observatory's Query page and notebook SQL cells. Phlo knows who reads there, and
+puts the entries that do not apply to them in the name of the user
+(``phlo_api_preview_prod.<key>.<key>``). A user without a key gets that entry's
+masks, so whatever phlo does not say stays hidden.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from functools import reduce
+from itertools import combinations
 from typing import Any
 
 import sqlglot
@@ -25,7 +29,10 @@ from phlo.plugins.compose.query_auth import identities_for_people
 from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
+    PolicyChange,
     TableAccessPolicy,
+    combined,
+    is_restricted,
     parse_access_policies,
 )
 from sqlglot import exp
@@ -38,6 +45,8 @@ PREVIEW_TABLE_RULES = "trino-preview/table-rules.json"
 REFRESH_PERIOD = "10s"
 
 _PRIVILEGES = ["SELECT", "INSERT", "DELETE", "UPDATE", "OWNERSHIP", "GRANT_SELECT"]
+# Without a view that would show others what is hidden from them.
+_OWN = [privilege for privilege in _PRIVILEGES if privilege != "GRANT_SELECT"]
 
 
 def _check_sql(text: str, what: str) -> None:
@@ -72,11 +81,47 @@ def check_trino_sql(policies: AccessPolicies) -> None:
                 raise ValueError(f"{KEY}.{index}.row_filter: {exc}") from None
 
 
+# The preview server looks for new rules every 5 seconds, and Trino reads its file every 10.
+_SOON = "It counts within 15 seconds, when Trino has read it."
+_OPEN = (
+    "Programs that connect to Trino themselves still see everything: it does not know who they "
+    "are. Turn on query_auth to change that."
+)
+
+
 class TrinoAccessPolicyEnforcer:
     """Declares Trino's enforcement of ``access_policies`` (file-based access control)."""
 
     def validate(self, policies: AccessPolicies) -> None:
         check_trino_sql(policies)
+
+    def change_while_running(
+        self, before: Mapping[str, Any], after: Mapping[str, Any]
+    ) -> PolicyChange:
+        """Both servers read the rules again; whether there are any, the main one at its start."""
+        files = {**generate_service_files(after), **generate_preview_files(after)}
+        has = generate_service_files(before)[ACCESS_CONTROL_PROPERTIES] is not None
+        if files[ACCESS_CONTROL_PROPERTIES] is None and has:
+            # It goes on reading the rules until it starts again, so they become open ones.
+            files[ACCESS_CONTROL_JSON] = render_access_control(None)[ACCESS_CONTROL_JSON]
+        signed_in = project_query_auth_enabled(after)
+        old, new = (
+            {entry.key: entry for entry in (access.tables if access is not None else ())}
+            for access in (parse_trino_policies(before), parse_trino_policies(after))
+        )
+        added = [entry for key, entry in new.items() if key not in old]
+        begins = files[ACCESS_CONTROL_PROPERTIES] is not None and not has
+        notes = [_SOON] if old != new else []
+        if not signed_in and any(entry.by_role for entry in added):
+            notes.append(_OPEN)
+        return PolicyChange(
+            files,
+            # Without sign-in, an entry about roles gives the main one nothing to hide.
+            restart=("trino",)
+            if begins and any(not entry.by_role for entry in new.values())
+            else (),
+            notes=notes,
+        )
 
 
 def parse_trino_policies(project_config: Mapping[str, Any]) -> AccessPolicies | None:
@@ -87,35 +132,86 @@ def parse_trino_policies(project_config: Mapping[str, Any]) -> AccessPolicies | 
     return policies
 
 
-# The users that people's own changes run as (``phlo_trino.writes``).
-PEOPLE = re.escape(engine_user("")) + ".*"
+# The users that people's own changes run as (``phlo_trino.writes``), and the
+# ones that phlo-api reads as for people. Both can hold keys of entries.
+KEYS = r"(\.[0-9a-f]{12})*"
+PEOPLE = re.escape(engine_user("").removesuffix(":")) + KEYS + ":.*"
+_CHANGES = re.escape(engine_user("").removesuffix(":"))
+_READS = "phlo_api_preview_"
 
 
-def _users_regex(entry: TableAccessPolicy, *, everyone: bool) -> str:
-    if everyone:
-        return ".*"
+def _users_regex(entry: TableAccessPolicy) -> str:
     if entry.users is not None:
         return "|".join(re.escape(user) for user in entry.users)
-    names = "|".join(re.escape(user) for user in entry.except_users or [])
-    return f"(?!(?:{names})$).+"
+    return _all_but(entry.except_users or [])
 
 
-def _people_rules(access: AccessPolicies) -> list[dict[str, Any]]:
-    """Every table policy for a person who changes data with SQL, as where they read it.
+def _all_but(users: Iterable[str]) -> str:
+    names = "|".join(re.escape(user) for user in users)
+    return f"(?!(?:{names})$).+" if names else ".*"
 
-    Phlo reads for people as one identity that every policy applies to, so a copy
-    that somebody makes with SQL holds no more than the Query page shows them.
-    A policy of one catalog also holds in the catalogs of its branches.
+
+def _by_table(access: AccessPolicies) -> list[list[TableAccessPolicy]]:
+    tables: dict[str, list[TableAccessPolicy]] = {}
+    for entry in access.tables:
+        tables.setdefault(entry.table.lower(), []).append(entry)
+    return list(tables.values())
+
+
+def _reader_rules(access: AccessPolicies, *, changes: bool) -> list[dict[str, Any]]:
+    """The rules of every table for people, whom only phlo knows, those that hide least first.
+
+    There is one for each combination of entries that can apply to somebody: any
+    of those about roles, with one of those about users, since two of these never
+    name the same user. Each asks for the keys of all other entries. The last one
+    applies them all, to everybody else.
     """
     rules: list[dict[str, Any]] = []
-    for entry in access.tables:
-        match = {
-            "user": PEOPLE,
-            "catalog": re.escape(entry.catalog) + "(_.*)?" if entry.catalog else ".*",
-            "schema": re.escape(entry.schema_name),
-        }
-        rules.extend(_masked_rule(entry, match))
+    for entries in _by_table(access):
+        by_role = [entry for entry in entries if entry.by_role]
+        by_user = [entry for entry in entries if not entry.by_role]
+        chosen = [
+            [*some, *one]
+            for count in range(len(by_role) + 1)
+            for some in combinations(by_role, count)
+            for one in ([], *([entry] for entry in by_user))
+        ]
+        for applying in sorted(chosen, key=len):
+            spared = [entry for entry in entries if entry not in applying]
+            if not spared:
+                continue
+            match = _reader_match(entries, spared, changes=changes)
+            if restriction := combined(applying):
+                rules.extend(_masked_rule(restriction, match, in_views=not changes))
+            else:
+                name = re.escape(entries[0].table_name)
+                rules.append({**match, "table": rf"{name}(\$.*)?", "privileges": _OWN})
+        everything = combined(entries)
+        assert everything is not None
+        match = _reader_match(entries, (), changes=changes)
+        rules.extend(_masked_rule(everything, match, in_views=not changes))
     return rules
+
+
+def _reader_match(
+    entries: Sequence[TableAccessPolicy], spared: Collection[TableAccessPolicy], *, changes: bool
+) -> dict[str, str]:
+    """Who reads which table: somebody with the keys of ``spared``."""
+    if spared:
+        asks = "".join(rf"(?=[^:]*\.{entry.key})" for entry in spared)
+        user = f"{_CHANGES}{asks}{KEYS}:.*" if changes else f"{_READS}{asks}.*"
+    else:
+        # A view reads its tables as whoever made it, so on the server that
+        # people read from, this last rule is for every other user as well.
+        user = PEOPLE if changes else ".*"
+    catalogs = {entry.catalog for entry in entries}
+    if not changes or None in catalogs:
+        # The preview server has the same tables in catalogs with names of its own.
+        catalog = ".*"
+    else:
+        # A policy of one catalog also holds in the catalogs of its branches.
+        catalog = "|".join(sorted(re.escape(name) + "(_.*)?" for name in catalogs if name))
+    return {"user": user, "catalog": catalog, "schema": re.escape(entries[0].schema_name)}
 
 
 def _masked_rule(
@@ -143,12 +239,6 @@ def _masked_rule(
     return rules
 
 
-def _restricts(entry: TableAccessPolicy, user: str) -> bool:
-    if entry.users is not None:
-        return user in entry.users
-    return user not in (entry.except_users or [])
-
-
 def render_allow_list_rules(access: AccessPolicies) -> list[dict[str, Any]]:
     """Rules for users an allow-list names: their tables, then nothing else.
 
@@ -165,45 +255,65 @@ def render_allow_list_rules(access: AccessPolicies) -> list[dict[str, Any]]:
                 "catalog": re.escape(catalog) if catalog else ".*",
                 "schema": re.escape(schema),
             }
-            for entry in access.tables:
-                if (
-                    entry.schema_name.lower() == schema.lower()
+            for entries in _by_table(access):
+                restriction = combined(
+                    entry
+                    for entry in entries
+                    if entry.schema_name.lower() == schema.lower()
                     and table.lower() in ("*", entry.table_name.lower())
                     and (
                         entry.catalog is None
                         or catalog is None
                         or entry.catalog.lower() == catalog.lower()
                     )
-                    and _restricts(entry, user)
-                ):
+                    and is_restricted(entry, user, "listed_users")
+                )
+                if restriction is not None:
                     entry_match = {
                         **match,
-                        "catalog": re.escape(entry.catalog) if entry.catalog else match["catalog"],
+                        "catalog": re.escape(restriction.catalog)
+                        if restriction.catalog
+                        else match["catalog"],
                     }
-                    rules.extend(_masked_rule(entry, entry_match))
+                    rules.extend(_masked_rule(restriction, entry_match))
             pattern = ".*" if table == "*" else re.escape(table) + r"(\$.*)?"
             rules.append({**match, "table": pattern, "privileges": ["SELECT"]})
         rules.append({"user": user_match, "privileges": []})
     return rules
 
 
-def render_table_rules(access: AccessPolicies, *, everyone: bool = False) -> list[dict[str, Any]]:
-    """Trino ``tables`` rules that restrict the configured users, most specific first.
+def render_table_rules(access: AccessPolicies) -> list[dict[str, Any]]:
+    """The main server's ``tables`` rules: for whoever signs in to it, then for people's changes.
 
-    ``everyone`` applies each entry to every user (the preview server). Allow-list
-    rules come first on the main server; the preview server runs as a service
-    identity, so per-user allow-lists do not apply there.
+    Trino does not know phlo's roles. Entries about roles hold there for everyone
+    who may only read, but for the users that they spare by name.
     """
-    rules: list[dict[str, Any]] = [] if everyone else render_allow_list_rules(access)
-    for entry in access.tables:
-        match = {
-            "user": _users_regex(entry, everyone=everyone),
-            # The preview server has the same tables in catalogs with names of its own.
-            "catalog": re.escape(entry.catalog) if entry.catalog and not everyone else ".*",
-            "schema": re.escape(entry.schema_name),
-        }
-        rules.extend(_masked_rule(entry, match, in_views=everyone))
-    return rules if everyone else [*rules, *_people_rules(access)]
+    rules = render_allow_list_rules(access)
+    for entries in _by_table(access):
+        by_role = [entry for entry in entries if entry.by_role]
+        for_all = combined(by_role)
+        spared = reduce(
+            set.intersection, [set(one.except_users or ()) for one in by_role] or [set()]
+        )
+        readers = {"group": READ_GROUP, "user": _all_but(sorted(spared))}
+        for entry in entries:
+            if entry.by_role:
+                continue
+            match = {"user": _users_regex(entry), **_where(entry)}
+            if for_all is not None:
+                # Those whom an entry about roles spares are not told apart here.
+                rules.extend(_masked_rule(entry.also(for_all), {**match, "group": READ_GROUP}))
+            rules.extend(_masked_rule(entry, match))
+        if for_all is not None:
+            rules.extend(_masked_rule(for_all, {**readers, **_where(for_all)}))
+    return [*rules, *_reader_rules(access, changes=True)]
+
+
+def _where(entry: TableAccessPolicy) -> dict[str, str]:
+    return {
+        "catalog": re.escape(entry.catalog) if entry.catalog else ".*",
+        "schema": re.escape(entry.schema_name),
+    }
 
 
 # Groups Trino's file group provider reads from the identities the stack's services
@@ -313,9 +423,9 @@ def generate_service_files(project_config: Mapping[str, Any]) -> dict[str, str |
 
 
 def preview_table_rules(project_config: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Table rules for the preview server, where every identity is restricted."""
+    """Table rules for the server that phlo-api reads from for people."""
     access = parse_trino_policies(project_config)
-    return [] if access is None else render_table_rules(access, everyone=True)
+    return [] if access is None else _reader_rules(access, changes=False)
 
 
 def merge_table_rules(

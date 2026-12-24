@@ -7,14 +7,14 @@ from phlo.rbac.statements import (
     StatementInvalid,
     UseRole,
     first_word,
-    is_access_sql,
+    is_own_sql,
     read_statements,
 )
 
 
 def use_role(sql: str) -> UseRole | None:
     """Read ``USE ROLE``, or return ``None`` when ``sql`` is something else."""
-    if not is_access_sql(sql) or first_word(sql) != "USE":
+    if not is_own_sql(sql) or first_word(sql) != "USE":
         return None
     chosen, *others = read_statements(sql)
     if others or not isinstance(chosen, UseRole):
@@ -35,8 +35,8 @@ def refuse_own_statement(sql: str) -> None:
 
 
 def refuse_to_explain(sql: str) -> None:
-    """Explain why no engine can say how it would run a statement about access."""
-    if is_access_sql(sql):
+    """Explain why no engine can say how it would run a statement of phlo's own."""
+    if is_own_sql(sql):
         raise ReadOnlyQueryInvalid(
             "phlo runs this statement itself, so no query engine can explain it."
         )

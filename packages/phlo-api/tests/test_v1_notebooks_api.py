@@ -22,6 +22,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthPrincipal
+from phlo.capabilities.sql_write import GivenRows
 
 from phlo_api import (
     notebook_files,
@@ -405,6 +406,76 @@ def test_bound_rows_get_real_dates_timestamps_and_numbers():
         assert str(frame.schema["share"]) == "Float64"
 
 
+@pytest.mark.parametrize("library", ["pandas", "polars"])
+def test_a_data_frame_is_shared_as_text_with_a_type_for_each_column(library, capsys):
+    import datetime as dt
+    from decimal import Decimal
+
+    frames = pytest.importorskip(library)
+    scope: dict = {}
+    exec(_PREAMBLE, scope)
+    noon = dt.datetime(2026, 1, 2, 12, 0, 0, 500000)  # noqa: DTZ001 # reason: a column without a zone
+    scope["tidy"] = frames.DataFrame(
+        {
+            "n": [1, None],
+            "share": [0.5, float("inf")],
+            "note": ["it's \\ \n é", None],
+            "ok": [True, False],
+            "day": [dt.date(2026, 1, 2), None],
+            "at": [noon, noon],
+            "zoned": [noon.replace(tzinfo=dt.UTC)] * 2,
+            "cost": [Decimal("1.50"), Decimal("-20")],
+            "tags": [["a"], ["b"]],
+            "none": [None, None],
+        }
+    )
+    scope["__phlo_share"]("tidy", 10_000)
+    said = json.loads(capsys.readouterr().out.removeprefix("__phlo_json__:"))
+    at = "2026-01-02 12:00:00.500000"
+    assert said["columns"] == [
+        ["n", "bigint"],
+        ["share", "double"],
+        ["note", "varchar"],
+        ["ok", "boolean"],
+        ["day", "date"],
+        ["at", "timestamp"],
+        ["zoned", "timestamp with time zone"],
+        ["cost", "decimal(38,2)"],
+        ["tags", "varchar"],
+        ["none", "varchar"],
+    ]
+    first, second = said["rows"]
+    assert first[:9] == [
+        *("1", "0.5", "it's \\ \n é", "true", "2026-01-02", at, f"{at}+00:00", "1.50", '["a"]')
+    ]
+    assert second[:5] == [None, "Infinity", None, "false", None]
+
+
+def test_what_cannot_be_shared_says_why(capsys):
+    import pandas
+
+    scope: dict = {}
+    exec(_PREAMBLE, scope)
+    scope.update(
+        number=5,
+        twice=pandas.DataFrame([[1, 2]], columns=["a", "A"]),
+        raw=pandas.DataFrame({"a": [b"x"]}),
+        large=pandas.DataFrame({"a": ["x" * 90] * 200}),
+        totals=pandas.DataFrame({"city": ["b", "a"], "n": [1, 2]}).groupby("city")["n"].sum(),
+    )
+
+    def share(name):
+        scope["__phlo_share"](name, 10_000)
+        return json.loads(capsys.readouterr().out.removeprefix("__phlo_json__:"))
+
+    assert share("nothing") == share("number") == {"found": False}
+    assert "a name of their own" in share("twice")["refused"]
+    assert "holds bytes" in share("raw")["refused"]
+    assert share("large") == {"found": True, "too_large": True}
+    # What the rows are grouped by is a column too.
+    assert share("totals")["columns"] == [["city", "varchar"], ["n", "bigint"]]
+
+
 @pytest.fixture
 def kernel_dir():
     # IPC socket paths must stay short, so not under pytest's long tmp_path.
@@ -561,7 +632,10 @@ def kernel_api(notebook_api, monkeypatch, kernel_dir, kernel_host):
     queries = _Queries()
 
     def fake_rows(_deployment, _access, _request=None):
-        async def run(env, sql, cancelled, engine=None):
+        async def run(env, sql, cancelled, engine=None, given=None):
+            if sql.startswith("INSERT"):
+                queries.append(await given("tidy"))
+                return {"said": "Added 2 rows to gold.trials."}
             _fake_engine(engine)  # a named engine that is not installed fails, never falls back
             queries.append(sql)
             queries.engines.append(engine)
@@ -604,6 +678,48 @@ def _run(client, kernel: str, body: dict, *, seen: list | None = None) -> dict:
         if seen is not None and run["status"] == "running" and run["result"]:
             seen.append(run["result"])
     return run
+
+
+def test_sql_gets_the_data_frame_that_it_names(kernel_api, monkeypatch):
+    async def fine(*_args):
+        return True
+
+    monkeypatch.setattr(v1_notebooks, "_check_cell", fine)
+    client, _, _, queries = kernel_api
+    kernel = _start(client)["id"]
+    _run(
+        client,
+        kernel,
+        {"kind": "python", "source": "import pandas\ntidy = pandas.DataFrame({'a': [1, 2]})"},
+    )
+    saved = _run(
+        client, kernel, {"kind": "sql", "source": "INSERT INTO gold.trials SELECT * FROM tidy"}
+    )
+    assert saved["result"]["outputs"][0]["text"] == "Added 2 rows to gold.trials.\n"
+    assert queries[-1] == GivenRows((("a", "bigint"),), '[["1"], ["2"]]')
+
+    _run(client, kernel, {"kind": "python", "source": "tidy['a'] = 'x' * 1_500_000"})
+    refused = _run(
+        client, kernel, {"kind": "sql", "source": "INSERT INTO gold.trials SELECT * FROM tidy"}
+    )
+    assert refused["status"] == "error"
+    assert "holds more than SQL can save at once" in refused["result"]["outputs"][0]["text"]
+
+    # What a kernel says is notebook code's word, which must not get into the SQL.
+    _run(
+        client,
+        kernel,
+        {
+            "kind": "python",
+            "source": "def __phlo_share(name, limit):\n"
+            '    print(\'__phlo_json__:{"found": true, "columns": [["a", "bigint) --"]], '
+            '"rows": []}\')',
+        },
+    )
+    fooled = _run(
+        client, kernel, {"kind": "sql", "source": "INSERT INTO gold.trials SELECT * FROM tidy"}
+    )
+    assert "could not be read" in fooled["result"]["outputs"][0]["text"]
 
 
 @pytest.mark.timeout(240)

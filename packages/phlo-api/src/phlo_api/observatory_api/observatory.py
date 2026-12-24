@@ -974,18 +974,17 @@ def _select_sql_for_table(
 def _refuse_unmasked_preview(table: ObservatoryTable, provider: Any) -> None:
     """Refuse a raw page of a table ``access_policies`` protect.
 
-    This page reads as the API's own identity, not as the person viewing it, so
-    an engine that masks per user would show whatever that identity may see.
-    Only an engine whose ``preview`` applies the policies to everyone serves it;
-    otherwise the asset page and notebooks, which do, are the way in.
+    This page reads as the API's own identity, not as the person viewing it. Only
+    an engine whose ``preview`` goes by who looks can leave out what is hidden
+    from them; otherwise the asset page and notebooks, which do, are the way in.
     """
     if getattr(provider, "previews_apply_access_policies", False):
         return
-    from phlo.config.project import load_project_config
-    from phlo.security.access_policy import parse_access_policies, policy_for_table
+    from phlo.security.access_policy import policy_for_table
+    from phlo.security.policies_now import policies_for_reader
 
     try:
-        policies = parse_access_policies(load_project_config())
+        policies = policies_for_reader()
     except ValueError as exc:
         raise HTTPException(status_code=503, detail="access_policies are invalid.") from exc
     schema = table.metadata.get("schema") or table.schema_name or table.namespace
@@ -1004,7 +1003,7 @@ def _refuse_unmasked_preview(table: ObservatoryTable, provider: Any) -> None:
         raise HTTPException(
             status_code=403,
             detail=(
-                f"{schema}.{name.split('.')[-1]} is protected by access_policies; preview it "
+                f"{schema}.{name.split('.')[-1]} has columns or rows that are hidden from you; preview it "
                 "from its asset page or a notebook, where the masks apply."
             ),
         )

@@ -163,14 +163,6 @@ describe('Data', () => {
         hidden={{
           masks: new Map([['amount', 'NULL']]),
           rows: false,
-          policy: {
-            table: 't',
-            catalog: null,
-            users: ['a'],
-            except_users: null,
-            column_masks: [{ column: 'amount', mask: 'NULL' }],
-            row_filter: null,
-          },
         }}
       />,
     )

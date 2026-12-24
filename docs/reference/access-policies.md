@@ -4,6 +4,27 @@
 
 [Secure the stack](../guides/secure-the-stack.md#limit-who-sees-which-data) shows how to set it up. This page lists every key and says exactly where the rules apply.
 
+## Hide something with SQL
+
+An administrator can do it on the Query page, in a notebook, or with `uv run phlo authz sql`:
+
+```sql
+ALTER TABLE sales.customers ALTER COLUMN email SET MASK '***' EXCEPT ROLE finance;
+ALTER TABLE sales.customers SET ROW FILTER region = 'EU' FOR ROLE analyst;
+```
+
+After the first, only people with the role `finance` see the addresses. After the second, analysts see only the rows for the EU.
+
+| Statement | What it does |
+| --- | --- |
+| `ALTER TABLE ... ALTER COLUMN email SET MASK <sql> FOR ROLE analyst` | Shows the result of the SQL in place of the column. |
+| `ALTER TABLE ... SET ROW FILTER <sql> FOR ROLE analyst` | Shows only the rows for which it is true. |
+| `ALTER TABLE ... ALTER COLUMN email DROP MASK` | Shows the column again, to everyone. Add `FOR ROLE analyst` to show it only to them. |
+| `ALTER TABLE ... DROP ROW FILTER` | Shows all rows again. |
+| `SHOW MASKS`, `SHOW ROW FILTERS ON sales.customers` | Lists what is hidden, and from whom. |
+
+`FOR` and `EXCEPT` take roles and people, as in `FOR ROLE analyst, viewer AND USER ben`. Phlo writes the rule to a file in `access/tables/` and keeps your comments. On the Query page and in notebooks, it first tries the SQL on the table, so a wrong column name is refused.
+
 ## Where the rules go
 
 Put them in files in `access/tables/`, for example one for each table. Phlo reads every `.yaml` and `.yml` file there, also in folders below it. Each file starts with the key:
@@ -12,7 +33,7 @@ Put them in files in `access/tables/`, for example one for each table. Phlo read
 # access/tables/customers.yaml
 access_policies:
   - table: sales.customers
-    users: [analyst]
+    roles: [analyst]
     column_masks:
       email: "'***'"
 ```
@@ -24,7 +45,8 @@ For a few rules you can also use the same key in `phlo.yaml`. Phlo puts all of t
 ```yaml
 access_policies:
   - table: sales.customers
-    users: [analyst, bi.reader]        # these users are limited
+    roles: [analyst]                   # these roles are limited
+    users: [bi.reader]                 # and these people or programs
     column_masks:
       email: "'***'"
       ssn: to_hex(sha256(to_utf8(ssn)))
@@ -37,15 +59,19 @@ access_policies:
 | Key | Meaning |
 | --- | --- |
 | `table` | The table, as `schema.table`. |
-| `users` | The people the rule limits. Use this or `except_users`, not both. |
-| `except_users` | The rule limits everyone except these people. |
+| `roles`, `users` | Whom the rule limits: people with one of these roles, and these people. |
+| `except_roles`, `except_users` | The rule limits everyone except these. Use these two or the two above, not both. |
 | `column_masks` | A column, and the SQL to show in its place. The result must have the same type as the column, and may use the table's other columns. |
 | `row_filter` | A SQL condition. A limited person sees only the rows for which it is true. |
 | `catalog` | Limits the rule to one catalogue. Leave it out to cover every copy of the table, including those on other branches. |
 
-Each rule needs `column_masks`, `row_filter` or both. Two rules for the same person and table are refused, because the query engine would apply only the first.
+Each rule needs `column_masks`, `row_filter` or both. If several rules limit the same person, all of them apply. One table can have up to four rules that name roles.
 
-A limited person cannot write to the table. In Observatory nobody can [change it with SQL](../guides/change-tables-with-sql.md). Phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
+- **`roles` counts for everyone who has the role**, also while they [work in another one](auth-and-access.md#work-in-one-role).
+- **`except_roles` counts only while someone works in the role.** Someone who picks another role sees what that role sees.
+- An administrator is limited like everyone else, unless a rule leaves them out.
+
+Someone who is limited cannot change the table, and cannot [change it with SQL](../guides/change-tables-with-sql.md). A table that they make from it holds only what they can see. Phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
 
 ## Allow only some tables
 
@@ -74,29 +100,33 @@ Do not delete the rule. Without one, the person can read every table again. `phl
 uv run phlo services init
 ```
 
-This stops with the key and the reason if a rule is wrong. Trino reads the new rules within 10 seconds, without a restart. A query that is already running finishes under the old rules.
+You need this after you edit the files. A change with SQL applies by itself.
 
-To see the result, open a table in Observatory and choose **Who can see it**.
+The command stops with the key and the reason if a rule is wrong. DuckDB uses the new rules for the next query. Trino reads them within 15 seconds. The first rule that names people also needs one restart of Trino, and Phlo says so. A query that is already running finishes under the old rules.
+
+To see the result, open a table in Observatory and choose **Who can see it**. An administrator can also pick a role under their name, and look at the table as that role.
 
 To change or take away access, edit the rules and run the command again. `GRANT` and `REVOKE` do not change these rules: they say [which tables a role may read](auth-and-access.md#change-who-may-do-what) in Observatory.
 
+## In Observatory
+
+Phlo knows who reads on the Query page, in notebooks and in previews, and which roles they have. So each rule limits exactly whom it names, on DuckDB and on Trino. Without sign-in, everyone is the same administrator.
+
+A notebook that runs on a timetable reads as the person who set it, in the role that it has.
+
 ## With Trino
 
-- **The rules trust the user name.** Without passwords, anyone can use another name. Turn on [`query_auth`](configuration.md#query_auth) so that names are proven.
-- Only users can be named, not groups or roles.
-- Observatory's Query page and notebooks use a second, read-only Trino. It runs as Phlo, not as the person, so there **every** mask and filter applies to everyone. The lists of allowed tables do not count in Observatory, neither for reading nor for changing data with SQL: there, [the rules for roles](auth-and-access.md#rules-for-some-tables) say who may use which table.
+Programs can also connect to Trino without Observatory, for example a BI tool.
+
+- **Turn on [`query_auth`](configuration.md#query_auth).** Without passwords, anyone can use another name. Rules that name roles hide nothing there either, because Trino cannot tell people from Phlo's own services. Phlo says so when you add one.
+- With `query_auth`, Trino does not know Phlo's roles. A rule that names roles then limits every account with `access: read`, except those that it names in `except_users`.
+- Observatory uses a second, read-only Trino. The lists of allowed tables do not count in Observatory, neither for reading nor for changing data with SQL: there, [the rules for roles](auth-and-access.md#rules-for-some-tables) say who may use which table.
 - A limited person also cannot read a table's hidden details, such as `customers$files`, because those contain values from the columns.
 - If the rules file cannot be read, Trino refuses everyone until it can.
 
 ## With DuckDB
 
-DuckDB has no users. Every mask and filter applies to everyone who reads through Observatory: the Query page, notebooks and previews. `users` and `except_users` make no difference, and a rule with `tables` is refused.
-
-Restart the API for a change to apply:
-
-```bash
-uv run phlo services restart phlo-api
-```
+DuckDB runs inside the API, and has no users of its own. A rule with `tables` is refused: use the rules for roles.
 
 Write masks in DuckDB's SQL. `'***'` works in both engines. `md5()` and `left()` do not work the same way in the two.
 

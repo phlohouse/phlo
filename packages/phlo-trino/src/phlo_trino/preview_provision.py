@@ -17,7 +17,7 @@ from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from phlo_trino.access_control import merge_table_rules, preview_table_rules
+from phlo_trino.access_control import KEYS, merge_table_rules, preview_table_rules
 from phlo_trino.guardrails import render_preview_template
 
 
@@ -157,7 +157,7 @@ def _write_bundle(
     access = {
         "catalogs": [
             {
-                "user": f"phlo_api_preview_{env}",
+                "user": f"phlo_api_preview_{re.escape(env)}{KEYS}",
                 "catalog": re.escape(target["catalog"]),
                 "allow": "read-only",
             }
@@ -174,11 +174,21 @@ def _write_bundle(
             },
             {"catalog": ".*", "allow": "none"},
         ],
+        # phlo-api adds which access policies hide nothing from whoever reads.
+        "impersonation": [
+            {
+                "original_user": f"phlo_api_preview_{re.escape(env)}",
+                "new_user": f"phlo_api_preview_{re.escape(env)}{KEYS}",
+                "allow": True,
+            }
+            for env in mapping
+        ]
+        + [{"original_user": ".*", "new_user": ".*", "allow": False}],
         "system_session_properties": [{"allow": False}],
         "catalog_session_properties": [{"allow": False}],
         "queries": [{"allow": ["execute"]}],
     }
-    # Masks and row filters from trino.access_control apply to every identity here.
+    # Masks and row filters, with the most hidden from whoever phlo-api does not name.
     access = merge_table_rules(access, preview_table_rules(load_project_config(root)))
     write("trino/preview/access-control.json", json.dumps(access, indent=2))
     # All authenticated users on this dedicated server share the bounded group.

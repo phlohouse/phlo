@@ -710,7 +710,8 @@ def test_opt_in_audit_must_persist_a_permitted_change_before_it_runs(
         v1_admin_identity,
         "_planned",
         lambda *_args: (
-            reached.append(True) or SimpleNamespace(view=AccessView(did=[], notes=[], files=[]))
+            reached.append(True)
+            or SimpleNamespace(hides=[], view=AccessView(did=[], notes=[], files=[]))
         ),
     )
 

@@ -488,9 +488,11 @@ class TableHistory(WireModel):
 class TableAccessSurface(WireModel):
     name: str
     description: str
-    applies_to: Literal["listed_users", "everyone", "nobody"]
+    applies_to: Literal["readers", "listed_users", "everyone", "nobody"]
     # Whether Observatory shows tables through it.
     in_observatory: bool = False
+    # Whether a policy about roles hides anything there.
+    roles_hold: bool = True
 
 
 class TableAccessEnforcer(WireModel):
@@ -509,6 +511,8 @@ class TableAccessPolicy(WireModel):
     catalog: str | None
     users: list[str] | None
     except_users: list[str] | None
+    roles: list[str] | None
+    except_roles: list[str] | None
     column_masks: list[TableAccessMask]
     row_filter: str | None
 
@@ -520,7 +524,9 @@ class TableAccess(WireModel):
     table_name: str
     status: Literal["not_configured", "open", "protected", "invalid", "unenforced"]
     message: str | None
-    policy: TableAccessPolicy | None
+    policies: list[TableAccessPolicy]
+    # All that is hidden from whoever asks.
+    hidden_from_you: TableAccessPolicy | None
     enforcers: list[TableAccessEnforcer]
     unenforced_engines: list[str]
     allow_listed_readers: list[str] = Field(default_factory=list)
@@ -1670,9 +1676,9 @@ async def v1_table_access(
 
     def describe() -> dict[str, Any]:
         from phlo.application.access_policies import describe_table_access
-        from phlo.config.project import load_project_config
+        from phlo.security.policies_now import settings_now
 
-        return describe_table_access(load_project_config(), schema, table).model_dump()
+        return describe_table_access(settings_now(), schema, table).model_dump()
 
     try:
         view = await asyncio.to_thread(describe)

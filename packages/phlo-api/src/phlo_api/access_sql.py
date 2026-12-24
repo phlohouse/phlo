@@ -14,15 +14,24 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
 from fastapi import Request
+from phlo.application.access_policies import change_while_running, plan_access_change
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
 from phlo.capabilities.authentication import NO_AUTH_USER
 from phlo.capabilities.authorization import ProjectAuthorizationPolicyBackend
 from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryBudget,
+    ReadOnlyQueryEngine,
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
 from phlo.compliance.audit.sealed import TamperEvidentAuditSink
 from phlo.compliance.signatures.service import SignatureService, SignatureServiceConfig
 from phlo.compliance.signatures.step_up import project_challenge
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
-from phlo.hostjobs import store
+from phlo.config.project import as_current_format
 from phlo.identity.bridge import (
     DEFAULT_GROUP_ROLE_MAPPING,
     ROLE_IN_USE,
@@ -30,33 +39,36 @@ from phlo.identity.bridge import (
     IdentityBridgeConfig,
     checked_email,
 )
-from phlo.rbac.files import AccessPlan, AccessRefused, may_give_access, plan_access
+from phlo.rbac.files import AccessPlan, AccessRefused, may_give_access
 from phlo.rbac.models import CanonicalRBAC
-from phlo.rbac.show import Answer, answer, show_roles
+from phlo.rbac.show import Answer, answer, show_hidden, show_roles
 from phlo.rbac.statements import (
     AccessChange,
+    Mask,
+    RowFilter,
+    SettingsStatement,
     Show,
     Statement,
     StatementInvalid,
     UseRole,
-    is_access_sql,
+    is_own_sql,
     read_statements,
     reason_in,
 )
 from phlo.security import is_regulated
 from phlo.security.mode import audit_enabled, needs_second_factor
+from phlo.security.policies_now import project_policies, settings_now
 
 from phlo_api.api.authentication import authenticate_request
 from phlo_api.api.authorization import get_authorization_backend, role_bridge
 from phlo_api.api.operation_controls import audit_operation, project_root, token_withholds
 from phlo_api.api.v1_admin_audit import _audit_store
-from phlo_api.api.v1_host_jobs import ask_host
-from phlo_api.errors import BackendUnavailableError, ConflictError, UnprocessableInputError
+from phlo_api.api.v1_host_jobs import ask_host, finished_on_host
+from phlo_api.errors import ConflictError, UnprocessableInputError
 from phlo_api.sql_access import DataAccess, QueryDeniedError
 from phlo_api.v1_contract import WireModel
 
-_WAITS_SECONDS = 60.0
-_LOOKS_EVERY = 0.2
+_TRIES_SECONDS = 20.0
 
 AccessChanges = Literal["possible", "no_sign_in", "not_allowed", "second_factor", "not_kept"]
 _WHY_NOT: dict[AccessChanges, str] = {
@@ -96,6 +108,13 @@ class AccessWork:
     # A signed-in person and their session, to sign with where that is asked.
     session: AuthenticatedSession | None = None
     notes: list[str] = field(default_factory=list)
+    # What is to be hidden, to try before anyone relies on it.
+    hides: list[Mask | RowFilter] = field(default_factory=list)
+
+    @property
+    def changes(self) -> bool:
+        """Whether this changes something, and does not only show it."""
+        return self.plan is not None
 
     @property
     def view(self) -> AccessView | None:
@@ -113,13 +132,16 @@ class AccessWork:
     @property
     def rows(self) -> dict[str, Any]:
         """The answer as a query engine gives one."""
-        if self.answer is None:
-            return {"columns": [], "rows": [], "has_more": False}
-        return {
-            "columns": [{"name": name, "type": None} for name in self.answer.columns],
-            "rows": self.answer.rows,
-            "has_more": False,
-        }
+        return answer_rows(self.answer)
+
+
+def answer_rows(shown: Answer | None) -> dict[str, Any]:
+    """An answer of phlo's own as a query engine gives one."""
+    return {
+        "columns": [{"name": name, "type": None} for name in shown.columns] if shown else [],
+        "rows": shown.rows if shown else [],
+        "has_more": False,
+    }
 
 
 def project_backend() -> ProjectAuthorizationPolicyBackend | None:
@@ -150,9 +172,9 @@ def _who_is_there(request: Request) -> tuple[AccessChanges, AuthenticatedSession
     return "possible", session
 
 
-def read_access_sql(sql: str) -> list[Statement] | None:
-    """The statements in ``sql`` when they are about access, or ``None``."""
-    return read_statements(sql) if is_access_sql(sql) else None
+def read_own_sql(sql: str) -> list[Statement] | None:
+    """The statements in ``sql`` when phlo answers them itself, or ``None``."""
+    return read_statements(sql) if is_own_sql(sql) else None
 
 
 def plan_access_sql(
@@ -168,8 +190,8 @@ def plan_access_sql(
     ``None`` when ``sql`` is about something else. Raises ``StatementInvalid``
     when it cannot be done, and ``QueryDeniedError`` when this person may not.
     """
-    statements = read_access_sql(sql)
-    if statements is None:
+    statements = read_own_sql(sql)
+    if statements is None or all(isinstance(one, SettingsStatement) for one in statements):
         return None
     work = AccessWork(sql=sql, subject=actor.subject, reason=reason or reason_in(sql))
     shows = [one for one in statements if isinstance(one, Show)]
@@ -178,12 +200,14 @@ def plan_access_sql(
             raise StatementInvalid("Run SHOW by itself.")
         work.answer = _shown(shows[0], actor, access)
         return work
-    changes = [one for one in statements if not isinstance(one, Show | UseRole)]
+    if any(isinstance(one, SettingsStatement) for one in statements):
+        raise StatementInvalid("Change settings and access one after the other, not together.")
+    changes = [one for one in statements if not isinstance(one, Show | UseRole | SettingsStatement)]
     if len(changes) < len(statements):
         raise StatementInvalid("Run USE ROLE by itself.")
     standing = changing_access(request, access)
     if said := _WHY_NOT.get(standing):
-        raise QueryDeniedError(said + _as_role(access), code="access_change_denied")
+        raise QueryDeniedError(said + access.said_role(), code="access_change_denied")
     if is_regulated() and not work.reason:
         raise StatementInvalid(
             "This lakehouse keeps a reason for each change of access. "
@@ -191,6 +215,7 @@ def plan_access_sql(
         )
     work.session = _who_is_there(request)[1]
     work.plan = _planned(changes)
+    work.hides = [one for one in changes if isinstance(one, Mask | RowFilter)]
     _keep_the_door_open(work, actor)
     if standing == "possible" and work.plan.newly_listed:
         work.notes.append(
@@ -200,17 +225,22 @@ def plan_access_sql(
     return work
 
 
-def _as_role(access: DataAccess) -> str:
-    if set(access.principal.roles) == set(access.held):
-        return ""
-    return f" You work as {', '.join(access.principal.roles)} now. USE ROLE ALL ends that."
-
-
 def _planned(changes: Sequence[AccessChange]) -> AccessPlan:
+    root = project_root()
     try:
-        return plan_access(project_root(), changes)
+        plan = plan_access_change(root, changes)
     except AccessRefused as exc:
         raise StatementInvalid(str(exc)) from exc
+    if plan.settings is not None:
+        after = as_current_format(plan.settings)
+        change = change_while_running(settings_now(root), after)
+        plan.notes.extend(change.notes)
+        if change.restart:
+            plan.notes.append(
+                "For programs that ask the engine themselves, restart "
+                f"{' and '.join(change.restart)} once on the Services page."
+            )
+    return plan
 
 
 def _keep_the_door_open(work: AccessWork, actor: AuthPrincipal) -> None:
@@ -237,6 +267,8 @@ def _shown(show: Show, actor: AuthPrincipal, access: DataAccess) -> Answer:
     if not isinstance(rbac, CanonicalRBAC):
         raise StatementInvalid(_WHY_NOT["not_kept"])
     if access.may_see_access():
+        if show.what == "masks":
+            return show_hidden(project_policies(), show.tables)
         return answer(rbac, show, access.principal.roles)
     names = {actor.subject, checked_email(actor)}
     usable = set(role_bridge().usable_roles(access.held))
@@ -254,6 +286,41 @@ def _shown(show: Show, actor: AuthPrincipal, access: DataAccess) -> Answer:
     )
 
 
+async def try_hiding(work: AccessWork | None, engine: ReadOnlyQueryEngine, scope: str) -> None:
+    """Have the engine read what will be shown instead, and refuse what it cannot.
+
+    A mask for a column with a typing error in its name would hide nothing.
+    """
+    for sql in filter(None, map(_what_is_shown, work.hides if work is not None else ())):
+        try:
+            await engine.run(
+                engine.validate(sql, scope),
+                scope=scope,
+                limit=1,
+                budget=ReadOnlyQueryBudget(rows=1, seconds=_TRIES_SECONDS, admission_wait=5),
+            )
+        except (ReadOnlyQueryInvalid, ReadOnlyQueryRejected) as exc:
+            raise StatementInvalid(
+                f"The query engine cannot do that, so nothing was changed. {exc}"
+            ) from exc
+        except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
+            raise StatementInvalid(
+                f"phlo could not try this out first, so nothing was changed. {exc}"
+            ) from exc
+
+
+def _what_is_shown(change: Mask | RowFilter) -> str | None:
+    if isinstance(change, RowFilter):
+        only = change.only
+        return f"SELECT 1 AS a_row FROM {change.table} WHERE ({only}) LIMIT 1" if only else None
+    if change.instead is None:
+        return None
+    return (
+        f'SELECT "{change.column}" AS as_it_is, ({change.instead}) AS as_shown '
+        f"FROM {change.table} LIMIT 1"
+    )
+
+
 async def make_access_change(work: AccessWork) -> None:
     """Have the host write the change, and use the new rules from then on."""
     if work.plan is None or not work.plan.files:
@@ -263,7 +330,9 @@ async def make_access_change(work: AccessWork) -> None:
     try:
         details = {"sql": work.sql, "by": work.subject, "why": work.reason}
         job = await ask_host({"subject": work.subject, "scopes": []}, "access.change", details)
-        done = await _finished(job["id"])
+        done = await finished_on_host(
+            job["id"], then="Look at SHOW GRANTS in a moment.", code="access_change_waits"
+        )
     except Exception:
         _audit(work, "failed")
         raise
@@ -272,21 +341,6 @@ async def make_access_change(work: AccessWork) -> None:
     _audit(work, done.state)
     if done.state != "done":
         raise ConflictError(done.said or "The host could not write the change.")
-
-
-async def _finished(job_id: str) -> store.Job:
-    root = project_root()
-    until = asyncio.get_running_loop().time() + _WAITS_SECONDS
-    while asyncio.get_running_loop().time() < until:
-        job = await asyncio.to_thread(store.find, root, job_id)
-        if job is not None and job.state in store.OVER:
-            return job
-        await asyncio.sleep(_LOOKS_EVERY)
-    raise BackendUnavailableError(
-        "The host is busy with something else, and makes this change after that. "
-        "Look at SHOW GRANTS in a moment.",
-        code="access_change_waits",
-    )
 
 
 def _sign(work: AccessWork) -> None:
@@ -355,10 +409,12 @@ __all__ = [
     "AccessChanges",
     "AccessView",
     "AccessWork",
+    "answer_rows",
     "changing_access",
     "invalid",
     "make_access_change",
     "plan_access_sql",
     "project_backend",
-    "read_access_sql",
+    "read_own_sql",
+    "try_hiding",
 ]

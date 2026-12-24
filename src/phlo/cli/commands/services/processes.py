@@ -136,6 +136,23 @@ def stop(names: Iterable[str] = ()) -> list[str]:
     return targets
 
 
+def running(root: Path) -> list[str]:
+    """The services that are processes now, also in a project that can use containers."""
+    return sorted(_running(_load_native_state(root)))
+
+
+def restart(names: Iterable[str]) -> None:
+    """Stop services that are processes and start them again, with the present settings."""
+    names = set(names)
+    if not names:
+        return  # To stop, no name at all means every service.
+    stop(names)
+    again = [service for service in _selected(names) if service.name in names]
+    _start_native_processes(again, get_project_name(), uuid4().hex, True, True, lambda _names: None)
+    if gone := names - set(running(Path.cwd())):
+        raise click.ClickException(f"{', '.join(sorted(gone))} did not start again.")
+
+
 def stopped(names: Iterable[str] = ()) -> list[str]:
     """The enabled services, and those they need, that are not running."""
     names = list(names)

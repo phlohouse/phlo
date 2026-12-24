@@ -415,12 +415,13 @@ Supports `--json`.
 ```text
 Change or show who may do what, with the SQL that Observatory takes too.
 
-It changes access/roles.yaml and access/policies.yaml, and phlo uses the new
-rules right away.
+It changes access/roles.yaml, access/policies.yaml and, for what is hidden
+from someone, access/tables/. phlo uses the new rules right away.
 
 Examples:
     phlo authz sql "CREATE ROLE finance; GRANT SELECT ON SCHEMA gold TO ROLE finance"
     phlo authz sql "GRANT ROLE finance TO USER anna@example.com"
+    phlo authz sql "ALTER TABLE gold.customers ALTER COLUMN email SET MASK '***' EXCEPT ROLE finance"
     phlo authz sql "SHOW USERS"
 ```
 

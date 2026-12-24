@@ -1,4 +1,5 @@
 /** Shows who sees a table's columns and rows masked, filtered or raw under access_policies. */
+import { Link } from '@tanstack/react-router'
 import * as React from 'react'
 import {
   appliesToLabel,
@@ -6,10 +7,14 @@ import {
   isRestricted,
   restrictedLabel,
   restrictedReaders,
+  whom,
 } from '@/lib/table-access'
+import { hideSql } from '@/lib/access-sql'
 import { moment, useTimeZone } from '@/lib/time'
+import { CommandLine } from '@/components/activity/command-line'
 import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
+import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { DataTable } from '@/components/ui/table'
@@ -18,7 +23,7 @@ import { Notice } from '@/components/ui/notice'
 import { SidePanel } from '@/components/ui/side'
 import { Facts } from '@/components/ui/facts'
 import { Labelled } from '@/components/ui/field'
-import type { ColumnAccess } from '@/lib/table-access'
+import type { ColumnAccess, Policy } from '@/lib/table-access'
 import type {
   ApiAssetDetail,
   ApiAssetQueryUsage,
@@ -27,8 +32,6 @@ import type {
 } from '@/lib/data/api/assets'
 
 const pad = 'px-3 py-3 lg:p-4'
-
-type Policy = NonNullable<TableAccess['policy']>
 
 const statusBadge: Record<
   TableAccess['status'],
@@ -45,6 +48,7 @@ const statusBadge: Record<
 }
 
 const surfaceVariant = {
+  readers: 'info',
   listed_users: 'info',
   everyone: 'ok',
   nobody: 'warn',
@@ -113,7 +117,7 @@ function Surfaces({ data }: { data: TableAccess }) {
   )
 }
 
-function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
+function UserCheck({ data }: { data: TableAccess }) {
   const [user, setUser] = React.useState('')
   const name = user.trim()
   const surfaces = data.enforcers.flatMap((enforcer) =>
@@ -122,15 +126,15 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
   return (
     <div className="flex flex-col gap-2.5">
       <Heading level={3} size="label">
-        See what one person gets
+        See what one person or role gets
       </Heading>
-      <Labelled label="Their user name">
+      <Labelled label="A user name or a role">
         <Input
           value={user}
           onChange={(event) => setUser(event.target.value)}
           placeholder="analyst"
           className="max-w-[320px] font-mono"
-          aria-label="Their user name"
+          aria-label="A user name or a role"
         />
       </Labelled>
       {name ? (
@@ -149,22 +153,20 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
             {
               key: 'sees',
               head: 'Sees',
-              width: '190px',
+              width: '230px',
               cell: (surface) => {
-                const restricted = isRestricted(
-                  policy,
-                  name,
-                  surface.applies_to,
+                const hiding = data.policies.filter((policy) =>
+                  isRestricted(policy, name, surface),
                 )
                 const denied =
                   surface.applies_to === 'listed_users' &&
                   data.allow_listed_denied.includes(name)
                 return (
-                  <Badge variant={restricted || denied ? 'ok' : 'warn'}>
+                  <Badge variant={hiding.length || denied ? 'ok' : 'warn'}>
                     {denied
                       ? 'No access'
-                      : restricted
-                        ? restrictedLabel(policy)
+                      : hiding.length
+                        ? restrictedLabel(hiding)
                         : 'Everything'}
                   </Badge>
                 )
@@ -177,25 +179,23 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
   )
 }
 
-function summary(data: TableAccess, policy: Policy | null) {
-  if (policy)
-    return `${restrictedReaders(policy)} Some places, such as Observatory itself, read for everyone at once, so there nobody sees more.`
+function summary(data: TableAccess) {
+  if (data.status === 'protected') {
+    const yours = data.hidden_from_you
+    return `${restrictedReaders(data.policies)} ${
+      yours
+        ? `You are one of them: ${restrictedLabel([yours]).toLowerCase()}.`
+        : 'You see all of it.'
+    }`
+  }
   if (data.status === 'open' && data.allow_listed_denied.length)
     return 'Whoever can read it sees every column and every row. The people listed here cannot read it at all.'
-  if (data.status === 'open')
-    return `Everyone sees every column and every row. To hide some of it, add an entry for ${data.table_name} under access_policies, in a file in access/tables or in phlo.yaml.`
-  if (data.status === 'not_configured')
-    return `Everyone sees every column and every row. To hide some of it, add an entry for ${data.table_name} under access_policies, in a file in access/tables or in phlo.yaml.`
+  if (data.status === 'open' || data.status === 'not_configured')
+    return 'Everyone who may read it sees every column and every row.'
   return 'The rules under access_policies can’t be applied as they are written, so phlo can’t say who sees what.'
 }
 
-function AccessSummary({
-  data,
-  policy,
-}: {
-  data: TableAccess
-  policy: Policy | null
-}) {
+function AccessSummary({ data }: { data: TableAccess }) {
   const badge = statusBadge[data.status]
   return (
     <div className="flex flex-col gap-1.5">
@@ -203,9 +203,7 @@ function AccessSummary({
         <Heading level={3}>Who sees what</Heading>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
-      <span className="text-[13px] text-muted-foreground">
-        {summary(data, policy)}
-      </span>
+      <span className="text-[13px] text-muted-foreground">{summary(data)}</span>
       {data.message ? (
         <Notice tone="bad" as="p">
           {data.message}
@@ -248,82 +246,79 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
         },
         {
           key: 'hidden',
-          head: 'Hidden from some',
+          head: 'Hidden from',
           wrap: true,
           cell: (row) =>
-            row.mask ? (
-              <span className="flex items-center gap-2">
-                <Badge variant="info" size="sm">
-                  Hidden
-                </Badge>
-                <Mono className="text-[12.5px]">{row.mask}</Mono>
+            row.masks.length ? (
+              <span className="flex flex-col gap-1">
+                {row.masks.map(({ mask, to }) => (
+                  <span key={`${to}:${mask}`}>
+                    {to}
+                    <span className="text-muted-foreground">, shown as </span>
+                    <Mono className="text-[12.5px]">{mask}</Mono>
+                  </span>
+                ))}
               </span>
             ) : (
-              <span className="text-muted-foreground">The value</span>
+              <span className="text-muted-foreground">Nobody</span>
             ),
-        },
-        {
-          key: 'others',
-          head: 'Everyone else',
-          className: 'text-muted-foreground',
-          cell: () => 'The value',
         },
       ]}
     />
   )
 }
 
-function RowFilter({ policy }: { policy: Policy }) {
+function RowFilters({ policies }: { policies: Array<Policy> }) {
+  const filters = policies.filter((policy) => policy.row_filter)
   return (
     <div className="flex flex-col gap-1.5">
       <Heading level={3} size="label">
         Rows
       </Heading>
-      {policy.row_filter ? (
-        <span className="text-[13.5px]">
-          Those people only see rows where{' '}
+      {filters.map((policy) => (
+        <span key={whom(policy)} className="text-[13.5px]">
+          Hidden from {whom(policy)}: all rows but those where{' '}
           <Mono className="rounded-[5px] bg-soft px-1.5 py-0.5 text-[12.5px]">
             {policy.row_filter}
           </Mono>
-          . Everyone else sees every row.
         </span>
-      ) : (
+      ))}
+      {!filters.length ? (
         <span className="text-[13px] text-muted-foreground">
           Everyone sees every row.
         </span>
-      )}
+      ) : null}
     </div>
   )
 }
 
-function PolicyUsers({ policy }: { policy: Policy }) {
+/** The SQL that hides a column, to change and run on the Query page. */
+function HowToHide({
+  asset,
+  data,
+}: {
+  asset: ApiAssetDetail
+  data: TableAccess
+}) {
+  const column = asset.columns.at(0)?.name ?? 'email'
+  const sql = hideSql(data.table_name, column)
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       <Heading level={3} size="label">
-        {policy.users ? 'Hidden from' : 'Who sees everything'}
+        Hide something
       </Heading>
-      <div className="flex flex-wrap gap-1.5">
-        {(policy.users ?? policy.except_users ?? []).map((user) => (
-          <Badge key={user} variant="outline">
-            <Mono>{user}</Mono>
-          </Badge>
-        ))}
-      </div>
-      <span className="text-[12.5px] text-muted-foreground">
-        {policy.users
-          ? 'Everyone else sees everything.'
-          : 'It is hidden from everyone else.'}{' '}
-        The rule is <Mono>{policy.table}</Mono>
-        {policy.catalog ? (
-          <>
-            {' '}
-            in the catalogue <Mono>{policy.catalog}</Mono>
-          </>
-        ) : (
-          ''
-        )}
-        .
+      <span className="text-[13px] text-muted-foreground">
+        An administrator can hide a column or some rows from a role, or from
+        everyone except a role, with SQL. DROP MASK shows it again.
       </span>
+      <CommandLine prompt="" what="the SQL" command={sql} />
+      <Link
+        to="/query"
+        search={{ env: data.env, sql }}
+        className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
+      >
+        Open it on the Query page
+      </Link>
     </div>
   )
 }
@@ -417,19 +412,24 @@ export function AccessTab({
   opened: ApiAssetUsage | null
   queries: ApiAssetQueryUsage | null
 }) {
-  const policy = data?.status === 'protected' ? data.policy : null
+  const hides = data?.status === 'protected'
   return (
     <div className="grid min-h-0 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_300px]">
       <section className={cn(pad, 'flex min-w-0 flex-col gap-[22px]')}>
         {data ? (
           <>
-            <AccessSummary data={data} policy={policy} />
-            {policy ? (
-              <ColumnTable rows={columnAccess(asset.columns, policy)} />
+            <AccessSummary data={data} />
+            {hides ? (
+              <>
+                <ColumnTable
+                  rows={columnAccess(asset.columns, data.policies)}
+                />
+                <RowFilters policies={data.policies} />
+                {data.enforcers.length ? <UserCheck data={data} /> : null}
+              </>
             ) : null}
-            {policy ? <RowFilter policy={policy} /> : null}
-            {policy && data.enforcers.length ? (
-              <UserCheck policy={policy} data={data} />
+            {data.enforcers.length && data.status !== 'invalid' ? (
+              <HowToHide asset={asset} data={data} />
             ) : null}
           </>
         ) : (
@@ -440,11 +440,10 @@ export function AccessTab({
         )}
       </section>
       <SidePanel from="pane">
-        {policy ? <PolicyUsers policy={policy} /> : null}
         {data ? (
           <>
             <AllowLists data={data} />
-            {policy ? <Surfaces data={data} /> : null}
+            {hides ? <Surfaces data={data} /> : null}
           </>
         ) : null}
         <Use opened={opened} queries={queries} />

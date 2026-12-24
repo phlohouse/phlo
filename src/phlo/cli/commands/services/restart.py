@@ -6,12 +6,14 @@ Requires an initialized compose project and passes mutation authorization
 before touching running services.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.helper import start_with_services
+from phlo.cli.commands.services import processes
 from phlo.cli.commands.services.common import (
     default_compose_profiles,
     default_compose_service_names,
@@ -20,6 +22,7 @@ from phlo.cli.commands.services.common import (
     run_compose,
     validate_requested_profiles,
 )
+from phlo.cli.commands.services.running import running_services
 from phlo.cli.commands.services.start import _wait_for_services_ready
 from phlo.cli.commands.services.utils import (
     ensure_compose_project,
@@ -36,6 +39,30 @@ from phlo.logging import get_logger
 logger = get_logger(__name__)
 
 RESTART_READINESS_TIMEOUT_SECONDS = 180
+
+
+def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[str] | None:
+    """Restart what runs as processes. ``None`` when there are containers to restart."""
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import containerless
+
+        processes.refuse_container_options(refused)
+        processes.stop(names)
+        containerless.start(names)
+        return names
+    if any(refused.values()) or not _only_processes(names):
+        return None
+    names = names or processes.running(Path.cwd())
+    processes.restart(names)
+    return names
+
+
+def _only_processes(names: list[str]) -> bool:
+    """Whether all that is to restart runs as a process, after ``phlo services start --native``."""
+    here = set(processes.running(Path.cwd()))
+    if not here or names:
+        return bool(here) and here.issuperset(names)
+    return not running_services(Path.cwd() / ".phlo", get_project_name())
 
 
 @click.command("restart", help="Restart Phlo infrastructure services.")
@@ -83,15 +110,9 @@ def restart_cmd(
         phlo services restart --service postgres
         phlo services restart --build
     """
-    if runs_without_containers(Path.cwd()):
-        from phlo.cli.commands.services import containerless, processes
-
-        processes.refuse_container_options(
-            {"--build": build, "--dev": dev, "--profile": profile, "--backend": backend_name}
-        )
-        restarted = parse_service_args(service)
-        processes.stop(restarted)
-        containerless.start(restarted)
+    refused = {"--build": build, "--dev": dev, "--profile": profile, "--backend": backend_name}
+    restarted = _restart_processes(parse_service_args(service), refused)
+    if restarted is not None:
         report("Restarted.", output_json=output_json, restarted=restarted)
         return
     require_container_backend(backend_name)

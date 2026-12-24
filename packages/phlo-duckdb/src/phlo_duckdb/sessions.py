@@ -92,7 +92,7 @@ async def bounded[T](
 
 
 def policies_in_force() -> AccessPolicies | None:
-    """The project's access policies. Nothing is served while they are invalid."""
+    """What is hidden from whoever reads now. Nothing is served while they are invalid."""
     try:
         return access_policies.configured_policies()
     except ValueError as exc:

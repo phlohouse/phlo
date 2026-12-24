@@ -13,7 +13,8 @@ the project's rules before it hands the change to the engine.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Literal, Protocol, runtime_checkable
 from urllib.parse import quote, unquote
@@ -66,6 +67,25 @@ class SqlChange:
 
 
 @dataclass(frozen=True)
+class GivenRows:
+    """Rows that are in no table yet, such as a data frame of a notebook.
+
+    ``columns`` are names with a type out of :data:`GIVEN_TYPE`. ``rows`` is a
+    JSON list of rows, each a list with one text or null for every column.
+    """
+
+    columns: tuple[tuple[str, str], ...]
+    rows: str
+
+
+# The types that both SQL dialects of the bundled engines read from text.
+GIVEN_TYPE = re.compile(
+    r"boolean|bigint|double|varchar|date|timestamp|timestamp with time zone|"
+    r"decimal\((?:[1-9]|[12]\d|3[0-8]),(?:\d|[12]\d|3[0-8])\)"
+)
+
+
+@dataclass(frozen=True)
 class SqlChangeResult:
     """What a change did. ``rows`` is how many it touched, where the engine says so."""
 
@@ -82,19 +102,24 @@ class ChangedBy:
 
 # An engine with users of its own runs a person's change as this user. The start of
 # the name keeps a person apart from the stack's own users, whatever they are called.
-_ENGINE_USER = "person:"
+_ENGINE_USER = "person"
 
 
-def engine_user(person: str) -> str:
-    """The user of the engine that a person's change runs as."""
-    return _ENGINE_USER + quote(person, safe="@.+-_")
+def engine_user(person: str, spared: Iterable[str] = ()) -> str:
+    """The user of the engine that a person's change runs as.
+
+    ``spared`` are the keys of the ``access_policies`` that hide nothing from them,
+    for an engine whose rules go by the name of a user.
+    """
+    return ".".join((_ENGINE_USER, *spared)) + ":" + quote(person, safe="@.+-_")
 
 
 def person_of(user: str | None) -> str | None:
     """The person whose change ``user`` made, or ``None`` when it is a user of the stack."""
-    if not user or not user.startswith(_ENGINE_USER):
+    kind, sign, person = (user or "").partition(":")
+    if not sign or kind.split(".")[0] != _ENGINE_USER:
         return None
-    return unquote(user.removeprefix(_ENGINE_USER))
+    return unquote(person)
 
 
 @runtime_checkable
@@ -114,6 +139,10 @@ class SqlWriteEngine(Protocol):
     sql_dialect: str
     display_name: str
 
+    def rows_query(self, given: GivenRows) -> str:
+        """A query that gives ``given``, so that a change can read it like a table."""
+        ...
+
     async def change(
         self,
         change: SqlChange,
@@ -130,9 +159,11 @@ class SqlWriteEngine(Protocol):
 
 
 __all__ = [
+    "GIVEN_TYPE",
     "READS_ITS_TARGET",
     "ChangeKind",
     "ChangedBy",
+    "GivenRows",
     "SqlChange",
     "SqlChangeResult",
     "SqlWriteEngine",

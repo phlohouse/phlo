@@ -19,6 +19,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
 )
 from phlo.capabilities.sql_write import SqlChangeResult
+from phlo.security.access_policy import parse_access_policies
 from phlo.table_checks import TableCheck, not_empty, table_checks_metadata
 
 from phlo_api import checks_after_change, data_changes, incidents
@@ -199,18 +200,20 @@ def test_the_tables_checks_run_after_a_change(client):
 def test_a_check_that_would_not_see_the_data_does_not_run(client, monkeypatch):
     monkeypatch.setattr(
         checks_after_change,
-        "load_project_config",
-        lambda: {
-            "access_policies": [
-                {"table": "gold.items", "users": ["bob"], "column_masks": {"amount": "NULL"}}
-            ]
-        },
+        "policies_for_reader",
+        lambda: parse_access_policies(
+            {
+                "access_policies": [
+                    {"table": "gold.items", "users": ["bob"], "column_masks": {"amount": "NULL"}}
+                ]
+            }
+        ),
     )
 
     checks = _run(client, "DELETE FROM gold.items WHERE id = 1")["change"]["checks"]
 
     assert {check["reason"] for check in checks} == {
-        "It reads a table with hidden columns or rows."
+        "It reads a table with columns or rows that are hidden from you."
     }
 
 
@@ -393,6 +396,9 @@ def test_a_notebook_cell_changes_tables_without_a_result_name(writer, monkeypatc
     class Registry:
         def cancelled(self, _record):
             return False
+
+        async def given_rows(self, _record, _name):
+            return None
 
     def cell(sql: str):
         work = CellWork("sql", sql, None)

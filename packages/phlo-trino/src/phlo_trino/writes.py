@@ -27,19 +27,30 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
 )
-from phlo.capabilities.sql_write import ChangedBy, SqlChange, SqlChangeResult, engine_user
-from phlo.config.project import load_project_config
+from phlo.capabilities.sql_write import (
+    ChangedBy,
+    GivenRows,
+    SqlChange,
+    SqlChangeResult,
+    engine_user,
+)
 from phlo.exceptions import redact_sensitive_text
 from phlo.references import quote_identifier
 from phlo.security.access_policy import AccessPolicies, policy_for_table
+from phlo.security.policies_now import policies_for_reader, project_policies
+from phlo.security.reader import current_reader
 from sqlglot import exp
 from trino.exceptions import TrinoQueryError
 
-from phlo_trino.access_control import parse_trino_policies
 from phlo_trino.resource import TrinoResource
 
 _COUNTS_ROWS = frozenset({"insert", "update", "delete", "merge", "create_table"})
 _MAX_REASON = 300
+# Iceberg keeps microseconds, and a plain TIMESTAMP has milliseconds in Trino.
+_PRECISE = {
+    "timestamp": "TIMESTAMP(6)",
+    "timestamp with time zone": "TIMESTAMP(6) WITH TIME ZONE",
+}
 # How long a stopped change gets to end, so its outcome is known.
 _SETTLE_SECONDS = 10.0
 
@@ -49,6 +60,15 @@ class TrinoSqlWrite:
 
     sql_dialect = "trino"
     display_name = "Trino"
+
+    def rows_query(self, given: GivenRows) -> str:
+        columns = ", ".join(
+            f"CAST(r[{index}] AS {_PRECISE.get(kind, kind)}) AS {quote_identifier(name)}"
+            for index, (name, kind) in enumerate(given.columns, start=1)
+        )
+        text = given.rows.replace("'", "''")
+        rows = f"CAST(json_parse('{text}') AS ARRAY(ARRAY(VARCHAR)))"
+        return f"SELECT {columns} FROM UNNEST({rows}) AS given (r)"
 
     async def change(
         self,
@@ -93,7 +113,7 @@ class _Running:
     ) -> None:
         self.change = change
         self.scope = scope
-        self.trino = TrinoResource(ref=ref, acting_as=engine_user(by.person))
+        self.trino = TrinoResource(ref=ref, acting_as=engine_user(by.person, _spared()))
         self.on_query_id = on_query_id
         self._cursor: Any = None
         self._stopped = threading.Event()
@@ -142,8 +162,8 @@ class _Running:
             schema, _, name = self.change.target.partition(".")
             if policy_for_table(policies, schema, name) is not None:
                 raise ReadOnlyQueryInvalid(
-                    f"Some columns or rows of {self.change.target} are hidden, so it cannot be "
-                    "changed with SQL here."
+                    f"Some columns or rows of {self.change.target} are hidden from you, so you "
+                    "cannot change it."
                 )
         if not self.change.reads:
             return
@@ -158,15 +178,23 @@ class _Running:
         views = sorted(str(row[0]) for row in cursor.fetchall())
         if views:
             raise ReadOnlyQueryInvalid(
-                f"{views[0]} is a view, and this project hides columns or rows of some tables. "
+                f"{views[0]} is a view, and columns or rows of some tables are hidden from you. "
                 "Read the tables themselves, so that what is hidden from you stays hidden."
             )
 
 
-def _policies() -> AccessPolicies | None:
-    """The project's access policies. Nothing is changed while they are invalid."""
+def _spared() -> list[str]:
     try:
-        return parse_trino_policies(load_project_config())
+        policies = project_policies()
+    except ValueError:
+        return []  # `_policies` says so before anything is changed
+    return policies.keys_sparing(current_reader()) if policies is not None else []
+
+
+def _policies() -> AccessPolicies | None:
+    """What is hidden from whoever changes data. Nothing is changed while that is invalid."""
+    try:
+        return policies_for_reader()
     except ValueError as exc:
         raise ReadOnlyQueryUnavailable(
             f"access_policies are invalid, so nothing is changed: {exc}"

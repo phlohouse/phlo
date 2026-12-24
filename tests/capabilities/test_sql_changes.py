@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
-from phlo.sql_changes import read_change, tables_read, target_table
+from phlo.sql_changes import names_without_schema, read_change, tables_read, target_table
 
 
 def _read(sql: str, dialect: str = "duckdb"):
@@ -145,3 +145,34 @@ def test_the_target_is_found_again_in_parsed_sql():
 
     statement = sqlglot.parse_one("INSERT INTO gold.a (x) SELECT x FROM raw.b", read="duckdb")
     assert target_table(statement).name == "a"
+
+
+def test_a_bare_name_can_stand_for_rows_that_are_given():
+    given = {"tidy": "SELECT 1 AS a"}
+    sql = "INSERT INTO gold.a SELECT * FROM tidy AS t JOIN gold.b ON b.a = t.a"
+    assert names_without_schema(sql, dialect="trino") == {"tidy"}
+    change = read_change(sql, dialect="trino", catalog="lake", given=given)
+    assert change is not None
+    assert "(SELECT 1 AS a) AS t" in change.sql
+    assert change.reads == {"gold.b"}
+
+    merged = read_change(
+        "MERGE INTO gold.a USING tidy ON a.a = tidy.a WHEN NOT MATCHED THEN INSERT (a) VALUES (tidy.a)",
+        dialect="trino",
+        catalog="lake",
+        given=given,
+    )
+    assert merged is not None
+    assert "USING (SELECT 1 AS a) AS tidy" in merged.sql
+
+    # A table, a WITH of the query and what is changed keep their names.
+    for sql in (
+        "INSERT INTO gold.a SELECT * FROM gold.tidy",
+        "INSERT INTO gold.a WITH tidy AS (SELECT 2 AS a) SELECT * FROM tidy",
+    ):
+        assert names_without_schema(sql, dialect="trino") == set()
+        change = read_change(sql, dialect="trino", catalog="lake", given=given)
+        assert change is not None
+        assert "SELECT 1" not in change.sql
+    assert names_without_schema("INSERT INTO tidy SELECT 1", dialect="duckdb") == set()
+    assert names_without_schema("SELECT * FROM tidy", dialect="duckdb") == set()
