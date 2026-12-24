@@ -1108,19 +1108,21 @@ def verify_history(api: str, binding: dict) -> dict:
 
 def query_contract(api: str, binding: dict) -> dict:
     suffix = urllib.parse.urlencode({"env": binding["env"]})
-    submitted = request(
-        f"{api}/api/v1/queries?{suffix}",
-        payload={
-            "sql": "SELECT id, label, active FROM release_acceptance.typed ORDER BY id",
-            "row_limit": 2,
-        },
-        expected=(202,),
-    )
-    for _ in range(60):
-        result = request(f"{api}/api/v1/queries/{submitted['id']}?{suffix}")
-        if result["status"] not in ("queued", "running", "cancelling"):
-            break
-        time.sleep(1)
+
+    def run_sql(sql: str) -> dict:
+        submitted = request(
+            f"{api}/api/v1/queries?{suffix}",
+            payload={"sql": sql, "row_limit": 2},
+            expected=(202,),
+        )
+        for _ in range(60):
+            result = request(f"{api}/api/v1/queries/{submitted['id']}?{suffix}")
+            if result["status"] not in ("queued", "running", "cancelling"):
+                break
+            time.sleep(1)
+        return {**result, "id": submitted["id"]}
+
+    result = run_sql("SELECT id, label, active FROM release_acceptance.typed ORDER BY id")
     if (
         result["status"] != "completed"
         or sorted(result["result"]["rows"], key=lambda row: row["id"]) != ROWS
@@ -1128,18 +1130,30 @@ def query_contract(api: str, binding: dict) -> dict:
         or result["nessie_ref"] != binding["nessie_ref"]
     ):
         raise golden.CandidateError("Bounded public query or durable evidence failed")
-    for sql in ("DELETE FROM release_acceptance.typed", "SET SESSION query_max_run_time = '1h'"):
+    for payload in (
+        {"sql": "DELETE FROM release_acceptance.typed", "read_only": True},
+        {"sql": "SET SESSION query_max_run_time = '1h'"},
+    ):
         request(
-            f"{api}/api/v1/queries?{suffix}", payload={"sql": sql, "row_limit": 2}, expected=(422,)
+            f"{api}/api/v1/queries?{suffix}", payload={**payload, "row_limit": 2}, expected=(422,)
         )
+    # A change on a table of its own, so what the other steps check stays as it is.
+    for sql in (
+        "CREATE TABLE release_acceptance.from_sql AS SELECT id FROM release_acceptance.typed",
+        "DROP TABLE release_acceptance.from_sql",
+    ):
+        changed = run_sql(sql)
+        if changed["status"] != "completed":
+            raise golden.CandidateError(f"Change with SQL failed: {changed.get('error')}")
     history = request(f"{api}/api/v1/queries/history?{suffix}")
-    if not any(item["id"] == submitted["id"] for item in history["items"]):
+    if not any(item["id"] == result["id"] for item in history["items"]):
         raise golden.CandidateError("Completed query is absent from durable public history")
     return {
-        "query_id": submitted["id"],
+        "query_id": result["id"],
         "durable_evidence": True,
-        "write_denied": True,
+        "read_only_write_denied": True,
         "session_override_denied": True,
+        "changed_with_sql": True,
     }
 
 

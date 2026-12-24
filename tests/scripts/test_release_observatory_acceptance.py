@@ -382,7 +382,7 @@ def test_published_ports_require_explicit_loopback(host, config, observatory, mo
             observatory.verify_ports(config)
 
 
-@pytest.mark.parametrize("fault", [None, "failed", "rows", "evidence", "ref", "history"])
+@pytest.mark.parametrize("fault", [None, "failed", "rows", "evidence", "ref", "change", "history"])
 def test_query_acceptance_requires_retained_rows_and_durable_history(
     fault, observatory, monkeypatch
 ):
@@ -412,13 +412,19 @@ def test_query_acceptance_requires_retained_rows_and_durable_history(
             completed,
             {},
             {},
+            {"id": "change-1"},
+            {"status": "failed" if fault == "change" else "completed", "error": "refused"},
+            {"id": "change-2"},
+            {"status": "completed"},
             {"items": [] if fault == "history" else [{"id": "query-19"}]},
         ]
     )
     monkeypatch.setattr(observatory, "request", lambda *args, **kwargs: next(responses))
     monkeypatch.setattr(observatory, "time", SimpleNamespace(sleep=lambda _: None))
     if fault is not None:
-        with pytest.raises(observatory.golden.CandidateError, match="evidence|history"):
+        with pytest.raises(
+            observatory.golden.CandidateError, match="evidence|history|Change with SQL"
+        ):
             observatory.query_contract(
                 "http://synthetic.invalid", {"env": "analytics", "nessie_ref": "candidate-ref"}
             )
@@ -428,8 +434,9 @@ def test_query_acceptance_requires_retained_rows_and_durable_history(
         ) == {
             "query_id": "query-19",
             "durable_evidence": True,
-            "write_denied": True,
+            "read_only_write_denied": True,
             "session_override_denied": True,
+            "changed_with_sql": True,
         }
 
 
