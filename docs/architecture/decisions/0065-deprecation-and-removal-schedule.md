@@ -4,6 +4,8 @@
 
 **Accepted (back-filled 2026-10-30)**
 
+Amended (2026-12-24): the deadline of 0.19.0 in decision 2 has passed, and everything on that list was removed. [ADR 0100](0100-stability-deprecation-and-upgrade-paths.md) now holds the rules and the register of changes. Before 1.0 a name may also be removed at once, if the register records the decision.
+
 - Original decision: September–October 2026
 - Evidence: issue [#860](https://github.com/phlohouse/phlo/issues/860) and
   [#899](https://github.com/phlohouse/phlo/pull/899) (merged 2026-09-04,

@@ -6,6 +6,8 @@ Date: 2025-12-14
 
 Accepted
 
+Amended (2026-12-24): the page described here no longer exists. Observatory reads checks from `/api/v1`, which works with every orchestrator ([ADR 0127](0127-observatory-on-any-orchestrator.md)), and does not call Dagster itself.
+
 ## Context
 
 Observatory needs a unified view of quality across assets with:
