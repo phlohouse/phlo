@@ -535,6 +535,8 @@ def _require_none_under_way(root: Path) -> None:
     """Refuse while another deploy works; then its half-way state is not a failure."""
     if holds.deploy_at_work(root):
         raise _under_way()
+    if holds.paused(root):
+        raise DeployError("A backup or restore is at work", hint="run this again when it is done")
     _require_no_unfinished(root)
 
 

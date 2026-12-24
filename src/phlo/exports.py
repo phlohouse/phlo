@@ -317,12 +317,14 @@ def export(
     destination: str | Path,
     outputs: Mapping[str, str],
     depends_on: Sequence[str] = (),
+    reads: Sequence[str] = (),
     group: str = "exports",
     resources: Iterable[str] = (),
     max_retries: int = 0,
     retry_delay_seconds: int = 30,
     deliver_to: Sequence[str] = (),
     cron: str | None = None,
+    metadata: Mapping[str, Any] | None = None,
 ) -> Callable[[Callable[[ExportContext], None]], Callable[[ExportContext], None]]:
     """Register one executable asset for a complete named file export set.
 
@@ -337,7 +339,12 @@ def export(
     without doing work; once the set is published locally it is delivered to
     each one, and the run fails if any destination did not accept it.
 
+    ``reads`` names the ``schema.table``s the writer reads. The export then runs
+    after every asset that writes them, so ``depends_on`` is only for an asset
+    whose table phlo cannot tell.
+
     ``cron`` writes the set on a schedule, as five fields (``"0 7 * * *"``).
+    ``metadata`` is kept with the asset, for tools that read it.
     """
     if cron is not None and (problems := cron_problems(cron)):
         raise ValueError(f"Export {name!r}: {' '.join(problems)}")
@@ -347,6 +354,8 @@ def export(
     if isinstance(deliver_to, str):
         raise ValueError("deliver_to takes a list of destination names, not one string")
     destinations = tuple(deliver_to)
+    if isinstance(reads, str):
+        raise ValueError("reads takes a list of tables, not one string")
     if any(not isinstance(item, str) or not item for item in destinations):
         raise ValueError("deliver_to names must be non-empty strings")
     if len(set(destinations)) != len(destinations):
@@ -371,7 +380,7 @@ def export(
                 manifest, manifest_path = _publish(
                     root, context, paths, Path(attempt) / "set", make_current=wap_run_id is None
                 )
-            metadata: dict[str, object] = {
+            result: dict[str, object] = {
                 "phlo/export_manifest": asdict(manifest),
                 "phlo/export_manifest_path": str(manifest_path),
                 "phlo/export_current_path": str(root / "current.json"),
@@ -380,14 +389,14 @@ def export(
             if wap_run_id is not None:
                 # Audited data only leaves the stack once the run is published.
                 held = _hold_for_publication(wap_run_id, name, root, manifest_path, destinations)
-                metadata["phlo/export_held_until_published"] = str(held)
+                result["phlo/export_held_until_published"] = str(held)
             elif targets:
                 from phlo.export_delivery import build_delivery, deliver
 
-                metadata["phlo/export_deliveries"] = deliver(
+                result["phlo/export_deliveries"] = deliver(
                     build_delivery(manifest, manifest_path), targets
                 )
-            yield MaterializeResult(metadata=metadata)
+            yield MaterializeResult(metadata=result)
 
         register_capability(
             "asset",
@@ -397,8 +406,10 @@ def export(
                 description=writer.__doc__,
                 kinds={"file"},
                 deps=list(dependencies),
+                reads=dict.fromkeys(reads),
                 resources=set(resources),
                 metadata={
+                    **(metadata or {}),
                     "phlo/export_outputs": {key: str(path) for key, path in paths.items()},
                     "phlo/export_destination": str(root),
                     "phlo/export_deliver_to": list(destinations),

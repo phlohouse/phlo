@@ -314,6 +314,9 @@ class NativeProcessManager:
                 command,
                 cwd=cwd,
                 env=env,
+                # With the terminal's, a terminal or an ssh command would stay open for as
+                # long as the service runs.
+                stdin=subprocess.DEVNULL,
                 stdout=stdout,
                 stderr=subprocess.STDOUT,
                 text=True,

@@ -165,7 +165,7 @@ def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):
     monkeypatch.setattr("phlo.alerts.collect_source_events", lambda _state: ([], {}))
     monkeypatch.setattr("phlo.alerts.notify", sent.extend)
     answers = [([stale], {"a"}), ([stale], {"a"}), ([], set()), ([stale], {"a"})]
-    monkeypatch.setattr(module, "freshness_events", lambda *_args: answers.pop(0))
+    monkeypatch.setattr(module, "freshness_events", lambda *_args, **_options: answers.pop(0))
     schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     counts = []
     for _ in range(4):
@@ -184,3 +184,92 @@ def test_retention_runs_once_a_day(shop, monkeypatch):
         if "retention" in schedules._jobs:
             schedules._jobs["retention"].join()
     assert ran == [1]
+
+
+def _built(launch) -> list[tuple[str, str | None]]:
+    return [
+        (key, unit["partition"])
+        for run in launch["plan"]["runs"]
+        for unit in run["units"]
+        for key in unit["assets"]
+    ]
+
+
+def _loaded(shop, asset: str, *days: str) -> None:
+    shop.store.accept_loads(
+        [{"asset": asset, "partition_key": day, "loaded_at": 1.0, "run_id": None} for day in days]
+    )
+
+
+def _daily_schedules(shop, asset):
+    daily = PartitionSpec(kind="daily")
+    shop.add(
+        asset("a", cron="0 * * * *", partitions=daily),
+        asset("b", cron="0 * * * *", partitions=daily),
+        asset("model", ("a", "b"), cron="0 * * * *"),
+    )
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
+    schedules.tick(_at(8))
+    return schedules
+
+
+def test_a_run_first_loads_the_days_that_were_missed(shop, asset):
+    schedules = _daily_schedules(shop, asset)
+    _loaded(shop, "a", "2026-03-05", "2026-03-07")
+    _loaded(shop, "b", "2026-03-07")
+    schedules.tick(_at(9))
+    [launch] = _launches(shop)
+    assert _built(launch) == [
+        ("a", "2026-03-06"),
+        ("a", "2026-03-08"),
+        ("b", "2026-03-08"),
+        ("a", "2026-03-09"),
+        ("b", "2026-03-09"),
+        ("model", None),
+    ]
+    assert launch["plan"]["keep_going"]
+    # The same day is not looked at again until tomorrow, whatever became of it.
+    shop.store.finish_launch(launch["launch_id"], "failed")
+    schedules.tick(_at(10))
+    [again] = _launches(shop)
+    assert _built(again) == [("a", "2026-03-09"), ("b", "2026-03-09"), ("model", None)]
+
+
+def test_missed_days_can_be_left_alone(shop, asset, tmp_path, monkeypatch):
+    (tmp_path / "phlo.yaml").write_text("schedules: {catch_up_days: 0}\n")
+    monkeypatch.chdir(tmp_path)
+    schedules = _daily_schedules(shop, asset)
+    _loaded(shop, "a", "2026-03-05")
+    schedules.tick(_at(9))
+    [launch] = _launches(shop)
+    assert ("a", "2026-03-08") not in _built(launch)
+
+
+def test_a_staged_launch_is_made_for_each_missed_day(shop, asset, monkeypatch):
+    monkeypatch.setattr(module.wap, "enabled", lambda: True)
+    monkeypatch.setattr(Schedules, "_tick_wap", lambda self, now: None)
+    schedules = _daily_schedules(shop, asset)
+    _loaded(shop, "a", "2026-03-07")
+    schedules.tick(_at(9))
+    assert [_built(launch) for launch in _launches(shop)] == [
+        [("a", "2026-03-08")],
+        [("a", "2026-03-09"), ("b", "2026-03-09"), ("model", None)],
+    ]
+
+
+def test_tidying_and_the_heartbeat_run_when_asked_for(shop, asset, tmp_path, monkeypatch):
+    (tmp_path / "phlo.yaml").write_text(
+        "schedules: {heartbeat: 'https://hc.example/x', tidy: 0 4 * * *}\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    did = []
+    monkeypatch.setattr(module, "send_heartbeat", lambda: did.append("heartbeat"))
+    monkeypatch.setattr(module, "tidy_tables", lambda: did.append("tidy"))
+    shop.add(asset("a"))
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
+    assert schedules.describe() == ["tidying tables: 0 4 * * * (UTC)", "heartbeat: every 5 minutes"]
+    schedules.tick(_at(3))
+    schedules._jobs["heartbeat"].join()
+    schedules.tick(_at(5))
+    schedules._jobs["tidying"].join()
+    assert did == ["heartbeat", "tidy"]

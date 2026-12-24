@@ -28,7 +28,9 @@ The other way to be late happened to the same shop. A phone without a signal sen
 
 ## How Phlo does it
 
-For the first, set `freshness_hours`. The numbers are hours until a warning and hours until a failure:
+For the first, you often need to do nothing. Phlo knows when a table is due, because it has a [schedule](assets-partitions-and-schedules.md#schedules). If the table is not loaded two hours after that time, it is late. `late_after_hours` under [`schedules`](../reference/configuration.md#schedules) changes the two hours.
+
+For a table without a schedule, or with a limit of its own, set `freshness_hours`. The numbers are hours until a warning and hours until a failure:
 
 ```python
 @phlo.ingest.dlt(

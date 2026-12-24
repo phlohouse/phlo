@@ -36,7 +36,7 @@ The first four are still the first choice when several providers are installed a
 
 - **Stay with DuckLake.** Rejected at the time for the two failures above.
 - **Spark in place of Trino.** Allowed by the plan and never built.
-- **Delta Lake, Hudi or another catalogue.** No comparison is recorded.
+- **Delta Lake, Hudi or another catalogue.** No comparison was recorded at the time. Looking back on 2026-12-24, the catalogue decides it: the plan wanted branches over several tables, and Nessie offers them for Iceberg tables. Delta can be used as another table store, without branches.
 
 ## Related
 

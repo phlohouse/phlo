@@ -22,6 +22,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 import click
+from phlo.cache_folders import mark_cache
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 
@@ -109,7 +110,7 @@ def download_engine(repository: str, digest: str, executable: str, target: Path)
         if not found:
             raise _failed(f"phlo-transform has no published engine for {system}/{architecture}")
         layers = registry.manifest(found["digest"])["layers"]
-        target.parent.mkdir(parents=True, exist_ok=True)
+        mark_cache(target.parent)
         with tempfile.TemporaryDirectory(dir=target.parent) as temporary:
             layer = Path(temporary) / "layer"
             registry.save_blob(layers[-1]["digest"], layer)

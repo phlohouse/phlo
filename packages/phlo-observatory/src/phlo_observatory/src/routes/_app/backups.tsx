@@ -2,8 +2,6 @@
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { CommandLine } from '@/components/activity/command-line'
-import { PageTitle } from '@/components/activity/panel'
 import { BackupDialog } from '@/components/host/backup-changes'
 import { BackupPane } from '@/components/host/backup-pane'
 import { ListTop } from '@/components/host/list-top'
@@ -73,12 +71,11 @@ function BackupsPage() {
   const zone = useTimeZone()
   const [ask, setAsk] = React.useState<BackupAsk | null>(null)
   const found = look?.result ?? null
-  const canMake = found !== null && !found.not_possible
   useRefresh(look?.looking ? 2 : 30, look !== null && ask === null)
   return (
     <>
-      <Header found={canMake ? found : null} onAsk={setAsk} />
-      {look && canMake ? (
+      <Header found={found} onAsk={setAsk} />
+      {look && found ? (
         <Found
           found={found}
           above={<ListTop look={look} host={host} busy={ask !== null} />}
@@ -113,7 +110,6 @@ function Header({
   found,
   onAsk,
 }: {
-  /** None when phlo cannot back this lakehouse up. */
   found: Backups | null
   onAsk: (ask: BackupAsk) => void
 }) {
@@ -138,25 +134,7 @@ function Nothing({ look }: { look: BackupsLook | null }) {
         A backup holds every table and every password of this lakehouse.
       </EmptyState>
     )
-  return look.result ? <ByHand /> : <NotSeen what="the backups" look={look} />
-}
-
-/** A puddle: its data is ordinary files. */
-function ByHand() {
-  return (
-    <>
-      <PageTitle title="This lakehouse is a folder, so back up the folder">
-        It runs without containers. Its tables, settings and passwords are
-        ordinary files in the project’s folder. Stop phlo first, so that no file
-        changes while you copy it, then start it again.
-      </PageTitle>
-      <div className="flex max-w-xl flex-col gap-2">
-        <CommandLine command="phlo services stop" />
-        <CommandLine command="cp -a . ../my-lakehouse-backup" />
-        <CommandLine command="phlo services start" />
-      </div>
-    </>
-  )
+  return <NotSeen what="the backups" look={look} />
 }
 
 const shownFirst = 30

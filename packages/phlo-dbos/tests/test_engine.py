@@ -127,6 +127,36 @@ def test_a_group_records_what_happened_to_each_of_its_assets(shop, asset):
     assert rows["bad"]["materialized_at"] is None and rows["untouched"]["materialized_at"] is None
 
 
+def test_a_failure_holds_back_only_the_members_of_a_group_that_need_it(shop, asset):
+    asked = []
+
+    def build(_runtime, keys):
+        asked.append(set(keys))
+        return RunGroupResult({key: [MaterializeResult(status="success")] for key in keys}, None)
+
+    def fail(_runtime):
+        raise ValueError("no items today")
+
+    group = RunGroupSpec(name="tool", fn=build)
+    shop.add(
+        asset("items", body=fail),
+        asset("customers"),
+        asset("clean_items", ("items",), group=group),
+        asset("clean_customers", ("customers",), group=group),
+        asset("sales", ("clean_items", "clean_customers")),
+    )
+    launch = shop.plan("items", "customers", "clean_items", "clean_customers", "sales")
+    assert shop.run(launch) == "failed"
+    assert asked == [{"clean_customers"}]
+    assert shop.states(launch) == {
+        "items": "failed",
+        "customers": "success",
+        "clean_items": "skipped",
+        "clean_customers": "success",
+        "sales": "skipped",
+    }
+
+
 def test_an_asset_its_group_left_out_is_skipped_without_failing_the_run(shop, asset):
     group = _group({"good": "success"})
     shop.add(

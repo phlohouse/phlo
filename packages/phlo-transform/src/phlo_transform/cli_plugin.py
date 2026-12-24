@@ -33,9 +33,15 @@ from phlo_transform.binary import (
     install_from_source,
     run_cli,
 )
+from phlo_transform.contract import (
+    add_to_workspace,
+    contract_text,
+    existing_columns,
+    model_columns,
+)
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.translate import translate_dbt_project
-from phlo_transform.workspace import TransformWorkspace, load_workspace
+from phlo_transform.workspace import WORKSPACE_MARKER, TransformWorkspace, load_workspace
 
 
 def _project_root() -> Path:
@@ -276,6 +282,55 @@ def explain_cmd(model: str, as_json: bool) -> None:
     """Explain one model: SQL, columns, lineage, and state."""
     settings = _settings()
     _forward(_require_workspace(settings), "explain", [model], settings=settings, as_json=as_json)
+
+
+@transform_group.command("contract")
+@click.argument("model")
+@click.option("--dry-run", is_flag=True, help="Print the contract without writing it.")
+@json_option
+def contract_cmd(output_json: bool, model: str, dry_run: bool) -> None:
+    """Promise a model's columns: write them, with their types, into phlo.toml.
+
+    After that, a change that drops or renames one of them, or gives it another
+    type, builds nothing.
+    """
+    if not dry_run:
+        enforce_surface_mutation_authorization("transform.contract", get_transform_adapter)
+    settings = _settings()
+    workspace = _require_workspace(settings)
+    found = workspace.model(model) or next(
+        (item for item in workspace.models if item.leaf_name == model), None
+    )
+    if found is None:
+        raise user_error(f"there is no model called {model}", run="phlo transform list")
+    listed = existing_columns(workspace.root, found.name)
+    columns = model_columns(workspace, found, settings)
+    if listed:
+        missing = [name for name in columns if name not in listed]
+        raise user_error(
+            f"{found.name} already has a contract",
+            details=[
+                f"Columns that it leaves out: {', '.join(missing)}"
+                if missing
+                else "It lists every column",
+                f"To write it again, take its lines out of {WORKSPACE_MARKER} first",
+            ],
+        )
+    if not columns:
+        raise user_error(
+            f"nothing tells which columns {found.name} has yet",
+            run=f"phlo materialize {found.leaf_name}",
+        )
+    text = contract_text(found.name, columns)
+    path = None if dry_run else add_to_workspace(workspace.root, text)
+    if output_json:
+        echo_json({"model": found.name, "columns": columns, "written": str(path) if path else None})
+        return
+    click.echo(text)
+    if untyped := [name for name, kind in columns.items() if kind is None]:
+        click.echo(f"No type is known for: {', '.join(untyped)}. Only the name is promised.")
+    if path:
+        click.echo(f"Added to {path}")
 
 
 @transform_group.command("lineage")

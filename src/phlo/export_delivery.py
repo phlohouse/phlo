@@ -99,20 +99,13 @@ def _installed() -> list[tuple[str, ExportDestination]]:
     ]
 
 
-def _ensure_discovered() -> None:
-    if _installed():
-        return
-    from phlo.application.discovery import discover_capabilities
-
-    discover_capabilities()
-
-
 def resolve_targets(names: Iterable[str], project_root: Path | None = None) -> list[ResolvedTarget]:
     """Resolve destination names to targets, with secrets expanded and settings checked.
 
     Raises ExportsConfigError for an unknown name, a missing secret, a URL no
     installed destination recognises (or two claim equally), or settings the
-    destination rejects. Messages show a URL's scheme and host only.
+    destination rejects. Messages show a URL's scheme and host only. The installed
+    destinations must have been discovered, as they are wherever an export runs.
     """
     names = list(names)
     if not names:
@@ -126,7 +119,6 @@ def resolve_targets(names: Iterable[str], project_root: Path | None = None) -> l
             f"exports.destinations has no {', '.join(repr(n) for n in unknown)} "
             f"(configured: {known}). Add it to phlo.yaml."
         )
-    _ensure_discovered()
     installed = _installed()
     lookup = project_secret_lookup(root)
     resolved: list[ResolvedTarget] = []

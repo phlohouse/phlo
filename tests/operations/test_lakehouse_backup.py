@@ -347,7 +347,7 @@ def test_state_paths_cover_secrets_env_layers_and_writable_project_binds(tmp_pat
 def test_project_files_restore_replaces_exactly(tmp_path) -> None:
     project = _project(tmp_path)
     stack = FakeStack(project, running=[], model=_model(project))
-    evidence = project_files.backup(stack, tmp_path / "out")
+    evidence = project_files.backup(project, project_files.state_paths(stack), tmp_path / "out")
 
     (project / ".phlo" / "secrets" / ".env").write_text("POSTGRES_PASSWORD=two\n")
     (project / ".phlo" / "secrets" / "extra").write_text("stale")
@@ -375,7 +375,7 @@ def test_project_files_leave_tool_caches_out_and_in_place(tmp_path, monkeypatch)
     (state / ".local" / "share" / "uv" / "credentials").write_text("tool state")
     (state / "runs" / "kept").write_text("state")
     stack = FakeStack(project, running=[], model=_model(project))
-    evidence = project_files.backup(stack, tmp_path / "out")
+    evidence = project_files.backup(project, project_files.state_paths(stack), tmp_path / "out")
     with tarfile.open(tmp_path / "out" / project_files.ARCHIVE_NAME) as tar:
         assert not [name for name in tar.getnames() if ".cache" in name or ".local" in name]
 
@@ -404,7 +404,7 @@ def test_project_files_leave_tool_caches_out_and_in_place(tmp_path, monkeypatch)
 def test_project_files_restore_removes_a_directory_that_was_absent(tmp_path) -> None:
     project = _project(tmp_path)
     stack = FakeStack(project, running=[], model=_model(project))
-    evidence = project_files.backup(stack, tmp_path / "out")
+    evidence = project_files.backup(project, project_files.state_paths(stack), tmp_path / "out")
     (project / ".phlo" / "compose.local.yaml").mkdir()
     (project / ".phlo" / "compose.local.yaml" / "stray").write_text("x")
 
@@ -420,7 +420,7 @@ def test_project_files_refuse_symlinked_paths(tmp_path) -> None:
     stack = FakeStack(project, running=[], model=_model(project))
 
     with pytest.raises(RuntimeError, match="symlinked"):
-        project_files.backup(stack, tmp_path / "out")
+        project_files.backup(project, project_files.state_paths(stack), tmp_path / "out")
 
 
 # --- verify -----------------------------------------------------------------

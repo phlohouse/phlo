@@ -186,7 +186,10 @@ def _clean_wal(
 ) -> dict[str, Any]:
     from phlo.backup import capabilities, pitr
     from phlo.backup.stack import ComposeStack
+    from phlo.config.project import runs_without_containers
 
+    if stack is None and runs_without_containers(project_dir):
+        return {}  # Only a database in a container archives its WAL.
     stack = stack or ComposeStack(project_dir)
     declared = capabilities.pitr_services(stack)
     if not declared:

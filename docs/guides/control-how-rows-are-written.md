@@ -293,13 +293,7 @@ def customers(partition_date: str): ...
 
 Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give different codes. If they should match, change them to lower case in your function first. Values inside nested objects are not covered, and empty values stay empty.
 
-**Keep the key.** It is `PHLO_PII_HASH_KEY` in the project's secrets, and `phlo services init` generates it. A puddle has no services, so make one yourself:
-
-```bash
-uv run python -c "import secrets; print(secrets.token_hex(32))" | uv run phlo secrets set PHLO_PII_HASH_KEY --stdin
-```
-
-A new key gives new codes, so older rows no longer join to newer ones, and you would have to load the table again. Without a key of at least 32 characters the run fails before it reads the source. [Manage secrets](manage-secrets.md) shows how to read and back up secrets.
+**Keep the key.** It is `PHLO_PII_HASH_KEY` in the project's secrets. `phlo services init` makes it, and on a puddle the first load that needs it does. A new key gives new codes, so older rows no longer join to newer ones, and you would have to load the table again. If you set a key yourself, it needs at least 32 characters. [Manage secrets](manage-secrets.md) shows how to read and back up secrets.
 
 `pii` and `on_schema_change` also work on `@phlo.ingest.sling`. Airbyte writes straight to its destination, so Phlo cannot change its rows, and refuses both settings there.
 

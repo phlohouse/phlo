@@ -254,11 +254,6 @@ def test_options_for_containers_are_refused(project: Path, command: tuple[str, .
     assert "needs containers, and this project runs without them" in refused.output
 
 
-def test_a_backup_says_how_to_copy_a_project_without_containers(project: Path) -> None:
-    result = _phlo("backup", "create")
-    assert result.exit_code != 0 and "copy the folder" in result.output
-
-
 def test_a_package_that_turns_out_to_need_containers_is_not_kept(
     project: Path, services, monkeypatch: pytest.MonkeyPatch
 ) -> None:

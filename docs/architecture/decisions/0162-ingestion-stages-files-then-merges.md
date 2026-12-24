@@ -21,6 +21,19 @@ A source can fail halfway, and a load is often run again. If rows go straight fr
 3. **Other ways to write are an argument**, `merge_strategy`: `append`, `replace` and, since October 2026, `history` ([ADR 0176](0176-a-write-never-changes-a-schema-silently.md)).
 4. **The table store does the second step**, not dlt. dlt therefore needs no knowledge of Iceberg, and another store can take its place.
 
+## Why this makes sense (written afterwards)
+
+No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
+
+For dlt in place of Airbyte:
+
+- **It adds no services.** Before #12 the Compose file had 22 services, and 7 of them were Airbyte's. dlt is a library that runs inside the load.
+- **A load is code in the project.** It can be reviewed, tested and versioned with the tables that it fills. A connection in Airbyte is set up on a page, and lives in Airbyte's own database.
+- **The rows pass through Phlo.** It can check them against the contract, hide personal data and refuse the load before anything is stored. Airbyte writes to the destination by itself.
+- **A source without a ready connector is a small Python function.**
+
+What speaks against it: Airbyte has many more ready connectors, and people who do not write Python can use it. Phlo can therefore start the syncs of an Airbyte that you run. That one is outside the stack also because Airbyte no longer supports Docker Compose ([ADR 0129](0129-airbyte-runs-outside-the-stack.md)).
+
 ## Consequences
 
 - A failed load can be repeated without cleaning up first.

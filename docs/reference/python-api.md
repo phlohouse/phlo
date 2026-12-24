@@ -56,7 +56,7 @@ The asset is called `dlt_events`, after the table. The function gets the day to 
 | `partitioned` | `True` | Each run loads one day. With `False`, a run loads everything and the function gets an empty text. |
 | `interval_column` | none | Each run loads the rows that changed in one stretch of time, by this column. The function then takes `data_interval`. See [Load data by time interval](../guides/data-intervals.md). |
 | `interval_lookback` | none | Starts each interval this much earlier, to catch late rows. |
-| `cron` | none | A schedule, such as `"0 2 * * *"`. |
+| `cron` | [`schedules.cron`](configuration.md#schedules) | A schedule, such as `"0 2 * * *"`, or `"never"`. |
 | `allow_empty` | see below | Whether a load without rows succeeds. |
 | `max_runtime_seconds` | `300` | A run that takes longer is stopped. |
 | `max_retries` | `3` | How often to try again after a [temporary failure](#which-failures-are-tried-again). |
@@ -204,13 +204,17 @@ Writes a complete set of files, and can send them somewhere. [Export and send fi
 | `name` | required | The name of the export and of its folder. |
 | `destination` | required | The local folder to write in. |
 | `outputs` | required | The files: a name for each, and its path inside the set. |
-| `depends_on` | none | Assets that must be loaded first. |
+| `reads` | none | The tables that your function reads, as `schema.table`. The export runs after whatever writes them. |
+| `depends_on` | none | Assets that must be loaded first, for a table that Phlo cannot place. |
 | `deliver_to` | none | Names from [`exports.destinations`](configuration.md#exports) to send the set to. |
-| `cron` | none | A schedule. |
+| `cron` | [`schedules.cron`](configuration.md#schedules) | A schedule, or `"never"`. |
 | `group` | `"exports"` | The group that it is shown in. |
 | `resources` | none | Resources that your function needs. |
 | `max_retries` | `0` | How often to try again after a temporary failure. |
 | `retry_delay_seconds` | `30` | How long to wait before that. |
+| `metadata` | none | Values to keep with the asset, for tools that read them. |
+
+To export one table as it is, you need no function: see [`exports.tables`](configuration.md#exports).
 
 Your function gets an `ExportContext`:
 
@@ -305,7 +309,7 @@ def daily_sales_access() -> None: ...
 
 ### Backfills and schedules
 
-Give a load a schedule with `cron`:
+[`schedules.cron`](configuration.md#schedules) in `phlo.yaml` sets one time for the whole project. Give a load a time of its own with `cron`:
 
 ```python
 import phlo

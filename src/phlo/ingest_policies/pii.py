@@ -11,8 +11,10 @@
 The transform works on dict rows, pandas frames and Arrow tables, so an engine
 applies it wherever it sees rows before they reach a queryable table (a map step
 for an in-flight engine, the staged Arrow batch for a staging engine). The key
-is a generated project secret (``PHLO_PII_HASH_KEY``); a missing or weak key
-stops the run before the source is read, and there is no unkeyed fallback.
+is a generated project secret (``PHLO_PII_HASH_KEY``). ``phlo services`` makes it
+for a project whose services are containers; any other project gets it on first
+use. A weak key, or one that cannot be made, stops the run before the source is
+read, and there is no unkeyed fallback.
 """
 
 from __future__ import annotations
@@ -20,13 +22,22 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import secrets
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal, get_args
 
 from phlo.config.env import resolve_project_root
-from phlo.config.project_secrets import ProjectSecretsError, read_project_secrets
+from phlo.config.project import runs_without_containers
+from phlo.config.project_secrets import (
+    ProjectSecretsError,
+    read_project_secrets,
+    update_project_secrets,
+)
 from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+from phlo.process_lock import hold_lock
 
 PiiAction = Literal["hash", "drop", "redact"]
 PII_ACTIONS: tuple[str, ...] = get_args(PiiAction)
@@ -34,10 +45,14 @@ PII_KEY_NAME = "PHLO_PII_HASH_KEY"
 REDACTED = "[REDACTED]"
 MIN_KEY_LENGTH = 32
 
+_SET_KEY_HINT = f'Set one yourself: phlo secrets set {PII_KEY_NAME} "$(openssl rand -hex 32)"'
 _CREATE_KEY_HINTS = [
-    f"Run `phlo services start`: it generates {PII_KEY_NAME} for projects that lack it",
-    f'Or set one yourself: phlo secrets set {PII_KEY_NAME} "$(openssl rand -hex 32)"',
+    f"Run `phlo services start`: it makes {PII_KEY_NAME} for a project that lacks it",
+    _SET_KEY_HINT,
 ]
+_KEY_LOCK_SECONDS = 10.0
+
+logger = get_logger(__name__)
 
 
 def normalize_pii_policy(
@@ -112,31 +127,55 @@ def _field_names(schema: Any) -> set[str]:
     return names
 
 
+def _create_key(phlo_dir: Path) -> str:
+    """Make and store the key, once however many runs ask for it at the same time."""
+    phlo_dir.mkdir(exist_ok=True)
+    deadline = time.monotonic() + _KEY_LOCK_SECONDS
+    while True:
+        with hold_lock(phlo_dir / "pii-key.lock") as held:
+            if held:
+                if value := read_project_secrets(phlo_dir).get(PII_KEY_NAME, ""):
+                    return value
+                value = secrets.token_hex(32)
+                update_project_secrets(phlo_dir, {PII_KEY_NAME: value})
+                logger.info("pii_key_created", name=PII_KEY_NAME)
+                return value
+        if time.monotonic() >= deadline:
+            raise ProjectSecretsError("another run has been making it for too long")
+        time.sleep(0.05)
+
+
 def resolve_pii_key(project_root: Path | str | None = None) -> bytes:
-    """Return the project's HMAC key, failing closed when it is missing or weak.
+    """Return the project's HMAC key, failing closed when there is none or it is weak.
 
     It lives in the project's secrets store, which is decrypted in memory when it is
-    encrypted (containers receive the same values as a mounted file).
+    encrypted (containers receive the same values as a mounted file). A project
+    without containers has no step that makes its secrets, so its key is made here.
 
     Raises: PhloConfigError naming how to create the key.
     """
-    phlo_dir = resolve_project_root(project_root) / ".phlo"
+    root = resolve_project_root(project_root)
+    phlo_dir = root / ".phlo"
+    makes_its_own = runs_without_containers(root)
+    hints = [_SET_KEY_HINT] if makes_its_own else _CREATE_KEY_HINTS
     try:
         value = read_project_secrets(phlo_dir).get(PII_KEY_NAME, "")
-    except ProjectSecretsError as exc:
+        if not value and makes_its_own:
+            value = _create_key(phlo_dir)
+    except (ProjectSecretsError, OSError) as exc:
         raise PhloConfigError(
-            message=f"Cannot read {PII_KEY_NAME} for pii hashing: {exc}",
-            suggestions=_CREATE_KEY_HINTS,
+            message=f"Cannot read or make {PII_KEY_NAME} for pii hashing: {exc}",
+            suggestions=hints,
         ) from exc
     if not value:
         raise PhloConfigError(
             message=f"{PII_KEY_NAME} is not set, so pii hashing cannot run (no unkeyed fallback)",
-            suggestions=_CREATE_KEY_HINTS,
+            suggestions=hints,
         )
     if len(value) < MIN_KEY_LENGTH:
         raise PhloConfigError(
             message=f"{PII_KEY_NAME} is shorter than {MIN_KEY_LENGTH} characters",
-            suggestions=_CREATE_KEY_HINTS,
+            suggestions=[_SET_KEY_HINT],
         )
     return value.encode("utf-8")
 

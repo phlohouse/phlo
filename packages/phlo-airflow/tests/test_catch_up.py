@@ -1,0 +1,145 @@
+"""Days that a schedule missed are loaded before its run of today."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+import pytest
+from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec
+
+from phlo_airflow import catch_up, descriptor, naming, wap_schedules
+from phlo_airflow.dags import build_dags
+from phlo_airflow.runs import plan_runs
+
+CRON = "0 6 * * *"
+TICK = datetime(2026, 3, 10, 6, tzinfo=UTC)
+DAILY = PartitionSpec(kind="daily")
+
+
+def _asset(key, deps=(), partitions=None):
+    return AssetSpec(
+        key=key,
+        group=None,
+        description=None,
+        deps=list(deps),
+        partitions=partitions,
+        run=RunSpec(fn=lambda _context: [], cron=CRON),
+    )
+
+
+ASSETS = [_asset("orders", partitions=DAILY), _asset("sales", ("orders",))]
+
+
+class Events:
+    """An asset's events, as Airflow gives them to a task that names it as an inlet."""
+
+    def __init__(self, *days: str) -> None:
+        self._events = [
+            SimpleNamespace(
+                extra=descriptor.write_extra(metadata={}, partition=day, ref=None),
+                timestamp=datetime.fromisoformat(f"{day}T12:00:00+00:00"),
+            )
+            for day in days
+        ]
+        self._after, self._limit = None, None
+
+    def ascending(self):
+        return self
+
+    def after(self, moment):
+        self._after = datetime.fromisoformat(moment)
+        return self
+
+    def limit(self, limit):
+        self._limit = limit
+        return self
+
+    def __iter__(self):
+        found = [e for e in self._events if self._after is None or e.timestamp >= self._after]
+        return iter(found[: self._limit])
+
+
+@pytest.fixture(autouse=True)
+def variables(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    stored: dict = {}
+    monkeypatch.setattr(
+        "airflow.sdk.Variable.get", lambda key, default=None, **_: stored.get(key, default)
+    )
+    monkeypatch.setattr(
+        "airflow.sdk.Variable.set", lambda key, value, **_: stored.update({key: value})
+    )
+    return stored
+
+
+def _missed(*days: str, wap: bool = False):
+    history = {naming.asset_uri("orders"): Events(*days)}
+    context: dict = {
+        "dag_run": SimpleNamespace(run_after=TICK),
+    }
+
+    class ByAsset:
+        def __getitem__(self, asset):
+            return history[asset.uri]
+
+    context["inlet_events"] = ByAsset()
+    return catch_up.missed_runs(
+        CRON,
+        ["orders"],
+        ASSETS,
+        {"orders": "phlo_orders"},
+        plan=plan_runs,
+        trigger=wap_schedules.request_missed_day if wap else catch_up.trigger_missed_day,
+        **context,
+    )
+
+
+def test_each_missed_day_gets_a_run_oldest_first_and_once_a_day():
+    runs = _missed("2026-01-05", "2026-03-05", "2026-03-07")
+    assert [run["conf"]["partition"] for run in runs] == [
+        "2026-03-02",
+        "2026-03-03",
+        "2026-03-04",
+        "2026-03-06",
+        "2026-03-08",
+    ]
+    assert runs[0]["trigger_dag_id"] == "phlo_orders"
+    assert runs[0]["conf"]["assets"] == ["orders"]
+    assert len({run["trigger_run_id"] for run in runs}) == 5
+    assert _missed("2026-03-05") == []
+
+
+def test_a_new_project_misses_nothing():
+    assert _missed() == []
+
+
+def test_under_wap_a_missed_day_is_a_queued_launch_of_its_own():
+    from phlo.orchestrators.wap.serial import project_launch_queue
+
+    [run] = _missed("2026-03-07", wap=True)
+    assert run["trigger_dag_id"] == wap_schedules.REQUESTS_DAG_ID
+    [queued] = project_launch_queue().queued()
+    assert run["conf"] == {"logical_run_id": queued.logical_run_id}
+    assert queued.launch["partition_key"] == "2026-03-08"
+    assert list(queued.assets) == ["orders"]
+
+
+@pytest.mark.parametrize("wap", [False, True])
+def test_todays_runs_follow_the_missed_days(monkeypatch, wap):
+    monkeypatch.setattr("phlo.infrastructure.load_wap_config", lambda: SimpleNamespace(enabled=wap))
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda assets: [])
+    dags = build_dags(assets=ASSETS, checks=[], resources=[])
+    dag = dags[naming.wap_cron_dag_id(CRON) if wap else naming.cron_dag_id(CRON)]
+    assert dag.get_task(catch_up.LOAD_TASK).upstream_task_ids == {catch_up.FIND_TASK}
+    assert dag.get_task(catch_up.DONE_TASK).upstream_task_ids == {catch_up.LOAD_TASK}
+    first = wap_schedules.START_TASK if wap else "run__phlo_orders"
+    assert catch_up.DONE_TASK in dag.get_task(first).upstream_task_ids
+
+
+def test_a_project_that_does_not_catch_up_has_no_such_tasks(tmp_path, monkeypatch):
+    (tmp_path / "phlo.yaml").write_text("schedules: {catch_up_days: 0}\n")
+    monkeypatch.setattr("phlo_airflow.platform.platform_dags", lambda assets: [])
+    dags = build_dags(assets=ASSETS[:1], checks=[], resources=[])
+    assert set(dags) == {"phlo_orders"}
+    assert dags["phlo_orders"].timetable.expression == CRON

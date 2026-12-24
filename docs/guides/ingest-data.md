@@ -75,10 +75,9 @@ Tables land in the `raw` namespace. Set `DLT_DEFAULT_NAMESPACE` in `.phlo/overri
 
 ## 3. Run it once
 
-Dagster, which runs your loads, reads new files when its `dagster-code` service restarts. Restart it, then load one day:
+Load one day:
 
 ```bash
-uv run phlo services restart --service dagster-code
 uv run phlo materialize dlt_users --partition 2025-01-15
 ```
 
@@ -108,11 +107,13 @@ Besides your own columns, every row records where it came from:
 
 ## Load past days
 
-`phlo backfill` loads every day in a range. Here it loads four days at a time:
+`phlo backfill` loads every day in a range, oldest first:
 
 ```bash
-uv run phlo backfill dlt_users --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
+uv run phlo backfill dlt_users --start-date 2025-01-01 --end-date 2025-01-14
 ```
+
+With Dagster, `--parallel 4` loads four days at a time.
 
 If some days fail, the command lists each with its error. Fix the cause, then load only what is missing:
 
@@ -134,7 +135,16 @@ uv run phlo backfill --resume
 
 ## How schedules run
 
-While the stack is running, Dagster starts the asset at the times in `cron`. There is nothing to switch on. In the Dagster UI, look for `phlo_cron_automation_sensor`, which starts these runs.
+While the stack is running, Dagster starts the asset at the times in `cron`. A change to `cron` counts after `uv run phlo services restart --service dagster-code`. In the Dagster UI, look for `phlo_cron_automation_sensor`, which starts these runs.
+
+To run every load, model and export at the same time each day, set the time once in `phlo.yaml` and leave `cron` out of the code:
+
+```yaml
+schedules:
+  cron: 0 6 * * *
+```
+
+If the computer was off, or a day failed, the next scheduled run loads the missed days too. It looks back [seven days](../reference/configuration.md#schedules).
 
 If your project uses [write-audit-publish](../concepts/write-audit-publish.md) (`wap.enabled` in `phlo.yaml`), assets with the same `cron` and partitioning run and publish together, from a schedule named `phlo_wap_cron_<hash>`. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs). Assets with `isolated_write` have no schedule there, and start only from `phlo materialize`.
 
