@@ -42,6 +42,7 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
 from phlo.cli.settings_files import write_settings
+from phlo.config.layout import ACCESS, OLD_ACCESS, access_files_to_move
 from phlo.config.project_file import (
     FileChange,
     changed_names,
@@ -186,6 +187,7 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
     if not services:
         click.echo("No services are enabled. Add one with: phlo services add observatory")
         return
+    _move_access_files(root)
     if _is_set_up(root, services):
         # What phlo.yaml says now, such as another port, without a separate step.
         config = project_settings(root)
@@ -210,6 +212,22 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:
         _watch_native_services(services, root)
+
+
+def _move_access_files(root: Path) -> None:
+    """Put roles and their rules where this Phlo reads them, after an update of the packages.
+
+    With containers `phlo services upgrade` does it, with the files that it generates.
+    """
+    moves = access_files_to_move(root)
+    for old, new in moves.items():
+        new.parent.mkdir(exist_ok=True)
+        old.rename(new)
+    if moves:
+        click.echo(
+            f"Moved who may do what from {OLD_ACCESS}/ to {ACCESS}/, where Phlo now reads it. "
+            f"Commit {ACCESS}/ with the project."
+        )
 
 
 def _is_set_up(root: Path, services: list[ServiceDefinition]) -> bool:

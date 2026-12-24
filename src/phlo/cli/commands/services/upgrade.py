@@ -34,7 +34,13 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.output import echo_json, json_option
-from phlo.config.layout import POLICIES_FILE, ROLES_FILE, SHARED_LAYOUT_MARKER, project_env_paths
+from phlo.config.layout import (
+    OLD_ACCESS,
+    POLICIES_FILE,
+    ROLES_FILE,
+    SHARED_LAYOUT_MARKER,
+    project_env_paths,
+)
 from phlo.config.project import as_current_format, read_older_format_in_memory
 from phlo.config.project_file import (
     ProjectFileError,
@@ -362,7 +368,7 @@ def _candidate(
 
 def _access_name(root: Path, name: str) -> str:
     """Where a settings file is now: roles and rules can still be where 0.21 and older had them."""
-    old = f".phlo/authorization/{Path(name).name}"
+    old = f"{OLD_ACCESS}/{Path(name).name}"
     if (
         name in (ROLES_FILE, POLICIES_FILE)
         and not checked_path(root, name).is_file()
@@ -376,7 +382,7 @@ def _moved_access(root: Path) -> dict[str, tuple[bytes, int]]:
     """Roles and their rules, which releases up to 0.21 kept in .phlo, where git ignores them."""
     moved = {}
     for name in (ROLES_FILE, POLICIES_FILE):
-        if checked_path(root, f".phlo/authorization/{Path(name).name}").is_file():
+        if checked_path(root, f"{OLD_ACCESS}/{Path(name).name}").is_file():
             path = checked_path(root, _access_name(root, name))
             moved[name] = (path.read_bytes(), path.stat().st_mode & 0o777)
     return moved

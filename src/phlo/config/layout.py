@@ -8,6 +8,16 @@ SHARED_LAYOUT_MARKER = "# Phlo shared layout v1"
 ACCESS = "access"
 ROLES_FILE = f"{ACCESS}/roles.yaml"
 POLICIES_FILE = f"{ACCESS}/policies.yaml"
+# Where both were before, which nothing reads any more.
+OLD_ACCESS = ".phlo/authorization"
+
+
+def access_files_to_move(root: Path) -> dict[Path, Path]:
+    """Roles and rules that are still where Phlo no longer looks, and where each belongs."""
+    places = {
+        root / OLD_ACCESS / Path(name).name: root / name for name in (ROLES_FILE, POLICIES_FILE)
+    }
+    return {old: new for old, new in places.items() if old.is_file() and not new.exists()}
 
 
 def project_env_paths(phlo_dir: Path) -> tuple[Path, ...]:
