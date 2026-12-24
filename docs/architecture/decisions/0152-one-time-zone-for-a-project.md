@@ -18,7 +18,7 @@ A daily partition started at midnight in London for everybody. The zone was a co
 1. **`timezone` in `phlo.yaml` is the time zone of the project.** A day starts at midnight there, and every schedule that Phlo runs goes by its clock: assets, notebooks, retention, table maintenance and the times on Observatory's Settings page.
 2. **It is UTC until someone chooses.** Phlo cannot know where a team works. UTC is the same for everyone and has no clock changes.
 3. **The core answers what the zone is, and the orchestrator adapters ask.** Packages that make assets still leave the field empty, so a new one gets it right by itself. `PartitionSpec.timezone` wins for the asset that sets it.
-4. **Every orchestrator does the same when the clocks change.** A run at a skipped time starts after the gap, a run at a repeated time happens the second time, and an hourly schedule keeps to every real hour. Dagster and Airflow already do this. The scheduler for DBOS now does too.
+4. **No run is lost or doubled when the clocks change.** A run at a repeated time happens once, the second time, and an hourly schedule keeps to every real hour. A run at a skipped time starts after the gap. Dagster starts it right after, and the scheduler for DBOS now does the same. Airflow starts it as much later as the clock jumped, so 01:30 becomes 02:30. That is Airflow's own rule, and Phlo leaves it alone.
 5. **A name is checked against the time zone database that Phlo installs**, so that one that works on a laptop also works in a container.
 
 ## Consequences

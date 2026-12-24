@@ -112,7 +112,7 @@ Now a day of data starts at midnight in London, and `cron="0 6 * * *"` runs at 0
 Twice a year the clocks change. Phlo then does this:
 
 - The day has 23 or 25 hours, and Phlo loads all of it.
-- A run at a time that the clock skips, such as 01:30, starts right after the change.
+- A run at a time that the clock skips, such as 01:30, starts right after the change. On Airflow it starts an hour later than usual, at 02:30.
 - A run at a time that comes twice happens once, the second time. A schedule for every hour keeps running every hour.
 
 The names are those of the [time zone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. After you change the time zone, restart the services: `uv run phlo settings set timezone=Europe/London` does both.
