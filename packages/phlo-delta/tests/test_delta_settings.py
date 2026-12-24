@@ -22,8 +22,10 @@ def test_a_generated_container_hands_delta_the_stores_address_and_keys(monkeypat
     """The stack passes the bound store under the shared AWS names."""
     monkeypatch.setenv("PHLO_OBJECT_STORE_ROOT", "s3://lake")
     monkeypatch.setenv("S3_ENDPOINT", "http://teststore:9000")
-    monkeypatch.setattr("phlo.config.network.inside_container", lambda: True)
+    # First, so that the module is not imported while its source is replaced: it would
+    # keep the replacement for the tests after this one.
     monkeypatch.setattr("phlo.plugins.object_store.inside_container", lambda: True)
+    monkeypatch.setattr("phlo.config.network.inside_container", lambda: True)
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "example-key")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "example-secret")
     monkeypatch.setenv("AWS_REGION", "eu-west-2")
