@@ -56,7 +56,7 @@ def warehouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     root = tmp_path / "warehouse"
     root.mkdir()
     catalog = SqlCatalog("sizes", uri=f"sqlite:///{tmp_path / 'c.db'}", warehouse=root.as_uri())
-    for module in ("tables", "resource", "catalog", "sizes"):
+    for module in ("tables", "resource", "catalog", "sizes", "retention"):
         monkeypatch.setattr(
             f"phlo_iceberg.{module}.get_catalog", lambda ref="main": catalog, raising=False
         )
