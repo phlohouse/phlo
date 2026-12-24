@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from phlo_ducklake.connection import BY_A_PERSON
+
 if TYPE_CHECKING:
     from phlo_ducklake.resource import DuckLakeResource, TableName
     from phlo_ducklake.settings import DuckLakeSettings
@@ -163,9 +165,10 @@ def read_table_revision(
         [table_id],
     ).fetchall()
     details = {
-        int(snapshot_id): (snapshot_time, author)
-        for snapshot_id, snapshot_time, author in conn.execute(
-            f"SELECT s.snapshot_id, s.snapshot_time, c.author FROM {metadata}.ducklake_snapshot s "
+        int(snapshot_id): (snapshot_time, author, extra)
+        for snapshot_id, snapshot_time, author, extra in conn.execute(
+            f"SELECT s.snapshot_id, s.snapshot_time, c.author, c.commit_extra_info "
+            f"FROM {metadata}.ducklake_snapshot s "
             f"LEFT JOIN {metadata}.ducklake_snapshot_changes c USING (snapshot_id)"
         ).fetchall()
     }
@@ -197,7 +200,7 @@ def read_table_revision(
             "AND (end_snapshot IS NULL OR end_snapshot > ?)",
             [table_id, snapshot_id, snapshot_id],
         ).fetchone()
-        snapshot_time, author = details.get(snapshot_id, (None, None))
+        snapshot_time, author, extra = details.get(snapshot_id, (None, None, None))
         changes = entry.get("changes") or {}
         properties = {
             "total-records": str(int(records[0]) if records else 0),
@@ -208,6 +211,8 @@ def read_table_revision(
         }
         if author:
             properties["author"] = str(author)
+            if extra == BY_A_PERSON:
+                properties["phlo.changed_by"] = str(author)
         snapshots.append(
             Snapshot(
                 snapshot_id=snapshot_id,

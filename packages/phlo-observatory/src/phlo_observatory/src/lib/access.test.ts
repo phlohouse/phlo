@@ -20,7 +20,7 @@ const rule = (over: Partial<AdminRolePolicy>): AdminRolePolicy => ({
 const role = (...policies: Array<AdminRolePolicy>): AdminRoleView => ({
   name: 'analyst',
   description: null,
-  assignable: true,
+  built_in: true,
   groups: [],
   includes: [],
   policies,
@@ -64,7 +64,7 @@ describe('what a role allows', () => {
     expect(
       can(rule({ action: 'admin.manage', resource_type: 'host' })),
     ).toHaveLength(1)
-    expect(can(rule({ action: '*' }))).toHaveLength(13)
+    expect(can(rule({ action: '*' }))).toHaveLength(14)
   })
 
   it('counts nothing that a rule refuses', () => {
@@ -76,38 +76,38 @@ describe('what a role allows', () => {
 })
 
 describe('everyone with a role', () => {
-  it('lets a role from here win over the one in the file', () => {
+  it('takes roles from the file, and the names of programs from their tokens', () => {
     const access: AdminAccess = {
-      members: [
+      serviceAccounts: [
         {
-          subject: 'ada',
-          email: 'ada@example.com',
-          principal_type: 'user',
-          roles: ['viewer'],
+          subject: 'phlo-service:1',
+          name: 'loader',
+          roles: ['service'],
           active: true,
-          version: 2,
+          version: 3,
           created_at: '2026-10-01T00:00:00Z',
-          updated_at: '2026-10-02T00:00:00Z',
         },
       ],
-      invitations: [],
-      serviceAccounts: [],
       roleCatalog: {
         assignment_scope: 'installation',
         policy_status: 'available',
-        changes: 'possible',
+        changes: 'no_sign_in',
+        programs: true,
+        needs_reason: false,
         subjects: [
-          { subject: 'ada', kind: 'user', roles: ['admin'] },
-          { subject: 'loader', kind: 'service', roles: ['service'] },
+          { subject: 'dev_user', kind: 'user', roles: ['admin'] },
+          { subject: 'phlo-service:1', kind: 'service', roles: ['service'] },
+          { subject: 'other-program', kind: 'service', roles: [] },
         ],
         items: [],
       },
     }
     expect(
-      everyone(access).map(({ id, roles, from }) => [id, roles, from]),
+      everyone(access).map(({ id, name, token }) => [id, name, token]),
     ).toEqual([
-      ['person:ada', ['viewer'], 'here'],
-      ['program:loader', ['service'], 'file'],
+      ['person:dev_user', 'Everyone', null],
+      ['program:other-program', 'other-program', null],
+      ['program:phlo-service:1', 'loader', 3],
     ])
   })
 })

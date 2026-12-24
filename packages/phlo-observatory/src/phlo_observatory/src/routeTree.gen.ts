@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as HealthzRouteImport } from './routes/healthz'
-import { Route as JoinRouteImport } from './routes/join'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppBackupsRouteImport } from './routes/_app/backups'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
@@ -67,11 +66,6 @@ const AppRoute = AppRouteImport.update({
 const HealthzRoute = HealthzRouteImport.update({
   id: '/healthz',
   path: '/healthz',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const JoinRoute = JoinRouteImport.update({
-  id: '/join',
-  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -315,7 +309,6 @@ const AppRunsCausesCauseIdRoute = AppRunsCausesCauseIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/healthz': typeof HealthzRoute
-  '/join': typeof JoinRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
@@ -365,7 +358,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
-  '/join': typeof JoinRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
@@ -418,7 +410,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/healthz': typeof HealthzRoute
-  '/join': typeof JoinRoute
   '/_app/backups': typeof AppBackupsRoute
   '/_app/branches': typeof AppBranchesRoute
   '/_app/connect': typeof AppConnectRoute
@@ -472,7 +463,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/healthz'
-    | '/join'
     | '/backups'
     | '/branches'
     | '/connect'
@@ -522,7 +512,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/healthz'
-    | '/join'
     | '/backups'
     | '/branches'
     | '/connect'
@@ -574,7 +563,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/healthz'
-    | '/join'
     | '/_app/backups'
     | '/_app/branches'
     | '/_app/connect'
@@ -627,7 +615,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   HealthzRoute: typeof HealthzRoute
-  JoinRoute: typeof JoinRoute
   IoTerminalsRoute: typeof IoTerminalsRouteWithChildren
 }
 
@@ -645,13 +632,6 @@ declare module '@tanstack/react-router' {
       path: '/healthz'
       fullPath: '/healthz'
       preLoaderRoute: typeof HealthzRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/join': {
-      id: '/join'
-      path: '/join'
-      fullPath: '/join'
-      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -1099,7 +1079,6 @@ const IoTerminalsRouteWithChildren = IoTerminalsRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   HealthzRoute: HealthzRoute,
-  JoinRoute: JoinRoute,
   IoTerminalsRoute: IoTerminalsRouteWithChildren,
 }
 export const routeTree = rootRouteImport

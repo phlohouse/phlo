@@ -3,10 +3,10 @@
 Files are plain ``.ipynb`` documents under ``<project>/notebooks``. Kernels run
 Python on the API host, so they are off unless the operator sets
 ``PHLO_NOTEBOOK_KERNELS=1`` on a single-process API.
-Lakehouse SQL never runs in a kernel: the API runs it through a query engine's
-validated read-only path (the one the cell picks from those installed, else the
-selected engine), then binds the rows into the kernel under the cell's result
-name.
+Lakehouse SQL never runs in a kernel: the API checks each table that it names
+and runs it on a query engine (the one the cell picks from those installed, else
+the selected one). The rows of a query are bound into the kernel under the
+cell's result name. A change to tables returns no rows, so it needs no name.
 
 Cells run in the background: starting a run returns at once and the page polls
 it, seeing output as it arrives. Each cell's last output is kept outside git so
@@ -21,11 +21,13 @@ from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
+from phlo.capabilities import AuthPrincipal
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,
     ReadOnlyQueryInvalid,
@@ -35,23 +37,30 @@ from phlo.capabilities.read_only_query import (
 )
 from phlo.capabilities.resolver import list_capabilities, resolve_read_only_query
 from phlo.config.project import runs_without_containers
+from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.rbac.models import CanonicalAction
+from phlo.rbac.statements import is_access_sql
+from phlo.sql_changes import tables_read
 from pydantic import Field
 
 from phlo_api import notebook_files as files
 from phlo_api import notebook_git
 from phlo_api import notebook_signing as signing
 from phlo_api import notebook_state as state
+from phlo_api.access_sql import AccessWork, make_access_change, plan_access_sql
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target, _targets, is_allowed
+from phlo_api.api.v1_assets import declared_tables
 from phlo_api.api.v1_semantic import rewrite_query_sql
+from phlo_api.data_changes import PlannedChange, make_change, plan_change, told
 from phlo_api.errors import (
     BackendUnavailableError,
     BadInputError,
     ConflictError,
     ForbiddenError,
     NotFoundError,
+    PhloApiError,
     UnprocessableInputError,
 )
 from phlo_api.notebook_kernels import (
@@ -69,11 +78,17 @@ from phlo_api.notebook_kernels import (
     RunRecord,
     normalize_packages,
 )
-from phlo_api.notebook_runner import CellWork, run_cell, run_notebook
+from phlo_api.notebook_runner import CellWork, is_use_role, run_cell, run_notebook
 from phlo_api.observatory_api.v1_preview import PreviewBudget
 from phlo_api.settings import ApiDeploymentSettings, get_deployment_settings
+from phlo_api.sql_access import (
+    DataAccess,
+    access_of,
+    access_without_request,
+)
+from phlo_api.sql_statements import StatementInvalid, use_role
 from phlo_api.trino_read_only import TrinoReadOnlyQuery
-from phlo_api.v1_contract import Environment, WireModel
+from phlo_api.v1_contract import Environment, RoleChoice, WireModel
 
 router = APIRouter(tags=["v1 notebooks"])
 _PATH_QUERY = frozenset({"env", "path"})
@@ -131,6 +146,7 @@ class NotebookScheduleView(WireModel):
     cron: str
     env: Environment
     owner: str
+    role: str | None = None
     enabled: bool
     # False when the notebook changed since it was scheduled (or the file was
     # edited outside Observatory): it will not run until it is set again.
@@ -152,6 +168,8 @@ class Notebook(WireModel):
     cells: list[NotebookCell]
     packages: list[str]
     schedule: NotebookScheduleView | None
+    # The role that its SQL works in, or null for the role of whoever runs it.
+    role: str | None = None
     access: NotebookAccess
 
 
@@ -159,6 +177,7 @@ class NotebookWrite(WireModel):
     cells: list[NotebookCell] = Field(max_length=500)
     expected_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     packages: list[str] = Field(default_factory=list, max_length=50)
+    role: str | None = Field(default=None, pattern=files.ROLE_NAME.pattern)
 
 
 class NotebookMove(WireModel):
@@ -213,6 +232,8 @@ class CellRun(WireModel):
     outputs: list[CellOutput]
     truncated: bool
     table: TablePreview | None = None
+    # After USE ROLE: the role to send with the cells that follow.
+    use_role: RoleChoice | None = None
 
 
 class RunStart(WireModel):
@@ -412,28 +433,35 @@ def _resign_for(
     path: str,
     schedule: files.NotebookSchedule,
     cells: list[files.NotebookCell],
-    packages: tuple[str, ...],
+    settings: files.NotebookSettings,
 ) -> files.NotebookSchedule:
     """Re-sign a schedule for new code only when its owner, still allowed to run it, saves."""
     key = _deployment().notebook_schedule_key()
-    draft = files.NotebookDocument(
-        path=path, digest="", cells=tuple(cells), settings=files.NotebookSettings(packages)
-    )
+    draft = files.NotebookDocument(path=path, digest="", cells=tuple(cells), settings=settings)
     query = signing.needs_query(draft)
     if (
         key is None
         or schedule.owner != _actor(request)
         or not is_allowed(request, schedule.env, CanonicalAction.RUN_MANAGE.value, "project")
         or not is_allowed(request, schedule.env, CanonicalAction.RUN_EXECUTE.value, "project")
-        or (
-            query
-            and not is_allowed(
-                request, schedule.env, CanonicalAction.DATASET_QUERY.value, "project"
-            )
-        )
+        or (query and not access_of(request, schedule.env).may_query_something())
     ):
         return schedule
-    return signing.sign(key, path, replace(schedule, query=query), draft)
+    return signing.sign(key, path, replace(_as_owner(request, schedule), query=query), draft)
+
+
+def _as_owner(request: Request, schedule: files.NotebookSchedule) -> files.NotebookSchedule:
+    """The schedule with its caller as the person whom its runs work as."""
+    actor = get_request_principal(request)
+    if actor is None:
+        return schedule
+    return replace(
+        schedule,
+        owner=actor.subject,
+        owner_type=actor.principal_type,
+        owner_groups=tuple(actor.groups),
+        role=actor.attributes.get(ROLE_IN_USE),
+    )
 
 
 def _carry_schedule(
@@ -474,8 +502,8 @@ def _engine_info(env: str, name: str | None = None) -> QueryEngineInfo:
 
 
 def _require_query(request: Request, env: Environment) -> None:
-    """SQL cells read lakehouse data: the same permission as the Query page."""
-    if not is_allowed(request, env, CanonicalAction.DATASET_QUERY.value, "project"):
+    """SQL cells work with lakehouse data: the same permission as the Query page."""
+    if not access_of(request, env).may_query_something():
         raise ForbiddenError(
             "You can run Python here but not query the lakehouse.", code="notebook_query_denied"
         )
@@ -540,11 +568,13 @@ def _document(
         nessie_ref=nessie_ref,
         cells=[NotebookCell(**vars(cell)) for cell in document.cells],
         packages=list(document.settings.packages),
+        role=document.settings.role,
         schedule=(
             NotebookScheduleView(
                 cron=schedule.cron,
                 env=schedule.env,
                 owner=schedule.owner,
+                role=document.settings.role or schedule.role,
                 enabled=schedule.enabled,
                 approved=signing.verify(_deployment().notebook_schedule_key(), document),
             )
@@ -600,16 +630,94 @@ def _engines(env: str) -> list[QueryEngineInfo]:
     return [_engine_info(env, name) for name in sorted(list_capabilities("read_only_query"))]
 
 
-def sql_rows(deployment: ApiDeploymentSettings) -> Callable[..., Any]:
-    """Run notebook SQL through a query engine's validated, ref-scoped read-only path."""
+def scheduled_sql(
+    deployment: ApiDeploymentSettings,
+    document: files.NotebookDocument,
+    schedule: files.NotebookSchedule,
+) -> Callable[..., Any]:
+    """SQL for a scheduled run, with the roles that its owner has when it runs."""
+    actor = AuthPrincipal(
+        subject=schedule.owner,
+        principal_type=schedule.owner_type,
+        groups=schedule.owner_groups,
+        attributes={ROLE_IN_USE: schedule.role} if schedule.role else {},
+    )
+    access = access_without_request(actor, schedule.env)
+    if not access.may_in_project(CanonicalAction.RUN_EXECUTE.value):
+        raise ForbiddenError(f"{schedule.owner} may no longer run notebooks here.")
+    return sql_rows(deployment, _in_notebook_role(access, document))
+
+
+def _in_notebook_role(access: DataAccess, document: files.NotebookDocument) -> DataAccess:
+    role = document.settings.role
+    return access.working_as(role) if role else access
+
+
+async def _checked_sql(
+    env: str, sql: str, engine_name: str | None, access: DataAccess
+) -> tuple[ReadOnlyQueryEngine, str, str | PlannedChange]:
+    """The engine and its scope, with a query or a change that this person may run."""
+    name, engine, scope = query_engine(env, engine_name)
+    sql = rewrite_query_sql(sql, engine)
+    target = _targets()[env]
+    change = await plan_change(
+        sql,
+        engine_name=name,
+        engine=engine,
+        scope=scope,
+        env=env,
+        nessie_ref=target.nessie_ref,
+        declared=partial(declared_tables, target.dagster_location),
+        access=access,
+    )
+    if change is not None:
+        return engine, scope, change
+    checked = engine.validate(sql, scope)
+    access.require_read(tables_read(checked, dialect=engine.sql_dialect, catalog=scope))
+    return engine, scope, checked
+
+
+def _access_work(request: Request | None, sql: str, access: DataAccess) -> AccessWork | None:
+    if not is_access_sql(sql):
+        return None
+    actor = None if request is None else get_request_principal(request)
+    if request is None or actor is None:
+        raise StatementInvalid("A scheduled run cannot show or change who may do what.")
+    return plan_access_sql(request, actor, sql, access)
+
+
+def sql_rows(
+    deployment: ApiDeploymentSettings, access: DataAccess, request: Request | None = None
+) -> Callable[..., Any]:
+    """Run notebook SQL: a query on an engine's read-only path, or a change to tables.
+
+    ``access`` says whose roles count. USE ROLE changes that for the SQL after it.
+    Without a ``request`` nobody is there, and then SQL cannot change who may do what.
+    """
     budget = notebook_budget(deployment)
 
     async def run(
         env: str, sql: str, cancelled: Callable[[], bool], engine_name: str | None = None
     ) -> dict[str, Any]:
-        _, engine, scope = query_engine(env, engine_name)
+        nonlocal access
+        if chosen := use_role(sql):
+            access = access.working_as(chosen.role)
+            return {"use_role": {"role": chosen.role, "roles": list(access.principal.roles)}}
+        if work := _access_work(request, sql, access):
+            await make_access_change(work)
+            if work.view is None:
+                return work.rows
+            return {
+                "said": " ".join(work.view.did),
+                "warning": " ".join(work.view.notes) or None,
+            }
+        engine, scope, checked = await _checked_sql(env, sql, engine_name, access)
+        if isinstance(checked, PlannedChange):
+            await make_change(checked, seconds=budget.seconds, should_cancel=cancelled)
+            did, look = told(checked)
+            return {"said": did, "warning": look}
         return await engine.run(
-            engine.validate(rewrite_query_sql(sql, engine), scope),
+            checked,
             scope=scope,
             limit=budget.rows,
             budget=budget,
@@ -656,6 +764,7 @@ async def v1_notebook_save(
         packages = tuple(normalize_packages(payload.packages))
     except PackagesInvalid as exc:
         raise UnprocessableInputError(str(exc), code="notebook_invalid") from exc
+    settings = files.NotebookSettings(packages=packages, role=payload.role)
     schedule = None
     if payload.expected_digest is not None:
         with suppress(FileNotFoundError, files.NotebookInvalid, files.NotebookPathError):
@@ -663,8 +772,8 @@ async def v1_notebook_save(
     if schedule is not None:
         # Its owner saving keeps it running; anyone else's edit pauses it until
         # someone who may schedule it sets it again (see notebook_signing).
-        schedule = _resign_for(request, env, path, schedule, cells, packages)
-    settings = files.NotebookSettings(packages=packages, schedule=schedule)
+        schedule = _resign_for(request, env, path, schedule, cells, settings)
+    settings = replace(settings, schedule=schedule)
     try:
         document = files.write_notebook(
             project_root(), path, cells, payload.expected_digest, settings
@@ -760,17 +869,20 @@ async def v1_notebook_schedule(
         schedule = signing.sign(
             key,
             current.path,
-            files.NotebookSchedule(
-                cron=cron,
-                env=run_env,
-                owner=_actor(request),
-                enabled=payload.enabled,
-                since=int(time.time()),
-                query=query,
+            _as_owner(
+                request,
+                files.NotebookSchedule(
+                    cron=cron,
+                    env=run_env,
+                    owner=_actor(request),
+                    enabled=payload.enabled,
+                    since=int(time.time()),
+                    query=query,
+                ),
             ),
             current,
         )
-    settings = files.NotebookSettings(packages=current.settings.packages, schedule=schedule)
+    settings = replace(current.settings, schedule=schedule)
     try:
         document = files.write_notebook(
             project_root(), path, list(current.cells), payload.expected_digest, settings
@@ -791,15 +903,22 @@ async def v1_notebook_schedule(
 
 @router.get("/notebooks/outputs", response_model=NotebookOutputs)
 async def v1_notebook_outputs(request: Request, env: Environment, path: str) -> NotebookOutputs:
-    """Each cell's last output, with the hash of the source that produced it."""
+    """Each cell's last output, with the hash of the source that produced it.
+
+    What somebody else ran can hold rows of any table, so it is for people who
+    may read all of them. Your own you always see.
+    """
     _target(request, env, allowed_query=_PATH_QUERY)
     try:
         files.resolve_notebook_path(project_root(), path)
     except files.NotebookPathError as exc:
         raise BadInputError(str(exc)) from exc
     days = _deployment().notebook_output_days
+    actor, sees_all = _actor(request), access_of(request, env).may_know_everything()
     items = []
     for cell_id, value in state.read_outputs(project_root(), path, days).items():
+        if not sees_all and value.get("actor") != actor:
+            continue
         try:
             items.append(
                 SavedOutput(
@@ -850,6 +969,10 @@ async def v1_notebook_run_start(request: Request, env: Environment, path: str) -
     document = _read(path)
     if any(cell.kind == "sql" and cell.engine != "duckdb" for cell in document.cells):
         _require_query(request, env)
+    try:
+        access = _in_notebook_role(access_of(request, env), document)
+    except RoleNotHeldError as exc:
+        raise ForbiddenError(str(exc), code="role_not_held") from exc
     actor = _actor(request)
     run_id = uuid4().hex
     started = time.time()
@@ -861,7 +984,7 @@ async def v1_notebook_run_start(request: Request, env: Environment, path: str) -
             env=env,
             actor=actor,
             trigger="manual",
-            query=sql_rows(deployment),
+            query=sql_rows(deployment, access, request),
             timeout=float(deployment.notebook_cell_timeout),
             output_days=deployment.notebook_output_days,
             allow_packages=deployment.notebook_packages,
@@ -1004,15 +1127,55 @@ async def v1_notebook_kernel_start(
     return _kernel_view(record)
 
 
+_NO_NAME = "SQL cells need a result name."
+
+
 def _work(payload: RunStart) -> CellWork:
-    if payload.kind != "python" and not payload.name:
-        raise UnprocessableInputError("SQL cells need a result name.", code="notebook_invalid")
+    # SQL on the lakehouse needs a name only when it is a query, which is checked with its tables.
+    if payload.kind == "duckdb" and not payload.name and not is_use_role(payload.source):
+        raise UnprocessableInputError(_NO_NAME, code="notebook_invalid")
     if payload.kind != "python" and not payload.source.strip():
         raise UnprocessableInputError("Write some SQL first.", code="notebook_invalid")
     kind = "sql" if payload.kind == "trino" else payload.kind  # "trino" is the old name
     return CellWork(
         kind, payload.source, payload.name, payload.query_engine if kind == "sql" else None
     )
+
+
+async def _check_cell(
+    request: Request, env: Environment, work: CellWork, access: DataAccess
+) -> bool:
+    """Refuse a cell that cannot run, before it starts. True when it changes tables."""
+    try:
+        chosen = use_role(work.source) if work.kind != "python" else None
+        if chosen is not None:
+            access.working_as(chosen.role)
+    except StatementInvalid as exc:
+        raise UnprocessableInputError(str(exc), code="notebook_invalid_query") from exc
+    except RoleNotHeldError as exc:
+        raise ForbiddenError(str(exc), code="role_not_held") from exc
+    if work.kind != "sql" or chosen is not None:
+        return False
+    _require_query(request, env)
+    try:
+        if about_access := _access_work(request, work.source, access):
+            changes = about_access.plan is not None
+            if not work.name and not changes:
+                raise UnprocessableInputError(_NO_NAME, code="notebook_invalid")
+            return changes
+        _, _, checked = await _checked_sql(env, work.source, work.engine, access)
+    except ReadOnlyQueryUnavailable as exc:
+        raise BackendUnavailableError(
+            str(exc)
+            if work.engine
+            else "The lakehouse query engine is not set up for this environment."
+        ) from exc
+    except (ReadOnlyQueryInvalid, StatementInvalid) as exc:
+        raise UnprocessableInputError(str(exc), code="notebook_invalid_query") from exc
+    changes = isinstance(checked, PlannedChange)
+    if not work.name and not changes:
+        raise UnprocessableInputError(_NO_NAME, code="notebook_invalid")
+    return changes
 
 
 @router.post("/notebooks/kernels/{kernel_id}/runs", response_model=RunView, status_code=202)
@@ -1023,22 +1186,11 @@ async def v1_notebook_kernel_run(
     record = await _kernel(request, env, kernel_id)
     deployment = _deployment()
     work = _work(payload)
-    if work.kind == "sql":
-        _require_query(request, env)
-        try:
-            _, engine, scope = query_engine(env, work.engine)
-            engine.validate(rewrite_query_sql(work.source, engine), scope)
-        except ReadOnlyQueryUnavailable as exc:
-            raise BackendUnavailableError(
-                str(exc)
-                if work.engine
-                else "The lakehouse query engine is not set up for this environment."
-            ) from exc
-        except ReadOnlyQueryInvalid as exc:
-            raise UnprocessableInputError(str(exc), code="notebook_invalid_query") from exc
+    access = access_of(request, env)
+    changes = await _check_cell(request, env, work, access)
     project, actor = project_root(), _actor(request)
     path = payload.path or record.path
-    query = sql_rows(deployment)
+    query = sql_rows(deployment, access, request)
 
     async def body(progress: Callable[[ExecutionResult], None]) -> ExecutionResult:
         try:
@@ -1054,12 +1206,16 @@ async def v1_notebook_kernel_run(
         except ReadOnlyQueryRejected as exc:
             return _error(str(exc), exc.error_name or "QueryRejected")
         except ReadOnlyQueryLimitExceeded as exc:
+            if changes:
+                return _error(str(exc), "ChangeStopped")
             return _error(
                 f"{exc} Narrow the query, or ask an operator to raise PHLO_NOTEBOOK_MAX_ROWS.",
                 "QueryLimit",
             )
         except ReadOnlyQueryUnavailable as exc:
             return _error(str(exc), "QueryUnavailable")
+        except (StatementInvalid, PhloApiError) as exc:
+            return _error(str(exc), "AccessNotChanged")
 
     async def keep(run: RunRecord) -> None:
         if payload.cell_id and run.result is not None and run.status != "cancelled":

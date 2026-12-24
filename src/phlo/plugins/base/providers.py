@@ -41,6 +41,7 @@ from phlo.capabilities.specs import (
     SchemaMigrationSpec,
     SecretBackendSpec,
     SemanticSinkSpec,
+    SqlWriteSpec,
     TableStoreSpec,
 )
 from phlo.plugins.base.plugin import Plugin
@@ -109,6 +110,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_read_only_queries(self) -> Iterable[ReadOnlyQuerySpec]:
         """Return read-only query paths, named like the query engine they serve."""
+        return []
+
+    def get_sql_writers(self) -> Iterable[SqlWriteSpec]:
+        """Return paths for the changes people write in SQL, named like their query engine."""
         return []
 
     def get_maintenance_executors(self) -> Iterable[MaintenanceExecutorSpec]:

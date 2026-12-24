@@ -215,13 +215,13 @@ def test_gold_review_toggle_validates_and_consumes_both_signatures(
     authority.save_signature(approval)
     review = None
     if reviewer:
-        authority.assign_roles(
-            subject=reviewer,
-            email=None,
-            principal_type="user",
-            roles=["operator"],
-            expected_version=0,
-            active=active,
+        rbac = SimpleNamespace(
+            assigned_roles=lambda subject, _type, _email: (
+                {"operator"} if active and subject == reviewer else None
+            )
+        )
+        monkeypatch.setattr(
+            v1_branch_workflows, "project_backend", lambda: SimpleNamespace(rbac=rbac)
         )
         review = SignatureRecord.from_request(
             replace(

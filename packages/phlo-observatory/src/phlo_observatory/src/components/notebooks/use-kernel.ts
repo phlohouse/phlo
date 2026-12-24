@@ -8,6 +8,7 @@ import {
   startKernel,
 } from '@/lib/data/api/notebooks'
 import type { CellRun, KernelView } from '@/lib/data/api/notebooks'
+import type { NotebookRole } from '@/lib/data/api/role'
 
 export type KernelPhase =
   'disabled' | 'off' | 'installing' | 'starting' | 'failed' | 'idle' | 'busy'
@@ -19,6 +20,7 @@ export type CellWork = {
   name: string | null
   /** The query engine a lakehouse SQL cell picked; null runs on the selected one. */
   queryEngine?: string | null
+  role?: NotebookRole
 }
 
 type Started = { id: string } | { error: string }
@@ -178,6 +180,7 @@ export function useKernel({
             query_engine: work.queryEngine ?? null,
             cell_id: work.cellId,
             path,
+            role: work.role,
           },
         })
         if (result.state === 'gone') {

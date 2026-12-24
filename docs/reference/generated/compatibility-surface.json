@@ -425,194 +425,6 @@
       "parameters": []
     },
     {
-      "command": "phlo authz identity",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "api_url",
-          "nargs": 1,
-          "options": [
-            "--api-url"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": "PHLO_AUTHZ_TOKEN",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "token",
-          "nargs": 1,
-          "options": [
-            "--token"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        }
-      ]
-    },
-    {
-      "command": "phlo authz identity assign",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "subject",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "role_names",
-          "nargs": 1,
-          "options": [
-            "--role"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "expected_version",
-          "nargs": 1,
-          "options": [
-            "--expected-version"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "integer range"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "justification",
-          "nargs": 1,
-          "options": [
-            "--justification"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "operation_id",
-          "nargs": 1,
-          "options": [
-            "--operation-id"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "yes",
-          "nargs": 1,
-          "options": [
-            "--yes"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo authz identity members",
-      "package": "phlo",
-      "parameters": []
-    },
-    {
-      "command": "phlo authz identity permissions",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "action",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "resource_type",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "resource_id",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        }
-      ]
-    },
-    {
-      "command": "phlo authz identity roles",
-      "package": "phlo",
-      "parameters": []
-    },
-    {
       "command": "phlo authz plan",
       "package": "phlo",
       "parameters": [
@@ -732,6 +544,97 @@
           "nargs": 1,
           "options": [
             "--environment"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo authz sql",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "statements",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "from_stdin",
+          "nargs": 1,
+          "options": [
+            "--stdin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check_only",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "by",
+          "nargs": 1,
+          "options": [
+            "--by"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "why",
+          "nargs": 1,
+          "options": [
+            "--why"
           ],
           "required": false,
           "secondary_options": [],
@@ -13883,11 +13786,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 250,
+    "cli_commands": 246,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 296,
+    "http_routes": 293,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14005,13 +13908,10 @@
   "http": [
     "GET /api/v1/action-availability",
     "GET /api/v1/activity",
+    "POST /api/v1/admin/access",
     "GET /api/v1/admin/audit/export",
     "GET /api/v1/admin/audit/records",
     "GET /api/v1/admin/audit/verify",
-    "GET /api/v1/admin/invitations",
-    "POST /api/v1/admin/invitations",
-    "GET /api/v1/admin/members",
-    "PATCH /api/v1/admin/members/{subject}/roles",
     "POST /api/v1/admin/packages/{package_name}/install",
     "POST /api/v1/admin/packages/{package_name}/install-plan",
     "GET /api/v1/admin/permissions",
@@ -14148,7 +14048,6 @@
     "GET /api/v1/incidents/{incident_id}/subscriptions",
     "PUT /api/v1/incidents/{incident_id}/subscriptions",
     "GET /api/v1/incidents/{incident_id}/timeline",
-    "POST /api/v1/invitations/accept",
     "GET /api/v1/jobs",
     "GET /api/v1/jobs/{job_id}",
     "POST /api/v1/jobs/{job_id}/launch",
@@ -14167,6 +14066,7 @@
     "GET /api/v1/maintenance/metrics",
     "GET /api/v1/maintenance/status",
     "GET /api/v1/me",
+    "POST /api/v1/me/role",
     "GET /api/v1/metric-models",
     "POST /api/v1/metric-models",
     "GET /api/v1/metric-models/{model_id}",

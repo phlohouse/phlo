@@ -43,6 +43,7 @@ from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
 from phlo.run_evidence.declared import evidence_providers_tag
+from phlo.table_checks import table_checks_metadata
 from phlo.wap_approval import model_approval
 from phlo.workflow_validation import cron_problems
 
@@ -64,6 +65,7 @@ from phlo_dbt.seeds import (
 )
 from phlo_dbt.settings import get_settings
 from phlo_dbt.sources import named_asset, source_table
+from phlo_dbt.table_checks import dbt_table_checks
 from phlo_dbt.transformer import DbtTransformer, ensure_compiled
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -494,6 +496,9 @@ def _build_project_asset_specs(
             metadata = {**metadata, "dbt_project": project_name}
         if key_columns := model_unique_key(str(unique_id), props, nodes):
             metadata = {**metadata, UNIQUE_KEY_METADATA: key_columns}
+        if relation := metadata.get("phlo/relation"):
+            tests = dbt_table_checks(str(unique_id), str(relation), nodes)
+            metadata = {**metadata, **table_checks_metadata(tests)}
 
         checks = checks_by_asset.get(asset_key, [])
         if resource_type == "model":

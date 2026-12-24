@@ -907,6 +907,8 @@ export function startApiFixture({
         email: null,
         principal_type: 'user',
         roles: ['reader'],
+        role: null,
+        usable_roles: ['reader'],
         permissions: Object.fromEntries(
           environments.map((item) => [
             item.env,

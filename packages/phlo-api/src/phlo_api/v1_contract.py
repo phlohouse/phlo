@@ -48,8 +48,24 @@ class MeResponse(WireModel):
     subject: str = Field(min_length=1)
     principal_type: Literal["user", "service", "platform"]
     email: str | None
+    # What counts now: every role you have, or only the one in use and what it includes.
     roles: list[str]
+    # The one role you work in, if you chose one.
+    role: str | None = None
+    # The roles that you can choose to work in.
+    usable_roles: list[str] = Field(default_factory=list)
     permissions: dict[Environment, list[ReadPermission]]
+
+
+class RoleChange(WireModel):
+    sql: str = Field(min_length=1, max_length=1000)
+
+
+class RoleChoice(WireModel):
+    """The role that USE ROLE names, or no role when every one of yours counts."""
+
+    role: str | None
+    roles: list[str]
 
 
 class EnvironmentAvailability(WireModel):

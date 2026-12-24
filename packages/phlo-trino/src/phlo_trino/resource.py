@@ -326,6 +326,8 @@ class TrinoResource:
     catalog: str | None = None
     ref: str | None = None
     runtime: RuntimeContext | None = None
+    # The user that queries run as, when it is another than the one that signs in.
+    acting_as: str | None = None
 
     def _signed_in_user(self) -> str:
         """The user requests name: the signed-in identity when query sign-in is on."""
@@ -458,6 +460,18 @@ class TrinoResource:
         self._provision_catalog(catalog, ref)
         return catalog
 
+    def branch_catalog(self) -> str:
+        """The catalog of this resource's branch, made first when Trino has none for it.
+
+        Trino comes with catalogs for ``main`` and ``dev``. Another branch, such
+        as the one of a staging environment, gets its own here.
+        """
+        catalog, ref = self._resolved_catalog(), self._resolved_ref()
+        base_catalog = self.catalog or config.trino_catalog
+        if ref and catalog != base_catalog and base_catalog == config.trino_catalog:
+            self._provision_catalog(catalog, ref)
+        return catalog
+
     def drop_ref_query_catalog(self, ref: str) -> None:
         """Remove a WAP run's or a try's query catalog after explicit cleanup.
 
@@ -580,7 +594,7 @@ class TrinoResource:
         connection = connect(
             host=self.host or config.trino_host,
             port=self.port or config.trino_port,
-            user=self._signed_in_user(),
+            user=self.acting_as or self._signed_in_user(),
             catalog=self._resolved_catalog(),
             schema=schema,
             **get_trino_settings().trino_connect_args(),
@@ -599,6 +613,7 @@ class TrinoResource:
             catalog=self.catalog,
             ref=ref,
             runtime=None,
+            acting_as=self.acting_as,
         )
 
     @contextmanager

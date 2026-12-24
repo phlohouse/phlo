@@ -244,7 +244,9 @@ class PhloApiClient:
         """Submit one read-only query and wait for its rows, cancelling it after ``timeout``."""
         params = _environment_params(env)
         query = self._post_object(
-            "/api/v1/queries", params=params, json={"sql": sql, "row_limit": row_limit}
+            "/api/v1/queries",
+            params=params,
+            json={"sql": sql, "row_limit": row_limit, "read_only": True},
         )
         deadline = time.monotonic() + timeout
         pause = 0.05

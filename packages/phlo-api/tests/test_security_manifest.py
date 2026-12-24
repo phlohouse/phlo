@@ -15,7 +15,7 @@ from fnmatch import fnmatchcase
 from types import SimpleNamespace
 
 import pytest
-from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 from phlo.capabilities.interfaces import AuthorizationDecision, AuthPrincipal, Principal
 from phlo.security.adapters import EnforcementResult
@@ -307,31 +307,6 @@ def test_authenticated_principal_without_permission_is_403(monkeypatch, tmp_path
     assert backend.calls and backend.calls[0][1] == "platform_metadata.read"
 
 
-def test_someone_who_was_invited_can_accept_before_they_have_a_role(monkeypatch, tmp_path) -> None:
-    from phlo_api.api import v1_admin_identity
-
-    auth, canonical = _principal()
-    backend = _Backend(allowed=False)
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: auth)
-    monkeypatch.setattr(
-        "phlo_api.security_manifest.resolve_request_principal",
-        lambda _request, require_auth=True: canonical,
-    )
-    monkeypatch.setattr("phlo_api.security_manifest.get_authorization_backend", lambda: backend)
-
-    def accept(_request):
-        raise HTTPException(status_code=409, detail="The invitation decided this.")
-
-    monkeypatch.setattr(v1_admin_identity, "_actor", accept)
-    payload = {"token": "x" * 40}
-    assert TestClient(app).post("/api/v1/invitations/accept", json=payload).status_code == 409
-    assert backend.calls == []
-
-    monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: None)
-    assert TestClient(app).post("/api/v1/invitations/accept", json=payload).status_code == 401
-
-
 @pytest.mark.parametrize("authenticated", [False, True])
 @pytest.mark.parametrize(
     "method,path",
@@ -341,7 +316,7 @@ def test_someone_who_was_invited_can_accept_before_they_have_a_role(monkeypatch,
             "GET",
             "/api/v1/admin/permissions?action=dataset.query&resource_type=dataset&resource_id=orders",
         ),
-        ("PATCH", "/api/v1/admin/members/alice/roles"),
+        ("POST", "/api/v1/admin/access"),
     ],
 )
 def test_role_setup_is_admin_authorized_before_storage(
@@ -355,11 +330,11 @@ def test_role_setup_is_admin_authorized_before_storage(
     )
     monkeypatch.setattr("phlo_api.security_manifest.get_authorization_backend", lambda: backend)
     response = TestClient(app).request(
-        method, path, json={"roles": ["admin"]} if method == "PATCH" else None
+        method, path, json={"sql": "DROP USER alice"} if method == "POST" else None
     )
     assert response.status_code == (403 if authenticated else 401)
     if authenticated:
-        assert backend.calls[0][1] == ("admin.manage" if method == "PATCH" else "admin.read")
+        assert backend.calls[0][1] == ("admin.manage" if method == "POST" else "admin.read")
 
 
 def test_scoped_principal_is_allowed_and_resource_is_checked(monkeypatch, tmp_path) -> None:
@@ -720,6 +695,7 @@ def test_opt_in_audit_skips_permitted_reads(monkeypatch, tmp_path) -> None:
 def test_opt_in_audit_must_persist_a_permitted_change_before_it_runs(
     monkeypatch, tmp_path, fail
 ) -> None:
+    from phlo_api.access_sql import AccessView
     from phlo_api.api import v1_admin_identity
 
     auth, canonical = _principal("admin")
@@ -731,11 +707,17 @@ def test_opt_in_audit_must_persist_a_permitted_change_before_it_runs(
     _audited(monkeypatch, emitter)
     reached = []
     monkeypatch.setattr(
-        v1_admin_identity, "_identity_call", lambda operation: reached.append(True) or {}
+        v1_admin_identity,
+        "_planned",
+        lambda *_args: (
+            reached.append(True) or SimpleNamespace(view=AccessView(did=[], notes=[], files=[]))
+        ),
     )
 
-    response = TestClient(app).patch(
-        "/api/v1/admin/members/alice/roles", json={"roles": ["viewer"]}
+    response = TestClient(app).post(
+        "/api/v1/admin/access",
+        json={"sql": "DROP USER alice", "check": True},
+        headers={"Authorization": "Bearer admin"},
     )
 
     if fail:

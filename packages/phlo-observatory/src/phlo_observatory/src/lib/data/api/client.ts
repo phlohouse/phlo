@@ -2,6 +2,7 @@
 import { createServerOnlyFn } from '@tanstack/react-start'
 import { getRequestHeader } from '@tanstack/react-start/server'
 import { z } from 'zod'
+import { roleIn } from './role'
 
 export const environmentSchema = z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/)
 export const environmentSearchSchema = z.object({
@@ -345,6 +346,8 @@ export const passToApi = createServerOnlyFn(
     const headers = new Headers(extra)
     const bearer = bearerOf((name) => request.headers.get(name))
     if (bearer) headers.set('authorization', bearer)
+    const role = roleIn(request.headers.get('cookie'))
+    if (role) headers.set('x-phlo-role', role)
     const body = request.method === 'POST' ? await request.text() : undefined
     if (body !== undefined) headers.set('content-type', 'application/json')
     try {
@@ -374,6 +377,8 @@ export const phloApi = createServerOnlyFn(
       responseType?: 'json' | 'text'
       headers?: Record<string, string>
       timeoutMs?: number
+      /** Another role than the one that Observatory works in. Null is every role. */
+      role?: string | null
     } = {},
   ): Promise<T> => {
     const baseUrl = process.env.PHLO_API_URL
@@ -390,6 +395,11 @@ export const phloApi = createServerOnlyFn(
     const headers = new Headers(options.headers)
     const bearer = bearerOf(getRequestHeader)
     if (bearer) headers.set('authorization', bearer)
+    const role =
+      options.role === undefined
+        ? roleIn(getRequestHeader('cookie'))
+        : options.role
+    if (role) headers.set('x-phlo-role', role)
     if (options.body !== undefined)
       headers.set('content-type', 'application/json')
     if (options.idempotencyKey)

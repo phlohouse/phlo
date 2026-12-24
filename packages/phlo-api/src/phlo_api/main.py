@@ -27,6 +27,7 @@ import json
 import os
 import re
 from contextlib import asynccontextmanager, suppress
+from functools import partial
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -103,13 +104,13 @@ def _notebook_scheduler() -> Any:
         return None
     from phlo_api.api.operation_controls import project_root
     from phlo_api.api.v1 import _targets
-    from phlo_api.api.v1_notebooks import _registry, sql_rows
+    from phlo_api.api.v1_notebooks import _registry, scheduled_sql
     from phlo_api.notebook_runner import NotebookScheduler
 
     scheduler = NotebookScheduler(
         _registry(deployment),
         project=project_root,
-        query=sql_rows(deployment),
+        query=partial(scheduled_sql, deployment),
         timeout=float(deployment.notebook_cell_timeout),
         output_days=deployment.notebook_output_days,
         allow_packages=deployment.notebook_packages,

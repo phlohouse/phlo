@@ -197,6 +197,10 @@ class EnforcementContext:
 
         if not isinstance(auth_principal, AuthPrincipal):
             raise TypeError("Core enforcement requires an AuthPrincipal")
+        rbac = getattr(self.authorization_backend, "rbac", None)
+        if self.identity_bridge.config.canonical_rbac is not rbac:
+            # Someone changed the access files.
+            self._init_identity_bridge()
         return self.identity_bridge.canonicalize(auth_principal)
 
 

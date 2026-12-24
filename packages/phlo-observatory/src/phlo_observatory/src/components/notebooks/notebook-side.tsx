@@ -336,8 +336,8 @@ export function NotebookSide({
       <Part title="Where it’s kept">
         <Mono className="[overflow-wrap:anywhere]">notebooks/{path}</Mono>
         <Said>
-          An ordinary Jupyter file. Notebooks can read tables but never change
-          them.
+          An ordinary Jupyter file. Its SQL can read and change the tables that
+          your role lets you.
         </Said>
       </Part>
     </SidePanel>

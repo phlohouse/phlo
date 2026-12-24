@@ -144,6 +144,7 @@ Each method returns a list. Write only those that you need.
 | Keep the list of tables | `get_catalogs`, `get_catalog_scanners` |
 | Run queries | `get_query_engines` |
 | Run people's queries safely | `get_read_only_queries` |
+| Run the changes that people write in SQL | `get_sql_writers` |
 | Apply [`access_policies`](access-policies.md) | `get_access_policy_enforcers` |
 | Store files | `get_object_stores` |
 | Look after tables | `get_maintenance_executors`, `get_maintenance_read_models` |

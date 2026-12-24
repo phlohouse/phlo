@@ -115,3 +115,26 @@ def test_services_add_and_remove_keep_phlo_yaml_comments(
     assert "pgweb" in yaml.safe_load(text)["services"]["disabled"]
     assert "Phlo Project Configuration" in text
     assert "set by ops" in text
+
+
+def test_items_of_a_list_keep_their_comments() -> None:
+    text = """\
+rules:
+  # about a
+  - name: a  # as it was
+    to: [x]
+  # about b
+  - name: b
+    to: [x, y]
+  # about c
+  - name: c
+
+# at the end
+"""
+    updated = yaml.safe_load(text)
+    updated["rules"] = [updated["rules"][0], {"name": "b", "to": ["y"]}, {"name": "d"}]
+
+    changed = render_changes(text, updated)
+
+    assert yaml.safe_load(changed) == updated
+    assert _comments(changed) == ["about a", "as it was", "about b", "at the end"]

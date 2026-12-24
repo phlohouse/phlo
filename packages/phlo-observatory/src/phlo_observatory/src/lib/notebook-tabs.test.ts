@@ -38,10 +38,11 @@ describe('notebook tabs', () => {
   })
 
   it('reports only drafts that differ from what was saved', () => {
-    const saved = { cells: [cell], packages: [], digest: 'd' }
+    const saved = { cells: [cell], packages: [], role: null, digest: 'd' }
     keepDraft('prod', 'a.ipynb', {
       cells: [cell],
       packages: [],
+      role: null,
       saved,
       states: {},
     })
@@ -49,6 +50,7 @@ describe('notebook tabs', () => {
     keepDraft('prod', 'b.ipynb', {
       cells: [{ ...cell, source: 'x = 2' }],
       packages: [],
+      role: null,
       saved,
       states: {},
     })
@@ -56,5 +58,13 @@ describe('notebook tabs', () => {
     expect(readDraft('prod', 'b.ipynb')?.cells[0].source).toBe('x = 2')
     dropDraft('prod', 'b.ipynb')
     expect(dirtyPaths('prod')).toEqual([])
+    keepDraft('prod', 'a.ipynb', {
+      cells: [cell],
+      packages: [],
+      role: 'sales',
+      saved,
+      states: {},
+    })
+    expect(dirtyPaths('prod')).toEqual(['a.ipynb'])
   })
 })

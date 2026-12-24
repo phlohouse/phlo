@@ -33,7 +33,7 @@ type Shared = {
 
 const Context = React.createContext<Shared | null>(null)
 
-/** Null outside the app's shell, as on the page that takes an invitation. */
+/** Null outside the app's shell. */
 export const useTerminals = () => React.useContext(Context)
 
 function useTabs() {

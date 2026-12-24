@@ -534,6 +534,8 @@ secret_env:
 query_identity:
     user: ${PHLO_API_TRINO_USER:-phlo-api}
     access: write
+    # SQL that a person runs to change a table runs as that person.
+    for_people: true
     password: PHLO_API_TRINO_PASSWORD
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml (phlo services init --tls):

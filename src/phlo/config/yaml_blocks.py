@@ -2,8 +2,8 @@
 
 phlo.yaml is the user's file: it carries their comments, notes and layout.
 Commands that change a setting rewrite only the lines of the keys whose values
-changed, descending into nested mappings, so every comment outside a changed
-value survives. ``render_changes`` checks its own result and falls back to a
+changed, descending into nested mappings and lists, so every comment outside a
+changed value survives. ``render_changes`` checks its own result and falls back to a
 plain dump only when the file's layout cannot be edited in place.
 """
 
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from difflib import SequenceMatcher
+from itertools import takewhile
 from typing import Any
 
 import yaml
@@ -188,4 +190,46 @@ def _edit_value(
         except _CannotEdit:
             return _render(key, new, indent)
         return [head, *inner]
+    if isinstance(old, list) and isinstance(new, list) and old and new and not after_colon:
+        try:
+            return [head, *_edit_list(lines[first + 1 : last], old, new)]
+        except _CannotEdit:
+            return _render(key, new, indent)
     return _render(key, new, indent)
+
+
+def _edit_list(lines: list[str], old: list[Any], new: list[Any]) -> list[str]:
+    """The lines of a list changed from ``old`` to ``new``; items that stay keep theirs."""
+    indent = next(
+        (len(line) - len(line.lstrip(" ")) for line in lines if line.lstrip().startswith("- ")), 0
+    )
+    starts = [at for at, line in enumerate(lines) if line.startswith(" " * indent + "- ")]
+    if len(starts) != len(old):
+        raise _CannotEdit
+    # A comment above an item is about that item, so it goes where the item goes.
+    for at, start in enumerate(starts):
+        while start > 0 and lines[start - 1].lstrip().startswith("#"):
+            start -= 1
+        starts[at] = start
+    spans = [lines[a:b] for a, b in zip(starts, [*starts[1:], len(lines)], strict=True)]
+    result = lines[: starts[0]]
+    for what, was, was_to, to, to_end in SequenceMatcher(
+        None, [repr(item) for item in old], [repr(item) for item in new], autojunk=False
+    ).get_opcodes():
+        if what == "equal":
+            result += [line for span in spans[was:was_to] for line in span]
+            continue
+        above = {
+            _identity(old[at]): takewhile(lambda line: line.lstrip().startswith("#"), spans[at])
+            for at in range(was, was_to)
+        }
+        for item in new[to:to_end]:
+            result += above.get(_identity(item), ())
+            rendered = dump_yaml([item]).rstrip("\n").splitlines()
+            result += [" " * indent + line for line in rendered]
+    return result
+
+
+def _identity(item: Any) -> str:
+    """What tells an item from the others: its first setting, such as its name."""
+    return repr(next(iter(item.items()), None) if isinstance(item, Mapping) else item)

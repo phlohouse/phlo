@@ -33,7 +33,7 @@ export function CommandLine({
           {prompt}
         </span>
       ) : null}
-      <code className="min-w-0 flex-1 leading-normal whitespace-pre-line [overflow-wrap:anywhere]">
+      <code className="min-w-0 flex-1 leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]">
         {command}
       </code>
       {canType ? (

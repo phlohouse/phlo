@@ -81,6 +81,7 @@ describe('notebook cells', () => {
             duration_ms: 12,
             outputs: [],
             truncated: false,
+            use_role: null,
             table: {
               columns: [{ name: 'n', type: 'bigint' }],
               rows: [{ n: 7 }],
@@ -147,6 +148,7 @@ describe('notebook cells', () => {
               },
             ],
             truncated: false,
+            use_role: null,
             table: null,
           },
         }}

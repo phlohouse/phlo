@@ -21,26 +21,22 @@ from phlo_api import notebook_files as files
 
 
 def code_digest(document: files.NotebookDocument) -> str:
-    """Hash of what a run would execute: every cell's kind, engine, name and source, and packages.
-
-    A cell's chosen query engine is added only when it has one, so schedules
-    signed before cells could choose keep their signatures.
-    """
+    """Hash of what a run would execute: its cells, its packages and the role of its SQL."""
     payload = {
         "cells": [
-            [cell.kind, cell.engine, cell.name, cell.source]
-            + ([cell.query_engine] if cell.query_engine else [])
+            [cell.kind, cell.engine, cell.name, cell.source, cell.query_engine]
             for cell in document.cells
             if cell.kind != "markdown"
         ],
         "packages": list(document.settings.packages),
+        "role": document.settings.role,
     }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
 def _message(path: str, schedule: files.NotebookSchedule, digest: str) -> bytes:
     payload = {
-        "v": 1,
+        "v": 2,
         "path": path,
         "cron": schedule.cron,
         "env": schedule.env,
@@ -48,6 +44,9 @@ def _message(path: str, schedule: files.NotebookSchedule, digest: str) -> bytes:
         "enabled": schedule.enabled,
         "since": schedule.since,
         "query": schedule.query,
+        "owner_type": schedule.owner_type,
+        "owner_groups": list(schedule.owner_groups),
+        "role": schedule.role,
         "code": digest,
     }
     return json.dumps(payload, sort_keys=True).encode()

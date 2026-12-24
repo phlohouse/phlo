@@ -94,6 +94,15 @@ function AppLayout() {
     // Read again only when the workspace itself was read again.
     [workspaceFeatures, extensions, disabledExtensions],
   )
+  // Another role sees other things, so pages start again. These two keep what
+  // someone typed there, and read their tables again themselves.
+  const keepsWork = useRouterState({
+    select: (s) =>
+      s.matches.some((match) =>
+        ['/_app/query', '/_app/notebooks'].includes(match.routeId),
+      ),
+  })
+  const inRole = keepsWork ? actor : JSON.stringify([actor, me.role])
   const badges = apiUnavailable ? {} : navBadges(activity, services)
 
   return (
@@ -115,7 +124,7 @@ function AppLayout() {
               <Sidebar env={env} menu={menu} badges={badges} identity={me} />
             </div>
             <div className="flex min-w-0 flex-1 flex-col">
-              <MobileTopBar env={env} />
+              <MobileTopBar env={env} identity={me} />
               <MobileAreaPages env={env} menu={menu} />
               <main
                 id="main-content"
@@ -145,7 +154,7 @@ function AppLayout() {
                     </div>
                   </Fold>
                 ) : null}
-                <Outlet key={actor} />
+                <Outlet key={inRole} />
                 <TerminalDock env={env} />
               </main>
               <MobileTabBar env={env} menu={menu} badges={badges} />

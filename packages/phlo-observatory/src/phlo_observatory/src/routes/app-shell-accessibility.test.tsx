@@ -26,6 +26,8 @@ vi.mock('@tanstack/react-router', () => ({
         subject: 'shell-test',
         email: null,
         roles: ['admin'],
+        role: null,
+        usable_roles: ['admin'],
         permissions: {},
       },
       incidents: [],
@@ -46,6 +48,7 @@ vi.mock('@tanstack/react-router', () => ({
   ),
   Outlet: () => <h1>Current route content</h1>,
   useNavigate: () => () => undefined,
+  useRouter: () => ({ invalidate: vi.fn() }),
   useRouterState: ({
     select,
   }: {

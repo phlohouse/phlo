@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { PhloApiError, environmentSchema, phloApi } from './client'
+import { roleSchema } from './role'
 import { readAllTables } from './tables'
 
 const catalogSchema = z.object({
@@ -20,10 +21,11 @@ const catalogSchema = z.object({
 })
 
 /** Every table a query can read here, and what phlo knows about each. */
-export async function readReadable(env: string) {
+export async function readReadable(env: string, role?: string | null) {
   const [{ catalogs }, listed] = await Promise.all([
     phloApi(`/api/v1/query/catalog?env=${env}`, catalogSchema, {
       env,
+      role,
       timeoutMs: 30_000,
     }),
     // Without it they are grouped by schema.
@@ -45,8 +47,8 @@ export async function readReadable(env: string) {
 export type Readable = Awaited<ReturnType<typeof readReadable>>
 
 export const getReadable = createServerFn({ method: 'GET' })
-  .validator(z.object({ env: environmentSchema }))
-  .handler(({ data }) => readReadable(data.env))
+  .validator(z.object({ env: environmentSchema, role: roleSchema }))
+  .handler(({ data }) => readReadable(data.env, data.role))
 
 const objectsSchema = z.object({
   env: environmentSchema,
@@ -74,6 +76,7 @@ export const getCatalogObjects = createServerFn({ method: 'GET' })
   .validator(
     z.object({
       env: environmentSchema,
+      role: roleSchema,
       schema: objectName.optional(),
       table: objectName.optional(),
       offset: z.number().int().min(0).max(100_000).default(0),
@@ -90,7 +93,7 @@ export const getCatalogObjects = createServerFn({ method: 'GET' })
         page: await phloApi(
           `/api/v1/query/catalog/objects?${params.toString()}`,
           objectsSchema,
-          { env: data.env },
+          { env: data.env, role: data.role },
         ),
       }
     } catch (error) {
@@ -209,13 +212,19 @@ export const getCatalogSample = createServerFn({ method: 'GET' })
 
 /** Schemas, tables, views and columns whose names contain `q`, across the whole catalog. */
 export const searchCatalog = createServerFn({ method: 'GET' })
-  .validator(z.object({ env: environmentSchema, q: z.string().min(2).max(64) }))
+  .validator(
+    z.object({
+      env: environmentSchema,
+      role: roleSchema,
+      q: z.string().min(2).max(64),
+    }),
+  )
   .handler(({ data }) =>
     catalogRead(() =>
       phloApi(
         `/api/v1/query/catalog/search?env=${data.env}&q=${encodeURIComponent(data.q)}`,
         searchSchema,
-        { env: data.env, timeoutMs: 30_000 },
+        { env: data.env, role: data.role, timeoutMs: 30_000 },
       ),
     ),
   )

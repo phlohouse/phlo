@@ -97,7 +97,7 @@ OAUTH2_PROXY_REDIRECT_URL=https://api.example.com/oauth2/callback
 
 ## Roles and rules
 
-Two files say who may do what:
+Two files say who may do what. Edit them, or [use SQL or Observatory](#change-who-may-do-what):
 
 | File | Contents |
 | --- | --- |
@@ -128,6 +128,33 @@ A pattern such as `env=sandbox` or `env=sandbox|*` is about Observatory and the 
 | `uv run phlo authz verify` | Checks that they still match. |
 | `uv run phlo authz revert` | Undoes what `sync` did. |
 
+### Rules for some tables
+
+The Query page and notebooks check every table that a query names. A rule for `sales.*`, like the one above, is enough to open the Query page. The page then lists the tables of `sales` and refuses a query on any other. A rule for `env=sandbox|*` covers every table of that environment.
+
+Whoever may query a view sees what the view selects, also when it reads tables that they may not query.
+
+To change a table with SQL, a person needs `dataset.write` for it. See [Change tables with SQL](../guides/change-tables-with-sql.md).
+
+### Work in one role
+
+If you have several roles, all of them count. To work with only one, pick it under your name in Observatory, or run this on the Query page:
+
+```sql
+USE ROLE sales;
+```
+
+All of Observatory then shows and allows what `sales` does, together with the roles that it includes. `USE ROLE ALL` goes back to all your roles. You can choose a role that you have, or one that it includes. An administrator can choose any role, which is a quick way to see what it allows.
+
+A notebook can have a role of its own. Pick it at the top of the notebook, or run `USE ROLE` in a cell. It applies to the notebook's SQL cells, is saved with the notebook, and is the role that its schedule uses.
+
+A program names the role in a header. A role that the caller does not have gets `403`:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H "X-Phlo-Role: sales" \
+  "https://api.example.com/api/v1/query/catalog?env=sandbox"
+```
+
 ### When the API checks the rules
 
 ```yaml
@@ -150,16 +177,14 @@ A refused request gets `401` if nobody signed in, and `403` if the person may no
 
 The same keys can stand under `services.phlo-api.authorization`, which wins. `PHLO_AUTHORIZATION_MODE` wins over both. `PHLO_AUTHORIZATION_BACKEND` must agree with the file if both name a backend.
 
-### Give people roles from Observatory
+### The roles to start with
 
-**Lakehouse**, **People and access** shows who can get in and what each role allows, and changes roles without editing files. It needs the shared PostgreSQL storage and an administrator. The roles are `admin`, `operator`, `developer`, `analyst`, `viewer` and `service`.
-
-In a lakehouse whose `policies.yaml` Phlo wrote, the first five start with these rules. Nobody but you has one of them until you give it, or until someone signs in who is in the group `viewers`, `analysts`, `developers` or `operators` of your sign-in service.
+In a lakehouse whose `policies.yaml` Phlo wrote, five roles start with these rules. Nobody but you has one of them until you give it, or until someone signs in who is in the group `viewers`, `analysts`, `developers` or `operators` of your sign-in service.
 
 | Role | Sees tables, runs and logs | Also |
 | --- | --- | --- |
 | `viewer` | Yes, but not the rows of a table | |
-| `analyst` | Yes | Asks questions of the data, saves queries, brings files, suggests changes to models |
+| `analyst` | Yes | Asks questions of the data, saves queries, runs notebooks, brings files, suggests changes to models |
 | `operator` | Yes, but not the rows of a table | Runs pipelines and stops them, reads all that the services print |
 | `developer` | Yes | All of the above, and changes data, models, notebooks and branches |
 | `admin` | Yes | Everything, also who has access, the settings, passwords, backups and tools |
@@ -168,38 +193,63 @@ In a lakehouse whose `policies.yaml` Phlo wrote, the first five start with these
 
 The rules are yours to change. Phlo adds them once and does not put back what you remove. If you remove all of them, or want a role without any, list the role under `roles:` in `roles.yaml`, and Phlo leaves it alone. A project from before these rules gets them with `uv run phlo services init --force`. If you wrote `policies.yaml` yourself, Phlo adds nothing, and a role allows only what your rules say. A rule can name one of these roles without `roles.yaml` listing it.
 
-To let someone new in, choose **Invite someone**. Phlo gives you a link to send them. It works once, for a week, and only for someone who signs in with that email address. A newer invitation for the same address replaces the older one. To let a program in, choose **Let a program in**, and give it the token. You can take that token back on the same page.
+## Change who may do what
 
-The same from the command line, with an administrator's token in `PHLO_AUTHZ_TOKEN`:
+You can do it in three places. All of them change the two files in `access/`, keep your comments there, and apply right away.
 
-```bash
-uv run phlo authz identity --api-url https://api.example.com roles
-uv run phlo authz identity --api-url https://api.example.com members
-uv run phlo authz identity --api-url https://api.example.com assign user-subject
+- **People and access**, under **Lakehouse** in Observatory. Each window shows the same change as SQL.
+- **SQL** on the Query page or in a notebook cell.
+- **A terminal** in the project's folder: `uv run phlo authz sql`.
+
+You can also edit the files yourself. The API sees that within a second.
+
+Only an administrator can change access. This makes a role that reads one schema, and gives it to someone:
+
+```sql
+CREATE ROLE finance COMMENT = 'Looks after the money';
+GRANT SELECT ON SCHEMA gold TO ROLE finance;
+GRANT ROLE finance TO USER "carla@example.com";
 ```
 
-`assign` asks for the full list of roles, not only the new one, and for a reason. To run it from a script:
+| Statement | What it does |
+| --- | --- |
+| `CREATE ROLE finance` | Makes a role. It can open Observatory, save queries and run notebooks, and reads no table yet. |
+| `DROP ROLE finance` | Removes the role, its rules, and the role from everyone who has it. |
+| `GRANT SELECT ON SCHEMA gold TO ROLE finance` | Lets the role read the schema, also tables that are added later. |
+| `GRANT WRITE ON TABLE gold.budget TO ROLE finance` | Lets the role change the table with SQL. |
+| `GRANT SELECT ON ALL SCHEMAS TO ROLE finance` | Lets the role read everything. |
+| `GRANT ROLE viewer TO ROLE finance` | Everyone with `finance` is now also a `viewer`. |
+| `GRANT ROLE finance TO USER "carla@example.com"` | Gives someone the role. |
+| `GRANT ROLE finance TO SERVICE loader` | The same for a program. |
+| `CREATE USER carla`, `DROP USER carla` | Adds someone without a role, or removes them. |
+| `SHOW ROLES`, `SHOW USERS` | Lists them. |
+| `SHOW GRANTS` | Says what you may do. |
+| `SHOW GRANTS TO ROLE finance`, `TO USER carla`, `OF ROLE finance`, `ON SCHEMA gold` | Says what a role or person may do, who has a role, and which roles can use a schema. |
+
+`REVOKE ... FROM` takes back what `GRANT ... TO` gave. Put a name between double quotes when it has other characters than letters, digits, `_` and `-`.
+
+From a terminal, `--check` shows what would change and changes nothing:
 
 ```bash
-uv run phlo authz identity --api-url https://api.example.com assign user-subject \
-  --role analyst --role viewer --expected-version 3 \
-  --operation-id reviewed-access-change-4 \
-  --justification 'Approved analytical access' --yes
+uv run phlo authz sql "GRANT ROLE analyst TO USER ben" --check
 ```
 
 Good to know:
 
-- Roles given here apply to the whole installation and replace the ones from the sign-in service's groups.
-- If you do not know whether a change arrived, run exactly the same command again, with the same operation ID. `409` means that somebody changed the member in between, so look at the member first.
-- The first administrator cannot be made here. Put them in `roles.yaml`.
-- The address must use HTTPS, unless it is this computer.
+- **Name people as they sign in**, by their email address or by the name that your sign-in service sends. An email address counts unless the service says that it did not verify it.
+- **For someone in `roles.yaml`, only that file counts.** They no longer get roles from their groups. Someone in the file without any role has no access. `DROP USER` makes their groups count again.
+- **Phlo keeps no passwords for people.** `CREATE USER` does not make an account with your sign-in service.
+- **Read and write are the only rights.** `GRANT INSERT` by itself is refused, because Phlo cannot allow it without `UPDATE` and `DELETE`.
+- **You cannot lock everyone out.** Phlo refuses a change after which you, or everyone, would no longer be an administrator.
+- **Without sign-in**, everyone is the same administrator, so everyone can change access. The roles that you give others count once people sign in.
+- With `changes.commit: true` in `phlo.yaml`, each change is a commit.
+- These statements do not limit accounts that connect to Trino directly. [`query_auth`](configuration.md#query_auth) does that.
 
-To see what you yourself may do, open **Check one thing for yourself** on that page, or run:
+### Let a program in
 
-```bash
-uv run phlo authz identity --api-url https://api.example.com \
-  permissions dataset.query dataset sales.orders
-```
+Choose **Let a program in** on the People and access page, and give the program the token that you see. It needs the shared PostgreSQL storage. The token is shown once, and you can take it back on the same page. The program's roles are in `roles.yaml`, like everyone's.
+
+To see what you yourself may do, open **Check one thing for yourself** on that page, or run `SHOW GRANTS`.
 
 ## Tokens for agents and scripts
 
@@ -247,7 +297,7 @@ api:
 
 Off by default. When it is on, these changes need someone who signed in with a second factor, such as a code from their phone, in the last five minutes:
 
-- inviting someone, changing a role, and making or stopping a token for a program
+- changing who may do what, on any page or with SQL, and making or stopping a token for a program
 - merging a branch, tagging a release, and closing an incident
 - putting a table back to an earlier snapshot, and loading one again in full
 
@@ -257,7 +307,7 @@ A token made for a program can never make these changes, whatever you choose.
 
 ## Regulated mode
 
-`regulated: true` in `phlo.yaml`, or `PHLO_REGULATED=true`, is for work that somebody audits. It turns the audit on, refuses to start without the settings it needs, and keeps two services off because they go around Phlo's rules: pgweb, and OpenMetadata when people reach it directly. To run one anyway, set `surfaces.<service>.allow: true`. Phlo warns you and records that you did.
+`regulated: true` in `phlo.yaml`, or `PHLO_REGULATED=true`, is for work that somebody audits. It turns the audit on, asks for a reason for each change of who may do what, refuses to start without the settings it needs, and keeps two services off because they go around Phlo's rules: pgweb, and OpenMetadata when people reach it directly. To run one anyway, set `surfaces.<service>.allow: true`. Phlo warns you and records that you did.
 
 Phlo is alpha software. Check the [support matrix](support-matrix.md) before you rely on this mode.
 

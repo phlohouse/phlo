@@ -15,6 +15,8 @@ export type QueryTab = {
   submittedSql?: string
   mode: 'results' | 'plan'
   error?: string
+  /** What a statement did that brings back no rows. */
+  said?: string
   pinnedIncident?: string
   dirty?: boolean
   /** The table it was opened to look at, as "raw.orders". */

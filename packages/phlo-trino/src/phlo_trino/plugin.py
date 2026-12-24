@@ -40,6 +40,7 @@ from phlo.capabilities.specs import (
     GovernanceBackendSpec,
     MaintenanceExecutorSpec,
     QueryEngineSpec,
+    SqlWriteSpec,
 )
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo.security.access_policy import AccessPolicySurface
@@ -173,6 +174,12 @@ class TrinoResourceProvider(ResourceProviderPlugin):
                 ),
             )
         ]
+
+    def get_sql_writers(self) -> list[SqlWriteSpec]:
+        """Let people change tables with SQL through the main Trino."""
+        from phlo_trino.writes import TrinoSqlWrite
+
+        return [SqlWriteSpec(name="trino", provider=TrinoSqlWrite())]
 
     def get_backend_readiness(self) -> list[BackendReadinessSpec]:
         """Expose the trino security readiness inspector (read-only)."""

@@ -20,9 +20,10 @@ const jobs: ReadonlyArray<{
     actions: ['dataset.read', 'asset.read', 'run.read', 'observability.read'],
   },
   { what: 'Ask questions of the data', actions: ['dataset.query'] },
+  { what: 'Run notebooks', actions: ['run.execute'] },
   {
     what: 'Run pipelines, and stop them',
-    actions: ['run.execute', 'asset.execute', 'run.manage'],
+    actions: ['asset.execute', 'run.manage'],
   },
   {
     what: 'Save queries, bring files and suggest changes',
@@ -57,7 +58,7 @@ const jobs: ReadonlyArray<{
   {
     what: 'Decide who has access',
     actions: ['admin.manage'],
-    about: ['admin', 'member'],
+    about: ['admin'],
     whole: true,
   },
   {
@@ -149,20 +150,16 @@ export const rolesInWords = (roles: ReadonlyArray<string>) =>
 
 export type Person = {
   id: string
-  /** What the sign-in service calls them. */
+  /** What the sign-in service calls them, or their email address. */
   subject: string
   name: string
   roles: Array<string>
-  /** Roles from here win over the ones in roles.yaml. */
-  from: 'here' | 'file'
   active: boolean
-  version: number
-  email: string | null
   since: string | null
   /** A program signs in with a token, a person with their account. */
   program: boolean
-  /** phlo made its token, so it can also take the token back. */
-  token: boolean
+  /** The version of the token that phlo made, so that it can also take it back. */
+  token: number | null
 }
 
 /** The one user everybody is while nobody has to sign in. */
@@ -170,69 +167,56 @@ const everybody = 'dev_user'
 
 /** Everyone who has a role by name. Others get theirs from their groups. */
 export function everyone(access: AdminAccess): Array<Person> {
-  const here: Array<Person> = [
-    ...access.members.map((member): Person => ({
-      id: `person:${member.subject}`,
-      subject: member.subject,
-      name: member.email ?? member.subject,
-      roles: member.roles,
-      from: 'here',
-      active: member.active,
-      version: member.version,
-      email: member.email,
-      since: member.updated_at,
-      program: member.principal_type !== 'user',
-      token: false,
-    })),
-    ...access.serviceAccounts.map((account): Person => ({
-      id: `program:${account.subject}`,
-      subject: account.subject,
-      name: account.name,
-      roles: account.roles,
-      from: 'here',
-      active: account.active,
-      version: account.version,
-      email: null,
-      since: account.created_at,
-      program: true,
-      token: true,
-    })),
-  ]
-  const known = new Set(here.map(({ subject }) => subject))
   const open = access.roleCatalog.changes === 'no_sign_in'
+  const accounts = new Map(
+    access.serviceAccounts.map((account) => [account.subject, account]),
+  )
   const filed = access.roleCatalog.subjects
-    .filter(({ subject }) => !known.has(subject))
+    .filter(({ subject, kind }) => kind === 'user' || !accounts.has(subject))
     .map(({ subject, kind, roles }): Person => ({
       id: `${kind === 'service' ? 'program' : 'person'}:${subject}`,
       subject,
       name: subject === everybody && open ? 'Everyone' : subject,
       roles,
-      from: 'file',
       active: true,
-      version: 0,
-      email: null,
       since: null,
       program: kind === 'service',
-      token: false,
+      token: null,
     }))
-  return [...here, ...filed]
+  const tokens = access.serviceAccounts.map((account): Person => ({
+    id: `program:${account.subject}`,
+    subject: account.subject,
+    name: account.name,
+    roles: account.roles,
+    active: account.active,
+    since: account.created_at,
+    program: true,
+    token: account.version,
+  }))
+  return [...filed, ...tokens]
 }
 
 export const isEverybody = (person: Person) =>
   person.subject === everybody && person.name !== everybody
 
-/** Why nobody can get a role on this page now. */
-export function whyNot(changes: AdminAccess['roleCatalog']['changes']) {
+type Changes = AdminAccess['roleCatalog']['changes']
+
+/** Without a sign-in everyone is the same admin, who may give out roles too. */
+export const canChange = (changes: Changes) =>
+  changes === 'possible' || changes === 'no_sign_in'
+
+/** What someone should know before they give out a role here. */
+export function standing(changes: Changes) {
   switch (changes) {
     case 'possible':
       return null
     case 'no_sign_in':
-      return 'Nobody has to sign in here, so everyone who can open this page is the same admin. Ask people to sign in first, then give each of them a role.'
+      return 'Nobody has to sign in here, so everyone who can open this page is the same admin. The roles that you give others count once people sign in.'
     case 'not_allowed':
-      return 'Your role lets you see who has access, but not change it. The rule for that is admin.manage on admin, member and service_account, in access/policies.yaml.'
+      return 'Your role lets you see who has access, but not change it. An admin can.'
     case 'second_factor':
-      return 'Giving someone access needs a sign-in with a second factor from the last five minutes, such as a code from your phone. Yours has none. Sign in again with one, or change access/roles.yaml.'
+      return 'Changing who has access needs a sign-in with a second factor from the last five minutes, such as a code from your phone. Yours has none. Sign in again with one.'
     case 'not_kept':
-      return 'This lakehouse keeps its roles in access/roles.yaml only. Change them there.'
+      return 'This lakehouse does not keep its roles in access/roles.yaml, so change them where they are kept.'
   }
 }

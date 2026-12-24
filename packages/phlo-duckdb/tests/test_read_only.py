@@ -19,7 +19,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 
-from phlo_duckdb import engine, read_only
+from phlo_duckdb import engine
 from phlo_duckdb.engine import load_extensions
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
 from phlo_duckdb.settings import get_settings
@@ -199,7 +199,7 @@ def test_a_store_prepares_itself_and_gives_a_turn_before_it_is_attached(
         order.append("over")
 
     store = dataclasses.replace(attachment, prepare=lambda: order.append("prepare"), turn=turn)
-    monkeypatch.setattr(read_only, "table_store_attachment", lambda **_: store)
+    monkeypatch.setattr(engine, "table_store_attachment", lambda **_: store)
     assert _run() == [{"one": 1}]
     assert order == ["prepare", "turn", "over"]
 
@@ -211,7 +211,7 @@ def test_the_reason_a_lake_does_not_open_is_shown_without_its_password(
         raise OSError("cannot reach postgresql://me:hunter2@db/lake")
 
     store = dataclasses.replace(attachment, prepare=broken)
-    monkeypatch.setattr(read_only, "table_store_attachment", lambda **_: store)
+    monkeypatch.setattr(engine, "table_store_attachment", lambda **_: store)
     with pytest.raises(ReadOnlyQueryUnavailable, match="cannot reach") as refused:
         _run()
     assert "hunter2" not in str(refused.value)

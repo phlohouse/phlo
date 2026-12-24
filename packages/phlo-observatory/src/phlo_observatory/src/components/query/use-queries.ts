@@ -1,6 +1,9 @@
 /** The open queries of someone, and what they do with them: run, stop, name, keep and close. */
 import * as React from 'react'
+import { useRouter } from '@tanstack/react-router'
 import { firstRows, nearTables } from '@/lib/pick-tables'
+import { changesRole, keepRole } from '@/lib/data/api/role'
+import { readRoleChange } from '@/lib/data/api/core'
 import { errorWords } from '@/lib/words'
 import {
   applySavedQueryToDraft,
@@ -93,6 +96,7 @@ export function useQueries({
   saved: Array<SavedQuery>
   can: { run: boolean; explain: boolean }
 }) {
+  const router = useRouter()
   const [saved, setSaved] = React.useState(loaded)
   React.useEffect(() => setSaved(loaded), [loaded])
   const [kept] = React.useState(() => {
@@ -140,6 +144,8 @@ export function useQueries({
         // Most answers come at once, and the slow ones are asked for less often.
         wait = Math.min(wait * 1.5, 1500)
         if (!over.has(next.status)) timer = window.setTimeout(ask, wait)
+        // The list of tables and what they hold may not be the same now.
+        else if (next.said) void router.invalidate()
       } catch (error) {
         if (!wanted) return
         patch(tab.id, { error: errorWords(error) })
@@ -151,7 +157,7 @@ export function useQueries({
       wanted = false
       window.clearTimeout(timer)
     }
-  }, [env, patch, tab.id, tab.session?.id])
+  }, [env, patch, router, tab.id, tab.session?.id])
 
   /** Does one thing at a time with a query, and keeps what went wrong with it. */
   const withTab = async (id: string, work: () => Promise<void>) => {
@@ -169,10 +175,26 @@ export function useQueries({
   }
 
   const start = (item: QueryTab, mode: QueryTab['mode'] = 'results') => {
-    if (!(mode === 'plan' ? can.explain : can.run) || isRunning(item))
-      return Promise.resolve()
+    const mayStart =
+      changesRole(item.sql) || (mode === 'plan' ? can.explain : can.run)
+    if (!mayStart || isRunning(item)) return Promise.resolve()
     return withTab(item.id, async () => {
+      if (changesRole(item.sql)) {
+        const { role } = await readRoleChange({ data: { sql: item.sql } })
+        keepRole(role)
+        patch(item.id, {
+          submittedSql: item.sql,
+          session: undefined,
+          error: undefined,
+          said: role
+            ? `You work as ${role} now, on every page.`
+            : 'All your roles count now, on every page.',
+        })
+        await router.invalidate()
+        return
+      }
       patch(item.id, {
+        said: undefined,
         mode,
         submittedSql: item.sql,
         session: undefined,
@@ -292,7 +314,11 @@ export function useQueries({
   const show = (view: View) => {
     if (view === 'plan') return void start(tab, 'plan')
     patch(tab.id, { view: { ...restoreQueryView(), ...tab.view, view } })
-    if (tab.mode === 'plan') void start(tab)
+    if (tab.mode !== 'plan') return
+    // Only what has a plan is a query for sure. Other SQL can change tables, so it
+    // waits for Run.
+    if (tab.session?.result && tab.sql === tab.submittedSql) void start(tab)
+    else patch(tab.id, { mode: 'results', error: undefined })
   }
 
   return {

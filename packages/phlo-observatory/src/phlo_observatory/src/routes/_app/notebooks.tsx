@@ -1,6 +1,11 @@
 /** Notebook workspace: .ipynb files in the project, run on a Jupyter kernel, drawn by Observatory. */
 import * as React from 'react'
-import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  getRouteApi,
+  useBlocker,
+  useRouter,
+} from '@tanstack/react-router'
 import { z } from 'zod'
 import { FilesIcon, PlusIcon } from 'lucide-react'
 import { QueryEngineContext } from '@/components/notebooks/engine-label'
@@ -54,6 +59,7 @@ import {
 import { PackagesDialog } from '@/components/notebooks/packages-dialog'
 import { ScheduleDialog } from '@/components/notebooks/schedule-dialog'
 import { GitDialog } from '@/components/notebooks/git-dialog'
+import { InRole } from '@/components/phlo/in-role'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { MakeTable } from '@/components/models/make-table'
 import {
@@ -65,11 +71,13 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Heading } from '@/components/ui/heading'
 import { SideList } from '@/components/ui/side'
+import { changesRole } from '@/lib/data/api/role'
 import type { PickTable } from '@/lib/pick-tables'
 import type { QueryEngines } from '@/components/notebooks/engine-label'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
 import type { CellWork } from '@/components/notebooks/use-kernel'
 import type { CellState, NotebookCell } from '@/lib/notebook'
+import type { NotebookRole } from '@/lib/data/api/role'
 import type {
   CellRun,
   KernelVariable,
@@ -77,6 +85,8 @@ import type {
   NotebookDocument,
   SavedOutput,
 } from '@/lib/data/api/notebooks'
+
+const appRoute = getRouteApi('/_app')
 
 export const Route = createFileRoute('/_app/notebooks')({
   validateSearch: z.object({
@@ -397,9 +407,11 @@ function useDraft(
     return {
       cells: document.cells,
       packages: document.packages,
+      role: document.role,
       saved: {
         cells: document.cells,
         packages: document.packages,
+        role: document.role,
         digest: document.digest,
       },
       states: initial,
@@ -407,6 +419,7 @@ function useDraft(
   })
   const [cells, setCells] = React.useState<Array<NotebookCell>>(draft.cells)
   const [packages, setPackages] = React.useState<Array<string>>(draft.packages)
+  const [role, setRole] = React.useState(draft.role)
   const [saved, setSaved] = React.useState(draft.saved)
   const [saveState, setSaveState] = React.useState<
     'idle' | 'saving' | 'conflict' | 'error'
@@ -415,6 +428,7 @@ function useDraft(
   const cellsRef = React.useRef(cells)
   cellsRef.current = cells
   const dirty =
+    role !== saved.role ||
     JSON.stringify(cells) !== JSON.stringify(saved.cells) ||
     JSON.stringify(packages) !== JSON.stringify(saved.packages)
 
@@ -430,6 +444,7 @@ function useDraft(
             path,
             cells: snapshot,
             packages: nextPackages,
+            role,
             expected_digest: saved.digest,
           },
         })
@@ -446,6 +461,7 @@ function useDraft(
         setSaved({
           cells: snapshot,
           packages: result.document.packages,
+          role: result.document.role,
           digest: result.document.digest,
         })
         setSaveState('idle')
@@ -457,7 +473,7 @@ function useDraft(
         return message
       }
     },
-    [env, path, packages, saved.digest],
+    [env, path, packages, role, saved.digest],
   )
   return {
     draft,
@@ -465,6 +481,8 @@ function useDraft(
     setCells,
     cellsRef,
     packages,
+    role,
+    setRole,
     saved,
     setSaved,
     dirty,
@@ -474,7 +492,7 @@ function useDraft(
   }
 }
 
-function workFor(cell: NotebookCell): CellWork | string {
+function workFor(cell: NotebookCell, role: NotebookRole): CellWork | string {
   if (cell.kind === 'python')
     return {
       cellId: cell.id,
@@ -482,7 +500,9 @@ function workFor(cell: NotebookCell): CellWork | string {
       source: cell.source,
       name: cell.name,
     }
-  if (!cell.name) return 'Give this SQL cell a result name first.'
+  // Other SQL needs a name only when it is a query, which phlo finds out as it reads it.
+  if (cell.engine === 'duckdb' && !cell.name && !changesRole(cell.source))
+    return 'Give this SQL cell a result name first.'
   if (!cell.source.trim()) return 'Write some SQL first.'
   return {
     cellId: cell.id,
@@ -490,7 +510,31 @@ function workFor(cell: NotebookCell): CellWork | string {
     source: cell.source,
     name: cell.name,
     queryEngine: cell.engine === 'duckdb' ? null : (cell.query_engine ?? null),
+    role,
   }
+}
+
+/**
+ * The role of a notebook's cells: the one saved with it, until USE ROLE in a
+ * cell takes another. Picking one ends that.
+ */
+function useNotebookRole(saved: string | null) {
+  const [used, setUsed] = React.useState<NotebookRole>(undefined)
+  const role = used === undefined ? (saved ?? undefined) : used
+  // Run all goes from cell to cell without drawing the page in between.
+  const ref = React.useRef<NotebookRole>(role)
+  ref.current = role
+  return React.useMemo(
+    () => ({
+      role,
+      now: () => ref.current,
+      use: (next: NotebookRole) => {
+        ref.current = next
+        setUsed(next)
+      },
+    }),
+    [role],
+  )
 }
 
 function capped(run: CellRun) {
@@ -505,11 +549,14 @@ function useCellRuns({
   env,
   kernel,
   cellsRef,
+  role,
   initial,
 }: {
   env: string
   kernel: ReturnType<typeof useKernel>
   cellsRef: React.RefObject<Array<NotebookCell>>
+  /** The role of the next cell, which USE ROLE in a cell changes */
+  role: ReturnType<typeof useNotebookRole>
   initial: Record<string, CellState>
 }) {
   const [states, setStates] = React.useState<Record<string, CellState>>(initial)
@@ -544,7 +591,7 @@ function useCellRuns({
     const set = (next: CellState) =>
       setStates((current) => ({ ...current, [id]: next }))
     set({ status: 'running', seq: mySeq, at: Date.now() })
-    const work = workFor(cell)
+    const work = workFor(cell, role.now())
     let outcome: CellRun | string
     try {
       outcome =
@@ -567,6 +614,8 @@ function useCellRuns({
             run: outcome,
             capped: capped(outcome),
           }
+    if (typeof outcome !== 'string' && outcome.use_role)
+      role.use(outcome.use_role.role)
     set(next)
     void refreshVariables()
     return next.status === 'ok'
@@ -685,10 +734,13 @@ function NotebookWorkspace({
       workspace.kernels.state === 'disabled' ? workspace.kernels.message : null,
     onLost: () => resetRef.current(),
   })
+  const { me } = appRoute.useLoaderData()
+  const role = useNotebookRole(notebook.role)
   const runs = useCellRuns({
     env,
     kernel,
     cellsRef,
+    role,
     initial: notebook.draft.states,
   })
   resetRef.current = runs.reset
@@ -700,6 +752,7 @@ function NotebookWorkspace({
     keepDraft(env, path, {
       cells,
       packages: notebook.packages,
+      role: notebook.role,
       saved: notebook.saved,
       states: Object.fromEntries(
         Object.entries(runs.states).filter(
@@ -707,7 +760,15 @@ function NotebookWorkspace({
         ),
       ),
     })
-  }, [env, path, cells, notebook.packages, notebook.saved, runs.states])
+  }, [
+    env,
+    path,
+    cells,
+    notebook.packages,
+    notebook.role,
+    notebook.saved,
+    runs.states,
+  ])
   React.useEffect(() => {
     writeTabs(env, withTab(readTabs(env), path))
   }, [env, path])
@@ -735,12 +796,15 @@ function NotebookWorkspace({
   const { stale, reads } = derive(cells, runs.states)
   const completions = React.useMemo(
     () => ({
-      sql: sqlCompletion(env, () =>
-        cellsRef.current.flatMap((cell) => (cell.name ? [cell.name] : [])),
+      sql: sqlCompletion(
+        env,
+        () =>
+          cellsRef.current.flatMap((cell) => (cell.name ? [cell.name] : [])),
+        role.now,
       ),
       python: pythonCompletion(env, kernel.kernelId),
     }),
-    [env, cellsRef, kernel.kernelId],
+    [env, cellsRef, kernel.kernelId, role.now],
   )
 
   const kernelAction = async (action: 'interrupt' | 'restart' | 'stop') => {
@@ -853,6 +917,8 @@ function NotebookWorkspace({
       }
       catalog={
         <CatalogPanel
+          // Read again when Observatory's role changes under it.
+          key={me.role ?? ''}
           engine={workspace.list.query_engine}
           env={env}
           blocked={
@@ -868,7 +934,7 @@ function NotebookWorkspace({
 
   return (
     <QueryEngineContext.Provider value={engines}>
-      <>
+      <InRole.Provider value={role.role}>
         <NotebookHeader
           path={path}
           known={workspace.list.items.map((item) => item.path)}
@@ -883,6 +949,12 @@ function NotebookWorkspace({
           runBlocked={runBlocked}
           hasSchedule={schedule !== null}
           packageCount={notebook.packages.length}
+          identity={me}
+          role={role.role}
+          onRole={(next) => {
+            role.use(undefined)
+            notebook.setRole(next ?? null)
+          }}
           onNew={onNew}
           onKernel={(action) => void kernelAction(action)}
           onStart={() => {
@@ -997,7 +1069,7 @@ function NotebookWorkspace({
           kept={kept}
           onKept={() => setKept(null)}
         />
-      </>
+      </InRole.Provider>
     </QueryEngineContext.Provider>
   )
 }

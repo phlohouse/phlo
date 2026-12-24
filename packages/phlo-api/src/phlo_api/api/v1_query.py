@@ -10,12 +10,14 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
+    ReadOnlyCatalogRelations,
     ReadOnlyExplain,
     ReadOnlyQueryBudget,
     ReadOnlyQueryEngine,
@@ -24,27 +26,42 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
 )
-from phlo.capabilities.resolver import resolve_read_only_query
+from phlo.capabilities.resolver import resolve_read_only_query, resolve_sql_write
 from phlo.config.process import get_process_settings
+from phlo.logging import get_logger
+from phlo.sql_changes import read_change, tables_read
 from pydantic import Field
 
+from phlo_api.access_sql import AccessView, AccessWork, make_access_change, plan_access_sql
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root, replay_or_execute
-from phlo_api.api.v1 import _target
+from phlo_api.api.v1 import _target, _targets
 from phlo_api.api.v1_query_sql import bound_workspace_query
 from phlo_api.api.v1_semantic import rewrite_query_sql
+from phlo_api.data_changes import (
+    ChangeView,
+    PlannedChange,
+    make_change,
+    plan_change,
+    said,
+    warning,
+)
 from phlo_api.errors import (
     BackendUnavailableError,
     BadInputError,
     NotFoundError,
+    PhloApiError,
     UnprocessableInputError,
 )
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.settings import get_deployment_settings
+from phlo_api.sql_access import QueryDeniedError, access_of
+from phlo_api.sql_statements import StatementInvalid, refuse_own_statement, refuse_to_explain
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 query workspace"])
+logger = get_logger(__name__)
 _QUERY_COLLECTION = "v1_saved_queries"
 _QUERY_LIMIT = 100
 _QUERY_SESSION_LIMIT = 500
@@ -158,7 +175,7 @@ class QueryRefs(WireModel):
 
 
 class QueryEngine(WireModel):
-    """The selected query engine and what its read-only path can do on the Query page."""
+    """The selected query engine and what it can do on the Query page."""
 
     id: str
     status: Literal["configured", "unavailable"]
@@ -166,6 +183,8 @@ class QueryEngine(WireModel):
     sql_dialect: str | None = None
     can_explain: bool = False
     can_browse: bool = False
+    # Whether SQL can change tables through this engine. Your role says which ones.
+    can_write: bool = False
 
 
 class QueryEngines(WireModel):
@@ -180,6 +199,10 @@ class QueryRequest(WireModel):
         default=None,
         max_length=64,
         description="Must name the selected query engine when given; queries never pick another.",
+    )
+    read_only: bool = Field(
+        default=False,
+        description="Refuse SQL that changes data, for a caller that only means to read.",
     )
 
 
@@ -205,6 +228,12 @@ class QuerySessionView(WireModel):
     created_at: datetime
     updated_at: datetime
     result: QueryResult | None
+    # What the SQL changes, when it is not a query. ``said`` is what it did, in a sentence.
+    change: ChangeView | None = None
+    said: str | None = None
+    warning: str | None = None
+    # What it changes about who may do what.
+    access: AccessView | None = None
     error: str | None
 
 
@@ -285,8 +314,14 @@ class QuerySession:
         row_limit: int,
         explain: bool = False,
         engine_name: str | None = None,
+        change: PlannedChange | None = None,
+        access: AccessWork | None = None,
     ) -> None:
         self.id = query_id
+        self.access = access
+        self.change = change
+        # What was kept about a change that an earlier process of the API made.
+        self.kept: dict[str, Any] = {}
         self.actor = actor
         self.env = env
         self.nessie_ref = nessie_ref
@@ -376,8 +411,59 @@ def _catalog_engine(workspace: Workspace) -> ReadOnlyCatalog:
     return workspace.engine
 
 
+def _require_tables(request: Request, env: str, workspace: Workspace, sql: str) -> None:
+    """Refuse a query that reads a table its caller has no rule for."""
+    access_of(request, env).require_read(
+        tables_read(sql, dialect=workspace.engine.sql_dialect, catalog=workspace.scope)
+    )
+
+
+async def _visible(request: Request, env: str, workspace: Workspace) -> ReadOnlyCatalogRelations:
+    """The engine's catalog relations, narrowed to the tables that the caller may know of."""
+    relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
+    access = access_of(request, env)
+    if access.may_know_everything():
+        return relations
+    listed = await _catalog_read(
+        workspace,
+        f"SELECT table_schema, table_name FROM {_relation(relations.tables)} "
+        f"ORDER BY table_schema, table_name LIMIT {_MAX_CATALOG_TABLES + 1}",
+        _MAX_CATALOG_TABLES,
+    )
+    names = [(str(row["table_schema"]), str(row["table_name"])) for row in listed["rows"]]
+    seen: dict[str, list[str]] = {}
+    for schema, table in names:
+        if access.may_know(f"{schema}.{table}"):
+            seen.setdefault(schema, []).append(_sql_text(table))
+    pairs = " OR ".join(
+        f"(table_schema = {_sql_text(schema)} AND table_name IN ({', '.join(tables)}))"
+        for schema, tables in seen.items()
+    )
+    schemas = ", ".join(_sql_text(schema) for schema in seen)
+    return ReadOnlyCatalogRelations(
+        schemas=f"SELECT * FROM {_relation(relations.schemas)} "
+        + (f"WHERE schema_name IN ({schemas})" if schemas else "WHERE 1 = 0"),
+        tables=f"SELECT * FROM {_relation(relations.tables)} WHERE {pairs or '1 = 0'}",
+        columns=f"SELECT * FROM {_relation(relations.columns)} WHERE {pairs or '1 = 0'}",
+    )
+
+
+def _sql_text(value: str) -> str:
+    return "'" + value.replace("'", "''") + "'"
+
+
 def _query_view(session: QuerySession) -> QuerySessionView:
+    kept: dict[str, Any] = session.kept
+    if session.change is not None:
+        done = session.status == "completed"
+        kept = _kept(session.change) if done else {"change": session.change.view}
+    if session.access is not None and (view := session.access.view) is not None:
+        done = session.status == "completed"
+        kept = {"access": view}
+        if done:
+            kept |= {"said": " ".join(view.did), "warning": " ".join(view.notes) or None}
     return QuerySessionView(
+        **kept,
         id=session.id,
         env=session.env,
         nessie_ref=session.nessie_ref,
@@ -492,8 +578,20 @@ async def _execute_session(session: QuerySession) -> None:
 
     budget = _QUERY_BUDGET
     try:
-        statement = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
-        if session.explain:
+        if session.access is not None:
+            await make_access_change(session.access)
+            session.cancel_requested = False
+            session.result = session.access.rows
+            session.status = "completed"
+            return
+        if session.change is not None:
+            executed = session.change.change.sql
+            await make_change(session.change, should_cancel=cancelled, on_query_id=query_id)
+            # It is made, so a request to stop that came too late does not hide it.
+            session.cancel_requested = False
+            session.result = {"columns": [], "rows": [], "has_more": False}
+        elif session.explain:
+            statement = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
             if not isinstance(engine, ReadOnlyExplain):
                 raise ReadOnlyQueryRejected(
                     f"The {engine.display_name} query engine cannot explain queries."
@@ -507,9 +605,9 @@ async def _execute_session(session: QuerySession) -> None:
                 on_query_id=query_id,
             )
         else:
-            executed = statement
+            executed = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
             session.result = await engine.run(
-                statement,
+                executed,
                 scope=workspace.scope,
                 limit=session.row_limit,
                 budget=budget,
@@ -518,40 +616,31 @@ async def _execute_session(session: QuerySession) -> None:
             )
         if session.cancel_requested:
             raise asyncio.CancelledError
-        if get_process_settings().api_database_url:
-            from phlo_api.incidents import persist_query_execution
-
-            await asyncio.to_thread(
-                persist_query_execution,
-                query_id=session.id,
-                env=session.env,
-                actor=session.actor,
-                nessie_ref=session.nessie_ref,
-                statement=session.sql,
-                executed_statement=executed,
-                result=session.result,
-                provider_query_id=session.provider_query_id,
-                engine=workspace.engine_name,
-            )
-            session.evidence_available = True
+        await _keep_execution(session, workspace, executed)
         session.status = "completed"
     except asyncio.CancelledError:
         session.result = None
         session.status = "cancelled"
-    except ReadOnlyQueryLimitExceeded:
+    except ReadOnlyQueryLimitExceeded as exc:
         session.status = "failed"
         session.error = (
-            f"The query took longer than {_QUERY_BUDGET.seconds:.0f} seconds, or its answer is too "
+            str(exc)
+            if session.change is not None
+            else f"The query took longer than {_QUERY_BUDGET.seconds:.0f} seconds, or its answer is too "
             "big to show. Ask for fewer columns or rows."
         )
     except ReadOnlyQueryRejected as exc:
         session.status = "cancelled" if session.cancel_requested else "failed"
         session.error = None if session.cancel_requested else str(exc)
-    except ReadOnlyQueryUnavailable:
+    except ReadOnlyQueryUnavailable as exc:
         session.status = "cancelled" if session.cancel_requested else "failed"
         if not session.cancel_requested:
-            session.error = "Query engine is unavailable or rejected the query."
-    except ReadOnlyQueryInvalid as exc:
+            session.error = (
+                str(exc)
+                if session.change is not None
+                else "Query engine is unavailable or rejected the query."
+            )
+    except (ReadOnlyQueryInvalid, PhloApiError) as exc:
         session.status = "failed"
         session.error = str(exc)
     except Exception:
@@ -559,6 +648,47 @@ async def _execute_session(session: QuerySession) -> None:
         session.error = "Query could not be completed."
     finally:
         session.updated_at = datetime.now(UTC)
+
+
+async def _keep_execution(session: QuerySession, workspace: Workspace, executed: str) -> None:
+    """Keep a finished query and its answer in the API's database, where there is one."""
+    if not get_process_settings().api_database_url:
+        return
+    from phlo_api.incidents import persist_query_execution
+
+    assert session.result is not None
+    result = session.result
+    if session.change is not None:
+        result = {**result, "change": _kept(session.change)}
+    try:
+        await asyncio.to_thread(
+            persist_query_execution,
+            query_id=session.id,
+            env=session.env,
+            actor=session.actor,
+            nessie_ref=session.nessie_ref,
+            statement=session.sql,
+            executed_statement=executed,
+            result=result,
+            provider_query_id=session.provider_query_id,
+            engine=workspace.engine_name,
+        )
+    except Exception:
+        if session.change is None:
+            raise
+        # The change is made. Calling it failed would have someone make it twice.
+        logger.warning("change_not_kept", query=session.id, exc_info=True)
+        return
+    session.evidence_available = True
+
+
+def _kept(change: PlannedChange) -> dict[str, Any]:
+    """What a change did, as it is kept with the query and shown again from there."""
+    return {
+        "change": change.view.model_dump(mode="json"),
+        "said": said(change),
+        "warning": warning(change),
+    }
 
 
 def _load_saved() -> list[SavedQuery]:
@@ -573,7 +703,9 @@ def _load_saved() -> list[SavedQuery]:
 
 def _validate_saved_sql(sql: str, workspace: Workspace) -> str:
     try:
-        return workspace.engine.validate(sql, workspace.scope)
+        change = read_change(sql, dialect=workspace.engine.sql_dialect, catalog=workspace.scope)
+        # Whoever runs a saved change needs to be allowed to make it, at that moment.
+        return change.sql if change else workspace.engine.validate(sql, workspace.scope)
     except ReadOnlyQueryInvalid as exc:
         raise HTTPException(
             status_code=422, detail={"error": "invalid_query", "message": str(exc)}
@@ -650,7 +782,7 @@ def _relation(sql: str) -> str:
 async def v1_query_catalog(request: Request, env: Environment) -> QueryCatalog:
     """List the schemas and tables that a query can use."""
     workspace = _workspace(request, env)
-    relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
+    relations = await _visible(request, env, workspace)
     result = await _catalog_read(
         workspace,
         f"SELECT table_schema, table_name FROM {_relation(relations.tables)} "
@@ -716,7 +848,7 @@ async def v1_query_catalog_objects(
 ) -> CatalogObjects:
     """Browse the databases, schemas and tables one level at a time."""
     workspace = _workspace(request, env, _BROWSE_QUERY, sessions=False)
-    relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
+    relations = await _visible(request, env, workspace)
     if schema is None and table is not None:
         raise BadInputError("Give the schema that holds the table.")
     if schema is None:
@@ -783,7 +915,7 @@ async def v1_query_catalog_details(
     """Columns with comments, the definition, and the size and snapshot the engine knows."""
     workspace = _workspace(request, env, _TABLE_QUERY, sessions=False)
     browser = _catalog_engine(workspace)
-    relations = browser.catalog_relations(workspace.scope)
+    relations = await _visible(request, env, workspace)
     where = (
         f"WHERE table_schema = {_name_literal(schema, 'schema')} "
         f"AND table_name = {_name_literal(table, 'table')}"
@@ -843,6 +975,7 @@ async def v1_query_catalog_sample(
         sql = workspace.engine.validate(
             f"SELECT * FROM {name} LIMIT {_SAMPLE_ROWS + 1}", workspace.scope
         )
+        _require_tables(request, env, workspace, sql)
         result = await workspace.engine.run(
             sql, scope=workspace.scope, limit=_SAMPLE_ROWS, budget=_DISCONNECTED_BUDGET
         )
@@ -871,7 +1004,7 @@ async def v1_query_catalog_search(
 ) -> CatalogSearch:
     """Find schemas, tables, views and columns by name across the whole catalog."""
     workspace = _workspace(request, env, _SEARCH_QUERY, sessions=False)
-    relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
+    relations = await _visible(request, env, workspace)
     pattern = _like(q.strip())
     hidden = "table_schema <> 'information_schema'"
     tables = await _catalog_read(
@@ -940,6 +1073,7 @@ async def v1_query_engines(request: Request, env: Environment) -> QueryEngines:
                 sql_dialect=engine.sql_dialect,
                 can_explain=isinstance(engine, ReadOnlyExplain),
                 can_browse=isinstance(engine, ReadOnlyCatalog),
+                can_write=resolve_sql_write(workspace.engine_name) is not None,
             )
         ],
     )
@@ -973,19 +1107,58 @@ async def v1_query_history(
     )
 
 
+def _access_work(request: Request, env: Environment, payload: QueryRequest) -> AccessWork | None:
+    """What the SQL shows or changes about who may do what, when it is about that."""
+    actor = get_request_principal(request)
+    if actor is None:
+        return None
+    work = plan_access_sql(request, actor, payload.sql, access_of(request, env))
+    if work is not None and work.plan is not None and payload.read_only:
+        raise ReadOnlyQueryInvalid("This changes access, and the request was only to read.")
+    return work
+
+
+async def _checked_sql(
+    request: Request, env: Environment, workspace: Workspace, payload: QueryRequest
+) -> tuple[str, PlannedChange | None]:
+    """A query that this person may run, or the change to tables that it makes."""
+    from phlo_api.api.v1_assets import declared_tables
+
+    sql = rewrite_query_sql(payload.sql, workspace.engine)
+    target = _targets()[env]
+    change = await plan_change(
+        sql,
+        engine_name=workspace.engine_name,
+        engine=workspace.engine,
+        scope=workspace.scope,
+        env=env,
+        nessie_ref=target.nessie_ref,
+        declared=partial(declared_tables, target.dagster_location),
+        access=access_of(request, env),
+    )
+    if change is not None and payload.read_only:
+        raise ReadOnlyQueryInvalid("This changes data, and the request was only to read.")
+    if change is None:
+        sql = workspace.engine.validate(sql, workspace.scope)
+        _require_tables(request, env, workspace, sql)
+    return sql, change
+
+
 @router.post("/queries", response_model=QuerySessionView, status_code=202)
 async def v1_query_submit(
     request: Request, env: Environment, payload: QueryRequest
 ) -> QuerySessionView:
-    """Run a read-only SQL query."""
+    """Run SQL: a query, or a change to the tables that your role lets you change."""
     workspace = _prepare_query_attempt(request, env, operation="query.attempt", sql=payload.sql)
     nessie_ref = workspace.nessie_ref
+    sql, change = payload.sql, None
     try:
+        refuse_own_statement(payload.sql)
         _check_engine(workspace, payload)
-        sql = workspace.engine.validate(
-            rewrite_query_sql(payload.sql, workspace.engine), workspace.scope
-        )
-    except ReadOnlyQueryInvalid as exc:
+        access = _access_work(request, env, payload)
+        if access is None:
+            sql, change = await _checked_sql(request, env, workspace, payload)
+    except (ReadOnlyQueryInvalid, StatementInvalid, QueryDeniedError) as exc:
         _audit_query(
             request,
             operation="query.attempt",
@@ -993,6 +1166,8 @@ async def v1_query_submit(
             sql=payload.sql,
             outcome="denied",
         )
+        if isinstance(exc, QueryDeniedError):
+            raise
         raise HTTPException(
             status_code=422, detail={"error": "invalid_query", "message": str(exc)}
         ) from exc
@@ -1005,6 +1180,8 @@ async def v1_query_submit(
         sql=sql,
         workspace=workspace,
         row_limit=payload.row_limit,
+        change=change,
+        access=access,
     )
     _remember_session(session)
     return _query_view(session)
@@ -1018,12 +1195,14 @@ async def v1_query_explain(
     workspace = _prepare_query_attempt(request, env, operation="query.explain", sql=payload.sql)
     nessie_ref = workspace.nessie_ref
     try:
+        refuse_to_explain(payload.sql)
         _check_engine(workspace, payload)
         _check_explain(workspace)
         sql = workspace.engine.validate(
             rewrite_query_sql(payload.sql, workspace.engine), workspace.scope
         )
-    except ReadOnlyQueryInvalid as exc:
+        _require_tables(request, env, workspace, sql)
+    except (ReadOnlyQueryInvalid, QueryDeniedError) as exc:
         _audit_query(
             request,
             operation="query.explain",
@@ -1031,6 +1210,8 @@ async def v1_query_explain(
             sql=payload.sql,
             outcome="denied",
         )
+        if isinstance(exc, QueryDeniedError):
+            raise
         raise HTTPException(
             status_code=422, detail={"error": "invalid_query", "message": str(exc)}
         ) from exc
@@ -1067,7 +1248,8 @@ def _session_for_actor(query_id: str, request: Request, env: Environment) -> Que
                 engine_name=record.get("engine"),
             )
             session.status = "completed"
-            session.result = record["result"]
+            session.result = dict(record["result"])
+            session.kept = session.result.pop("change", None) or {}
             session.created_at = session.updated_at = record["completed_at"]
             session.evidence_available = True
     if session is None or session.actor != _actor(request) or session.env != env:

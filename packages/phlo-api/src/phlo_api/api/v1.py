@@ -30,6 +30,7 @@ from phlo.config.project import (
     runs_without_containers,
 )
 from phlo.hostjobs.usage import service_processes
+from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.infrastructure.service_states import State
 from phlo.infrastructure.utils import stack_name
 from phlo.plugins.discovery import ServiceDiscovery
@@ -41,13 +42,16 @@ from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
     create_decision_context,
     get_authorization_backend,
+    held_roles,
     resolve_request_principal,
+    role_bridge,
 )
 from phlo_api.api.operation_controls import project_root
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
     BadInputError,
+    ForbiddenError,
     UnprocessableInputError,
     error_envelope,
 )
@@ -57,12 +61,16 @@ from phlo_api.observatory_api.observatory_services import (
     load_docker_containers,
     scoped_service_observations,
 )
+from phlo_api.sql_access import access_of
+from phlo_api.sql_statements import StatementInvalid, use_role
 from phlo_api.v1_contract import (
     Environment,
     EnvironmentsResponse,
     EnvironmentTarget,
     MeResponse,
     ReadPermission,
+    RoleChange,
+    RoleChoice,
     RunStatusEvent,
     ServiceSnapshot,
     ServicesResponse,
@@ -540,9 +548,32 @@ def v1_me(request: Request) -> MeResponse:
             "principal_type": principal.principal_type,
             "email": principal.email,
             "roles": list(canonical.roles),
+            "role": principal.attributes.get(ROLE_IN_USE),
+            "usable_roles": list(role_bridge().usable_roles(held_roles(request))),
             "permissions": _permissions(request),
         }
     )
+
+
+@router.post("/me/role", response_model=RoleChoice)
+def v1_me_role(request: Request, payload: RoleChange) -> RoleChoice:
+    """Read a USE ROLE statement and check that you have the role.
+
+    Nothing is kept here. Send the role as the X-Phlo-Role header from then on.
+    """
+    try:
+        chosen = use_role(payload.sql)
+    except StatementInvalid as exc:
+        raise UnprocessableInputError(str(exc), code="statement_invalid") from exc
+    if chosen is None:
+        raise UnprocessableInputError("That is not a USE ROLE statement.", code="statement_invalid")
+    held = held_roles(request)
+    if chosen.role is None:
+        return RoleChoice(role=None, roles=list(held))
+    try:
+        return RoleChoice(role=chosen.role, roles=list(role_bridge().only(chosen.role, held)))
+    except RoleNotHeldError as exc:
+        raise ForbiddenError(str(exc), code="role_not_held") from exc
 
 
 @router.get("/environments", response_model=EnvironmentsResponse)
@@ -552,7 +583,9 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
     items = []
     permissions = _permissions(request)
     for env in targets:
-        if "service.read" not in permissions[env]:
+        if "service.read" not in permissions[env] and not (
+            access_of(request, env).may_know_something()
+        ):
             continue
         statuses = {item.id: item.status for item in await _service_snapshots(targets[env])}
         required = source_service_ids()

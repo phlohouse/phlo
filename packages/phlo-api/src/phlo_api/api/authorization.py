@@ -42,6 +42,7 @@ Example:
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any, TypeVar
 from uuid import uuid4
 
@@ -57,12 +58,14 @@ from phlo.capabilities import (
     resolve_capability,
 )
 from phlo.config.process import get_process_settings
+from phlo.identity.bridge import ROLE_IN_USE, IdentityBridge, IdentityBridgeConfig
 from phlo.infrastructure.config import (
     get_api_authorization_config,
     get_configured_authorization_backend_name,
 )
 from phlo.logging import get_logger
 from phlo.security import enforce, is_regulated
+from phlo.security.enforcement import EnforcementContext
 from phlo.security.mode import requires_http_authorization
 from phlo.security.service_identity import build_service_headers
 
@@ -262,7 +265,26 @@ def resolve_request_principal(request: Request, require_auth: bool = False) -> P
 
 
 def _canonical_principal(auth_principal: Any) -> Principal:
-    from phlo.identity.bridge import IdentityBridge, IdentityBridgeConfig
+    return role_bridge().canonicalize(auth_principal)
+
+
+def held_roles(request: Request) -> tuple[str, ...]:
+    """Every role of the caller, whichever one is in use now."""
+    actor = get_request_principal(request)
+    return () if actor is None else every_role(actor)
+
+
+def every_role(actor: AuthPrincipal) -> tuple[str, ...]:
+    """The roles that ``actor`` has now, without the choice of one of them."""
+    attributes = {k: v for k, v in actor.attributes.items() if k != ROLE_IN_USE}
+    everything = replace(actor, attributes=attributes)
+    if is_regulated():
+        return EnforcementContext.get_instance().canonicalize(everything).roles
+    return _canonical_principal(everything).roles
+
+
+def role_bridge() -> IdentityBridge:
+    """The bridge that knows the project's roles and what each one includes."""
 
     # Subject assignments in access/roles.yaml live on the backend's
     # canonical RBAC; without it every OIDC user resolves with no roles.
@@ -274,8 +296,7 @@ def _canonical_principal(auth_principal: Any) -> Principal:
         logger.warning("authorization_backend_unresolved_for_principal", exc_info=True)
         backend = None
     rbac = getattr(backend, "rbac", None)
-    bridge = IdentityBridge(IdentityBridgeConfig(canonical_rbac=rbac))
-    return bridge.canonicalize(auth_principal)
+    return IdentityBridge(IdentityBridgeConfig(canonical_rbac=rbac))
 
 
 def _enforce_or_raise(

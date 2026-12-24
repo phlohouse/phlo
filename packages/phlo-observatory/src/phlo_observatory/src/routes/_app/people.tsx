@@ -3,11 +3,7 @@ import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { AccessDialog } from '@/components/access/access-dialog'
-import {
-  InvitePane,
-  PersonPane,
-  RolePane,
-} from '@/components/access/access-pane'
+import { PersonPane, RolePane } from '@/components/access/access-pane'
 import { CheckAccess } from '@/components/access/check-access'
 import { CommandLine } from '@/components/activity/command-line'
 import { AdminsOnly } from '@/components/host/admins-only'
@@ -26,18 +22,20 @@ import {
   Split,
   usePicked,
 } from '@/components/ui/split'
-import { everyone, inShort, roleName, rolesInWords, whyNot } from '@/lib/access'
+import {
+  canChange,
+  everyone,
+  inShort,
+  roleName,
+  rolesInWords,
+  standing,
+} from '@/lib/access'
 import { getAdminIdentity } from '@/lib/data/api/admin'
-import { moment, useTimeZone } from '@/lib/time'
 import { usePick } from '@/lib/use-pick'
 import { counted } from '@/lib/words'
 import type { AccessAsk } from '@/components/access/access-dialog'
 import type { Person } from '@/lib/access'
-import type {
-  AdminAccess,
-  AdminInvitation,
-  AdminRoleView,
-} from '@/lib/data/api/admin'
+import type { AdminAccess, AdminRoleView } from '@/lib/data/api/admin'
 
 export const Route = createFileRoute('/_app/people')({
   validateSearch: z.object({
@@ -53,10 +51,7 @@ export const Route = createFileRoute('/_app/people')({
   component: PeoplePage,
 })
 
-type Row =
-  | { id: string; person: Person }
-  | { id: string; invite: AdminInvitation }
-  | { id: string; role: AdminRoleView }
+type Row = { id: string; person: Person } | { id: string; role: AdminRoleView }
 
 type Group = { key: string; title: string; empty?: string; rows: Array<Row> }
 
@@ -67,9 +62,6 @@ function grouped(access: AdminAccess, people: Array<Person>): Array<Group> {
       // Those who can get in come first.
       .sort((left, right) => Number(right.active) - Number(left.active))
       .map((person): Row => ({ id: person.id, person }))
-  const invited = access.invitations
-    .filter(({ status }) => status === 'pending')
-    .map((invite): Row => ({ id: `invite:${invite.invitation_id}`, invite }))
   return [
     {
       key: 'people',
@@ -77,9 +69,6 @@ function grouped(access: AdminAccess, people: Array<Person>): Array<Group> {
       empty: 'Nobody has a role by name yet.',
       rows: rowsOf(false),
     },
-    ...(invited.length
-      ? [{ key: 'invited', title: 'Invited', rows: invited }]
-      : []),
     {
       key: 'programs',
       title: 'Programs',
@@ -112,7 +101,7 @@ function Everyone({ access, now }: { access: AdminAccess; now: string }) {
   const router = useRouter()
   const [ask, setAsk] = React.useState<AccessAsk | null>(null)
   const people = everyone(access)
-  const can = access.roleCatalog.changes === 'possible'
+  const can = canChange(access.roleCatalog.changes)
   return (
     <>
       <PageHeader
@@ -124,15 +113,24 @@ function Everyone({ access, now }: { access: AdminAccess; now: string }) {
         }
         actions={
           <>
+            {access.roleCatalog.programs ? (
+              <Button
+                variant="outline"
+                disabled={!can}
+                onClick={() => setAsk({ what: 'program' })}
+              >
+                Let a program in
+              </Button>
+            ) : null}
             <Button
               variant="outline"
               disabled={!can}
-              onClick={() => setAsk({ what: 'program' })}
+              onClick={() => setAsk({ what: 'new-role' })}
             >
-              Let a program in
+              Make a role
             </Button>
-            <Button disabled={!can} onClick={() => setAsk({ what: 'invite' })}>
-              Invite someone
+            <Button disabled={!can} onClick={() => setAsk({ what: 'add' })}>
+              Add someone
             </Button>
           </>
         }
@@ -186,7 +184,6 @@ function Listing({
                     <AccessLine
                       key={row.id}
                       row={row}
-                      now={now}
                       known={catalog.policy_status === 'available'}
                       picked={row.id === picking.id}
                       onPick={() => open(row.id)}
@@ -232,13 +229,13 @@ function Listing({
   )
 }
 
-/** What keeps anyone from getting a role here, and what to do about it. */
+/** What to know before giving anyone a role here, and what to do about it. */
 function Standing({
   changes,
 }: {
   changes: AdminAccess['roleCatalog']['changes']
 }) {
-  const why = whyNot(changes)
+  const why = standing(changes)
   if (!why) return null
   return (
     <Notice
@@ -262,17 +259,14 @@ function Standing({
 
 function AccessLine({
   row,
-  now,
   known,
   ...line
 }: {
   row: Row
-  now: string
   known: boolean
   picked: boolean
   onPick: () => void
 }) {
-  const zone = useTimeZone()
   if ('person' in row) {
     const { person } = row
     return (
@@ -282,22 +276,6 @@ function AccessLine({
         {...line}
       >
         {person.active ? rolesInWords(person.roles) : 'Cannot get in anymore'}
-      </PickLine>
-    )
-  }
-  if ('invite' in row) {
-    const { invite } = row
-    const over = Date.parse(invite.expires_at) <= Date.parse(now)
-    return (
-      <PickLine
-        mark={<StateMark tone={over ? 'none' : 'now'} />}
-        title={invite.email}
-        {...line}
-      >
-        {rolesInWords(invite.roles)}
-        {over
-          ? ', did not come in time'
-          : `, until ${moment(invite.expires_at, zone, now)}`}
       </PickLine>
     )
   }
@@ -321,6 +299,5 @@ function Detail({
   people: Array<Person>
 } & Omit<React.ComponentProps<typeof PersonPane>, 'person'>) {
   if ('person' in row) return <PersonPane person={row.person} {...shown} />
-  if ('invite' in row) return <InvitePane invite={row.invite} {...shown} />
   return <RolePane role={row.role} people={people} {...shown} />
 }

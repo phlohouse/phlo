@@ -313,38 +313,29 @@ async function typeInTerminal() {
   await browser('wait', '--fn', '!document.querySelector("canvas")')
 }
 
-/** Gives someone another role, invites someone, and joins as the one who was invited. */
+/** Gives someone another role, and adds someone. */
 async function decideAccess() {
   const press = (name) =>
     browser('find', 'role', 'button', 'click', '--name', name, '--exact')
-  const reason = (why) => browser('find', 'label', 'Why', 'fill', why)
   await browser('open', `${base}/people?env=staging&pick=person:grace`)
   await browser('wait', '--text', 'only some of them')
   await capture('01z-people')
   await press('Change the role')
   await browser('find', 'role', 'checkbox', 'click', '--name', 'Operator')
-  await reason('Looks after the night runs')
+  await browser('wait', '--text', 'GRANT ROLE operator TO USER grace;')
+  await capture('01z-roles')
   await press('Change it')
-  await browser('wait', '--text', 'Analyst, Operator, Viewer')
-  await press('Invite someone')
+  await browser('wait', '--text', 'Analyst, Viewer, Operator')
+  await press('Add someone')
   await browser(
     'find',
     'label',
-    'Their email address',
+    'Their email address or user name',
     'fill',
     'margaret@example.com',
   )
-  await reason('Joins the team')
-  await capture('01z-invite')
-  await press('Invite them')
-  await browser('wait', '--text', 'Copy this now')
-  await capture('01z-invited')
-  await browser('open', `${base}/join?invitation=fixture-token-that-works-once`)
-  await browser('wait', '--text', 'Join the lakehouse')
-  await capture('01z-join')
-  await press('Join')
-  await browser('wait', '--text', 'You are in')
-  await browser('open', `${base}/people?env=staging`)
+  await capture('01z-add')
+  await press('Add them')
   await browser('wait', '--text', 'margaret@example.com')
 }
 
@@ -601,7 +592,8 @@ try {
   await capture('09-narrow-recovered')
   const failed = "Couldn't load this page"
   for (const [path, title, words] of [
-    ['/api/v1/run-activity', failed, /Your account does not have permission/],
+    // A role for some tables may see no runs, and still opens the other pages.
+    ['/api/v1/run-activity', 'Settings', /^(?!.*Couldn't load this page)/s],
     [
       '/api/v1/admin/settings',
       'Only admins see the settings',

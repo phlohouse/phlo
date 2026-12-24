@@ -316,18 +316,38 @@ class CanonicalRBAC:
 
         return errors
 
-    def effective_roles_for_subject(self, subject: str, principal_type: str) -> frozenset[str]:
-        """Return assigned roles plus their inherited roles for one principal."""
+    def assigned_roles(
+        self, subject: str, principal_type: str, email: str | None = None
+    ) -> frozenset[str] | None:
+        """Return the roles that roles.yaml gives someone, and those that they include.
+
+        ``None`` means that the file does not name them. One that it names without
+        a role has none, which is how someone is kept out. A person can be listed by
+        ``email``, which the caller has checked, instead of by the subject that a
+        sign-in service made up for them.
+        """
         # Platform principals share the service assignment table.
         assignments = (
             self.roles.subjects.services
             if principal_type in {"service", "platform"}
             else self.roles.subjects.users
         )
+        assigned = assignments.get(subject)
+        if assigned is None and email and principal_type == "user":
+            wanted = email.strip().casefold()
+            assigned = next(
+                (roles for name, roles in assignments.items() if name.casefold() == wanted), None
+            )
+        if assigned is None:
+            return None
         effective: set[str] = set()
-        for role_name in assignments.get(subject, []):
+        for role_name in assigned or ():
             effective.update(self.roles.get_effective_roles(role_name))
         return frozenset(effective)
+
+    def effective_roles_for_subject(self, subject: str, principal_type: str) -> frozenset[str]:
+        """Return the roles that roles.yaml gives someone, none when it does not name them."""
+        return self.assigned_roles(subject, principal_type) or frozenset()
 
 
 @dataclass(frozen=True)

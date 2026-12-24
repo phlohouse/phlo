@@ -3,6 +3,7 @@ import * as React from 'react'
 import { getReadable } from '@/lib/data/api/catalog'
 import { pickTables } from '@/lib/pick-tables'
 import { errorWords } from '@/lib/words'
+import { useInRole } from '@/components/phlo/in-role'
 import { TableTree } from '@/components/tables/table-tree'
 import { Button } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
@@ -20,13 +21,14 @@ export function CatalogBrowser({
   blocked?: string
   onQuery: (table: PickTable) => void
 }) {
+  const role = useInRole()
   const [read, setRead] = React.useState<Read | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [again, setAgain] = React.useState(0)
   React.useEffect(() => {
     let wanted = true
     setError(null)
-    getReadable({ data: { env } }).then(
+    getReadable({ data: { env, role } }).then(
       (found) =>
         wanted &&
         setRead({ tables: pickTables(found), truncated: found.truncated }),
@@ -35,7 +37,7 @@ export function CatalogBrowser({
     return () => {
       wanted = false
     }
-  }, [env, again])
+  }, [env, role, again])
   if (error)
     return (
       <div className="flex flex-col items-start gap-2 px-2">

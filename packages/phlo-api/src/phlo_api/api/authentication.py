@@ -32,6 +32,9 @@ Example:
 
 from __future__ import annotations
 
+from contextvars import ContextVar
+from dataclasses import replace
+
 from fastapi import HTTPException, Request
 from phlo.capabilities import (
     AuthenticatedSession,
@@ -43,12 +46,17 @@ from phlo.capabilities import (
     resolve_capability,
 )
 from phlo.config.process import get_process_settings
+from phlo.identity.bridge import ROLE_IN_USE
 from phlo.infrastructure.config import get_configured_authentication_provider_name
 from phlo.logging import get_logger
 from phlo.security.oidc_identity import OIDCVerificationUnavailable
 
 logger = get_logger(__name__)
 
+# The one role that a caller wants to work in. Without it, all their roles count.
+ROLE_HEADER = "x-phlo-role"
+# The same for what a request does later, such as writing its audit record.
+CURRENT_ROLE: ContextVar[str | None] = ContextVar("phlo_role_in_use", default=None)
 _AUTHENTICATION_PROVIDER_ENV = "PHLO_AUTHENTICATION_PROVIDER"
 
 
@@ -128,6 +136,32 @@ _AUTH_PRINCIPAL_CACHE_KEY = "_phlo_auth_principal"
 _AUTH_RESULT_CACHE_KEY = "_phlo_auth_result"
 
 
+def _in_role(request: Request, principal: AuthPrincipal | None) -> AuthPrincipal | None:
+    """Mark the role that the caller chose to work in, which can only take rights away.
+
+    What the sign-in service says under the same name does not count: the choice
+    is the request's.
+    """
+    role = request.headers.get(ROLE_HEADER, "").strip()
+    if principal is None or not (role or ROLE_IN_USE in principal.attributes):
+        return principal
+    attributes = {k: v for k, v in principal.attributes.items() if k != ROLE_IN_USE}
+    if role:
+        attributes[ROLE_IN_USE] = role
+    return replace(principal, attributes=attributes)
+
+
+def _result_in_role(request: Request, result: AuthResult) -> AuthResult:
+    """Mark the chosen role on an authentication result and on its session."""
+    principal = _in_role(request, result.principal)
+    if principal is result.principal:
+        return result
+    session = result.session
+    if session is not None:
+        session = replace(session, principal=_in_role(request, session.principal))
+    return replace(result, principal=principal, session=session)
+
+
 def authenticate_request(request: Request) -> AuthResult:
     """Authenticate a request using the configured authentication provider.
 
@@ -139,6 +173,7 @@ def authenticate_request(request: Request) -> AuthResult:
 
     managed_account = _authenticate_managed_service_account(request)
     if managed_account is not None:
+        managed_account = _result_in_role(request, managed_account)
         request.state[_AUTH_RESULT_CACHE_KEY] = managed_account
         request.state[_AUTH_PRINCIPAL_CACHE_KEY] = managed_account.principal
         return managed_account
@@ -160,6 +195,7 @@ def authenticate_request(request: Request) -> AuthResult:
             status_code=503,
             detail={"error": "service_unavailable", "reason": "oidc_verification_unavailable"},
         ) from exc
+    result = _result_in_role(request, result)
     request.state[_AUTH_RESULT_CACHE_KEY] = result
     return result
 
@@ -175,6 +211,7 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
 
     managed_account = _authenticate_managed_service_account(request)
     if managed_account is not None:
+        managed_account = _result_in_role(request, managed_account)
         request.state[_AUTH_RESULT_CACHE_KEY] = managed_account
         request.state[_AUTH_PRINCIPAL_CACHE_KEY] = managed_account.principal
         return managed_account.principal
@@ -191,6 +228,7 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
             status_code=503,
             detail={"error": "service_unavailable", "reason": "oidc_verification_unavailable"},
         ) from exc
+    principal = _in_role(request, principal)
     request.state[_AUTH_PRINCIPAL_CACHE_KEY] = principal
     return principal
 

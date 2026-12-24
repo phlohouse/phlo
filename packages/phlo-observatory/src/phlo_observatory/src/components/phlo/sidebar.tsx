@@ -24,10 +24,12 @@ import { Button } from '@/components/ui/button'
 import { useCommandPalette } from './command-palette'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
 import { currentPage, pageKey } from './nav-items'
+import { ObservatoryRole } from './role-picker'
 import { Dot } from './status'
 import { ThemeSwitch } from './theme-switch'
 import type * as React from 'react'
 import type { NavArea, NavAreaId, NavPage } from './nav-items'
+import type { RolesOfSomeone } from './role-picker'
 import type { Recent } from '@/lib/recent'
 import type { Env } from '@/lib/data/types'
 
@@ -298,7 +300,7 @@ export function Sidebar({
   env: Env
   menu: Array<NavArea>
   badges: NavBadges
-  identity: { subject: string; email: string | null; roles: Array<string> }
+  identity: { subject: string; email: string | null } & RolesOfSomeone
 }) {
   const current = useCurrentPage(menu)
   const recent = useRecent(env)
@@ -363,9 +365,10 @@ export function Sidebar({
             <div className="truncate" title={identity.subject}>
               {name}
             </div>
-            <div className="truncate text-xs text-muted-foreground">
-              {identity.roles.join(', ') || 'No assigned roles'}
-            </div>
+            <ObservatoryRole
+              identity={identity}
+              className="text-xs text-muted-foreground"
+            />
           </div>
           <KeyboardShortcuts env={env} />
         </div>

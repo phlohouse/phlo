@@ -14,11 +14,12 @@ role mapping behavior is unsupported.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+from phlo.rbac.models import BUILT_IN_ROLES
 
 if TYPE_CHECKING:
     from phlo.capabilities.interfaces import AuthPrincipal, Principal
@@ -36,6 +37,14 @@ DEFAULT_GROUP_ROLE_MAPPING: dict[str, str] = {
     "analysts": "analyst",
     "viewers": "viewer",
 }
+
+# Where an authenticated caller says which of their roles they work in.
+ROLE_IN_USE = "phlo_role_in_use"
+
+
+class RoleNotHeldError(ValueError):
+    """The caller asked to work in a role that they do not have."""
+
 
 # Principal types approved for regulated mode
 APPROVED_PRINCIPAL_TYPES: frozenset[str] = frozenset(
@@ -115,25 +124,31 @@ class IdentityBridge:
                 f"for regulated mode. Approved types: {APPROVED_PRINCIPAL_TYPES}"
             )
 
-        managed_roles = _managed_roles_for(auth_principal)
-        if managed_roles is None:
+        rbac = self.config.canonical_rbac
+        assigned = None
+        if rbac is not None:
+            assigned = rbac.assigned_roles(
+                auth_principal.subject,
+                auth_principal.principal_type,
+                checked_email(auth_principal),
+            )
+        if assigned is None:
             roles = set(self._map_groups_to_roles(auth_principal.groups))
-            if self.config.canonical_rbac is not None:
-                roles.update(
-                    self.config.canonical_rbac.effective_roles_for_subject(
-                        auth_principal.subject,
-                        auth_principal.principal_type,
-                    )
-                )
+            if rbac is not None:
+                for role in tuple(roles):
+                    roles |= rbac.roles.get_effective_roles(role)
         else:
-            # A Phlo-managed assignment replaces IdP group-derived roles so a
-            # durable role change can also revoke stale upstream group access.
-            roles = set(managed_roles)
+            # Whoever roles.yaml names has the roles it says and no others, so
+            # that taking a role away there also ends what a group gave them.
+            roles = set(assigned)
 
         # Apply principal-type default roles
         roles = self._apply_principal_type_roles(
             auth_principal.principal_type, tuple(sorted(roles))
         )
+        in_use = getattr(auth_principal, "attributes", {}).get(ROLE_IN_USE)
+        if in_use:
+            roles = self.only(in_use, roles)
 
         # Build attributes (use getattr for duck-typed principals)
         principal_attributes: dict[str, str] = dict(getattr(auth_principal, "attributes", {}))
@@ -179,6 +194,32 @@ class IdentityBridge:
                 if canonical_role not in roles:
                     roles.append(canonical_role)
         return tuple(roles)
+
+    def usable_roles(self, held: Iterable[str]) -> tuple[str, ...]:
+        """Return the roles that someone with ``held`` may work in, included ones too.
+
+        An administrator may take on any role, to see what others see.
+        """
+        defined = self.config.canonical_rbac.roles if self.config.canonical_rbac else None
+        held = set(held)
+        if "admin" in held:
+            # The role of service accounts is nobody's to work in.
+            people = {role for role in BUILT_IN_ROLES if role != "service"}
+            return tuple(sorted({*people, *(defined.roles if defined else ()), *held}))
+        usable = set(held)
+        for role in held:
+            if defined is not None and role in defined.roles:
+                usable.update(defined.get_effective_roles(role))
+        return tuple(sorted(usable))
+
+    def only(self, role: str, held: tuple[str, ...]) -> tuple[str, ...]:
+        """Narrow ``held`` to one role and the roles that it includes."""
+        if role not in self.usable_roles(held):
+            raise RoleNotHeldError(f"You do not have the role {role!r}.")
+        defined = self.config.canonical_rbac.roles if self.config.canonical_rbac else None
+        if defined is None or role not in defined.roles:
+            return (role,)
+        return tuple(sorted(defined.get_effective_roles(role)))
 
     def _apply_principal_type_roles(
         self,
@@ -229,14 +270,14 @@ def canonicalize_principal(
     return bridge.canonicalize(auth_principal)
 
 
-def _managed_roles_for(auth_principal: AuthPrincipal) -> tuple[str, ...] | None:
-    """Use the shared Phlo identity authority when explicitly enabled."""
-    if not get_process_settings().phlo_identity_authority_enabled:
+def checked_email(auth_principal: AuthPrincipal) -> str | None:
+    """The email address of a person, unless their sign-in service did not check it.
+
+    A service that says nothing about it is taken to have checked, as sign-in proxies do.
+    """
+    if auth_principal.principal_type != "user":
         return None
-
-    from phlo.identity.authority import IdentityAuthority
-
-    return IdentityAuthority().managed_roles(
-        auth_principal.subject,
-        auth_principal.principal_type,
-    )
+    verified = (getattr(auth_principal, "claims", None) or {}).get("email_verified", True)
+    if verified is not True and str(verified).lower() != "true":
+        return None
+    return getattr(auth_principal, "email", None)

@@ -45,7 +45,7 @@ access_policies:
 
 Each rule needs `column_masks`, `row_filter` or both. Two rules for the same person and table are refused, because the query engine would apply only the first.
 
-A limited person cannot write to the table. Phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
+A limited person cannot write to the table. In Observatory nobody can [change it with SQL](../guides/change-tables-with-sql.md). Phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
 
 ## Allow only some tables
 
@@ -78,7 +78,7 @@ This stops with the key and the reason if a rule is wrong. Trino reads the new r
 
 To see the result, open a table in Observatory and choose **Who can see it**.
 
-To change or take away access, edit the rules and run the command again. `GRANT` and `REVOKE` in SQL do not work on these tables.
+To change or take away access, edit the rules and run the command again. `GRANT` and `REVOKE` do not change these rules: they say [which tables a role may read](auth-and-access.md#change-who-may-do-what) in Observatory.
 
 ## With Trino
 

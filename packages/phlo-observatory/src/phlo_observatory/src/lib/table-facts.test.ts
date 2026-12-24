@@ -253,19 +253,30 @@ describe('what happened to it', () => {
       minute: string,
       rows: string,
       parent: string | null,
+      by?: string,
     ) => ({
       snapshot_id: id,
       parent_id: parent,
       timestamp_ms: Date.parse(`2026-12-22T09:${minute}:58Z`),
       operation: 'overwrite',
-      summary: { 'total-records': rows },
+      summary: {
+        'total-records': rows,
+        ...(by ? { 'phlo.changed_by': by } : {}),
+      },
     })
     const all = happenings(
-      about({ runs: [run('run-2', 'worked', '2026-12-22T09:30:00Z')] }),
+      about({
+        runs: [
+          run('run-3', 'worked', '2026-12-22T09:43:00Z'),
+          run('run-2', 'worked', '2026-12-22T09:30:00Z'),
+        ],
+      }),
       {
         env: 'prod',
         nessie_ref: 'main',
         items: [
+          // While run-3 was busy, but a person did it.
+          version('5', '42', '65', '4', 'ann'),
           version('4', '40', '70', '3'),
           version('3', '35', '80', '2'),
           version('2', '29', '80', '1'),
@@ -274,6 +285,8 @@ describe('what happened to it', () => {
       },
     )
     expect(all.map(({ words, run: by }) => [words, by])).toEqual([
+      ['Loaded', 'run-3'],
+      ['5 fewer rows, with SQL by ann', null],
       ['10 fewer rows', null],
       ['Same number of rows', null],
       ['40 more rows', 'run-2'],

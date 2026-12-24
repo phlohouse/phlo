@@ -1,9 +1,9 @@
 """Run notebook cells, whole notebooks headlessly, and notebooks on their cron schedules.
 
 ``run_cell`` is shared by Observatory's interactive runs and headless runs, so
-a scheduled run does exactly what pressing Run all does: SQL on the lakehouse goes through
-the validated read-only query path and is bound into the kernel, DuckDB SQL and
-Python run inside the kernel.
+a scheduled run does exactly what pressing Run all does: SQL on the lakehouse runs on
+a query engine, as far as its author's role allows, and its rows are bound into the
+kernel. DuckDB SQL and Python run inside the kernel.
 
 The scheduler is opt-in (``PHLO_NOTEBOOK_SCHEDULES=1``) and holds a lock file
 while it runs, so a reloading API never fires a schedule twice. It never backfills: a notebook missed while the API was down runs at
@@ -37,20 +37,24 @@ from phlo_api.notebook_kernels import (
     _result_dict,
     _try_lock,
 )
+from phlo_api.sql_statements import StatementInvalid, use_role
 
 logger = logging.getLogger(__name__)
 
 # (env, sql, cancelled, engine) -> {"columns": [...], "rows": [...], "has_more": bool}
-# engine is the query engine's name, or None for the selected one.
+# engine is the query engine's name, or None for the selected one. For USE ROLE
+# it is {"use_role": {"role": ..., "roles": [...]}} and the next calls work in that role.
+# For a change to tables it is {"said": what it did, "warning": what to know about it or None}.
 SqlRows = Callable[[str, str, Callable[[], bool], str | None], Awaitable[dict[str, Any]]]
 
+_NO_NAME = "SQL cells need a result name."
 _CATCH_UP = timedelta(hours=1)
 SCHEDULE_ACTOR = "notebook-schedule:"
 
 
 @dataclass(frozen=True)
 class CellWork:
-    kind: str  # "python" | "duckdb" | "sql" (a query engine's read-only path)
+    kind: str  # "python" | "duckdb" | "sql" (on a query engine)
     source: str
     name: str | None
     engine: str | None = None  # the query engine for "sql"; None is the selected one
@@ -81,12 +85,12 @@ async def run_cell(
         return await registry.execute(
             record, work.source, preview=work.name, timeout=timeout, progress=progress
         )
-    if not work.name:
-        return _failed("SQL cells need a result name.")
-    if work.kind == "duckdb":
-        return await registry.duckdb(
-            record, work.name, work.source, timeout=timeout, progress=progress
-        )
+    choosing = is_use_role(work.source)
+    name = work.name or ""
+    if work.kind == "duckdb" and not choosing:
+        if not name:
+            return _failed(_NO_NAME)
+        return await registry.duckdb(record, name, work.source, timeout=timeout, progress=progress)
     started = time.monotonic()
     try:
         rows = await asyncio.wait_for(
@@ -94,7 +98,26 @@ async def run_cell(
         )
     except TimeoutError:
         return ExecutionResult("timeout", None, int((time.monotonic() - started) * 1000), [])
-    bound = await registry.bind_rows(record, work.name, rows)
+    if chosen := rows.get("use_role"):
+        named = chosen["role"] or "all your roles"
+        return ExecutionResult(
+            "ok",
+            None,
+            int((time.monotonic() - started) * 1000),
+            [KernelOutput(type="stream", name="stdout", text=f"Working in {named}.\n")],
+            use_role=chosen,
+        )
+    if "said" in rows:
+        words = [("stdout", rows["said"]), ("stderr", rows.get("warning"))]
+        return ExecutionResult(
+            "ok",
+            None,
+            int((time.monotonic() - started) * 1000),
+            [KernelOutput(type="stream", name=to, text=f"{text}\n") for to, text in words if text],
+        )
+    if not name:
+        return _failed(_NO_NAME)
+    bound = await registry.bind_rows(record, name, rows)
     bound.duration_ms = int((time.monotonic() - started) * 1000)
     if rows.get("has_more"):
         bound.truncated = True
@@ -102,10 +125,17 @@ async def run_cell(
             KernelOutput(
                 type="stream",
                 name="stderr",
-                text=f"Only the first {len(rows['rows']):,} rows were loaded into {work.name}.\n",
+                text=f"Only the first {len(rows['rows']):,} rows were loaded into {name}.\n",
             )
         )
     return bound
+
+
+def is_use_role(sql: str) -> bool:
+    try:
+        return use_role(sql) is not None
+    except StatementInvalid:
+        return True
 
 
 def _failed(message: str, name: str = "NotebookError") -> ExecutionResult:
@@ -249,7 +279,7 @@ class NotebookScheduler:
         registry: KernelRegistry,
         *,
         project: Callable[[], Path],
-        query: SqlRows,
+        query: Callable[[files.NotebookDocument, files.NotebookSchedule], SqlRows],
         timeout: float,
         output_days: int,
         allow_packages: bool,
@@ -334,8 +364,14 @@ class NotebookScheduler:
             self._fired[item.path] = due.timestamp()
             started.append(item.path)
             refusal = _refusal(self._schedule_key(), document)
-            if refusal is not None:
-                _record_refused(project, item.path, schedule, refusal)
+            query: SqlRows | None = None
+            if refusal is None:
+                try:
+                    query = self._query(document, schedule)
+                except Exception as exc:  # reason: a run that may not start is recorded, not raised
+                    refusal = str(exc) or type(exc).__name__
+            if query is None or refusal is not None:
+                _record_refused(project, item.path, schedule, refusal or "")
                 continue
             await run_notebook(
                 self._registry,
@@ -344,7 +380,7 @@ class NotebookScheduler:
                 env=schedule.env,
                 actor=schedule.owner,
                 trigger="schedule",
-                query=self._query,
+                query=query,
                 timeout=self._timeout,
                 output_days=self._output_days,
                 allow_packages=self._allow_packages,

@@ -7,17 +7,14 @@ import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
 import { Block, Line, Lines, ListPad, PickHeader } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
-import { isEverybody, roleName, rolesInWords } from '@/lib/access'
+import { canChange, isEverybody, roleName, rolesInWords } from '@/lib/access'
+import { tablesInWords, tablesOf } from '@/lib/access-sql'
 import { moment, useTimeZone } from '@/lib/time'
 import { counted } from '@/lib/words'
 import type { Steps } from '@/components/activity/cause'
 import type { AccessAsk } from '@/components/access/access-dialog'
 import type { Person } from '@/lib/access'
-import type {
-  AdminAccess,
-  AdminInvitation,
-  AdminRoleView,
-} from '@/lib/data/api/admin'
+import type { AdminAccess, AdminRoleView } from '@/lib/data/api/admin'
 
 type Catalog = AdminAccess['roleCatalog']
 type Shown = Steps & {
@@ -36,7 +33,7 @@ export function PersonPane({
   ...steps
 }: Shown & { person: Person }) {
   const zone = useTimeZone()
-  const can = catalog.changes === 'possible'
+  const can = canChange(catalog.changes)
   const everybody = isEverybody(person)
   return (
     <>
@@ -52,9 +49,7 @@ export function PersonPane({
           ? `Whoever opens a page here. phlo writes ${person.subject} where a name should be.`
           : person.program
             ? 'A program that uses the lakehouse.'
-            : person.name === person.subject
-              ? 'Someone who signs in.'
-              : person.subject}
+            : 'Someone who signs in.'}
       </PickHeader>
       <FactStrip
         items={[
@@ -63,20 +58,17 @@ export function PersonPane({
             person.roles.length === 1 ? 'Role' : 'Roles',
             rolesInWords(person.roles),
           ],
-          ['Decided in', person.from === 'here' ? 'Observatory' : 'roles.yaml'],
-          [
-            person.token ? 'Token made' : 'Last changed',
-            person.since ? moment(person.since, zone, now) : 'In the file',
-          ],
+          ['Decided in', 'access/roles.yaml'],
+          ...(person.since
+            ? [['Token made', moment(person.since, zone, now)] as const]
+            : []),
         ]}
       />
       {person.active ? (
         <Roles names={person.roles} catalog={catalog} onOpen={onOpen} />
       ) : (
         <Notice strip>
-          {person.token
-            ? 'Its token was taken back, so it cannot get in anymore.'
-            : 'This account is switched off, so it cannot get in.'}
+          Its token was taken back, so it cannot get in anymore.
         </Notice>
       )}
     </>
@@ -93,25 +85,23 @@ function PersonActions({
   onAsk: (ask: AccessAsk) => void
 }) {
   if (isEverybody(person) || !person.active) return null
-  // phlo gives a program its role together with its token.
-  if (person.token)
-    return (
+  return (
+    <>
       <Button
         variant="outline"
         disabled={disabled}
-        onClick={() => onAsk({ what: 'revoke', person })}
+        onClick={() => onAsk({ what: 'remove', person })}
       >
-        Take back its token
+        {person.token === null ? 'Remove' : 'Take back its token'}
       </Button>
-    )
-  return (
-    <Button
-      variant="outline"
-      disabled={disabled}
-      onClick={() => onAsk({ what: 'roles', person })}
-    >
-      Change the role
-    </Button>
+      <Button
+        variant="outline"
+        disabled={disabled}
+        onClick={() => onAsk({ what: 'roles', person })}
+      >
+        Change the role
+      </Button>
+    </>
   )
 }
 
@@ -145,48 +135,11 @@ function Roles({
       ) : (
         <p className="m-0 text-text-2">
           {known
-            ? 'Nothing yet: no rule in access/policies.yaml is about their role.'
+            ? 'Nothing yet: they have no role that allows anything.'
             : 'Something other than phlo decides that here, and does not say how.'}
         </p>
       )}
     </Block>
-  )
-}
-
-export function InvitePane({
-  invite,
-  catalog,
-  now,
-  onAsk: _,
-  onOpen,
-  ...steps
-}: Shown & { invite: AdminInvitation }) {
-  const zone = useTimeZone()
-  const over = Date.parse(invite.expires_at) <= Date.parse(now)
-  return (
-    <>
-      <PickHeader
-        mark={<StateMark tone={over ? 'none' : 'now'} />}
-        title={invite.email}
-        {...steps}
-      >
-        {over
-          ? 'Did not come in time. Invite them again if they should.'
-          : 'Was invited, and has not come yet.'}
-      </PickHeader>
-      <FactStrip
-        items={[
-          ['Will be', rolesInWords(invite.roles)],
-          ['Invited by', invite.invited_by],
-          ['Invited', moment(invite.created_at, zone, now)],
-          [
-            over ? 'Ran out' : 'Works until',
-            moment(invite.expires_at, zone, now),
-          ],
-        ]}
-      />
-      <Roles names={invite.roles} catalog={catalog} onOpen={onOpen} />
-    </>
   )
 }
 
@@ -195,7 +148,7 @@ export function RolePane({
   people,
   catalog,
   now: _,
-  onAsk: __,
+  onAsk,
   onOpen,
   ...steps
 }: Shown & { role: AdminRoleView; people: Array<Person> }) {
@@ -209,6 +162,13 @@ export function RolePane({
         mark={<StateMark tone={role.policies.length ? 'ok' : 'none'} />}
         title={roleName(role.name)}
         {...steps}
+        actions={
+          <RoleActions
+            role={role}
+            disabled={!canChange(catalog.changes)}
+            onAsk={onAsk}
+          />
+        }
       >
         {role.description ??
           (known && !role.policies.length
@@ -223,6 +183,7 @@ export function RolePane({
             Something other than phlo decides that here, and does not say how.
           </p>
         )}
+        <Given role={role} />
       </Block>
       <Block title="Who has it">
         {having.length ? (
@@ -244,13 +205,12 @@ export function RolePane({
         {role.groups.length && catalog.changes !== 'no_sign_in' ? (
           <p className="m-0 mt-1.5 text-text-2">
             Also everyone in the group {role.groups.join(' or ')} of your
-            sign-in service, unless they have a role of their own here.
+            sign-in service, unless they are in this list by name.
           </p>
         ) : null}
         {role.includes.length ? (
           <p className="m-0 mt-1.5 text-text-2">
-            Whoever gets it in roles.yaml also gets{' '}
-            {rolesInWords(role.includes)}.
+            Whoever gets it also gets {rolesInWords(role.includes)}.
           </p>
         ) : null}
       </Block>
@@ -259,11 +219,54 @@ export function RolePane({
   )
 }
 
+function RoleActions({
+  role,
+  disabled,
+  onAsk,
+}: {
+  role: AdminRoleView
+  disabled: boolean
+  onAsk: (ask: AccessAsk) => void
+}) {
+  return (
+    <>
+      {role.built_in ? null : (
+        <Button
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onAsk({ what: 'drop-role', role })}
+        >
+          Drop the role
+        </Button>
+      )}
+      <Button
+        variant="outline"
+        disabled={disabled}
+        onClick={() => onAsk({ what: 'tables', role })}
+      >
+        Choose its tables
+      </Button>
+    </>
+  )
+}
+
+/** The tables that a role was given by name, next to what its other rules allow. */
+function Given({ role }: { role: AdminRoleView }) {
+  const { read, write } = tablesOf(role)
+  if (!read.length && !write.length) return null
+  return (
+    <p className="m-0 mt-1.5 text-text-2">
+      {read.length ? `It was given ${tablesInWords(read)} to read. ` : ''}
+      {write.length ? `It was given ${tablesInWords(write)} to change.` : ''}
+    </p>
+  )
+}
+
 function Rules({ role }: { role: AdminRoleView }) {
   return (
     <ListPad>
       <p className="m-0 mb-1 text-[13px] text-text-2">
-        The rules are in access/policies.yaml. Change them there.
+        The rules are in access/policies.yaml. You can change them there too.
       </p>
       {role.policies.length ? (
         <Fold title={counted(role.policies.length, 'rule')}>

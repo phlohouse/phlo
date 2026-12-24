@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 296,
+  "endpoint_count": 293,
   "endpoints": [
     {
       "deprecated": false,
@@ -26,6 +26,17 @@
       "summary": "Activity",
       "tags": [
         "v1 incidents"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Change who may do what, with statements such as `GRANT ROLE analyst TO USER anna`.",
+      "method": "POST",
+      "operation_id": "v1_admin_access_change_api_v1_admin_access_post",
+      "path": "/api/v1/admin/access",
+      "summary": "V1 Admin Access Change",
+      "tags": [
+        "v1 admin identity"
       ]
     },
     {
@@ -59,50 +70,6 @@
       "summary": "V1 Admin Audit Verify",
       "tags": [
         "v1 admin audit"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "List the people who are invited but have not joined yet.",
-      "method": "GET",
-      "operation_id": "v1_admin_invitations_api_v1_admin_invitations_get",
-      "path": "/api/v1/admin/invitations",
-      "summary": "V1 Admin Invitations",
-      "tags": [
-        "v1 admin identity"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "Invite a person and choose their roles.",
-      "method": "POST",
-      "operation_id": "v1_admin_invitation_create_api_v1_admin_invitations_post",
-      "path": "/api/v1/admin/invitations",
-      "summary": "V1 Admin Invitation Create",
-      "tags": [
-        "v1 admin identity"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "List the people who can sign in, with their roles.",
-      "method": "GET",
-      "operation_id": "v1_admin_members_api_v1_admin_members_get",
-      "path": "/api/v1/admin/members",
-      "summary": "V1 Admin Members",
-      "tags": [
-        "v1 admin identity"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "Change the roles of one person.",
-      "method": "PATCH",
-      "operation_id": "v1_admin_member_roles_api_v1_admin_members__subject__roles_patch",
-      "path": "/api/v1/admin/members/{subject}/roles",
-      "summary": "V1 Admin Member Roles",
-      "tags": [
-        "v1 admin identity"
       ]
     },
     {
@@ -1593,17 +1560,6 @@
     },
     {
       "deprecated": false,
-      "description": "Accept an invitation.",
-      "method": "POST",
-      "operation_id": "v1_invitation_accept_api_v1_invitations_accept_post",
-      "path": "/api/v1/invitations/accept",
-      "summary": "V1 Invitation Accept",
-      "tags": [
-        "v1 admin identity"
-      ]
-    },
-    {
-      "deprecated": false,
       "description": "List the jobs.",
       "method": "GET",
       "operation_id": "v1_jobs_api_v1_jobs_get",
@@ -1796,6 +1752,17 @@
       "operation_id": "v1_me_api_v1_me_get",
       "path": "/api/v1/me",
       "summary": "V1 Me",
+      "tags": [
+        "v1"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Read a USE ROLE statement and check that you have the role.",
+      "method": "POST",
+      "operation_id": "v1_me_role_api_v1_me_role_post",
+      "path": "/api/v1/me/role",
+      "summary": "V1 Me Role",
       "tags": [
         "v1"
       ]
@@ -2344,7 +2311,7 @@
     },
     {
       "deprecated": false,
-      "description": "Run a read-only SQL query.",
+      "description": "Run SQL: a query, or a change to the tables that your role lets you change.",
       "method": "POST",
       "operation_id": "v1_query_submit_api_v1_queries_post",
       "path": "/api/v1/queries",

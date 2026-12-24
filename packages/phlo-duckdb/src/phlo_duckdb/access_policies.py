@@ -24,6 +24,7 @@ from typing import Any, Protocol
 
 import sqlglot
 from phlo.capabilities.read_only_query import unreadable_sql
+from phlo.capabilities.sql_write import SqlChange
 from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
@@ -31,6 +32,7 @@ from phlo.security.access_policy import (
     parse_access_policies,
     policy_for_table,
 )
+from phlo.sql_changes import target_table
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
@@ -275,14 +277,20 @@ def _rewrite(
     layout: LakeLayout,
     default_schema: str,
     depth: int,
+    target: exp.Table | None = None,
 ) -> tuple[exp.Expr, bool]:
-    """Rewrite ``statement`` in place; return it and whether a policy applied."""
+    """Rewrite ``statement`` in place; return it and whether a policy applied.
+
+    ``target`` is the table that a change writes to, which is not read through a policy.
+    """
     if depth > _MAX_VIEW_DEPTH:
         raise AccessPolicyViolation("Views nest too deeply to apply access policies.")
     protected_names = {entry.table_name.lower() for entry in policies.tables} if policies else set()
     applied = False
     replacements: list[tuple[exp.Table, exp.Expr]] = []
     for table in list(statement.find_all(exp.Table)):
+        if table is target:
+            continue
         if not isinstance(table.this, exp.Identifier):
             if policies is None:
                 continue  # the connection itself has file access off
@@ -336,3 +344,26 @@ def apply_access_policies(sql: str, policies: AccessPolicies | None, layout: Lak
         raise AccessPolicyViolation("Only one query can be read with access policies.")
     statement, applied = _rewrite(statements[0], policies, layout, layout.current_schema, 0)
     return statement.sql(dialect=DIALECT) if applied else sql
+
+
+def apply_to_change(change: SqlChange, policies: AccessPolicies | None, layout: LakeLayout) -> str:
+    """Return the SQL of ``change``, reading protected tables through their masks and filter.
+
+    A copy of a protected table so holds only what its reader may see. A table
+    with hidden columns or rows cannot be changed at all: whoever changes it
+    would act on data that they cannot see.
+    """
+    if change.of_schema:
+        return change.sql
+    statement = sqlglot.parse_one(change.sql, read=DIALECT)
+    target = target_table(statement)
+    found = _resolve(target, layout, layout.current_schema)
+    if found is not None and policy_for_table(policies, *found, catalog=layout.catalog):
+        raise AccessPolicyViolation(
+            f"Some columns or rows of {found[0]}.{found[1]} are hidden, so it cannot be "
+            "changed with SQL here."
+        )
+    # A view keeps the SQL that was asked: its readers get the policies when they read it.
+    applies = None if change.kind == "create_view" else policies
+    changed, applied = _rewrite(statement, applies, layout, layout.current_schema, 0, target=target)
+    return changed.sql(dialect=DIALECT) if applied else change.sql

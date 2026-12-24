@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 import yaml
+from phlo.capabilities.sql_write import engine_user
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.security.access_policy import parse_access_policies
@@ -46,7 +48,7 @@ def test_rules_restrict_the_listed_users_and_leave_everyone_else_alone() -> None
     generated = generate_service_files(_block(EMAIL))
     assert "access-control.name=file" in generated["trino/access-control.properties"]
     document = json.loads(generated["trino/access-control.json"])
-    metadata, table, fallback = document["tables"]
+    metadata, table, _, for_people, fallback = document["tables"]
     assert metadata["table"] == r"customers\$.*" and metadata["privileges"] == []
     assert table["user"] == r"analyst|bi\.reader"
     assert table["schema"] == "sales" and table["table"] == "customers"
@@ -57,6 +59,9 @@ def test_rules_restrict_the_listed_users_and_leave_everyone_else_alone() -> None
         {"name": "ssn", "mask": "to_hex(sha256(to_utf8(ssn)))"},
     ]
     assert table["filter"] == "region = 'EU'"
+    # A person who changes data with SQL sees what the Query page shows them.
+    assert re.fullmatch(for_people["user"], engine_user("ana@example.com"))
+    assert (for_people["columns"], for_people["filter"]) == (table["columns"], table["filter"])
     # Anyone else keeps every privilege, as without the block.
     assert "user" not in fallback and "OWNERSHIP" in fallback["privileges"]
     # Catalogs stay as open as without the block: WAP creates and drops its
@@ -76,13 +81,16 @@ def test_both_servers_reread_their_rules_so_access_changes_need_no_restart() -> 
     # The preview merges the table rules at start, so it must merge them again
     # when `phlo services init` rewrites them.
     assert "rules_stamp" in entrypoint and "build_rules" in entrypoint
+    # Without DAC_OVERRIDE, root can only write the new rules in a folder of its own.
+    handed_over = entrypoint.index('chown -R trino:trino "$config"')
+    assert entrypoint.index('chown root:root "$config/preview"') > handed_over
 
 
 def test_except_users_restricts_everyone_else() -> None:
     entry = {**EMAIL, "users": None}
     entry.pop("users")
     entry["except_users"] = ["dagster", "phlo-dagster"]
-    (_, table, _) = json.loads(generate_service_files(_block(entry))["trino/access-control.json"])[
+    (_, table, *_) = json.loads(generate_service_files(_block(entry))["trino/access-control.json"])[
         "tables"
     ]
     assert table["user"] == r"(?!(?:dagster|phlo\-dagster)$).+"
@@ -90,7 +98,8 @@ def test_except_users_restricts_everyone_else() -> None:
 
 def test_catalog_scope_is_optional() -> None:
     rules = render_table_rules(parse_trino_policies(_block({**EMAIL, "catalog": "iceberg"})))
-    assert {rule["catalog"] for rule in rules} == {"iceberg"}
+    # In the branches' catalogs too for people, who can change a branch.
+    assert [rule["catalog"] for rule in rules] == ["iceberg"] * 2 + ["iceberg(_.*)?"] * 2
 
 
 def test_preview_applies_to_every_identity_and_merges_ahead_of_existing_rules() -> None:
@@ -98,6 +107,12 @@ def test_preview_applies_to_every_identity_and_merges_ahead_of_existing_rules() 
     document = {"tables": json.loads(rendered)[:-1]}
     assert json.loads(rendered)[-1]["privileges"]  # closing allow rule
     assert {rule["user"] for rule in document["tables"]} == {".*"}
+    # A view that somebody made of the table can be read too, with the same masks.
+    assert document["tables"][-1]["privileges"] == ["SELECT", "GRANT_SELECT"]
+    assert document["tables"][-1]["columns"]
+    # Its catalogs have names of their own, so a policy of one catalog holds in them all.
+    scoped = preview_table_rules(_block({**EMAIL, "catalog": "iceberg"}))
+    assert {rule["catalog"] for rule in scoped} == {".*"}
 
     existing = {"catalogs": [{"allow": "all"}], "queries": [{"allow": ["execute"]}]}
     merged = merge_table_rules(existing, document["tables"])

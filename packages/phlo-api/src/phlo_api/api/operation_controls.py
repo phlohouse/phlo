@@ -40,7 +40,7 @@ from phlo.plugins.observatory_settings import (
 )
 from phlo.security.mode import requires_http_authorization
 
-from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
 from phlo_api.api.authorization import get_authorization_mode
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.settings import get_deployment_settings, get_process_settings
@@ -268,6 +268,18 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
     return {"subject": str(token_data.get("subject") or "token"), "scopes": sorted(scopes)}
 
 
+def token_withholds(request: Request, scope: str) -> bool:
+    """Whether the caller's token names what it is for, and ``scope`` is not in it.
+
+    Such a token goes no further than its scopes, whatever the person may do.
+    """
+    principal = get_request_principal(request)
+    if principal is None:
+        return False
+    named = _principal_scopes(principal.claims, principal.attributes, ())
+    return not named.isdisjoint(_SCOPES) and named.isdisjoint({scope, "admin"})
+
+
 def enforce_rate_limit(subject: str, operation: str) -> None:
     """Enforce a per-subject, per-operation sliding-window limit (60 s)."""
     limit = _operation_limit(operation)
@@ -327,6 +339,8 @@ def audit_operation(
         "target": target,
         "dry_run": dry_run,
         "subject": auth["subject"],
+        # The one role that they worked in, or null when all of theirs counted.
+        "role": CURRENT_ROLE.get(),
         "scopes": auth["scopes"],
         "payload": payload or {},
         "result": result or {},

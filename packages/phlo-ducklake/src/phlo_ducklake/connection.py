@@ -30,6 +30,9 @@ from phlo.helpers.sql import quote_identifier
 
 from phlo_ducklake.settings import DuckLakeSettings, get_settings
 
+# What a version of a table carries when a person made it with SQL, and no run did.
+BY_A_PERSON = '{"changed_with": "sql"}'
+
 
 def quote_literal(value: str) -> str:
     """Return ``value`` as a SQL string literal."""
@@ -188,6 +191,11 @@ def lake_attachment(
         if settings.catalog_is_local_file()
         else None,
         prepare=(lambda: make_lake_if_missing(settings)) if read_only else None,
+        commit_note=lambda person, note: (
+            f"CALL {quote_identifier(settings.ducklake_catalog_name)}.set_commit_message("
+            f"{quote_literal(person)}, {quote_literal(note)}, "
+            f"extra_info => {quote_literal(BY_A_PERSON)})"
+        ),
     )
 
 

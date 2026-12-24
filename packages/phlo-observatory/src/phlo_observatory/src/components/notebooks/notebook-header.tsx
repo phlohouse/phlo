@@ -15,6 +15,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { KernelMenu } from '@/components/notebooks/kernel-menu'
+import { NotebookRolePicker } from '@/components/phlo/role-picker'
 import { NotebookTabs } from '@/components/notebooks/notebook-tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -36,6 +37,8 @@ import type * as React from 'react'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
 import type { KernelPhase } from '@/components/notebooks/use-kernel'
 import type { NotebookAccess } from '@/lib/data/api/notebooks'
+import type { NotebookRole } from '@/lib/data/api/role'
+import type { RolesOfSomeone } from '@/components/phlo/role-picker'
 
 function ShareMenu({
   path,
@@ -122,6 +125,9 @@ export function NotebookHeader({
   runBlocked,
   hasSchedule,
   packageCount,
+  identity,
+  role,
+  onRole,
   onNew,
   onKernel,
   onStart,
@@ -146,6 +152,10 @@ export function NotebookHeader({
   runBlocked?: string
   hasSchedule: boolean
   packageCount: number
+  identity: RolesOfSomeone
+  /** The role that its cells work in now */
+  role: NotebookRole
+  onRole: (role: string | undefined) => void
   onNew: () => void
   onKernel: (action: 'interrupt' | 'restart' | 'stop') => void
   onStart: () => void
@@ -192,6 +202,12 @@ export function NotebookHeader({
             <EyeIcon className="size-3" /> Read only
           </Badge>
         )}
+        <NotebookRolePicker
+          identity={identity}
+          role={role}
+          onPick={onRole}
+          className="max-w-[180px] text-[12.5px] text-muted-foreground"
+        />
         <KernelMenu
           env={env}
           phase={phase}

@@ -1,6 +1,7 @@
 /** Validates and executes query sessions, explanations, and saved-query operations. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { accessChangeSchema } from './admin'
 import { environmentSchema, phloApi } from './client'
 import { readReadable } from './catalog'
 import { getIncidentList, updateIncident } from './incidents'
@@ -15,6 +16,25 @@ const resultSchema = z.object({
   columns: z.array(columnSchema),
   rows: z.array(z.record(z.string(), z.json())),
   has_more: z.boolean(),
+})
+const checkSchema = z.object({
+  name: z.string(),
+  about: z.string(),
+  passed: z.boolean().nullable(),
+  rows: z.number().nullable(),
+  reason: z.string().nullable(),
+})
+const changeSchema = z.object({
+  kind: z.string(),
+  target: z.string(),
+  becomes: z.string().nullable(),
+  rows: z.number().nullable(),
+  written_by: z.string().nullable(),
+  version_before: z.string().nullable(),
+  /** The query that filled a new table that nothing in the project writes. */
+  query: z.string().nullish(),
+  /** How the table's own checks went after the change. */
+  checks: z.array(checkSchema).default([]),
 })
 const sessionSchema = z.object({
   id: z.string(),
@@ -34,6 +54,12 @@ const sessionSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   result: resultSchema.nullable(),
+  /** What the SQL changes, when it is not a query, and what it did in words. */
+  change: changeSchema.nullish(),
+  said: z.string().nullish(),
+  /** What SQL about users, roles and grants changed. */
+  access: accessChangeSchema.nullish(),
+  warning: z.string().nullish(),
   error: z.string().nullable(),
 })
 const savedQuerySchema = z.object({
@@ -121,6 +147,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
             sql_dialect: z.string().nullable().optional(),
             can_explain: z.boolean().default(false),
             can_browse: z.boolean().default(false),
+            can_write: z.boolean().default(false),
           }),
         ),
       }),

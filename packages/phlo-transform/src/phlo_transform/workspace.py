@@ -131,6 +131,12 @@ class TransformWorkspace:
 
         return tuple(test for test in self.tests if model_name in test.targets)
 
+    def test_sql(self, test: WorkspaceTest) -> str | None:
+        """Return the query in ``tests/`` behind a test, or None when phlo-transform wrote it."""
+
+        path = self.root / "tests" / f"{test.name.replace('.', '/')}.sql"
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+
 
 def _is_candidate(path: Path) -> bool:
     return not _SKIPPED_PARTS.intersection(path.parts)
