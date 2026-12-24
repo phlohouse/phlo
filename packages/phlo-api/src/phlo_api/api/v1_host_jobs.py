@@ -24,13 +24,20 @@ from phlo_api.api.operation_controls import (
     project_root,
     require_scope,
 )
-from phlo_api.errors import ConflictError, NotFoundError, UnprocessableInputError
+from phlo_api.errors import (
+    BackendUnavailableError,
+    ConflictError,
+    NotFoundError,
+    UnprocessableInputError,
+)
 from phlo_api.v1_contract import WireModel
 
 router = APIRouter(tags=["v1 host jobs"])
 
 _ID = re.compile(r"[0-9a-f]{32}")
 _SEEN_WITHIN = timedelta(minutes=2)
+_CHANGES_WITHIN = 60.0
+_LOOKS_EVERY = 0.2
 
 
 class HostHelper(WireModel):
@@ -229,17 +236,22 @@ async def v1_host_look(
     }
 
 
-async def ask_host(auth: dict[str, Any], kind: str, details: dict[str, Any]) -> dict[str, Any]:
-    """Ask the host for something on the list, for someone who may."""
-    enforce_rate_limit(auth["subject"], "host_jobs.ask")
-    root = project_root()
-    state = await asyncio.to_thread(store.helper_state, root)
+async def require_helper() -> None:
+    """Refuse when the lakehouse's computer takes no requests now."""
+    state = await asyncio.to_thread(store.helper_state, project_root())
     if state is None or not state.is_there:
         # Kept, it would run whenever the helper comes back, long after anyone expects it.
         raise ConflictError(
             "Nothing on the lakehouse's computer is taking requests. "
             "Run `phlo helper start` there, then try again."
         )
+
+
+async def ask_host(auth: dict[str, Any], kind: str, details: dict[str, Any]) -> dict[str, Any]:
+    """Ask the host for something on the list, for someone who may."""
+    enforce_rate_limit(auth["subject"], "host_jobs.ask")
+    await require_helper()
+    root = project_root()
     try:
         job = await asyncio.to_thread(store.ask, root, kind, details, auth["subject"])
     except UnknownHostJob as exc:
@@ -252,6 +264,23 @@ async def ask_host(auth: dict[str, Any], kind: str, details: dict[str, Any]) -> 
         payload=job.details,
     )
     return job_wire(job)
+
+
+async def finished_on_host(
+    job_id: str, *, then: str, code: str, seconds: float = _CHANGES_WITHIN
+) -> store.Job:
+    """Wait until the host is done with a request. ``then`` says where to look for it later."""
+    root = project_root()
+    until = asyncio.get_running_loop().time() + seconds
+    while asyncio.get_running_loop().time() < until:
+        job = await asyncio.to_thread(store.find, root, job_id)
+        if job is not None and job.state in store.OVER:
+            return job
+        await asyncio.sleep(_LOOKS_EVERY)
+    raise BackendUnavailableError(
+        f"The host is busy with something else, and makes this change after that. {then}",
+        code=code,
+    )
 
 
 @router.post("/host-jobs", response_model=HostJob, status_code=202)

@@ -8,6 +8,7 @@ until somebody adds it here.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import sqlglot
@@ -57,9 +58,21 @@ def tables_read(sql: str, *, dialect: str, catalog: str) -> set[str]:
     }
 
 
-def read_change(sql: str, *, dialect: str, catalog: str) -> SqlChange | None:
+def names_without_schema(sql: str, *, dialect: str) -> set[str]:
+    """What a change reads by a bare name, which can be a data frame of a notebook."""
+    statements = _parse(sql, dialect)
+    if len(statements) != 1 or isinstance(statements[0], exp.Query):
+        return set()
+    target = _what(statements[0])[1]
+    return {table.name for table in statements[0].find_all(exp.Table) if _is_bare(table, target)}
+
+
+def read_change(
+    sql: str, *, dialect: str, catalog: str, given: Mapping[str, str] | None = None
+) -> SqlChange | None:
     """What ``sql`` changes, or None when it is a query, which changes nothing.
 
+    ``given`` holds queries for names that stand for rows and not for a table.
     Raises ``ReadOnlyQueryInvalid`` for anything that is neither.
     """
     if len(sql.encode("utf-8")) > MAX_SQL_BYTES:
@@ -74,6 +87,7 @@ def read_change(sql: str, *, dialect: str, catalog: str) -> SqlChange | None:
         return None
     kind, target = _what(statement)
     _refuse_inside(statement, kind)
+    _put_in(statement, target, given or {}, dialect)
     names = _Names(dialect=dialect, catalog=catalog)
     text = _as_checked(statement, dialect)
     if kind in ("create_schema", "drop_schema"):
@@ -95,6 +109,23 @@ def read_change(sql: str, *, dialect: str, catalog: str) -> SqlChange | None:
         if isinstance(filled_by, exp.Query)
         else None,
     )
+
+
+def _is_bare(table: exp.Table, target: exp.Table) -> bool:
+    return (
+        table is not target
+        and isinstance(table.this, exp.Identifier)
+        and not (table.db or table.catalog or is_cte(table) or _names_the_new(table))
+    )
+
+
+def _put_in(statement: exp.Expr, target: exp.Table, given: Mapping[str, str], dialect: str) -> None:
+    """Replace each bare name in ``given`` by its query."""
+    for table in list(statement.find_all(exp.Table)):
+        if table.name in given and _is_bare(table, target):
+            alias = table.args.get("alias") or exp.TableAlias(this=table.this.copy())
+            query = sqlglot.parse_one(given[table.name], read=dialect)
+            table.replace(exp.Subquery(this=query, alias=alias))
 
 
 def _as_checked(statement: exp.Expr, dialect: str) -> str:

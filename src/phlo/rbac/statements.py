@@ -1,16 +1,19 @@
-"""The SQL that changes who may do what: roles, people and what each role may use.
+"""The SQL of phlo's own: roles, people, what each role may use and sees, and settings.
 
 phlo reads these statements itself, and no query engine sees them. They change
 the project's ``access/roles.yaml`` and ``access/policies.yaml``
-(:mod:`phlo.rbac.files`), which stay the only place where access is decided.
+(:mod:`phlo.rbac.files`), and the ``access_policies`` that hide columns and rows
+(:mod:`phlo.rbac.hidden`). Those files stay the only place where access is decided.
+``ALTER LAKEHOUSE`` changes the settings that ``phlo settings`` lists.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal, NoReturn
+from typing import Literal
 
 # A quoted text, a run of name characters and "quoted parts", or a sign by itself.
 _TOKENS = re.compile(
@@ -29,6 +32,21 @@ _PARTS = re.compile(r'"((?:[^"]|"")+)"|([^."]+)')
 _ROLE = re.compile(r"[A-Za-z_][A-Za-z0-9_-]{0,63}")
 _KEPT_WORDS = frozenset({"all", "none"})
 _CHANGES_ROWS = frozenset({"INSERT", "UPDATE", "DELETE"})
+_WHO = frozenset({"ROLE", "ROLES", "USER", "USERS"})
+_SETTING = re.compile(r"[a-z][A-Za-z0-9_.-]{0,127}")
+_NUMBER = re.compile(r"-?\d+(\.\d+)?")
+_SWITCH = {"TRUE": "true", "ON": "true", "FALSE": "false", "OFF": "false"}
+_SETTINGS = (
+    "Write ALTER LAKEHOUSE SET timezone = 'Europe/London', or ALTER LAKEHOUSE UNSET timezone to "
+    "go back to what phlo does by itself. SHOW SETTINGS lists the names."
+)
+_MASK = (
+    "To hide a column, write ALTER TABLE sales.customers ALTER COLUMN email "
+    "SET MASK '***' FOR ROLE analyst, or EXCEPT ROLE and who still sees it."
+)
+_ROW_FILTER = (
+    "To hide rows, write ALTER TABLE sales.customers SET ROW FILTER region = 'EU' FOR ROLE analyst."
+)
 
 Privilege = Literal["select", "write"]
 Kind = Literal["user", "service", "role"]
@@ -107,23 +125,76 @@ class TableGrant:
 
 
 @dataclass(frozen=True, slots=True)
+class Who:
+    """Some roles and people, or with ``but`` everyone except them."""
+
+    roles: tuple[str, ...] = ()
+    users: tuple[str, ...] = ()
+    but: bool = False
+
+    def __str__(self) -> str:
+        names = [*(f"role {role}" for role in self.roles), *self.users]
+        listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+        return f"everyone except {listed}" if self.but else listed
+
+
+@dataclass(frozen=True, slots=True)
+class Mask:
+    """Show ``instead``, some SQL, in place of a column. Without it, show the column again.
+
+    ``who`` can be left out only to show the column again to everybody.
+    """
+
+    table: str
+    column: str
+    instead: str | None
+    who: Who | None
+
+
+@dataclass(frozen=True, slots=True)
+class RowFilter:
+    """Show only the rows where ``only``, some SQL, is true. Without it, show all rows again."""
+
+    table: str
+    only: str | None
+    who: Who | None
+
+
+@dataclass(frozen=True, slots=True)
 class Show:
     """Ask who may do what. ``grants_to`` without a name is about whoever asks."""
 
-    what: Literal["users", "roles", "grants_to", "grants_of", "grants_on"]
+    what: Literal["users", "roles", "grants_to", "grants_of", "grants_on", "masks"]
     kind: Kind | None = None
     name: str | None = None
     tables: Tables | None = None
 
 
-AccessChange = CreateRole | DropRole | CreateUser | DropUser | RoleGrant | TableGrant
-Statement = UseRole | Show | AccessChange
+@dataclass(frozen=True, slots=True)
+class ShowSettings:
+    """Ask what the project's settings are."""
+
+
+@dataclass(frozen=True, slots=True)
+class SetSettings:
+    """Change settings of the project."""
+
+    # Each as ``phlo settings set`` takes it: NAME=VALUE, or NAME= to go back.
+    changes: tuple[str, ...]
+
+
+HiddenChange = Mask | RowFilter
+AccessChange = CreateRole | DropRole | CreateUser | DropUser | RoleGrant | TableGrant | HiddenChange
+SettingsStatement = ShowSettings | SetSettings
+Statement = UseRole | Show | AccessChange | SettingsStatement
 
 
 @dataclass(frozen=True, slots=True)
 class _Token:
     kind: str
     text: str
+    # Where it starts in the SQL.
+    at: int
 
     @property
     def word(self) -> str:
@@ -133,7 +204,7 @@ class _Token:
 
 def _tokens(sql: str) -> list[_Token]:
     return [
-        _Token(match.lastgroup or "other", match.group())
+        _Token(match.lastgroup or "other", match.group(), match.start())
         for match in _TOKENS.finditer(sql)
         if match.lastgroup not in {"comment", "space"}
     ]
@@ -144,20 +215,39 @@ def first_word(sql: str) -> str:
     return next((token.word for token in _tokens(sql)), "")
 
 
-def is_access_sql(sql: str) -> bool:
+def is_own_sql(sql: str) -> bool:
     """Whether phlo answers ``sql`` itself, also when it is not written well."""
-    words = [token.word for token in _tokens(sql)[:4]]
-    words += [""] * (4 - len(words))
+    words = [token.word for token in _tokens(sql)[:8]]
+    words += [""] * (8 - len(words))
     first, second = words[0], words[1]
     if first in {"GRANT", "REVOKE"}:
         return True
     if first == "USE":
         return second in {"ROLE", "ROLES", "SECONDARY"}
     if first == "SHOW":
-        return second in {"ROLES", "USERS", "GRANTS"}
+        return second in {"ROLES", "USERS", "GRANTS", "MASKS", "SETTINGS"} or words[1:3] == [
+            "ROW",
+            "FILTERS",
+        ]
+    if first == "ALTER" and second in {"LAKEHOUSE", "ACCOUNT"}:
+        return True
+    if (first, second) == ("ALTER", "TABLE"):
+        return _hides(words[3:])
     if first == "CREATE" and (second, words[2]) == ("OR", "REPLACE"):
         second = words[3]
+    if second in {"MASKING", "ROW"} and "POLICY" in words[2:5]:
+        return True
     return first in {"CREATE", "DROP", "ALTER"} and second in {"ROLE", "USER", "SERVICE"}
+
+
+def _hides(words: list[str]) -> bool:
+    """Whether ALTER TABLE goes on about what to hide, which is not the engine's to change."""
+    if words[0] in {"SET", "UNSET", "ADD", "DROP"}:
+        return words[1:3] in (["ROW", "FILTER"], ["ROW", "ACCESS"])
+    if words[0] not in {"ALTER", "MODIFY"}:
+        return False
+    at = 3 if words[1] == "COLUMN" else 2
+    return words[at] in {"SET", "UNSET", "DROP"} and words[at + 1] in {"MASK", "MASKING"}
 
 
 def reason_in(sql: str) -> str | None:
@@ -175,11 +265,11 @@ def read_statements(sql: str) -> list[Statement]:
     """
     statements: list[Statement] = []
     current: list[_Token] = []
-    for token in [*_tokens(sql), _Token("sign", ";")]:
+    for token in [*_tokens(sql), _Token("sign", ";", len(sql))]:
         if token.text != ";" or token.kind != "sign":
             current.append(token)
         elif current:
-            statements.append(_Reader(current).statement())
+            statements.append(_Reader(current, sql[: token.at]).statement())
             current = []
     if not statements:
         raise StatementInvalid("There is no statement here.")
@@ -189,8 +279,9 @@ def read_statements(sql: str) -> list[Statement]:
 class _Reader:
     """Reads one statement, a word at a time."""
 
-    def __init__(self, tokens: list[_Token]) -> None:
+    def __init__(self, tokens: list[_Token], sql: str) -> None:
         self._tokens = tokens
+        self._sql = sql
         self._at = 0
 
     def statement(self) -> Statement:
@@ -207,7 +298,7 @@ class _Reader:
         read = readers.get(first.word)
         if read is None:
             raise StatementInvalid(
-                f"{first.text} cannot go together with statements about access. Run it by itself."
+                f"{first.text} cannot go together with phlo's own statements. Run it by itself."
             )
         statement = read()
         if self._at < len(self._tokens):
@@ -261,7 +352,13 @@ class _Reader:
             return DropRole(self._role_name(), if_there)
         return DropUser(self._person(), if_there)
 
-    def _alter(self) -> NoReturn:
+    def _alter(self) -> Mask | RowFilter | SetSettings:
+        if self._take("TABLE"):
+            return self._hide()
+        if self._take("LAKEHOUSE"):
+            return self._settings()
+        if self._take("ACCOUNT"):
+            raise StatementInvalid(f"Here it is called LAKEHOUSE. {_SETTINGS}")
         role = self._role_or_user("ALTER")
         raise StatementInvalid(
             "Drop the role and make it again, or change it in access/roles.yaml."
@@ -269,7 +366,104 @@ class _Reader:
             else "Use GRANT ROLE and REVOKE ROLE to change what someone may do."
         )
 
+    def _settings(self) -> SetSettings:
+        gives = self._take("SET")
+        if not (gives or self._take("UNSET")):
+            raise StatementInvalid(_SETTINGS)
+        changes: dict[str, str] = {}
+        while True:
+            name = _unquoted(self._name("the name of a setting").text)
+            if not _SETTING.fullmatch(name):
+                raise StatementInvalid(f"{name} is not the name of a setting. {_SETTINGS}")
+            if name in changes:
+                raise StatementInvalid(f"{name} is there twice.")
+            changes[name] = self._setting_value(name) if gives else ""
+            self._take(",")
+            if self._at == len(self._tokens):
+                return SetSettings(tuple(f"{name}={value}" for name, value in changes.items()))
+
+    def _setting_value(self, name: str) -> str:
+        """The value as phlo.yaml has it, or nothing to go back to what phlo does by itself."""
+        self._need("=", f"= and a value after {name}")
+        token = self._next()
+        if token.word == "DEFAULT":
+            return ""
+        if token.word in _SWITCH:
+            return _SWITCH[token.word]
+        if token.kind == "name" and _NUMBER.fullmatch(token.text):
+            return token.text
+        if token.kind != "text":
+            raise StatementInvalid(
+                f"Write the value of {name} as a text between single quotes, a number, "
+                f"TRUE or FALSE, instead of {token.text}."
+            )
+        text = _unquoted(token.text)
+        # A setting that is more than one value is written as JSON, such as '{"max_size": "80m"}'.
+        return text if text.startswith(("{", "[")) else json.dumps(text, ensure_ascii=False)
+
+    def _hide(self) -> Mask | RowFilter:
+        table = self._table()
+        if self._take("ALTER") or self._take("MODIFY"):
+            self._take("COLUMN")
+            parts = _name_parts(self._name("the name of a column"))
+            if len(parts) != 1:
+                raise StatementInvalid("Write only the name of the column, such as email.")
+            if self._take("DROP", "MASK") or self._take("UNSET", "MASK"):
+                return Mask(table, parts[0], None, self._who(needed=False))
+            if not self._take("SET", "MASK"):
+                raise StatementInvalid(_MASK)
+            return Mask(table, parts[0], self._expression(_MASK), self._who())
+        if self._take("DROP", "ROW", "FILTER") or self._take("UNSET", "ROW", "FILTER"):
+            return RowFilter(table, None, self._who(needed=False))
+        if not self._take("SET", "ROW", "FILTER"):
+            raise StatementInvalid(_ROW_FILTER)
+        return RowFilter(table, self._expression(_ROW_FILTER), self._who())
+
+    def _expression(self, how: str) -> str:
+        """Some SQL of the engine's, up to who it is for."""
+        start, depth = self._at, 0
+        while self._at < len(self._tokens):
+            token = self._peek()
+            depth += {"(": 1, ")": -1}.get(token.text, 0) if token.kind == "sign" else 0
+            if depth == 0 and self._at > start and self._starts_who():
+                break
+            self._at += 1
+        else:
+            raise StatementInvalid(f"Say from whom to hide it. {how}")
+        text = self._sql[self._tokens[start].at : self._peek().at].strip()
+        if re.search(r"--|/\*", text):
+            raise StatementInvalid("Leave comments out of what is shown instead.")
+        return text
+
+    def _starts_who(self) -> bool:
+        words = [token.word for token in self._tokens[self._at : self._at + 2]]
+        return len(words) == 2 and words[0] in {"FOR", "EXCEPT"} and words[1] in _WHO
+
+    def _who(self, *, needed: bool = True) -> Who | None:
+        if not needed and self._at == len(self._tokens):
+            return None
+        but = self._take("EXCEPT")
+        if not but:
+            self._need("FOR", "FOR ROLE, FOR USER, EXCEPT ROLE or EXCEPT USER")
+        roles: list[str] = []
+        users: list[str] = []
+        names, read = roles, self._role_name
+        while True:
+            if self._take("ROLE") or self._take("ROLES"):
+                names, read = roles, self._role_name
+            elif self._take("USER") or self._take("USERS"):
+                names, read = users, self._person
+            elif not (roles or users):
+                raise StatementInvalid("Write ROLE or USER, and a name.")
+            names.append(read())
+            if not (self._take(",") or self._take("AND")):
+                return Who(tuple(dict.fromkeys(roles)), tuple(dict.fromkeys(users)), but)
+
     def _role_or_user(self, verb: str) -> bool:
+        if self._peek().word in {"MASKING", "ROW"}:
+            raise StatementInvalid(
+                f"phlo has no policies with a name of their own. {_MASK} {_ROW_FILTER}"
+            )
         if self._take("ROLE"):
             return True
         if self._take("USER"):
@@ -340,20 +534,28 @@ class _Reader:
                 raise StatementInvalid("Write only the name of the schema, such as gold.")
             return Tables(f"{parts[0]}.*")
         self._take("TABLE")
+        return Tables(self._table())
+
+    def _table(self) -> str:
         parts = _name_parts(self._name("SCHEMA or TABLE and its name"))
         if len(parts) != 2:
             raise StatementInvalid(
                 "Write the schema and the table, such as gold.orders. The rule holds in every "
                 "environment, so leave a catalog out."
             )
-        return Tables(".".join(parts))
+        return ".".join(parts)
 
-    def _show(self) -> Show:
+    def _show(self) -> Show | ShowSettings:
+        if self._take("SETTINGS"):
+            return ShowSettings()
         if self._take("USERS"):
             return Show("users")
         if self._take("ROLES"):
             return Show("roles")
-        self._need("GRANTS", "SHOW GRANTS, SHOW ROLES or SHOW USERS")
+        if self._take("MASKS") or self._take("ROW", "FILTERS"):
+            on = self._take("ON")
+            return Show("masks", tables=self._tables() if on else None)
+        self._need("GRANTS", "SHOW GRANTS, SHOW ROLES, SHOW USERS or SHOW SETTINGS")
         if self._take("TO"):
             kind, names = self._receivers("TO")
             return Show("grants_to", kind, _one(names))
@@ -366,7 +568,11 @@ class _Reader:
     # -- the words -----------------------------------------------------------------------------
 
     def _peek(self) -> _Token:
-        return self._tokens[self._at] if self._at < len(self._tokens) else _Token("end", "the end")
+        return (
+            self._tokens[self._at]
+            if self._at < len(self._tokens)
+            else _Token("end", "the end", len(self._sql))
+        )
 
     def _next(self) -> _Token:
         token = self._peek()

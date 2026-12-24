@@ -162,6 +162,22 @@ def require_rejected_table_protection(table_name: str, project_config: Mapping[s
         )
 
 
+def _covers(mask: TableAccessPolicy, entry: TableAccessPolicy) -> bool:
+    """Whether ``mask`` restricts everybody whom ``entry`` does."""
+
+    def names(users: list[str] | None, roles: list[str] | None) -> set[tuple[str, str]]:
+        return {
+            *(("user", user) for user in users or ()),
+            *(("role", role) for role in roles or ()),
+        }
+
+    listed = names(entry.users, entry.roles)
+    spared = names(mask.except_users, mask.except_roles)
+    if listed:
+        return listed <= names(mask.users, mask.roles)
+    return bool(spared) and spared <= names(entry.except_users, entry.except_roles)
+
+
 def _unmasked_readers(
     entry: TableAccessPolicy, masking: Sequence[TableAccessPolicy], policies: AccessPolicies
 ) -> str | None:
@@ -174,14 +190,8 @@ def _unmasked_readers(
         if mask.catalog is None
         or (entry.catalog is not None and mask.catalog.lower() == entry.catalog.lower())
     ]
-    if entry.users is None:
-        # Everybody but these is restricted, so the mask must spare no one else.
-        spared = set(entry.except_users or [])
-        covered = any(
-            mask.except_users is not None and set(mask.except_users) <= spared
-            for mask in same_catalog
-        )
-        return None if covered else "some users it restricts"
+    if entry.users is None or entry.by_role:
+        return None if any(_covers(mask, entry) for mask in same_catalog) else "some it restricts"
     namespace, _, table = entry.table.rpartition(".")
     exposed = [
         user

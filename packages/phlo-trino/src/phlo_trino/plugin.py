@@ -42,6 +42,7 @@ from phlo.capabilities.specs import (
     QueryEngineSpec,
     SqlWriteSpec,
 )
+from phlo.config.query_auth import query_auth_enabled
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 from phlo.security.access_policy import AccessPolicySurface
 
@@ -161,14 +162,15 @@ class TrinoResourceProvider(ResourceProviderPlugin):
                             "their own user"
                         ),
                         applies_to="listed_users",
+                        roles_hold=query_auth_enabled(),
                     ),
                     AccessPolicySurface(
                         name="trino-preview",
                         description=(
                             "Observatory's Query page, asset data previews and notebook SQL "
-                            "cells, which run as a service identity"
+                            "cells, where phlo says who reads"
                         ),
-                        applies_to="everyone",
+                        applies_to="readers",
                         in_observatory=True,
                     ),
                 ),

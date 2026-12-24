@@ -8,7 +8,9 @@ are put back as they were.
 from __future__ import annotations
 
 import copy
+import sys
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import redirect_stdout
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -16,6 +18,7 @@ from typing import Any
 import click
 
 from phlo import secret_rotation as rotation
+from phlo.cli.commands.services import processes
 from phlo.cli.commands.services.change_plan import changed_services, is_job
 from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.utils import PlannedStack, plan_stack, write_stack
@@ -42,7 +45,14 @@ class SettingChange:
     restarts: list[str] = field(default_factory=list)
     starts: list[str] = field(default_factory=list)
     stops: list[str] = field(default_factory=list)
+    # Those of ``restarts`` that are processes here, as ``phlo services start --native`` does.
+    processes: list[str] = field(default_factory=list)
     stack: PlannedStack | None = None
+
+    @property
+    def containers(self) -> list[str]:
+        """Those of ``restarts`` that are containers."""
+        return [name for name in self.restarts if name not in self.processes]
 
     def to_dict(self) -> dict[str, Any]:
         """The change as ``--json`` prints it."""
@@ -68,6 +78,7 @@ def plan(root: Path, config: dict[str, Any], cards: Iterable[SettingCard]) -> Se
     if not (phlo_dir / "docker-compose.yml").is_file():
         return change
     running = set(_containers(root).running_services())
+    native = set(processes.running(root))
     was = plan_stack(ServiceDiscovery(), copy.deepcopy(current.document), phlo_dir)
     will = plan_stack(ServiceDiscovery(), copy.deepcopy(config), phlo_dir)
     change.stack = will
@@ -75,8 +86,11 @@ def plan(root: Path, config: dict[str, Any], cards: Iterable[SettingCard]) -> Se
     if running:
         change.starts = sorted(rendered.keys() - rendered_before.keys())
     change.stops = sorted((rendered_before.keys() - rendered.keys()) & running)
-    touched = changed_services(was, will) | _file_readers(was, will) | _told(cards, known, running)
-    change.restarts = sorted((touched & running & rendered.keys()) - set(change.starts))
+    everything = running | native
+    touched = changed_services(was, will) | _file_readers(was, will)
+    touched |= _told(cards, known, everything)
+    change.restarts = sorted((touched & everything & rendered.keys()) - set(change.starts))
+    change.processes = sorted(native.intersection(change.restarts))
     return change
 
 
@@ -148,7 +162,7 @@ def apply(root: Path, change: SettingChange, *, report: Report) -> None:
         services = _containers(root)
     else:
         services = _processes(root) if runs_without_containers(root) else None
-    broken = services.wait_healthy(change.restarts, 0) if services and change.restarts else []
+    broken = services.wait_healthy(change.containers, 0) if services and change.containers else []
     # Outside of what is put back: refused, it wrote nothing, and someone's edit has to stay.
     write_settings(root, change.files)
     try:
@@ -172,14 +186,22 @@ def _bring_up(services: Any, change: SettingChange, broken: list[str], report: R
         services.start(change.starts)
     if change.restarts:
         report(f"Restarting {', '.join(change.restarts)}...")
-        services.recreate(change.restarts)
+        _recreate(services, change)
     if change.stops and change.stack is not None:
         report(f"Stopping {', '.join(change.stops)}...")
         staying = set(services.running_services()) & change.stack.rendered().keys()
         services.remove_orphans(min(staying))
     started = change.stack.rendered() if change.stack is not None else {}
     stays_up = [name for name in change.starts if not is_job(started[name])]
-    _wait(services, stays_up + [name for name in change.restarts if name not in broken])
+    _wait(services, stays_up + [name for name in change.containers if name not in broken])
+
+
+def _recreate(services: Any, change: SettingChange) -> None:
+    if change.containers:
+        services.recreate(change.containers)
+    # Standard output may be a JSON result, so progress goes elsewhere.
+    with redirect_stdout(sys.stderr):
+        processes.restart(change.processes)
 
 
 def _wait(services: Any, names: list[str]) -> None:
@@ -209,8 +231,8 @@ def _put_back(
             services.remove_orphans(min(staying))
         if change.stops:
             services.start(change.stops)
-        services.recreate(change.restarts)
-        _wait(services, [name for name in change.restarts if name not in broken])
+        _recreate(services, change)
+        _wait(services, [name for name in change.containers if name not in broken])
     except (rotation.RotationError, click.ClickException):
         logger.warning("settings_undo_incomplete", exc_info=True)
         report("The old settings are back, but not every service is. Run `phlo services start`.")

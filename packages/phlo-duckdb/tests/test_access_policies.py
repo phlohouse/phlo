@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.security.access_policy import parse_access_policies
+from phlo.security.reader import Reader, current_reader, reading_as
 
 from phlo_duckdb import access_policies, engine
 from phlo_duckdb.access_policies import DuckDBAccessPolicyEnforcer, check_duckdb_sql
@@ -55,8 +57,13 @@ def _policies(monkeypatch: pytest.MonkeyPatch, entries: list[dict[str, Any]] | N
     monkeypatch.setattr(
         access_policies,
         "configured_policies",
-        lambda project_config=None: _parse(config),
+        lambda: _for_reader(config),
     )
+
+
+def _for_reader(config: dict[str, Any]):
+    policies = _parse(config)
+    return policies.for_reader(current_reader()) if policies is not None else None
 
 
 def _parse(config: dict[str, Any]):
@@ -195,18 +202,31 @@ def test_plugin_declares_the_capability() -> None:
     (spec,) = DuckDBResourceProvider().get_access_policy_enforcers()
     assert spec.name == "duckdb"
     assert isinstance(spec.provider, DuckDBAccessPolicyEnforcer)
-    # DuckDB has no users: people's read paths restrict everyone, pipelines read raw.
+    # DuckDB has no users: phlo says who reads for people, and pipelines read raw.
     assert [(surface.name, surface.applies_to) for surface in spec.surfaces] == [
-        ("duckdb", "everyone"),
+        ("duckdb", "readers"),
         ("duckdb-pipelines", "nobody"),
     ]
 
 
-def test_configured_policies_reads_the_project(tmp_path: Path) -> None:
-    config = {"access_policies": [POLICY]}
-    policies = access_policies.configured_policies(config)
+def test_configured_policies_reads_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    assert access_policies.configured_policies() is None
+    (tmp_path / "phlo.yaml").write_text(json.dumps({"access_policies": [POLICY]}))
+    policies = access_policies.configured_policies()
     assert policies is not None and policies.tables[0].table == "sales.customers"
-    assert access_policies.configured_policies({}) is None
+
+
+def test_only_those_whom_a_policy_names_see_less(lake: EngineAttachment) -> None:
+    def emails(name: str) -> list[str]:
+        with reading_as(Reader(frozenset({name}), frozenset(), frozenset())):
+            return [row["email"] for row in _run("SELECT email FROM sales.customers ORDER BY id")]
+
+    assert emails("analyst") == ["***", "***"]
+    assert emails("boss") == ["ada@x.eu", "bob@x.us", "cy@x.eu"]
 
 
 def test_query_page_catalog_and_plans_work_with_policies(lake: EngineAttachment) -> None:

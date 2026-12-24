@@ -16,6 +16,16 @@ uv run phlo settings set wap.enabled=true
 
 `--check` says what would restart. Without it, Phlo writes the new value, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
 
+An administrator can also use SQL, on the Query page or in a notebook:
+
+```sql
+SHOW SETTINGS;
+ALTER LAKEHOUSE SET timezone = 'Europe/London', changes.review = 'required';
+ALTER LAKEHOUSE UNSET timezone;
+```
+
+Write text between single quotes, and `TRUE` or `FALSE` for a switch. It needs the helper on the lakehouse's computer, which starts with the services.
+
 ## Split phlo.yaml
 
 One file is enough for most projects. When it gets long, `phlo.yaml` can include others:

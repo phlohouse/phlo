@@ -141,3 +141,23 @@ def test_a_full_restart_brings_back_companions_of_what_it_restarts(monkeypatch, 
 
     assert result.exit_code == 0, result.output
     assert calls[1][calls[1].index("up") :] == ["up", "-d", "phlo-api", "trino", "trino-preview"]
+
+
+def test_what_runs_as_a_process_restarts_as_one(monkeypatch, tmp_path) -> None:
+    """After ``phlo services start --native`` there may be no image to make a container from."""
+    calls, _ = _restart_project(monkeypatch, tmp_path)
+    module = "phlo.cli.commands.services.restart"
+    again: list[list[str]] = []
+    monkeypatch.setattr(f"{module}.processes.running", lambda _root: ["phlo-api", "worker"])
+    monkeypatch.setattr(f"{module}.processes.restart", again.append)
+    containers: list[str] = []
+    monkeypatch.setattr(f"{module}.running_services", lambda *_a: containers)
+
+    assert CliRunner().invoke(restart_cmd, ["--service", "phlo-api"]).exit_code == 0
+    assert CliRunner().invoke(restart_cmd, []).exit_code == 0
+    assert (again, calls) == ([["phlo-api"], ["phlo-api", "worker"]], [])
+
+    containers.append("postgres")
+    CliRunner().invoke(restart_cmd, ["--backend", "docker"])
+    CliRunner().invoke(restart_cmd, ["--backend", "docker", "--service", "postgres"])
+    assert len(again) == 2 and calls

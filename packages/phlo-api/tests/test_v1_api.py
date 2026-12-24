@@ -3660,6 +3660,17 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
     http, calls, _, _, _ = client
     seen = []
 
+    policy = {
+        "table": "warehouse.orders",
+        "catalog": None,
+        "users": None,
+        "except_users": None,
+        "roles": ["analyst"],
+        "except_roles": None,
+        "column_masks": [{"column": "email", "mask": "'***'"}],
+        "row_filter": None,
+    }
+
     def describe(config, schema, table):
         from phlo.application.access_policies import TableAccessView
 
@@ -3667,14 +3678,8 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
         return TableAccessView.model_validate(
             {
                 "status": "protected",
-                "policy": {
-                    "table": "warehouse.orders",
-                    "catalog": None,
-                    "users": ["analyst"],
-                    "except_users": None,
-                    "column_masks": [{"column": "email", "mask": "'***'"}],
-                    "row_filter": None,
-                },
+                "policies": [policy],
+                "hidden_from_you": policy,
                 "enforcers": [
                     {
                         "engine": "engine",
@@ -3694,13 +3699,14 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
         )
 
     monkeypatch.setattr("phlo.application.access_policies.describe_table_access", describe)
-    monkeypatch.setattr("phlo.config.project.load_project_config", lambda: {"access_policies": []})
+    monkeypatch.setattr("phlo.security.policies_now.settings_now", lambda: {"access_policies": []})
     response = http.get("/api/v1/tables/warehouse.orders/access?env=staging")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["table_name"] == "warehouse.orders"
     assert body["status"] == "protected"
-    assert body["policy"]["column_masks"] == [{"column": "email", "mask": "'***'"}]
+    assert body["policies"] == [policy]
+    assert body["hidden_from_you"] == policy
     assert body["enforcers"][0]["surfaces"][0]["applies_to"] == "everyone"
     assert body["unenforced_engines"] == ["copies"]
     assert seen == [({"access_policies": []}, "warehouse", "orders")]

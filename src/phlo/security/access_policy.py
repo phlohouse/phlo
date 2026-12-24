@@ -1,7 +1,7 @@
 """Engine-agnostic data access policies: column masks and row filters.
 
 The project's settings declare them under the top-level ``access_policies`` key, per
-table, scoped to users. Nothing here names a query engine. Whichever installed
+table, for some users or roles. Nothing here names a query engine. Whichever installed
 component declares the ``access_policy_enforcer`` capability turns the policies
 into its own configuration; when none is installed, a configured policy is an
 error derived from that capability lookup, never silently ignored.
@@ -9,18 +9,26 @@ error derived from that capability lookup, never silently ignored.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, Protocol
+from functools import reduce
+from typing import Any, Literal, Protocol, get_args, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from phlo.security.reader import Reader
 
 KEY = "access_policies"
 CAPABILITY = "access_policy_enforcer"
 
 _USER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@-]*")
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# An engine that tells readers apart by rules of its own needs one for each
+# combination of these, so there cannot be many for one table.
+MAX_FOR_ROLES = 4
 
 
 def _identifier(value: str, what: str) -> str:
@@ -49,6 +57,16 @@ class TableAccessPolicy(BaseModel):
         default=None,
         min_length=1,
         description="Everyone except these users gets the masks and filter.",
+    )
+    roles: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        description="Roles from access/roles.yaml whose holders get the masks and filter.",
+    )
+    except_roles: list[str] | None = Field(
+        default=None,
+        min_length=1,
+        description="Everyone except those who work in one of these roles gets them.",
     )
     column_masks: dict[str, str] = Field(
         default_factory=dict, description="Column name to the SQL expression shown instead."
@@ -80,6 +98,14 @@ class TableAccessPolicy(BaseModel):
                 raise ValueError(f"{user!r} is not a plain user name")
         return value
 
+    @field_validator("roles", "except_roles")
+    @classmethod
+    def _plain_roles(cls, value: list[str] | None) -> list[str] | None:
+        for role in value or []:
+            if not role.strip() or not role.isprintable():
+                raise ValueError(f"{role!r} is not the name of a role")
+        return value
+
     @field_validator("column_masks")
     @classmethod
     def _masks(cls, value: dict[str, str]) -> dict[str, str]:
@@ -98,11 +124,62 @@ class TableAccessPolicy(BaseModel):
 
     @model_validator(mode="after")
     def _complete(self) -> TableAccessPolicy:
-        if (self.users is None) == (self.except_users is None):
-            raise ValueError("set exactly one of users (restrict these) or except_users")
+        listed = self.users is not None or self.roles is not None
+        excepted = self.except_users is not None or self.except_roles is not None
+        if listed == excepted:
+            raise ValueError(
+                "set either users and roles (restrict these) or except_users and except_roles"
+            )
         if not self.column_masks and self.row_filter is None:
             raise ValueError("set column_masks and/or row_filter")
         return self
+
+    @property
+    def by_role(self) -> bool:
+        """Whether a role decides who is restricted, which only phlo knows."""
+        return self.roles is not None or self.except_roles is not None
+
+    @property
+    def key(self) -> str:
+        """A short name for this entry as it is now, which changes with it."""
+        text = json.dumps(self.model_dump(mode="json"), sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+    def restricts(self, reader: Reader | None) -> bool:
+        """Whether the masks and filter apply to ``reader``, as they do to nobody known.
+
+        Having one of ``roles`` is enough, whichever role the reader works in now:
+        choosing another cannot show more. ``except_roles`` counts only while the
+        reader works in one of them.
+        """
+        if reader is None:
+            return True
+        if self.users is not None or self.roles is not None:
+            return bool(
+                reader.names.intersection(self.users or ())
+                or (reader.roles | reader.working_as).intersection(self.roles or ())
+            )
+        return not (
+            reader.names.intersection(self.except_users or ())
+            or reader.working_as.intersection(self.except_roles or ())
+        )
+
+    def also(self, other: TableAccessPolicy) -> TableAccessPolicy:
+        """Both entries at once: every mask of either, and only rows that both show."""
+        filters = [one.row_filter for one in (self, other) if one.row_filter is not None]
+        mine = {column.lower() for column in self.column_masks}
+        return self.model_copy(
+            update={
+                "catalog": self.catalog if self.catalog == other.catalog else None,
+                "column_masks": {
+                    **self.column_masks,
+                    **{k: v for k, v in other.column_masks.items() if k.lower() not in mine},
+                },
+                "row_filter": " AND ".join(f"({one})" for one in filters)
+                if len(filters) > 1
+                else next(iter(filters), None),
+            }
+        )
 
     @property
     def schema_name(self) -> str:
@@ -188,6 +265,22 @@ class AccessPolicies(BaseModel):
                     allowed.append(item)
         return allowed
 
+    def for_reader(self, reader: Reader | None) -> AccessPolicies | None:
+        """The policies that apply to ``reader``, or ``None`` when nothing is hidden from them."""
+        tables = [entry for entry in self.tables if entry.restricts(reader)]
+        if not tables and not self.allow_lists:
+            return None
+        return self.model_copy(update={"tables": tables})
+
+    def keys_sparing(self, reader: Reader | None) -> list[str]:
+        """The entries that do not apply to ``reader``, by :attr:`TableAccessPolicy.key`.
+
+        For an engine whose own rules go by the name of a user: phlo puts these in
+        the name. A key that the engine does not know, as after a change that it
+        has not read yet, spares nobody.
+        """
+        return [entry.key for entry in self.tables if not entry.restricts(reader)]
+
     def select_for_everyone(self, table: str, columns: Sequence[str]) -> str:
         """SQL reading ``columns`` of ``table`` as a restricted user sees them.
 
@@ -222,20 +315,24 @@ class AccessPolicies(BaseModel):
         return list(dict.fromkeys(user for entry in self.allow_lists for user in entry.users))
 
     def check_overlaps(self) -> None:
-        """Reject entries for one table that could match the same user.
+        """Reject entries for one table that name the same user, or too many by role.
 
-        Engines apply the first matching rule only, so a user matched by two
-        entries would silently skip the second one's mask.
+        Two entries about the same users belong together. Entries about roles can
+        meet in one person, and then both apply.
         """
         for index, entry in enumerate(self.tables):
-            for earlier_index, earlier in enumerate(self.tables[:index]):
-                if entry.table.lower() != earlier.table.lower():
-                    continue
-                if (
-                    entry.catalog is not None
-                    and earlier.catalog is not None
-                    and entry.catalog.lower() != earlier.catalog.lower()
-                ):
+            others = [
+                (at, one) for at, one in enumerate(self.tables[:index]) if _same_table(entry, one)
+            ]
+            if entry.by_role:
+                if sum(one.by_role for _, one in others) >= MAX_FOR_ROLES:
+                    raise ValueError(
+                        f"{index}: {entry.table} has more than {MAX_FOR_ROLES} entries about "
+                        "roles; combine some"
+                    )
+                continue
+            for earlier_index, earlier in others:
+                if earlier.by_role:
                     continue
                 if entry.except_users is not None or earlier.except_users is not None:
                     raise ValueError(
@@ -248,6 +345,12 @@ class AccessPolicies(BaseModel):
                         f"{index}: user {shared[0]!r} is already restricted on "
                         f"{entry.table} by entry {earlier_index}; combine the entries"
                     )
+
+
+def _same_table(one: TableAccessPolicy, other: TableAccessPolicy) -> bool:
+    return one.table.lower() == other.table.lower() and (
+        one.catalog is None or other.catalog is None or one.catalog.lower() == other.catalog.lower()
+    )
 
 
 def unlisted_query_readers(
@@ -360,37 +463,48 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
     return policies
 
 
-def policy_for_table(
+def policies_for_table(
     policies: AccessPolicies | None, schema: str, table: str, catalog: str | None = None
-) -> TableAccessPolicy | None:
-    """Return the entry protecting ``schema.table`` (case-insensitive), if any.
+) -> list[TableAccessPolicy]:
+    """Return every entry about ``schema.table`` (case-insensitive).
 
     An entry scoped to a catalog applies only when ``catalog`` is that catalog
     or unknown (``None``), so an unknown catalog errs toward the policy.
     """
-    for entry in policies.tables if policies is not None else ():
-        if (
-            entry.catalog is not None
-            and catalog is not None
-            and entry.catalog.lower() != catalog.lower()
-        ):
-            continue
-        if (
-            entry.schema_name.lower() == schema.lower()
-            and entry.table_name.lower() == table.lower()
-        ):
-            return entry
-    return None
+    return [
+        entry
+        for entry in (policies.tables if policies is not None else ())
+        if entry.schema_name.lower() == schema.lower()
+        and entry.table_name.lower() == table.lower()
+        and (entry.catalog is None or catalog is None or entry.catalog.lower() == catalog.lower())
+    ]
 
 
-AppliesTo = Literal["listed_users", "everyone", "nobody"]
+def combined(entries: Iterable[TableAccessPolicy]) -> TableAccessPolicy | None:
+    """All of ``entries`` at once, for a reader whom each of them restricts."""
+    found = list(entries)
+    return reduce(TableAccessPolicy.also, found) if found else None
+
+
+def policy_for_table(
+    policies: AccessPolicies | None, schema: str, table: str, catalog: str | None = None
+) -> TableAccessPolicy | None:
+    """Return everything that ``policies`` hide of ``schema.table``, or ``None``.
+
+    Take :meth:`AccessPolicies.for_reader` first for what one person cannot see.
+    """
+    return combined(policies_for_table(policies, schema, table, catalog))
+
+
+AppliesTo = Literal["readers", "listed_users", "everyone", "nobody"]
 
 
 @dataclass(frozen=True, slots=True)
 class AccessPolicySurface:
     """Where one enforcer applies the policies, and to whom.
 
-    ``listed_users``: the masks and filter apply to the users an entry names
+    ``readers``: phlo tells the engine who reads, with their names and roles, so
+    each entry applies to whom it is for. ``listed_users``: the masks and filter apply to the users an entry names
     (``users``, or everyone but ``except_users``), because the engine knows who
     is querying. ``everyone``: every reader gets them, because the surface runs
     as a service identity rather than as the person (a preview server, an
@@ -399,31 +513,35 @@ class AccessPolicySurface:
 
     ``in_observatory`` marks the surface that people read tables through in
     Observatory, so that it can say what is hidden from whoever is looking.
+    ``roles_hold`` is false where an entry about roles hides nothing, as in an
+    engine that cannot tell people from the stack's own services.
     """
 
     name: str
     description: str
     applies_to: AppliesTo
     in_observatory: bool = False
+    roles_hold: bool = True
 
     def __post_init__(self) -> None:
-        if self.applies_to not in ("listed_users", "everyone", "nobody"):
+        if self.applies_to not in get_args(AppliesTo):
             raise ValueError(
                 f"access policy surface {self.name!r}: applies_to must be "
-                f"'listed_users', 'everyone' or 'nobody', not {self.applies_to!r}"
+                f"one of {', '.join(get_args(AppliesTo))}, not {self.applies_to!r}"
             )
 
 
 def is_restricted(entry: TableAccessPolicy, user: str, applies_to: AppliesTo) -> bool:
     """Whether ``user`` gets ``entry``'s masks and filter on a surface.
 
-    User names compare exactly, as the engines match them.
+    User names compare exactly, as the engines match them. An engine does not
+    know phlo's roles, so an entry about roles holds for every user it does not spare.
     """
     if applies_to == "everyone":
         return True
     if applies_to == "nobody":
         return False
-    if entry.users is not None:
+    if entry.users is not None and not entry.by_role:
         return user in entry.users
     return user not in (entry.except_users or [])
 
@@ -437,3 +555,29 @@ class AccessPolicyEnforcer(Protocol):
     """
 
     def validate(self, policies: AccessPolicies) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyChange:
+    """What applies a change of policies to services that run."""
+
+    # Files under .phlo that they read again by themselves; None takes one away.
+    files: Mapping[str, str | None]
+    # Services that begin only when they start again.
+    restart: Sequence[str] = ()
+    # What someone may not expect of the engine.
+    notes: Sequence[str] = ()
+
+
+@runtime_checkable
+class PoliciesWhileRunning(Protocol):
+    """An enforcer whose services read the policies from files of their own.
+
+    One without it asks phlo for the policies each time.
+    """
+
+    def change_while_running(
+        self, before: Mapping[str, Any], after: Mapping[str, Any]
+    ) -> PolicyChange:
+        """How to go from the project's settings ``before`` to those ``after``."""
+        ...

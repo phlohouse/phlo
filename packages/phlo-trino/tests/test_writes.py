@@ -14,6 +14,8 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.capabilities.sql_write import ChangedBy, SqlWriteEngine, engine_user, person_of
+from phlo.security.access_policy import parse_access_policies
+from phlo.security.reader import Reader, current_reader, reading_as
 from phlo.sql_changes import read_change
 from trino.exceptions import TrinoUserError
 
@@ -80,7 +82,8 @@ def trino(monkeypatch: pytest.MonkeyPatch) -> _Trino:
         monkeypatch.delenv(name, raising=False)
     fake = _Trino()
     monkeypatch.setattr(resource, "connect", fake.connect)
-    monkeypatch.setattr(writes, "load_project_config", dict)
+    monkeypatch.setattr(writes, "project_policies", lambda: None)
+    monkeypatch.setattr(writes, "policies_for_reader", lambda: None)
     return fake
 
 
@@ -169,12 +172,23 @@ def test_a_cancelled_change_is_stopped(trino: _Trino) -> None:
 class TestHiddenColumns:
     @pytest.fixture(autouse=True)
     def _policies(self, trino: _Trino, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(writes, "load_project_config", lambda: {"access_policies": HIDDEN})
+        policies = parse_access_policies({"access_policies": HIDDEN})
+        assert policies is not None
+        self.keys = [entry.key for entry in policies.tables]
+        monkeypatch.setattr(writes, "project_policies", lambda: policies)
+        monkeypatch.setattr(
+            writes, "policies_for_reader", lambda: policies.for_reader(current_reader())
+        )
 
     def test_a_table_with_hidden_columns_cannot_be_changed(self, trino: _Trino) -> None:
-        with pytest.raises(ReadOnlyQueryInvalid, match="sales.customers are hidden"):
+        with pytest.raises(ReadOnlyQueryInvalid, match="sales.customers are hidden from you"):
             _change("DELETE FROM sales.customers")
         assert trino.ran == []
+
+    def test_whoever_sees_all_of_it_can_change_it(self, trino: _Trino) -> None:
+        with reading_as(Reader(frozenset({"boss"}), frozenset(), frozenset())):
+            _change("DELETE FROM sales.customers")
+        assert trino.opened[-1]["user"] == engine_user("ana@x.org", self.keys)
 
     def test_a_copy_is_left_to_trinos_own_rules(self, trino: _Trino) -> None:
         assert _change("CREATE TABLE team.c AS SELECT * FROM sales.customers") == 2
@@ -199,4 +213,5 @@ def test_a_person_is_never_a_user_of_the_stack(person: str) -> None:
     user = engine_user(person)
     assert user.isascii() and user.startswith("person:")
     assert person_of(user) == person
+    assert person_of(engine_user(person, ["0123456789ab"])) == person
     assert person_of(person) is None and person_of(None) is None

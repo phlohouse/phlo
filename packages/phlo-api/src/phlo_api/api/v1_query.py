@@ -32,7 +32,7 @@ from phlo.logging import get_logger
 from phlo.sql_changes import read_change, tables_read
 from pydantic import Field
 
-from phlo_api.access_sql import AccessView, AccessWork, make_access_change, plan_access_sql
+from phlo_api.access_sql import AccessView, AccessWork, try_hiding
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root, replay_or_execute
 from phlo_api.api.v1 import _target, _targets
@@ -55,6 +55,7 @@ from phlo_api.errors import (
 )
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
+from phlo_api.own_sql import OwnWork, plan_own_sql, run_own_sql
 from phlo_api.settings import get_deployment_settings
 from phlo_api.sql_access import QueryDeniedError, access_of
 from phlo_api.sql_statements import StatementInvalid, refuse_own_statement, refuse_to_explain
@@ -232,7 +233,7 @@ class QuerySessionView(WireModel):
     change: ChangeView | None = None
     said: str | None = None
     warning: str | None = None
-    # What it changes about who may do what.
+    # What it changes about who may do what, or in the settings.
     access: AccessView | None = None
     error: str | None
 
@@ -315,7 +316,7 @@ class QuerySession:
         explain: bool = False,
         engine_name: str | None = None,
         change: PlannedChange | None = None,
-        access: AccessWork | None = None,
+        access: OwnWork | None = None,
     ) -> None:
         self.id = query_id
         self.access = access
@@ -579,7 +580,7 @@ async def _execute_session(session: QuerySession) -> None:
     budget = _QUERY_BUDGET
     try:
         if session.access is not None:
-            await make_access_change(session.access)
+            await run_own_sql(session.access)
             session.cancel_requested = False
             session.result = session.access.rows
             session.status = "completed"
@@ -1107,14 +1108,14 @@ async def v1_query_history(
     )
 
 
-def _access_work(request: Request, env: Environment, payload: QueryRequest) -> AccessWork | None:
-    """What the SQL shows or changes about who may do what, when it is about that."""
+def _own_work(request: Request, env: Environment, payload: QueryRequest) -> OwnWork | None:
+    """What the SQL shows or changes of phlo itself, when it is about that."""
     actor = get_request_principal(request)
     if actor is None:
         return None
-    work = plan_access_sql(request, actor, payload.sql, access_of(request, env))
-    if work is not None and work.plan is not None and payload.read_only:
-        raise ReadOnlyQueryInvalid("This changes access, and the request was only to read.")
+    work = plan_own_sql(request, actor, payload.sql, access_of(request, env))
+    if work is not None and work.changes and payload.read_only:
+        raise ReadOnlyQueryInvalid("This changes phlo itself, and the request was only to read.")
     return work
 
 
@@ -1154,7 +1155,9 @@ async def v1_query_submit(
     try:
         refuse_own_statement(payload.sql)
         _check_engine(workspace, payload)
-        access = _access_work(request, env, payload)
+        access = _own_work(request, env, payload)
+        if isinstance(access, AccessWork):
+            await try_hiding(access, workspace.engine, workspace.scope)
         if access is None:
             sql, change = await _checked_sql(request, env, workspace, payload)
     except (ReadOnlyQueryInvalid, StatementInvalid, QueryDeniedError) as exc:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
@@ -258,6 +258,41 @@ def prepare_service_files(
         _apply_image_contributions(service, plan, files, overrides, contributions)
         _apply_generated(service, plan, files, overrides, root)
     return plan
+
+
+def write_live(
+    output_dir: Path, files: Mapping[str, str | None], user_overrides: Mapping[str, Any]
+) -> list[str]:
+    """Write files that running services read again by themselves; ``None`` removes one.
+
+    Only in folders that ``output_dir`` has, which are those of the services in use,
+    and never over a file that the project replaces. Returns the files that changed.
+    """
+    own = {name for one in user_overrides.values() for name in one.get("files", {})}
+    changed = []
+    for name, content in files.items():
+        _check_output_path(output_dir, _relative_path(name))
+        path = output_dir / name
+        now = path.read_text(encoding="utf-8") if path.is_file() else None
+        if name in own or now == content or not path.parent.is_dir():
+            continue
+        if content is None:
+            path.unlink()
+        else:
+            _write_at_once(path, content)
+        changed.append(name)
+    return changed
+
+
+def _write_at_once(path: Path, content: str) -> None:
+    with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+        temporary = Path(handle.name)
+    try:
+        temporary.write_text(content, encoding="utf-8")
+        temporary.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o644)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def extensible_dockerfile(service: ServiceDefinition) -> str | None:

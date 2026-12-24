@@ -75,9 +75,9 @@ class DuckDBResourceProvider(ResourceProviderPlugin):
                         name="duckdb",
                         description=(
                             "Observatory's Query page, asset data previews and notebook SQL "
-                            "cells; DuckDB has no users, so every reader is restricted"
+                            "cells, where phlo says who reads"
                         ),
-                        applies_to="everyone",
+                        applies_to="readers",
                         in_observatory=True,
                     ),
                     AccessPolicySurface(

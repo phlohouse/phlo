@@ -1,12 +1,12 @@
 """DuckDB enforcement of the engine-agnostic ``access_policies`` (column masks, row filters).
 
-DuckDB runs in-process and has no users, so it cannot restrict one person and
-not another. It enforces the policies where Phlo serves the lake to people:
-the read-only path behind notebook SQL cells and asset previews, and the
-engine's ``preview`` behind Observatory's table pages. There every policy
-applies to everyone, whatever ``users`` or ``except_users`` say, as on Trino's
-preview server. Pipelines, quality checks and ``phlo duckdb query`` keep
-reading the raw tables, as Trino's pipeline identities do.
+DuckDB runs in-process and has no users, so it goes by who phlo says reads
+(:mod:`phlo.security.reader`). It enforces the policies where Phlo serves the
+lake to people: the read-only path behind notebook SQL cells and asset previews,
+and the engine's ``preview`` behind Observatory's table pages. Where nobody is
+known there, every policy applies, whomever it is for. Pipelines, quality checks
+and ``phlo duckdb query`` keep reading the raw tables, as Trino's pipeline
+identities do.
 
 A query is rewritten before it runs: every reference to a protected table,
 directly or through a lake view, becomes a subquery that applies the row
@@ -18,7 +18,6 @@ module cannot place in the lake is refused rather than read unmasked.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -29,9 +28,10 @@ from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
     TableAccessPolicy,
-    parse_access_policies,
     policy_for_table,
 )
+from phlo.security.policies_now import project_policies
+from phlo.security.reader import current_reader
 from phlo.sql_changes import target_table
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
@@ -92,16 +92,13 @@ class DuckDBAccessPolicyEnforcer:
         check_duckdb_sql(policies)
 
 
-def configured_policies(project_config: Mapping[str, Any] | None = None) -> AccessPolicies | None:
-    """Return the project's policies; invalid ones raise, so reads fail closed."""
-    if project_config is None:
-        from phlo.config.project import load_project_config
-
-        project_config = load_project_config()
-    policies = parse_access_policies(project_config)
-    if policies is not None:
-        check_duckdb_sql(policies)
-    return policies
+def configured_policies() -> AccessPolicies | None:
+    """What is hidden from whoever reads now; invalid policies raise, so reads fail closed."""
+    policies = project_policies()
+    if policies is None:
+        return None
+    check_duckdb_sql(policies)
+    return policies.for_reader(current_reader())
 
 
 def _quote(identifier: str) -> str:
@@ -360,8 +357,8 @@ def apply_to_change(change: SqlChange, policies: AccessPolicies | None, layout: 
     found = _resolve(target, layout, layout.current_schema)
     if found is not None and policy_for_table(policies, *found, catalog=layout.catalog):
         raise AccessPolicyViolation(
-            f"Some columns or rows of {found[0]}.{found[1]} are hidden, so it cannot be "
-            "changed with SQL here."
+            f"Some columns or rows of {found[0]}.{found[1]} are hidden from you, so you cannot "
+            "change it."
         )
     # A view keeps the SQL that was asked: its readers get the policies when they read it.
     applies = None if change.kind == "create_view" else policies

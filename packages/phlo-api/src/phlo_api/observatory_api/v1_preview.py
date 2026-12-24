@@ -22,6 +22,8 @@ from phlo.capabilities.read_only_query import (
 )
 from phlo.config.env import resolve_project_root
 from phlo.config.project import get_environment_targets
+from phlo.security.policies_now import project_policies
+from phlo.security.reader import current_reader
 
 from phlo_api.settings import get_deployment_settings, get_process_settings
 
@@ -390,9 +392,21 @@ def _preview_auth_headers(catalog: str) -> dict[str, str]:
     password = _preview_password(env)
     credentials = f"{user}:{password}".encode()
     return {
-        "X-Trino-User": user,
+        "X-Trino-User": user + _spared(),
         "Authorization": f"Basic {base64.b64encode(credentials).decode('ascii')}",
     }
+
+
+def _spared() -> str:
+    """The policies that hide nothing from whoever reads, as the server's rules look for them."""
+    try:
+        policies = project_policies()
+    except ValueError as exc:
+        raise PreviewUnavailable(
+            f"access_policies are invalid, so nothing is served: {exc}"
+        ) from exc
+    keys = policies.keys_sparing(current_reader()) if policies is not None else []
+    return "".join(f".{key}" for key in keys)
 
 
 async def _collect_pages(

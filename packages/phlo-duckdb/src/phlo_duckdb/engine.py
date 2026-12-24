@@ -524,8 +524,8 @@ class DuckDBEngine:
     ) -> QueryPreviewResult:
         """Return one bounded page of ``relation``, with ``access_policies`` applied.
 
-        Observatory's table pages read through here as no one in particular, so
-        every policy applies, as on the read-only path.
+        Observatory's table pages read through here, so the policies for whoever
+        looks apply, as on the read-only path.
         """
         from phlo_duckdb.access_policies import (
             LakeLayout,

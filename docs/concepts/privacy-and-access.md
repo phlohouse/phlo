@@ -65,13 +65,13 @@ When someone reads, in a file such as `access/tables/customers.yaml`:
 ```yaml
 access_policies:
   - table: raw.customers
-    users: [analyst]
+    roles: [analyst]
     column_masks:
       email: "'***'"
     row_filter: "country = 'GB'"
 ```
 
-The rules apply to users, so people have to sign in. Without passwords, anyone can use another name. See [Limit who sees which data](../guides/secure-the-stack.md#limit-who-sees-which-data).
+The rules apply to people and their roles, so people have to sign in. See [Limit who sees which data](../guides/secure-the-stack.md#limit-who-sees-which-data).
 
 All of this is optional. A new project has none of it, so decide before you load real data about people.
 

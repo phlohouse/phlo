@@ -24,7 +24,7 @@ from phlo.rbac.statements import (
     TableGrant,
     Tables,
     UseRole,
-    is_access_sql,
+    is_own_sql,
     read_statements,
 )
 
@@ -109,7 +109,7 @@ def _users(root: Path) -> dict[str, list[str]]:
     ],
 )
 def test_statements_are_read(sql: str, expected: object) -> None:
-    assert is_access_sql(sql)
+    assert is_own_sql(sql)
     assert read_statements(sql) == [expected]
 
 
@@ -137,7 +137,7 @@ def test_a_statement_that_is_not_right_says_how_to_write_it(sql: str, said: str)
     "sql", ["SELECT 1", "CREATE TABLE role (a int)", "SHOW TABLES", "DROP TABLE user", ""]
 )
 def test_other_sql_is_left_to_the_engine(sql: str) -> None:
-    assert not is_access_sql(sql)
+    assert not is_own_sql(sql)
 
 
 def test_a_role_is_made_and_given_and_comments_stay(project: Path) -> None:

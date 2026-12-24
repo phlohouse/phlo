@@ -19,6 +19,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -29,6 +30,7 @@ from phlo.config.project import project_timezone
 from phlo_api import notebook_files as files
 from phlo_api import notebook_signing as signing
 from phlo_api import notebook_state as state
+from phlo_api.data_changes import GivenByName
 from phlo_api.notebook_kernels import (
     ExecutionResult,
     KernelOutput,
@@ -44,8 +46,11 @@ logger = logging.getLogger(__name__)
 # (env, sql, cancelled, engine) -> {"columns": [...], "rows": [...], "has_more": bool}
 # engine is the query engine's name, or None for the selected one. For USE ROLE
 # it is {"use_role": {"role": ..., "roles": [...]}} and the next calls work in that role.
+# The last one gives the kernel's data frames to a change that reads them by name.
 # For a change to tables it is {"said": what it did, "warning": what to know about it or None}.
-SqlRows = Callable[[str, str, Callable[[], bool], str | None], Awaitable[dict[str, Any]]]
+SqlRows = Callable[
+    [str, str, Callable[[], bool], str | None, GivenByName], Awaitable[dict[str, Any]]
+]
 
 _NO_NAME = "SQL cells need a result name."
 _CATCH_UP = timedelta(hours=1)
@@ -94,7 +99,14 @@ async def run_cell(
     started = time.monotonic()
     try:
         rows = await asyncio.wait_for(
-            query(env, work.source, lambda: registry.cancelled(record), work.engine), timeout
+            query(
+                env,
+                work.source,
+                lambda: registry.cancelled(record),
+                work.engine,
+                partial(registry.given_rows, record),
+            ),
+            timeout,
         )
     except TimeoutError:
         return ExecutionResult("timeout", None, int((time.monotonic() - started) * 1000), [])

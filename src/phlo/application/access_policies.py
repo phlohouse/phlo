@@ -3,7 +3,8 @@ and describe what they mean for one table."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -11,17 +12,25 @@ from pydantic import BaseModel, Field
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
+from phlo.config.project import as_current_format
 from phlo.config.settings import get_settings
+from phlo.rbac.files import AccessPlan, AccessRefused, plan_access
+from phlo.rbac.statements import AccessChange
 from phlo.security.access_policy import (
     CAPABILITY,
     KEY,
     AccessPolicies,
     AccessPolicySurface,
     AppliesTo,
+    PoliciesWhileRunning,
+    PolicyChange,
+    TableAccessPolicy,
+    combined,
     parse_access_policies,
-    policy_for_table,
+    policies_for_table,
     with_tables,
 )
+from phlo.security.reader import current_reader
 
 QUERY_ENGINE = "query_engine"
 
@@ -85,6 +94,35 @@ def check_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
     return policies
 
 
+def plan_access_change(root: Path, changes: Sequence[AccessChange]) -> AccessPlan:
+    """Work out a change of access, and have the query engine agree to what it hides.
+
+    Raises ``AccessRefused`` when it cannot be made. Nothing is written.
+    """
+    plan = plan_access(root, changes)
+    if plan.settings is not None:
+        try:
+            check_access_policies(as_current_format(plan.settings))
+        except ValueError as exc:
+            raise AccessRefused(str(exc)) from exc
+    return plan
+
+
+def change_while_running(before: Mapping[str, Any], after: Mapping[str, Any]) -> PolicyChange:
+    """What the services that run need, to go from the policies in ``before`` to ``after``."""
+    discover_capabilities()
+    changes = [
+        spec.provider.change_while_running(before, after)
+        for spec in get_capability_registry().list(CAPABILITY)
+        if isinstance(spec.provider, PoliciesWhileRunning)
+    ]
+    return PolicyChange(
+        files={name: text for change in changes for name, text in change.files.items()},
+        restart=sorted({name for change in changes for name in change.restart}),
+        notes=[note for change in changes for note in change.notes],
+    )
+
+
 TableAccessStatus = Literal["not_configured", "open", "protected", "invalid", "unenforced"]
 
 
@@ -95,6 +133,9 @@ class AccessSurfaceView(BaseModel):
     description: str
     applies_to: AppliesTo
     in_observatory: bool = Field(description="Whether Observatory shows tables through it.")
+    roles_hold: bool = Field(
+        default=True, description="Whether a policy about roles hides anything there."
+    )
 
 
 class AccessEnforcerView(BaseModel):
@@ -111,13 +152,17 @@ class ColumnMaskView(BaseModel):
 
 
 class TablePolicyView(BaseModel):
-    """The ``access_policies`` entry protecting the table."""
+    """One ``access_policies`` entry about the table."""
 
     table: str
     catalog: str | None
     users: list[str] | None = Field(description="Restricted users; None when except_users is set.")
     except_users: list[str] | None = Field(
         description="Users who see raw data; everyone else is restricted."
+    )
+    roles: list[str] | None = Field(description="Roles whose holders are restricted.")
+    except_roles: list[str] | None = Field(
+        description="Roles that see raw data; everyone else is restricted."
     )
     column_masks: list[ColumnMaskView]
     row_filter: str | None
@@ -133,7 +178,10 @@ class TableAccessView(BaseModel):
 
     status: TableAccessStatus
     message: str | None = None
-    policy: TablePolicyView | None = None
+    policies: list[TablePolicyView] = Field(default_factory=list)
+    hidden_from_you: TablePolicyView | None = Field(
+        default=None, description="All that is hidden from whoever asks."
+    )
     enforcers: list[AccessEnforcerView] = Field(default_factory=list)
     unenforced_engines: list[str] = Field(
         default_factory=list,
@@ -161,6 +209,7 @@ def _surfaces(spec: Any) -> list[AccessSurfaceView]:
             description=surface.description,
             applies_to=surface.applies_to,
             in_observatory=surface.in_observatory,
+            roles_hold=surface.roles_hold,
         )
         for surface in declared
     ]
@@ -190,17 +239,20 @@ def describe_table_access(
     def view(
         status: TableAccessStatus,
         message: str | None = None,
-        policy: TablePolicyView | None = None,
         policies: AccessPolicies | None = None,
+        entries: list[TableAccessPolicy] | None = None,
     ) -> TableAccessView:
         listed = policies.allow_listed_users if policies else []
         readers = [
             user for user in listed if policies and policies.may_read(user, schema, table, catalog)
         ]
+        reader = current_reader()
+        mine = combined(entry for entry in entries or () if entry.restricts(reader))
         return TableAccessView(
             status=status,
             message=message,
-            policy=policy,
+            policies=[_policy_view(entry) for entry in entries or ()],
+            hidden_from_you=None if mine is None else _policy_view(mine),
             enforcers=enforcers,
             unenforced_engines=unenforced,
             allow_listed_readers=readers,
@@ -218,17 +270,20 @@ def describe_table_access(
     except ValueError as exc:
         enforced = bool(enforcer_specs) and (engine is None or engine in enforcing)
         return view("invalid" if enforced else "unenforced", str(exc))
-    entry = policy_for_table(policies, schema, table, catalog)
-    if entry is None:
-        return view("open", policies=policies)
-    policy = TablePolicyView(
+    entries = policies_for_table(policies, schema, table, catalog)
+    return view("protected" if entries else "open", policies=policies, entries=entries)
+
+
+def _policy_view(entry: TableAccessPolicy) -> TablePolicyView:
+    return TablePolicyView(
         table=entry.table,
         catalog=entry.catalog,
         users=entry.users,
         except_users=entry.except_users,
+        roles=entry.roles,
+        except_roles=entry.except_roles,
         column_masks=[
             ColumnMaskView(column=column, mask=mask) for column, mask in entry.column_masks.items()
         ],
         row_filter=entry.row_filter,
     )
-    return view("protected", policy=policy, policies=policies)

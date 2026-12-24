@@ -226,11 +226,15 @@ def _make_certificate(server: Path, api: Path) -> None:
     _write(api / "ca.pem", ca)
 
 
+# Keys of access policies after the name of a preview user.
+_KEYS = r"(\.[0-9a-f]{12})*"
+
+
 def _access_control(mapping: dict[str, dict[str, str]]) -> str:
     access = {
         "catalogs": [
             {
-                "user": f"phlo_api_preview_{env}",
+                "user": f"phlo_api_preview_{re.escape(env)}{_KEYS}",
                 "catalog": re.escape(target["catalog"]),
                 "allow": "read-only",
             }
@@ -247,6 +251,16 @@ def _access_control(mapping: dict[str, dict[str, str]]) -> str:
             },
             {"catalog": ".*", "allow": "none"},
         ],
+        # phlo-api adds which access policies hide nothing from whoever reads.
+        "impersonation": [
+            {
+                "original_user": f"phlo_api_preview_{re.escape(env)}",
+                "new_user": f"phlo_api_preview_{re.escape(env)}{_KEYS}",
+                "allow": True,
+            }
+            for env in mapping
+        ]
+        + [{"original_user": ".*", "new_user": ".*", "allow": False}],
         "system_session_properties": [{"allow": False}],
         "catalog_session_properties": [{"allow": False}],
         "queries": [{"allow": ["execute"]}],

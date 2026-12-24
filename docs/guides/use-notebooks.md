@@ -46,6 +46,7 @@ Shift+Enter runs one cell. To run a cell on another query engine, or to query th
 | Run it on a timetable | **Choose a time**, beside the notebook |
 | Start from a query you already have | **Add to a notebook**, under its answer on the Query page |
 | Keep a SQL cell's answer as a table | The cell's **...** menu, [**Make it a table**](change-a-model.md#make-a-table-from-a-query) |
+| Save a data frame as a table | A SQL cell with `CREATE TABLE scratch.scores AS SELECT * FROM scores` ([more](change-tables-with-sql.md#save-a-data-frame)) |
 | Run its SQL in one of your roles | The role at the top of the notebook, or `USE ROLE` in a cell ([how roles work](../reference/auth-and-access.md#work-in-one-role)) |
 | Commit it from the browser | **Share > Commit to git**, once it is [turned on](#commit-notebooks-to-git) |
 | Clear the Python state | The **Python 3** menu, **Restart kernel** |

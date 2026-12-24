@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import replace
 from typing import Any
 
@@ -15,7 +16,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
 )
-from phlo.capabilities.sql_write import ChangedBy, SqlWriteEngine
+from phlo.capabilities.sql_write import ChangedBy, GivenRows, SqlWriteEngine
 from phlo.security.access_policy import parse_access_policies
 from phlo.sql_changes import read_change
 
@@ -63,6 +64,30 @@ def test_tables_are_made_changed_and_dropped(attachment: EngineAttachment) -> No
     _change("ALTER TABLE team.notes RENAME TO kept")
     _change("DROP TABLE team.kept")
     _change("DROP SCHEMA team")
+
+
+def test_rows_of_a_data_frame_are_read_by_its_name(attachment: EngineAttachment) -> None:
+    given = GivenRows(
+        (("id", "bigint"), ('odd "name', "varchar"), ("at", "timestamp with time zone")),
+        json.dumps([["1", "it's", "2026-01-02 12:00:00.000000+00:00"], ["2", None, None]]),
+    )
+    tidy = {"tidy": DuckDBSqlWrite().rows_query(given)}
+    change = read_change(
+        "CREATE TABLE raw.kept AS SELECT t.* FROM tidy AS t JOIN tidy USING (id)",
+        dialect="duckdb",
+        catalog="lake",
+        given=tidy,
+    )
+    assert change is not None
+    assert not change.reads
+    made = DuckDBSqlWrite().change(
+        change, scope="lake", ref="main", by=ChangedBy("ann"), seconds=20
+    )
+    assert asyncio.run(made).rows == 2
+    assert _rows(attachment, 'SELECT id, "odd ""name" FROM raw.kept ORDER BY id') == [
+        (1, "it's"),
+        (2, None),
+    ]
 
 
 def test_a_failed_change_leaves_the_table_as_it_was(attachment: EngineAttachment) -> None:

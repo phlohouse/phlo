@@ -465,15 +465,15 @@ function Files({ env, table }: { env: Env; table: string }) {
 function Seen({ parts, onAll }: { parts: TableParts; onAll: () => void }) {
   const access = parts.access.value
   if (!access) return parts.access.error ?? '…'
-  const hidden = access.policy?.column_masks.length ?? 0
+  const hidden = access.hidden_from_you
   return (
     <Button variant="link" onClick={onAll} className="whitespace-normal">
-      Everyone in the project:{' '}
-      {!access.policy
-        ? 'all columns'
-        : hidden
-          ? `all but ${counted(hidden, 'column')}`
-          : 'some rows'}
+      {access.policies.length ? 'Some of it is hidden. ' : 'Everyone: '}
+      {!hidden
+        ? `${access.policies.length ? 'You see ' : ''}all columns`
+        : hidden.column_masks.length
+          ? `You see all but ${counted(hidden.column_masks.length, 'column')}`
+          : 'You see some rows'}
     </Button>
   )
 }

@@ -21,9 +21,11 @@ from phlo.capabilities import (
     ResourceRef,
 )
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
+from phlo.identity.bridge import RoleNotHeldError, checked_email
 from phlo.rbac.models import CanonicalAction
 from phlo.security import is_regulated
 from phlo.security.enforcement import EnforcementContext
+from phlo.security.reader import Reader
 
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
@@ -59,6 +61,17 @@ class DataAccess:
     held: tuple[str, ...]
     # A token that names only scopes for reading, whatever its owner's roles allow.
     only_reads: bool = False
+    # What the caller is called in the project's files.
+    names: frozenset[str] = frozenset()
+
+    @property
+    def reader(self) -> Reader:
+        """The caller, for the columns and rows that ``access_policies`` hide."""
+        return Reader(
+            names=self.names,
+            roles=frozenset(self.held),
+            working_as=frozenset(self.principal.roles),
+        )
 
     def _allows(self, action: str, *resource_ids: str, resource_type: str = "dataset") -> bool:
         """Whether a rule allows ``action`` on one of the names, and no rule denies any."""
@@ -140,6 +153,12 @@ class DataAccess:
         roles = self.principal.roles
         return f" as {_listed(roles)}" if roles else ""
 
+    def said_role(self) -> str:
+        """The end of a refusal, for someone who works in only some of their roles."""
+        if set(self.principal.roles) == set(self.held):
+            return ""
+        return f" You work as {', '.join(self.principal.roles)} now. USE ROLE ALL ends that."
+
     def may_query_something(self) -> bool:
         """Whether a query can get as far as the check of the tables that it reads."""
         return any(self.may_in_project(action) for action in (QUERY, WRITE)) or some_table_allows(
@@ -185,7 +204,31 @@ def access_of(request: Request, env: str) -> DataAccess:
         context=create_decision_context(request, env),
         held=held_roles(request),
         only_reads=token_withholds(request, "lakehouse:operate"),
+        names=names_of(actor),
     )
+
+
+def names_of(actor: AuthPrincipal) -> frozenset[str]:
+    """What ``actor`` can be called in the project's files."""
+    return frozenset(filter(None, (actor.subject, checked_email(actor))))
+
+
+def reader_of(request: Request) -> Reader | None:
+    """Who reads tables with ``request``, or ``None`` when that cannot be told."""
+    actor = get_request_principal(request)
+    if actor is None:
+        return None
+    try:
+        if is_regulated():
+            principal = EnforcementContext.get_instance().canonicalize(actor)
+        else:
+            principal = resolve_request_principal(request)
+        held = held_roles(request)
+    except (RoleNotHeldError, ValueError):
+        return None
+    if principal is None:
+        return None
+    return Reader(names_of(actor), frozenset(held), frozenset(principal.roles))
 
 
 def access_without_request(actor: AuthPrincipal, env: str) -> DataAccess:
@@ -205,6 +248,7 @@ def access_without_request(actor: AuthPrincipal, env: str) -> DataAccess:
         backend=backend,
         context=DecisionContext(environment=env),
         held=every_role(actor),
+        names=names_of(actor),
     )
 
 

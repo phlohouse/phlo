@@ -124,6 +124,16 @@ export const assetTabSchema = z.enum([
   'checks',
   'access',
 ])
+const accessPolicySchema = z.object({
+  table: z.string(),
+  catalog: z.string().nullable(),
+  users: z.array(z.string()).nullable(),
+  except_users: z.array(z.string()).nullable(),
+  roles: z.array(z.string()).nullable(),
+  except_roles: z.array(z.string()).nullable(),
+  column_masks: z.array(z.object({ column: z.string(), mask: z.string() })),
+  row_filter: z.string().nullable(),
+})
 const tableAccessSchema = z.object({
   env: environmentSchema,
   table_name: z.string(),
@@ -135,16 +145,8 @@ const tableAccessSchema = z.object({
     'unenforced',
   ]),
   message: z.string().nullable(),
-  policy: z
-    .object({
-      table: z.string(),
-      catalog: z.string().nullable(),
-      users: z.array(z.string()).nullable(),
-      except_users: z.array(z.string()).nullable(),
-      column_masks: z.array(z.object({ column: z.string(), mask: z.string() })),
-      row_filter: z.string().nullable(),
-    })
-    .nullable(),
+  policies: z.array(accessPolicySchema),
+  hidden_from_you: accessPolicySchema.nullable(),
   enforcers: z.array(
     z.object({
       engine: z.string(),
@@ -153,8 +155,9 @@ const tableAccessSchema = z.object({
         z.object({
           name: z.string(),
           description: z.string(),
-          applies_to: z.enum(['listed_users', 'everyone', 'nobody']),
+          applies_to: z.enum(['readers', 'listed_users', 'everyone', 'nobody']),
           in_observatory: z.boolean(),
+          roles_hold: z.boolean(),
         }),
       ),
     }),

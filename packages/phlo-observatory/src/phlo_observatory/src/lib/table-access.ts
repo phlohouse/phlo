@@ -1,76 +1,113 @@
 /** Derives who sees which columns of a table from its access policy view. */
 import type { TableAccess } from '@/lib/data/api/assets'
 
-type Policy = NonNullable<TableAccess['policy']>
-type AppliesTo =
-  TableAccess['enforcers'][number]['surfaces'][number]['applies_to']
+export type Policy = TableAccess['policies'][number]
+type Surface = TableAccess['enforcers'][number]['surfaces'][number]
+type AppliesTo = Surface['applies_to']
 
 export type ColumnAccess = {
   name: string
   type: string | null
-  mask: string | null
+  /** What is shown instead, and to whom. */
+  masks: Array<{ mask: string; to: string }>
   observed: boolean
 }
 
-/** Observed columns in order, each with its mask; masks naming no observed column come last. */
+/** Observed columns in order, each with its masks; masks naming no observed column come last. */
 export function columnAccess(
   columns: ReadonlyArray<{ name: string; type: string | null }>,
-  policy: Policy | null,
+  policies: ReadonlyArray<Policy>,
 ): Array<ColumnAccess> {
-  const masks = new Map(
-    (policy?.column_masks ?? []).map((item) => [
-      item.column.toLowerCase(),
-      item,
-    ]),
+  const masks = policies.flatMap((policy) =>
+    policy.column_masks.map(({ column, mask }) => ({
+      column,
+      mask,
+      to: whom(policy),
+    })),
   )
-  const rows: Array<ColumnAccess> = columns.map((column) => ({
-    name: column.name,
-    type: column.type === 'None' ? null : column.type,
-    mask: masks.get(column.name.toLowerCase())?.mask ?? null,
-    observed: true,
-  }))
-  const seen = new Set(columns.map((column) => column.name.toLowerCase()))
-  for (const item of policy?.column_masks ?? [])
-    if (!seen.has(item.column.toLowerCase()))
-      rows.push({
-        name: item.column,
-        type: null,
-        mask: item.mask,
-        observed: false,
-      })
-  return rows
+  const of = (name: string) =>
+    masks
+      .filter(({ column }) => column.toLowerCase() === name.toLowerCase())
+      .map(({ mask, to }) => ({ mask, to }))
+  const seen = new Set(columns.map(({ name }) => name.toLowerCase()))
+  const unknown = new Map(
+    masks
+      .filter(({ column }) => !seen.has(column.toLowerCase()))
+      .map(({ column }) => [column.toLowerCase(), column]),
+  )
+  return [
+    ...columns.map(({ name, type }) => ({
+      name,
+      type: type === 'None' ? null : type,
+      masks: of(name),
+      observed: true,
+    })),
+    ...[...unknown.values()].map((name) => ({
+      name,
+      type: null,
+      masks: of(name),
+      observed: false,
+    })),
+  ]
 }
 
-/** Whether ``user`` gets the masks and row filter on a surface; names match exactly, as engines match them. */
+const listed = (names: Array<string>) =>
+  names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
+/** "role sales and bi", or "everyone except role finance". */
+export function whom(policy: Policy): string {
+  const names = (
+    roles: ReadonlyArray<string> | null,
+    users: ReadonlyArray<string> | null,
+  ) =>
+    listed([...(roles ?? []).map((role) => `role ${role}`), ...(users ?? [])])
+  return policy.roles || policy.users
+    ? names(policy.roles, policy.users)
+    : `everyone except ${names(policy.except_roles, policy.except_users)}`
+}
+
+/**
+ * Whether the masks and row filter hold for a user, or for who works in a role.
+ *
+ * Names match exactly, as engines match them. An engine that knows only users
+ * hides what is hidden from a role from everyone whom the rule does not spare.
+ */
 export function isRestricted(
   policy: Policy,
-  user: string,
-  appliesTo: AppliesTo,
+  name: string,
+  surface: Pick<Surface, 'applies_to' | 'roles_hold'>,
 ): boolean {
-  if (appliesTo === 'everyone') return true
-  if (appliesTo === 'nobody') return false
-  if (policy.users) return policy.users.includes(user)
-  return !(policy.except_users ?? []).includes(user)
+  if (surface.applies_to === 'everyone') return true
+  if (surface.applies_to === 'nobody') return false
+  const named = (names: ReadonlyArray<string> | null) =>
+    names?.includes(name) ?? false
+  if (
+    surface.applies_to === 'listed_users' &&
+    (policy.roles || policy.except_roles)
+  )
+    return surface.roles_hold && !named(policy.except_users)
+  if (policy.users || policy.roles)
+    return named(policy.users) || named(policy.roles)
+  return !named(policy.except_users) && !named(policy.except_roles)
 }
 
-/** One sentence naming who the policy restricts where engines know the user. */
-export function restrictedReaders(policy: Policy): string {
-  if (policy.users) {
-    return `Some of it is hidden from ${policy.users.join(', ')}.`
-  }
-  return `Some of it is hidden from everyone except ${(policy.except_users ?? []).join(', ')}.`
-}
+/** One sentence naming who the policies restrict. */
+export const restrictedReaders = (policies: ReadonlyArray<Policy>) =>
+  `Some of it is hidden from ${[...new Set(policies.map(whom))].join(', and from ')}.`
 
 export const appliesToLabel: Record<AppliesTo, string> = {
+  readers: 'By person and role',
   listed_users: 'By person',
   everyone: 'From everyone',
   nobody: 'From nobody',
 }
 
 /** What a restricted reader gets: masked columns, filtered rows, or both. */
-export function restrictedLabel(policy: Policy): string {
-  const masked = policy.column_masks.length > 0
-  const filtered = policy.row_filter !== null
+export function restrictedLabel(policies: ReadonlyArray<Policy>): string {
+  const masked = policies.some((policy) => policy.column_masks.length > 0)
+  const filtered = policies.some((policy) => policy.row_filter !== null)
   if (masked && filtered) return 'Some columns and rows hidden'
   return filtered ? 'Some rows hidden' : 'Some columns hidden'
 }

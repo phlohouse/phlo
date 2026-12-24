@@ -158,18 +158,21 @@ describe('is it right', () => {
 
 describe('what is hidden', () => {
   const access = (
-    applies_to: 'everyone' | 'nobody',
+    applies_to: 'readers' | 'nobody',
     in_observatory = true,
   ): TableAccess => ({
     env: 'prod',
     table_name: 'raw.customers',
     status: 'protected',
     message: null,
-    policy: {
+    policies: [],
+    hidden_from_you: {
       table: 'raw.customers',
       catalog: null,
-      users: ['analyst'],
+      users: null,
       except_users: null,
+      roles: ['analyst'],
+      except_roles: null,
       column_masks: [{ column: 'Email', mask: 'NULL' }],
       row_filter: null,
     },
@@ -177,7 +180,15 @@ describe('what is hidden', () => {
       {
         engine: 'any',
         selected: true,
-        surfaces: [{ name: 's', description: '', applies_to, in_observatory }],
+        surfaces: [
+          {
+            name: 's',
+            description: '',
+            applies_to,
+            in_observatory,
+            roles_hold: true,
+          },
+        ],
       },
     ],
     unenforced_engines: [],
@@ -185,13 +196,13 @@ describe('what is hidden', () => {
     allow_listed_denied: [],
   })
 
-  it('is what Observatory itself cannot show', () => {
-    const hidden = hiddenHere(access('everyone'))
+  it('is what whoever looks cannot see', () => {
+    const hidden = hiddenHere(access('readers'))
     expect(hidden?.masks.get('email')).toBe('NULL')
     expect(hidden && hiddenWords(hidden)).toBe(
-      '1 column is hidden here. Every row is still there.',
+      '1 column is hidden from you. Every row is still there.',
     )
-    expect(hiddenHere(access('everyone', false))).toBeNull()
+    expect(hiddenHere(access('readers', false))).toBeNull()
     expect(hiddenHere(access('nobody'))).toBeNull()
     expect(hiddenHere(null)).toBeNull()
   })

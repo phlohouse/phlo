@@ -1,4 +1,4 @@
-"""Answers to SHOW USERS, SHOW ROLES and SHOW GRANTS, out of the project's access files."""
+"""Answers to SHOW USERS, SHOW ROLES, SHOW GRANTS and SHOW MASKS, out of the project's access files."""
 
 from __future__ import annotations
 
@@ -8,8 +8,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from phlo.rbac.files import ACTIONS, table_rules
+from phlo.rbac.hidden import whom
 from phlo.rbac.models import BUILT_IN_ROLES, CanonicalRBAC, PolicyRule
 from phlo.rbac.statements import Privilege, Show, StatementInvalid, Tables
+from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, policies_for_table
 
 _PRIVILEGES: tuple[Privilege, ...] = ("select", "write")
 _GRANTS = ("privilege", "on", "role", "rule")
@@ -132,6 +134,28 @@ def grants_on_tables(rbac: CanonicalRBAC, tables: Tables) -> Answer:
         for rule in table_rules(rbac, (role,), privilege, tables)
     ]
     return Answer.of(_GRANTS, rows)
+
+
+def show_hidden(policies: AccessPolicies | None, tables: Tables | None) -> Answer:
+    """What is hidden of ``tables``, or of every table, and from whom."""
+    if policies is None:
+        found: list[TableAccessPolicy] = []
+    elif tables is None:
+        found = policies.tables
+    elif tables.pattern.endswith("*"):
+        schema = tables.pattern.removesuffix("*").removesuffix(".").lower()
+        found = [one for one in policies.tables if schema in ("", one.schema_name.lower())]
+    else:
+        found = policies_for_table(policies, *tables.pattern.split("."))
+    rows = [
+        (one.table, hides, shows, whom(one.model_dump(exclude_none=True)))
+        for one in sorted(found, key=lambda one: one.table)
+        for hides, shows in [
+            *one.column_masks.items(),
+            *([("rows", f"where {one.row_filter}")] if one.row_filter else []),
+        ]
+    ]
+    return Answer.of(("table", "hides", "shows", "from"), rows)
 
 
 def _privileges(rule: PolicyRule) -> list[str]:

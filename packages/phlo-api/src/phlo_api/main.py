@@ -43,6 +43,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project_file import read_project_document
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.plugins.observatory_settings import StorageUnavailableError
+from phlo.security.reader import reading_as
 from phlo.security.validation import require_regulated_validation
 
 from phlo_api.api.operation_controls import initialize_operation_controls
@@ -52,6 +53,7 @@ from phlo_api.observatory_api.http_client import lifespan_client
 from phlo_api.regulated_surface_adapter import get_adapter
 from phlo_api.security_manifest import install_manifest_enforcement
 from phlo_api.settings import get_settings as get_api_settings
+from phlo_api.sql_access import reader_of
 
 logger = get_logger(__name__, service="phlo-api")
 
@@ -336,7 +338,9 @@ async def bind_request_logging_context(request: Request, call_next: Any) -> Any:
         request_id=request_id, trace_id=trace_id, path=request.url.path, method=request.method
     )
     try:
-        response = await call_next(request)
+        # Whoever asks decides which columns and rows access_policies hide.
+        with reading_as(lambda: reader_of(request)):
+            response = await call_next(request)
         response.headers.setdefault("x-request-id", request_id)
         return response
     finally:

@@ -11,23 +11,37 @@ Drives phlo.rbac sync over phlo.application.discovery with mutation authorizatio
 from __future__ import annotations
 
 import sys
+from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import click
 
+from phlo.application.access_policies import change_while_running, plan_access_change
 from phlo.application.discovery import discover_capabilities
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
+from phlo.config.project import as_current_format
 from phlo.logging import get_logger
 from phlo.rbac.config import RBACConfigLoader
-from phlo.rbac.files import AccessPlan, AccessRefused, plan_access, write_access
-from phlo.rbac.show import Answer, answer
-from phlo.rbac.statements import Show, StatementInvalid, UseRole, read_statements
+from phlo.rbac.files import AccessPlan, AccessRefused, write_access
+from phlo.rbac.show import Answer, answer, show_hidden
+from phlo.rbac.statements import (
+    Mask,
+    SettingsStatement,
+    Show,
+    StatementInvalid,
+    UseRole,
+    read_statements,
+)
 from phlo.rbac.sync import SyncController
+from phlo.security.policies_now import project_policies, settings_now
 
 logger = get_logger(__name__)
+
+_NOT_TRIED = "This command does not look whether the table has such a column. The Query page does that first."
 
 
 def _failed(message: str, output_json: bool) -> None:
@@ -79,12 +93,13 @@ def access_sql(  # noqa: PLR0913 # reason: one parameter per option
 ) -> None:
     """Change or show who may do what, with the SQL that Observatory takes too.
 
-    It changes access/roles.yaml and access/policies.yaml, and phlo uses the new
-    rules right away.
+    It changes access/roles.yaml, access/policies.yaml and, for what is hidden
+    from someone, access/tables/. phlo uses the new rules right away.
 
     Examples:
         phlo authz sql "CREATE ROLE finance; GRANT SELECT ON SCHEMA gold TO ROLE finance"
         phlo authz sql "GRANT ROLE finance TO USER anna@example.com"
+        phlo authz sql "ALTER TABLE gold.customers ALTER COLUMN email SET MASK '***' EXCEPT ROLE finance"
         phlo authz sql "SHOW USERS"
     """
     sql = sys.stdin.read() if from_stdin else statements
@@ -93,18 +108,30 @@ def access_sql(  # noqa: PLR0913 # reason: one parameter per option
     root = Path.cwd()
     try:
         asked = read_statements(sql)
+        if any(isinstance(one, SettingsStatement) for one in asked):
+            raise StatementInvalid("For settings, run phlo settings list or phlo settings set.")
         shows = [one for one in asked if isinstance(one, Show)]
         if shows:
             if len(asked) > 1:
                 raise StatementInvalid("Run SHOW by itself.")
-            _print_answer(answer(RBACConfigLoader(root).load(), shows[0]), output_json)
+            shown = (
+                show_hidden(project_policies(root), shows[0].tables)
+                if shows[0].what == "masks"
+                else answer(RBACConfigLoader(root).load(), shows[0])
+            )
+            _print_answer(shown, output_json)
             return
-        changes = [one for one in asked if not isinstance(one, Show | UseRole)]
+        changes = [one for one in asked if not isinstance(one, Show | UseRole | SettingsStatement)]
         if len(changes) < len(asked):
             raise StatementInvalid("USE ROLE is for the Query page and notebooks.")
-        plan = plan_access(root, changes)
+        plan = plan_access_change(root, changes)
+        if any(isinstance(one, Mask) and one.instead for one in changes):
+            plan.notes.append(_NOT_TRIED)
+        before = settings_now(root)
         if not check_only:
             write_access(root, plan)
+        if plan.settings is not None:
+            plan.notes.extend(_tell_engines(root, before, plan.settings, check_only=check_only))
     except (AccessRefused, StatementInvalid, FileNotFoundError, ValueError) as exc:
         raise user_error(str(exc)) from exc
     commit = None if check_only else _commit_access(root, plan, sql, by=by, why=why)
@@ -123,6 +150,35 @@ def access_sql(  # noqa: PLR0913 # reason: one parameter per option
         click.echo(line)
     if check_only and plan.files:
         click.echo(f"This would change {' and '.join(change.path for change in plan.files)}.")
+
+
+def _tell_engines(
+    root: Path, before: Mapping[str, Any], settings: dict[str, Any], *, check_only: bool
+) -> list[str]:
+    """Write what query engines read from files of their own; say what is left to do."""
+    from phlo.cli.commands.services.utils import (
+        _get_service_overrides,
+        _record_regenerated_files,
+    )
+    from phlo.plugins.compose.service_files import write_live
+
+    generated = root / ".phlo"
+    if not generated.is_dir():
+        return []
+    after = as_current_format(settings)
+    change = change_while_running(before, after)
+    if not check_only:
+        written = write_live(generated, change.files, _get_service_overrides(after))
+        _record_regenerated_files(generated, written)
+    used = [name for name in change.restart if (generated / name).is_dir()]
+    if not used:
+        return [*change.notes]
+    return [
+        *change.notes,
+        "Run phlo services restart"
+        + "".join(f" --service {name}" for name in used)
+        + " once: until then, programs that ask it themselves see everything.",
+    ]
 
 
 def _print_answer(shown: Answer, output_json: bool) -> None:

@@ -19,9 +19,11 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryInvalid,
     ReadOnlyQueryRejected,
 )
-from phlo.capabilities.sql_write import ChangedBy, SqlChange, SqlChangeResult
+from phlo.capabilities.sql_write import ChangedBy, GivenRows, SqlChange, SqlChangeResult
+from phlo.references import quote_identifier
 
 from phlo_duckdb.access_policies import AccessPolicyViolation, LakeLayout, apply_to_change
+from phlo_duckdb.engine import quote_literal
 from phlo_duckdb.sessions import (
     Session,
     bounded,
@@ -41,6 +43,14 @@ class DuckDBSqlWrite:
 
     sql_dialect = "duckdb"
     display_name = "DuckDB"
+
+    def rows_query(self, given: GivenRows) -> str:
+        columns = ", ".join(
+            f"CAST(r[{index}] AS {kind}) AS {quote_identifier(name)}"
+            for index, (name, kind) in enumerate(given.columns, start=1)
+        )
+        rows = f"CAST(CAST({quote_literal(given.rows)} AS JSON) AS VARCHAR[][])"
+        return f"SELECT {columns} FROM (SELECT unnest({rows}) AS r) AS given"
 
     async def change(
         self,

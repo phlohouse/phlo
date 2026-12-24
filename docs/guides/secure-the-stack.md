@@ -176,18 +176,18 @@ Certificates last 825 days, and `phlo doctor --security` warns you 30 days befor
 
 ## Limit who sees which data
 
-Everyone who can query sees every table, column and row. To hide some, add rules in `access/tables/`, for example in a file for each table. This one shows `analyst` only the rows for the EU, with `***` in place of each email address:
+Everyone who can query sees every table, column and row. To hide some, an administrator can [write it in SQL](../reference/access-policies.md#hide-something-with-sql), or add rules in `access/tables/`, for example in a file for each table. This one shows analysts only the rows for the EU, with `***` in place of each email address:
 
 ```yaml
 access_policies:
   - table: sales.customers
-    users: [analyst]
+    roles: [analyst]
     column_masks:
       email: "'***'"
     row_filter: "region = 'EU'"
 ```
 
-This one lets `consumer_a` see only the tables listed. Tables you add later stay hidden from them:
+On a lake, this one lets the Trino user `consumer_a` see only the tables listed. Tables you add later stay hidden from them:
 
 ```yaml
 access_policies:
@@ -196,7 +196,7 @@ access_policies:
 
 Run `uv run phlo services init` and `uv run phlo services restart` to apply the rules.
 
-Turn on [query sign-in](#sign-in-for-the-query-engine) as well. Without passwords, someone can avoid the rules by using another name. In a project that uses DuckDB, the rules apply to everyone who reads through notebooks and previews.
+If other programs connect to Trino, turn on [query sign-in](#sign-in-for-the-query-engine) as well. Without passwords, someone can avoid the rules by using another name.
 
 To check the result, open a table in Observatory and choose **Who can see it**. Type a user's name to see what that person sees. [Column masks and row filters](../reference/access-policies.md) lists every setting.
 

@@ -2,16 +2,25 @@
 /** Verifies the Access tab shows masked columns, the row filter and what a named user sees on each engine surface. */
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import {
   columnAccess,
   isRestricted,
   restrictedLabel,
   restrictedReaders,
+  whom,
 } from '@/lib/table-access'
 import { AccessTab } from './access'
+import type { ReactNode } from 'react'
+import type { Policy } from '@/lib/table-access'
 import type { ApiAssetDetail, TableAccess } from '@/lib/data/api/assets'
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children }: { children: ReactNode }) => (
+    <a href="/query">{children}</a>
+  ),
+}))
 
 afterEach(cleanup)
 
@@ -32,12 +41,14 @@ const surfaces: TableAccess['enforcers'] = [
         description: 'Own user',
         applies_to: 'listed_users',
         in_observatory: false,
+        roles_hold: true,
       },
       {
         name: 'trino-preview',
         description: 'Service',
-        applies_to: 'everyone',
+        applies_to: 'readers',
         in_observatory: true,
+        roles_hold: true,
       },
     ],
   },
@@ -50,16 +61,19 @@ const surfaces: TableAccess['enforcers'] = [
         description: 'Raw',
         applies_to: 'nobody',
         in_observatory: false,
+        roles_hold: true,
       },
     ],
   },
 ]
 
-const policy: NonNullable<TableAccess['policy']> = {
+const policy: Policy = {
   table: 'sales.customers',
   catalog: null,
   users: ['analyst'],
   except_users: null,
+  roles: null,
+  except_roles: null,
   column_masks: [
     { column: 'EMAIL', mask: "'***'" },
     { column: 'ssn', mask: 'NULL' },
@@ -72,43 +86,81 @@ const protectedView: TableAccess = {
   table_name: 'sales.customers',
   status: 'protected',
   message: null,
-  policy,
+  policies: [policy],
+  hidden_from_you: null,
   enforcers: surfaces,
   unenforced_engines: ['clickhouse'],
   allow_listed_readers: [],
   allow_listed_denied: [],
 }
 
+const through = (
+  applies_to: 'readers' | 'listed_users' | 'everyone' | 'nobody',
+  roles_hold = true,
+) => ({ applies_to, roles_hold })
+
 describe('table access helpers', () => {
   it('matches masks to observed columns and keeps unmatched masks', () => {
-    expect(columnAccess(asset.columns, policy)).toEqual([
-      { name: 'id', type: 'bigint', mask: null, observed: true },
-      { name: 'email', type: 'varchar', mask: "'***'", observed: true },
-      { name: 'ssn', type: null, mask: 'NULL', observed: false },
+    const to = 'analyst'
+    expect(columnAccess(asset.columns, [policy])).toEqual([
+      { name: 'id', type: 'bigint', masks: [], observed: true },
+      {
+        name: 'email',
+        type: 'varchar',
+        masks: [{ mask: "'***'", to }],
+        observed: true,
+      },
+      {
+        name: 'ssn',
+        type: null,
+        masks: [{ mask: 'NULL', to }],
+        observed: false,
+      },
     ])
   })
 
   it('names what a restricted reader gets', () => {
-    expect(restrictedLabel(policy)).toBe('Some columns and rows hidden')
-    expect(restrictedLabel({ ...policy, row_filter: null })).toBe(
+    expect(restrictedLabel([policy])).toBe('Some columns and rows hidden')
+    expect(restrictedLabel([{ ...policy, row_filter: null }])).toBe(
       'Some columns hidden',
     )
-    expect(restrictedLabel({ ...policy, column_masks: [] })).toBe(
+    expect(restrictedLabel([{ ...policy, column_masks: [] }])).toBe(
       'Some rows hidden',
     )
   })
 
   it('applies users, except_users and surface scope', () => {
-    expect(isRestricted(policy, 'analyst', 'listed_users')).toBe(true)
-    expect(isRestricted(policy, 'admin', 'listed_users')).toBe(false)
-    expect(isRestricted(policy, 'admin', 'everyone')).toBe(true)
-    expect(isRestricted(policy, 'analyst', 'nobody')).toBe(false)
+    expect(isRestricted(policy, 'analyst', through('listed_users'))).toBe(true)
+    expect(isRestricted(policy, 'admin', through('listed_users'))).toBe(false)
+    expect(isRestricted(policy, 'admin', through('everyone'))).toBe(true)
+    expect(isRestricted(policy, 'analyst', through('nobody'))).toBe(false)
     const except = { ...policy, users: null, except_users: ['dagster'] }
-    expect(isRestricted(except, 'dagster', 'listed_users')).toBe(false)
-    expect(isRestricted(except, 'someone', 'listed_users')).toBe(true)
-    expect(restrictedReaders(except)).toBe(
-      'Some of it is hidden from everyone except dagster.',
+    expect(isRestricted(except, 'dagster', through('listed_users'))).toBe(false)
+    expect(isRestricted(except, 'someone', through('listed_users'))).toBe(true)
+    expect(restrictedReaders([policy, except])).toBe(
+      'Some of it is hidden from analyst, and from everyone except dagster.',
     )
+  })
+
+  it('applies a rule for roles, and takes an engine without roles to hide more', () => {
+    const sales = { ...policy, users: ['bi'], roles: ['sales'] }
+    expect(whom(sales)).toBe('role sales and bi')
+    expect(isRestricted(sales, 'sales', through('readers'))).toBe(true)
+    expect(isRestricted(sales, 'ana', through('readers'))).toBe(false)
+    expect(isRestricted(sales, 'ana', through('listed_users'))).toBe(true)
+    expect(isRestricted(sales, 'ana', through('listed_users', false))).toBe(
+      false,
+    )
+    const but = {
+      ...policy,
+      users: null,
+      except_users: ['etl'],
+      except_roles: ['finance'],
+    }
+    expect(isRestricted(but, 'finance', through('readers'))).toBe(false)
+    expect(isRestricted(but, 'sales', through('readers'))).toBe(true)
+    expect(isRestricted(but, 'finance', through('listed_users'))).toBe(true)
+    expect(isRestricted(but, 'etl', through('listed_users'))).toBe(false)
   })
 })
 
@@ -124,7 +176,7 @@ describe('AccessTab', () => {
     )
     const table = screen.getByRole('table', { name: 'Column access' })
     const email = within(table).getByText('email').closest('tr')
-    expect(email?.textContent).toContain("Hidden'***'")
+    expect(email?.textContent).toContain("analyst, shown as '***'")
     expect(within(table).getByText('Not a column of this table')).toBeTruthy()
     expect(screen.getByText("region = 'EU'")).toBeTruthy()
     expect(screen.getByText('Used here')).toBeTruthy()
@@ -141,13 +193,16 @@ describe('AccessTab', () => {
         data={protectedView}
       />,
     )
-    await userEvent.type(screen.getByLabelText('Their user name'), 'admin')
+    await userEvent.type(
+      screen.getByLabelText('A user name or a role'),
+      'admin',
+    )
     const result = screen.getByRole('table', { name: 'What admin sees' })
     const rows = within(result).getAllByRole('row')
     expect(rows.map((row) => row.textContent)).toEqual([
       'Reading throughSees',
       'trinoEverything',
-      'trino-previewSome columns and rows hidden',
+      'trino-previewEverything',
       'duckdb-pipelinesEverything',
     ])
   })
@@ -161,7 +216,7 @@ describe('AccessTab', () => {
         data={{
           ...protectedView,
           status: 'unenforced',
-          policy: null,
+          policies: [],
           message: 'no installed component declares it',
         }}
       />,
@@ -181,7 +236,7 @@ describe('AccessTab', () => {
         data={{
           ...protectedView,
           status: 'open',
-          policy: null,
+          policies: [],
           allow_listed_readers: ['bi_tool'],
           allow_listed_denied: ['consumer_a'],
         }}
@@ -205,7 +260,10 @@ describe('AccessTab', () => {
         }}
       />,
     )
-    await userEvent.type(screen.getByLabelText('Their user name'), 'consumer_a')
+    await userEvent.type(
+      screen.getByLabelText('A user name or a role'),
+      'consumer_a',
+    )
     const result = screen.getByRole('table', { name: 'What consumer_a sees' })
     expect(within(result).getAllByRole('row')[1].textContent).toBe(
       'trinoNo access',

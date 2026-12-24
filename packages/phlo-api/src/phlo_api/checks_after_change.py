@@ -14,9 +14,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryBudget, ReadOnlyQueryEngine
-from phlo.config.project import load_project_config
 from phlo.logging import get_logger
-from phlo.security.access_policy import parse_access_policies, policy_for_table
+from phlo.security.access_policy import policy_for_table
+from phlo.security.policies_now import policies_for_reader
 from phlo.sql_changes import tables_read
 from phlo.table_checks import TableCheck
 
@@ -77,7 +77,9 @@ class TableChecks:
             if not all(self.may_query(table) for table in tables):
                 return _not_run(check, "It reads a table that you may not query.")
             if _something_hidden(tables):
-                return _not_run(check, "It reads a table with hidden columns or rows.")
+                return _not_run(
+                    check, "It reads a table with columns or rows that are hidden from you."
+                )
             answer = await asyncio.wait_for(
                 self.engine.run(
                     sql,
@@ -101,7 +103,7 @@ def _not_run(check: TableCheck, reason: str) -> CheckView:
 
 def _something_hidden(tables: set[str]) -> bool:
     """Whether a check would count what is shown in place of the data."""
-    policies = parse_access_policies(load_project_config())
+    policies = policies_for_reader()
     return any(policy_for_table(policies, *table.split(".", 1)) is not None for table in tables)
 
 

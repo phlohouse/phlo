@@ -24,12 +24,13 @@ from phlo.capabilities.sql_write import (
     READS_ITS_TARGET,
     ChangedBy,
     ChangeKind,
+    GivenRows,
     SqlChange,
     SqlWriteEngine,
 )
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
-from phlo.sql_changes import read_change
+from phlo.sql_changes import names_without_schema, read_change
 from phlo.table_checks import TableCheck
 
 from phlo_api.api.operation_controls import audit_operation
@@ -79,6 +80,8 @@ class DeclaredTable:
     checks: Sequence[TableCheck]
 
 
+# The rows of a data frame by its name, or ``None`` when there is none.
+GivenByName = Callable[[str], Awaitable[GivenRows | None]]
 DeclaredTables = Callable[[], Awaitable[Sequence[DeclaredTable]]]
 
 
@@ -144,18 +147,25 @@ async def plan_change(
     declared: DeclaredTables,
     access: DataAccess,
     read_only: bool = False,
+    given_by_name: GivenByName | None = None,
 ) -> PlannedChange | None:
     """The change that ``sql`` makes, or ``None`` when it is a query.
 
+    ``given_by_name`` gives the data frames that the SQL can read by their bare name.
     Raises ``ReadOnlyQueryInvalid`` for SQL that is not allowed at all, and
     ``QueryDeniedError`` when this person may not make this change.
     """
-    change = read_change(sql, dialect=engine.sql_dialect, catalog=scope)
+    writer = resolve_sql_write(engine_name)
+    given: dict[str, str] = {}
+    if given_by_name is not None and writer is not None:
+        for name in names_without_schema(sql, dialect=engine.sql_dialect):
+            if rows := await given_by_name(name):
+                given[name] = writer.rows_query(rows)
+    change = read_change(sql, dialect=engine.sql_dialect, catalog=scope, given=given)
     if change is None:
         return None
     if read_only:
         raise ReadOnlyQueryInvalid("This changes data, and the request was only to read.")
-    writer = resolve_sql_write(engine_name)
     if writer is None:
         raise ReadOnlyQueryInvalid(
             f"Tables can only be read through {engine.display_name}, not changed."
@@ -320,6 +330,7 @@ __all__ = [
     "ChangeView",
     "DeclaredTable",
     "DeclaredTables",
+    "GivenByName",
     "PlannedChange",
     "make_change",
     "plan_change",

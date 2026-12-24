@@ -20,6 +20,16 @@ The answer says what was done and how many rows changed. These work, one at a ti
 
 A change goes to the environment that you have open. It cannot read or write files, attach another database, or change a setting of the engine.
 
+## Save a data frame
+
+In a notebook, SQL can read a data frame from a Python cell by its name:
+
+```sql
+CREATE TABLE scratch.scores AS SELECT * FROM scores;
+```
+
+`INSERT INTO ... SELECT` and `MERGE ... USING` work in the same way. Phlo sends the rows with the SQL, so this is for small tables: about 2 MB of text. Write a [load](ingest-data.md) for more.
+
 ## After a change
 
 - **Checks.** If the table has [checks](add-quality-checks.md), they run on it, and the page shows which failed.
@@ -38,10 +48,7 @@ GRANT WRITE ON SCHEMA scratch TO ROLE analyst;
 
 [Change who may do what](../reference/auth-and-access.md#change-who-may-do-what) lists all of these statements. Without sign-in, everyone can change every table.
 
-Some tables cannot be changed this way by anyone:
-
-- a table that needs [approval](../reference/python-api.md) before it is published
-- a table with [hidden columns or rows](../reference/access-policies.md), because a change could show what is hidden
+Nobody can change a table this way if it needs [approval](../reference/python-api.md) before it is published. And if [some of its columns or rows are hidden](../reference/access-policies.md) from you, you cannot change it, because a change could show what is hidden.
 
 ## On each stack
 

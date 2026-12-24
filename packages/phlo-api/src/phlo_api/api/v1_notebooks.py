@@ -36,10 +36,12 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.capabilities.resolver import list_capabilities, resolve_read_only_query
+from phlo.capabilities.sql_write import GivenRows
 from phlo.config.project import runs_without_containers
 from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError, checked_email
 from phlo.rbac.models import CanonicalAction
-from phlo.rbac.statements import is_access_sql
+from phlo.rbac.statements import is_own_sql
+from phlo.security.reader import reading_as
 from phlo.sql_changes import tables_read
 from pydantic import Field
 
@@ -47,13 +49,13 @@ from phlo_api import notebook_files as files
 from phlo_api import notebook_git
 from phlo_api import notebook_signing as signing
 from phlo_api import notebook_state as state
-from phlo_api.access_sql import AccessWork, make_access_change, plan_access_sql
+from phlo_api.access_sql import AccessWork, try_hiding
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target, _targets, is_allowed
 from phlo_api.api.v1_assets import declared_tables
 from phlo_api.api.v1_semantic import rewrite_query_sql
-from phlo_api.data_changes import PlannedChange, make_change, plan_change, told
+from phlo_api.data_changes import GivenByName, PlannedChange, make_change, plan_change, told
 from phlo_api.errors import (
     BackendUnavailableError,
     BadInputError,
@@ -66,6 +68,7 @@ from phlo_api.errors import (
 from phlo_api.notebook_kernels import (
     REGISTRY,
     ExecutionResult,
+    FrameNotShared,
     KernelBusy,
     KernelLimitReached,
     KernelNotFound,
@@ -80,6 +83,7 @@ from phlo_api.notebook_kernels import (
 )
 from phlo_api.notebook_runner import CellWork, is_use_role, run_cell, run_notebook
 from phlo_api.observatory_api.v1_preview import PreviewBudget
+from phlo_api.own_sql import OwnWork, plan_own_sql, run_own_sql
 from phlo_api.settings import ApiDeploymentSettings, get_deployment_settings
 from phlo_api.sql_access import (
     DataAccess,
@@ -662,7 +666,11 @@ def _in_notebook_role(access: DataAccess, document: files.NotebookDocument) -> D
 
 
 async def _checked_sql(
-    env: str, sql: str, engine_name: str | None, access: DataAccess
+    env: str,
+    sql: str,
+    engine_name: str | None,
+    access: DataAccess,
+    given_by_name: GivenByName | None = None,
 ) -> tuple[ReadOnlyQueryEngine, str, str | PlannedChange]:
     """The engine and its scope, with a query or a change that this person may run."""
     name, engine, scope = query_engine(env, engine_name)
@@ -677,6 +685,7 @@ async def _checked_sql(
         nessie_ref=target.nessie_ref,
         declared=partial(declared_tables, target.dagster_location),
         access=access,
+        given_by_name=given_by_name,
     )
     if change is not None:
         return engine, scope, change
@@ -685,13 +694,15 @@ async def _checked_sql(
     return engine, scope, checked
 
 
-def _access_work(request: Request | None, sql: str, access: DataAccess) -> AccessWork | None:
-    if not is_access_sql(sql):
+def _own_work(request: Request | None, sql: str, access: DataAccess) -> OwnWork | None:
+    if not is_own_sql(sql):
         return None
     actor = None if request is None else get_request_principal(request)
     if request is None or actor is None:
-        raise StatementInvalid("A scheduled run cannot show or change who may do what.")
-    return plan_access_sql(request, actor, sql, access)
+        raise StatementInvalid(
+            "A scheduled run cannot show or change settings, or who may do what."
+        )
+    return plan_own_sql(request, actor, sql, access)
 
 
 def sql_rows(
@@ -705,21 +716,38 @@ def sql_rows(
     budget = notebook_budget(deployment)
 
     async def run(
-        env: str, sql: str, cancelled: Callable[[], bool], engine_name: str | None = None
+        env: str,
+        sql: str,
+        cancelled: Callable[[], bool],
+        engine_name: str | None = None,
+        given_by_name: GivenByName | None = None,
     ) -> dict[str, Any]:
         nonlocal access
         if chosen := use_role(sql):
             access = access.working_as(chosen.role)
             return {"use_role": {"role": chosen.role, "roles": list(access.principal.roles)}}
-        if work := _access_work(request, sql, access):
-            await make_access_change(work)
+        if work := _own_work(request, sql, access):
+            if isinstance(work, AccessWork) and work.hides:
+                _, engine, scope = query_engine(env, engine_name)
+                await try_hiding(work, engine, scope)
+            await run_own_sql(work)
             if work.view is None:
                 return work.rows
             return {
                 "said": " ".join(work.view.did),
                 "warning": " ".join(work.view.notes) or None,
             }
-        engine, scope, checked = await _checked_sql(env, sql, engine_name, access)
+        with reading_as(access.reader):
+            return await query_or_change(env, sql, cancelled, engine_name, given_by_name)
+
+    async def query_or_change(
+        env: str,
+        sql: str,
+        cancelled: Callable[[], bool],
+        engine_name: str | None,
+        given_by_name: GivenByName | None,
+    ) -> dict[str, Any]:
+        engine, scope, checked = await _checked_sql(env, sql, engine_name, access, given_by_name)
         if isinstance(checked, PlannedChange):
             await make_change(checked, seconds=budget.seconds, should_cancel=cancelled)
             did, look = told(checked)
@@ -1151,6 +1179,11 @@ def _work(payload: RunStart) -> CellWork:
     )
 
 
+async def _any_frame(name: str) -> GivenRows:
+    """Stands in for a data frame that is only read from the kernel when the cell runs."""
+    return GivenRows((("value", "varchar"),), "[]")
+
+
 async def _check_cell(
     request: Request, env: Environment, work: CellWork, access: DataAccess
 ) -> bool:
@@ -1167,12 +1200,12 @@ async def _check_cell(
         return False
     _require_query(request, env)
     try:
-        if about_access := _access_work(request, work.source, access):
-            changes = about_access.plan is not None
+        if own := _own_work(request, work.source, access):
+            changes = own.changes
             if not work.name and not changes:
                 raise UnprocessableInputError(_NO_NAME, code="notebook_invalid")
             return changes
-        _, _, checked = await _checked_sql(env, work.source, work.engine, access)
+        _, _, checked = await _checked_sql(env, work.source, work.engine, access, _any_frame)
     except ReadOnlyQueryUnavailable as exc:
         raise BackendUnavailableError(
             str(exc)
@@ -1223,8 +1256,8 @@ async def v1_notebook_kernel_run(
             )
         except ReadOnlyQueryUnavailable as exc:
             return _error(str(exc), "QueryUnavailable")
-        except (StatementInvalid, PhloApiError) as exc:
-            return _error(str(exc), "AccessNotChanged")
+        except (StatementInvalid, ReadOnlyQueryInvalid, FrameNotShared, PhloApiError) as exc:
+            return _error(str(exc), "NotChanged")
 
     async def keep(run: RunRecord) -> None:
         if payload.cell_id and run.result is not None and run.status != "cancelled":
