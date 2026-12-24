@@ -36,6 +36,10 @@ LANE_PATHS = {
         "docs/learn/*",
         "examples/online-shop/**",
         "scripts/run_course.py",
+        # It opens and uses every page of Observatory.
+        "scripts/course_browser.py",
+        "scripts/install_browser_driver.sh",
+        "packages/phlo-observatory/src/phlo_observatory/src/routes/**",
         "src/phlo/cli/python_support.py",
         "src/phlo/cli/templates/builtin.py",
         "src/phlo/cli/templates/online_shop/**",

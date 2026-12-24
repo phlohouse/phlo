@@ -1,0 +1,68 @@
+"""The course's browser check must call a page broken when a reader would."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+_SPEC = importlib.util.spec_from_file_location(
+    "course_browser", ROOT / "scripts" / "course_browser.py"
+)
+assert _SPEC and _SPEC.loader
+course_browser = importlib.util.module_from_spec(_SPEC)
+sys.modules["course_browser"] = course_browser  # Its dataclass looks itself up there.
+_SPEC.loader.exec_module(course_browser)
+
+FINE = {
+    "address": "/query",
+    "text": "Query",
+    "alerts": [],
+    "unread": [],
+    "missing": False,
+    "failed": [],
+}
+
+
+def _judged(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, errors: list[str], **page: object
+) -> list[str]:
+    browser = course_browser.Browser("http://localhost:3001", tmp_path)
+    monkeypatch.setattr(browser, "do", lambda *_: {"errors": errors})
+    browser.judge("/query", FINE | page)
+    return browser.problems
+
+
+@pytest.mark.parametrize(
+    ("page", "said"),
+    [
+        ({"alerts": ["Couldn't load this page"]}, "Couldn't load this page"),
+        ({"unread": ["The DuckDB lake could not be opened."]}, "could not be opened"),
+        ({"failed": ["500 from /_build/query.js"]}, "got 500 from /_build/query.js"),
+        ({"missing": True}, "does not exist"),
+        ({"stuck": True}, "was not ready"),
+        ({"text": "This stack has no Trino SQL endpoint"}, "names Trino"),
+    ],
+)
+def test_a_broken_page_is_a_problem(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, page: dict[str, object], said: str
+) -> None:
+    problems = _judged(monkeypatch, tmp_path, [], **page)
+    assert len(problems) == 1 and said in problems[0]
+
+
+def test_what_broke_in_the_page_is_a_problem(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    assert _judged(monkeypatch, tmp_path, ["x is not a function"]) == [
+        "/query broke: x is not a function"
+    ]
+
+
+def test_a_page_that_works_is_not(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert _judged(monkeypatch, tmp_path, []) == []
+    # Tools lists what someone could add, so it may name them.
+    assert _judged(monkeypatch, tmp_path, [], address="/tools", text="Trino") == []
