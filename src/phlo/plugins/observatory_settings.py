@@ -18,6 +18,7 @@ from jsonschema import ValidationError, validate
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 from pydantic import ValidationError as ModelValidationError
 
+from phlo.backup import cron
 from phlo.capabilities.settings import SettingsRecord, SettingsScope, SettingsStore
 from phlo.config.base import BaseConfig
 from phlo.config.project import get_environment_targets, project_timezone
@@ -313,19 +314,19 @@ def get_operational_settings() -> OperationalSettings:
         raise StorageCorruptionError("Stored operational settings are malformed.") from exc
 
 
+_CRON_DAYS = {"Daily": "*", "Weekdays": "1-5", "Sundays": "0"}
+
+
 def operational_schedule_slot(schedule: str, at: datetime) -> datetime | None:
     """Return today's due slot for a validated schedule in the project's time zone, or no slot."""
     if not schedule:
         return None
     OperationalSettings.schedule_input(schedule)
-    now = at.astimezone(project_timezone())
-    if schedule.startswith("Weekdays") and now.weekday() >= 5:
-        return None
-    if schedule.startswith("Sundays") and now.weekday() != 6:
-        return None
+    zone = project_timezone()
     hour, minute = map(int, schedule.split()[-1].split(":"))
-    slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    return slot if slot <= now else None
+    days = _CRON_DAYS[schedule.split()[0]]
+    slot = cron.parse(f"{minute} {hour} * * {days}").latest_instant(at, zone).astimezone(zone)
+    return slot if slot.date() == at.astimezone(zone).date() else None
 
 
 def operational_environment_target(env: str) -> tuple[str, str]:

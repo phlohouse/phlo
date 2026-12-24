@@ -7,7 +7,7 @@
 - phlo-observatory: the nightly tidying, the search for unused files and the email summary go by the project's time zone, and pages say which one a schedule uses
 
 ### Removed
-- phlo: `DAILY_TIMEZONE` in `phlo.orchestrators.partition_keys`; use `partition_timezone()`
+- phlo: `DAILY_TIMEZONE` in `phlo.orchestrators.partition_keys` and `phlo_dagster.partition_keys`; use `partition_timezone()`
 
 ### Fixed
 - phlo: `phlo services add observatory` works after an attempt that failed. The access rules of that attempt stayed behind, and the next one left you signed out

@@ -118,7 +118,7 @@ curl http://localhost:4000/api/v1/environments
 ```
 
 ```json
-{"items":[{"env":"sandbox","status":"available"}],"default_environment":"sandbox","promotion_source_environment":null}
+{"items":[{"env":"sandbox","status":"available"}],"default_environment":"sandbox","promotion_source_environment":null,"timezone":"UTC"}
 ```
 
 ```bash

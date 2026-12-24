@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -71,6 +71,25 @@ def test_observatorys_own_times_go_by_the_project_too() -> None:
     assert slot is not None
     assert slot.astimezone(UTC) == datetime(2026, 3, 11, 0, 0, tzinfo=UTC)
     assert slot.date().isoformat() == "2026-03-10"
+
+
+@pytest.mark.usefixtures("new_york")
+@pytest.mark.parametrize(
+    ("schedule", "before", "slot"),
+    [
+        # 02:30 does not exist on 8 March, and 01:30 comes twice on 1 November.
+        ("Daily at 02:30", "2026-03-08T06:59", "2026-03-08T07:00"),
+        ("Sundays at 01:30", "2026-11-01T05:45", "2026-11-01T06:30"),
+    ],
+)
+def test_observatorys_own_times_come_once_when_the_clocks_change(
+    schedule: str, before: str, slot: str
+) -> None:
+    due = datetime.fromisoformat(slot + "Z")
+    assert operational_schedule_slot(schedule, datetime.fromisoformat(before + "Z")) is None
+    for later in (due, due + timedelta(hours=2)):
+        found = operational_schedule_slot(schedule, later)
+        assert found is not None and found.astimezone(UTC) == due
 
 
 @pytest.mark.parametrize(
