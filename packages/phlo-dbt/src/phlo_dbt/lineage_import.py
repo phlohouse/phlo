@@ -131,7 +131,9 @@ def collect_tables_read(
             continue
         for upstream_id in (props.get("depends_on") or {}).get("nodes") or []:
             source = sources.get(str(upstream_id))
-            table = source_table(source) if isinstance(source, Mapping) else None
+            if not isinstance(source, Mapping):
+                continue
+            table = source_table(source)
             if table is None:
                 continue
             tables = readers.setdefault(translator.get_asset_key(props), {})

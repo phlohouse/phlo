@@ -9,10 +9,13 @@ from __future__ import annotations
 import ast
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from phlo.orchestrators.partition_keys import DAILY_TIMEZONE
 
 ROOT = Path(__file__).resolve().parents[2]
 COURSE = ROOT / "docs" / "learn"
@@ -101,10 +104,16 @@ def test_shop_trades_and_breaks_the_same_way_every_time(tmp_path: Path) -> None:
     first_file = (tmp_path / "source" / "payments" / "2025-03-03.csv").read_text(encoding="utf-8")
     first_rows = "\n".join(first_file.splitlines()[:4])
     assert first_rows in (COURSE / "load-the-shop.md").read_text(encoding="utf-8")
-    shop("trade", "2025-03-10", "2025-03-20")
+    second_week = shop("trade", "2025-03-10", "2025-03-16")
+    assert second_week in (COURSE / "turn-it-into-answers.md").read_text(encoding="utf-8")
+    shop("trade", "2025-03-17", "2025-03-20")
     assert "7501-1" in shop("trouble", "bad-item", "2025-03-17")
     shop("trouble", "missing-payments", "2025-03-17")
     assert shop("repair") == "Repaired 1 items, and 1 payment files arrived.\n"
     shop("trouble", "sent-twice", "2025-03-18")
     assert "order 7799 arrived" in shop("trouble", "late-order", "2025-03-19")
     assert "channel" in shop("trouble", "new-column", "2025-03-20")
+
+
+def test_shop_and_phlo_mean_the_same_yesterday() -> None:
+    assert runpy.run_path(str(SHOP))["PHLO_DAYS"].key == DAILY_TIMEZONE
