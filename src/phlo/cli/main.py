@@ -27,6 +27,7 @@ from phlo.cli.commands.support import support_group
 from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
 from phlo.cli.lazy import LazyPhloGroup
 from phlo.cli.output import echo_json, json_envelope, json_option, user_error
+from phlo.cli.python_support import NEWEST_SUPPORTED
 from phlo.cli.templates.models import TemplateRenderContext
 from phlo.cli.templates.registry import get_template, missing_required_packages
 from phlo.cli.templates.registry import list_templates as get_project_templates
@@ -774,7 +775,8 @@ def _create_project_structure(
         with_packages = " ".join(f"--with {package}" for package in missing)
         raise click.ClickException(
             f"Template '{template}' requires missing package(s): {', '.join(missing)}. "
-            f"Run it with: uvx --from 'phlo[defaults]' {with_packages} phlo init --template {template}"
+            f"Run it with: uvx --python {'.'.join(map(str, NEWEST_SUPPORTED))} --from 'phlo[defaults]' "
+            f"{with_packages} phlo init --template {template}"
         )
     selected_template.render(
         TemplateRenderContext(project_dir=project_dir, project_name=project_name)
