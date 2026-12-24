@@ -91,7 +91,10 @@ class NotebookSchedule:
     # are worked out from it at each run, so a role taken away since does not count.
     owner_type: str = "user"
     owner_groups: tuple[str, ...] = ()
-    # The one role they worked in, or None when all of theirs counted.
+    # Only one that the sign-in service had checked: roles.yaml can name people by it.
+    owner_email: str | None = None
+    # The one role they worked in, or None when all of theirs counted or the
+    # notebook has a role of its own.
     role: str | None = None
     # The API's HMAC over the schedule and the notebook's code (see
     # ``notebook_signing``). A schedule without a valid one never runs.
@@ -244,6 +247,9 @@ def _settings_from_json(metadata: object) -> NotebookSettings:
                     query=raw.get("query") is True,
                     owner_type=str(raw.get("owner_type") or "user"),
                     owner_groups=_names(raw.get("owner_groups")),
+                    owner_email=raw["owner_email"]
+                    if isinstance(raw.get("owner_email"), str)
+                    else None,
                     role=_role_name(raw.get("role")),
                     signature=raw["signature"][:128]
                     if isinstance(raw.get("signature"), str)
@@ -289,6 +295,8 @@ def _settings_to_json(settings: NotebookSettings) -> dict[str, Any]:
             schedule["owner_type"] = settings.schedule.owner_type
         if settings.schedule.owner_groups:
             schedule["owner_groups"] = list(settings.schedule.owner_groups)
+        if settings.schedule.owner_email:
+            schedule["owner_email"] = settings.schedule.owner_email
         if settings.schedule.role:
             schedule["role"] = settings.schedule.role
         if settings.schedule.signature:

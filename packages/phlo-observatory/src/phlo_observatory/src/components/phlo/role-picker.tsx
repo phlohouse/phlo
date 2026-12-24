@@ -153,7 +153,10 @@ export function NotebookRolePicker({
         ...[...others, ...usable].map(named),
       ]}
       value={role === undefined ? '' : roleValue(role)}
-      onPick={(next) => onPick(next ? (roleOf(next) ?? undefined) : undefined)}
+      onPick={(next) => {
+        // "All my roles" is only in the list while it is the one in use.
+        if (next !== EVERY_ROLE) onPick(roleOf(next) || undefined)
+      }}
       className={className}
     >
       <span className="truncate">

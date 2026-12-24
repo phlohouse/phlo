@@ -37,7 +37,7 @@ from phlo.capabilities.read_only_query import (
 )
 from phlo.capabilities.resolver import list_capabilities, resolve_read_only_query
 from phlo.config.project import runs_without_containers
-from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
+from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError, checked_email
 from phlo.rbac.models import CanonicalAction
 from phlo.rbac.statements import is_access_sql
 from phlo.sql_changes import tables_read
@@ -447,10 +447,14 @@ def _resign_for(
         or (query and not access_of(request, schedule.env).may_query_something())
     ):
         return schedule
-    return signing.sign(key, path, replace(_as_owner(request, schedule), query=query), draft)
+    return signing.sign(
+        key, path, replace(_as_owner(request, schedule, settings.role), query=query), draft
+    )
 
 
-def _as_owner(request: Request, schedule: files.NotebookSchedule) -> files.NotebookSchedule:
+def _as_owner(
+    request: Request, schedule: files.NotebookSchedule, notebook_role: str | None
+) -> files.NotebookSchedule:
     """The schedule with its caller as the person whom its runs work as."""
     actor = get_request_principal(request)
     if actor is None:
@@ -460,7 +464,10 @@ def _as_owner(request: Request, schedule: files.NotebookSchedule) -> files.Noteb
         owner=actor.subject,
         owner_type=actor.principal_type,
         owner_groups=tuple(actor.groups),
-        role=actor.attributes.get(ROLE_IN_USE),
+        owner_email=checked_email(actor),
+        # The SQL of a notebook with a role of its own does not work in this one, so
+        # losing it must not stop the schedule.
+        role=None if notebook_role else actor.attributes.get(ROLE_IN_USE),
     )
 
 
@@ -639,6 +646,7 @@ def scheduled_sql(
     actor = AuthPrincipal(
         subject=schedule.owner,
         principal_type=schedule.owner_type,
+        email=schedule.owner_email,
         groups=schedule.owner_groups,
         attributes={ROLE_IN_USE: schedule.role} if schedule.role else {},
     )
@@ -879,6 +887,7 @@ async def v1_notebook_schedule(
                     since=int(time.time()),
                     query=query,
                 ),
+                current.settings.role,
             ),
             current,
         )

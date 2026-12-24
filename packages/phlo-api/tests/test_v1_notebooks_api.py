@@ -1383,6 +1383,47 @@ def test_a_schedule_runs_with_the_roles_its_owner_has_then(notebook_api, monkeyp
     roles_are()
     with pytest.raises(ForbiddenError, match="lee may no longer run notebooks"):
         start()
+    # roles.yaml can also name the owner by their email address.
+    by_email = replace(schedule, owner="opaque-7", owner_email="lee")
+    roles_are("sales")
+    assert start(by_email) == ROWS
+    with pytest.raises(ForbiddenError, match="opaque-7 may no longer run notebooks"):
+        start(replace(by_email, owner_email=None))
+
+
+def test_a_schedule_knows_its_owner_by_the_email_that_was_checked(notebook_api, monkeypatch):
+    from phlo.capabilities import AuthPrincipal
+    from phlo.identity.bridge import ROLE_IN_USE
+
+    client, root = notebook_api
+    path = "/api/v1/notebooks/schedule?env=prod&path=market/trials.ipynb"
+
+    def schedule_as(role: str | None, verified: bool = True):
+        opened = _open(client)
+        saved = client.put(
+            "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
+            json={"cells": opened["cells"], "expected_digest": opened["digest"], "role": role},
+        )
+        owner = AuthPrincipal(
+            subject="opaque-7",
+            principal_type="user",
+            email="lee@example.com",
+            claims={"email_verified": verified},
+            attributes={ROLE_IN_USE: "viewer"},
+        )
+        monkeypatch.setattr(v1_notebooks, "get_request_principal", lambda _request: owner)
+        answer = client.put(
+            path, json={"cron": "0 * * * *", "expected_digest": saved.json()["digest"]}
+        )
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["schedule"]["approved"]
+        return notebook_files.read_notebook(root, "market/trials.ipynb").settings.schedule
+
+    kept = schedule_as(None)
+    assert (kept.owner_email, kept.role) == ("lee@example.com", "viewer")
+    # The page's role is nothing to a notebook that has its own.
+    assert schedule_as("sales").role is None
+    assert schedule_as(None, verified=False).owner_email is None
 
 
 def test_somebody_elses_output_needs_the_right_to_read_every_table(

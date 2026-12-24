@@ -476,7 +476,8 @@ def test_generated_preview_reads_denies_writes_and_recovers_evidence(
                         ):
                             assert (
                                 client.post(
-                                    "/api/v1/queries?env=analytics", json={"sql": sql}
+                                    "/api/v1/queries?env=analytics",
+                                    json={"sql": sql, "read_only": True},
                                 ).status_code
                                 == 422
                             )

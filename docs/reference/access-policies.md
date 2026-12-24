@@ -84,7 +84,7 @@ To change or take away access, edit the rules and run the command again. `GRANT`
 
 - **The rules trust the user name.** Without passwords, anyone can use another name. Turn on [`query_auth`](configuration.md#query_auth) so that names are proven.
 - Only users can be named, not groups or roles.
-- Observatory's Query page and notebooks use a second, read-only Trino. It runs as Phlo, not as the person, so there **every** mask and filter applies to everyone. It ignores the lists of allowed tables.
+- Observatory's Query page and notebooks use a second, read-only Trino. It runs as Phlo, not as the person, so there **every** mask and filter applies to everyone. The lists of allowed tables do not count in Observatory, neither for reading nor for changing data with SQL: there, [the rules for roles](auth-and-access.md#rules-for-some-tables) say who may use which table.
 - A limited person also cannot read a table's hidden details, such as `customers$files`, because those contain values from the columns.
 - If the rules file cannot be read, Trino refuses everyone until it can.
 

@@ -46,6 +46,7 @@ def _message(path: str, schedule: files.NotebookSchedule, digest: str) -> bytes:
         "query": schedule.query,
         "owner_type": schedule.owner_type,
         "owner_groups": list(schedule.owner_groups),
+        "owner_email": schedule.owner_email,
         "role": schedule.role,
         "code": digest,
     }

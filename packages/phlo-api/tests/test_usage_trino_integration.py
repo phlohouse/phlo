@@ -462,7 +462,9 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events, data
                     "INSERT INTO warehouse.orders VALUES (99)",
                     f"SELECT id FROM {other}.warehouse.orders",
                 ):
-                    rejected = client.post(f"/api/v1/queries?env={env}", json={"sql": sql})
+                    rejected = client.post(
+                        f"/api/v1/queries?env={env}", json={"sql": sql, "read_only": True}
+                    )
                     assert rejected.status_code == 422, rejected.text
             actor = "bob"
             for env, (query_id, _) in ids.items():
