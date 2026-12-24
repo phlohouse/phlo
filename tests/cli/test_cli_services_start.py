@@ -1513,15 +1513,15 @@ def test_native_start_uses_rendered_dependency_overrides(
             name="client",
             description="client",
             image="example:latest",
-            depends_on=["native"] if add_dependency else ["native", "removed"],
+            depends_on=["store"] if add_dependency else ["store", "removed"],
+            dev={"command": [sys.executable, "-c", "import time; time.sleep(60)"]},
         ),
-        "native": ServiceDefinition(
-            name="native",
-            description="native",
+        "store": ServiceDefinition(
+            name="store",
+            description="store",
             image="example:latest",
             profile="optional",
-            env_vars={"NATIVE_TOKEN": {}},
-            dev={"command": [sys.executable, "-c", "import time; time.sleep(60)"]},
+            env_vars={"STORE_TOKEN": {}},
         ),
         "extra": ServiceDefinition(
             name="extra", description="extra", image="example:latest", profile="optional"
@@ -1535,11 +1535,11 @@ def test_native_start_uses_rendered_dependency_overrides(
         ),
     }
     discovery = FakeDiscovery(services)
-    dependencies = ["native", "extra"] if add_dependency else ["native"]
+    dependencies = ["store", "extra"] if add_dependency else ["store"]
     overrides = {"client": {"depends_on": dependencies}}
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
-    (phlo_dir / ".env").write_text("NATIVE_TOKEN=local-native-token\n")
+    (phlo_dir / ".env").write_text("STORE_TOKEN=local-store-token\n")
     (tmp_path / "phlo.yaml").write_text(
         "services:\n  client:\n    depends_on: " + str(dependencies)
     )
@@ -1583,9 +1583,9 @@ def test_native_start_uses_rendered_dependency_overrides(
         args = ["--native", "--detach"] + (["--service", "client"] if explicit else [])
         result = CliRunner().invoke(start_module.start_cmd, args)
         assert result.exit_code == 0, result.output
-        assert running == ({"client", "extra"} if add_dependency else {"client"})
+        assert running == ({"store", "extra"} if add_dependency else {"store"})
         state = json.loads((phlo_dir / "native-processes.json").read_text())
-        assert set(state) == {"native"}
+        assert set(state) == {"client"}
         assert "Services running: " + ", ".join(sorted(running)) in result.output
     finally:
         for process in processes:
@@ -1597,7 +1597,10 @@ def test_native_start_uses_rendered_dependency_overrides(
 def test_native_start_launches_the_complete_ordered_selection(
     monkeypatch: pytest.MonkeyPatch, tmp_path, explicit: bool
 ) -> None:
-    """Native launches retain dependency order and omit unselected optional services."""
+    """Native launches retain dependency order and omit unselected optional services.
+
+    A container reaches others only on the containers' network, so what one needs is one too.
+    """
     from phlo.cli.commands.services import start as start_module
     from phlo.plugins.compose.native import NativeProcessManager
 
@@ -1657,7 +1660,12 @@ def test_native_start_launches_the_complete_ordered_selection(
         start_module,
         "select_project_container_backend",
         lambda **_kwargs: _ReadinessBackend(
-            [[ServiceStatus(service="bridge", state="running", health=None)]]
+            [
+                [
+                    ServiceStatus(service=name, state="running", health=None)
+                    for name in ("bridge", "z-server")
+                ]
+            ]
         ),
     )
     monkeypatch.setattr(NativeProcessManager, "start_service", record_start)
@@ -1667,12 +1675,14 @@ def test_native_start_launches_the_complete_ordered_selection(
         args = ["--native", "--detach"] + (["--service", "a-client"] if explicit else [])
         result = CliRunner().invoke(start_module.start_cmd, args)
         assert result.exit_code == 0, result.output
-        assert launches == ["z-server", "a-client"]
+        natively = ["a-client"] if explicit else ["z-server", "a-client"]
+        assert launches == natively
         state = json.loads((phlo_dir / "native-processes.json").read_text())
-        assert set(state) == {"z-server", "a-client"}
+        assert set(state) == set(natively)
         up_calls = [cmd for cmd in compose_calls if "up" in cmd]
         if explicit:
-            assert up_calls == [["docker", "compose", "up", "-d", "--no-deps", "bridge"]]
+            containers = ["z-server", "bridge"]
+            assert up_calls == [["docker", "compose", "up", "-d", "--no-deps", *containers]]
         else:
             assert up_calls == []
     finally:

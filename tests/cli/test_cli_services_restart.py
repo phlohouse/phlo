@@ -157,7 +157,32 @@ def test_what_runs_as_a_process_restarts_as_one(monkeypatch, tmp_path) -> None:
     assert CliRunner().invoke(restart_cmd, []).exit_code == 0
     assert (again, calls) == ([["phlo-api"], ["phlo-api", "worker"]], [])
 
-    containers.append("postgres")
-    CliRunner().invoke(restart_cmd, ["--backend", "docker"])
+    CliRunner().invoke(restart_cmd, ["--backend", "docker", "--service", "worker"])
+    assert (again.pop(), calls) == (["worker"], [])
+    refused = CliRunner().invoke(restart_cmd, ["--build", "--service", "worker"])
+    assert refused.exit_code == 2 and "--build needs containers" in refused.output
+    assert (len(again), calls) == (2, [])
+
+
+def test_processes_and_containers_restart_together(monkeypatch, tmp_path) -> None:
+    """No container starts for a service that is a process, which would want the same port."""
+    calls, waited = _restart_project(
+        monkeypatch, tmp_path, enabled="services:\n  notebooks:\n    enabled: true\n"
+    )
+    module = "phlo.cli.commands.services.restart"
+    again: list[list[str]] = []
+    monkeypatch.setattr(f"{module}.processes.running", lambda _root: ["notebooks"])
+    monkeypatch.setattr(f"{module}.processes.restart", again.append)
+    monkeypatch.setattr(f"{module}.running_services", lambda *_a: ["postgres"])
+
+    for service in ([], ["--service", "postgres,notebooks"]):
+        result = CliRunner().invoke(restart_cmd, ["--backend", "docker", *service])
+        assert result.exit_code == 0, result.output
+        up = calls.pop()
+        assert up[up.index("up") :] == ["up", "-d", "--no-deps", "postgres"]
+        assert waited.pop()["service_names"] == ["postgres"]
+        assert again.pop() == ["notebooks"]
+
     CliRunner().invoke(restart_cmd, ["--backend", "docker", "--service", "postgres"])
-    assert len(again) == 2 and calls
+    assert again == [[]]
+    assert calls[-1][-3:] == ["up", "-d", "postgres"]

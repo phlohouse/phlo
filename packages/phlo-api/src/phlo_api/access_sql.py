@@ -268,7 +268,11 @@ def _shown(show: Show, actor: AuthPrincipal, access: DataAccess) -> Answer:
         raise StatementInvalid(_WHY_NOT["not_kept"])
     if access.may_see_access():
         if show.what == "masks":
-            return show_hidden(project_policies(), show.tables)
+            try:
+                policies = project_policies()
+            except ValueError as exc:
+                raise StatementInvalid(f"access_policies are invalid: {exc}") from exc
+            return show_hidden(policies, show.tables)
         return answer(rbac, show, access.principal.roles)
     names = {actor.subject, checked_email(actor)}
     usable = set(role_bridge().usable_roles(access.held))

@@ -36,12 +36,13 @@ from phlo.capabilities.sql_write import (
 )
 from phlo.exceptions import redact_sensitive_text
 from phlo.references import quote_identifier
-from phlo.security.access_policy import AccessPolicies, policy_for_table
+from phlo.security.access_policy import AccessPolicies, policies_for_table
 from phlo.security.policies_now import policies_for_reader, project_policies
 from phlo.security.reader import current_reader
 from sqlglot import exp
 from trino.exceptions import TrinoQueryError
 
+from phlo_trino.access_control import in_catalog
 from phlo_trino.resource import TrinoResource
 
 _COUNTS_ROWS = frozenset({"insert", "update", "delete", "merge", "create_table"})
@@ -160,7 +161,9 @@ class _Running:
             return
         if not self.change.of_schema:
             schema, _, name = self.change.target.partition(".")
-            if policy_for_table(policies, schema, name) is not None:
+            if any(
+                in_catalog(entry, catalog) for entry in policies_for_table(policies, schema, name)
+            ):
                 raise ReadOnlyQueryInvalid(
                     f"Some columns or rows of {self.change.target} are hidden from you, so you "
                     "cannot change it."

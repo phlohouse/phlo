@@ -396,13 +396,21 @@ def test_empty_allow_list_holds_the_user_at_no_access() -> None:
     assert rules.index(a_rules[0]) < rules.index({"group": "phlo_read", "privileges": ["SELECT"]})
 
 
-def _first_match(rules: list[dict], user: str, table: str = "customers") -> dict:
+def _first_match(
+    rules: list[dict],
+    user: str,
+    table: str = "customers",
+    *,
+    group: str | None = None,
+    catalog: str = "iceberg",
+) -> dict:
     """The rule that Trino goes by: the first one that matches."""
     return next(
         rule
         for rule in rules
         if re.fullmatch(rule.get("user", ".*"), user)
-        and "group" not in rule
+        and rule.get("group", group) == group
+        and re.fullmatch(rule.get("catalog", ".*"), catalog)
         and re.fullmatch(rule.get("schema", ".*"), "sales")
         and re.fullmatch(rule.get("table", ".*"), table)
     )
@@ -443,6 +451,53 @@ def test_each_reader_gets_every_entry_about_them_and_no_other(
         assert ("INSERT" in rule["privileges"]) is not bool(expected)
         hidden = _first_match(rules, user, "customers$files")
         assert (hidden["privileges"] == []) is bool(expected)
+
+
+def _masks(rule: dict) -> set[str]:
+    return {column["name"] for column in rule.get("columns", [])}
+
+
+def test_an_entry_for_one_catalog_holds_in_no_other() -> None:
+    def entry(who: dict, column: str, catalog: str | None) -> dict:
+        return {
+            "table": "sales.customers",
+            **who,
+            "column_masks": {column: "''"},
+            **({"catalog": catalog} if catalog else {}),
+        }
+
+    config = _block(
+        entry({"roles": ["a"]}, "one", "prod"),
+        entry({"roles": ["a"]}, "two", "prod_eu"),
+        entry({"users": ["ana"]}, "three", None),
+        entry({"roles": ["b"]}, "four", None),
+    )
+    rules = render_table_rules(parse_trino_policies(config))
+    person = engine_user("someone@example.com", [])
+    for catalog, inside in (("prod", {"one"}), ("prod_eu", {"two"}), ("other", set())):
+        signed_in = _first_match(rules, "bi", group="phlo_read", catalog=catalog)
+        assert _masks(signed_in) == {*inside, "four"}
+        ana = _first_match(rules, "ana", group="phlo_read", catalog=catalog)
+        assert _masks(ana) == {*inside, "three", "four"}
+        assert inside <= _masks(_first_match(rules, person, catalog=catalog))
+    assert _masks(_first_match(rules, person, catalog="other")) == {"three", "four"}
+    # The catalog of a branch hides what the catalog itself does.
+    assert _masks(_first_match(rules, person, catalog="prod_fix")) == {"one", "three", "four"}
+    assert "one" in _masks(_first_match(rules, person, catalog="prod_eu"))
+
+
+def test_who_is_spared_by_one_entry_about_roles_still_gets_the_others() -> None:
+    def entry(who: dict, column: str) -> dict:
+        return {"table": "sales.customers", **who, "column_masks": {column: "''"}}
+
+    config = _block(
+        entry({"except_roles": ["finance"], "except_users": ["bi"]}, "email"),
+        entry({"roles": ["analyst"]}, "phone"),
+        entry({"users": ["bi"]}, "name"),
+    )
+    rules = render_table_rules(parse_trino_policies(config))
+    assert _masks(_first_match(rules, "bi", group="phlo_read")) == {"phone", "name"}
+    assert _masks(_first_match(rules, "other", group="phlo_read")) == {"email", "phone"}
 
 
 def test_a_key_that_trino_does_not_know_spares_nobody() -> None:

@@ -195,6 +195,13 @@ def test_a_column_is_hidden_once_the_engine_can_show_the_mask(client, lake, monk
     assert _run(client, "SHOW MASKS")["result"]["rows"] == [
         {"table": "gold.customers", "hides": "email", "shows": "'***'", "from": "role analyst"}
     ]
+
+    def broken() -> None:
+        raise ValueError("0: set column_masks and/or row_filter")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(access_sql, "project_policies", broken)
+        assert "access_policies are invalid: 0: set" in str(_run(client, "SHOW MASKS")["refused"])
     body = {"sql": hide.format("emial"), "check": True}
     assert "no column emial" in client.post("/api/v1/admin/access", json=body).text
     lake.who = "ben"
