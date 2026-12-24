@@ -310,6 +310,15 @@ def _parse_tests(payload: dict) -> tuple[WorkspaceTest, ...]:
     return tuple(tests)
 
 
+def reported_errors(payload: dict[str, Any]) -> list[str]:
+    """What the engine found wrong with a workspace, each with its file or model."""
+    return [
+        f"{item.get('path') or 'workspace'}: {item.get('message')}"
+        for item in payload.get("diagnostics") or ()
+        if isinstance(item, dict) and item.get("severity") == "error"
+    ]
+
+
 def load_workspace(
     project_root: Path,
     settings: TransformSettings,
@@ -333,7 +342,9 @@ def load_workspace(
         return None
     payload, invocation = run_json(binary, ["list"], settings=settings, root=root)
     if payload is None or not invocation.ok:
-        detail = (invocation.stderr or invocation.stdout).strip().splitlines()
+        detail = ["; ".join(reported_errors(payload or {})[:5])]
+        if not detail[0]:
+            detail = (invocation.stderr or invocation.stdout).strip().splitlines()
         raise PhloCapabilitySetupError(
             capability="transform",
             required=True,
