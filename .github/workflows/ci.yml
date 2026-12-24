@@ -390,17 +390,7 @@ jobs:
 
       - name: Install pinned browser driver with runner Chrome
         if: ${{ !cancelled() && steps.observatory_build.outcome == 'success' }}
-        # Disposable CI-only driver, kept out of the product dependency graph.
-        run: | # zizmor: ignore[adhoc-packages]
-          set -euo pipefail
-          chrome="$(command -v google-chrome || true)"
-          if [ -z "$chrome" ] || [ ! -x "$chrome" ]; then
-            echo '::error::Runner Google Chrome is unavailable; browser smoke requires preinstalled Chrome.'
-            exit 1
-          fi
-          "$chrome" --version
-          echo "AGENT_BROWSER_EXECUTABLE_PATH=$chrome" >> "$GITHUB_ENV"
-          npm install --global agent-browser@0.38.1
+        run: ${{ github.workspace }}/scripts/install_browser_driver.sh
       - name: Smoke the built Node app against the controlled authenticated API
         if: ${{ !cancelled() && steps.observatory_build.outcome == 'success' }}
         env:
