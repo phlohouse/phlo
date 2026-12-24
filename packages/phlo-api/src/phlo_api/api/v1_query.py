@@ -1135,9 +1135,8 @@ async def _checked_sql(
         nessie_ref=target.nessie_ref,
         declared=partial(declared_tables, target.dagster_location),
         access=access_of(request, env),
+        read_only=payload.read_only,
     )
-    if change is not None and payload.read_only:
-        raise ReadOnlyQueryInvalid("This changes data, and the request was only to read.")
     if change is None:
         sql = workspace.engine.validate(sql, workspace.scope)
         _require_tables(request, env, workspace, sql)

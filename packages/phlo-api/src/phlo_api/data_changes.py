@@ -143,6 +143,7 @@ async def plan_change(
     nessie_ref: str,
     declared: DeclaredTables,
     access: DataAccess,
+    read_only: bool = False,
 ) -> PlannedChange | None:
     """The change that ``sql`` makes, or ``None`` when it is a query.
 
@@ -152,6 +153,8 @@ async def plan_change(
     change = read_change(sql, dialect=engine.sql_dialect, catalog=scope)
     if change is None:
         return None
+    if read_only:
+        raise ReadOnlyQueryInvalid("This changes data, and the request was only to read.")
     writer = resolve_sql_write(engine_name)
     if writer is None:
         raise ReadOnlyQueryInvalid(
