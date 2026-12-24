@@ -89,7 +89,7 @@ Nobody looks at a web page every morning. Let Phlo send a message. For Slack, [m
 uv run phlo alerts on
 ```
 
-It asks for the address, and sends a test message there. When that arrives, it stores the address with your secrets, because anyone who has it can post in your channel. It also restarts the worker, so that the worker knows about it too.
+It asks for the address, does not show what you paste, and sends a test message there. When that arrives, it stores the address with your secrets, because anyone who has it can post in your channel. It also restarts the worker, so that the worker knows about it too.
 
 You now get a message in three cases:
 

@@ -23,6 +23,20 @@ A shared branch mixes the work of several runs. #266 gave every run its own bran
 5. **A blocking check stops the merge, a warning does not** (#782).
 6. **The catalogue decides how work is held back.** `strategy: branch` uses Nessie branches. `strategy: snapshot` uses Iceberg snapshots and a pointer, for catalogues without branches (#903).
 
+## Why this makes sense (written afterwards)
+
+No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
+
+For leaving it off by default (decision 3):
+
+- **Data appears later.** Phlo publishes in the background, which can take up to a minute. Someone who tries a first load expects to see the rows at once.
+- **A failed check needs a person.** The rows wait on a branch until someone looks at them. That is right when others depend on the tables, and only a burden in a project that one person uses.
+- **Dagster's own Materialize button stops working.** A run started there has no branch, so it is refused. Someone who does not know the policy sees a refusal without understanding it.
+- **Not every stack can do it.** It needs a catalogue with branches, or one that can promote snapshots. The stacks `puddle` and `pond` have neither, so the same project would behave differently on each stack.
+- **It is easy to turn on later**, with one setting and no change to the workflows.
+
+What speaks against it: a new project is not protected from bad rows that only a check on the finished table finds, and its owner may not know that the protection exists. A project with readers should turn it on.
+
 ## Consequences
 
 - With the policy on, readers see either the old tables or the checked new ones.

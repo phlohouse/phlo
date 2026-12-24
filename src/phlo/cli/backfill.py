@@ -1,4 +1,4 @@
-"""``phlo backfill`` for orchestrators that build several partitions in one launch.
+"""The command ``phlo backfill`` for orchestrators that build several partitions in one launch.
 
 The command chooses the days, remembers which are still to build and carries on
 from there with ``--resume``. How the days are built is the orchestrator's own
