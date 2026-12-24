@@ -167,6 +167,10 @@ def prepare(data: Path, user: str, password: str, database: str) -> tuple[list[s
         # One person's metadata, not the lake: the defaults are sized for a server.
         "-c",
         "shared_buffers=32MB",
+        # In the data directory, not /dev/shm: systemd clears a person's files there when
+        # they sign out of a server, and no new connection can open after that.
+        "-c",
+        "dynamic_shared_memory_type=mmap",
     ]
     return command, identity
 

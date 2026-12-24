@@ -32,14 +32,15 @@ NAMES_EVERY_TOOL = {"/tools", "/connect"}
 # "Check again" is on what it could not read. A request that failed is one the page made.
 LOOK = r"""(() => {
   const seen = (e) => e.checkVisibility() && e.textContent.trim() !== '';
-  const main = document.querySelector('main');
-  const here = (selector) => [...(main?.querySelectorAll(selector) ?? [])].filter(seen);
-  const text = main?.innerText ?? '';
+  // A page that could not load at all has no main part, only what went wrong.
+  const main = document.querySelector('main') ?? document.body;
+  const here = (selector) => [...main.querySelectorAll(selector)].filter(seen);
+  const text = main.innerText;
   return {
     address: location.pathname + location.search,
     text,
     busy: document.readyState !== 'complete'
-      || !!main?.querySelector('[aria-busy=true], [data-slot=skeleton]')
+      || !!main.querySelector('[aria-busy=true], [data-slot=skeleton]')
       || /(^|\n)(Loading|Reading|Looking (at|for))\b[^\n]*(\n|$)/.test(text),
     alerts: here('[role=alert]').map((e) => e.innerText.trim()),
     unread: here('button').filter((e) => e.innerText.trim() === 'Check again')
