@@ -38,7 +38,7 @@ def _project_rbac_loader() -> RBACConfigLoader:
     """Load canonical RBAC from the same configured project as runtime startup."""
     from phlo.config.project import _default_project_root
 
-    return RBACConfigLoader(_default_project_root() / ".phlo")
+    return RBACConfigLoader(_default_project_root())
 
 
 class RegulatedValidationError(Exception):

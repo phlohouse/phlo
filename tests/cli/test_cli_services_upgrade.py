@@ -387,7 +387,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
     active = yaml.safe_load(config_file.read_text())
     assert active["environments"] == config["environments"]
     assert active["authentication"] == {"provider": "jwt"}
-    policy = tmp_path / ".phlo/authorization/policies.yaml"
+    policy = tmp_path / "access/policies.yaml"
     policy.write_text(policy.read_text() + "\n# reviewed separately\n")
     result = runner.invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
     assert result.exit_code != 0 and "manual review" in result.output
@@ -594,7 +594,7 @@ def test_upgrade_leaves_hand_written_authorization_alone(tmp_path, monkeypatch):
         "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
     )
     assert CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"]).exit_code == 0
-    roles = tmp_path / ".phlo/authorization/roles.yaml"
+    roles = tmp_path / "access/roles.yaml"
     roles.parent.mkdir(parents=True, exist_ok=True)
     roles.write_text("roles:\n  analyst: {}\n")
     plan = _review(tmp_path)
@@ -662,7 +662,7 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(tmp_path,
     }
     config["services"]["observatory"] = {"enabled": True}
     config_file.write_text(yaml.safe_dump(config))
-    authorization = tmp_path / ".phlo/authorization"
+    authorization = tmp_path / "access"
     authorization.mkdir(parents=True, exist_ok=True)
     (authorization / "roles.yaml").write_text(
         yaml.safe_dump({"subjects": {"users": {"dev_user": ["admin"]}}})
@@ -673,8 +673,8 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(tmp_path,
     owned = [
         *json.loads(baseline.read_text())["files"],
         "phlo.yaml",
-        ".phlo/authorization/roles.yaml",
-        ".phlo/authorization/policies.yaml",
+        "access/roles.yaml",
+        "access/policies.yaml",
     ]
     baseline.write_text(generation_baseline(tmp_path, sorted(set(owned))))
 

@@ -55,7 +55,7 @@ def test_without_the_kernel_host_nothing_changes() -> None:
 
 
 def _write_policies(phlo_dir: Path, policy_ids: list[str]) -> Path:
-    path = phlo_dir / "authorization" / "policies.yaml"
+    path = phlo_dir / "access" / "policies.yaml"
     path.parent.mkdir(parents=True)
     policies = [{"policy_id": policy_id, "action": "*.read"} for policy_id in policy_ids]
     path.write_text(yaml.safe_dump({"policies": policies}), encoding="utf-8")

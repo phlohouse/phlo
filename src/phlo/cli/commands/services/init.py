@@ -60,9 +60,21 @@ from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, json_result, user_error
 from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
-from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
+from phlo.config.layout import (
+    ACCESS,
+    POLICIES_FILE,
+    ROLES_FILE,
+    SHARED_LAYOUT_MARKER,
+    env_defaults_path,
+    env_secrets_path,
+)
 from phlo.config.project import get_enabled_disabled_service_names, runs_without_containers
-from phlo.config.project_file import changed_names, project_files_or_new, write_project_document
+from phlo.config.project_file import (
+    changed_names,
+    project_file_names,
+    project_files_or_new,
+    write_project_document,
+)
 from phlo.config.project_secrets import (
     encrypted_secrets_path,
     own_recipient,
@@ -624,7 +636,9 @@ def init_cmd(
     volumes_dir = phlo_dir / "volumes"
     volumes_dir.mkdir(exist_ok=True)
     prepare_api_runtime_directories(phlo_dir, (service.name for service in services_to_install))
-    grant_dev_access(phlo_dir, services_to_install, existing_config.get("environments") or {})
+    grant_dev_access(
+        phlo_dir.parent, services_to_install, existing_config.get("environments") or {}
+    )
 
     # Copy service files (Dockerfiles, configs, etc.). A forced regeneration
     # replaces hand edits, so keep a copy of each and say how to keep the change.
@@ -815,7 +829,7 @@ def _record_initial_generation(
     if sign_in:
         # The local sign-in files are generated too; record them so a later
         # reviewed upgrade can repeat the activation instead of refusing it.
-        generated.extend(_SIGN_IN_FILES)
+        generated.extend(sign_in_files(Path.cwd()))
     if (phlo_dir / "overrides/compose.host.yaml").is_file():
         generated.append(".phlo/overrides/compose.host.yaml")
     baseline = json.loads(generation_baseline(Path.cwd(), generated))
@@ -1001,11 +1015,9 @@ def _require_project_folder(config_file: Path) -> None:
     )
 
 
-_SIGN_IN_FILES = (
-    "phlo.yaml",
-    ".phlo/authorization/roles.yaml",
-    ".phlo/authorization/policies.yaml",
-)
+def sign_in_files(root: Path) -> list[str]:
+    """What setting up the local Observatory writes outside .phlo."""
+    return [*project_file_names(root), ROLES_FILE, POLICIES_FILE]
 
 
 def _recorded_sign_in(path: Path) -> dict[str, str | None]:
@@ -1013,7 +1025,7 @@ def _recorded_sign_in(path: Path) -> dict[str, str | None]:
         recorded = json.loads(path.read_text(encoding="utf-8")).get("files") or {}
     except (OSError, ValueError, AttributeError):
         return {}
-    return {name: recorded[name] for name in _SIGN_IN_FILES if name in recorded}
+    return {name: digest for name, digest in recorded.items() if not name.startswith(".phlo/")}
 
 
 def _apply_observatory_dev(
@@ -1034,7 +1046,7 @@ def _apply_observatory_dev(
     without sign-in. ``--auth`` adds sign-in. Only an explicit flag turns a
     refusal into an error.
     """
-    _restore_local_access(config, phlo_dir)
+    _restore_local_access(config, phlo_dir.parent)
     if not (explicit or automatic):
         return False
     try:
@@ -1188,7 +1200,7 @@ def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> N
         raise click.ClickException("Existing API authorization will not be overwritten.")
 
 
-def _local_access_files(phlo_dir: Path, user: str, environments: Iterable[str]) -> dict[Path, str]:
+def _local_access_files(root: Path, user: str, environments: Iterable[str]) -> dict[Path, str]:
     """Return the files that let the local ``user`` do everything on this machine."""
     policies = (
         [
@@ -1235,17 +1247,15 @@ def _local_access_files(phlo_dir: Path, user: str, environments: Iterable[str]) 
         + dev_platform_read_policies()
     )
     return {
-        phlo_dir / "authorization" / "roles.yaml": dump_yaml(
+        root / ROLES_FILE: dump_yaml(
             {"roles": {"admin": {}}, "subjects": {"users": {user: ["admin"]}}}
         ),
-        phlo_dir / "authorization" / "policies.yaml": dump_yaml(
-            {"policies": policies}, sort_keys=True
-        ),
+        root / POLICIES_FILE: dump_yaml({"policies": policies}, sort_keys=True),
     }
 
 
-def _restore_local_access(config: dict, phlo_dir: Path) -> None:
-    """Write the local user's access again in a clone, which has phlo.yaml and not these files.
+def _restore_local_access(config: dict, root: Path) -> None:
+    """Write the local user's access again where phlo.yaml counts on it and the files are gone.
 
     Without them the API refuses everybody. Only the setup that phlo itself writes
     is restored; a project with its own sign-in or rules is left alone.
@@ -1261,13 +1271,13 @@ def _restore_local_access(config: dict, phlo_dir: Path) -> None:
         user = local_subject()
     else:
         return
-    files = _local_access_files(phlo_dir, user, config.get("environments") or {})
+    files = _local_access_files(root, user, config.get("environments") or {})
     if any(path.exists() or path.is_symlink() for path in files):
         return
     for path, content in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    click.echo(f"Restored the access of {user}, which phlo.yaml sets up and git does not keep.")
+    click.echo(f"Restored the access of {user}, which phlo.yaml sets up.")
 
 
 def _configure_observatory_dev(
@@ -1310,9 +1320,9 @@ def _configure_observatory_dev(
     else:
         _require_local_sign_in(config, effective)
     _require_untouched_security(config, effective)
-    authorization = phlo_dir / "authorization"
-    if any((authorization / name).exists() for name in ("roles.yaml", "policies.yaml")):
-        raise click.ClickException("Existing authorization files will not be overwritten.")
+    root = phlo_dir.parent
+    if any((root / name).exists() for name in (ROLES_FILE, POLICIES_FILE)):
+        raise click.ClickException(f"Existing files in {ACCESS}/ will not be overwritten.")
     config["authentication"] = (
         copy.deepcopy(NO_AUTH_AUTHENTICATION) if no_auth else {"provider": "jwt"}
     )
@@ -1362,11 +1372,11 @@ def _configure_observatory_dev(
             for name, text in _render_project_config(config_file.parent, original, config).items()
         },
         **_local_access_files(
-            phlo_dir, NO_AUTH_USER if no_auth else local_subject(), config["environments"]
+            root, NO_AUTH_USER if no_auth else local_subject(), config["environments"]
         ),
     }
     if write:
-        authorization.mkdir(parents=True, exist_ok=True)
+        (root / ACCESS).mkdir(exist_ok=True)
         for path, content in files.items():
             path.write_text(content, encoding="utf-8")
         from phlo.config.project import clear_config_cache
@@ -1569,7 +1579,7 @@ def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
         allow_insecure=False,
         encrypt=encrypt,
     )
-    utils.grant_dev_access(phlo_dir, services, config.get("environments") or {})
+    utils.grant_dev_access(root, services, config.get("environments") or {})
     if not services:
         click.echo("No services are enabled. Add one with: phlo services add observatory")
     return services

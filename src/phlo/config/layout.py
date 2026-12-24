@@ -4,6 +4,11 @@ from pathlib import Path
 
 SHARED_LAYOUT_MARKER = "# Phlo shared layout v1"
 
+# Who has which role, and what each role may do. In git, as who may do what is reviewed.
+ACCESS = "access"
+ROLES_FILE = f"{ACCESS}/roles.yaml"
+POLICIES_FILE = f"{ACCESS}/policies.yaml"
+
 
 def project_env_paths(phlo_dir: Path) -> tuple[Path, ...]:
     """Return environment layers in precedence order, including absent files."""

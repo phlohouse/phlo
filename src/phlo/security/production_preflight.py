@@ -1100,13 +1100,13 @@ def _check_policy_compiled_verification(context: _CheckContext) -> ProductionRea
             id=check_id,
             state=ProductionReadinessState.FAILED,
             message=f"sign-in is required on {reason} but there is no RBAC policy, so every request would be refused",
-            remediation="Declare roles and policies in .phlo/authorization/ (roles.yaml, policies.yaml).",
+            remediation="Declare roles and policies in access/ (roles.yaml, policies.yaml).",
             source=source,
         )
     return ProductionReadinessCheck(
         id=check_id,
         state=ProductionReadinessState.NOT_ENABLED,
-        message="no RBAC policy (opt-in): .phlo/authorization/roles.yaml is absent",
+        message="no RBAC policy (opt-in): access/roles.yaml is absent",
         remediation="",
         source=source,
     )

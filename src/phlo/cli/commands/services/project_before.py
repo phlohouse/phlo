@@ -11,7 +11,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from phlo.cli.commands.services.utils import UV_LOCK_METADATA_FILES, PlannedStack
-from phlo.config.layout import env_defaults_path, env_secrets_path
+from phlo.config.layout import (
+    POLICIES_FILE,
+    ROLES_FILE,
+    env_defaults_path,
+    env_secrets_path,
+)
 from phlo.config.project_file import project_file_names
 from phlo.config.project_secrets import encrypted_secrets_path
 from phlo.config.secret_ages import RECORD
@@ -27,8 +32,8 @@ logger = get_logger(__name__)
 _PROJECT_FILES = (
     "pyproject.toml",
     "uv.lock",
-    ".phlo/authorization/roles.yaml",
-    ".phlo/authorization/policies.yaml",
+    ROLES_FILE,
+    POLICIES_FILE,
 )
 
 
@@ -62,7 +67,6 @@ class ProjectBefore:
                 phlo_dir / "docker-compose.yml",
                 phlo_dir / HOST_OVERRIDES,
                 phlo_dir / BASELINE,
-                phlo_dir / "authorization" / "policies.yaml",
                 env_defaults_path(phlo_dir),
                 env_secrets_path(phlo_dir),
                 encrypted_secrets_path(phlo_dir),

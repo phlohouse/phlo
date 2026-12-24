@@ -193,7 +193,7 @@ function ChangeRoles({
       )}
       {person.from === 'file' ? (
         <Notice>
-          Their role comes from .phlo/authorization/roles.yaml. What you choose
+          Their role comes from access/roles.yaml. What you choose
           here takes its place.
         </Notice>
       ) : null}

@@ -204,8 +204,8 @@ To check the result, open a table in Observatory and choose **Who can see it**. 
 
 These rules cover actions in Observatory and the API, such as starting a load or approving data. They are in two files:
 
-- `.phlo/authorization/roles.yaml` says who has which role.
-- `.phlo/authorization/policies.yaml` says what each role may do.
+- `access/roles.yaml` says who has which role.
+- `access/policies.yaml` says what each role may do.
 
 After you change them, check them and see what would change:
 

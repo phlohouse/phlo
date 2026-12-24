@@ -233,13 +233,13 @@ settings.update({'PHLO_AUTHENTICATION_PROVIDER':'jwt','PHLO_AUTH_DEV_MODE':'fals
     'PHLO_AUTH_JWT_ISSUER':issuer,'PHLO_AUTH_JWT_AUDIENCE':'phlo-acceptance',
     'PHLO_AUTH_JWT_JWKS_URL':issuer+'/protocol/openid-connect/certs','PHLO_AUTH_JWT_CA_FILE':'/acceptance-ca/ca.pem'})
 path.write_text(yaml.safe_dump(document))
-roles=root/'.phlo/authorization/roles.yaml'
+roles=root/'access/roles.yaml'
 roles.write_text(yaml.safe_dump({'roles':{'viewer':{}},'subjects':{'users':{viewer:['viewer']}}}))
 policies=[{'policy_id':'acceptance-discovery','effect':'allow','principal':{'roles':['viewer']},
     'action':'platform_metadata.read','resource':{'type':'platform_metadata','id_pattern':'*'}}]
 policies.extend({'policy_id':'acceptance-read-'+str(i),'effect':'allow','principal':{'roles':['viewer']},
     'action':'*.read','resource':{'type':'*','id_pattern':pattern}} for i,pattern in enumerate((f'env={env}',f'env={env}|*')))
-(root/'.phlo/authorization/policies.yaml').write_text(yaml.safe_dump({'policies':policies}))
+(root/'access/policies.yaml').write_text(yaml.safe_dump({'policies':policies}))
 layer=root/'.phlo/overrides/compose.yaml'
 # Only the two port resets written by this owned fixture need normalising on retry.
 document=yaml.safe_load(layer.read_text().replace('ports: !reset []','ports: []'))

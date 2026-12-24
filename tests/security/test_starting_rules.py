@@ -50,7 +50,7 @@ def test_an_environment_that_somebody_closed_to_the_roles_stays_closed(tmp_path:
     for path, content in _local_access_files(tmp_path, "somebody", ["sandbox", "live"]).items():
         path.parent.mkdir(exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    written = tmp_path / "authorization" / "policies.yaml"
+    written = tmp_path / "access" / "policies.yaml"
     first = yaml.safe_load(dev_access_policies(tmp_path, [API], ["sandbox", "live"]) or "")
     first["policies"] = [
         policy
@@ -102,7 +102,7 @@ def test_a_new_lakehouse_can_be_synced(tmp_path: Path, backend: str) -> None:
 def test_only_the_file_that_phlo_wrote_gets_them(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], first: str, written: bool
 ) -> None:
-    folder = tmp_path / "authorization"
+    folder = tmp_path / "access"
     folder.mkdir()
     (folder / "roles.yaml").write_text("roles:\n  admin: {}\n", encoding="utf-8")
     (folder / "policies.yaml").write_text(

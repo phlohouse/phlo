@@ -231,8 +231,8 @@ def init_project(scratch: Path) -> Path:
 
 
 def write_rbac_config(project: Path) -> Path:
-    """Write the canonical roles and policies fixture under .phlo."""
-    auth_dir = project / ".phlo" / "authorization"
+    """Write the canonical roles and policies fixture."""
+    auth_dir = project / "access"
     auth_dir.mkdir(parents=True, exist_ok=True)
     (auth_dir / "roles.yaml").write_text(ROLES_YAML, encoding="utf-8")
     (auth_dir / "policies.yaml").write_text(POLICIES_YAML, encoding="utf-8")

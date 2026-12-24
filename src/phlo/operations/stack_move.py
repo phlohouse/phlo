@@ -34,6 +34,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from phlo.config.layout import POLICIES_FILE, ROLES_FILE
 from phlo.config.project import (
     clear_config_cache,
     get_enabled_disabled_service_names,
@@ -56,12 +57,12 @@ _MOVES = Path(".phlo") / "state" / "stack-moves"
 _COMPOSE = ".phlo/docker-compose.yml"
 _SERVICE_ENV = ".phlo/overrides/.env"
 # A project's first `phlo services init` sets up its API and web UI in phlo.yaml and
-# the two authorization files together, and leaves both out when it finds only these.
+# the two access files together, and leaves both out when it finds only these.
 _FILES = (
     "pyproject.toml",
     "uv.lock",
-    ".phlo/authorization/roles.yaml",
-    ".phlo/authorization/policies.yaml",
+    ROLES_FILE,
+    POLICIES_FILE,
     _SERVICE_ENV,
 )
 _PAGES = "observatory"

@@ -85,7 +85,7 @@ def workspace(monkeypatch, tmp_path, port, descriptors, events):
     for key, value in settings.items():
         monkeypatch.setenv(key, value)
 
-    authorization = tmp_path / ".phlo" / "authorization"
+    authorization = tmp_path / "access"
     authorization.mkdir(parents=True)
     (authorization / "roles.yaml").write_text(
         "roles: {admin: {}}\nsubjects:\n  users: {alice: [admin]}\n"

@@ -80,7 +80,7 @@ def validate(path, output_json):
     Exit code 0 means validation passed. Non-zero means errors were found.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     is_valid, errors = loader.validate()
 
     if output_json:
@@ -124,7 +124,7 @@ def plan(path, backend, environment, output_json):
     Exit code 0 means planning succeeded. Non-zero means errors occurred.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None
@@ -214,7 +214,7 @@ def sync(path, backend, environment, dry_run, output_json):
     Exit code 0 means sync succeeded. Non-zero means failures occurred.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None
@@ -322,7 +322,7 @@ def verify(path, backend, environment, output_json):
     Exit code 0 means backends are in sync. Non-zero means drift detected.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None
@@ -404,7 +404,7 @@ def revert(path, revert_ids, backend, environment, output_json):
     Exit code 0 means revert succeeded. Non-zero means failures occurred.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None

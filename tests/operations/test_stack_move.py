@@ -242,7 +242,7 @@ def test_one_reason_is_said_once_for_all_its_tables(root: Path) -> None:
 def test_a_failed_move_leaves_no_authorization_of_the_new_stack(
     root: Path, before: str | None
 ) -> None:
-    roles = root / ".phlo" / "authorization" / "roles.yaml"
+    roles = root / "access" / "roles.yaml"
     roles.parent.mkdir(parents=True)
     if before:
         roles.write_text(before)

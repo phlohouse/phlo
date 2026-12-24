@@ -264,7 +264,7 @@ def resolve_request_principal(request: Request, require_auth: bool = False) -> P
 def _canonical_principal(auth_principal: Any) -> Principal:
     from phlo.identity.bridge import IdentityBridge, IdentityBridgeConfig
 
-    # Subject assignments in .phlo/authorization/roles.yaml live on the backend's
+    # Subject assignments in access/roles.yaml live on the backend's
     # canonical RBAC; without it every OIDC user resolves with no roles.
     # A misconfigured backend selection is reported by enforcement; resolving
     # who the caller is must not turn it into an unhandled error.

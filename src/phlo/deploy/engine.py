@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from phlo.capabilities.interfaces import CodeDeployOrchestrator
+from phlo.config.layout import ACCESS
 from phlo.config.project_file import committed_file_names
 from phlo.deploy import hold as holds
 from phlo.deploy.answers import last_json
@@ -135,7 +136,8 @@ class Plan:
     def settings(self) -> bool:
         """Whether services may have other settings, or be other services."""
         return any(
-            path in self.settings_files or path.startswith(".phlo/") for _, path in self.changed
+            path in self.settings_files or path.startswith((".phlo/", f"{ACCESS}/"))
+            for _, path in self.changed
         )
 
     def to_dict(self) -> dict[str, Any]:

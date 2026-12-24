@@ -268,7 +268,7 @@ def _observatory_dev_preflight(
             "(add --auth for sign-in).",
         }
     )
-    loader = RBACConfigLoader(phlo_dir)
+    loader = RBACConfigLoader(phlo_dir.parent)
     for name, load in (("roles", loader.load_roles), ("policies", loader.load_policies)):
         try:
             loaded = load()
@@ -279,7 +279,7 @@ def _observatory_dev_preflight(
             {
                 "reason_code": f"authorization_{name}_missing",
                 "passed": valid,
-                "message": f"Provide valid .phlo/authorization/{name}.yaml.",
+                "message": f"Provide valid access/{name}.yaml.",
             }
         )
     try:

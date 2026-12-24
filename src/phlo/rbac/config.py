@@ -1,7 +1,7 @@
 """Configuration loader for canonical RBAC files.
 
-RBACConfigLoader reads roles.yaml and policies.yaml from
-``<base>/authorization/`` (default .phlo in the cwd), validates them through
+RBACConfigLoader reads roles.yaml and policies.yaml from the project's
+``access/`` folder, validates them through
 the CanonicalRBAC model, and exposes compute_version_hash() for sync drift
 detection. The hash covers raw parsed YAML, so two files projecting to the
 same canonical model can still hash differently.
@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from phlo.config.layout import POLICIES_FILE, ROLES_FILE
 from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
 from phlo.yaml_reader import load_yaml
 
@@ -21,29 +22,31 @@ from phlo.yaml_reader import load_yaml
 class RBACConfigLoader:
     """Loads and validates canonical RBAC configuration files."""
 
-    def __init__(self, base_path: Path | None = None):
-        """Initialize the loader rooted at base_path (default .phlo in the cwd).
-
-        Config files live under ``<base>/authorization/``.
-        """
-        self._base_path = base_path or Path.cwd() / ".phlo"
+    def __init__(self, root: Path | None = None):
+        """Read the files of the project at ``root`` (default: the cwd)."""
+        self._root = root or Path.cwd()
 
     @property
-    def base_path(self) -> Path:
-        """Return the base path for RBAC config files."""
-        return self._base_path
+    def root(self) -> Path:
+        """The project whose files are read."""
+        return self._root
+
+    def _missing(self, what: str, path: Path) -> FileNotFoundError:
+        old = self._root / ".phlo" / "authorization" / path.name
+        hint = f". Move {old} there" if old.is_file() else ""
+        return FileNotFoundError(f"{what} config not found: {path}{hint}")
 
     def load_roles(self, path: Path | None = None) -> RolesConfig:
-        """Read roles.yaml (default base_path/authorization/roles.yaml) into RolesConfig.
+        """Read roles.yaml (default access/roles.yaml) into RolesConfig.
 
         Raises: FileNotFoundError when the file is absent; ValueError when
         its contents fail validation.
         """
         if path is None:
-            path = self._base_path / "authorization" / "roles.yaml"
+            path = self._root / ROLES_FILE
 
         if not path.exists():
-            raise FileNotFoundError(f"Roles config not found: {path}")
+            raise self._missing("Roles", path)
 
         with path.open() as f:
             data = load_yaml(f) or {}
@@ -54,16 +57,16 @@ class RBACConfigLoader:
             raise ValueError(f"Invalid roles config: {e}") from e
 
     def load_policies(self, path: Path | None = None) -> PoliciesConfig:
-        """Read policies.yaml (default base_path/authorization/policies.yaml) into PoliciesConfig.
+        """Read policies.yaml (default access/policies.yaml) into PoliciesConfig.
 
         Raises: FileNotFoundError when the file is absent; ValueError when
         its contents fail validation.
         """
         if path is None:
-            path = self._base_path / "authorization" / "policies.yaml"
+            path = self._root / POLICIES_FILE
 
         if not path.exists():
-            raise FileNotFoundError(f"Policies config not found: {path}")
+            raise self._missing("Policies", path)
 
         with path.open() as f:
             data = load_yaml(f) or {}
@@ -101,8 +104,8 @@ class RBACConfigLoader:
 
     def compute_version_hash(self) -> str:
         """Compute a 16-character SHA256 hash of the raw parsed RBAC YAML content."""
-        roles_path = self._base_path / "authorization" / "roles.yaml"
-        policies_path = self._base_path / "authorization" / "policies.yaml"
+        roles_path = self._root / ROLES_FILE
+        policies_path = self._root / POLICIES_FILE
 
         content: dict[str, Any] = {}
         if roles_path.exists():

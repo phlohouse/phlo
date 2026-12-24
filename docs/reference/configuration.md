@@ -336,7 +336,7 @@ retention:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `authorization.backend` | none | What decides who may do what. `default` reads the roles and rules in `.phlo/authorization/`. |
+| `authorization.backend` | none | What decides who may do what. `default` reads the roles and rules in `access/`. |
 | `authorization.mode` | `optional`, or `required` in production | With `required`, the API answers nobody until a backend is set. |
 | `audit` | `false` | Records every refusal and every change in a log that shows tampering. |
 | `second_factor` | `false` | Asks for a second sign-in step before someone gives access, merges a branch, goes back to an older table or loads one in full. It needs a sign-in service that asks for a code. Regulated mode always asks. |

@@ -315,7 +315,7 @@ def test_files_and_packages_are_put_back(tmp_path: Path, monkeypatch: pytest.Mon
 
     settings.unlink()
     lock.write_text("new")
-    roles = tmp_path / ".phlo" / "authorization" / "roles.yaml"
+    roles = tmp_path / "access" / "roles.yaml"
     roles.parent.mkdir(parents=True)
     roles.write_text("new")
     present["phlo-charts"] = "1"
