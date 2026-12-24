@@ -484,6 +484,7 @@ try {
         { env: 'prod', status: 'available' },
       ],
       default_environment: 'staging',
+      timezone: 'UTC',
     },
   })
   await browser('open', `${base}/`)
