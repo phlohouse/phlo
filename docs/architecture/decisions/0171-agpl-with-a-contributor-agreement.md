@@ -22,6 +22,18 @@ The repository had no licence from November 2025 to July 2026. Without one, nobo
 4. **The separate projects have their own licences.** `stencil` is MIT. `phlo-observe`, `phlo-transform` and `phlo-catalog` are Apache-2.0.
 5. **A project or plugin made with Phlo belongs to its author**, who chooses the licence.
 
+## Why this makes sense (written afterwards)
+
+No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
+
+- **Improvements come back.** Under the AGPL, someone who changes Phlo and offers it to others over a network has to share the changes. The GPL asks for that only when the program itself is handed over, and Phlo is mostly used over a network.
+- **Nobody else can sell a closed Phlo.** MIT and Apache-2.0 allow a company to offer a changed version as a service and to give nothing back. For a project with one maintainer that is a real risk.
+- **It leaves room for income.** Those who cannot accept the AGPL can buy another licence. That works because one party holds the rights, which is what the contributor agreement is for.
+- **It is still open source.** Licences such as the SSPL or the BSL protect more, but the Open Source Initiative does not accept them.
+- **The smaller projects have open licences because they are parts.** `phlo-observe` or `stencil` are only useful if others can build them into their own programs.
+
+What speaks against it: some companies do not allow AGPL software at all, so fewer people will try Phlo at work or contribute to it.
+
 ## Consequences
 
 - Someone who offers a changed Phlo as a service has to publish the changes, or buy a licence.
@@ -30,7 +42,7 @@ The repository had no licence from November 2025 to July 2026. Without one, nobo
 
 ## Alternatives considered
 
-- None are recorded.
+- **MIT or Apache-2.0, the GPL, and the SSPL or BSL.** No comparison was recorded at the time. See the reasons above.
 
 ## Related
 
