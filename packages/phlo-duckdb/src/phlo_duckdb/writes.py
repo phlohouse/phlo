@@ -83,6 +83,8 @@ def _change(change: SqlChange, by: ChangedBy, session: Session) -> SqlChangeResu
             rows = conn.execute(sql).fetchall()
             if attachment.commit_note is not None:
                 conn.execute(attachment.commit_note(by.person, by.said))
+            # A change that was stopped is never made, not even late.
+            session.committing()
             conn.execute("COMMIT")
         except Exception as exc:  # the driver raises its own error types
             # A COMMIT that failed has ended the transaction already.

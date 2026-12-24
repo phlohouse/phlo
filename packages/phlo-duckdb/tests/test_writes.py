@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from dataclasses import replace
 from typing import Any
 
@@ -110,6 +111,29 @@ def test_a_change_that_takes_too_long_is_undone(attachment: EngineAttachment) ->
             )
         )
     assert _rows(attachment, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'big'") == [
+        (0,)
+    ]
+
+
+def test_a_stop_between_two_statements_is_not_lost(
+    attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo_duckdb import writes
+
+    def slow_check(change: Any, policies: Any, layout: Any) -> str:
+        time.sleep(1)  # no statement runs when the time is up
+        return change.sql
+
+    monkeypatch.setattr(writes, "apply_to_change", slow_check)
+    change = read_change("CREATE TABLE raw.late AS SELECT 1", dialect="duckdb", catalog="lake")
+    assert change is not None
+    with pytest.raises(ReadOnlyQueryLimitExceeded):
+        asyncio.run(
+            DuckDBSqlWrite().change(
+                change, scope="lake", ref="main", by=ChangedBy("ann"), seconds=0.3
+            )
+        )
+    assert _rows(attachment, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'late'") == [
         (0,)
     ]
 
