@@ -1183,6 +1183,18 @@ def _wait_and_report_start(
     )
 
 
+def _needed_in_containers(services: list[ServiceDefinition], native: set[str]) -> set[str]:
+    """Those of ``native`` that a container needs, which looks for them on the containers' network."""
+    needed: set[str] = set()
+    waiting = [service for service in services if service.name not in native]
+    known = {service.name: service for service in services}
+    while waiting:
+        for name in native.intersection(waiting.pop().depends_on) - needed:
+            needed.add(name)
+            waiting.append(known[name])
+    return needed
+
+
 def _plan_start_modes(
     native: bool,
     project_name: str,
@@ -1201,6 +1213,7 @@ def _plan_start_modes(
         for svc in resolved_services:
             if dev_manager.can_run_dev(svc):
                 native_service_names.add(svc.name)
+        native_service_names -= _needed_in_containers(resolved_services, native_service_names)
         logger.info(
             "services_start_native_capabilities_resolved",
             project_name=project_name,

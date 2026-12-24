@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+from contextlib import nullcontext
 from typing import Any
 
 import pytest
@@ -184,6 +185,17 @@ class TestHiddenColumns:
         with pytest.raises(ReadOnlyQueryInvalid, match="sales.customers are hidden from you"):
             _change("DELETE FROM sales.customers")
         assert trino.ran == []
+
+    def test_an_entry_for_another_catalog_does_not_count(
+        self, trino: _Trino, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for catalog, refused in (("archive", False), ("iceberg", True)):
+            policies = parse_access_policies(
+                {"access_policies": [{**HIDDEN[0], "catalog": catalog}]}
+            )
+            monkeypatch.setattr(writes, "policies_for_reader", lambda found=policies: found)
+            with pytest.raises(ReadOnlyQueryInvalid) if refused else nullcontext():
+                _change("DELETE FROM sales.customers")
 
     def test_whoever_sees_all_of_it_can_change_it(self, trino: _Trino) -> None:
         with reading_as(Reader(frozenset({"boss"}), frozenset(), frozenset())):

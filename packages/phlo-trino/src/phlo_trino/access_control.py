@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from functools import reduce
 from itertools import combinations
 from typing import Any
 
@@ -158,6 +157,41 @@ def _by_table(access: AccessPolicies) -> list[list[TableAccessPolicy]]:
     return list(tables.values())
 
 
+def in_catalog(entry: TableAccessPolicy, catalog: str) -> bool:
+    """Whether ``entry`` holds in ``catalog``, which can be the one of a branch."""
+    if entry.catalog is None:
+        return True
+    return re.fullmatch(_with_branches(entry.catalog), catalog, re.IGNORECASE) is not None
+
+
+def _with_branches(catalog: str) -> str:
+    return re.escape(catalog) + "(_.*)?"
+
+
+def _by_catalog(
+    entries: Sequence[TableAccessPolicy], *, branches: bool = False
+) -> list[tuple[str, list[TableAccessPolicy]]]:
+    """The entries of one table that hold in each catalog, with what matches the catalog.
+
+    Trino takes the first rule that matches, so catalogs with entries of their
+    own come before all others, and a longer name before one that it begins with.
+    """
+    names = {entry.catalog.lower(): entry.catalog for entry in entries if entry.catalog}
+    found = []
+    for name in sorted(names, key=lambda name: (-len(name), name)):
+        here = [
+            entry
+            for entry in entries
+            if entry.catalog is None
+            or (in_catalog(entry, name) if branches else entry.catalog.lower() == name)
+        ]
+        pattern = _with_branches(names[name]) if branches else re.escape(names[name])
+        found.append((pattern, here))
+    if everywhere := [entry for entry in entries if entry.catalog is None]:
+        found.append((".*", everywhere))
+    return found
+
+
 def _reader_rules(access: AccessPolicies, *, changes: bool) -> list[dict[str, Any]]:
     """The rules of every table for people, whom only phlo knows, those that hide least first.
 
@@ -167,34 +201,36 @@ def _reader_rules(access: AccessPolicies, *, changes: bool) -> list[dict[str, An
     applies them all, to everybody else.
     """
     rules: list[dict[str, Any]] = []
-    for entries in _by_table(access):
-        by_role = [entry for entry in entries if entry.by_role]
-        by_user = [entry for entry in entries if not entry.by_role]
-        chosen = [
-            [*some, *one]
-            for count in range(len(by_role) + 1)
-            for some in combinations(by_role, count)
-            for one in ([], *([entry] for entry in by_user))
-        ]
-        for applying in sorted(chosen, key=len):
-            spared = [entry for entry in entries if entry not in applying]
-            if not spared:
-                continue
-            match = _reader_match(entries, spared, changes=changes)
-            if restriction := combined(applying):
-                rules.extend(_masked_rule(restriction, match, in_views=not changes))
-            else:
-                name = re.escape(entries[0].table_name)
-                rules.append({**match, "table": rf"{name}(\$.*)?", "privileges": _OWN})
-        everything = combined(entries)
-        assert everything is not None
-        match = _reader_match(entries, (), changes=changes)
-        rules.extend(_masked_rule(everything, match, in_views=not changes))
+    for table in _by_table(access):
+        # The preview server has the same tables in catalogs with names of its own.
+        for catalog, entries in _by_catalog(table, branches=True) if changes else [(".*", table)]:
+            by_role = [entry for entry in entries if entry.by_role]
+            by_user = [entry for entry in entries if not entry.by_role]
+            chosen = [
+                [*some, *one]
+                for count in range(len(by_role) + 1)
+                for some in combinations(by_role, count)
+                for one in ([], *([entry] for entry in by_user))
+            ]
+            for applying in sorted(chosen, key=len):
+                spared = [entry for entry in entries if entry not in applying]
+                if not spared:
+                    continue
+                match = _reader_match(entries[0], catalog, spared, changes=changes)
+                if restriction := combined(applying):
+                    rules.extend(_masked_rule(restriction, match, in_views=not changes))
+                else:
+                    name = re.escape(entries[0].table_name)
+                    rules.append({**match, "table": rf"{name}(\$.*)?", "privileges": _OWN})
+            everything = combined(entries)
+            assert everything is not None
+            match = _reader_match(entries[0], catalog, (), changes=changes)
+            rules.extend(_masked_rule(everything, match, in_views=not changes))
     return rules
 
 
 def _reader_match(
-    entries: Sequence[TableAccessPolicy], spared: Collection[TableAccessPolicy], *, changes: bool
+    table: TableAccessPolicy, catalog: str, spared: Collection[TableAccessPolicy], *, changes: bool
 ) -> dict[str, str]:
     """Who reads which table: somebody with the keys of ``spared``."""
     if spared:
@@ -204,14 +240,7 @@ def _reader_match(
         # A view reads its tables as whoever made it, so on the server that
         # people read from, this last rule is for every other user as well.
         user = PEOPLE if changes else ".*"
-    catalogs = {entry.catalog for entry in entries}
-    if not changes or None in catalogs:
-        # The preview server has the same tables in catalogs with names of its own.
-        catalog = ".*"
-    else:
-        # A policy of one catalog also holds in the catalogs of its branches.
-        catalog = "|".join(sorted(re.escape(name) + "(_.*)?" for name in catalogs if name))
-    return {"user": user, "catalog": catalog, "schema": re.escape(entries[0].schema_name)}
+    return {"user": user, "catalog": catalog, "schema": re.escape(table.schema_name)}
 
 
 def _masked_rule(
@@ -256,7 +285,7 @@ def render_allow_list_rules(access: AccessPolicies) -> list[dict[str, Any]]:
                 "schema": re.escape(schema),
             }
             for entries in _by_table(access):
-                restriction = combined(
+                about = [
                     entry
                     for entry in entries
                     if entry.schema_name.lower() == schema.lower()
@@ -267,15 +296,13 @@ def render_allow_list_rules(access: AccessPolicies) -> list[dict[str, Any]]:
                         or entry.catalog.lower() == catalog.lower()
                     )
                     and is_restricted(entry, user, "listed_users")
-                )
-                if restriction is not None:
-                    entry_match = {
-                        **match,
-                        "catalog": re.escape(restriction.catalog)
-                        if restriction.catalog
-                        else match["catalog"],
-                    }
-                    rules.extend(_masked_rule(restriction, entry_match))
+                ]
+                for where, here in (
+                    [(match["catalog"], about)] if catalog and about else _by_catalog(about)
+                ):
+                    restriction = combined(here)
+                    assert restriction is not None
+                    rules.extend(_masked_rule(restriction, {**match, "catalog": where}))
             pattern = ".*" if table == "*" else re.escape(table) + r"(\$.*)?"
             rules.append({**match, "table": pattern, "privileges": ["SELECT"]})
         rules.append({"user": user_match, "privileges": []})
@@ -289,31 +316,32 @@ def render_table_rules(access: AccessPolicies) -> list[dict[str, Any]]:
     who may only read, but for the users that they spare by name.
     """
     rules = render_allow_list_rules(access)
-    for entries in _by_table(access):
-        by_role = [entry for entry in entries if entry.by_role]
-        for_all = combined(by_role)
-        spared = reduce(
-            set.intersection, [set(one.except_users or ()) for one in by_role] or [set()]
-        )
-        readers = {"group": READ_GROUP, "user": _all_but(sorted(spared))}
-        for entry in entries:
-            if entry.by_role:
-                continue
-            match = {"user": _users_regex(entry), **_where(entry)}
+    for table in _by_table(access):
+        for catalog, entries in _by_catalog(table):
+            where = {"catalog": catalog, "schema": re.escape(entries[0].schema_name)}
+            by_role = [entry for entry in entries if entry.by_role]
+            by_user = [entry for entry in entries if not entry.by_role]
+            # Whom an entry about roles spares by name, the others can still limit.
+            named = sorted({user for entry in by_role for user in entry.except_users or ()})
+            for user in named:
+                applying = [entry for entry in by_role if user not in (entry.except_users or ())]
+                applying += [
+                    entry for entry in by_user if is_restricted(entry, user, "listed_users")
+                ]
+                if restriction := combined(applying):
+                    match = {"user": re.escape(user), "group": READ_GROUP, **where}
+                    rules.extend(_masked_rule(restriction, match))
+            for_all = combined(by_role)
+            for entry in by_user:
+                match = {"user": _users_regex(entry), **where}
+                if for_all is not None:
+                    # Those whom an entry about roles spares are not told apart here.
+                    rules.extend(_masked_rule(entry.also(for_all), {**match, "group": READ_GROUP}))
+                rules.extend(_masked_rule(entry, match))
             if for_all is not None:
-                # Those whom an entry about roles spares are not told apart here.
-                rules.extend(_masked_rule(entry.also(for_all), {**match, "group": READ_GROUP}))
-            rules.extend(_masked_rule(entry, match))
-        if for_all is not None:
-            rules.extend(_masked_rule(for_all, {**readers, **_where(for_all)}))
+                readers = {"group": READ_GROUP, "user": _all_but(named)}
+                rules.extend(_masked_rule(for_all, {**readers, **where}))
     return [*rules, *_reader_rules(access, changes=True)]
-
-
-def _where(entry: TableAccessPolicy) -> dict[str, str]:
-    return {
-        "catalog": re.escape(entry.catalog) if entry.catalog else ".*",
-        "schema": re.escape(entry.schema_name),
-    }
 
 
 # Groups Trino's file group provider reads from the identities the stack's services

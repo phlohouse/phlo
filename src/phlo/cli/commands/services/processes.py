@@ -9,7 +9,7 @@ import asyncio
 import os
 import signal
 import time
-from collections.abc import Callable, Coroutine, Iterable, Mapping
+from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -141,13 +141,41 @@ def running(root: Path) -> list[str]:
     return sorted(_running(_load_native_state(root)))
 
 
+def _in_order(names: Collection[str]) -> list[ServiceDefinition]:
+    """The named services, each after those that it needs. Any other can be a container."""
+    from phlo.orchestrators.selection import active_orchestrator_name
+
+    known = ServiceDiscovery().discover()
+    orchestrator = active_orchestrator_name()
+    seen: set[str] = set()
+    ordered: list[ServiceDefinition] = []
+
+    def add(name: str) -> None:
+        if name in seen or name not in known:
+            return
+        seen.add(name)
+        service = known[name]
+        for needed in _needs(service):
+            add(needed)
+        if name in names:
+            ordered.append(service)
+        if "orchestrator" in service.client_of:
+            for other in known.values():
+                if other.orchestrator == orchestrator:
+                    add(other.name)
+
+    for name in sorted(names):
+        add(name)
+    return ordered
+
+
 def restart(names: Iterable[str]) -> None:
     """Stop services that are processes and start them again, with the present settings."""
     names = set(names)
     if not names:
         return  # To stop, no name at all means every service.
+    again = _in_order(names)
     stop(names)
-    again = [service for service in _selected(names) if service.name in names]
     _start_native_processes(again, get_project_name(), uuid4().hex, True, True, lambda _names: None)
     if gone := names - set(running(Path.cwd())):
         raise click.ClickException(f"{', '.join(sorted(gone))} did not start again.")
