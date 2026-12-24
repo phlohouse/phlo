@@ -61,7 +61,6 @@ def publish_marts(context):
 `tables_to_publish` maps the name in Postgres to the table in Trino. `deps` names the assets that build those tables, so the copy is made after them.
 
 ```bash
-uv run phlo services restart --service dagster-code
 uv run phlo materialize publish_marts
 ```
 

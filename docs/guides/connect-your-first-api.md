@@ -107,10 +107,9 @@ Next: phlo materialize dlt_service_requests
 
 ## 5. Load one day
 
-Dagster, which runs your loads, reads new files when its `dagster-code` service restarts. Restart it, then load 15 January:
+Load 15 January:
 
 ```bash
-uv run phlo services restart --service dagster-code
 uv run phlo materialize dlt_service_requests --partition 2025-01-15
 ```
 

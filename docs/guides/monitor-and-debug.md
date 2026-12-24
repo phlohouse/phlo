@@ -323,7 +323,7 @@ It needs macOS or Linux, and the helper.
 | A partition is refused | Use `--partition YYYY-MM-DD`, with a date the asset covers. Leave it out for an asset that has no partitions. |
 | Validation failed | `phlo why` names the column and the rule. Fix the data or [the rule](add-quality-checks.md). |
 | `Catalog ... not found` in a query | Name the catalog: `iceberg.raw.events`, not `raw.events`. |
-| Your code change has no effect | `phlo services restart --service dagster-code`. |
+| A schedule, or Dagster's own page, still uses the old code | `phlo services restart --service dagster-code`. `phlo materialize` always uses the new code. |
 | A new asset does not appear | `phlo doctor`, then `phlo logs --all dagster-code --lines 50` for an import error. |
 
 ## Related

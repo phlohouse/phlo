@@ -9,7 +9,6 @@ from typing import Any
 from phlo.backup import schedule
 from phlo.backup.checks import read_checks
 from phlo.backup.engine import DEFAULT_DIR, list_backups
-from phlo.backup.stack import StackError, require_containers
 from phlo.config.project import load_backup_config
 from phlo.config_schema import BackupConfig
 
@@ -18,15 +17,9 @@ def overview(project_dir: Path) -> dict[str, Any]:
     """Everything someone needs to know before they rely on, or go back to, a backup."""
     root = Path(project_dir).resolve()
     config = load_backup_config(root)
-    try:
-        require_containers(root)
-        not_possible = None
-    except StackError as exc:
-        not_possible = str(exc)
     checks = read_checks(root)
     remote = config.remote
     return {
-        "not_possible": not_possible,
         "backups": [
             {**row, "checked": checks.get(str(row["backup_id"]))} for row in list_backups(root)
         ],

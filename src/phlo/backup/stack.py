@@ -68,7 +68,8 @@ def _settings(project_dir: Path) -> dict[str, Any]:
     return read_project_document(project_dir)
 
 
-def _read_project_name(project_dir: Path) -> str:
+def project_name(project_dir: Path) -> str:
+    """The name the project's stack and its backups carry."""
     return stack_name(_settings(project_dir).get("name"), project_dir)
 
 
@@ -81,11 +82,10 @@ def _read_backend_name(project_dir: Path) -> str | None:
 
 
 def require_containers(project_dir: Path) -> None:
-    """Refuse a project without containers, whose backup is a copy of its folder."""
+    """Refuse a project without containers for what only a container stack has."""
     if _read_backend_name(project_dir) == "none":
         raise StackError(
-            "This project runs without containers, so its data is ordinary files in the "
-            "project folder. Run `phlo services stop`, then copy the folder."
+            "This project runs without containers, so it has no container stack to do this with."
         )
 
 
@@ -101,7 +101,7 @@ class ComposeStack:
                 f"{self.project_dir} has no .phlo/docker-compose.yml. "
                 "Run `phlo services init` in the project first."
             )
-        self.project_name = _read_project_name(self.project_dir)
+        self.project_name = project_name(self.project_dir)
         self.backend = backend or select_container_backend(
             cli_backend=None, config_backend=_read_backend_name(self.project_dir)
         )

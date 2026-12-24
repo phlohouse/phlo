@@ -22,6 +22,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from phlo.cache_folders import mark_cache
 from phlo.config.network import inside_container
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
@@ -37,12 +38,12 @@ BINARY_NAME = "phlo-transform"
 # published image (ENGINE_IMAGE) and `phlo transform install` downloads it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
-ENGINE_REVISION = "951b6e9dec8dbd1b05229b84f12d89484ae8c0d0"
+ENGINE_REVISION = "db7a2d279ec97ce4550e18a24061fed8b71b43a0"
 # The engine repository publishes each main commit's binaries as an image, for
 # Linux, macOS and Windows. Service images copy the engine from it by digest and
 # the host downloads its own, so neither compiles Rust.
 ENGINE_IMAGE_REPOSITORY = "ghcr.io/phlohouse/phlo-transform-engine"
-ENGINE_IMAGE_DIGEST = "sha256:d84f0537e5271db94173d227575f8152861ac5f22c642b6524ee9b93ad72e649"
+ENGINE_IMAGE_DIGEST = "sha256:7a5e88f57ef8e4b5a6bc2a7ea2069e23debbd79b279a945f5d64f80a5f150c2a"
 ENGINE_IMAGE = f"{ENGINE_IMAGE_REPOSITORY}:{ENGINE_REVISION}@{ENGINE_IMAGE_DIGEST}"
 
 
@@ -402,7 +403,7 @@ def install_from_source(
                 message=f"cargo could not build phlo-transform at {ENGINE_REVISION}",
                 suggestions=["Read cargo's output above", "Check network access to github.com"],
             )
-        destination.mkdir(parents=True, exist_ok=True)
+        mark_cache(destination)
         staged = destination / f".{binary_name()}.tmp"
         shutil.copyfile(built, staged)
     staged.chmod(0o755)

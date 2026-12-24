@@ -29,6 +29,7 @@ from phlo.config_schema import (
     EnvironmentTarget,
     InfrastructureConfig,
     ProjectConfig,
+    SchedulesConfig,
     ServiceConfig,
     WapConfig,
     validate_environment_targets,
@@ -271,6 +272,12 @@ def project_timezone(project_root: Path | None = None) -> ZoneInfo:
     """The time zone of the project's days and schedules: ``timezone`` in phlo.yaml, or UTC."""
     root = project_root or _default_project_root()
     return ZoneInfo(load_project_model(root).timezone)
+
+
+def load_schedules_config(project_root: Path | None = None) -> SchedulesConfig:
+    """The project's ``schedules:`` block; absent means its defaults."""
+    root = project_root or _default_project_root()
+    return load_project_model(root).schedules
 
 
 @project_root_cached

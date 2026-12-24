@@ -48,12 +48,23 @@ One row is one day, one city and one category. Behind it you can still change ev
 
 ## 2. Promise its columns
 
-Others now depend on five columns. Write them down, so that Phlo can hold you to it. Create `contracts/daily_sales.toml`:
+Others now depend on five columns. Write them down, so that Phlo can hold you to it. Start with who uses them. Create `contracts/gold.daily_sales.toml`:
 
 ```toml
 # Used by finance (a file each morning). Ask them before you change this.
-[model."gold.daily_sales"]
-contract = { enforced = true }
+```
+
+Phlo can fill in the rest, because it knows the table:
+
+```bash
+uv run phlo transform contract daily_sales
+```
+
+It adds to `contracts/gold.daily_sales.toml`:
+
+```toml
+[model."gold.daily_sales".contract]
+enforced = true
 
 [model."gold.daily_sales".columns]
 sold_on = { type = "date" }
@@ -84,38 +95,7 @@ You may still *add* a column at any time. That breaks nobody.
 
 ## 3. Send finance a file every morning
 
-Finance works in a spreadsheet. They do not want a new tool, they want a file in the same place every day. An *export* writes files and delivers them. Create `workflows/exports.py`:
-
-```python
-"""What the shop gives to other teams."""
-
-import csv
-
-import phlo
-from phlo.exports import ExportContext
-
-COLUMNS = ["sold_on", "city", "category", "orders", "revenue"]
-
-
-@phlo.export(
-    name="daily_sales_file",
-    destination=".phlo/exports",
-    outputs={"sales": "daily-sales.csv"},
-    depends_on=["daily_sales"],
-    resources=["duckdb"],
-    deliver_to=["finance_folder"],
-    cron="0 6 * * *",
-)
-def daily_sales_file(context: ExportContext) -> None:
-    query = context.select("gold.daily_sales", COLUMNS)
-    rows = context.runtime.resources["duckdb"].execute(query)
-    with (context.staging_dir / "daily-sales.csv").open("w", encoding="utf-8", newline="") as file:
-        writer = csv.writer(file)
-        writer.writerow(COLUMNS)
-        writer.writerows(sorted(rows))
-```
-
-Then say in `phlo.yaml` where `finance_folder` is. Here it is a folder on your own computer, so that you can try it:
+Finance works in a spreadsheet. They do not want a new tool, they want a file in the same place every day. An *export* writes a table to a file and delivers it. Put this at the end of `phlo.yaml`:
 
 ```yaml
 exports:
@@ -123,15 +103,21 @@ exports:
     finance_folder:
       to: file:///tmp/finance
       layout: latest
+  tables:
+    daily_sales_file:
+      table: gold.daily_sales
+      to: finance_folder
 ```
 
-`layout: latest` replaces the file each time, so finance can always open the same one. Without it, every run gets a folder of its own.
+The first part says where `finance_folder` is. Here it is a folder on your own computer, so that you can try it. `layout: latest` replaces the file each time, so finance can always open the same one. Without it, every run gets a folder of its own.
+
+The second part says which table goes there. `daily_sales_file` is a name that you choose.
 
 Write the file and look at it:
 
 ```bash
 uv run phlo materialize daily_sales_file
-head -3 /tmp/finance/daily_sales_file/daily-sales.csv
+head -3 /tmp/finance/daily_sales_file/daily_sales.csv
 ```
 
 ```text
@@ -142,12 +128,12 @@ sold_on,city,category,orders,revenue
 
 Four things happen here that a script with a `COPY` command would not do for you:
 
-- **It waits.** The export has the same time as the models, so it runs in the same run, after the table it needs. If a check on that table fails, there is no file with wrong numbers. Finance keeps yesterday's.
+- **It waits.** The export runs at the time from chapter 3, like everything else, and after the table it needs. If a check on that table fails, there is no file with wrong numbers. Finance keeps yesterday's.
 - **It is all or nothing.** Phlo first writes the file completely, and only then puts it in place. Nobody can open half a file.
 - **It leaves a record.** Next to the file is a `manifest.json` with the run that made it, its size and its checksum. If someone asks which numbers they had on Tuesday, `.phlo/exports` still has every version.
 - **It tells you when it fails.** It is an asset like all others, so the alerts from chapter 3 cover it.
 
-A real finance team will not look in a folder on your computer. Change `to:` to the place where they do look, such as an SFTP server, cloud storage or a database. The Python stays the same. [Export and send files](../guides/export-files.md#4-store-the-passwords-of-the-destinations) has the settings for each.
+A real finance team will not look in a folder on your computer. Change `to:` to the place where they do look, such as an SFTP server, cloud storage or a database. A database gets a table in place of a file. [Export and send files](../guides/export-files.md) has the settings for each, and shows how to write an export in Python when one table is not enough.
 
 ## 4. Let a dashboard ask for the revenue
 
@@ -194,7 +180,7 @@ Know what you give away. A puddle is a folder, and someone who can read that fol
 Two things to check before you share any table:
 
 - **Can a row still be about one person?** More than a third of the rows in `daily_sales` are about a single order. Somebody who knows that Ann was the only one in Glasgow to buy paper on Monday now knows what she paid. For finance that is fine, since they send the bills. For a public dashboard you would show weeks instead of days.
-- **Does a column have to be hidden from some people?** You can say so once, in a file in `access/tables/`. [Limit who sees what](../reference/access-policies.md) shows how. The export above respects it, because it asks for its columns with `context.select`. A query that you write out yourself does not. [Export and send files](../guides/export-files.md#why-use-contextselect) explains the difference.
+- **Does a column have to be hidden from some people?** You can say so once, in a file in `access/tables/`. [Limit who sees what](../reference/access-policies.md) shows how. The export above respects it. An export that you write in Python does so only when it asks for its columns with `context.select`. [Export and send files](../guides/export-files.md#why-use-contextselect) explains the difference.
 
 [Privacy and access](../concepts/privacy-and-access.md) goes deeper into both.
 
@@ -217,11 +203,11 @@ Do it in three steps, with time between them:
       gold.daily_sales: new column product_group
     ```
 
-    A new column, and no number that differs. Add it to the contract and to `COLUMNS` as well, and put it live.
+    A new column, and no number that differs. Add it to the contract as well, and put it live. The file for finance has every column of the table, so it gets this one too.
 
 2. **Tell everyone, with a date.** "From 1 May the column `category` is gone. Please use `product_group`, it is already there." The comment in the contract says who everyone is.
 
-3. **Remove the old one on that date,** from the contract, the query and `COLUMNS`, in one commit. If you forget the contract, Phlo refuses to build.
+3. **Remove the old one on that date,** from the contract and the query, in one commit. If you forget the contract, Phlo refuses to build.
 
 This is called *expand and contract*. It is slower than a rename and nobody has a bad morning. It also works for a change of meaning. If `revenue` should leave out tax from now on, do not change the number under the same name. Add `revenue_without_tax`.
 
@@ -235,7 +221,7 @@ You do not have to keep this change. The finished example in the repository has 
 | Connect Power BI, Tableau or Metabase to the tables | A lake, which has a SQL server for them. See [Connect tools](../guides/connect-tools.md) |
 | Let somebody approve the new numbers before others see them | A lake. See [Write, audit, publish](../concepts/write-audit-publish.md) |
 
-`phlo migrate stack` moves this project there, with its tables. The models, the contract and the metrics come along unchanged. On a lake, the export asks `trino` for its rows in place of `duckdb`.
+`phlo migrate stack` moves this project there, with its tables. The models, the contract, the export and the metrics come along unchanged.
 
 ## What you have built
 

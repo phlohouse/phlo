@@ -24,9 +24,10 @@ COURSE = ROOT / "docs" / "learn"
 EXAMPLE = ROOT / "examples" / "online-shop"
 SHOP = ROOT / "src" / "phlo" / "cli" / "templates" / "online_shop" / "shop.py"
 # "Create `a.py`:", "Add to `a.py`:", "Change `name` in `a.py` to:", "Replace the top of
-# `a.py` with:" and "Add to each load in `a.py`:", then a code block.
+# `a.py` with:", "Add to each load in `a.py`:" and, for a command that does it, "It adds to
+# `a.py`:", then a code block.
 STEP = re.compile(
-    r"(?P<verb>Create|Add to each load in|Add to|Change|Replace the top of)"
+    r"(?P<verb>Create|Add to each load in|Add to|It adds to|Change|Replace the top of)"
     r"(?: `(?P<name>\w+)` in)? `(?P<path>[\w./-]+)`(?: to| with)?:\n\n"
     r"```\w+\n(?P<code>.*?)\n```",
     re.DOTALL,
@@ -54,7 +55,7 @@ def apply_step(step: re.Match[str], source: str | None) -> str:
     if step["verb"] == "Create":
         assert source is None, f"the course creates {step['path']} twice"
         return code + "\n"
-    if step["verb"] == "Add to":
+    if step["verb"] in {"Add to", "It adds to"}:
         return f"{source.rstrip()}\n\n\n{code}\n" if source else code + "\n"
     assert source is not None, f"the course changes {step['path']} before it creates it"
     if step["verb"] == "Replace the top of":
@@ -79,11 +80,7 @@ def _lines(text: str) -> list[str]:
 
 def test_course_builds_the_finished_example() -> None:
     files = _follow_the_course()
-    assert len(files) >= 9, f"only found steps for {sorted(files)}"
-    # `phlo init` writes the first lines of phlo.toml, and the course adds to them.
-    settings = _lines((EXAMPLE / "phlo.toml").read_text(encoding="utf-8"))
-    added = _lines(files.pop("phlo.toml"))
-    assert settings[-len(added) :] == added
+    assert len(files) >= 8, f"only found steps for {sorted(files)}"
     for path, content in files.items():
         assert _lines(content) == _lines((EXAMPLE / path).read_text(encoding="utf-8")), path
 

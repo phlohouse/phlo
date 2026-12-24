@@ -202,6 +202,26 @@ Without this block, passwords stay in the project. `uv run phlo secrets use open
 
 ## Running pipelines
 
+### `schedules`
+
+What runs by itself, and what Phlo does when a run was missed. It works the same on Dagster, Airflow and DBOS. On a puddle, `uv run phlo worker` or a running `dbos-worker` service starts the runs.
+
+```yaml
+schedules:
+  cron: 0 6 * * *
+  tidy: 0 4 * * 0
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `cron` | none | When every load, model and export runs that has no `cron` of its own, each after what it reads. Without it, only assets with a `cron` run by themselves. `cron="never"` on an asset keeps it out. |
+| `catch_up_days` | `7` | How many days back a scheduled run looks for days that were missed, to load them too. `0` loads only the latest day. |
+| `late_after_hours` | `2` | How long after its scheduled time a table counts as late. A table with `freshness_hours` goes by those. |
+| `heartbeat` | none | A web address that Phlo requests every 5 minutes while schedules run. An outside service then tells you when the requests stop. |
+| `tidy` | none | When to [tidy every table](../guides/maintain-a-table.md#tidy-on-a-schedule). To keep old versions for longer than 7 days, write `{cron: 0 4 * * 0, keep_days: 30}`. |
+
+Times are in the project's `timezone`.
+
 ### `wap`
 
 *Write, audit, publish*: new data goes to a branch that nobody reads, and is published once its checks pass.
@@ -282,6 +302,18 @@ exports:
 | `to` | required | The address: `s3://`, `sftp://`, `postgresql://`, `clickhouse://` or `file:///`. |
 | `layout` | `runs` | For files: `runs` keeps a folder for every run, `latest` keeps one folder and replaces it. |
 | other keys | | The destination's own settings, such as `schema`, `tables`, `mode` and passwords. |
+
+`exports.tables` exports a table without any code. Each name becomes an asset. `orders_file: gold.orders` is enough to write a CSV file. The longer form has these keys:
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `table` | required | The table, as `schema.table`. |
+| `columns` | all | The columns to export, in this order. |
+| `to` | none | One of the destinations above, or a list of them. |
+| `file` | the table's name | The file name, ending in `.csv` or `.parquet`. |
+| `cron` | [`schedules.cron`](#schedules) | A schedule for this export alone, or `never`. |
+
+[Export and send files](../guides/export-files.md#export-a-table) shows both forms.
 
 ### `connections`
 

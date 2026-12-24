@@ -1,8 +1,0 @@
-# Phlo Transform workspace. SQL models live in transforms/ or
-# workflows/NAME/transforms/; each file is one model named after its path.
-[transform]
-default_materialization = "table"
-
-
-[phlo_transform.schedules]
-"*" = "0 6 * * *"

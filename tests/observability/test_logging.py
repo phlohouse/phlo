@@ -154,9 +154,11 @@ def test_domain_logging_redacts_before_application_setup(
     configuration = structlog.get_config()
     try:
         structlog.reset_defaults()
+        get_domain_logger("early.discovery").debug("not_for_a_script")
         get_domain_logger("early.discovery").warning("early_event", password="early-value")
         output = capsys.readouterr().out
         assert "early_event" in output
+        assert "not_for_a_script" not in output
         assert "<redacted>" in output
         assert "early-value" not in output
     finally:

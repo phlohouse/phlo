@@ -271,6 +271,49 @@ def test_failed_run_materialises_as_failure(
     assert materializations[0].status == "failure"
 
 
+def test_a_failed_test_shows_the_rows_it_returned(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+) -> None:
+    payload = {
+        "status": "failed",
+        "models": [{"model": "analytics.orders", "status": "passed"}],
+        "tests": [
+            {
+                "test": "analytics.orders.generated.not_null_id",
+                "status": "failed",
+                "row_count": 4,
+                "sql": "SELECT * FROM orders WHERE id IS NULL",
+                "failure": {"category": "test", "message": "test returned 4 row(s)"},
+            }
+        ],
+    }
+    asked: list[str | None] = []
+
+    def rows(sql: str | None, root: Path) -> list[dict[str, object]]:
+        asked.append(sql)
+        return [{"id": None, "amount": 7}]
+
+    monkeypatch.setattr(assets_module, "failed_rows", rows)
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (payload, _invocation(returncode=1))
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    results = list(specs["orders"].run.fn(FakeRuntimeContext()))
+
+    assert asked == ["SELECT * FROM orders WHERE id IS NULL"]
+    check = next(result for result in results if isinstance(result, CheckResult))
+    assert check.metadata["failed_rows"] == [{"id": None, "amount": 7}]
+    written = next(result for result in results if isinstance(result, MaterializeResult))
+    assert written.metadata["error"].splitlines()[1:] == [
+        f"Rows that failed {check.check_name} (first 1 of 4):",
+        "  id=null, amount=7",
+    ]
+
+
 def test_missing_test_report_is_a_failure(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -24,7 +24,6 @@ export type Backup = z.infer<typeof backupSchema>
 const backupsSchema = lookSchema(
   z.object({
     // Why this lakehouse is backed up another way.
-    not_possible: z.string().nullable(),
     backups: z.array(backupSchema),
     schedule: z.object({
       state: z.enum(['off', 'ok', 'failed', 'never_run', 'missed']),

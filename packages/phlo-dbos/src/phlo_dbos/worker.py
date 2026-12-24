@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.config.source_files import project_files
 from phlo.deploy.hold import Hold, current_hold
 from phlo.logging import get_logger
 from sqlalchemy.exc import OperationalError
@@ -79,41 +80,6 @@ def supervise() -> int:
         stopping.wait(_AGAIN_SECONDS)
         if stopping.is_set():
             return 0
-
-
-# What Python, dbt and phlo's own dbt set-up write while assets run. Each run reads the
-# profile anew, and the host and the container write their own address of the query engine to it.
-_WRITTEN_WHILE_RUNNING = frozenset(
-    {"target", "logs", "dbt_packages", "__pycache__", "profiles.yml", ".user.yml"}
-)
-
-
-def project_files(root: Path) -> dict[str, tuple[int, int]]:
-    """What a change means the project must be imported again, with size and time."""
-    found: dict[str, tuple[int, int]] = {}
-    from phlo.config.layout import project_env_paths
-    from phlo.config.project_file import project_file_names
-    from phlo.config.project_secrets import encrypted_secrets_path
-    from phlo.config.workspace_files import workspace_file_names
-
-    state = root / ".phlo"
-    names = [*project_file_names(root), *workspace_file_names(root)]
-    candidates = [root / name for name in names]
-    candidates += [*project_env_paths(state), encrypted_secrets_path(state)]
-    for folder in ("workflows", "transforms", "contracts"):
-        candidates += [
-            path
-            for path in (root / folder).rglob("*")
-            if not _WRITTEN_WHILE_RUNNING.intersection(path.relative_to(root).parts)
-        ]
-    for path in candidates:
-        try:
-            info = path.stat()
-        except OSError:
-            continue
-        if path.is_file():
-            found[str(path)] = (info.st_mtime_ns, info.st_size)
-    return found
 
 
 class Launcher:

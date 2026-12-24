@@ -88,41 +88,28 @@ It prints what it will run, and when:
          watch dlt_files: dlt_files
 ```
 
-The worker runs everything that happens by itself: `cron=` schedules, `watch=`, alerts about old data, and retention policies.
+The worker runs everything that happens by itself: `cron=` schedules, `watch=`, alerts about late tables, tidying, and retention policies.
 
 - Times are in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone), which is UTC until you choose one.
 - Assets with the same `cron` run together, in the order they depend on each other.
 - If a run is still going when the next one is due, the next one waits.
-- If the worker was stopped for a while, it makes up the missed times with one run.
+- If the worker was stopped for a while, it makes up the missed times. It loads each day that was missed, oldest first, and builds the models once at the end. It looks back [seven days](../reference/configuration.md#schedules), unless you choose another number.
 - When you change your code or settings, the worker picks them up by itself.
 - When you stop the worker, its runs stop too. They continue when you start it again.
 
 You can run one worker per project.
 
-### Keep the worker running on a Linux server
+### Keep the worker running
 
-Create `/etc/systemd/system/phlo-notes.service`. Change the user and the paths to yours:
-
-```ini
-[Unit]
-After=network-online.target
-
-[Service]
-User=phlo
-WorkingDirectory=/srv/notes
-ExecStart=/srv/notes/.venv/bin/phlo worker
-Restart=always
-TimeoutStopSec=60
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Then start it. It also starts again after a reboot:
+Add the worker as a service, start it, and let it start again after a reboot:
 
 ```bash
-sudo systemctl enable --now phlo-notes
+uv run phlo services add dbos-worker
+uv run phlo services start
+uv run phlo services boot enable
 ```
+
+It needs no `sudo`. On Linux and macOS it adds a line to your own list of scheduled commands, called the crontab. On Windows it uses Task Scheduler. `uv run phlo services boot disable` takes it back.
 
 ## Use DBOS on a lake
 

@@ -22,6 +22,7 @@ def _register_commands() -> click.Group:
         return services_group
 
     from phlo.cli.commands.services.add import add_cmd
+    from phlo.cli.commands.services.boot import boot_group
     from phlo.cli.commands.services.exec import exec_cmd
     from phlo.cli.commands.services.init import init_cmd
     from phlo.cli.commands.services.list import list_cmd
@@ -49,6 +50,7 @@ def _register_commands() -> click.Group:
     services_group.add_command(reset_cmd)
     services_group.add_command(restart_cmd)
     services_group.add_command(status_cmd)
+    services_group.add_command(boot_group)
     services_group.add_command(add_cmd)
     services_group.add_command(remove_cmd)
     services_group.add_command(tools_cmd)

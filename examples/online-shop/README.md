@@ -5,13 +5,12 @@ The finished project of the course [Build a lakehouse for a shop](../../docs/lea
 | Path | What it is |
 | --- | --- |
 | `workflows/ingestion/shop.py` | Five loads, from the shop's database and the payment company's files, and what each row must look like |
-| `workflows/exports.py` | The file that finance gets each morning |
 | `transforms/` | The silver and gold tables |
 | `tests/payments_match_orders.sql` | The check that the payments agree with the orders |
 | `semantic/shop.yml` | What revenue means |
-| `backup.sh` | The nightly backup on a server |
-| `phlo.toml` | When the models are built |
-| `contracts/daily_sales.toml` | What is promised about `daily_sales` |
+| `contracts/gold.daily_sales.toml` | What is promised about `daily_sales` |
+
+`phlo.yaml` and `phlo.toml` are not here, because `phlo init` writes them. The course adds to `phlo.yaml` when everything runs, and the file that finance gets each morning.
 
 The shop itself, `shop.py`, comes with the project template `online-shop`. To run all this without following the course, make a project from the template and copy these files over it:
 
@@ -20,11 +19,14 @@ uvx --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo"
 cp -r examples/online-shop/. shop/
 cd shop
 cat >> phlo.yaml <<'END'
+schedules:
+  cron: "0 6 * * *"
 exports:
   destinations:
     finance_folder: {to: "file:///tmp/finance", layout: latest}
+  tables:
+    daily_sales_file: {table: gold.daily_sales, to: finance_folder}
 END
-uv run python -c "import secrets; print(secrets.token_hex(32))" | uv run phlo secrets set PHLO_PII_HASH_KEY --stdin
 uv run python shop.py trouble new-column 2025-03-09
 uv run phlo materialize --select "*" --partition-range 2025-03-03..2025-03-09
 uv run phlo semantic query --metric revenue --by category

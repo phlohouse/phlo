@@ -78,7 +78,6 @@ This builds in your project's lakehouse. To try the models in a scratch DuckDB f
 ## 3. Run them in Dagster
 
 ```bash
-uv run phlo services restart --service dagster-code
 uv run phlo materialize stg_orders
 uv run phlo materialize orders
 ```
@@ -102,7 +101,15 @@ On the left is the table, on the right the asset. A line here also wins over wha
 
 ## Rebuild models on a schedule
 
-A `cron` on a load runs that load only. To rebuild your models after it, give them the same `cron` in `phlo.toml`:
+The simplest is one time for the whole project. Then every load and model runs at that time, in the right order:
+
+```yaml
+# phlo.yaml
+schedules:
+  cron: 0 6 * * *
+```
+
+A `cron` on a load runs that load only. To rebuild your models after such a load, or at a time of their own, give them a `cron` in `phlo.toml`:
 
 ```toml
 [phlo_transform.schedules]
@@ -111,23 +118,31 @@ A `cron` on a load runs that load only. To rebuild your models after it, give th
 
 Each model then waits for the tables it reads, and is not built if one of them failed. Times are in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone), which is UTC until you choose one.
 
-The name on the left is a model, such as `analytics.orders`, or a pattern, such as `gold.*`. If several lines fit a model, the last one counts. Phlo refuses a line that fits no model.
+The name on the left is a model, such as `analytics.orders`, or a pattern, such as `gold.*`. If several lines fit a model, the last one counts. Phlo refuses a line that fits no model. `"never"` in place of a time keeps a model out of every schedule.
 
-## Promise the columns of a table
+## Promise a model's columns
 
-When others use a table, write down its columns. Phlo then refuses to build a model that no longer has them. This is a *contract*. Put it in a file in `contracts/`, such as `contracts/orders.toml`:
+A contract lists the columns that a model must have, with their types. If a change breaks it, the model is not built. This writes one from the columns that the model has now:
+
+```bash
+uv run phlo transform contract analytics.orders
+```
+
+It goes into `contracts/analytics.orders.toml`:
 
 ```toml
-# Used by finance. Ask them before you change this.
-[model."analytics.orders"]
-contract = { enforced = true }
+[model."analytics.orders".contract]
+enforced = true
 
 [model."analytics.orders".columns]
 customer_id = { type = "bigint" }
 order_count = { type = "bigint" }
+revenue = { type = "decimal" }
 ```
 
-Phlo reads every `.toml` file in `contracts/`. How you divide them is up to you. A contract in `phlo.toml` works too, but one model can have its contract in one place only.
+`--dry-run` only shows it. Read it, and take out the columns that you do not want to promise. If the model already has a contract, the command changes nothing and names the columns that the contract leaves out. [Schema changes and contracts](../concepts/schema-changes-and-contracts.md) says when this is worth it.
+
+Phlo reads every `.toml` file in `contracts/`, so you can also divide them in another way. A contract in `phlo.toml` works too, but one model can have its contract in one place only.
 
 ## Split phlo.toml
 

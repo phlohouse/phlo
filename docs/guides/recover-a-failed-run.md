@@ -33,13 +33,7 @@ See [Control how rows are written](control-how-rows-are-written.md) for how each
 
 ## 3. Run it again
 
-After a code change, load it first:
-
-```bash
-uv run phlo services restart --service dagster-code
-```
-
-Then run the asset for the partition that failed:
+Run the asset for the partition that failed. If you changed the code, the run uses the new version:
 
 ```bash
 uv run phlo materialize dlt_events --partition 2025-01-15

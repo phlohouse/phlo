@@ -43,6 +43,7 @@ from phlo.capabilities.refs import is_try_ref
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
+from phlo.failed_rows import failed_rows, rows_text
 from phlo.logging import get_logger
 from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.wap_approval import model_approval
@@ -565,7 +566,7 @@ def _run_models(
     events.finish(error=error, payload=payload)
     return RunGroupResult(
         outcomes={
-            key: _model_results(workspace, model, key, settings, payload)
+            key: _model_results(workspace, model, key, settings, payload, published=copy is None)
             for key, model in models.items()
         },
         error=error,
@@ -599,7 +600,16 @@ def _failure_text(
         for result in results
         if isinstance(result, CheckResult) and not result.passed
     ]
-    return {"error": "; ".join(failed)} if failed else {}
+    rows = "".join(
+        rows_text(
+            result.check_name,
+            result.metadata.get("failed_rows") or [],
+            result.metadata.get("row_count"),
+        )
+        for result in results
+        if isinstance(result, CheckResult) and not result.passed
+    )
+    return {"error": "; ".join(failed) + rows} if failed else {}
 
 
 def _model_results(
@@ -608,8 +618,14 @@ def _model_results(
     key: str,
     settings: TransformSettings,
     payload: dict,
+    *,
+    published: bool = True,
 ) -> list[MaterializeResult | CheckResult]:
-    """Attribute model and owned-test evidence without inheriting sibling failures."""
+    """Attribute model and owned-test evidence without inheriting sibling failures.
+
+    ``published`` is false when the run wrote private copies, whose rows the
+    project's query engine does not serve.
+    """
     model_report = next(
         (
             item
@@ -631,6 +647,11 @@ def _model_results(
     for test in workspace.tests_for(model.name):
         outcome = test_results.get(test.name)
         passed = outcome is not None and str(outcome.get("status")) == "passed"
+        rows = (
+            failed_rows(outcome.get("sql"), resolve_project_root(None))
+            if outcome is not None and published
+            else []
+        )
         results.append(
             CheckResult(
                 check_name=_check_name(test.name),
@@ -646,6 +667,7 @@ def _model_results(
                         if outcome
                         else "test did not report a result"
                     ),
+                    **({"failed_rows": rows} if rows else {}),
                     **({} if built else {"not_run": True}),
                 },
             )

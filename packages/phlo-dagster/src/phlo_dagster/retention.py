@@ -19,7 +19,7 @@ from phlo.logging import get_logger
 from phlo.plugins.base import PluginMetadata
 from phlo.retention import RetentionReport, TablePolicy, collect_policies, run_retention
 
-from phlo_dagster.adapter import asset_key_from_string
+from phlo_dagster.asset_keys import asset_key_from_string
 from phlo_dagster.dagster_ext import DagsterExtensionPlugin
 
 logger = get_logger(__name__)

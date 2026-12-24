@@ -69,11 +69,10 @@ The check reads the SQL without running it, so it does not know your column type
 ## 4. Build it
 
 ```bash
-uv run phlo services restart --service dagster-code
 uv run phlo materialize --select '*'
 ```
 
-The first command loads the models into Dagster. The second builds all of them and runs their tests. From here on, everything in [Transform with dbt](transform-with-dbt.md) applies.
+This builds all the models and runs their tests. From here on, everything in [Transform with dbt](transform-with-dbt.md) applies.
 
 If a model would overwrite a table that one of your sources reads, Phlo refuses to load the project and names both.
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
@@ -333,7 +333,7 @@ def rotated_services(root: Path) -> list[ServiceDefinition]:
 
 
 class ProcessStack:
-    """The project's running processes, as ``phlo secrets rotate`` restarts them."""
+    """The project's running processes, for ``phlo secrets rotate`` and ``phlo backup``."""
 
     def __init__(self, root: Path) -> None:
         """Address the processes of the project at ``root``."""
@@ -357,6 +357,26 @@ class ProcessStack:
                 start(services)
         except click.ClickException as exc:
             raise RotationError(exc.format_message()) from exc
+
+    def stop(self, services: Sequence[str]) -> None:
+        """Stop ``services`` and wait until they are gone."""
+        self._change(stop, services)
+
+    def start(self, services: Sequence[str]) -> None:
+        """Start ``services``, with what they need, and wait until they answer."""
+        self._change(start, services)
+
+    @staticmethod
+    def _change(change: Callable[[Sequence[str]], object], services: Sequence[str]) -> None:
+        from phlo.backup.stack import StackError
+
+        if not services:
+            return
+        try:
+            with redirect_stdout(sys.stderr):
+                change(services)
+        except click.ClickException as exc:
+            raise StackError(exc.format_message()) from exc
 
     def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]:
         """The services that are not running.

@@ -5,7 +5,7 @@ See :mod:`phlo.alerts` for the setting itself."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,6 +18,7 @@ from phlo.capabilities.alerts import (
     AlertSource,
 )
 from phlo.config.secret_references import redact
+from phlo.failed_rows import without_rows
 from phlo.logging_context import get_logger
 
 if TYPE_CHECKING:
@@ -245,7 +246,9 @@ def notify(
     failures: list[str] = []
     for event in wanted:
         if event.project is None and project:
-            event = _with_project(event, project)
+            event = replace(event, project=project)
+        # Rows are data: they stay in the project, not in a chat or a mailbox.
+        event = replace(event, message=without_rows(event.message))
         for target in destinations:
             try:
                 target.destination.send(target.url, event)
@@ -270,12 +273,6 @@ def notify(
     if failures:
         raise AlertDeliveryError("Alert delivery failed: " + "; ".join(failures))
     return len(wanted)
-
-
-def _with_project(event: AlertEvent, project: str) -> AlertEvent:
-    from dataclasses import replace
-
-    return replace(event, project=project)
 
 
 def approval_events(

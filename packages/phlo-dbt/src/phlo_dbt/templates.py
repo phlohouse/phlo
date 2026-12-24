@@ -44,7 +44,7 @@ class DbtMedallionTemplate:
         description="Bronze/silver/gold dbt project",
         required_packages=("phlo", "phlo-dbt"),
         generated_paths=("workflows/transforms/dbt/models/silver/stg_events.sql",),
-        next_steps=("phlo dbt compile", "phlo services restart --service dagster-code"),
+        next_steps=("phlo dbt compile", "phlo materialize stg_events"),
     )
 
     def render(self, context: TemplateRenderContext) -> None:

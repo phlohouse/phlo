@@ -22,11 +22,13 @@ import json
 import os
 import shutil
 import tarfile
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
 from phlo.backup.capabilities import declared_state_paths
 from phlo.backup.stack import ComposeStack
+from phlo.cache_folders import is_cache
 from phlo.changes.records import DONE as CHANGES_DONE
 from phlo.config import age_keys, project_secrets, sops_dotenv
 from phlo.config.layout import project_env_paths
@@ -47,12 +49,15 @@ _PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.l
 _TOOL_DIRS = frozenset({".cache", ".local"})
 
 
-def _state(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
-    path = Path(member.name)
-    # A request that waited for the host then must not run when the backup comes back.
-    if HOST_REQUESTS in path.parents or _TOOL_DIRS.intersection(path.parts):
-        return None
-    return member
+def _state(project_dir: Path) -> Callable[[tarfile.TarInfo], tarfile.TarInfo | None]:
+    def keep(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
+        path = Path(member.name)
+        # A request that waited for the host then must not run when the backup comes back.
+        if HOST_REQUESTS in path.parents or _TOOL_DIRS.intersection(path.parts):
+            return None
+        return None if member.isdir() and is_cache(project_dir / path) else member
+
+    return keep
 
 
 def _generated_files(project_dir: Path) -> set[Path]:
@@ -110,18 +115,20 @@ def state_paths(stack: ComposeStack) -> list[Path]:
     return sorted(kept, key=lambda item: item.as_posix())
 
 
-def size_bytes(stack: ComposeStack) -> int:
+def size_bytes(project_dir: Path, paths: Iterable[Path]) -> int:
     """Bytes of the files a backup of the project's state would archive."""
     total = 0
-    for relative in state_paths(stack):
-        absolute = stack.project_dir / relative
+    for relative in paths:
+        absolute = project_dir / relative
         if absolute.is_symlink() or not absolute.exists():
             continue
         if absolute.is_file():
             total += absolute.stat().st_size
             continue
         for root, dirs, files in os.walk(absolute):
-            dirs[:] = [name for name in dirs if name not in _TOOL_DIRS]
+            dirs[:] = [
+                name for name in dirs if name not in _TOOL_DIRS and not is_cache(Path(root) / name)
+            ]
             for name in files:
                 try:
                     total += (Path(root) / name).lstat().st_size
@@ -130,24 +137,26 @@ def size_bytes(stack: ComposeStack) -> int:
     return total
 
 
-def backup(stack: ComposeStack, destination: Path) -> dict[str, Any]:
+def backup(project_dir: Path, paths: Iterable[Path], destination: Path) -> dict[str, Any]:
     """Archive the project's secrets and runtime state; return the evidence."""
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / ARCHIVE_NAME
     recorded: list[dict[str, Any]] = []
     with tarfile.open(archive, "w:gz") as tar:
-        for relative in state_paths(stack):
-            absolute = stack.project_dir / relative
+        for relative in paths:
+            absolute = project_dir / relative
             if absolute.is_symlink():
                 raise RuntimeError(f"refusing to back up symlinked project path {relative}")
             if not absolute.exists():
                 recorded.append({"path": relative.as_posix(), "kind": "absent"})
                 continue
             kind = "dir" if absolute.is_dir() else "file"
-            tar.add(absolute, arcname=relative.as_posix(), recursive=True, filter=_state)
+            tar.add(
+                absolute, arcname=relative.as_posix(), recursive=True, filter=_state(project_dir)
+            )
             recorded.append({"path": relative.as_posix(), "kind": kind})
     evidence: dict[str, Any] = {"file": ARCHIVE_NAME, "paths": recorded}
-    held = project_secrets.secrets_revision(stack.phlo_dir)
+    held = project_secrets.secrets_revision(project_dir / ".phlo")
     if held is not None:
         evidence["secrets_provider"] = held
     return evidence
