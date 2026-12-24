@@ -15,6 +15,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.commands.commands import describe_commands
+from phlo.cli.python_support import NEWEST_SUPPORTED
 
 ROOT = Path(__file__).resolve().parents[2]
 # Records of past decisions and working notes name commands as they were then.
@@ -38,7 +39,10 @@ def _documented_commands(path: Path):
             continue
         for candidate in candidates:
             command = re.sub(
-                r"^(?:uv run |uvx --from \S+ (?:--with \S+ )*|sudo |\w+=\S+ )+", "", candidate
+                r"^(?:uv run |uvx --python \S+ --from (?:'[^']+'|\"[^\"]+\") (?:--with \S+ )*"
+                r"|sudo |\w+=\S+ )+",
+                "",
+                candidate,
             )
             if command.startswith("phlo "):
                 yield number, command
@@ -122,3 +126,17 @@ def test_documented_commands_exist() -> None:
         if (problem := _problem_everywhere(command, contracts))
     ]
     assert not problems, "\n".join(problems)
+
+
+def test_documented_uvx_commands_name_a_supported_python() -> None:
+    # Left to itself, uv can take a newer Python that phlo's dependencies do not install on.
+    newest = ".".join(map(str, NEWEST_SUPPORTED))
+    pages = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "examples").rglob("*.md")]
+    lines = [
+        f"{page.relative_to(ROOT)}: {command}"
+        for page in pages
+        if "architecture/decisions" not in page.as_posix()
+        for command in re.findall(r"uvx .*?--from ['\"]phlo\b.*", page.read_text(encoding="utf-8"))
+    ]
+    assert lines
+    assert not [line for line in lines if f": uvx --python {newest} --from" not in line]

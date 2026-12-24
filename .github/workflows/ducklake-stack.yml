@@ -81,10 +81,7 @@ jobs:
           uv sync --python 3.12 --all-packages --locked
 
       - name: Install pinned browser driver and Chromium
-        # Disposable acceptance tooling, not a product dependency.
-        run: | # zizmor: ignore[adhoc-packages]
-          npm install --global agent-browser@0.38.1
-          agent-browser install --with-deps
+        run: scripts/install_browser_driver.sh
 
       - name: Resolve the bucket emulator's name to this machine
         if: matrix.data == 'bucket'

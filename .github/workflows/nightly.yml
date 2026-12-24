@@ -285,6 +285,10 @@ jobs:
     name: nightly / lived-in project
     uses: ./.github/workflows/lived-in-project.yml
 
+  course:
+    name: nightly / course
+    uses: ./.github/workflows/course.yml
+
   wap-matrix:
     name: nightly / WAP matrix
     uses: ./.github/workflows/wap-matrix.yml
@@ -308,6 +312,7 @@ jobs:
       - transform-stack
       - live-packages
       - lived-in-project
+      - course
       - wap-matrix
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -330,6 +335,7 @@ jobs:
           TRANSFORM_STACK: ${{ needs.transform-stack.result }}
           LIVE_PACKAGES: ${{ needs.live-packages.result }}
           LIVED_IN_PROJECT: ${{ needs.lived-in-project.result }}
+          COURSE: ${{ needs.course.result }}
           WAP_MATRIX: ${{ needs.wap-matrix.result }}
         run: |
           set -euo pipefail
@@ -339,7 +345,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$WAP_MATRIX"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$WAP_MATRIX"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1

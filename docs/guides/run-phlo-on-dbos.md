@@ -13,7 +13,7 @@ This is a preview. See [Limits](#limits).
 This makes a puddle, which needs no Docker:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
+uvx --python 3.14 --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
 cd notes
 uv sync
 uv run phlo materialize dlt_events
@@ -116,7 +116,7 @@ It needs no `sudo`. On Linux and macOS it adds a line to your own list of schedu
 A lake normally uses Dagster. To use DBOS there, name it when you create the project:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init shop --stack lake --orchestrator dbos
+uvx --python 3.14 --from "phlo[defaults]" phlo init shop --stack lake --orchestrator dbos
 cd shop
 uv sync
 uv run phlo services init

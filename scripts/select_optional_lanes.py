@@ -31,6 +31,20 @@ SELECTOR = "scripts/select_optional_lanes.py"
 OPTIONAL_WORKFLOW = ".github/workflows/optional-checks.yml"
 # The changes that make optional-checks.yml run each lane; names are workflow files.
 LANE_PATHS = {
+    # The pages, the project they start from, and what an install from GitHub builds.
+    "course": (
+        "docs/learn/*",
+        "examples/online-shop/**",
+        "scripts/run_course.py",
+        "src/phlo/cli/python_support.py",
+        "src/phlo/cli/templates/builtin.py",
+        "src/phlo/cli/templates/online_shop/**",
+        "pyproject.toml",
+        "packages/*/pyproject.toml",
+        "packages/*/setup.py",
+        "packages/phlo-observatory/build_backend.py",
+        ".github/workflows/course.yml",
+    ),
     "crash-recovery": (
         "scripts/benchmarks/crash_recovery.py",
         ".github/workflows/crash-recovery.yml",
@@ -42,6 +56,7 @@ LANE_PATHS = {
         "packages/phlo-observatory/src/phlo_observatory/src/routes/_app/query.tsx",
         "packages/phlo-observatory/src/phlo_observatory/src/components/query/**",
         "scripts/golden_path_ducklake.py",
+        "scripts/install_browser_driver.sh",
         "scripts/run_golden_path.py",
         ".github/workflows/ducklake-stack.yml",
     ),
