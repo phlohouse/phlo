@@ -10,6 +10,7 @@ import pytest
 
 from phlo.backup import create_backup, restore_backup, verify_backup
 from phlo.backup.engine import BackupError
+from phlo.backup.schedule import run_job
 from phlo.backup.stack import StackError
 from phlo.cache_folders import mark_cache
 from phlo.deploy.hold import DeployUnderWay, starting_runs
@@ -125,3 +126,13 @@ def test_what_only_containers_have_is_refused(project: Path) -> None:
     backup = create_backup(project, services=services)
     with pytest.raises(BackupError, match="own kind"):
         restore_backup(project, backup.backup_id, confirm=backup.backup_id)
+
+
+def test_the_nightly_backup_deletes_the_ones_that_are_too_old(project: Path) -> None:
+    with (project / "phlo.yaml").open("a", encoding="utf-8") as settings:
+        settings.write("backup: {retention: {keep_last: 1}}\n")
+    first = run_job(project, services=_Services(project))
+    second = run_job(project, services=_Services(project))
+
+    assert second["status"] == "success"
+    assert second["prune"]["local"]["deleted"] == [first["backup_id"]]
