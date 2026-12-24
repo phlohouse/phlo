@@ -326,6 +326,8 @@ async function decideAccess() {
   await capture('01z-roles')
   await press('Change it')
   await browser('wait', '--text', 'Analyst, Viewer, Operator')
+  // The page behind says so before the dialog has closed.
+  await browser('wait', '--fn', `!document.querySelector('[role="dialog"]')`)
   await press('Add someone')
   await browser(
     'find',
