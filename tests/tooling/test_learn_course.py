@@ -101,7 +101,9 @@ def test_shop_trades_and_breaks_the_same_way_every_time(tmp_path: Path) -> None:
     first_file = (tmp_path / "source" / "payments" / "2025-03-03.csv").read_text(encoding="utf-8")
     first_rows = "\n".join(first_file.splitlines()[:4])
     assert first_rows in (COURSE / "load-the-shop.md").read_text(encoding="utf-8")
-    shop("trade", "2025-03-10", "2025-03-20")
+    second_week = shop("trade", "2025-03-10", "2025-03-16")
+    assert second_week in (COURSE / "turn-it-into-answers.md").read_text(encoding="utf-8")
+    shop("trade", "2025-03-17", "2025-03-20")
     assert "7501-1" in shop("trouble", "bad-item", "2025-03-17")
     shop("trouble", "missing-payments", "2025-03-17")
     assert shop("repair") == "Repaired 1 items, and 1 payment files arrived.\n"
