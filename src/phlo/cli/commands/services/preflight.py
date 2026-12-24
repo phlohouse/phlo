@@ -35,6 +35,7 @@ from phlo.config.project import (
     get_environment_targets,
     load_project_model,
 )
+from phlo.config.project_file import settings_or_empty
 from phlo.config.project_secrets import project_env_layers
 from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_SERVICES,
@@ -544,11 +545,7 @@ def published_service_url(services: dict, service: str, port: int) -> tuple[str,
 
 
 def _project_document(project_root: Path) -> dict:
-    try:
-        document = load_yaml((project_root / "phlo.yaml").read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return {}
-    return document if isinstance(document, dict) else {}
+    return settings_or_empty(project_root)
 
 
 def _uses_local_sign_in_gateway(compose: dict) -> bool:

@@ -39,10 +39,10 @@ from fastapi.responses import JSONResponse, Response
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
 from phlo.config.process import get_process_settings
+from phlo.config.project_file import read_project_document
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.plugins.observatory_settings import StorageUnavailableError
 from phlo.security.validation import require_regulated_validation
-from phlo.yaml_reader import load_yaml
 
 from phlo_api.api.operation_controls import initialize_operation_controls
 from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
@@ -375,14 +375,10 @@ def load_phlo_config() -> dict[str, Any]:
         return fallback_config
 
     try:
-        with config_path.open() as f:
-            config = load_yaml(f) or {}
+        config = read_project_document(config_path.parent)
     except (OSError, yaml.YAMLError) as exc:
         logger.error("phlo_config_load_failed", config_path=str(config_path), error=str(exc))
         raise HTTPException(status_code=500, detail="Failed to read phlo.yaml") from exc
-    if not isinstance(config, dict):
-        logger.error("phlo_config_load_failed", config_path=str(config_path), error="not_mapping")
-        raise HTTPException(status_code=500, detail="phlo.yaml must contain a mapping")
 
     logger.info(
         "phlo_config_load_succeeded",

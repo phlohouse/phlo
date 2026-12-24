@@ -26,24 +26,18 @@ from phlo.cli.commands.services.apply import apply_setting
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_option, prompt_value, report, user_error
 from phlo.config.project import clear_config_cache, load_project_model
+from phlo.config.project_file import read_project_files, write_changes
 from phlo.config.project_secrets import read_project_secrets, update_project_secrets
-from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
 
-def _write(root: Path, setting: str | None) -> dict[str, Any]:
-    file = root / "phlo.yaml"
-    text = file.read_text(encoding="utf-8")
-    config = load_yaml(text) or {}
+def _with(config: dict[str, Any], setting: str | None) -> dict[str, Any]:
     if setting is None:
         config.pop("alerts", None)
     else:
         config["alerts"] = setting
-    file.write_text(render_changes(text, config), encoding="utf-8")
-    clear_config_cache()
     return config
 
 
@@ -56,19 +50,22 @@ def _project() -> Path:
 
 def _change(root: Path, setting: str | None, url: str | None) -> list[str]:
     """Write the setting and its secret and apply them, or put everything back."""
-    phlo_dir, file = root / ".phlo", root / "phlo.yaml"
-    before = file.read_text(encoding="utf-8")
+    phlo_dir = root / ".phlo"
+    before = read_project_files(root)
+    after = before.holding(_with(before.document, setting))
     secret = read_project_secrets(phlo_dir).get(ALERTS_SECRET)
     try:
         update_project_secrets(phlo_dir, {ALERTS_SECRET: url})
-        return apply_setting(root, _write(root, setting), setting="alerts")
+        write_changes(root, before.changes_to(after))
+        clear_config_cache()
+        return apply_setting(root, after.document, setting="alerts")
     except BaseException:
         click.echo("That did not work. Putting everything back as it was...", err=True)
-        file.write_text(before, encoding="utf-8")
+        write_changes(root, after.changes_to(before))
         clear_config_cache()
         update_project_secrets(phlo_dir, {ALERTS_SECRET: secret})
         try:
-            apply_setting(root, load_yaml(before) or {}, setting="alerts")
+            apply_setting(root, before.document, setting="alerts")
         except click.ClickException:
             logger.exception("alerts_switch_undo_failed")
             click.echo(

@@ -53,10 +53,11 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
     one of those changed (or someone changed the capability registry since).
     """
     from phlo.config.project import _default_project_root
+    from phlo.config.project_file import project_file_stamps
 
     root = _default_project_root()
     stamps = []
-    for path in (root / "phlo.yaml", root / ".env", root / ".phlo" / ".env", root / ".phlo"):
+    for path in (root / ".env", root / ".phlo" / ".env", root / ".phlo"):
         try:
             stat = path.stat()
         except OSError:
@@ -76,6 +77,7 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
         str(Path(root).resolve()),
         get_global_registry().version,
         environment,
+        project_file_stamps(root),
         tuple(stamps),
     )
 

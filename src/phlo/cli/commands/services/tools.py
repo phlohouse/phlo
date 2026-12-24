@@ -18,7 +18,6 @@ from phlo.cli.commands.services.change_plan import chosen
 from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
 from phlo.cli.commands.services.running import broken_among, running_services
 from phlo.cli.commands.services.utils import (
-    PHLO_CONFIG_FILE,
     _get_service_overrides,
     _load_native_state,
     get_phlo_dir,
@@ -26,10 +25,10 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, missing_phlo_project_error
 from phlo.config.project import runs_without_containers
+from phlo.config.project_file import read_project_document
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
-from phlo.yaml_reader import load_yaml
 
 GROUPS = {
     "look": "Look at data",
@@ -95,7 +94,7 @@ def _port(
 def tools_of(root: Path) -> list[Tool]:
     """Every tool, whether this project has it or not."""
     phlo_dir = root / ".phlo"
-    config: dict[str, Any] = load_yaml((root / PHLO_CONFIG_FILE).read_text("utf-8")) or {}
+    config = read_project_document(root)
     services = ServiceDiscovery().discover()
     published = {plugin.name: plugin for plugin in list_registry_plugins()}
     containers = not runs_without_containers(root)

@@ -6,13 +6,12 @@ derived from the current directory name.
 """
 
 import re
-from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
 
+from phlo.config.project_file import read_project_document
 from phlo.logging_context import get_logger
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -44,11 +43,7 @@ def get_project_config() -> dict:
     config_path = Path.cwd() / "phlo.yaml"
     if config_path.exists():
         try:
-            with config_path.open() as f:
-                config = load_yaml(f) or {}
-                if isinstance(config, Mapping):
-                    return dict(config)
-                logger.warning("project_config_invalid_type", path=str(config_path))
+            return read_project_document(config_path.parent)
         except (OSError, yaml.YAMLError):
             logger.warning("project_config_load_failed", path=str(config_path), exc_info=True)
 

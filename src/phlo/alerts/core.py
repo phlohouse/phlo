@@ -85,11 +85,10 @@ def _config(project_root: Path | None):
 
 def alerts_setting(project_root: Path):
     """The ``alerts:`` setting as phlo.yaml has it now, for a process that outlives a change."""
+    from phlo.config.project_file import read_project_document
     from phlo.config_schema import AlertsConfig
-    from phlo.yaml_reader import load_yaml
 
-    config = load_yaml((project_root / "phlo.yaml").read_text(encoding="utf-8")) or {}
-    value = config.get("alerts") if isinstance(config, dict) else None
+    value = read_project_document(project_root).get("alerts")
     return None if value is None else AlertsConfig.model_validate(value)
 
 

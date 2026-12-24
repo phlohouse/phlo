@@ -559,9 +559,9 @@ def pitr_group() -> None:
 def _apply_pitr(enabled: bool) -> dict[str, Any]:
     from phlo.backup.stack import ComposeStack, StackError
     from phlo.cli.commands.services.utils import _regenerate_compose
+    from phlo.config.project_file import read_project_document
     from phlo.plugins.compose.backup import pitr_capable
     from phlo.plugins.discovery.services import ServiceDiscovery
-    from phlo.yaml_reader import load_yaml
 
     discovery = ServiceDiscovery()
     capable = pitr_capable(list(discovery.discover().values()))
@@ -570,7 +570,7 @@ def _apply_pitr(enabled: bool) -> dict[str, Any]:
             "no installed service can archive its write-ahead log for point-in-time recovery"
         )
     set_backup_setting("pitr", True if enabled else None)
-    config = load_yaml((Path.cwd() / "phlo.yaml").read_text(encoding="utf-8")) or {}
+    config = read_project_document(Path.cwd())
     phlo_dir = Path.cwd() / ".phlo"
     _regenerate_compose(discovery, config, phlo_dir)
     stack = ComposeStack(Path.cwd())

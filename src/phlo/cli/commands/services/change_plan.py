@@ -25,8 +25,8 @@ from phlo.cli.commands.services.utils import (
     normalize_services_enabled_disabled_config,
     plan_stack,
 )
+from phlo.config.project_file import FileChange, read_project_files
 from phlo.config.project_secrets import parse_dotenv
-from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.compose.artifacts import host_identity_home
 from phlo.plugins.discovery.services import ServiceDefinition, disabled_with_dependents
@@ -74,8 +74,8 @@ class ServiceChange:
     passwords: list[str] = field(default_factory=list)
     needs: list[Need] = field(default_factory=list)
     taken_ports: list[TakenPort] = field(default_factory=list)
-    # The project's phlo.yaml, before and after.
-    settings: dict[str, str] | None = None
+    # What changes in phlo.yaml and the files it includes.
+    settings: list[FileChange] = field(default_factory=list)
     # False when a package has to be installed before the rest can be known.
     complete: bool = True
 
@@ -221,17 +221,11 @@ def plan_change(
         stops=_parts(services, stopping & running),
         restarts=_parts(services, restarts),
         packages=packages,
-        settings=_settings(phlo_dir.parent, changed),
+        settings=read_project_files(phlo_dir.parent).changed(changed),
     )
     if new:
         _add_what_is_missing(change, after, changed, phlo_dir, new)
     return change, after
-
-
-def _settings(root: Path, changed: dict[str, Any]) -> dict[str, str] | None:
-    before = (root / "phlo.yaml").read_text(encoding="utf-8")
-    after = render_changes(before, changed)
-    return {"before": before, "after": after} if before != after else None
 
 
 def _add_what_is_missing(

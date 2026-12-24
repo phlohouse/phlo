@@ -378,11 +378,10 @@ def test_clone_gets_back_the_local_access_that_git_does_not_keep(
 
 def test_sign_in_setup_keeps_phlo_yaml_comments(tmp_path: Path) -> None:
     """Verify new sections are appended and the operator's comments survive."""
-    config_file = tmp_path / "phlo.yaml"
-    config_file.write_text("# my notes\nname: demo\n", encoding="utf-8")
+    (tmp_path / "phlo.yaml").write_text("# my notes\nname: demo\n", encoding="utf-8")
     original = {"name": "demo"}
     config = {"name": "demo", "environments": {"sandbox": {"nessie_ref": "main"}}}
-    text = init_module._render_project_config(config_file, original, config)
+    text = init_module._render_project_config(tmp_path, original, config)["phlo.yaml"]
     assert text.startswith("# my notes\nname: demo\n")
     assert yaml.safe_load(text) == config
 

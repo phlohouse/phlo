@@ -4,9 +4,7 @@ Configuration Management Commands
 Commands for managing phlo.yaml infrastructure configuration.
 """
 
-import os
 import sys
-import tempfile
 from pathlib import Path
 
 import click
@@ -18,7 +16,7 @@ from rich.table import Table
 
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_envelope, json_option, user_error
-from phlo.config.yaml_blocks import render_changes
+from phlo.config.project_file import read_project_document, read_project_files, write_changes
 from phlo.config_schema import InfrastructureConfig, ProjectConfig
 from phlo.infrastructure.config import (
     ProjectConfigError,
@@ -26,7 +24,6 @@ from phlo.infrastructure.config import (
     load_infrastructure_config,
 )
 from phlo.logging import get_logger
-from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
 console = Console()
@@ -36,8 +33,7 @@ logger = get_logger(__name__)
 
 def _load_phlo_yaml(config_path: Path) -> dict:
     try:
-        with config_path.open() as f:
-            return load_yaml(f) or {}
+        return read_project_document(config_path.parent)
     except (OSError, yaml.YAMLError) as exc:
         logger.warning("config_yaml_invalid", path=str(config_path), error=str(exc))
         raise user_error("invalid phlo.yaml", details={"File": config_path, "Error": exc}) from exc
@@ -251,25 +247,19 @@ def upgrade(force: bool, plan_only: bool, output_json: bool):
     project_config["infrastructure"] = default_infra.model_dump(exclude_none=False, mode="python")
 
     # --- validate ---
-    # Validate the serialized candidate from a temporary file, then atomically
-    # replace phlo.yaml; a rejected candidate must never become the installed
-    # configuration.
-    fd, candidate_name = tempfile.mkstemp(
-        dir=config_path.parent, prefix=".phlo.yaml.", suffix=".candidate"
-    )
-    candidate_path = Path(candidate_name)
+    # Everything is worked out and checked before the first file is replaced; a rejected
+    # candidate must never become the installed configuration.
     try:
-        with os.fdopen(fd, "w") as f:
-            # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
-            f.write(render_changes(config_path.read_text(encoding="utf-8"), project_config))
-        written = _load_phlo_yaml(candidate_path)
-        InfrastructureConfig.model_validate(written.get("infrastructure", {}))
+        # Only the changed keys' lines are rewritten, so the files keep their comments.
+        files = read_project_files(config_path.parent)
+        after = files.holding(project_config)
+        InfrastructureConfig.model_validate(after.document.get("infrastructure", {}))
     except Exception as exc:
-        candidate_path.unlink(missing_ok=True)
         logger.warning("config_upgrade_validation_failed", path=str(config_path))
         error_console.print(f"[red]Upgrade validation failed; phlo.yaml unchanged: {exc}[/red]")
         sys.exit(1)
-    candidate_path.replace(config_path)
+    changes = files.changes_to(after)
+    write_changes(config_path.parent, changes)
 
     if output_json:
         clear_config_cache()

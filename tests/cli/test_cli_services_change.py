@@ -92,8 +92,9 @@ def test_a_check_says_what_adding_changes_and_changes_nothing(project: Path) -> 
     assert _names(change["prepares"]) == ["charts-setup"]
     assert change["stops"] == change["packages"] == change["taken_ports"] == []
     assert change["passwords"] == ["CHARTS_PASSWORD"]
-    assert "charts" in change["settings"]["after"]
-    assert change["settings"]["after"].startswith("# Ours\n")
+    [settings] = change["settings"]
+    assert settings["path"] == "phlo.yaml" and "charts" in settings["after"]
+    assert settings["after"].startswith("# Ours\n")
     assert _files(project) == before
 
 

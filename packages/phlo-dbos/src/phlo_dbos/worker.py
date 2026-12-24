@@ -92,10 +92,11 @@ def project_files(root: Path) -> dict[str, tuple[int, int]]:
     """What a change means the project must be imported again, with size and time."""
     found: dict[str, tuple[int, int]] = {}
     from phlo.config.layout import project_env_paths
+    from phlo.config.project_file import project_file_names
     from phlo.config.project_secrets import encrypted_secrets_path
 
     state = root / ".phlo"
-    candidates = [root / "phlo.yaml", root / "phlo.toml"]
+    candidates = [*(root / name for name in project_file_names(root)), root / "phlo.toml"]
     candidates += [*project_env_paths(state), encrypted_secrets_path(state)]
     for folder in ("workflows", "transforms", "contracts"):
         candidates += [

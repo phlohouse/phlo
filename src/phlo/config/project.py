@@ -16,6 +16,7 @@ from pydantic import TypeAdapter, ValidationError
 from phlo.config.cache import project_root_cached
 from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings
+from phlo.config.project_file import read_project_document, settings_or_empty
 from phlo.config_schema import (
     ApiAuthorizationConfig,
     BackupConfig,
@@ -28,7 +29,6 @@ from phlo.config_schema import (
     validate_environment_targets,
 )
 from phlo.logging_context import get_logger
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -141,16 +141,13 @@ def load_project_model(project_root: Path) -> ProjectConfig:
         return ProjectConfig()
 
     try:
-        with config_path.open(encoding="utf-8") as f:
-            project_config = load_yaml(f)
+        project_config = read_project_document(project_root)
     except yaml.YAMLError as exc:
         logger.error("invalid_phlo_yaml", path=str(config_path), error=str(exc))
-        raise ProjectConfigError("phlo.yaml contains invalid YAML") from exc
+        raise ProjectConfigError(str(exc)) from exc
 
-    if project_config is None:
+    if not project_config:
         return ProjectConfig()
-    if not isinstance(project_config, dict):
-        raise ProjectConfigError("phlo.yaml root must be a mapping")
     project_config = as_current_format(project_config)
     try:
         validated = ProjectConfig.model_validate(project_config)
@@ -244,11 +241,7 @@ def runs_without_containers(project_root: Path | None = None) -> bool:
     reports what is wrong.
     """
     root = _default_project_root() if project_root is None else project_root
-    try:
-        config = load_yaml((root / "phlo.yaml").read_text(encoding="utf-8"))
-    except (OSError, ValueError, yaml.YAMLError):
-        return False
-    infrastructure = config.get("infrastructure") if isinstance(config, dict) else None
+    infrastructure = settings_or_empty(root).get("infrastructure")
     return isinstance(infrastructure, dict) and infrastructure.get("container_backend") == "none"
 
 

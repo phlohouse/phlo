@@ -31,12 +31,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from phlo.backup import capabilities, pitr, postgres, project_files, volumes
 from phlo.backup.stack import HELPER_LABEL, POSTGRES_SERVICE, ComposeStack, StackError
+from phlo.config.project_file import settings_or_empty
 from phlo.installed_packages import installed_phlo_packages
-from phlo.yaml_reader import load_yaml
 
 FORMAT = "phlo-backup"
 FORMAT_VERSION = 1
@@ -401,11 +399,7 @@ def _remove_leftovers(stack: ComposeStack, project_dir: Path, progress: Progress
 
 def _object_store_outside_stack(project_dir: Path) -> str | None:
     """The location of a project object store that runs outside the stack, if any."""
-    try:
-        loaded = load_yaml((project_dir / "phlo.yaml").read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return None
-    block = loaded.get("object_store") if isinstance(loaded, dict) else None
+    block = settings_or_empty(project_dir).get("object_store")
     if isinstance(block, dict) and isinstance(block.get("location"), str):
         return block["location"].strip() or None
     return None

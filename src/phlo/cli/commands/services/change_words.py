@@ -5,6 +5,7 @@ from __future__ import annotations
 import click
 
 from phlo.cli.commands.services.change_plan import Part, ServiceChange
+from phlo.config.project_file import changed_names
 
 
 def describe(change: ServiceChange) -> None:
@@ -20,7 +21,7 @@ def describe(change: ServiceChange) -> None:
         ("Stops", names(change.stops)),
         ("Restarts", names(change.restarts)),
         ("Makes passwords", ", ".join(change.passwords)),
-        ("Changes", "phlo.yaml" if change.settings else ""),
+        ("Changes", changed_names(change.settings) if change.settings else ""),
     ]
     said = [(label, text) for label, text in lines if text]
     for label, text in said:

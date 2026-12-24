@@ -16,6 +16,7 @@ import yaml
 
 from phlo.config.env import load_project_env, parse_project_config_env
 from phlo.config.layout import env_secrets_path
+from phlo.config.project_file import settings_or_empty
 from phlo.config.project_secrets import ProjectSecretsError, secrets_form
 from phlo.docs_links import docs_url
 from phlo.security.advisor import (
@@ -69,7 +70,7 @@ def build_context(project_root: Path | None = None) -> AdvisorContext:
     root = (project_root or Path.cwd()).resolve()
     phlo_dir = root / ".phlo"
     compose = _read_yaml(phlo_dir / "docker-compose.yml")
-    project = _read_yaml(root / "phlo.yaml")
+    project = settings_or_empty(root)
     try:
         regulated = is_regulated(project.get("regulated"))
     except (RuntimeError, ValueError):
@@ -78,7 +79,7 @@ def build_context(project_root: Path | None = None) -> AdvisorContext:
         env = load_project_env(root)
     except ProjectSecretsError:
         # Secrets this machine cannot read; secrets.plaintext_at_rest reports why.
-        env = parse_project_config_env(root / "phlo.yaml")
+        env = parse_project_config_env(root)
     return AdvisorContext(
         project_root=root,
         phlo_dir=phlo_dir,

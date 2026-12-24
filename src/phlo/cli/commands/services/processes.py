@@ -34,12 +34,12 @@ from phlo.cli.output import (
     user_error,
 )
 from phlo.config.layout import env_defaults_path
+from phlo.config.project_file import read_project_document
 from phlo.config.project_secrets import (
     project_env_layers,
 )
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
     from phlo.plugins.compose.native import NativeProcessManager
@@ -199,7 +199,7 @@ def _load_project_config(project_root: Path) -> dict[str, Any]:
         return {}
 
     try:
-        config = load_yaml(config_file.read_text()) or {}
+        return read_project_document(project_root)
     except (OSError, yaml.YAMLError):
         logger.warning(
             "services_start_config_read_failed",
@@ -207,8 +207,6 @@ def _load_project_config(project_root: Path) -> dict[str, Any]:
             exc_info=True,
         )
         return {}
-
-    return config if isinstance(config, dict) else {}
 
 
 def _report_native_start(

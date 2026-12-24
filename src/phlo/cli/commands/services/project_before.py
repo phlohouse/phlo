@@ -12,6 +12,7 @@ from pathlib import Path
 
 from phlo.cli.commands.services.utils import UV_LOCK_METADATA_FILES, PlannedStack
 from phlo.config.layout import env_defaults_path, env_secrets_path
+from phlo.config.project_file import project_file_names
 from phlo.config.project_secrets import encrypted_secrets_path
 from phlo.config.secret_ages import RECORD
 from phlo.installed_packages import installed_packages
@@ -24,7 +25,6 @@ logger = get_logger(__name__)
 
 # Access rules are here because leftover ones stop Observatory's setup the next time.
 _PROJECT_FILES = (
-    "phlo.yaml",
     "pyproject.toml",
     "uv.lock",
     ".phlo/authorization/roles.yaml",
@@ -44,7 +44,7 @@ class ProjectBefore:
     def of(cls, root: Path) -> ProjectBefore:
         """Keep the files that say what the project is, and which packages it has."""
         before = cls(packages=frozenset(installed_packages()))
-        before.keep(root / name for name in _PROJECT_FILES)
+        before.keep(root / name for name in (*project_file_names(root), *_PROJECT_FILES))
         return before
 
     def keep(self, paths: Iterable[Path]) -> None:

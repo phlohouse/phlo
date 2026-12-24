@@ -15,9 +15,10 @@ Nessie catalogue, queried by Trino.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 DEFAULT_CAPABILITIES_BLOCK = """capabilities:
   defaults:
@@ -148,21 +149,17 @@ def switch_extras(pyproject: str, source: ProjectStack, target: ProjectStack) ->
 
 
 def switch_config(
-    config_text: str, source: ProjectStack, target: ProjectStack, orchestrator: str
-) -> str:
-    """Return phlo.yaml text for ``target``: its providers, settings and services.
+    config: Mapping[str, Any], source: ProjectStack, target: ProjectStack, orchestrator: str
+) -> dict[str, Any]:
+    """Return the project's settings for ``target``: its providers, settings and services.
 
-    Comments, and everything the stack does not decide, are kept. Raises ValueError
+    Everything the stack does not decide is kept. Raises ValueError
     when the project chose something else than ``source`` does: what it runs on is
     then not the stack that would be moved.
     """
     import copy
 
-    from phlo.config.yaml_blocks import render_changes
-    from phlo.yaml_reader import load_yaml
-
-    config = load_yaml(config_text) or {}
-    changed = copy.deepcopy(config)
+    changed = copy.deepcopy(dict(config))
     capabilities = changed.setdefault("capabilities", {})
     capabilities["defaults"] = _switched(
         capabilities.get("defaults") or {}, source.capabilities, target.capabilities, source.name
@@ -188,7 +185,7 @@ def switch_config(
             changed[block] = entries
         elif changed.get(block):  # Only the stack's own entries were in it.
             del changed[block]
-    return render_changes(config_text, changed)
+    return changed
 
 
 def _switched(

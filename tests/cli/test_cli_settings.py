@@ -166,7 +166,7 @@ def test_a_time_zone_is_typed_and_checked(project: Path) -> None:
     change = _answer("set", "timezone=Europe/London", "--check")
     # The engine of this project is no orchestrator.
     assert change["restarts"] == ["phlo-api"]
-    assert "timezone: Europe/London" in change["file"]["after"]
+    assert "timezone: Europe/London" in change["files"][0]["after"]
     refused = _run("set", "timezone=Europe/Lodnon")
     assert refused.exit_code != 0
     assert "did you mean Europe/London" in refused.output
@@ -178,7 +178,7 @@ def test_a_check_says_what_restarts_and_changes_nothing(
     before = _files(project)
     change = _answer("set", "env.ENGINE_RUNS=8", "--check")
     assert (change["restarts"], change["starts"], change["stops"]) == (["engine"], [], [])
-    assert change["file"]["after"].startswith("# Ours\n")
+    assert change["files"][0]["after"].startswith("# Ours\n")
     # Read from phlo.yaml when it starts, and nothing phlo generates says so.
     assert _answer("set", "api.audit=true", "--check")["restarts"] == ["phlo-api"]
     assert _answer("set", "changes.commit=true", "--check")["restarts"] == []

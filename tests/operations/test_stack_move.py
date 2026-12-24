@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from phlo.config.project_file import FileChange
 from phlo.operations.run_history import history_dir
 from phlo.operations.stack_move import (
     MoveRecord,
@@ -23,7 +24,7 @@ from phlo.operations.stack_move import (
 )
 from phlo.upgrade.engine import CommandResult
 
-EDIT = StackEdit(phlo_yaml="new", pyproject="new packages")
+EDIT = StackEdit(settings=[FileChange("phlo.yaml", "old", "new")], pyproject="new packages")
 START = "services start --ready-timeout 300"
 OLD_FILES = {"phlo.yaml": "old", "pyproject.toml": "old packages", "uv.lock": "old lock"}
 

@@ -45,7 +45,7 @@ def test_parse_project_config_env_reads_phlo_yaml_env(tmp_path) -> None:
     config_path = tmp_path / "phlo.yaml"
     config_path.write_text("env:\n  STRING_VALUE: hello\n  NUMBER_VALUE: 42\n")
 
-    assert parse_project_config_env(config_path) == {
+    assert parse_project_config_env(tmp_path) == {
         "STRING_VALUE": "hello",
         "NUMBER_VALUE": "42",
     }

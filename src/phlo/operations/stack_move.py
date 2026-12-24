@@ -39,6 +39,12 @@ from phlo.config.project import (
     get_enabled_disabled_service_names,
     runs_without_containers,
 )
+from phlo.config.project_file import (
+    FileChange,
+    project_file_names,
+    read_project_document,
+    write_changes,
+)
 from phlo.operations.run_history import history_dir
 from phlo.yaml_reader import load_yaml
 
@@ -54,7 +60,6 @@ _SERVICE_ENV = ".phlo/overrides/.env"
 _FILES = (
     "pyproject.toml",
     "uv.lock",
-    "phlo.yaml",
     ".phlo/authorization/roles.yaml",
     ".phlo/authorization/policies.yaml",
     _SERVICE_ENV,
@@ -94,7 +99,7 @@ class Commands(Protocol):
 class StackEdit:
     """The new contents of the project's files."""
 
-    phlo_yaml: str
+    settings: list[FileChange]
     pyproject: str
 
 
@@ -205,7 +210,7 @@ class StackMove:
         self._run_part(record, beside, "stack-export", [] if record.local else ["--history"])
         self._stop()
         self.progress(f"Installing the {record.target} packages")
-        self._write("phlo.yaml", edit.phlo_yaml)
+        write_changes(self.root, edit.settings)
         self._write("pyproject.toml", edit.pyproject)
         self.commands.sync(frozen=False)
         checked = json.loads(self.commands.phlo("migrate", "stack-check", "--json"))["data"]
@@ -328,7 +333,7 @@ class StackMove:
     def _back(self, record: MoveRecord) -> None:
         self._stop()
         kept = self._folder(record) / "files"
-        for name in _FILES:
+        for name in (*project_file_names(kept), *_FILES):
             if (kept / name).is_file():
                 (self.root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(kept / name, self.root / name)
@@ -355,7 +360,7 @@ class StackMove:
     def _keep_files(self, record: MoveRecord) -> None:
         kept = self._folder(record) / "files"
         kept.mkdir(parents=True, mode=0o700)
-        for name in _FILES:
+        for name in (*project_file_names(self.root), *_FILES):
             if (self.root / name).is_file():
                 (kept / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(self.root / name, kept / name)
@@ -437,7 +442,7 @@ class ProjectCommands:
 
     def build(self) -> None:
         """Build the images made from the project's packages; published ones are pulled."""
-        config = load_yaml((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+        config = read_project_document(self.root)
         started, _off = get_enabled_disabled_service_names(config)
         own = [
             name

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -15,6 +16,7 @@ from phlo.config.migrations import (
     CURRENT_FORMAT_VERSION,
     STEPS,
     ConfigFormatError,
+    ConfigMigration,
     ConfigStep,
     plan_config_migration,
 )
@@ -29,13 +31,38 @@ def _fresh_config_cache(monkeypatch: pytest.MonkeyPatch):
     load_project_model.cache_clear()
 
 
+def _plan(text: str, **options: Any) -> ConfigMigration:
+    return plan_config_migration({"phlo.yaml": text}, **options)
+
+
+def _after(migration: ConfigMigration) -> str:
+    [change] = migration.changes
+    assert change.path == "phlo.yaml"
+    return change.after
+
+
+def test_a_setting_is_renamed_in_the_file_that_has_it() -> None:
+    files = {
+        "phlo.yaml": "include: [more.yaml]\nname: demo\n",
+        "more.yaml": "regulated_mode: true\n",
+    }
+
+    migration = plan_config_migration(files)
+
+    assert {change.path: change.after for change in migration.changes} == {
+        "phlo.yaml": "format_version: 2\ninclude: [more.yaml]\nname: demo\n",
+        "more.yaml": "regulated: true\n",
+    }
+    assert "more.yaml (migrated)" in migration.diff()
+
+
 def test_the_rename_keeps_comments_and_layout() -> None:
     text = "# Phlo Project Configuration\n---\nname: demo  # ours\n\nregulated_mode: true # pilot\nservices: {}\n"
 
-    migration = plan_config_migration(text)
+    migration = _plan(text)
 
     assert migration.blockers == []
-    assert migration.new_text == (
+    assert _after(migration) == (
         "# Phlo Project Configuration\n---\nformat_version: 2\nname: demo  # ours\n\n"
         "regulated: true # pilot\nservices: {}\n"
     )
@@ -43,16 +70,16 @@ def test_the_rename_keeps_comments_and_layout() -> None:
 
 
 def test_a_file_no_step_changes_only_gains_the_format_number() -> None:
-    migration = plan_config_migration("# mine\nname: demo\n")
+    migration = _plan("# mine\nname: demo\n")
 
     assert migration.pending
     assert migration.steps == []
-    assert migration.new_text == "# mine\nformat_version: 2\nname: demo\n"
+    assert _after(migration) == "# mine\nformat_version: 2\nname: demo\n"
 
 
 def test_a_file_already_using_both_keys_alike_loses_the_old_one() -> None:
-    migration = plan_config_migration("regulated: true\nregulated_mode: true\n")
-    assert yaml.safe_load(migration.new_text) == {"regulated": True, "format_version": 2}
+    migration = _plan("regulated: true\nregulated_mode: true\n")
+    assert yaml.safe_load(_after(migration)) == {"regulated": True, "format_version": 2}
 
 
 @pytest.mark.parametrize(
@@ -63,9 +90,9 @@ def test_a_file_already_using_both_keys_alike_loses_the_old_one() -> None:
     ],
 )
 def test_what_the_rewrite_cannot_decide_is_a_blocker(text: str, blocker: str) -> None:
-    migration = plan_config_migration(text)
+    migration = _plan(text)
     assert blocker in " ".join(migration.blockers)
-    assert migration.new_text == text
+    assert migration.changes == []
     assert migration.to_dict()["state"] == "blocked"
 
 
@@ -78,19 +105,19 @@ def test_a_text_edit_that_changes_anything_else_is_refused() -> None:
         edit=lambda text, _document: text.replace("old: 1\n", "").replace("keep: 2", "keep: 3"),
     )
 
-    migration = plan_config_migration("old: 1\nkeep: 2\n", steps=(sloppy,))
+    migration = _plan("old: 1\nkeep: 2\n", steps=(sloppy,))
 
     assert migration.steps == []
     assert "could not be rewritten without changing other settings" in migration.blockers[0]
-    assert migration.new_text == "old: 1\nkeep: 2\n"
+    assert migration.changes == []
 
 
 def test_a_current_file_needs_nothing_and_a_newer_one_is_refused() -> None:
-    assert not plan_config_migration(f"format_version: {CURRENT_FORMAT_VERSION}\n").pending
+    assert not _plan(f"format_version: {CURRENT_FORMAT_VERSION}\n").pending
     with pytest.raises(ConfigFormatError, match="written by a newer phlo"):
-        plan_config_migration("format_version: 99\n")
+        _plan("format_version: 99\n")
     with pytest.raises(ConfigFormatError, match="positive whole number"):
-        plan_config_migration("format_version: two\n")
+        _plan("format_version: two\n")
 
 
 def test_new_projects_are_written_in_the_current_format() -> None:

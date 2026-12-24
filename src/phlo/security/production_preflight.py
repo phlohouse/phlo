@@ -45,6 +45,7 @@ from uuid import uuid4
 import yaml
 
 from phlo.config.layout import env_secrets_path
+from phlo.config.project_file import project_file_names, settings_or_empty
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
 from phlo.logging_context import get_logger
 from phlo.yaml_reader import load_yaml
@@ -316,14 +317,7 @@ class ProductionReadinessReport:
 
 def _project_config(project_root: Path) -> dict[str, Any]:
     """Load phlo.yaml as a plain mapping (never None)."""
-    config_file = project_root / "phlo.yaml"
-    if not config_file.exists():
-        return {}
-    try:
-        loaded = load_yaml(config_file.read_text()) or {}
-    except (OSError, yaml.YAMLError):
-        return {}
-    return loaded if isinstance(loaded, dict) else {}
+    return settings_or_empty(project_root)
 
 
 def load_effective_environment(phlo_dir: Path, project_root: Path) -> dict[str, str]:
@@ -1594,8 +1588,11 @@ def _compute_digests(
     except metadata.PackageNotFoundError:
         release = "unknown"
 
-    config_file = project_root / "phlo.yaml"
-    config_bytes = config_file.read_bytes() if config_file.exists() else b""
+    config_bytes = b"".join(
+        (project_root / name).read_bytes()
+        for name in project_file_names(project_root)
+        if (project_root / name).is_file()
+    )
 
     compose_file = phlo_dir / "docker-compose.yml"
     compose_bytes = compose_file.read_bytes() if compose_file.exists() else b""

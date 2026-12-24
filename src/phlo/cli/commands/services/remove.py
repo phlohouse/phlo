@@ -9,7 +9,6 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import click
-import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.change_plan import (
@@ -31,6 +30,7 @@ from phlo.cli.commands.services.utils import (
     _regenerate_compose,
     get_phlo_dir,
     normalize_services_enabled_disabled_config,
+    project_settings,
     write_stack,
 )
 from phlo.cli.infrastructure.utils import get_project_name
@@ -44,11 +44,10 @@ from phlo.cli.output import (
     user_error,
 )
 from phlo.config.project import clear_config_cache, runs_without_containers
-from phlo.config.yaml_blocks import render_changes
+from phlo.config.project_file import write_changes, write_project_document
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.runs.recorder import Asked
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -91,15 +90,17 @@ def remove_cmd(
     if not phlo_dir.exists():
         logger.error("services_remove_missing_phlo_dir", phlo_dir=str(phlo_dir))
         raise missing_phlo_project_error()
-    config_file = Path.cwd() / PHLO_CONFIG_FILE
-    config = _load_config(config_file)
+    if not (Path.cwd() / PHLO_CONFIG_FILE).exists():
+        logger.error("services_remove_missing_config", project=str(Path.cwd()))
+        raise user_error("project configuration not found", missing="phlo.yaml")
+    config = project_settings(Path.cwd())
 
     discovery = ServiceDiscovery()
     all_services = discovery.discover()
     names = _named(service_name, all_services)
     if not names:
         if not check_only and _forget_uninstalled_service(
-            config, config_file, service_name, discovery, phlo_dir, yes=yes
+            config, service_name, discovery, phlo_dir, yes=yes
         ):
             if output_json:
                 report(
@@ -157,9 +158,8 @@ def remove_cmd(
             # While the Compose file still knows them. Also those that have stopped already,
             # such as a setup job that is done.
             stopped = _stop(phlo_dir, project_name, stops, [*leaving, *helpers])
-        if change.settings:
-            # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
-            config_file.write_text(change.settings["after"], encoding="utf-8")
+        # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
+        write_changes(Path.cwd(), change.settings)
         clear_config_cache()
         write_stack(stack, changed, phlo_dir)
         if not keep_running:
@@ -202,28 +202,8 @@ def _stop(phlo_dir: Path, project_name: str, services: list[str], leaving: list[
     return stopped
 
 
-def _load_config(config_file: Path) -> dict:
-    if not config_file.exists():
-        logger.error("services_remove_missing_config", config_file=str(config_file))
-        raise user_error("project configuration not found", missing="phlo.yaml")
-    try:
-        config = load_yaml(config_file.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError as exc:
-        raise user_error(
-            "invalid phlo.yaml",
-            details={"File": config_file, "Error": exc},
-        ) from exc
-    if not isinstance(config, dict):
-        raise user_error(
-            "invalid phlo.yaml",
-            details={"File": config_file, "Error": "top-level value must be a mapping"},
-        )
-    return config
-
-
 def _forget_uninstalled_service(
     config: dict,
-    config_file: Path,
     service_name: str,
     discovery: ServiceDiscovery,
     phlo_dir: Path,
@@ -248,9 +228,7 @@ def _forget_uninstalled_service(
     config["services"]["enabled"] = [name for name in enabled if name != service_name]
     config["services"]["disabled"] = [name for name in disabled if name != service_name]
     normalize_services_enabled_disabled_config(config)
-    config_file.write_text(
-        render_changes(config_file.read_text(encoding="utf-8"), config), encoding="utf-8"
-    )
+    write_project_document(Path.cwd(), config)
     logger.info("services_remove_uninstalled_service", service_name=service_name)
     click.echo(
         f"Removed '{service_name}' from phlo.yaml (no installed package provides it any more)"

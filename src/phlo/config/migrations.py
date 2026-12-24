@@ -8,25 +8,30 @@ refused with a pointer to ``phlo migrate config``, and ``phlo upgrade apply``
 runs the rewrite for you after a backup (ADR 0073).
 
 A step rewrites the text, not a re-dump of the parsed YAML, so comments and
-layout survive. Every rewrite is checked: the rewritten text must parse to
-exactly the document the step's data transform produces, or the step reports a
-blocker and nothing is written.
+layout survive. In a project whose phlo.yaml includes other files, each file is
+rewritten where its settings are. Every rewrite is checked: the rewritten texts
+must parse to exactly the document the step's data transform produces, or the
+step reports a blocker and nothing is written.
 """
 
 from __future__ import annotations
 
 import difflib
 import hashlib
+import json
 import re
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
-import yaml
+from phlo.config.project_file import (
+    FORMAT_KEY,
+    PROJECT_FILE,
+    FileChange,
+    ProjectFileError,
+    ProjectFiles,
+)
 
-from phlo.yaml_reader import load_yaml
-
-FORMAT_KEY = "format_version"
 CURRENT_FORMAT_VERSION = 2
 
 
@@ -39,8 +44,8 @@ class ConfigStep:
     """Rewrite phlo.yaml from ``version - 1`` to ``version``.
 
     ``transform`` maps the parsed document to the new one and is the
-    specification; ``edit`` produces the same change on the text, keeping
-    comments; ``blockers`` lists what the step cannot decide for the user.
+    specification; ``edit`` produces the same change on the text of one file, given
+    what that file holds, and keeps comments; ``blockers`` lists what the step cannot decide for the user.
     """
 
     version: int
@@ -100,16 +105,11 @@ STEPS: tuple[ConfigStep, ...] = (
 )
 
 
-def _parse(text: str) -> dict[str, Any]:
+def _parse(texts: Mapping[str, str]) -> ProjectFiles:
     try:
-        document = load_yaml(text) if text.strip() else {}
-    except yaml.YAMLError as exc:
-        raise ConfigFormatError("phlo.yaml contains invalid YAML") from exc
-    if document is None:
-        return {}
-    if not isinstance(document, dict):
-        raise ConfigFormatError("phlo.yaml root must be a mapping")
-    return document
+        return ProjectFiles.parse(texts)
+    except ProjectFileError as exc:
+        raise ConfigFormatError(str(exc)) from exc
 
 
 def format_version(document: dict[str, Any]) -> int:
@@ -142,9 +142,9 @@ def _set_version(text: str, version: int) -> str:
 
 @dataclass
 class ConfigMigration:
-    """What migrating one phlo.yaml text to the current format would do.
+    """What migrating a project's phlo.yaml to the current format would do.
 
-    ``steps`` lists only the steps that change a setting in this file; a
+    ``steps`` lists only the steps that change a setting in the project; a
     pending migration with no steps only records ``format_version``.
     """
 
@@ -152,8 +152,7 @@ class ConfigMigration:
     to_version: int
     steps: list[dict[str, Any]] = field(default_factory=list)
     blockers: list[str] = field(default_factory=list)
-    text: str = ""
-    new_text: str = ""
+    changes: list[FileChange] = field(default_factory=list)
 
     @property
     def pending(self) -> bool:
@@ -161,15 +160,18 @@ class ConfigMigration:
 
     @property
     def new_sha256(self) -> str:
-        return hashlib.sha256(self.new_text.encode("utf-8")).hexdigest()
+        after = {change.path: change.after for change in self.changes}
+        return hashlib.sha256(json.dumps(after, sort_keys=True).encode("utf-8")).hexdigest()
 
     def diff(self) -> str:
         return "".join(
-            difflib.unified_diff(
-                self.text.splitlines(keepends=True),
-                self.new_text.splitlines(keepends=True),
-                "phlo.yaml",
-                "phlo.yaml (migrated)",
+            line
+            for change in self.changes
+            for line in difflib.unified_diff(
+                change.before.splitlines(keepends=True),
+                change.after.splitlines(keepends=True),
+                change.path,
+                f"{change.path} (migrated)",
             )
         )
 
@@ -181,22 +183,28 @@ class ConfigMigration:
             "steps": self.steps,
             "blockers": self.blockers,
             "diff": self.diff(),
+            "changes": [asdict(change) for change in self.changes],
             "new_sha256": self.new_sha256 if self.pending and not self.blockers else None,
         }
 
 
-def plan_config_migration(text: str, steps: tuple[ConfigStep, ...] = STEPS) -> ConfigMigration:
-    """Rewrite ``text`` to the current format in memory; nothing is written."""
+def plan_config_migration(
+    texts: Mapping[str, str], steps: tuple[ConfigStep, ...] = STEPS
+) -> ConfigMigration:
+    """Rewrite the project's files to the current format in memory; nothing is written.
+
+    ``texts`` has phlo.yaml and the files it includes, as ``ProjectFiles.texts`` does.
+    """
     target = max((step.version for step in steps), default=1)
-    document = _parse(text)
+    files = original = _parse(texts)
+    document = files.document
     version = format_version(document)
     if version > target:
         raise ConfigFormatError(
             f"phlo.yaml is format {version}, written by a newer phlo; this release reads "
             f"format {target}. Upgrade phlo, or restore the phlo.yaml from before that upgrade"
         )
-    migration = ConfigMigration(version, target, text=text, new_text=text)
-    current = text
+    migration = ConfigMigration(version, target)
     for step in sorted(steps, key=lambda item: item.version):
         if step.version <= version:
             continue
@@ -206,21 +214,31 @@ def plan_config_migration(text: str, steps: tuple[ConfigStep, ...] = STEPS) -> C
             break
         expected = step.transform(document)
         expected[FORMAT_KEY] = step.version
-        rewritten = _set_version(step.edit(current, document), step.version)
-        if _parse(rewritten) != expected:
+        rewritten = _rewritten(files, step)
+        if rewritten is None or rewritten.document != expected:
             migration.blockers.append(
                 f"{step.name}: phlo.yaml could not be rewritten without changing other "
                 f"settings; {step.summary} by hand and set {FORMAT_KEY}: {step.version}"
             )
             break
-        # A step with nothing to change in this file only moves the number on.
+        # A step with nothing to change in this project only moves the number on.
         if step.transform(document) != document:
             migration.steps.append(
                 {"version": step.version, "name": step.name, "summary": step.summary}
             )
-        current, document = rewritten, expected
-    migration.new_text = current if not migration.blockers else text
+        files, document = rewritten, expected
+    if not migration.blockers:
+        migration.changes = original.changes_to(files)
     return migration
+
+
+def _rewritten(files: ProjectFiles, step: ConfigStep) -> ProjectFiles | None:
+    texts = {name: step.edit(text, files.documents[name]) for name, text in files.texts.items()}
+    texts[PROJECT_FILE] = _set_version(texts[PROJECT_FILE], step.version)
+    try:
+        return ProjectFiles.parse(texts)
+    except ProjectFileError:
+        return None
 
 
 def migrate_document(

@@ -18,7 +18,6 @@ from pathlib import Path
 from typing import Any
 
 import click
-import yaml
 from pydantic import ValidationError
 
 from phlo.application.access_policies import check_access_policies
@@ -50,6 +49,7 @@ from phlo.cli.commands.services.utils import (
     get_phlo_dir,
     grant_dev_access,
     prepare_api_runtime_directories,
+    project_settings,
     replaced_local_edits,
     report_replaced_local_edits,
     resolve_phlo_package_dir,
@@ -62,6 +62,7 @@ from phlo.cli.output import json_option, json_result, user_error
 from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
 from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
 from phlo.config.project import get_enabled_disabled_service_names, runs_without_containers
+from phlo.config.project_file import changed_names, project_files_or_new, write_project_document
 from phlo.config.project_secrets import (
     encrypted_secrets_path,
     own_recipient,
@@ -91,7 +92,6 @@ from phlo.plugins.compose.env import unsupported_env_settings
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
 logger = get_logger(__name__)
@@ -139,35 +139,6 @@ def _is_uninitialized_phlo_dir(phlo_dir: Path) -> bool:
             continue
         return False
     return True
-
-
-def _write_project_config(config_file: Path, config: dict) -> None:
-    """Write ``config`` to phlo.yaml, rewriting only the lines of changed keys.
-
-    phlo.yaml is the user's file, so their comments and layout are kept.
-    """
-    from phlo.config.yaml_blocks import render_changes
-
-    text = config_file.read_text(encoding="utf-8") if config_file.exists() else ""
-    config_file.write_text(render_changes(text, config), encoding="utf-8")
-
-
-def _load_existing_project_config(config_file: Path) -> dict:
-    try:
-        with config_file.open() as f:
-            project_config = load_yaml(f) or {}
-    except yaml.YAMLError as exc:
-        raise user_error(
-            "invalid phlo.yaml",
-            details={"File": config_file, "Error": exc},
-        ) from exc
-
-    if not isinstance(project_config, dict):
-        raise user_error(
-            "invalid phlo.yaml",
-            details={"File": config_file, "Error": "top-level value must be a mapping"},
-        )
-    return project_config
 
 
 def _validate_production_credentials(
@@ -522,7 +493,7 @@ def init_cmd(
     )
 
     # Load existing phlo.yaml config for user overrides
-    existing_config = _load_existing_project_config(config_file)
+    existing_config = project_settings(config_file.parent)
     signed_in = _apply_observatory_dev(
         existing_config,
         project_name,
@@ -893,13 +864,13 @@ def _record_enabled(config_file: Path, key: str, *, requested: bool, comment: st
     """Record ``<key>: {enabled: true}`` in phlo.yaml, keeping any other settings of it."""
     if not requested:
         return
-    config = _load_existing_project_config(config_file)
+    config = project_settings(config_file.parent)
     block = config.get(key)
     if isinstance(block, dict) and block.get("enabled") is True:
         return
     if key in config:
         config[key] = {**(block if isinstance(block, dict) else {}), "enabled": True}
-        _write_project_config(config_file, config)
+        write_project_document(config_file.parent, config)
     else:
         text = config_file.read_text(encoding="utf-8")
         config_file.write_text(
@@ -957,7 +928,7 @@ def _record_hardening(
     stack. A setting the project already has, whatever its value, is the
     project's choice and is kept.
     """
-    config = _load_existing_project_config(config_file)
+    config = project_settings(config_file.parent)
     user_overrides = _get_service_overrides(config)
     _, selected = _select_initial_services(
         discovery, all_services, config, user_overrides, _get_env_overrides(config), profiles
@@ -967,9 +938,9 @@ def _record_hardening(
         if isinstance(service.hardening, Mapping):
             added.extend(_merge_missing(config, service.hardening))
     if added:
-        _write_project_config(config_file, config)
+        changed = changed_names(write_project_document(config_file.parent, config))
         for name in added:
-            click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {name}")
+            click.echo(f"Enabled in {changed}: {name}")
     click.echo(
         "Still your choice: access_policies (who sees which tables), sign-in for the web UIs "
         "(--auth), encrypted secrets (--encrypt-secrets) and MinIO audit logging (needs an endpoint). "
@@ -992,7 +963,7 @@ def _record_profile_services(
     ]
     if not names:
         return
-    config = _load_existing_project_config(config_file)
+    config = project_settings(config_file.parent)
     enabled, disabled = get_enabled_disabled_service_names(config)
     services = config.get("services")
     if not isinstance(services, dict):
@@ -1003,8 +974,8 @@ def _record_profile_services(
     if not added:
         return
     services["enabled"] = sorted({*listed_names, *added})
-    _write_project_config(config_file, config)
-    click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {', '.join(added)}")
+    changed = changed_names(write_project_document(config_file.parent, config))
+    click.echo(f"Enabled in {changed}: {', '.join(added)}")
 
 
 def _require_project_folder(config_file: Path) -> None:
@@ -1090,23 +1061,20 @@ def _apply_observatory_dev(
     return True
 
 
-def _render_project_config(config_file: Path, original: dict, config: dict) -> str:
-    """Return phlo.yaml with ``config``'s changes, keeping the file's comments.
+def _render_project_config(root: Path, original: dict, config: dict) -> dict[str, str]:
+    """Return phlo.yaml and the files it includes with ``config``'s changes, with their comments.
 
-    New top-level sections are appended to the existing text. When a section
-    that already exists changes, only the changed keys' lines are rewritten.
+    New top-level sections are appended to phlo.yaml. When a section that already
+    exists changes, only the changed keys' lines are rewritten, in the file that has it.
     """
-    try:
-        text = config_file.read_text(encoding="utf-8")
-    except OSError:
-        text = ""
+    files = project_files_or_new(root)
     changed = [key for key in config if config[key] != original.get(key)]
-    if not text.strip() or any(key in original for key in changed):
-        from phlo.config.yaml_blocks import render_changes
-
-        return render_changes(text, config)
+    main = files.texts[PHLO_CONFIG_FILE]
+    if not main.strip() or any(key in original for key in changed):
+        return files.holding(config).texts
     added = dump_yaml({key: config[key] for key in changed})
-    return f"{text.rstrip()}\n\n# Local sign-in (development only)\n{added}"
+    text = f"{main.rstrip()}\n\n# Local sign-in (development only)\n{added}"
+    return {**files.texts, PHLO_CONFIG_FILE: text}
 
 
 def _wants_local_observatory(
@@ -1389,7 +1357,10 @@ def _configure_observatory_dev(
                 "Review custom UI/API port overrides before development onboarding."
             )
     files = {
-        config_file: _render_project_config(config_file, original, config),
+        **{
+            config_file.parent / name: text
+            for name, text in _render_project_config(config_file.parent, original, config).items()
+        },
         **_local_access_files(
             phlo_dir, NO_AUTH_USER if no_auth else local_subject(), config["environments"]
         ),
@@ -1569,7 +1540,7 @@ def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
     known = ServiceDiscovery().discover()
     services = _selected(_enabled(root))
     names = {service.name for service in services}
-    config = _load_existing_project_config(config_file)
+    config = project_settings(config_file.parent)
     if served := names & {"phlo-api", "observatory"}:
         # The API refuses every request until something says who may call it, so
         # it needs this with or without the Observatory. Neither brings the other.
@@ -1584,7 +1555,7 @@ def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
             enable=sorted(served - {"phlo-api"}),
         )
         clear_config_cache()
-        config = _load_existing_project_config(config_file)
+        config = project_settings(config_file.parent)
     settings = _write_settings(phlo_dir, services, config)
     _write_initial_secrets(
         phlo_dir,

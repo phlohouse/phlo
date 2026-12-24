@@ -20,6 +20,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 import click
+import yaml
 
 from phlo.application.access_policies import check_access_policies
 from phlo.cli.infrastructure.command import run_command
@@ -35,6 +36,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_enabled_disabled_service_names as get_enabled_disabled_service_names,
 )
+from phlo.config.project_file import read_project_document
 from phlo.config.query_auth import QUERY_AUTH_ENV, project_query_auth_enabled
 from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
 from phlo.config_schema import KERNEL_NETWORK_MODES
@@ -66,6 +68,14 @@ logger = get_logger(__name__)
 PHLO_CONFIG_FILE = "phlo.yaml"
 
 UV_LOCKED_ENV_VAR = "PHLO_UV_LOCKED"
+
+
+def project_settings(root: Path) -> dict:
+    """The project's settings, or an error for its user that names the file to mend."""
+    try:
+        return read_project_document(root)
+    except yaml.YAMLError as exc:
+        raise user_error("invalid phlo.yaml", details={"Project": root, "Error": exc}) from exc
 
 
 def get_phlo_dir() -> Path:

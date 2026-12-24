@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -21,7 +21,7 @@ from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.utils import PlannedStack, plan_stack, write_stack
 from phlo.cli.output import user_error
 from phlo.config.project import clear_config_cache, runs_without_containers
-from phlo.config.yaml_blocks import render_changes
+from phlo.config.project_file import FileChange, read_project_files, write_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.setting_card import SettingCard
@@ -36,8 +36,7 @@ Report = Callable[[str], None]
 class SettingChange:
     """What new settings do to the project."""
 
-    before: str
-    after: str
+    files: list[FileChange]
     config: dict[str, Any]
     restarts: list[str] = field(default_factory=list)
     starts: list[str] = field(default_factory=list)
@@ -50,14 +49,14 @@ class SettingChange:
             "restarts": self.restarts,
             "starts": self.starts,
             "stops": self.stops,
-            "file": {"before": self.before, "after": self.after},
+            "files": [asdict(file) for file in self.files],
         }
 
 
 def plan(root: Path, config: dict[str, Any], cards: Iterable[SettingCard]) -> SettingChange:
     """Work out what ``config`` changes, given the settings that differ. Nothing is written."""
-    before = (root / "phlo.yaml").read_text(encoding="utf-8")
-    change = SettingChange(before, render_changes(before, config), config)
+    current = read_project_files(root)
+    change = SettingChange(current.changed(config), config)
     cards = list(cards)
     known = ServiceDiscovery().discover()
     if runs_without_containers(root):
@@ -68,7 +67,7 @@ def plan(root: Path, config: dict[str, Any], cards: Iterable[SettingCard]) -> Se
     if not (phlo_dir / "docker-compose.yml").is_file():
         return change
     running = set(_containers(root).running_services())
-    was = plan_stack(ServiceDiscovery(), _parsed(before), phlo_dir)
+    was = plan_stack(ServiceDiscovery(), copy.deepcopy(current.document), phlo_dir)
     will = plan_stack(ServiceDiscovery(), copy.deepcopy(config), phlo_dir)
     change.stack = will
     rendered_before, rendered = was.rendered(), will.rendered()
@@ -78,12 +77,6 @@ def plan(root: Path, config: dict[str, Any], cards: Iterable[SettingCard]) -> Se
     touched = changed_services(was, will) | _file_readers(was, will) | _told(cards, known, running)
     change.restarts = sorted((touched & running & rendered.keys()) - set(change.starts))
     return change
-
-
-def _parsed(text: str) -> dict[str, Any]:
-    from phlo.yaml_reader import load_yaml
-
-    return load_yaml(text) or {}
 
 
 def _told(
@@ -156,7 +149,7 @@ def apply(root: Path, change: SettingChange, *, report: Report) -> None:
         services = _processes(root) if runs_without_containers(root) else None
     broken = services.wait_healthy(change.restarts, 0) if services and change.restarts else []
     try:
-        (root / "phlo.yaml").write_text(change.after, encoding="utf-8")
+        write_changes(root, change.files)
         clear_config_cache()
         if change.stack is not None:
             write_stack(change.stack, copy.deepcopy(change.config), phlo_dir)

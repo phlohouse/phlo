@@ -20,7 +20,7 @@ from uuid import uuid4
 import click
 
 from phlo.cli.commands.services.change_plan import Part, ServiceChange, with_added, with_removed
-from phlo.cli.commands.services.init import _load_existing_project_config, _write_settings, set_up
+from phlo.cli.commands.services.init import _write_settings, set_up
 from phlo.cli.commands.services.preflight import wait_for_dashboard
 from phlo.cli.commands.services.processes import (
     PROJECT_FILE,
@@ -37,15 +37,20 @@ from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.required_env import _preflight_required_env_vars
 from phlo.cli.commands.services.utils import (
     _load_native_state,
+    project_settings,
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
-from phlo.config.yaml_blocks import render_changes
+from phlo.config.project_file import (
+    FileChange,
+    changed_names,
+    read_project_files,
+    write_changes,
+)
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import NativeProcessManager
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.upgrade.engine import CommandResult
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -111,14 +116,8 @@ def _parts(services: Iterable[ServiceDefinition]) -> list[Part]:
     return [Part(service.name, service.description) for service in services]
 
 
-def _settings(changed: dict) -> dict[str, str] | None:
-    before = (Path.cwd() / PROJECT_FILE).read_text(encoding="utf-8")
-    after = render_changes(before, changed)
-    return {"before": before, "after": after} if after != before else None
-
-
-def _project_config() -> dict:
-    return load_yaml((Path.cwd() / PROJECT_FILE).read_text(encoding="utf-8")) or {}
+def _settings(changed: dict) -> list[FileChange]:
+    return read_project_files(Path.cwd()).changed(changed)
 
 
 def check_add(names: list[str]) -> ServiceChange:
@@ -128,7 +127,7 @@ def check_add(names: list[str]) -> ServiceChange:
     if not names:
         raise click.ClickException("Specify a service name.")
     known = ServiceDiscovery().discover()
-    changed = with_added(_project_config(), names)
+    changed = with_added(project_settings(Path.cwd()), names)
     if missing := [name for name in names if name not in known]:
         return ServiceChange(
             packages=packages_of(missing), settings=_settings(changed), complete=False
@@ -157,10 +156,10 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
         "installed_packages": bool(_install(names)),
         "started": False,
     }
-    if settings := _settings(with_added(_project_config(), names)):
-        (Path.cwd() / PROJECT_FILE).write_text(settings["after"], encoding="utf-8")
+    settings = _settings(with_added(project_settings(Path.cwd()), names))
+    write_changes(Path.cwd(), settings)
     clear_config_cache()
-    click.echo(f"Updated: {PROJECT_FILE}")
+    click.echo(f"Updated: {changed_names(settings)}")
     try:
         set_up()
         if start_now:
@@ -189,7 +188,7 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
         return
     if _is_set_up(root, services):
         # What phlo.yaml says now, such as another port, without a separate step.
-        config = _load_existing_project_config(root / PROJECT_FILE)
+        config = project_settings(root)
         _write_settings(root / ".phlo", _selected(_enabled(root)), config)
     else:
         set_up()
@@ -259,7 +258,7 @@ def _going(name: str) -> list[ServiceDefinition]:
 
 def _without(names: list[str]) -> dict:
     """phlo.yaml's content without these services. Only the enabled ones run, so none is disabled."""
-    config = with_removed(_project_config(), names)
+    config = with_removed(project_settings(Path.cwd()), names)
     services = config["services"]
     services["disabled"] = [item for item in services["disabled"] if item not in names]
     for item in names:
@@ -292,8 +291,7 @@ def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
     if not keep_running:
         stop(going)
-    if settings := _settings(_without(going)):
-        (Path.cwd() / PROJECT_FILE).write_text(settings["after"], encoding="utf-8")
+    write_changes(Path.cwd(), _settings(_without(going)))
     clear_config_cache()
     return going
 
