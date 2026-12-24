@@ -166,8 +166,8 @@ def _print_report(report: AdoptReport, root: Path) -> None:
     if report.sources:
         click.echo(
             "The project reads these source tables; load each into the lakehouse under the "
-            "same schema (with an ingestion asset, for example Sling or dlt) and add "
-            "meta.phlo_asset_key to its source entry to link it:"
+            "same schema (with an ingestion asset, for example Sling or dlt), and the models "
+            "run after the load:"
         )
         for table in report.sources:
             click.echo(f"  {table}")

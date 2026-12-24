@@ -202,3 +202,57 @@ def test_collect_asset_relations_names_models_and_sources_by_their_tables() -> N
         "key_stg": "silver.stg_orders",
         "key_orders": "raw.orders_v1",
     }
+
+
+def test_unnamed_source_is_the_asset_that_writes_its_table(monkeypatch) -> None:
+    from phlo.capabilities.registry import CapabilityRegistry
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_dbt.lineage_import import collect_tables_read
+
+    registry = CapabilityRegistry()
+    registry.register(
+        "asset",
+        AssetSpec(
+            key="any_load",
+            group=None,
+            description=None,
+            metadata={"output_tables": ["raw.orders_v1", "raw.refunds_v1"]},
+        ),
+    )
+    monkeypatch.setattr("phlo.capabilities.registry._GLOBAL_REGISTRY", registry)
+    manifest = {
+        "nodes": {
+            "model.p.stg": {
+                "resource_type": "model",
+                "name": "stg",
+                "schema": "silver",
+                "depends_on": {"nodes": ["source.p.shop.orders", "source.p.shop.items"]},
+            },
+            "model.p.refunds": {
+                "resource_type": "model",
+                "name": "refunds",
+                "schema": "silver",
+                "depends_on": {"nodes": ["source.p.shop.refunds"]},
+            },
+        },
+        "sources": {
+            f"source.p.shop.{name}": {
+                "resource_type": "source",
+                "source_name": "shop",
+                "name": name,
+                "schema": "raw",
+                "identifier": f"{name}_v1",
+            }
+            for name in ("orders", "items", "refunds")
+        },
+    }
+
+    edges, _ = collect_asset_lineage(manifest)
+
+    assert edges == [("any_load", "stg"), ("shop.items", "stg"), ("any_load", "refunds")]
+    # One load writes both tables, so each reader says which one it read.
+    assert collect_tables_read(manifest) == {
+        "stg": {"any_load": ["raw.orders_v1"], "shop.items": ["raw.items_v1"]},
+        "refunds": {"any_load": ["raw.refunds_v1"]},
+    }

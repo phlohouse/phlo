@@ -24,6 +24,7 @@ from typing import Any
 
 from phlo.logging import get_logger
 
+from phlo_dbt.sources import source_asset_keys, source_table
 from phlo_dbt.translator import DbtSpecTranslator
 
 logger = get_logger(__name__)
@@ -107,8 +108,38 @@ def collect_asset_relations(
                 key = str(translator.get_asset_key(props))
             except Exception:
                 continue
-            relations[key] = f"{schema}.{table}"
+            keys = source_asset_keys(props, key) if resource_type == "source" else [key]
+            relations.update(dict.fromkeys(keys, f"{schema}.{table}"))
     return relations
+
+
+def collect_tables_read(
+    manifest: Mapping[str, Any],
+    *,
+    translator: DbtSpecTranslator | None = None,
+) -> dict[str, dict[str, list[str]]]:
+    """Return which source tables each dbt asset reads from each asset that writes them.
+
+    A load can write several tables, so an edge between two assets does not say
+    which one was read.
+    """
+    translator = translator or DbtSpecTranslator()
+    nodes, sources = manifest.get("nodes") or {}, manifest.get("sources") or {}
+    readers: dict[str, dict[str, list[str]]] = {}
+    for props in nodes.values():
+        if props.get("resource_type") not in {"model", "seed", "snapshot"}:
+            continue
+        for upstream_id in (props.get("depends_on") or {}).get("nodes") or []:
+            source = sources.get(str(upstream_id))
+            if not isinstance(source, Mapping):
+                continue
+            table = source_table(source)
+            if table is None:
+                continue
+            tables = readers.setdefault(translator.get_asset_key(props), {})
+            for key in source_asset_keys(source, translator.get_asset_key(source)):
+                tables.setdefault(key, []).append(table)
+    return readers
 
 
 def collect_asset_lineage(
@@ -157,8 +188,15 @@ def collect_asset_lineage(
 
         for upstream_id in depends_nodes:
             source_key = asset_keys.get(str(upstream_id))
-            if source_key:
-                edges.append((source_key, target_key))
+            if not source_key:
+                continue
+            source = sources.get(str(upstream_id))
+            keys = (
+                source_asset_keys(source, source_key)
+                if isinstance(source, Mapping)
+                else [source_key]
+            )
+            edges.extend((key, target_key) for key in keys)
         target_keys.add(target_key)
 
     return edges, sorted(target_keys)

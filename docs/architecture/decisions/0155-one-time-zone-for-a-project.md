@@ -1,4 +1,4 @@
-# ADR 0152: A project has one time zone, for its days and its schedules
+# ADR 0155: A project has one time zone, for its days and its schedules
 
 ## Status
 

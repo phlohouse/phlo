@@ -72,7 +72,7 @@ If a sync is already running, Phlo waits for that one instead of starting anothe
 
 ## 4. Link dbt models to the connection
 
-To run your dbt models after each sync, tell dbt which Phlo asset writes its source tables. Phlo prints the block you need:
+If you listed the tables in `tables=`, there is nothing to do: models that read them run after the sync. If you left `tables=` out, Phlo does not know what the connection writes, so tell dbt. Phlo prints the block you need:
 
 ```bash
 uv run phlo fivetran tables <connection-id> --dbt-source salesforce

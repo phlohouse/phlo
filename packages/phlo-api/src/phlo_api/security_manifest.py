@@ -173,6 +173,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_host_job",
             "v1_host_look",
             "v1_alerts",
+            "v1_terminals",
         ),
         action=CanonicalAction.ADMIN_READ.value,
         resource_type="admin",
@@ -188,7 +189,13 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="admin",
     ),
     *_specs(
-        ("v1_host_job_ask",),
+        (
+            "v1_host_job_ask",
+            "v1_terminal_open",
+            "v1_terminal_output",
+            "v1_terminal_input",
+            "v1_terminal_close",
+        ),
         action=CanonicalAction.ADMIN_MANAGE.value,
         resource_type="host",
     ),

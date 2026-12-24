@@ -60,32 +60,16 @@ def _render(report: dict[str, Any]) -> str:
 
 def _run_in_service(dry_run: bool, output_json: bool) -> int | None:
     """Run in the orchestrator's service container; None when there is no stack to use."""
-    from phlo.cli.commands.services.utils import ensure_phlo_dir
-    from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
-    from phlo.cli.infrastructure.utils import get_project_name
-    from phlo.orchestrators.selection import get_active_orchestrator
-    from phlo.plugins.compose.secret_env import with_secret_env
+    from phlo.cli.commands.in_service import orchestrator_command
 
-    try:
-        phlo_dir = ensure_phlo_dir()
-    except (SystemExit, click.ClickException):
-        return None
-    service = get_active_orchestrator().exec_service_name()
-    if not service:
-        return None
     child = ["phlo", "retention", "run", "--local"]
     if dry_run:
         child.append("--dry-run")
     if output_json:
         child.append("--json")
-    command = [
-        *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
-        "exec",
-        "-T",
-        *host_identity_exec_args(service),
-        service,
-        *with_secret_env(child),
-    ]
+    command = orchestrator_command(child)
+    if command is None:
+        return None
     try:
         # Echo the child's output through this process, so a --json result is
         # this command's result rather than bytes written past it.

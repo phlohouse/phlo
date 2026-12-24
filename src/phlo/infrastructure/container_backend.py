@@ -45,6 +45,7 @@ from phlo.infrastructure.container_activity import (
     read_output,
     watch_command,
 )
+from phlo.infrastructure.container_disk import DiskUse, read_disk_use
 from phlo.infrastructure.container_usage import (
     ContainerUsageSample,
     RuntimeCapacity,
@@ -627,6 +628,10 @@ class DockerBackend:
         """The CPUs and memory this runtime's containers share."""
         return read_capacity("docker")
 
+    def disk_use(self, project_name: str) -> DiskUse | None:
+        """What this runtime keeps on disk."""
+        return read_disk_use("docker", project_name, sizes_volumes=True)
+
     def container_output(
         self, container: str, *, since: datetime, until: datetime, limit: int
     ) -> list[ContainerLine]:
@@ -862,6 +867,10 @@ class PodmanBackend:
     def runtime_capacity(self) -> RuntimeCapacity | None:
         """The CPUs and memory this runtime's containers share."""
         return read_capacity("podman")
+
+    def disk_use(self, project_name: str) -> DiskUse | None:
+        """What this runtime keeps on disk; Podman does not size single volumes."""
+        return read_disk_use("podman", project_name, sizes_volumes=False)
 
     def container_output(
         self, container: str, *, since: datetime, until: datetime, limit: int

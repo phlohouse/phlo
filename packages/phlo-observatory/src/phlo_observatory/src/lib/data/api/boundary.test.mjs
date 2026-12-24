@@ -30,5 +30,21 @@ describe('the retained Node API adapter boundary', () => {
       ),
     ).not.toEqual([])
     expect(checkSource("phloApi('api/v1/runs', runSchema)", file)).toEqual([])
+    const page = '/src/components/page.tsx'
+    for (const source of [
+      "fetch('/io/terminals')",
+      'fetch(`/io/terminals/${id}`)',
+      "import('ghostty-web')",
+    ]) {
+      expect(checkSource(source, page), source).toEqual([])
+      expect(checkSource(source, file), source).not.toEqual([])
+    }
+    for (const source of [
+      "fetch('/api/v1/runs')",
+      'fetch(where)',
+      "import('pg')",
+      'import(name)',
+    ])
+      expect(checkSource(source, page), source).not.toEqual([])
   })
 })

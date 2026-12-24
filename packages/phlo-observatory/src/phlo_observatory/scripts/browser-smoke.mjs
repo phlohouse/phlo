@@ -258,6 +258,16 @@ async function lookAfter() {
   await press('Close')
   await browser('wait', '--text', 'Go back to how it was')
   await capture('01za-settings')
+  await browser('open', `${base}/storage?env=staging`)
+  await browser('wait', '--text', 'raw.till_scans')
+  await capture('01zb-storage')
+  await press('Tidy it')
+  await confirm('Tidy')
+  await browser('wait', '--text', 'is tidy.')
+  await press('Close')
+  await browser('wait', '--text', 'There is nothing to gain')
+  await capture('01zc-tidied')
+  await typeInTerminal()
   const asked = fixture.requests
     .filter(
       ({ method, path }) => method === 'POST' && path === '/api/v1/host-jobs',
@@ -273,9 +283,34 @@ async function lookAfter() {
     'secrets.swap',
     'secrets.set',
     'settings.set',
+    'storage.tidy',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
+/** Opens a terminal, takes it to another page, and types a command from there. */
+async function typeInTerminal() {
+  const press = (name) =>
+    browser('find', 'role', 'button', 'click', '--name', name, '--exact')
+  const typed = () =>
+    fixture.requests
+      .filter(({ path }) => /^\/api\/v1\/host-terminals\/.*\/input$/.test(path))
+      .map(({ body }) => JSON.parse(body).typed ?? '')
+      .join('')
+  await browser('open', `${base}/terminal?env=staging`)
+  await browser('wait', 'canvas')
+  await press('phlo status')
+  for (let tries = 0; tries < 50 && !typed().includes('phlo status'); tries++)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  assert.match(typed(), /phlo status/)
+  await capture('01zd-terminal')
+  await press('Keep it below other pages')
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+  await browser('wait', 'canvas')
+  await capture('01ze-terminal-below')
+  await press('Close Terminal 1')
+  await browser('wait', '--fn', '!document.querySelector("canvas")')
 }
 
 /** Gives someone another role, invites someone, and joins as the one who was invited. */

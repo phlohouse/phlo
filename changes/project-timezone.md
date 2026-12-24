@@ -1,5 +1,5 @@
 ### Added
-- phlo: `timezone` in `phlo.yaml` is when a day of data starts and whose clock schedules go by, on every orchestrator (ADR 0152). `phlo settings set timezone=Europe/London` and Observatory's Settings page change it
+- phlo: `timezone` in `phlo.yaml` is when a day of data starts and whose clock schedules go by, on every orchestrator (ADR 0155). `phlo settings set timezone=Europe/London` and Observatory's Settings page change it
 
 ### Changed
 - phlo: days start at midnight UTC unless the project has a `timezone`. They started at midnight in London for everybody. Set `timezone: Europe/London` to keep that

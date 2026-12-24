@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -102,6 +103,11 @@ def set_settings(changes: tuple[str, ...], check_only: bool, output_json: bool) 
         echo_json(change.to_dict())
     else:
         click.echo("Nothing changed." if change.before == change.after else "The settings changed.")
+        if change.before != change.after and is_on(change.config, "terminal.enabled"):
+            click.echo(
+                "Administrators can open a shell on this computer from Observatory. "
+                "Without sign-in, that is everyone who can open Observatory."
+            )
 
 
 def _project() -> tuple[Path, dict[str, Any]]:
@@ -166,6 +172,8 @@ def _described(card: SettingCard, config: dict[str, Any]) -> dict[str, Any]:
         "choices": choices,
         "needs": card.needs,
         "ready": card.needs is None or is_on(config, card.needs),
+        # What turns it on, where a page may not.
+        "command": f"phlo settings set {card.name}=true" if card.from_here_only else None,
     }
 
 
@@ -218,7 +226,25 @@ def _planned(
         for name, card in cards.items()
         if name in asked and not same(value_of(config, card), value_of(changed, card))
     ]
+    _refuse_from_a_page(differ, changed)
     return setting_change.plan(root, changed, differ)
+
+
+def _refuse_from_a_page(differ: Iterable[SettingCard], changed: dict[str, Any]) -> None:
+    """Someone who controls a page may not give pages more power over this computer."""
+    from phlo.hostjobs.helper import job_at_hand
+
+    for card in differ:
+        if not card.from_here_only or same(value_of(changed, card), card.default):
+            continue
+        if job_at_hand():
+            raise user_error(
+                f"{card.name} can only be turned on at the lakehouse's computer",
+                run=f"phlo settings set {card.name}=true",
+                reason_code="setting_from_here_only",
+            )
+        if card.key == "terminal.enabled" and os.name == "nt":
+            raise user_error("a terminal in Observatory needs macOS or Linux")
 
 
 def _describe(change: setting_change.SettingChange) -> None:

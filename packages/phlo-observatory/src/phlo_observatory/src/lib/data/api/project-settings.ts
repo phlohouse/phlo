@@ -27,6 +27,8 @@ const settingSchema = z.object({
   // Another setting that has to be on first, by its place in phlo.yaml.
   needs: z.string().nullable(),
   ready: z.boolean(),
+  // What turns it on at the lakehouse's computer, where no page may.
+  command: z.string().nullable(),
 })
 export type ProjectSetting = z.infer<typeof settingSchema>
 

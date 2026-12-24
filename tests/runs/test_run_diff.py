@@ -356,6 +356,14 @@ def test_why_and_diff_from_the_command_line(
     ok = runner.invoke(why_cmd, ["good-a"])
     assert "succeeded in its most recent run" in ok.output
 
+    (tmp_path / "calm").mkdir()
+    _project(tmp_path / "calm", _good("good-a", 1, 100))
+    monkeypatch.chdir(tmp_path / "calm")
+    for command in ([why_cmd, ["last-failed"]], [logs_cmd, ["--run", "last-failed"]]):
+        none_failed = runner.invoke(*command)
+        assert none_failed.exit_code != 0 and "no recorded run has failed" in none_failed.output
+    monkeypatch.chdir(tmp_path)
+
     unknown = runner.invoke(why_cmd, ["nope"])
     assert unknown.exit_code != 0 and "'nope'" in unknown.output
     no_baseline = runner.invoke(logs_cmd, ["--run", "good-a", "--diff"])

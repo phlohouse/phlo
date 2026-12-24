@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 291,
+  "endpoint_count": 296,
   "endpoints": [
     {
       "deprecated": false,
@@ -1380,6 +1380,61 @@
       "summary": "V1 Host Services",
       "tags": [
         "v1 host jobs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Whether someone can open a terminal, and which they have open.",
+      "method": "GET",
+      "operation_id": "v1_terminals_api_v1_host_terminals_get",
+      "path": "/api/v1/host-terminals",
+      "summary": "V1 Terminals",
+      "tags": [
+        "v1 terminals"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Open a terminal: a shell of the person who started phlo.",
+      "method": "POST",
+      "operation_id": "v1_terminal_open_api_v1_host_terminals_post",
+      "path": "/api/v1/host-terminals",
+      "summary": "V1 Terminal Open",
+      "tags": [
+        "v1 terminals"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Close a terminal, and end what runs in it.",
+      "method": "DELETE",
+      "operation_id": "v1_terminal_close_api_v1_host_terminals__terminal_id__delete",
+      "path": "/api/v1/host-terminals/{terminal_id}",
+      "summary": "V1 Terminal Close",
+      "tags": [
+        "v1 terminals"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Type in a terminal, or tell it how large it is now.",
+      "method": "POST",
+      "operation_id": "v1_terminal_input_api_v1_host_terminals__terminal_id__input_post",
+      "path": "/api/v1/host-terminals/{terminal_id}/input",
+      "summary": "V1 Terminal Input",
+      "tags": [
+        "v1 terminals"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "What the shell says from `start` on, as it says it.",
+      "method": "GET",
+      "operation_id": "v1_terminal_output_api_v1_host_terminals__terminal_id__output_get",
+      "path": "/api/v1/host-terminals/{terminal_id}/output",
+      "summary": "V1 Terminal Output",
+      "tags": [
+        "v1 terminals"
       ]
     },
     {

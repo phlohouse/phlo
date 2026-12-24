@@ -19,6 +19,10 @@ An asset whose rows have a key lists its columns in
 
 Ingestion assets name the tables they land in ``metadata["table_name"]`` (one
 table) or ``metadata["output_tables"]`` (several).
+
+An asset that writes a table names it, with its schema, in
+``metadata["phlo/relation"]``, or in ``metadata["output_tables"]`` when it writes
+several. Assets that read the table then run after it.
 """
 
 from __future__ import annotations
@@ -33,6 +37,10 @@ FULL_REFRESH_TAG = "phlo/full_refresh"
 PRIVATE_RUN_TAG = "phlo/private_run"
 UNIQUE_KEY_METADATA = "phlo/unique_key"
 SUPPORTED = "supported"
+# Written by the registry: each table an asset reads, with the assets that write it.
+READS_METADATA = "phlo/reads"
+# Keys an asset depends on that its own package does not provide.
+EXTERNAL_DEPS_METADATA_KEY = "phlo/external_deps"
 
 
 def _declared(asset: Any, key: str) -> str | None:
@@ -94,6 +102,20 @@ def landed_tables(asset: Any) -> list[str]:
     return list(dict.fromkeys(tables))
 
 
+def written_tables(asset: Any) -> list[str]:
+    """Return the tables an asset declares it writes, in declared order."""
+    metadata = getattr(asset, "metadata", None)
+    if not isinstance(metadata, Mapping):
+        return []
+    several = metadata.get("output_tables")
+    names = [
+        metadata.get("phlo/relation"),
+        *(several if isinstance(several, (list, tuple)) else ()),
+        metadata.get("rejected_rows_table"),
+    ]
+    return list(dict.fromkeys(name for name in names if isinstance(name, str) and name))
+
+
 def tag_list_declares(tags: Iterable[Any] | None, key: str, value: str) -> bool:
     """Return whether a ``[{"key": ..., "value": ...}]`` tag list (as orchestrator
     APIs return it) carries ``key`` set to ``value``."""
@@ -105,9 +127,11 @@ def tag_list_declares(tags: Iterable[Any] | None, key: str, value: str) -> bool:
 
 __all__ = [
     "ASSET_TYPE_TAG",
+    "EXTERNAL_DEPS_METADATA_KEY",
     "FULL_REFRESH_TAG",
     "INGESTION",
     "PRIVATE_RUN_TAG",
+    "READS_METADATA",
     "SUPPORTED",
     "TRANSFORM",
     "UNIQUE_KEY_METADATA",
@@ -119,4 +143,5 @@ __all__ = [
     "supports_private_run",
     "tag_list_declares",
     "unique_key",
+    "written_tables",
 ]

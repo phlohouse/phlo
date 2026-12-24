@@ -102,8 +102,12 @@ def _exec_service_name() -> str | None:
 
 def _import_manifest_lineage(manifest_path: Path) -> dict[str, int]:
     """Import dbt lineage lazily to avoid plugin discovery-time import cycles."""
+    from phlo.orchestrators.workflows import import_project_workflows
+
     from phlo_dbt.lineage_import import import_manifest_lineage
 
+    # The project's loads declare which source tables they write.
+    import_project_workflows()
     return import_manifest_lineage(manifest_path)
 
 

@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Any
 
-from phlo.hostjobs import store
+from phlo.hostjobs import store, terminals
 from phlo.hostjobs.kinds import HostJobKind, checked, shown
 from phlo.hostjobs.lines import JSON_LINES_ENV
 from phlo.hostjobs.usage import Watch
@@ -63,17 +63,20 @@ class Helper:
         self.version = _version()
         self.leaving = False
         self._running: list[_Running] = []
+        self._terminals: list[subprocess.Popen[bytes]] = []
         self._said_at = 0.0
         self._watch = Watch(root)
 
     def run(self) -> None:
         """Work until asked to go, or until the project is gone."""
         self._close_left_open()
+        terminals.tidy(self.root)
         while (self.root / ".phlo").is_dir():
             self._finish()
             self.leaving = self.leaving or store.was_asked_to_leave(self.root, os.getpid())
             if not self.leaving:
                 self._take()
+                self._open_terminals()
             elif not self._running:
                 break
             self._say()
@@ -142,6 +145,29 @@ class Helper:
             job.details = shown(details)
             self._start(job, kind, details)
             store.discard(self.root, name)
+
+    def _open_terminals(self) -> None:
+        """Start a process for each terminal someone asked for, where phlo.yaml allows them.
+
+        It is not a job: it stays when the helper goes, and other jobs do not wait for it.
+        """
+        self._terminals = [one for one in self._terminals if one.poll() is None]
+        for opening in terminals.openings(self.root):
+            if not terminals.are_on(self.root):
+                logger.warning("terminal_refused", asked_by=opening.asked_by)
+                terminals.forget(self.root, opening.id)
+                continue
+            process = subprocess.Popen(
+                [sys.executable, "-m", "phlo.hostjobs.terminal_process", str(self.root)],
+                cwd=self.root,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            self._terminals.append(process)
+            if process.stdin:
+                process.stdin.write(opening.model_dump_json().encode())
+                process.stdin.close()
 
     def _start(self, job: store.Job, kind: HostJobKind, details: Any) -> None:
         job.state, job.started_at = "running", datetime.now(UTC)

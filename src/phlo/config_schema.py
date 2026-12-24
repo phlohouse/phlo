@@ -1093,6 +1093,19 @@ class ChangesConfig(BaseModel):
     )
 
 
+class TerminalConfig(BaseModel):
+    """Terminals in Observatory."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    enabled: bool = Field(
+        default=False,
+        description=(
+            "Lets administrators open a shell on this computer from Observatory, as the person "
+            "who started phlo. Only `phlo settings set` or this file turns it on, not a page."
+        ),
+    )
+
+
 class ProjectConfig(BaseModel):
     """One parse of core-owned phlo.yaml fields; extension blocks remain opaque."""
 
@@ -1117,6 +1130,8 @@ class ProjectConfig(BaseModel):
     helper: bool = Field(default=True, strict=True)
     # How a change to a model goes live.
     changes: ChangesConfig = Field(default_factory=ChangesConfig)
+    # A shell on this machine from a page. Off, because it can do all that its owner can.
+    terminal: TerminalConfig = Field(default_factory=TerminalConfig)
     # Opt-in alerting; absent means phlo sends no alerts.
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.

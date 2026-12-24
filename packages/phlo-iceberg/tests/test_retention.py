@@ -241,6 +241,7 @@ class _StubResource:
                 "planned": {
                     "before_snapshot_id": 7,
                     "candidate_files": [{"path": str(i)} for i in range(self.orphans)],
+                    "affected_bytes": self.orphans * 10,
                 },
             }
         return {"status": "succeeded", "affected": {"deleted_files": self.orphans}}
@@ -272,6 +273,7 @@ def test_execution_is_bound_to_the_plan_it_just_read(catalog, monkeypatch) -> No
         "status": "succeeded",
         "snapshots_expired": 3,
         "files_removed": 0,
+        "bytes_removed": 0,
         "detail": None,
     }
     plan_call, execute_call, orphan_plan = stub.calls
@@ -295,6 +297,8 @@ def test_a_dry_run_never_executes(catalog) -> None:
         "status": "planned",
         "snapshots_expired": 2,
         "files_removed": 0,
+        # Their files count as in use while the snapshots are there.
+        "bytes_removed": None,
         "detail": None,
     }
     assert all(call["dry_run"] for call in stub.calls)
@@ -328,6 +332,7 @@ def test_a_failed_expiry_plan_is_reported_as_failed_not_noop(catalog) -> None:
         "status": "failed",
         "snapshots_expired": 0,
         "files_removed": 0,
+        "bytes_removed": 0,
         "detail": "catalog unreachable",
     }
     assert all(call["dry_run"] for call in resource.calls)
@@ -359,6 +364,7 @@ def test_unreferenced_files_are_removed_with_their_own_confirmed_plan(catalog) -
         "status": "succeeded",
         "snapshots_expired": 0,
         "files_removed": 4,
+        "bytes_removed": 40,
         "detail": None,
     }
     orphan_execute = stub.calls[-1]

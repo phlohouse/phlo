@@ -25,6 +25,7 @@ export type NavPage = {
     | '/models'
     | '/changes'
     | '/branches'
+    | '/terminal'
     | '/runs'
     | '/incidents'
     | '/pipelines'
@@ -32,6 +33,7 @@ export type NavPage = {
     | '/services'
     | '/tools'
     | '/backups'
+    | '/storage'
     | '/upgrades'
     | '/people'
     | '/passwords'
@@ -87,6 +89,7 @@ const areas: Array<NavArea> = [
       { label: 'Models', to: '/models', feature: 'transform' },
       { label: 'Changes', to: '/changes', feature: 'transform' },
       { label: 'Branches', to: '/branches', covers: ['/staging'] },
+      { label: 'Terminal', to: '/terminal' },
     ],
   },
   {
@@ -109,6 +112,7 @@ const areas: Array<NavArea> = [
       { label: 'Tools', to: '/tools' },
       { label: 'Upgrades', to: '/upgrades' },
       { label: 'Backups', to: '/backups' },
+      { label: 'Storage', to: '/storage' },
       { label: 'People and access', to: '/people' },
       { label: 'Passwords and keys', to: '/passwords' },
       { label: 'Audit log', to: '/settings/audit-log' },

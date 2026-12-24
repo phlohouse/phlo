@@ -46,7 +46,7 @@ def why_cmd(subject: str, output_json: bool, no_color: bool) -> None:
     found = find_subject(root, subject)
     if found is None:
         raise user_error(
-            f"no recorded run of an asset or run called '{subject}'",
+            journal.none_like(subject) or f"no recorded run of an asset or run called '{subject}'",
             details=["Runs are kept in .phlo/runs for 14 days."],
             run="phlo logs --runs",
         )

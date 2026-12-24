@@ -53,7 +53,7 @@ dbt normally needs a `profiles.yml` with the connection details. Phlo writes tha
 
 ## 2. Tell dbt about the table it reads
 
-Create `workflows/transforms/dbt/models/sources.yml`. The `phlo_asset_key` line says that `dlt_events` writes this table, so the model runs after it:
+Create `workflows/transforms/dbt/models/sources.yml`. It names the table that your model reads:
 
 ```yaml
 version: 2
@@ -64,11 +64,9 @@ sources:
     schema: raw
     tables:
       - name: events
-        meta:
-          phlo_asset_key: dlt_events
 ```
 
-Without that line, Dagster cannot connect the model to `dlt_events`.
+Phlo knows that `dlt_events` writes this table, so the model runs after it. If something other than one of Phlo's own loads writes a table, such as an asset you wrote straight in Dagster, name that asset under the table with `meta: {phlo_asset_key: my_asset}`.
 
 `database: iceberg` is for the `lake` stack. On a puddle or a pond, leave that line out.
 

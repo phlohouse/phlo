@@ -61,7 +61,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Put a new version of my project live, and go back | [Put a version live](put-a-version-live.md) |
 | Make a backup | [Back up and restore](back-up-and-restore.md) |
 | Move to a newer Phlo | [Upgrade Phlo](upgrade-phlo.md) |
-| Make a slow table faster | [Maintain an Iceberg table](maintain-a-table.md) |
+| Make a slow table faster, or free disk space | [Maintain a table](maintain-a-table.md) |
 | Try a change on a copy of all tables | [Try changes on a branch](manage-catalog-branches-and-migrations.md) |
 | Collect logs and timings of every service | [Add observability](add-observability.md) |
 

@@ -33,6 +33,7 @@ import {
   forFile,
   groupTitles,
   isChosen,
+  isOutOfReach,
   matches,
   rowsOf,
   unsaved,
@@ -353,6 +354,9 @@ function useSave({
       setError(errorWords(reason))
     }
   }
+  const canGoBack = !rows.some(
+    (row) => before && row.id in before && isOutOfReach(row),
+  )
   const said = error ? (
     <Notice tone="bad" strip>
       {error}
@@ -360,15 +364,17 @@ function useSave({
   ) : before && !Object.keys(draft).length ? (
     <Notice tone="ok" strip className="flex items-center gap-3">
       Saved.
-      <Button
-        variant="link"
-        onClick={() => {
-          setDraft(before)
-          setBefore(null)
-        }}
-      >
-        Go back to how it was
-      </Button>
+      {canGoBack ? (
+        <Button
+          variant="link"
+          onClick={() => {
+            setDraft(before)
+            setBefore(null)
+          }}
+        >
+          Go back to how it was
+        </Button>
+      ) : null}
     </Notice>
   ) : null
   return { app, busy, said, start }

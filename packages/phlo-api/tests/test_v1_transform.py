@@ -70,6 +70,11 @@ def _node() -> dict[str, Any]:
             },
             {
                 "__typename": "JsonMetadataEntry",
+                "label": "phlo/reads",
+                "jsonString": '{"raw.tickets": ["dlt_tickets"], "raw.other": []}',
+            },
+            {
+                "__typename": "JsonMetadataEntry",
                 "label": "transform_test_names",
                 "jsonString": '["customer360.customer_dimension.generated.not_null_canonical_email"]',
             },
@@ -159,7 +164,7 @@ def test_asset_view_reads_transform_metadata() -> None:
     assert view.transform.model == "customer360.customer_dimension"
     assert view.transform.materialization == "table"
     assert view.transform.version == "3ab2ce0"
-    assert view.transform.source_assets == ["sling_c360_customers"]
+    assert view.transform.source_assets == ["sling_c360_customers", "dlt_tickets"]
     assert view.transform.tests == [
         "customer360.customer_dimension.generated.not_null_canonical_email"
     ]

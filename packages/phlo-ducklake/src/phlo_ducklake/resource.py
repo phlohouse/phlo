@@ -32,6 +32,7 @@ from phlo.capabilities.change_merge import (
 )
 from phlo.capabilities.interfaces import (
     EngineAttachment,
+    LakeSize,
     TableExport,
     TableStateObservation,
     TableStoreSupport,
@@ -942,6 +943,28 @@ class DuckLakeResource:
             ).fetchall()
         files_merged = sum(int(row[2]) for row in merged if len(row) > 2)
         return {"compaction": {"files_merged": files_merged, "files_written": len(merged)}}
+
+    def join_small_files(self, *, table_name: str) -> None:
+        """Join the table's small files (table size capability)."""
+        self.compact(table_name=table_name)
+
+    def lake_size(
+        self, *, older_than_hours: int, table_names: Collection[str] | None = None
+    ) -> LakeSize:
+        """Say what the tables take up, from the sizes the catalogue keeps of every file.
+
+        Data that only earlier snapshots use counts as old, and as freeable once
+        a snapshot older than ``older_than_hours`` was the last to use it. Files
+        that wait to be deleted have no size in the catalogue, so they are not counted.
+        """
+        from phlo_ducklake.sizes import lake_size
+
+        wanted = None if table_names is None else {str(self._name(name)) for name in table_names}
+        cutoff = datetime.now(UTC) - timedelta(hours=older_than_hours)
+        with self.connect(read_only=True) as conn:
+            return lake_size(
+                conn, self.settings.metadata_database(), cutoff=cutoff, table_names=wanted
+            )
 
     def vacuum(self, *, table_name: str, retain_hours: int = 168) -> dict[str, Any]:
         """Expire lake snapshots older than ``retain_hours`` and delete their unreferenced files.

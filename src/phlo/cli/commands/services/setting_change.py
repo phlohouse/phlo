@@ -16,7 +16,7 @@ from typing import Any
 import click
 
 from phlo import secret_rotation as rotation
-from phlo.cli.commands.services.change_plan import changed_services
+from phlo.cli.commands.services.change_plan import changed_services, is_job
 from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.utils import PlannedStack, plan_stack, write_stack
 from phlo.cli.output import user_error
@@ -182,7 +182,9 @@ def _bring_up(services: Any, change: SettingChange, broken: list[str], report: R
         report(f"Stopping {', '.join(change.stops)}...")
         staying = set(services.running_services()) & change.stack.rendered().keys()
         services.remove_orphans(min(staying))
-    _wait(services, [name for name in change.restarts if name not in broken])
+    started = change.stack.rendered() if change.stack is not None else {}
+    stays_up = [name for name in change.starts if not is_job(started[name])]
+    _wait(services, stays_up + [name for name in change.restarts if name not in broken])
 
 
 def _wait(services: Any, names: list[str]) -> None:
@@ -208,8 +210,8 @@ def _put_back(
     if services is None or not (change.restarts or change.starts or change.stops):
         return
     try:
-        if change.starts and change.restarts:
-            services.remove_orphans(change.restarts[0])
+        if change.starts and (staying := set(services.running_services()) - set(change.starts)):
+            services.remove_orphans(min(staying))
         if change.stops:
             services.start(change.stops)
         services.recreate(change.restarts)

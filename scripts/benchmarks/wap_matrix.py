@@ -366,11 +366,7 @@ sources:
     schema: raw
     tables:
       - name: events
-        meta:
-          phlo_asset_key: dlt_events
       - name: regions
-        meta:
-          phlo_asset_key: dlt_regions
 """,
     "workflows/transforms/dbt/models/staging/stg_events.sql": """{{ config(materialized='table') }}
 

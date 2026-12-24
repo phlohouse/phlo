@@ -160,6 +160,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.schema_registry_cli:contracts",
         "Schema registry and data contract management.",
     ),
+    "storage": (
+        "phlo.cli.commands.storage:storage_group",
+        "See what takes up space, and get some back.",
+    ),
     "settings": (
         "phlo.cli.commands.settings:settings_group",
         "See what you can choose in phlo.yaml, and change it.",

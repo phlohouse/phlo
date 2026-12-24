@@ -337,22 +337,7 @@ If you add up the orders you get 230, although the shop had 136. An order with a
 
 ## 8. Let a week go by
 
-Until now you built each table yourself, in the right order. From now on you want to say "load the new days and rebuild everything". Phlo can see that `silver.orders` reads `raw.orders`. It cannot see which *load* writes that table, so tell it. Add to `phlo.toml`:
-
-```toml
-[phlo_transform.sources]
-"raw.products" = "dlt_products"
-"raw.customers" = "dlt_customers"
-"raw.orders" = "dlt_orders"
-"raw.order_items" = "dlt_order_items"
-"raw.payments" = "dlt_payments"
-```
-
-On the left is the table, on the right the asset that writes it. Check that everything fits:
-
-```bash
-uv run phlo transform check
-```
+Until now you built each table yourself, in the right order. From now on you can say "load the new days and rebuild everything". Phlo knows the order: `silver.orders` reads `raw.orders`, and the load `dlt_orders` writes that table, so the load runs first.
 
 Now you need another week of orders. `shop.py`, the script in the top folder of your project, makes them up. Give it the first and the last day:
 
@@ -444,7 +429,6 @@ Friday 7 March now shows 654.50. At the end of last week it was 754.00. Orders f
 
 ```text
 shop/
-├── phlo.toml                  which load writes which table
 ├── semantic/shop.yml          what revenue means
 ├── tests/                     the check against the payments
 └── transforms/

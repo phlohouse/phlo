@@ -62,6 +62,7 @@ from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
 from phlo_dbt.lineage_import import (
     collect_asset_lineage,
     collect_asset_relations,
+    collect_tables_read,
     load_dbt_manifest,
 )
 from phlo_dbt.locking import exclusive_lock
@@ -336,6 +337,7 @@ def _emit_dbt_lineage(
                 "source": "dbt",
                 "manifest_path": str(manifest_path),
                 "relations": collect_asset_relations(manifest, translator=translator),
+                "tables_read": collect_tables_read(manifest, translator=translator),
             },
             operation_id=f"manifest:{manifest_path}",
         )
