@@ -27,7 +27,7 @@ uv run phlo services add kafka
 | [`phlo-api`](../../packages/phlo-api/README.md) | The HTTP API. Observatory and agents use it. |
 | [`phlo-observatory`](../../packages/phlo-observatory/README.md) | Observatory, the web pages. On a [puddle](../guides/run-a-puddle-or-pond.md#add-observatory-to-a-puddle), `phlo-observatory[native]` runs it without a container. |
 | [`phlo-mcp`](../../packages/phlo-mcp/README.md) | Lets [coding agents](../getting-started/coding-agents.md) look at the project and its tables. |
-| [`phlo-monitor`](../../packages/phlo-monitor/README.md) | `phlo monitor`, a screen in the terminal that shows what is running. |
+| [`phlo-monitor`](../../packages/phlo-monitor/README.md) | [`phlo monitor`](../guides/watch-in-a-terminal.md), a screen in the terminal that shows what is running. |
 
 ## Run things on a schedule
 

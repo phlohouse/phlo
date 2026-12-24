@@ -73,7 +73,7 @@ This finds products without an owner:
 uv run phlo governance check
 ```
 
-[Govern a dataset](../guides/govern-a-dataset.md) goes through the steps, and [Governance and datasets](governance-and-datasets.md) explains the states that a dataset goes through.
+[Govern a dataset](../guides/govern-a-dataset.md) goes through the steps, and [Governance and datasets](governance-and-datasets.md) explains the states that a dataset goes through. If a product is more than one table, you can [group them](../guides/govern-a-dataset.md#group-tables-into-a-data-product) in Observatory.
 
 ## Keep it small
 

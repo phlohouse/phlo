@@ -55,6 +55,8 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | I want to | Guide |
 | --- | --- |
 | Find out why something failed | [Monitor and debug](monitor-and-debug.md) |
+| See what runs now, without a browser | [Watch your lakehouse in a terminal](watch-in-a-terminal.md) |
+| Write down a problem, and who looks at it | [Keep track of a problem](track-an-incident.md) |
 | Look up a `PHLO-` code | [Troubleshoot Phlo errors](troubleshoot-errors.md) |
 | Repair a failed run | [Recover a failed run](recover-a-failed-run.md) |
 | Get a message when something fails | [Send alerts](send-alerts.md) |
@@ -64,6 +66,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Move to a newer Phlo | [Upgrade Phlo](upgrade-phlo.md) |
 | Make a slow table faster, or free disk space | [Maintain a table](maintain-a-table.md) |
 | Try a change on a copy of all tables | [Try changes on a branch](manage-catalog-branches-and-migrations.md) |
+| Run Phlo from CI, cron or a program of my own | [Use Phlo in scripts](use-phlo-in-scripts.md) |
 | Collect logs and timings of every service | [Add observability](add-observability.md) |
 
 ## Protect it
@@ -72,7 +75,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | --- | --- |
 | Add sign-in, hide columns, open it to other machines | [Secure the stack](secure-the-stack.md) |
 | Share passwords with my team safely | [Manage secrets](manage-secrets.md) |
-| Say who owns a table | [Govern a dataset](govern-a-dataset.md) |
+| Say who owns a table, or group tables into a data product | [Govern a dataset](govern-a-dataset.md) |
 | Delete old rows | [Delete data past its retention window](retain-data.md) |
 | Show an auditor what happened | [Collect and verify evidence](collect-evidence.md) |
 

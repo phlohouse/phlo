@@ -207,7 +207,13 @@ These rules cover actions in Observatory and the API, such as starting a load or
 - `access/roles.yaml` says who has which role.
 - `access/policies.yaml` says what each role may do.
 
-After you change them, check them and see what would change:
+An administrator can change them under **People and access** in Observatory, or [with SQL](../reference/auth-and-access.md#change-who-may-do-what). This gives one person a role:
+
+```bash
+uv run phlo authz sql "GRANT ROLE analyst TO USER ben"
+```
+
+You can also edit the files. Then check them and see what would change:
 
 ```bash
 uv run phlo authz validate

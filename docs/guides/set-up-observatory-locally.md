@@ -23,7 +23,9 @@ If Observatory is not ready within three minutes, the command fails and says wha
 | **Data** | Find a table, look at its rows, checks and history, and add a source. |
 | **Build** | Write queries, notebooks, models and metrics. |
 | **Runs** | See what ran, why something failed, and the logs. Jobs, schedules and incidents are here too. |
-| **Lakehouse** | See the services, people and access, the audit log and the settings. |
+| **Lakehouse** | See the services, add tools, make backups, and change passwords, settings and who has access. |
+
+[Pages of Observatory](../reference/observatory-pages.md) says what every page is for.
 
 Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action.
 
@@ -90,7 +92,7 @@ uv run phlo services start
 
 ## Who can do what
 
-By default there is no sign-in. Only programs on your own machine can reach Observatory, and everyone who opens it is the user `dev_user`. That user can:
+By default there is no sign-in. Only programs on your own machine can reach Observatory, and everyone who opens it is the user `dev_user`. That user is an administrator, and can do everything:
 
 - read everything
 - load data, and cancel or retry runs
@@ -98,11 +100,12 @@ By default there is no sign-in. Only programs on your own machine can reach Obse
 - upload CSV files
 - edit queries, notebooks and metrics
 - change models, try them and put them live
-- restart services, and turn alerts on or off
+- restart services, add tools and make backups
+- change settings, passwords and who has access
 
-It cannot change settings or other people's access.
+The terminal is the one thing that stays off until you [turn it on](monitor-and-debug.md#open-a-terminal-in-the-browser).
 
-The rules are in `access/roles.yaml` and `policies.yaml`. Phlo writes these files once and does not overwrite your changes.
+The rules are in `access/roles.yaml` and `access/policies.yaml`. Phlo writes these files once and does not overwrite your changes. [Change who may do what](../reference/auth-and-access.md#change-who-may-do-what) shows how to give someone less.
 
 If you open Observatory to other machines with `--publish-all-interfaces`, anyone who can reach it is signed in as `dev_user`. Turn on sign-in first.
 

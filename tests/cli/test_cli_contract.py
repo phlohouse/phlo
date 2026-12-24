@@ -102,6 +102,22 @@ def test_global_json_refuses_unsupported_command_before_mutation():
     assert _envelope(result)["reason_code"] == "json_not_supported"
 
 
+def test_misspelled_command_with_json_reports_an_envelope():
+    @click.group(cls=PhloGroup)
+    def root():
+        pass
+
+    @root.group()
+    def branch():
+        pass
+
+    for args in (["brnch", "--json"], ["branch", "lst", "--json"], ["--json", "brnch"]):
+        result = CliRunner().invoke(root, args)
+        assert result.exit_code == 2
+        assert result.stdout == ""
+        assert _envelope(result)["reason_code"] == "invalid_arguments"
+
+
 def test_native_passthrough_json_flag_is_not_phlo_output():
     @click.group(cls=PhloGroup)
     def root():

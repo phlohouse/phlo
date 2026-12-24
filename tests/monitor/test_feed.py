@@ -505,3 +505,15 @@ def test_a_reason_is_one_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     )
 
     assert RunsSource(tmp_path).reason("run-9") == "ValueError: bad row at line 3 in orders"
+
+
+def test_an_asset_with_several_neighbours_lists_them_on_one_line() -> None:
+    from phlo.monitor.feed import _asset
+
+    row = _asset(
+        {"key": ["orders"], "dependencies": [["raw", "orders"], ["raw", "items"]]},
+        {"orders": ["daily", "weekly"]},
+    )
+
+    assert {"label": "reads", "value": "raw/orders, raw/items"} in row["facts"]
+    assert {"label": "read by", "value": "daily, weekly"} in row["facts"]

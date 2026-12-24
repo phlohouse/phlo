@@ -335,7 +335,10 @@ def test_the_command_writes_what_a_running_engine_reads(
     refused = run.invoke(authz_group, ["sql", hide.format("nonsense")])
     assert "knows no nonsense" in refused.output
     checked = run.invoke(authz_group, ["sql", hide.format("'*'"), "--check"])
-    assert "This would change access/tables/gold.customers.yaml." in checked.output
+    assert (
+        "This would change access/tables/gold.customers.yaml. Nothing has changed yet."
+        in checked.output
+    )
     assert _entries(project) == []
     assert not (project / ".phlo/engine/rules.json").exists()
 
