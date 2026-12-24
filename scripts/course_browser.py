@@ -72,7 +72,10 @@ class Browser:
             timeout=90,
             check=False,
         )
-        answer = json.loads(done.stdout or "{}")
+        try:
+            answer = json.loads(done.stdout or "{}")
+        except ValueError:
+            answer = {"error": f"answered {done.stdout[:200]!r}"}
         if not answer.get("success"):
             raise RuntimeError(f"{' '.join(arguments)[:200]}: {answer.get('error')}")
         return answer.get("data") or {}
@@ -87,7 +90,8 @@ class Browser:
         before = None
         while True:
             now = self.ask(LOOK)
-            assert isinstance(now, dict)
+            if not isinstance(now, dict):
+                raise RuntimeError(f"the page gave back {now!r}")
             if now["text"].strip() and not now["busy"] and now["text"] == before:
                 return now
             if time.monotonic() > until:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -66,3 +67,14 @@ def test_a_page_that_works_is_not(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     assert _judged(monkeypatch, tmp_path, []) == []
     # Tools lists what someone could add, so it may name them.
     assert _judged(monkeypatch, tmp_path, [], address="/tools", text="Trino") == []
+
+
+def test_a_browser_that_answers_nonsense_is_an_error_the_course_reports(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    browser = course_browser.Browser("http://localhost:3001", tmp_path)
+    monkeypatch.setattr(
+        course_browser.subprocess, "run", lambda *_, **__: SimpleNamespace(stdout="Killed")
+    )
+    with pytest.raises(RuntimeError, match="Killed"):
+        browser.do("open", "/")

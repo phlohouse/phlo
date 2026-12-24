@@ -663,9 +663,11 @@ def look_at_an_empty_shop(reader: Reader) -> None:
     empty = dataclasses.replace(reader, folder=reader.folder / "empty", page="an empty shop")
     empty.folder.mkdir()
     empty.type(first)
-    empty.type("uv run phlo services add observatory")
-    empty.use_observatory("in an empty shop")
-    empty.type("uv run phlo services stop")
+    try:
+        empty.type("uv run phlo services add observatory")
+        empty.use_observatory("in an empty shop")
+    finally:
+        empty.type("uv run phlo services stop")
 
 
 def _checkout_as_repository(folder: Path) -> Path:
