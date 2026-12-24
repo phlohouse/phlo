@@ -43,9 +43,10 @@ def load_extensions(conn: duckdb.DuckDBPyConnection, extensions: Iterable[str]) 
             conn.load_extension(name)
         except duckdb.Error:
             conn.install_extension(name)
-            row = conn.execute("SELECT current_setting('extension_directory')").fetchone()
-            if row and row[0]:
-                mark_cache(Path(row[0]))
+            # All rows: a result that is still open would refuse the load below.
+            [(folder,)] = conn.execute("SELECT current_setting('extension_directory')").fetchall()
+            if folder:
+                mark_cache(Path(folder))
             conn.load_extension(name)
 
 
