@@ -1,4 +1,4 @@
-# ADR 0150: Assets say which tables they read, and Phlo finds who writes them
+# ADR 0151: Assets say which tables they read, and Phlo finds who writes them
 
 ## Status
 

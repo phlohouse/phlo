@@ -1,6 +1,6 @@
 ### Added
 
-- phlo: an asset can name the tables it reads (`AssetSpec.reads`), and depends on every asset that declares it writes them. It works for any package that loads tables (ADR 0150).
+- phlo: an asset can name the tables it reads (`AssetSpec.reads`), and depends on every asset that declares it writes them. It works for any package that loads tables (ADR 0151).
 - phlo-dbt: a model runs after the load that writes its source table. `phlo_asset_key` is only needed for a table that no Phlo asset declares.
 - phlo-transform: a model runs after the load that writes the table it reads. `[phlo_transform.sources]` is only needed for a table that no Phlo asset declares.
 
