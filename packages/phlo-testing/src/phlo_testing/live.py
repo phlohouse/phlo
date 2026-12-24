@@ -32,8 +32,10 @@ files copied into each project's ``.phlo/certs`` so image builds trust it.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import random
 import shutil
 import socket
 import subprocess
@@ -383,10 +385,16 @@ def _report_troubled_containers(project_name: str) -> None:
 
 
 def free_port() -> int:
-    """Return a host port nothing is listening on right now."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
+    """Return a host port nothing is listening on right now.
+
+    Not one that the system picks: it gives those to outgoing connections too, so another
+    test could hold the port before the caller listens on it.
+    """
+    for port in random.sample(range(20000, 32000), 50):
+        with socket.socket() as probe, contextlib.suppress(OSError):
+            probe.bind(("127.0.0.1", port))
+            return port
+    raise RuntimeError("50 ports between 20000 and 32000 are all in use")
 
 
 def _add_dependencies(pyproject: Path, packages: Sequence[str]) -> None:
