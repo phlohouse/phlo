@@ -160,6 +160,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.schema_registry_cli:contracts",
         "Schema registry and data contract management.",
     ),
+    "settings": (
+        "phlo.cli.commands.settings:settings_group",
+        "See what you can choose in phlo.yaml, and change it.",
+    ),
     "services": (
         "phlo.cli.commands.services:_register_commands",
         "Manage Phlo infrastructure services (Docker).",

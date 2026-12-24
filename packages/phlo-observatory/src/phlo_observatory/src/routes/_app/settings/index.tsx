@@ -1,1155 +1,503 @@
-/** Defines the tabbed Settings workspace for features, extensions, policies, and health. */
+/** Everything someone can choose about the lakehouse, in one list, with what a change restarts. */
 import * as React from 'react'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
-import {
-  ActivityIcon,
-  BarChart3Icon,
-  BoxIcon,
-  CheckCircle2Icon,
-  DatabaseIcon,
-  Loader2Icon,
-  NotebookIcon,
-  PuzzleIcon,
-  ShieldCheckIcon,
-  SlidersHorizontalIcon,
-  SparklesIcon,
-  SquareTerminalIcon,
-} from 'lucide-react'
-import {
-  PhloApiError,
-  environmentServices,
-  optionalRead,
-  serviceHealthTone,
-} from '@/lib/data/api/client'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { z } from 'zod'
+import { ListTop } from '@/components/host/list-top'
+import { NotSeen } from '@/components/host/not-seen'
+import { ExtensionSettingsPanels } from '@/components/phlo/extension-slots'
+import { PageHeader } from '@/components/phlo/page'
+import { EmptyState, PageSkeleton } from '@/components/phlo/states'
+import { Connections, NotReady } from '@/components/settings/readiness'
+import { SaveDialog } from '@/components/settings/save-dialog'
+import { SettingRow } from '@/components/settings/setting-row'
+import { Button } from '@/components/ui/button'
+import { SearchInput } from '@/components/ui/input'
+import { Listed } from '@/components/ui/listed'
+import { Notice } from '@/components/ui/notice'
+import { Select } from '@/components/ui/select'
+import { SideList } from '@/components/ui/side'
+import { ListPad, ListStrip } from '@/components/ui/split'
+import { optionalRead } from '@/lib/data/api/client'
 import { getShell } from '@/lib/data/api/core'
+import { getHostJobs } from '@/lib/data/api/host'
+import { getProjectSettings, groups } from '@/lib/data/api/project-settings'
+import { getReadiness } from '@/lib/data/api/readiness'
 import {
-  emptySettings,
   getSettings,
   saveSettings,
   settingsSchema,
 } from '@/lib/data/api/settings'
-import { PageHeader } from '@/components/phlo/page'
-import { ExtensionSettingsPanels } from '@/components/phlo/extension-slots'
-import { Dot, LayerSwatch, Mono } from '@/components/phlo/status'
-import { SettingsFrame } from '@/components/settings/frame'
-import { Button } from '@/components/ui/button'
-import { CardDescription, CardTitle } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
-import { PanelUnavailable } from '@/components/phlo/states'
-import { getReadiness } from '@/lib/data/api/readiness'
-import { QueryPreviewStatus } from '@/components/query/preview-status'
-import { Notice } from '@/components/ui/notice'
-import { Heading } from '@/components/ui/heading'
-import { FactGrid } from '@/components/ui/facts'
-import { Switch } from '@/components/ui/checkbox'
-import { Fold } from '@/components/ui/fold'
-import { Badge } from '@/components/ui/badge'
-import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
+import {
+  choose,
+  countUnsaved,
+  forFile,
+  groupTitles,
+  isChosen,
+  matches,
+  rowsOf,
+  unsaved,
+  valueOf,
+  withDraft,
+} from '@/lib/settings-list'
+import { useRefresh } from '@/lib/use-refresh'
+import { errorWords } from '@/lib/words'
+import type { Draft, Extension, Row } from '@/lib/settings-list'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 
+const views = ['all', 'chosen', ...groups, 'connections'] as const
+type View = (typeof views)[number]
+
 export const Route = createFileRoute('/_app/settings/')({
+  validateSearch: z.object({
+    /** The part of the list that shows. */
+    show: z.enum(views).optional().catch(undefined),
+  }),
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: async ({ deps }) => {
-    const [health, configuration, readiness] = await Promise.all([
-      getShell({ data: deps.env }),
-      getSettings()
-        .then((value) => ({ value, error: null }))
-        .catch((error: unknown) => {
-          if (
-            error instanceof PhloApiError &&
-            [401, 403].includes(error.status)
-          )
-            throw error
-          return {
-            value: null,
-            error:
-              error instanceof Error
-                ? error.message
-                : 'Settings could not be loaded.',
-          }
-        }),
-      optionalRead(getReadiness({ data: deps.env })),
+  loader: async ({ deps: { env } }) => {
+    const [shell, app, look, host, readiness] = await Promise.all([
+      getShell({ data: env }),
+      optionalRead(getSettings()),
+      getProjectSettings({ data: { env } }),
+      getHostJobs({ data: { env } }).catch(() => null),
+      optionalRead(getReadiness({ data: env })),
     ])
-    return { ...health, configuration, readiness }
+    return { shell, app, look, host, readiness }
   },
   head: () => ({ meta: [{ title: 'Settings · phlo' }] }),
+  pendingComponent: PageSkeleton,
   component: SettingsPage,
 })
 
-type SettingsTab = 'features' | 'policies' | 'health'
+const hasPage = ({ manifest }: InstalledExtension) =>
+  (manifest.ui?.routes ?? []).some((route) => Boolean(route.module))
 
-const featureDefinitions: Array<{
-  key: keyof WorkspaceFeatures
-  title: string
-  description: string
-  hint?: string
-  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
-}> = [
-  {
-    key: 'notebooks',
-    title: 'Notebooks',
-    description:
-      'Interactive SQL and Python notebook workspace backed by lakehouse tables.',
-    hint: 'Running cells needs the kernels: phlo services add notebooks.',
-    Icon: NotebookIcon,
-  },
-  {
-    key: 'query',
-    title: 'Query workbench',
-    description:
-      'Ad-hoc Trino SQL editor, schema browser, EXPLAIN plans, and saved queries.',
-    Icon: SquareTerminalIcon,
-  },
-  {
-    key: 'transform',
-    title: 'Transform workspace',
-    description:
-      'Draft, compile, preview, and execute SQL transformation models.',
-    Icon: SparklesIcon,
-  },
-  {
-    key: 'dataProducts',
-    title: 'Data products',
-    description:
-      'Curated collections of governed datasets with owners and consumers.',
-    Icon: BoxIcon,
-  },
-  {
-    key: 'metrics',
-    title: 'Metrics',
-    description:
-      'Semantic business metric definitions layered over observed lakehouse assets.',
-    Icon: BarChart3Icon,
-  },
-]
+const withTitle = ({ name, manifest }: InstalledExtension): Extension => ({
+  name,
+  title: manifest.ui?.nav?.[0]?.title ?? name,
+})
 
-function saveStatus(
-  pending: boolean,
-  dirty: boolean,
-  saved: boolean,
-  loaded: Settings | undefined,
-  version: number,
-) {
-  if (pending) return 'Saving…'
-  if (dirty) return 'Unsaved changes'
-  if (saved) return 'Saved'
-  return loaded ? `Version ${version}` : 'Unavailable'
+/** Asks before the browser leaves, while something is not saved. */
+function useLeaveGuard(active: boolean) {
+  React.useEffect(() => {
+    if (!active) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [active])
 }
 
-function ToggleRow({
-  title,
-  description,
-  checked,
-  onCheckedChange,
-  disabled,
-  badge,
-  icon,
-}: {
-  title: React.ReactNode
-  description?: React.ReactNode
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-  disabled?: boolean
-  badge?: React.ReactNode
-  icon?: React.ReactNode
-}) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-t border-line-soft py-3 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 items-start gap-3">
-        {icon ? (
-          <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-soft text-text-2">
-            {icon}
-          </div>
-        ) : null}
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-medium text-foreground">
-              {title}
-            </span>
-            {badge}
-          </div>
-          {description ? (
-            <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
-              {description}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      <div className="pt-0.5">
-        <Switch
-          checked={checked}
-          onCheckedChange={onCheckedChange}
-          disabled={disabled}
-          aria-label={typeof title === 'string' ? title : 'Toggle setting'}
-        />
-      </div>
-    </div>
-  )
-}
+function SettingsPage() {
+  const { look } = Route.useLoaderData()
+  const { env } = Route.useSearch()
+  const router = useRouter()
+  const [draft, setDraft] = React.useState<Draft>({})
+  const [words, setWords] = React.useState('')
+  const [asking, setAsking] = React.useState(false)
+  const { rows, pages, onSaved } = useRows()
+  const waiting = unsaved(rows, draft)
+  const save = useSave({ rows, draft, setDraft, pages, onSaved })
+  const show = Route.useSearch().show ?? 'all'
+  useLeaveGuard(waiting.length > 0)
+  useRefresh(look?.looking ? 2 : 30, !asking && !save.busy)
 
-function SettingsHeaderActions({
-  pending,
-  dirty,
-  saved,
-  loaded,
-  version,
-  onDiscard,
-  onSave,
-}: {
-  pending: boolean
-  dirty: boolean
-  saved: boolean
-  loaded: Settings | undefined
-  version: number
-  onDiscard: () => void
-  onSave: () => void
-}) {
-  const statusTone = dirty
-    ? 'font-medium text-warn-text'
-    : saved
-      ? 'text-ok-text'
-      : 'text-muted-foreground'
+  const chosen = rows.filter((row) => isChosen(row, draft)).length
   return (
     <>
-      <span
-        className={cn(
-          'hidden items-center gap-1.5 text-[13px] sm:inline-flex',
-          statusTone,
-        )}
-        aria-live="polite"
-      >
-        {saved && !dirty ? <CheckCircle2Icon className="size-3.5" /> : null}
-        {saveStatus(pending, dirty, saved, loaded, version)}
-      </span>
-      <Button
-        variant="outline"
-        className="h-10 lg:h-8"
-        disabled={!dirty || pending}
-        onClick={onDiscard}
-      >
-        Discard
-      </Button>
-      <Button
-        className="h-10 lg:h-8"
-        disabled={!dirty || pending || !loaded}
-        onClick={onSave}
-      >
-        {pending ? <Loader2Icon className="animate-spin" /> : null} Save changes
-      </Button>
+      <PageHeader
+        title="Settings"
+        meta={chosen ? `${chosen} changed from the default` : undefined}
+        actions={
+          <SearchInput
+            aria-label="Find a setting"
+            placeholder="Find a setting"
+            className="w-56"
+            value={words}
+            onChange={(event) => setWords(event.target.value)}
+          />
+        }
+      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <Sections show={show} rows={rows} draft={draft} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {save.said}
+          <div className="flex min-h-0 flex-1 flex-col lg:overflow-y-auto">
+            <Top busy={asking} />
+            {show === 'connections' ? (
+              <Where />
+            ) : (
+              <Choices
+                show={show}
+                words={words.trim()}
+                rows={rows}
+                draft={draft}
+                onDraft={setDraft}
+              />
+            )}
+          </div>
+          <SaveBar
+            count={waiting.length}
+            busy={save.busy}
+            onDiscard={() => setDraft({})}
+            onSave={() => save.start(() => setAsking(true))}
+          />
+        </div>
+      </div>
+      {asking ? (
+        <SaveDialog
+          env={env}
+          rows={rows}
+          draft={draft}
+          helperRuns={look?.helper.running ?? false}
+          onClose={() => {
+            setAsking(false)
+            void router.invalidate()
+          }}
+          onDone={(job) => {
+            if (job.state === 'done') void save.app(job.finished_at)
+          }}
+        />
+      ) : null}
     </>
   )
 }
 
-function SettingsTabBar({
-  tabs,
-  tab,
-  dirty,
-  onSelect,
-}: {
-  tabs: Array<{
-    id: SettingsTab
-    label: string
-    meta: string
-    Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
-  }>
-  tab: SettingsTab
-  dirty: boolean
-  onSelect: (id: SettingsTab) => void
-}) {
+/** What went wrong, and what the lakehouse's computer is doing. */
+function Top({ busy }: { busy: boolean }) {
+  const { app, look, host } = Route.useLoaderData()
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line bg-card/60 px-4 py-2.5 lg:px-6">
-      <div
-        role="tablist"
-        aria-label="Lakehouse settings categories"
-        className="flex flex-wrap gap-1.5"
-      >
-        {tabs.map(({ id, label, meta, Icon }) => {
-          const active = tab === id
-          return (
-            <Button
-              variant="tab"
-              key={id}
-              role="tab"
-              aria-selected={active}
-              onClick={() => onSelect(id)}
-            >
-              <Icon className="size-3.5 shrink-0" strokeWidth={1.8} />
-              <span className="font-medium">{label}</span>
-              <span
-                className={cn(
-                  'hidden text-[11.5px] 2xl:inline',
-                  active ? 'opacity-80' : 'text-muted-foreground',
-                )}
-              >
-                {meta}
-              </span>
-            </Button>
-          )
-        })}
-      </div>
-      {dirty ? (
-        <span className="text-xs font-medium text-warn-text">
-          Changes apply workspace-wide after saving
-        </span>
+    <>
+      {look ? <ListTop look={look} host={host} busy={busy} /> : null}
+      {app.state === 'unavailable' ? (
+        <Notice tone="bad" strip>
+          {app.error}
+        </Notice>
       ) : null}
+      {look && !look.result ? (
+        <ListPad>
+          <NotSeen what="the settings in phlo.yaml" look={look} />
+        </ListPad>
+      ) : null}
+    </>
+  )
+}
+
+function Where() {
+  const { shell, readiness } = Route.useLoaderData()
+  return (
+    <Connections
+      env={shell.env}
+      binding={shell.environmentBinding}
+      readiness={readiness}
+    />
+  )
+}
+
+function Choices({
+  show,
+  words,
+  ...list
+}: {
+  show: View
+  words: string
+  rows: Array<Row>
+  draft: Draft
+  onDraft: (draft: Draft) => void
+}) {
+  const { shell, readiness } = Route.useLoaderData()
+  const { rows, draft } = list
+  const isIn = (row: Row) =>
+    show === 'all' ||
+    row.group === show ||
+    (show === 'chosen' && isChosen(row, draft))
+  return (
+    <>
+      {show === 'all' && !words ? <NotReady readiness={readiness} /> : null}
+      <Groups
+        {...list}
+        shown={rows.filter((row) => isIn(row) && matches(row, words))}
+      />
+      {show === 'pages' ? (
+        <ExtensionSettingsPanels
+          env={shell.env}
+          extensions={shell.extensions.filter(
+            (one) =>
+              hasPage(one) &&
+              rows.some(
+                (row) => row.id === `extensions.${one.name}` && row.value,
+              ),
+          )}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function SaveBar({
+  count,
+  busy,
+  onDiscard,
+  onSave,
+}: {
+  count: number
+  busy: boolean
+  onDiscard: () => void
+  onSave: () => void
+}) {
+  return count ? (
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line bg-sunken px-3 py-2 text-[13px] max-lg:sticky max-lg:bottom-0">
+      <span className="mr-auto font-medium" role="status">
+        {countUnsaved(count)}
+      </span>
+      <Button variant="outline" disabled={busy} onClick={onDiscard}>
+        Discard
+      </Button>
+      <Button disabled={busy} onClick={onSave}>
+        {busy ? 'Saving' : 'Save'}
+      </Button>
     </div>
-  )
+  ) : null
 }
 
-function splitExtensions(extensions: Array<InstalledExtension>) {
-  const hasUi = (ext: InstalledExtension) =>
-    (ext.manifest.ui?.routes ?? []).some((route) => Boolean(route.module))
+/** The list, with what was just saved until the lakehouse's computer read the file again. */
+function useRows() {
+  const { shell, app, look } = Route.useLoaderData()
+  const [saved, setSaved] = React.useState<{
+    values: Draft
+    at: string
+  } | null>(null)
+  const pages = shell.extensions.filter(hasPage).map(withTitle)
+  const rows = rowsOf(
+    look?.result?.settings ?? [],
+    app.state === 'available' ? app.data.settings : null,
+    pages,
+    look?.result?.branches,
+  )
+  // An answer from before the save still has the old values, also when it came in later.
+  const old = saved && Date.parse(look?.seen_at ?? '') <= Date.parse(saved.at)
+  const values = old ? saved.values : {}
   return {
-    uiExtensions: extensions.filter(hasUi),
-    backendExtensions: extensions.filter((ext) => !hasUi(ext)),
+    rows: rows.map((row) => ({ ...row, value: valueOf(row, values) })),
+    pages,
+    onSaved: (now: Draft, at: string) => setSaved({ values: now, at }),
   }
 }
 
-function useUnsavedChangesGuard(dirty: boolean) {
-  React.useEffect(() => {
-    if (!dirty || typeof window === 'undefined') return
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = ''
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [dirty])
-}
+const valuesOf = (rows: Array<Row>, draft: Draft): Draft =>
+  Object.fromEntries(rows.map((row) => [row.id, valueOf(row, draft)]))
 
-function SettingsPage() {
+/** Keeps what this app holds itself, and offers the way back. */
+function useSave({
+  rows,
+  draft,
+  setDraft,
+  pages,
+  onSaved,
+}: {
+  rows: Array<Row>
+  draft: Draft
+  setDraft: (draft: Draft) => void
+  pages: Array<Extension>
+  onSaved: (values: Draft, at: string) => void
+}) {
   const router = useRouter()
-  const {
-    env,
-    services,
-    environmentBinding,
-    configuration,
-    readiness,
-    extensions,
-  } = Route.useLoaderData()
-  const loaded = configuration.value
-  const [tab, setTab] = React.useState<SettingsTab>('features')
-  const [s, setS] = React.useState<Settings>(loaded?.settings ?? emptySettings)
-  const [savedS, setSavedS] = React.useState<Settings>(
-    loaded?.settings ?? emptySettings,
-  )
-  const [version, setVersion] = React.useState(loaded?.version ?? 0)
-  const [pending, setPending] = React.useState(false)
-  const [error, setError] = React.useState<string | null>(configuration.error)
-  const [saved, setSaved] = React.useState(false)
-  const dirty = JSON.stringify(s) !== JSON.stringify(savedS)
-  const set = <TKey extends keyof Settings>(
-    key: TKey,
-    value: Settings[TKey],
-  ) => {
-    setSaved(false)
-    setS((previous) => ({ ...previous, [key]: value }))
+  const { app: loaded } = Route.useLoaderData()
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const [before, setBefore] = React.useState<Draft | null>(null)
+
+  /** What this app would keep, or why it cannot. */
+  const next = () => {
+    if (loaded.state !== 'available') throw new Error(loaded.error)
+    const settings = settingsSchema.safeParse(
+      withDraft(loaded.data.settings, pages, draft),
+    )
+    if (settings.success) return settings.data
+    const said = settings.error.issues.map((issue) => issue.message)
+    throw new Error([...new Set(said)].join(' '))
   }
-
-  const toggleFeature = (key: keyof WorkspaceFeatures, enabled: boolean) => {
-    set('features', { ...s.features, [key]: enabled })
-  }
-
-  const toggleExtension = (name: string, enabled: boolean) => {
-    const next = enabled
-      ? s.disabledExtensions.filter((item) => item !== name)
-      : Array.from(new Set([...s.disabledExtensions, name]))
-    set('disabledExtensions', next)
-  }
-
-  useUnsavedChangesGuard(dirty)
-
-  React.useEffect(() => {
-    if (!loaded || loaded.version <= version) return
-    if (dirty) {
-      setError(
-        `Saved settings changed to version ${loaded.version} while you were editing. Discard or reload before saving.`,
-      )
-      return
+  const waiting = unsaved(rows, draft)
+  const own = waiting.filter((row) => row.kept === 'app')
+  /** Comes last: what is in phlo.yaml is saved by now, whatever happens here. */
+  const app = async (fileSavedAt?: string | null) => {
+    const file = waiting.filter((row) => row.kept === 'file')
+    setBefore(valuesOf(file, {}))
+    if (fileSavedAt) onSaved(valuesOf(file, draft), fileSavedAt)
+    setDraft(valuesOf(own, draft))
+    setBusy(true)
+    try {
+      if (own.length && loaded.state === 'available')
+        await saveSettings({
+          data: {
+            expectedVersion: loaded.data.version,
+            settings: next(),
+            idempotencyKey: crypto.randomUUID(),
+          },
+        })
+      await router.invalidate()
+      setBefore(valuesOf(waiting, {}))
+      setDraft({})
+    } catch (reason) {
+      setError(errorWords(reason))
+    } finally {
+      setBusy(false)
     }
-    setS(loaded.settings)
-    setSavedS(loaded.settings)
-    setVersion(loaded.version)
-    setError(null)
-  }, [loaded?.version])
-
-  const save = async () => {
-    const validated = settingsSchema.safeParse(s)
-    if (!validated.success) {
-      setError(validated.error.issues.map((issue) => issue.message).join(' '))
-      return
-    }
-    setPending(true)
+  }
+  /** Asks first when phlo.yaml changes, once the rest can be saved too. */
+  const start = (ask: () => void) => {
     setError(null)
     try {
-      const result = await saveSettings({
-        data: {
-          expectedVersion: version,
-          settings: s,
-          idempotencyKey: crypto.randomUUID(),
-        },
-      })
-      setS(result.settings)
-      setSavedS(result.settings)
-      setVersion(result.version)
-      setSaved(true)
-      await router.invalidate()
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : 'Settings could not be saved.',
-      )
-    } finally {
-      setPending(false)
+      if (own.length) next()
+      if (forFile(rows, draft).length) ask()
+      else void app()
+    } catch (reason) {
+      setError(errorWords(reason))
     }
   }
-
-  const { uiExtensions, backendExtensions } = splitExtensions(extensions)
-  const enabledFeatureCount = Object.values(s.features).filter(Boolean).length
-  const enabledExtensionCount = uiExtensions.filter(
-    (ext) => !s.disabledExtensions.includes(ext.name),
-  ).length
-  const healthyServices = environmentServices(services ?? []).filter(
-    (svc) => serviceHealthTone(svc) === 'ok',
-  ).length
-  const totalServices = environmentServices(services ?? []).length
-
-  const tabs = [
-    {
-      id: 'features' as const,
-      label: 'Features & extensions',
-      meta: `${enabledFeatureCount + enabledExtensionCount} active`,
-      Icon: PuzzleIcon,
-    },
-    {
-      id: 'policies' as const,
-      label: 'Governance & alerts',
-      meta: 'SLAs · maintenance · audit',
-      Icon: ShieldCheckIcon,
-    },
-    {
-      id: 'health' as const,
-      label: 'Connections & health',
-      meta: totalServices ? `${healthyServices}/${totalServices} healthy` : env,
-      Icon: ActivityIcon,
-    },
-  ]
-
-  return (
-    <SettingsFrame
-      header={
-        <PageHeader
-          title="Settings"
-          meta={
-            <>
-              Lakehouse · <Mono>{env}</Mono>
-            </>
-          }
-          actions={
-            <SettingsHeaderActions
-              pending={pending}
-              dirty={dirty}
-              saved={saved}
-              loaded={loaded?.settings}
-              version={version}
-              onDiscard={() => {
-                setS(savedS)
-                setError(null)
-              }}
-              onSave={save}
-            />
-          }
-        />
-      }
-    >
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <SettingsTabBar tabs={tabs} tab={tab} dirty={dirty} onSelect={setTab} />
-
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:px-6 lg:py-5">
-          {error ? <Notice tone="bad">{error}</Notice> : null}
-          {tab !== 'health' ? (
-            <ReadinessAlertBanner readiness={readiness} />
-          ) : null}
-
-          <SettingsTabContent
-            tab={tab}
-            env={env}
-            s={s}
-            set={set}
-            loaded={Boolean(loaded)}
-            uiExtensions={uiExtensions}
-            backendExtensions={backendExtensions}
-            environmentBinding={environmentBinding}
-            readiness={readiness}
-            healthyServices={healthyServices}
-            totalServices={totalServices}
-            onToggleFeature={toggleFeature}
-            onToggleExtension={toggleExtension}
-          />
-        </div>
-      </div>
-    </SettingsFrame>
-  )
+  const said = error ? (
+    <Notice tone="bad" strip>
+      {error}
+    </Notice>
+  ) : before && !Object.keys(draft).length ? (
+    <Notice tone="ok" strip className="flex items-center gap-3">
+      Saved.
+      <Button
+        variant="link"
+        onClick={() => {
+          setDraft(before)
+          setBefore(null)
+        }}
+      >
+        Go back to how it was
+      </Button>
+    </Notice>
+  ) : null
+  return { app, busy, said, start }
 }
 
-function SettingsTabContent({
-  tab,
-  env,
-  s,
-  set,
-  loaded,
-  uiExtensions,
-  backendExtensions,
-  environmentBinding,
-  readiness,
-  healthyServices,
-  totalServices,
-  onToggleFeature,
-  onToggleExtension,
+function Groups({
+  rows,
+  shown,
+  draft,
+  onDraft,
 }: {
-  tab: SettingsTab
-  env: Awaited<ReturnType<typeof getShell>>['env']
-  s: Settings
-  set: <TKey extends keyof Settings>(key: TKey, value: Settings[TKey]) => void
-  loaded: boolean
-  uiExtensions: Array<InstalledExtension>
-  backendExtensions: Array<InstalledExtension>
-  environmentBinding: Awaited<ReturnType<typeof getShell>>['environmentBinding']
-  readiness: Awaited<
-    ReturnType<typeof optionalRead<Awaited<ReturnType<typeof getReadiness>>>>
-  >
-  healthyServices: number
-  totalServices: number
-  onToggleFeature: (key: keyof WorkspaceFeatures, enabled: boolean) => void
-  onToggleExtension: (name: string, enabled: boolean) => void
+  rows: Array<Row>
+  shown: Array<Row>
+  draft: Draft
+  onDraft: (draft: Draft) => void
 }) {
-  if (tab === 'features') {
+  if (!shown.length && rows.length)
     return (
-      <FeaturesTab
-        env={env}
-        s={s}
-        loaded={loaded}
-        uiExtensions={uiExtensions}
-        backendExtensions={backendExtensions}
-        environmentBinding={environmentBinding}
-        healthyServices={healthyServices}
-        totalServices={totalServices}
-        onToggleFeature={onToggleFeature}
-        onToggleExtension={onToggleExtension}
-      />
+      <ListPad>
+        <EmptyState title="No setting like that">
+          Look for another word, or in another part of the list.
+        </EmptyState>
+      </ListPad>
     )
-  }
-  if (tab === 'policies') {
-    return <PoliciesTab s={s} set={set} />
-  }
-  return (
-    <div className="flex flex-col gap-4">
-      <EnvironmentBindingCard env={env} binding={environmentBinding} />
-      <FeatureReadinessCard readiness={readiness} />
-    </div>
-  )
+  return groups
+    .map((group) => ({
+      group,
+      members: shown.filter((row) => row.group === group),
+    }))
+    .filter(({ members }) => members.length)
+    .map(({ group, members }) => (
+      <section key={group} aria-label={groupTitles[group]} className="shrink-0">
+        <ListStrip title={groupTitles[group]} />
+        <ul className="m-0 list-none p-0">
+          {members.map((row) => (
+            <SettingRow
+              key={row.id}
+              rows={rows}
+              row={row}
+              draft={draft}
+              onChoose={(value) => onDraft(choose(rows, draft, row, value))}
+            />
+          ))}
+        </ul>
+      </section>
+    ))
 }
 
-function FeaturesTab({
-  env,
-  s,
-  loaded,
-  uiExtensions,
-  backendExtensions,
-  environmentBinding,
-  healthyServices,
-  totalServices,
-  onToggleFeature,
-  onToggleExtension,
+const elsewhere = [
+  { label: 'Backups', to: '/backups' },
+  { label: 'People and access', to: '/people' },
+  { label: 'Passwords and keys', to: '/passwords' },
+  { label: 'Jobs and schedules', to: '/pipelines' },
+] as const
+
+function Sections({
+  show,
+  rows,
+  draft,
 }: {
-  env: Awaited<ReturnType<typeof getShell>>['env']
-  s: Settings
-  loaded: boolean
-  uiExtensions: Array<InstalledExtension>
-  backendExtensions: Array<InstalledExtension>
-  environmentBinding: Awaited<ReturnType<typeof getShell>>['environmentBinding']
-  healthyServices: number
-  totalServices: number
-  onToggleFeature: (key: keyof WorkspaceFeatures, enabled: boolean) => void
-  onToggleExtension: (name: string, enabled: boolean) => void
+  show: View
+  rows: Array<Row>
+  draft: Draft
 }) {
-  const activeUiExtensions = uiExtensions.filter(
-    (ext) => !s.disabledExtensions.includes(ext.name),
-  )
+  const parts: Array<{ view: View; label: string; count?: number }> = [
+    { view: 'all', label: 'Everything' },
+    {
+      view: 'chosen',
+      label: 'Changed from the default',
+      count: rows.filter((row) => isChosen(row, draft)).length,
+    },
+    ...groups
+      .filter((group) => rows.some((row) => row.group === group))
+      .map((group) => ({ view: group, label: groupTitles[group] })),
+    { view: 'connections', label: 'Connections' },
+  ]
+  const navigate = Route.useNavigate()
+  const open = (view: View) =>
+    void navigate({
+      search: (before) => ({
+        ...before,
+        show: view === 'all' ? undefined : view,
+      }),
+    })
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <SettingsCard
-        title="Workspace features"
-        description="Turn optional Observatory surfaces on or off for this workspace. Disabled features are hidden from navigation until re-enabled."
-      >
-        <div className="flex flex-col">
-          {featureDefinitions.map(({ key, title, description, hint, Icon }) => {
-            const enabled = s.features[key]
-            return (
-              <ToggleRow
-                key={key}
-                icon={<Icon className="size-4" strokeWidth={1.7} />}
-                title={title}
-                badge={
-                  <Badge variant={enabled ? 'ok' : 'neutral'}>
-                    {enabled ? 'Enabled' : 'Hidden'}
-                  </Badge>
-                }
-                description={
-                  <>
-                    {description}
-                    {hint ? (
-                      <span className="mt-1 block text-xs text-text-3">
-                        {hint}
-                      </span>
-                    ) : null}
-                  </>
-                }
-                checked={enabled}
-                disabled={!loaded}
-                onCheckedChange={(v) => onToggleFeature(key, v)}
-              />
-            )
-          })}
-        </div>
-      </SettingsCard>
-
-      <div className="flex flex-col gap-4">
-        <SettingsCard
-          title="Installed extensions"
-          description="Packaged UI plugins discovered from phlo-api. Toggle an extension off to remove it from the sidebar and Quick Actions."
-        >
-          {uiExtensions.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground">
-              No packaged UI extensions are installed in this stack.
-            </div>
-          ) : (
-            <div className="flex flex-col">
-              {uiExtensions.map((ext) => {
-                const enabled = !s.disabledExtensions.includes(ext.name)
-                const navTitle = ext.manifest.ui?.nav?.[0]?.title ?? ext.name
-                const routePath =
-                  ext.manifest.ui?.routes?.[0]?.path ??
-                  `/extensions/${ext.name}`
-                return (
-                  <ToggleRow
-                    key={ext.name}
-                    icon={<PuzzleIcon className="size-4" strokeWidth={1.7} />}
-                    title={navTitle}
-                    badge={
-                      <>
-                        <Mono className="rounded border border-border bg-soft px-1.5 py-px text-[11px] text-muted-foreground">
-                          v{ext.manifest.version}
-                        </Mono>
-                        <Badge variant={enabled ? 'ok' : 'neutral'}>
-                          {enabled ? 'Active' : 'Disabled'}
-                        </Badge>
-                      </>
-                    }
-                    description={
-                      <>
-                        Extension <Mono>{ext.name}</Mono> mounted at{' '}
-                        <Mono>{routePath}</Mono>.
-                      </>
-                    }
-                    checked={enabled}
-                    disabled={!loaded}
-                    onCheckedChange={(v) => onToggleExtension(ext.name, v)}
-                  />
-                )
-              })}
-            </div>
-          )}
-
-          {backendExtensions.length > 0 ? (
-            <Fold
-              title={
-                <>
-                  {backendExtensions.length} service extensions without UI
-                  modules
-                </>
-              }
-              className="border-t pt-3"
-            >
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {backendExtensions.map((ext) => (
-                  <span
-                    key={ext.name}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-soft px-2 py-0.5 font-mono text-[11.5px]"
-                  >
-                    {ext.name}
-                    <span className="text-text-3">v{ext.manifest.version}</span>
+    <>
+      <ListPad className="border-b border-line lg:hidden">
+        <Select
+          aria-label="Part of the settings"
+          value={show}
+          options={parts.map(({ view, label }) => ({ value: view, label }))}
+          onValueChange={open}
+        />
+      </ListPad>
+      <SideList hides aria-label="Parts of the settings" className="space-y-3">
+        <Listed title="Settings">
+          {parts.map(({ view, label, count }) => (
+            <li key={view}>
+              <Button
+                variant="item"
+                aria-current={show === view ? 'true' : undefined}
+                className="min-h-7 px-2 py-0"
+                onClick={() => open(view)}
+              >
+                <span className="min-w-0 flex-1 truncate">{label}</span>
+                {count ? (
+                  <span className="text-[11.5px] text-muted-foreground">
+                    {count}
                   </span>
-                ))}
-              </div>
-            </Fold>
-          ) : null}
-        </SettingsCard>
-
-        <ExtensionSettingsPanels env={env} extensions={activeUiExtensions} />
-
-        <SettingsCard
-          title="Environment summary"
-          description="Quick snapshot of the active environment binding and health."
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border border-line-soft bg-soft/60 px-3 py-2.5">
-              <div className="text-xs text-muted-foreground">Nessie branch</div>
-              <div className="mt-0.5 font-mono text-[13px] font-medium text-foreground">
-                {environmentBinding.nessieRef ?? '—'}
-              </div>
-            </div>
-            <div className="rounded-lg border border-line-soft bg-soft/60 px-3 py-2.5">
-              <div className="text-xs text-muted-foreground">
-                Services healthy
-              </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[13px] font-medium text-foreground">
-                <Dot
-                  tone={
-                    totalServices > 0 && healthyServices === totalServices
-                      ? 'ok'
-                      : 'warn'
-                  }
-                />
-                {totalServices
-                  ? `${healthyServices} of ${totalServices}`
-                  : 'Unavailable'}
-              </div>
-            </div>
-          </div>
-        </SettingsCard>
-      </div>
-    </div>
-  )
-}
-
-function PoliciesTab({
-  s,
-  set,
-}: {
-  s: Settings
-  set: <TKey extends keyof Settings>(key: TKey, value: Settings[TKey]) => void
-}) {
-  return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      <SettingsCard
-        title="Freshness targets"
-        description="Layer defaults apply when an asset has no declared SLA or incident-policy override. Missing observations remain unknown."
-      >
-        {(['bronze', 'silver', 'gold'] as const).map((l) => (
-          <NumberRow
-            key={l}
-            label={
-              <span className="flex items-center gap-2.5">
-                <LayerSwatch layer={l} size="lg" />
-                {l[0].toUpperCase() + l.slice(1)}
-              </span>
-            }
-            labelWidth="w-[100px]"
-            value={s.sla[l]}
-            onChange={(v) => set('sla', { ...s.sla, [l]: v })}
-            unit="min"
-            placeholder="e.g. 60"
-          />
-        ))}
-        <Split>
-          <ToggleRow
-            title="Open incident on SLA breach"
-            description="Automatically create an incident when a table exceeds its freshness target."
-            checked={s.openIncidentOnBreach}
-            onCheckedChange={(v) => set('openIncidentOnBreach', v)}
-          />
-          <ToggleRow
-            title="Hold downstream jobs"
-            description="Pause downstream runs while an upstream dependency is stale."
-            checked={s.holdDownstream}
-            onCheckedChange={(v) => set('holdDownstream', v)}
-          />
-        </Split>
-      </SettingsCard>
-
-      <SettingsCard
-        title="Alerts"
-        description="Uses configured alert providers. Digests run on the orchestrator's alert schedule in UTC; owner and consumer delivery require configured recipients."
-      >
-        <TextRow
-          label="Chat channel"
-          labelWidth="w-[110px]"
-          value={s.chat}
-          onChange={(v) => set('chat', v)}
-          placeholder="#data-platform"
-        />
-        <TextRow
-          label="Email digest"
-          labelWidth="w-[110px]"
-          value={s.digest}
-          onChange={(v) => set('digest', v)}
-          placeholder="Daily at 08:00"
-        />
-        <Split>
-          <ToggleRow
-            title="Notify asset owners"
-            description="Send direct alerts to declared owners on failures or breaches."
-            checked={s.notifyOwners}
-            onCheckedChange={(v) => set('notifyOwners', v)}
-          />
-          <ToggleRow
-            title="Notify downstream consumers"
-            description="Alert consumers when upstream tables they depend on become stale."
-            checked={s.notifyConsumers}
-            onCheckedChange={(v) => set('notifyConsumers', v)}
-          />
-        </Split>
-      </SettingsCard>
-
-      <SettingsCard
-        title="Table maintenance"
-        description="Evaluated nightly at 02:00 UTC by the orchestrator's bound policy schedule. Retention and orphan cleanup produce protected plans."
-      >
-        <NumberRow
-          label="Target file size"
-          labelWidth="w-[150px]"
-          value={s.fileSize}
-          onChange={(v) => set('fileSize', v)}
-          unit="MB"
-          placeholder="256"
-        />
-        <NumberRow
-          label="Expire snapshots after"
-          labelWidth="w-[150px]"
-          value={s.expireDays}
-          onChange={(v) => set('expireDays', v)}
-          unit="days"
-          placeholder="30"
-        />
-        <TextRow
-          label="Orphan file cleanup"
-          labelWidth="w-[150px]"
-          value={s.orphan}
-          onChange={(v) => set('orphan', v)}
-          placeholder="Sundays 03:00"
-        />
-        <Split>
-          <ToggleRow
-            title="Keep tagged snapshots"
-            description="Retain snapshots referenced by release tags (always protected by the table provider)."
-            checked={s.keepTagged}
-            onCheckedChange={(v) => set('keepTagged', v)}
-          />
-          <ToggleRow
-            title="Compact nightly"
-            description="Trigger compaction when a table accumulates 200+ small files."
-            checked={s.compactNightly}
-            onCheckedChange={(v) => set('compactNightly', v)}
-          />
-        </Split>
-      </SettingsCard>
-
-      <SettingsCard
-        title="Audit & data integrity"
-        description="Saved preferences only; branch protection and audit enforcement are configured by their owning services."
-      >
-        <ToggleRow
-          title={
-            <>
-              Protect <Mono>main</Mono> from direct writes
-            </>
-          }
-          checked={s.protectMain}
-          onCheckedChange={(v) => set('protectMain', v)}
-        />
-        <ToggleRow
-          title={
-            <>
-              Require merge reason on <Mono>main</Mono>
-            </>
-          }
-          checked={s.requireReason}
-          onCheckedChange={(v) => set('requireReason', v)}
-        />
-        <ToggleRow
-          title="Require e-signature for release tags"
-          checked={s.signTags}
-          onCheckedChange={(v) => set('signTags', v)}
-        />
-        <ToggleRow
-          title="Require second reviewer for gold merges"
-          checked={s.secondReviewer}
-          onCheckedChange={(v) => set('secondReviewer', v)}
-        />
-        <div className="border-t border-line-soft pt-3">
-          <TextRow
-            label="Keep audit log for"
-            labelWidth="w-[150px]"
-            value={s.retention}
-            onChange={(v) => set('retention', v)}
-            unit="years"
-            placeholder="7"
-            narrow
-            mono
-          />
-        </div>
-      </SettingsCard>
-    </div>
-  )
-}
-
-function ReadinessAlertBanner({
-  readiness,
-}: {
-  readiness: Awaited<
-    ReturnType<typeof optionalRead<Awaited<ReturnType<typeof getReadiness>>>>
-  >
-}) {
-  if (readiness.state !== 'available') return null
-  const issues = Object.entries(readiness.data.capabilities).flatMap(
-    ([name, checks]) =>
-      checks
-        .filter((check) => check.state !== 'ready')
-        .map((check) => ({ name, check })),
-  )
-  if (!issues.length) return null
-  return (
-    <div className="flex flex-col gap-2">
-      {issues.map(({ name, check }, index) => (
-        <PanelUnavailable
-          key={`${name}:${index}`}
-          title={name.replaceAll('_', ' ')}
-          status={check.state}
-          message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
-        />
-      ))}
-    </div>
-  )
-}
-
-function FeatureReadinessCard({
-  readiness,
-}: {
-  readiness: Awaited<
-    ReturnType<typeof optionalRead<Awaited<ReturnType<typeof getReadiness>>>>
-  >
-}) {
-  return (
-    <SettingsCard
-      title="Feature readiness"
-      description="Read-only dependency observations across orchestration, incidents, query preview, and storage."
-    >
-      {readiness.state === 'unavailable' ? (
-        <PanelUnavailable title="Feature readiness" message={readiness.error} />
-      ) : (
-        <>
-          <p className="m-0 text-xs text-muted-foreground">
-            Observed <Mono>{readiness.data.observed_at}</Mono> · Reference:{' '}
-            <Mono>{readiness.data.correlation_id}</Mono>
-          </p>
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-            {Object.entries(readiness.data.capabilities).map(
-              ([name, checks]) => (
-                <div
-                  key={name}
-                  className="rounded-lg border border-line-soft bg-soft/40 p-3"
-                >
-                  {name === 'query_preview' ? (
-                    <QueryPreviewStatus checks={checks} />
-                  ) : (
-                    <div className="flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <Heading level={3} className="capitalize">
-                          {name.replaceAll('_', ' ')}
-                        </Heading>
-                        <Badge
-                          variant={
-                            checks.every((c) => c.state === 'ready')
-                              ? 'ok'
-                              : 'warn'
-                          }
-                        >
-                          {checks.every((c) => c.state === 'ready')
-                            ? 'Ready'
-                            : 'Attention'}
-                        </Badge>
-                      </div>
-                      {checks.map((check, index) =>
-                        check.state === 'ready' ? (
-                          <p
-                            key={index}
-                            className="m-0 text-xs text-muted-foreground"
-                          >
-                            {check.message}
-                          </p>
-                        ) : (
-                          <PanelUnavailable
-                            key={index}
-                            title={name.replaceAll('_', ' ')}
-                            status={check.state}
-                            message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
-                          />
-                        ),
-                      )}
-                    </div>
-                  )}
-                </div>
-              ),
-            )}
-          </div>
-        </>
-      )}
-    </SettingsCard>
-  )
-}
-
-function EnvironmentBindingCard({
-  env,
-  binding,
-}: {
-  env: Awaited<ReturnType<typeof getShell>>['env']
-  binding: Awaited<ReturnType<typeof getShell>>['environmentBinding']
-}) {
-  return (
-    <SettingsCard
-      title={`Where ${env} connects`}
-      description="The job definitions and table reference used in this environment."
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FactGrid
-          className="flex flex-col border border-line-soft p-3"
-          items={[
-            [
-              <>
-                <SlidersHorizontalIcon className="size-3.5" />
-                Orchestrator code location
-              </>,
-              <Mono>
-                {binding.dagsterLocation ?? 'Not reported by the API'}
-              </Mono>,
-            ],
-          ]}
-        />
-        <FactGrid
-          className="flex flex-col border border-line-soft p-3"
-          items={[
-            [
-              <>
-                <DatabaseIcon className="size-3.5" />
-                Nessie reference
-              </>,
-              <Mono>{binding.nessieRef ?? 'Not reported by the API'}</Mono>,
-            ],
-          ]}
-        />
-      </div>
-      <Fold title="Deployment details" className="border-t pt-3">
-        <p className="mt-2 mb-0 text-muted-foreground">
-          Environments and their default selection come from{' '}
-          <code>environments</code> and <code>default_environment</code> in the
-          project&apos;s <code>phlo.yaml</code>. This page cannot create
-          environments or provision containers.
-        </p>
-      </Fold>
-    </SettingsCard>
-  )
-}
-
-function SettingsCard({
-  title,
-  description,
-  inline,
-  className,
-  children,
-}: {
-  title: React.ReactNode
-  description: React.ReactNode
-  inline?: boolean
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <section
-      className={cn(
-        'flex flex-col gap-3 rounded-xl border border-border-card bg-card px-4 py-4 lg:px-5 lg:py-[18px]',
-        className,
-      )}
-    >
-      <div
-        className={cn(
-          'flex gap-x-2.5 gap-y-0.5',
-          inline ? 'flex-wrap items-baseline pb-1' : 'flex-col',
-        )}
-      >
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </div>
-      {children}
-    </section>
-  )
-}
-
-function Split({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1 border-t border-line-soft pt-3">
-      {children}
-    </div>
-  )
-}
-
-function NumberRow(props: {
-  label: React.ReactNode
-  labelWidth: string
-  value: string
-  onChange: (v: string) => void
-  unit: string
-  placeholder?: string
-}) {
-  return <TextRow {...props} narrow mono inputMode="numeric" />
-}
-
-function TextRow({
-  label,
-  labelWidth,
-  value,
-  onChange,
-  unit,
-  placeholder,
-  narrow,
-  mono,
-  inputMode,
-}: {
-  label: React.ReactNode
-  labelWidth: string
-  value: string
-  onChange: (v: string) => void
-  unit?: string
-  placeholder?: string
-  narrow?: boolean
-  mono?: boolean
-  inputMode?: 'numeric'
-}) {
-  return (
-    <Field className="flex-row items-center gap-2.5">
-      <FieldLabel
-        className={cn(
-          'shrink-0 text-[13px] font-normal text-text-2',
-          labelWidth,
-        )}
-      >
-        {label}
-      </FieldLabel>
-      <Input
-        value={value}
-        placeholder={placeholder}
-        inputMode={inputMode}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          'h-10 sm:h-8',
-          narrow ? 'w-[84px]' : 'min-w-0 flex-1',
-          mono && 'font-mono text-[13.5px]',
-        )}
-      />
-      {unit ? (
-        <span className="text-[13px] text-muted-foreground">{unit}</span>
-      ) : null}
-    </Field>
+                ) : null}
+              </Button>
+            </li>
+          ))}
+        </Listed>
+        <Listed title="On a page of their own">
+          {elsewhere.map(({ label, to }) => (
+            <li key={to}>
+              <Button
+                variant="item"
+                className="min-h-7 px-2 py-0"
+                nativeButton={false}
+                render={<Link to={to} search={({ env }) => ({ env })} />}
+              >
+                {label}
+              </Button>
+            </li>
+          ))}
+        </Listed>
+      </SideList>
+    </>
   )
 }

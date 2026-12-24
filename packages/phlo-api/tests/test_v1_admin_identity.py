@@ -131,7 +131,7 @@ def test_role_change_requires_signature_for_exact_payload_and_is_single_use(monk
     assert client.patch("/api/v1/admin/members/alice-id/roles", json=body).status_code == 409
 
 
-def test_signature_api_requires_recent_verified_mfa(monkeypatch) -> None:
+def test_signature_api_records_a_recent_second_factor(monkeypatch) -> None:
     authority = IdentityAuthority(InMemorySettingsService())
     client = _client(monkeypatch, authority)
     payload = {
@@ -223,6 +223,7 @@ def test_signature_idempotency_replays_only_the_same_actor_and_intent(monkeypatc
 
 
 def test_signature_idempotency_does_not_bypass_failed_verification(monkeypatch) -> None:
+    monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: True)
     authority = IdentityAuthority(InMemorySettingsService())
     client = _client(monkeypatch, authority)
     payload = {
@@ -262,6 +263,7 @@ def test_signature_idempotency_does_not_bypass_failed_verification(monkeypatch) 
 
 
 def test_signature_api_rejects_static_sessions_even_with_claims(monkeypatch) -> None:
+    monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: True)
     authority = IdentityAuthority(InMemorySettingsService())
     client = _client(monkeypatch, authority)
     actor = AuthPrincipal(
@@ -436,17 +438,19 @@ def test_role_catalog_says_who_has_a_role_without_being_given_it_here(monkeypatc
 
 
 @pytest.mark.parametrize(
-    ("subject", "claims", "kept", "changes"),
+    ("subject", "claims", "asks", "kept", "changes"),
     [
-        ("dev_user", {}, True, "no_sign_in"),
-        ("admin-id", {}, True, "second_factor"),
-        ("admin-id", {"auth_time": time.time(), "amr": ["mfa"]}, True, "possible"),
-        ("admin-id", {}, False, "not_kept"),
+        ("dev_user", {}, False, True, "no_sign_in"),
+        ("admin-id", {}, False, True, "possible"),
+        ("admin-id", {}, True, True, "second_factor"),
+        ("admin-id", {"auth_time": time.time(), "amr": ["mfa"]}, True, True, "possible"),
+        ("admin-id", {}, False, False, "not_kept"),
     ],
 )
 def test_role_catalog_says_why_nobody_can_get_a_role_here(
-    monkeypatch, subject, claims, kept, changes
+    monkeypatch, subject, claims, asks, kept, changes
 ) -> None:
+    monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: asks)
     client = _client(monkeypatch, IdentityAuthority(InMemorySettingsService()))
     allows = {"policy_id": "admins", "effect": "allow", "action": "admin.manage"}
     backend = DefaultAuthorizationPolicyBackend(policies=[allows])

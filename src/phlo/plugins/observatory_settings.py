@@ -225,6 +225,13 @@ class OperationalSettings(BaseModel):
     sign_release_tags: bool = Field(False, alias="audit.sign_release_tags", strict=True)
     second_gold_reviewer: bool = Field(False, alias="audit.second_gold_reviewer", strict=True)
     retention_years: int | None = Field(None, alias="audit.retention_years", ge=1, le=100)
+    # Which pages are in Observatory's menu, and the extensions switched off (ids with commas).
+    show_notebooks: bool = Field(True, alias="features.notebooks", strict=True)
+    show_data_products: bool = Field(True, alias="features.data_products", strict=True)
+    show_metrics: bool = Field(True, alias="features.metrics", strict=True)
+    show_query: bool = Field(True, alias="features.query", strict=True)
+    show_transform: bool = Field(True, alias="features.transform", strict=True)
+    disabled_extensions: str = Field("", alias="extensions.disabled", max_length=4000)
 
     @property
     def settings_revision(self) -> int:

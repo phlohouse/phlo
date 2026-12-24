@@ -189,7 +189,8 @@ def test_merge_storage_failures_are_actionable_and_precede_provider_work(
         (True, None, "p2:p3", "mfa", True, 409),
         (True, "branch-reviewer", "p2:p3", "mfa", True, 409),
         (True, "independent", "stale", "mfa", True, 409),
-        (True, "independent", "p2:p3", "session", True, 409),
+        (True, "independent", "p2:p3", "none", True, 409),
+        (True, "independent", "p2:p3", "session", True, 200),
         (True, "independent", "p2:p3", "mfa", False, 409),
         (True, "independent", "p2:p3", "mfa", True, 200),
     ],
@@ -602,7 +603,7 @@ def test_promotion_signing_toggle_uses_real_verified_tag_evidence(
         allowed.write_text("", encoding="utf-8")
         rejected = client.post("/api/v1/staging/promotions?env=staging", json=body, headers=headers)
         assert rejected.status_code == 503
-        assert "new MFA approval" in rejected.text
+        assert "new approval" in rejected.text
         assert _git(prod, "rev-parse", "HEAD") == context["base"]
         retained_tag = _git(prod, "tag", "--list")
         assert signature.signature_id in _git(prod, "cat-file", "tag", retained_tag)

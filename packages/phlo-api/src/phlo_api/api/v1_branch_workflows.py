@@ -596,7 +596,7 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
         or payload.review_signature_id == payload.signature_id
     ):
         raise MutationDeferred(
-            409, "Gold or unclassified changes require a different reviewer's MFA signature."
+            409, "Gold or unclassified changes require a different reviewer's signature."
         )
     authority = v1_admin_identity._authority()
     member = authority.member(payload.reviewer_subject)

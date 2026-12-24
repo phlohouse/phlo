@@ -4,6 +4,18 @@ Every key you can put in `phlo.yaml`, and the files Phlo reads settings from. Al
 
 After you change `phlo.yaml` in a project with services, run `uv run phlo services init` and then `uv run phlo services start`. A project without services reads the file each time you run a command.
 
+## Change a setting
+
+You can edit `phlo.yaml` by hand. For the settings people change most, there is a page in Observatory, **Settings**, and a command:
+
+```bash
+uv run phlo settings list
+uv run phlo settings set wap.enabled=true --check
+uv run phlo settings set wap.enabled=true
+```
+
+`--check` says what would restart. Without it, Phlo writes `phlo.yaml`, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
+
 ## Find the key you need
 
 | To do this | Use | Guide |
@@ -324,6 +336,7 @@ retention:
 | `authorization.backend` | none | What decides who may do what. `default` reads the roles and rules in `.phlo/authorization/`. |
 | `authorization.mode` | `optional`, or `required` in production | With `required`, the API answers nobody until a backend is set. |
 | `audit` | `false` | Records every refusal and every change in a log that shows tampering. |
+| `second_factor` | `false` | Asks for a second sign-in step before someone gives access, merges a branch, goes back to an older table or loads one in full. It needs a sign-in service that asks for a code. Regulated mode always asks. |
 
 ### `tls`
 

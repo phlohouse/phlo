@@ -491,3 +491,13 @@ def test_stale_generated_build_inputs_compares_with_the_templates_tls_selects(
     assert service_utils.stale_generated_build_inputs(discovery, phlo_dir, ["trino"]) == [
         "trino/config.properties"
     ]
+
+
+def test_every_grant_of_the_local_admin_has_a_name_of_its_own() -> None:
+    """Grants are told apart by name, so two with one name are taken for the same."""
+    policies = service_utils.dev_platform_read_policies()
+    names = [policy["policy_id"] for policy in policies]
+    assert len(names) == len(set(names))
+    granted = {(policy["action"], policy["resource"]["type"]) for policy in policies}
+    # Without these, nobody on a plain lakehouse can give a role or save the settings.
+    assert {("admin.manage", kind) for kind in ("admin", "member", "service_account")} <= granted

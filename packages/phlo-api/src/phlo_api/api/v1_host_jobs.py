@@ -195,11 +195,15 @@ def _helper(state: store.HelperState | None) -> dict[str, Any]:
 
 @router.get("/host-looks/{kind}", response_model=HostLook)
 async def v1_host_look(
-    request: Request, kind: str, name: str | None = Query(default=None, max_length=128)
+    request: Request,
+    kind: str,
+    name: str | None = Query(default=None, max_length=128),
+    changes: list[str] = Query(default=[], max_length=100),
 ) -> dict[str, Any]:
     """What the host saw when it last looked, such as which backups there are.
 
-    ``name`` says at which one, for a look at a single thing such as a tool.
+    ``name`` says at which one, for a look at a single thing such as a tool. ``changes`` are
+    the settings someone may change, for a look at what that does.
 
     It looks only while someone asks here, so the first answer can be empty.
     """
@@ -208,7 +212,10 @@ async def v1_host_look(
         raise NotFoundError("The lakehouse's computer does not look at that.")
     root = project_root()
     state = await asyncio.to_thread(store.helper_state, root)
-    details = {} if name is None else {"name": name}
+    details = {
+        **({} if name is None else {"name": name}),
+        **({"changes": changes} if changes else {}),
+    }
     try:
         answer, looking = await asyncio.to_thread(store.look, root, kind, details, auth["subject"])
     except UnknownHostJob as exc:

@@ -85,6 +85,8 @@ compose:
     # Dropped unless a data_catalog service (phlo-catalog) is enabled.
     PHLO_CATALOG_URL: "{{data_catalog.url}}"
     DAGSTER_HOME: /opt/dagster
+    # How many runs go at once (dagster.yaml reads it).
+    PHLO_DAGSTER_MAX_RUNS: ${PHLO_DAGSTER_MAX_RUNS:-10}
     PYTHONPATH: /opt/dagster:/app
     PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
     MINIO_ROOT_USER: "{{object_store.access_key?}}"

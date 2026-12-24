@@ -153,6 +153,11 @@ def test_a_credential_kept_by_a_stopped_service_is_not_rotated(root):
     result = plan(root, [service("db", PW=STATEFUL)], running=("app",))
     assert result.secrets[0].action == "refuse"
     assert "db keeps it in its own data and is not running" in result.secrets[0].reason
+    # One that only checks the new value has to run too, or everything restarts for nothing.
+    checks = service("db", PW={"verify": "fake_rotation:verify"})
+    result = plan(root, [checks], running=("app",))
+    assert (result.secrets[0].action, result.secrets[0].waits_for) == ("refuse", ("db",))
+    assert plan(root, [checks]).secrets[0].action == "restart"
 
 
 def test_a_service_that_does_not_work_keeps_its_credential(root):

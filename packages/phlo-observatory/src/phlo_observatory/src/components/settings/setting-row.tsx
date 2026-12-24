@@ -1,0 +1,143 @@
+/** One thing to choose in Settings: what it is, what it does, and the choice. */
+import * as React from 'react'
+import { Link } from '@tanstack/react-router'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { isChosen, labelOf, same, valueOf, waitsFor } from '@/lib/settings-list'
+import type { Draft, Row, Value } from '@/lib/settings-list'
+
+export function SettingRow({
+  rows,
+  row,
+  draft,
+  onChoose,
+}: {
+  rows: Array<Row>
+  row: Row
+  draft: Draft
+  onChoose: (value: Value) => void
+}) {
+  const id = React.useId()
+  const value = valueOf(row, draft)
+  const waits = waitsFor(rows, row, draft)
+  return (
+    <li className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1.5 border-b border-line-soft px-3 py-1.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_240px]">
+      <span className="min-w-0">
+        <span className="flex flex-wrap items-center gap-x-2">
+          <span id={id} className="font-medium">
+            {row.title}
+          </span>
+          {same(value, row.value) ? null : (
+            <Badge variant="warn">Not saved</Badge>
+          )}
+        </span>
+        <span className="block text-[12.5px] leading-snug text-muted-foreground">
+          {waits ? <Waits id={waits.id} title={waits.title} /> : row.does}
+        </span>
+      </span>
+      <span className="flex min-w-0 items-center gap-3 sm:justify-end">
+        {isChosen(row, draft) && !waits ? (
+          <Button
+            variant="link"
+            className="order-last text-[12.5px] sm:order-none"
+            title={`phlo starts with: ${labelOf(row, row.start)}`}
+            aria-label={`Put ${row.title} back to ${labelOf(row, row.start)}`}
+            onClick={() => onChoose(row.start)}
+          >
+            Reset
+          </Button>
+        ) : null}
+        <Choice
+          labelledBy={id}
+          row={row}
+          value={value}
+          disabled={waits !== null}
+          onChoose={onChoose}
+        />
+      </span>
+    </li>
+  )
+}
+
+function Waits({ id, title }: { id: string; title: string | null }) {
+  if (title) return <>First turn on “{title}”.</>
+  return id === 'alerts' ? (
+    <>
+      First{' '}
+      <Link
+        to="/services"
+        search={(before) => ({ env: before.env })}
+        className="text-link underline-offset-4 hover:underline"
+      >
+        say where alerts go
+      </Link>
+      .
+    </>
+  ) : (
+    <>First turn on {id} in phlo.yaml.</>
+  )
+}
+
+function Choice({
+  labelledBy,
+  row,
+  value,
+  disabled,
+  onChoose,
+}: {
+  labelledBy: string
+  row: Row
+  value: Value
+  disabled: boolean
+  onChoose: (value: Value) => void
+}) {
+  const { choices, unit, placeholder } = row
+  if (!choices)
+    return (
+      <span className="flex items-center gap-2">
+        <Input
+          aria-labelledby={labelledBy}
+          value={String(value ?? '')}
+          placeholder={placeholder}
+          inputMode={unit ? 'numeric' : undefined}
+          className={unit ? 'w-20 text-right' : 'w-44'}
+          disabled={disabled}
+          onChange={(event) => onChoose(event.target.value)}
+        />
+        {unit ? (
+          <span className="w-12 text-[12.5px] text-muted-foreground">
+            {unit}
+          </span>
+        ) : null}
+      </span>
+    )
+  if (
+    choices.length === 2 &&
+    choices.every((one) => typeof one.value === 'boolean')
+  )
+    return (
+      <Switch
+        aria-labelledby={labelledBy}
+        checked={value === true}
+        disabled={disabled}
+        onCheckedChange={onChoose}
+      />
+    )
+  return (
+    <span className="w-44 shrink-0">
+      <Select
+        aria-label={row.title}
+        value={JSON.stringify(value)}
+        disabled={disabled}
+        options={choices.map((one) => ({
+          value: JSON.stringify(one.value),
+          label: one.label,
+        }))}
+        onValueChange={(next) => onChoose(JSON.parse(next) as Value)}
+      />
+    </span>
+  )
+}
