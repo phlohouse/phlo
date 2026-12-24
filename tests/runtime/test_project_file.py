@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
+from phlo.config.committed_project import read_committed_document
 from phlo.config.project import ProjectConfigError, load_project_model
 from phlo.config.project_file import (
     FileChange,
     ProjectFileError,
     project_file_names,
     project_file_stamps,
-    read_committed_document,
     read_project_document,
     read_project_files,
     settings_or_empty,

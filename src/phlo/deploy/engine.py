@@ -27,8 +27,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from phlo.capabilities.interfaces import CodeDeployOrchestrator
+from phlo.config.committed_project import committed_file_names
 from phlo.config.layout import ACCESS
-from phlo.config.project_file import committed_file_names
 from phlo.deploy import hold as holds
 from phlo.deploy.answers import last_json
 from phlo.logging import get_logger

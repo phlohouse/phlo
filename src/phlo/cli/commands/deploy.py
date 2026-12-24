@@ -100,8 +100,8 @@ class _Processes:
 
     def of_version(self, commit: str) -> set[str]:
         """The services its ``phlo.yaml`` enables."""
+        from phlo.config.committed_project import read_committed_document
         from phlo.config.project import get_enabled_disabled_service_names
-        from phlo.config.project_file import read_committed_document
 
         settings = read_committed_document(self._root, commit)
         return set(get_enabled_disabled_service_names(settings)[0])
@@ -205,8 +205,8 @@ class _Containers:
 
     def of_version(self, commit: str) -> set[str]:
         """Those in its committed Compose file without a profile, or enabled in ``phlo.yaml``."""
+        from phlo.config.committed_project import read_committed_document
         from phlo.config.project import get_enabled_disabled_service_names
-        from phlo.config.project_file import read_committed_document
         from phlo.runs.code_version import git
         from phlo.yaml_reader import load_yaml
 

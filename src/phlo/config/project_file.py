@@ -20,7 +20,6 @@ from phlo.config.split_files import (
     Folder,
     SplitError,
     SplitFormat,
-    matching,
     merge,
     share_out,
 )
@@ -138,12 +137,16 @@ def _document(name: str, text: str) -> dict[str, Any]:
 
 def read_files(files: Files) -> ProjectFiles:
     """Read a project's settings from wherever its files are."""
-    main = files.read(PROJECT_FILE)
+    return ProjectFiles.parse({name: files.read(name) for name in names_in(files)})
+
+
+def names_in(files: Files) -> list[str]:
+    """phlo.yaml and the files it includes. Raises ProjectFileError for a wrong list."""
     try:
-        names = _FORMAT.names(_document(PROJECT_FILE, main), files)
+        others = _FORMAT.names(_document(PROJECT_FILE, files.read(PROJECT_FILE)), files)
     except SplitError as exc:
         raise ProjectFileError(str(exc)) from exc
-    return ProjectFiles.parse({PROJECT_FILE: main, **{name: files.read(name) for name in names}})
+    return [PROJECT_FILE, *others]
 
 
 def read_project_files(root: Path) -> ProjectFiles:
@@ -173,42 +176,6 @@ def settings_or_empty(root: Path) -> dict[str, Any]:
         return read_project_document(root)
     except (OSError, ValueError, yaml.YAMLError):
         return {}
-
-
-def read_committed_document(root: Path, commit: str) -> dict[str, Any]:
-    """The settings as a commit has them; empty when it has no phlo.yaml."""
-    from phlo.runs.code_version import git
-
-    if git(root, "show", f"{commit}:./{PROJECT_FILE}") is None:
-        return {}
-    return read_files(_Committed(root, commit)).document
-
-
-def committed_file_names(root: Path, commit: str) -> list[str]:
-    """phlo.yaml and the files it includes, as a commit has them."""
-    files = _Committed(root, commit)
-    try:
-        others = _FORMAT.names(_document(PROJECT_FILE, files.read(PROJECT_FILE)), files)
-    except (ProjectFileError, SplitError):
-        others = []  # Reading the settings reports it.
-    return [PROJECT_FILE, *others]
-
-
-@dataclass(frozen=True, slots=True)
-class _Committed:
-    root: Path
-    commit: str
-
-    def find(self, pattern: str) -> list[str]:
-        from phlo.runs.code_version import git
-
-        listed = git(self.root, "ls-tree", "-r", "-z", "--name-only", self.commit) or ""
-        return matching(listed.split("\0"), pattern)
-
-    def read(self, name: str) -> str:
-        from phlo.runs.code_version import git
-
-        return git(self.root, "show", f"{self.commit}:./{name}") or ""
 
 
 def write_changes(root: Path, changes: Iterable[FileChange]) -> None:
