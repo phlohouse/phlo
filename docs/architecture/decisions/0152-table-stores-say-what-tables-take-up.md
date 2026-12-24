@@ -1,4 +1,4 @@
-# ADR 0151: Table stores say what tables take up
+# ADR 0152: Table stores say what tables take up
 
 ## Status
 
