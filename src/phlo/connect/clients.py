@@ -13,26 +13,34 @@ Protocols used here, each registered by the package that brings the service:
   secret is the service account's JSON key.
 * ``azure``: an Azure storage container holding the table files;
   ``properties["account"]``; the credential's secret is the account key.
-* ``ducklake``: a DuckLake catalogue on this machine; ``url`` is the DuckDB
-  ``ducklake:`` connection string, ``properties["data_path"]`` the Parquet files.
+* ``ducklake``: a DuckLake, opened by a DuckDB inside the tool; ``url`` is the
+  ``ducklake:`` connection string, ``properties["data_path"]`` the Parquet files,
+  ``properties["connection_name"]`` the name tools save it under and
+  ``properties["duckdb_version"]`` the DuckDB the project uses. Its recipes are
+  in :mod:`phlo.connect.ducklake`.
 
-A package adds a tool by registering a ``connect_client`` capability; one with
-the same name as a recipe here replaces it.
+A tool lists the protocols it can use in the order it prefers them. A SQL server
+comes before the files behind it, because only a server can check who is asking.
+
+A package adds a tool by registering a ``connect_client`` capability. One with
+the name of a tool here adds its ways to connect to that tool, ahead of these.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 
+from phlo.connect import ducklake
 from phlo.connect.model import (
     ClientRecipe,
+    ClientRoute,
     ConnectClient,
     ConnectEndpoint,
     RecipeField,
     RecipeUnavailable,
     secret_ref,
 )
+from phlo.connect.storage import storage_host
 
 Endpoints = Mapping[str, ConnectEndpoint]
 
@@ -258,72 +266,12 @@ def _reachable_storage(endpoint: ConnectEndpoint, endpoints: Endpoints) -> Conne
     return storage
 
 
-def _storage_host(storage: ConnectEndpoint) -> str:
-    return storage.url.split("://", 1)[-1].rstrip("/")
-
-
 def _path_style(storage: ConnectEndpoint) -> bool:
     # In-stack stores want path-style requests; an AWS bucket wants virtual-hosted ones.
     return storage.properties.get("path_style", "true") == "true"
 
 
-_S3_ADDRESS = ("region", "endpoint", "url_style", "use_ssl")
-
-
-def _ducklake_bucket_secret(endpoint: ConnectEndpoint, endpoints: Endpoints) -> str:
-    """The DuckDB secret a recipe creates when the lake's data is in an S3 bucket."""
-    data_path = endpoint.properties.get("data_path", "")
-    if not data_path.startswith(("s3://", "s3a://", "s3n://")):
-        return ""
-    address = {key: endpoint.properties.get(f"s3_{key}") for key in _S3_ADDRESS}
-    if (store := endpoints.get("s3")) and endpoint.properties.get("storage_address") == "stack":
-        # The lake's own address and key names are those of the process that asked,
-        # which may be a container. The store's endpoint says what works outside.
-        endpoint = replace(endpoint, credential=store.credential)
-        address |= {"endpoint": _storage_host(store), "use_ssl": "true" if store.tls else "false"}
-    lines = ["    TYPE s3"]
-    if endpoint.properties.get("s3_provider") == "credential_chain":
-        lines.append("    PROVIDER credential_chain")
-    else:
-        secret = endpoint.credential.secret
-        key_id = endpoint.credential.user or secret_ref(
-            endpoint.properties.get("s3_key_id_secret", "S3_ACCESS_KEY_ID")
-        )
-        lines.append(f"    KEY_ID '{key_id}'")
-        lines.append(f"    SECRET '{secret_ref(secret) if secret else ''}'")
-    lines += [
-        f"    {key.upper()} {value if key == 'use_ssl' else repr(value)}"
-        for key, value in address.items()
-        if value
-    ]
-    lines.append(f"    SCOPE '{data_path}'")
-    return "INSTALL httpfs;\nCREATE SECRET phlo_lake (\n" + ",\n".join(lines) + "\n);\n"
-
-
 def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
-    if endpoint.protocol == "ducklake":
-        catalog = endpoint.properties.get("catalog_name", "lake")
-        data_path = endpoint.properties.get("data_path", "")
-        options = [f"DATA_PATH '{data_path}'"] if data_path else []
-        if metadata_schema := endpoint.properties.get("metadata_schema"):
-            options.append(f"METADATA_SCHEMA '{metadata_schema}'")
-        options.append("READ_ONLY")
-        snippet = (
-            "INSTALL ducklake;\n"
-            f"{_ducklake_bucket_secret(endpoint, endpoints)}"
-            f"ATTACH '{endpoint.url}' AS {catalog} ({', '.join(options)});\n"
-            f"SHOW ALL TABLES;\n"
-        )
-        return ClientRecipe(
-            endpoint=endpoint.name,
-            steps=(
-                "Run the DuckDB CLI (or any DuckDB client) on this machine.",
-                "Attach the lake read-only, as below.",
-            ),
-            fields=(RecipeField("Catalogue", endpoint.url), RecipeField("Data path", data_path)),
-            snippet=snippet,
-            snippet_language="sql",
-        )
     storage = _storage(endpoints)
     if storage.protocol != "s3":
         return _duckdb_fsspec(endpoint, storage)
@@ -341,7 +289,7 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         "    TYPE s3,\n"
         f"    KEY_ID '{storage.credential.user or ''}',\n"
         f"    SECRET '{secret_ref(secret) if secret else ''}',\n"
-        f"    ENDPOINT '{_storage_host(storage)}',\n"
+        f"    ENDPOINT '{storage_host(storage)}',\n"
         f"    REGION '{storage.properties.get('region', 'us-east-1')}',\n"
         f"    URL_STYLE '{'path' if _path_style(storage) else 'vhost'}',\n"
         f"    USE_SSL {use_ssl}\n"
@@ -721,7 +669,7 @@ def _snowflake_volume(
     return (
         "    STORAGE_PROVIDER = 'S3COMPAT'\n"
         f"    STORAGE_BASE_URL = 's3compat://{path}'\n"
-        f"    STORAGE_ENDPOINT = '{_storage_host(storage)}'\n"
+        f"    STORAGE_ENDPOINT = '{storage_host(storage)}'\n"
         "    CREDENTIALS = (\n"
         f"      AWS_KEY_ID = '{storage.credential.user or ''}'\n"
         f"      AWS_SECRET_KEY = '{secret_ref(secret) if secret else ''}'\n"
@@ -780,7 +728,7 @@ def _snowflake(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         fields=(
             RecipeField("Catalogue URI", endpoint.url),
             RecipeField("Catalogue name", warehouse),
-            RecipeField("Storage endpoint", _storage_host(storage)),
+            RecipeField("Storage endpoint", storage_host(storage)),
         ),
         snippet=snippet,
         snippet_language="sql",
@@ -792,113 +740,183 @@ def _snowflake(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
     )
 
 
+_NO_SERVER = "it reads tables only through a SQL server that it knows, such as Trino"
+_ICEBERG_ONLY = "it reads Iceberg tables only"
+_EXPORT_TO_DATABASE = (
+    "Or send it a copy: @phlo.export can fill a table in a database that Looker reads."
+)
+_EXPORT_TO_WAREHOUSE = "Or send it a copy: @phlo.export can fill a table there."
+_TRINO_JDBC = "https://trino.io/docs/current/client/jdbc.html"
+_DUCKDB_JDBC = "https://duckdb.org/docs/current/clients/java/connecting"
+_ICEBERG_SPARK = "https://iceberg.apache.org/docs/latest/spark-configuration/"
+
 BUILTIN_CLIENTS: tuple[ConnectClient, ...] = (
     ConnectClient(
         "powerbi",
         "Power BI",
         "bi",
-        ("trino",),
-        _power_bi,
-        "Reports and dashboards over the SQL endpoint, through the Starburst connector.",
-        "https://learn.microsoft.com/power-query/connectors/starburst",
+        {
+            "trino": ClientRoute(
+                _power_bi,
+                "Reports and dashboards over the SQL endpoint, through the Starburst connector.",
+                "https://learn.microsoft.com/power-query/connectors/starburst",
+            ),
+            "ducklake": ClientRoute(
+                ducklake.power_bi,
+                "Reports and dashboards, through the DuckDB connector.",
+                "https://github.com/motherduckdb/duckdb-power-query-connector",
+            ),
+        },
+        "Reports and dashboards.",
     ),
     ConnectClient(
         "tableau",
         "Tableau",
         "bi",
-        ("trino",),
-        _tableau,
-        "Workbooks over the SQL endpoint, through the Presto connector and Trino driver.",
-        "https://trino.io/docs/current/client/jdbc.html",
+        {
+            "trino": ClientRoute(
+                _tableau,
+                "Workbooks over the SQL endpoint, through the Presto connector and Trino driver.",
+                _TRINO_JDBC,
+            ),
+            "ducklake": ClientRoute(
+                ducklake.tableau,
+                "Workbooks, through the DuckDB connector.",
+                "https://github.com/motherduckdb/duckdb-tableau-connector",
+            ),
+        },
+        "Workbooks and dashboards.",
     ),
     ConnectClient(
         "looker",
         "Looker",
         "bi",
-        ("trino",),
-        _looker,
-        "LookML models over the SQL endpoint, with Looker's Trino dialect.",
-        "https://cloud.google.com/looker/docs/db-config-trino",
+        {
+            "trino": ClientRoute(
+                _looker,
+                "LookML models over the SQL endpoint, with Looker's Trino dialect.",
+                "https://cloud.google.com/looker/docs/db-config-trino",
+            ),
+        },
+        "LookML models.",
+        "https://cloud.google.com/looker/docs/dialects",
+        limits=_NO_SERVER,
+        instead=_EXPORT_TO_DATABASE,
     ),
     ConnectClient(
         "metabase",
         "Metabase",
         "bi",
-        ("trino",),
-        _metabase,
-        "Questions and dashboards with Metabase's built-in Starburst (Trino) driver.",
-        "https://www.metabase.com/docs/latest/databases/connections/starburst",
+        {
+            "trino": ClientRoute(
+                _metabase,
+                "Questions and dashboards with Metabase's built-in Starburst (Trino) driver.",
+                "https://www.metabase.com/docs/latest/databases/connections/starburst",
+            ),
+            "ducklake": ClientRoute(
+                ducklake.metabase,
+                "Questions and dashboards, through the DuckDB driver.",
+                "https://github.com/motherduckdb/metabase_duckdb_driver",
+            ),
+        },
+        "Questions and dashboards.",
     ),
     ConnectClient(
         "dbeaver",
         "DBeaver",
         "sql",
-        ("trino",),
-        _dbeaver,
+        {
+            "trino": ClientRoute(
+                _dbeaver, docs_url="https://dbeaver.com/docs/dbeaver/Database-driver-Trino/"
+            ),
+            "ducklake": ClientRoute(
+                ducklake.dbeaver,
+                docs_url="https://duckdb.org/docs/current/guides/sql_editors/dbeaver",
+            ),
+        },
         "A desktop SQL client.",
-        "https://dbeaver.com/docs/dbeaver/Database-driver-Trino/",
     ),
     ConnectClient(
         "jdbc",
         "JDBC",
         "sql",
-        ("trino",),
-        _jdbc,
-        "Any Java tool or application, with the Trino JDBC driver.",
-        "https://trino.io/docs/current/client/jdbc.html",
+        {
+            "trino": ClientRoute(
+                _jdbc, "Any Java tool or application, with the Trino JDBC driver.", _TRINO_JDBC
+            ),
+            "ducklake": ClientRoute(
+                ducklake.jdbc,
+                "Any Java tool or application, with the DuckDB JDBC driver.",
+                _DUCKDB_JDBC,
+            ),
+        },
+        "Any Java tool or application.",
     ),
     ConnectClient(
         "python",
-        "Python (trino)",
+        "Python",
         "sql",
-        ("trino",),
-        _python,
-        "Scripts and notebooks, with the trino client library.",
-        "https://github.com/trinodb/trino-python-client",
+        {
+            "trino": ClientRoute(
+                _python,
+                "Scripts and notebooks, with the trino client library.",
+                "https://github.com/trinodb/trino-python-client",
+            ),
+            "ducklake": ClientRoute(
+                ducklake.python,
+                "Scripts and notebooks, with the duckdb library.",
+                "https://duckdb.org/docs/current/clients/python/overview",
+            ),
+        },
+        "Scripts and notebooks.",
     ),
     ConnectClient(
         "duckdb",
         "DuckDB",
         "engine",
-        ("ducklake", "iceberg_rest"),
-        _duckdb,
-        "Read the lake's tables directly from DuckDB on this machine.",
+        {
+            "ducklake": ClientRoute(ducklake.duckdb),
+            "iceberg_rest": ClientRoute(_duckdb),
+        },
+        "Read the lake's tables directly from DuckDB.",
         "https://duckdb.org/docs/stable/clients/overview",
     ),
     ConnectClient(
         "pyiceberg",
         "PyIceberg",
         "engine",
-        ("iceberg_rest",),
-        _pyiceberg,
+        {"iceberg_rest": ClientRoute(_pyiceberg)},
         "Read Iceberg tables into Arrow, pandas or Polars from Python.",
         "https://py.iceberg.apache.org/configuration/",
+        limits=_ICEBERG_ONLY,
     ),
     ConnectClient(
         "spark",
         "Apache Spark",
         "engine",
-        ("iceberg_rest",),
-        _spark,
+        {"iceberg_rest": ClientRoute(_spark)},
         "Spark SQL and DataFrames over the Iceberg catalogue.",
-        "https://iceberg.apache.org/docs/latest/spark-configuration/",
+        _ICEBERG_SPARK,
+        limits=_ICEBERG_ONLY,
     ),
     ConnectClient(
         "databricks",
         "Databricks",
         "engine",
-        ("iceberg_rest",),
-        _databricks,
+        {"iceberg_rest": ClientRoute(_databricks)},
         "A Databricks cluster reading the Iceberg catalogue.",
-        "https://iceberg.apache.org/docs/latest/spark-configuration/",
+        _ICEBERG_SPARK,
+        limits=_ICEBERG_ONLY,
+        instead=_EXPORT_TO_WAREHOUSE,
     ),
     ConnectClient(
         "snowflake",
         "Snowflake",
         "engine",
-        ("iceberg_rest",),
-        _snowflake,
+        {"iceberg_rest": ClientRoute(_snowflake)},
         "Snowflake Iceberg tables backed by the phlo catalogue.",
         "https://docs.snowflake.com/en/sql-reference/sql/create-catalog-integration-rest",
+        limits=_ICEBERG_ONLY,
+        instead=_EXPORT_TO_WAREHOUSE,
     ),
 )

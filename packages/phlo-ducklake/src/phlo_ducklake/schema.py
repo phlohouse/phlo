@@ -102,7 +102,7 @@ def _map_type(name: str, annotation: Any) -> pa.DataType:
 
 def duckdb_column_types(schema: pa.Schema) -> list[str]:
     """Return DuckDB's SQL type for each field of ``schema``, in order."""
-    conn = duckdb.connect()
+    conn = duckdb.connect(config={"allow_persistent_secrets": False})
     try:
         empty = schema.empty_table()  # noqa: F841  # reason: read by DuckDB's replacement scan
         rows = conn.execute("DESCRIBE SELECT * FROM empty").fetchall()

@@ -4,7 +4,7 @@
 
 ## Before you start
 
-The services must be running (`uv run phlo services start`). Run the commands in your project's folder.
+On a pond or a lake, the services must be running (`uv run phlo services start`). A puddle needs none, but load a table first. Run the commands in your project's folder.
 
 ## 1. See what can connect
 
@@ -12,7 +12,19 @@ The services must be running (`uv run phlo services start`). Run the commands in
 uv run phlo connect
 ```
 
-This lists every tool, and says why if one cannot connect to your project.
+This lists every tool, and what it connects to in your project. If a tool cannot connect, it says why and what would make it possible.
+
+What your stack has decides how a tool connects:
+
+| Tool | Puddle and pond | Lake |
+| --- | --- | --- |
+| Power BI, Tableau, Metabase | Reads the files, with a DuckDB connector made by MotherDuck | Sends SQL to Trino |
+| DBeaver, JDBC, Python | Reads the files, with the DuckDB driver | Sends SQL to Trino |
+| DuckDB | Reads the files | Reads the files |
+| Looker | Cannot connect | Sends SQL to Trino |
+| PyIceberg, Spark, Databricks, Snowflake | Cannot connect | Read the files |
+
+Looker needs a SQL server, and the last row reads only Iceberg tables. A puddle and a pond have neither. You can still [send a copy](export-files.md) to a database or warehouse that those tools read, or move the project with `uv run phlo migrate stack lake`.
 
 ## 2. Get the steps for a tool
 
@@ -23,9 +35,19 @@ uv run phlo connect duckdb --show-secrets
 
 The steps show a placeholder for each password, such as `<TRINO_READER_PASSWORD>`. Add `--show-secrets` to fill in the real ones.
 
-Tools for charts and SQL, such as Power BI and DBeaver, send their queries to Trino. Tools that process data themselves, such as Spark and Snowflake, read the table files directly. Steps 3 and 4 make each kind read-only.
+The next section is about a puddle or a pond. For a lake, go on with step 3.
 
-## 3. Stop SQL tools from changing data
+## Tools on a puddle or a pond
+
+There is no SQL server here. A tool uses DuckDB to open the lake itself: the catalog, and the files behind it. That has consequences:
+
+- **Phlo's rules do not apply.** Roles, hidden columns and row rules work in Observatory and in Phlo's own queries. A tool that opens the files sees every table in full. The steps make each tool read-only, but the person using it can change that. Give this only to people who may see everything. For others, [send a file](export-files.md) or use a lake.
+- **A puddle works on one computer.** Its catalog is a file in the project's folder, so the tool must run on the same machine. A pond keeps its catalog in PostgreSQL and its files in a bucket, so a tool on another machine can reach it once you [let it in](#5-connect-from-another-machine).
+- **The tool's DuckDB must be new enough.** An older one stops with a message about the catalog version. The steps name the version you need.
+
+A pond needs a password for its catalog and keys for its files, and most tools have no field for them. So the steps begin with a few lines of SQL that you run once in the DuckDB command line. DuckDB then remembers the connection under a name, such as `phlo_shop_1f0c22ab`, and the tool opens that name. DuckDB keeps it in `.duckdb/stored_secrets` in your home folder, and does not encrypt it. Run the lines again after you change a password.
+
+## 3. Stop SQL tools from changing data on a lake
 
 To begin with, Trino asks for no password, and any tool can change or delete tables. Turn on passwords, then add an account that can only read:
 
@@ -65,14 +87,14 @@ For Google and Azure, `phlo connect duckdb` prints a few lines of Python instead
 
 By default only your own machine can connect. For a tool on another machine or in the cloud:
 
-1. Turn on passwords (step 3), and set up a firewall that lets only those tools in.
+1. On a lake, turn on passwords (step 3). Set up a firewall that lets only those tools in.
 2. In `phlo.yaml`, set the name that other machines use to reach this one:
 
    ```yaml
    connect:
      host: lake.example.com
    env:
-     NESSIE_READER_S3_ENDPOINT: https://lake.example.com:10001/
+     NESSIE_READER_S3_ENDPOINT: https://lake.example.com:10001/ # only on a lake
    ```
 
 3. Run `uv run phlo services init --publish-all-interfaces --force`, then `uv run phlo services start`.
@@ -83,6 +105,10 @@ Turning on passwords also encrypts the connection, with a certificate that Phlo 
 
 ## Which tools are tested
 
-The steps for Python, JDBC, Metabase, DuckDB, PyIceberg and Spark 3.5 have been run against a real Phlo project. The steps for Power BI, Tableau, Looker, Databricks and Snowflake follow each vendor's documentation and have not been tried.
+On a lake, the steps for Python, JDBC, Metabase, DuckDB, PyIceberg and Spark 3.5 have been run against a real Phlo project.
 
-To add a tool of your own to the list, see [Plugin API](../reference/plugin-api.md) and [ADR 0118](../architecture/decisions/0118-connect-tools-outside-the-stack.md).
+On a puddle and a pond, the steps for Python, JDBC, Metabase and DuckDB have been run, and on a puddle those for DBeaver too. Power BI and Tableau themselves have not been tried. The SQL for Tableau was run through the DuckDB JDBC driver, and the address for Power BI through the DuckDB ODBC driver on Linux.
+
+The steps for Looker, Databricks and Snowflake, and those for Power BI and Tableau on a lake, follow each vendor's documentation and have not been tried.
+
+To add a tool of your own to the list, see [Plugin API](../reference/plugin-api.md) and [ADR 0118](../architecture/decisions/0118-connect-tools-outside-the-stack.md) and [ADR 0184](../architecture/decisions/0184-tools-connect-through-what-the-stack-has.md).

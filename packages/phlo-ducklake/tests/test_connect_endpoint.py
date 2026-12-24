@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
+import duckdb as duckdb_library
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint
 
 from phlo_ducklake.connect import DuckLakeConnectEndpoint
@@ -62,6 +64,54 @@ def test_the_projects_own_catalogue_names_its_published_port_and_secret(tmp_path
     assert endpoint.properties["metadata_schema"] == "ducklake"
 
 
+def test_a_lake_on_disk_warns_about_the_computer_and_the_access_rules(tmp_path: Path) -> None:
+    config = {**DUCKLAKE, "name": "My shop-2"}
+    context = ConnectContext(project_root=tmp_path, config=config, display_root=tmp_path)
+    endpoint = DuckLakeConnectEndpoint().describe(context)
+    assert endpoint is not None
+    assert any("same computer" in warning for warning in endpoint.warnings)
+    assert any("hidden columns" in warning for warning in endpoint.warnings)
+    assert any("no tables yet" in hint for hint in endpoint.hints)
+    assert endpoint.properties["connection_name"].startswith("phlo_my_shop_2_")
+    assert duckdb_library.__version__.startswith(endpoint.properties["duckdb_version"])
+
+
+def test_projects_with_names_alike_save_their_lakes_apart() -> None:
+    def saved(name: str, port: str = "15432") -> str:
+        context = ConnectContext(
+            project_root=Path("/project"),
+            config={**DUCKLAKE, "name": name},
+            env={"DUCKLAKE_CATALOG": "postgres", "PG_PORT": port},
+            services={"postgres": {"ports": ["127.0.0.1:${PG_PORT:-5432}:5432"]}},
+        )
+        endpoint = DuckLakeConnectEndpoint().describe(context)
+        assert endpoint is not None
+        return endpoint.properties["connection_name"]
+
+    names = [saved("My shop-2"), saved("my_shop_2"), saved("shop"), saved("shop", port="15433")]
+    assert len(set(names)) == len(names)
+    # The bucket's keys are saved as `<name>_files`, which no lake's name can be.
+    assert not saved("shop_files").endswith("_files")
+    assert saved("shop") == saved("shop")
+
+
+def test_a_lake_whose_folder_moved_says_which_tools_miss_it(tmp_path: Path) -> None:
+    catalogue = tmp_path / ".phlo" / "ducklake" / "catalog.sqlite"
+    catalogue.parent.mkdir(parents=True)
+    context = ConnectContext(project_root=tmp_path, config=DUCKLAKE, display_root=tmp_path)
+    for recorded, moved in (("/old/place/", True), (f"{catalogue.parent}/data/", False)):
+        catalogue.unlink(missing_ok=True)
+        connection = sqlite3.connect(catalogue)
+        connection.execute("CREATE TABLE ducklake_metadata (key VARCHAR, value VARCHAR)")
+        connection.execute("INSERT INTO ducklake_metadata VALUES ('data_path', ?)", (recorded,))
+        connection.commit()
+        connection.close()
+        endpoint = DuckLakeConnectEndpoint().describe(context)
+        assert endpoint is not None
+        assert not endpoint.hints
+        assert any(f"names {recorded}" in warning for warning in endpoint.warnings) is moved
+
+
 def test_other_stacks_have_no_ducklake(tmp_path: Path) -> None:
     context = ConnectContext(project_root=tmp_path, config={})
     assert DuckLakeConnectEndpoint().describe(context) is None
@@ -70,7 +120,7 @@ def test_other_stacks_have_no_ducklake(tmp_path: Path) -> None:
 def test_a_lake_in_a_bucket_names_its_keys_but_never_prints_them(
     tmp_path: Path, monkeypatch
 ) -> None:
-    from phlo.connect.clients import _duckdb
+    from phlo.connect.ducklake import duckdb
 
     for name in ("S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"):
         monkeypatch.delenv(name, raising=False)
@@ -92,16 +142,16 @@ def test_a_lake_in_a_bucket_names_its_keys_but_never_prints_them(
     assert endpoint.credential.secret == "DUCKLAKE_S3_SECRET_ACCESS_KEY"
     assert endpoint.properties["s3_endpoint"] == "abc.r2.cloudflarestorage.com"
     assert "do-not-print" not in repr(endpoint)
-    snippet = _duckdb(endpoint, {}).snippet
+    snippet = duckdb(endpoint, {}).snippet
     assert "do-not-print" not in snippet
     assert "SECRET '{{secret:DUCKLAKE_S3_SECRET_ACCESS_KEY}}'" in snippet
     assert "ENDPOINT 'abc.r2.cloudflarestorage.com'" in snippet
     assert "SCOPE 's3://my-bucket/lake/'" in snippet
-    assert snippet.index("CREATE SECRET") < snippet.index("ATTACH")
+    assert snippet.index("CREATE OR REPLACE SECRET") < snippet.index("ATTACH")
 
 
 def test_a_metadata_schema_reaches_the_duckdb_recipe(tmp_path: Path) -> None:
-    from phlo.connect.clients import _duckdb
+    from phlo.connect.ducklake import duckdb
 
     context = ConnectContext(
         project_root=tmp_path,
@@ -114,7 +164,7 @@ def test_a_metadata_schema_reaches_the_duckdb_recipe(tmp_path: Path) -> None:
     endpoint = DuckLakeConnectEndpoint().describe(context)
     assert endpoint is not None
     assert endpoint.properties["metadata_schema"] == "ducklake"
-    snippet = _duckdb(endpoint, {}).snippet
+    snippet = duckdb(endpoint, {}).snippet
     assert "METADATA_SCHEMA 'ducklake', READ_ONLY" in snippet
 
 
@@ -122,7 +172,7 @@ def test_a_lake_in_the_stacks_own_store_names_that_stores_secret(
     tmp_path: Path, monkeypatch
 ) -> None:
     from phlo.config.object_store import ObjectStoreAddressing, S3Access
-    from phlo.connect.clients import _duckdb
+    from phlo.connect.ducklake import duckdb
 
     class Store:
         def addressing(self) -> ObjectStoreAddressing:
@@ -136,7 +186,7 @@ def test_a_lake_in_the_stacks_own_store_names_that_stores_secret(
         ConnectContext(project_root=tmp_path, config=DUCKLAKE)
     )
     assert endpoint is not None
-    snippet = _duckdb(endpoint, {}).snippet
+    snippet = duckdb(endpoint, {}).snippet
     assert "KEY_ID 'phloadmin'" in snippet
     assert "SECRET '{{secret:STORE_KEY}}'" in snippet
     assert "ENDPOINT 'localhost:8333'" in snippet
@@ -153,7 +203,7 @@ def test_a_lake_in_the_stacks_own_store_names_that_stores_secret(
             sign_in="access_key", access="write", user="outside", secret="OUTSIDE_KEY"
         ),
     )
-    snippet = _duckdb(endpoint, {"s3": store}).snippet
+    snippet = duckdb(endpoint, {"s3": store}).snippet
     assert "KEY_ID 'outside'" in snippet
     assert "SECRET '{{secret:OUTSIDE_KEY}}'" in snippet
     assert "ENDPOINT 'lake.example:18333'" in snippet

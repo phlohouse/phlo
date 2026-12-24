@@ -1237,7 +1237,7 @@ def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | 
     if order_by is not None and order_by not in table.column_names:
         raise PhloConfigError(message=f"deduplication_order_by column {order_by!r} is not staged")
     # UTC, so timestamptz columns keep their zone whatever the host's is.
-    conn = duckdb.connect(config={"TimeZone": "UTC"})
+    conn = duckdb.connect(config={"TimeZone": "UTC", "allow_persistent_secrets": False})
     try:
         conn.register("staged", table)
         row = _first_row(

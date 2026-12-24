@@ -64,6 +64,24 @@ def test_operations_share_an_engine_and_leave_nothing_behind(
     assert len(started) == 1
 
 
+def test_secrets_a_person_saved_for_duckdb_stay_out(
+    lake_settings: DuckLakeSettings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    started: list[str],
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    with duckdb.connect() as theirs:
+        theirs.execute("SET extension_directory = ?", [lake_settings.extension_directory()])
+        connection.load_extensions(theirs, ("ducklake",))
+        theirs.execute("CREATE PERSISTENT SECRET mine (TYPE ducklake, METADATA_PATH 'mine.db')")
+    for _ in range(2):
+        with lake_connection(lake_settings) as conn:
+            assert conn.execute("SELECT count(*) FROM duckdb_secrets()").fetchall() == [(0,)]
+    assert len(started) == 1
+
+
 def test_a_read_only_loan_does_not_make_the_next_one_read_only(
     lake_settings: DuckLakeSettings, started: list[str]
 ) -> None:

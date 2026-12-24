@@ -295,7 +295,12 @@ def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment
 def _start(attachment: EngineAttachment, extension_directory: str) -> duckdb.DuckDBPyConnection:
     """Return an in-memory DuckDB with the attachment's extensions loaded, and nothing attached."""
     settings = get_settings()
-    config: dict[str, Any] = {"extension_directory": extension_directory, "TimeZone": "UTC"}
+    config: dict[str, Any] = {
+        "extension_directory": extension_directory,
+        "TimeZone": "UTC",
+        # A person's own saved secrets are not for phlo's queries.
+        "allow_persistent_secrets": False,
+    }
     if settings.duckdb_threads > 0:
         config["threads"] = settings.duckdb_threads
     if settings.duckdb_memory_limit.strip():
@@ -565,7 +570,7 @@ class DuckDBEngine:
 
     def sql_function_names(self) -> frozenset[str]:
         """Every function name DuckDB accepts, upper-cased, for portability checks."""
-        with duckdb.connect(":memory:") as conn:
+        with duckdb.connect(config={"allow_persistent_secrets": False}) as conn:
             rows = conn.execute("SELECT DISTINCT upper(function_name) FROM duckdb_functions()")
             return frozenset(str(row[0]) for row in rows.fetchall())
 

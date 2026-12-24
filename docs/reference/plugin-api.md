@@ -167,6 +167,8 @@ Each method returns a list. Write only those that you need.
 
 What the provider object must be able to do is in [`phlo.capabilities.interfaces`](../../src/phlo/capabilities/interfaces.py). The values that these methods return are in [`phlo.capabilities.specs`](../../src/phlo/capabilities/specs.py).
 
+A package that brings a new kind of endpoint can also teach the tools that Phlo already knows to use it. Return a `ConnectClient` with the tool's name, such as `metabase`, and a `ClientRoute` for the endpoint's protocol. Phlo adds it to the ways that the tool has.
+
 ### Which package is used
 
 If two installed packages can do the same job, Phlo chooses like this:

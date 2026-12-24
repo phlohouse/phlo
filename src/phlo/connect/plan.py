@@ -6,13 +6,14 @@ See :mod:`phlo.connect` for the overview and ADR 0118.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from phlo.connect.clients import BUILTIN_CLIENTS
 from phlo.connect.context import ConnectContext, load_context
 from phlo.connect.model import (
     ClientRecipe,
+    ClientRoute,
     ConnectClient,
     ConnectEndpoint,
     ConnectEndpointProvider,
@@ -33,6 +34,18 @@ class ClientEntry:
     client: ConnectClient
     recipe: ClientRecipe | None = None
     unavailable: str | None = None
+    # What would let the tool connect, or get the data to it, when it cannot.
+    advice: str | None = None
+    # The way the recipe connects, whose description and documentation apply.
+    route: ClientRoute | None = None
+
+    @property
+    def description(self) -> str:
+        return (self.route.description if self.route else "") or self.client.description
+
+    @property
+    def docs_url(self) -> str | None:
+        return (self.route.docs_url if self.route else None) or self.client.docs_url
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +80,11 @@ def endpoint_providers() -> dict[str, ConnectEndpointProvider]:
 
 
 def known_clients() -> list[ConnectClient]:
-    """Built-in recipes, with those a package registers added or replacing them."""
+    """The tools phlo knows and those packages register.
+
+    A package that registers a known tool adds its ways to connect, ahead of the
+    ones already there; the tool keeps the others.
+    """
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.registry import get_capability_registry
 
@@ -75,7 +92,25 @@ def known_clients() -> list[ConnectClient]:
     clients = {client.name: client for client in BUILTIN_CLIENTS}
     for spec in get_capability_registry().list("connect_client"):
         if isinstance(spec.provider, ConnectClient):
-            clients[spec.provider.name] = spec.provider
+            client = spec.provider
+            if known := clients.get(client.name):
+                routes = {
+                    **client.routes,
+                    **{
+                        protocol: route
+                        for protocol, route in known.routes.items()
+                        if protocol not in client.routes
+                    },
+                }
+                client = replace(
+                    client,
+                    routes=routes,
+                    description=client.description or known.description,
+                    docs_url=client.docs_url or known.docs_url,
+                    limits=client.limits or known.limits,
+                    instead=client.instead or known.instead,
+                )
+            clients[client.name] = client
     return list(clients.values())
 
 
@@ -120,18 +155,36 @@ def build_plan(
 
 def _entry(client: ConnectClient, by_protocol: Mapping[str, ConnectEndpoint]) -> ClientEntry:
     reasons: list[str] = []
-    for protocol in client.protocols:
+    for protocol, route in client.routes.items():
         endpoint = by_protocol.get(protocol)
         if endpoint is None:
             continue
         try:
-            return ClientEntry(client, recipe=client.render(endpoint, by_protocol))
+            recipe = route.render(endpoint, by_protocol)
         except RecipeUnavailable as exc:
             reasons.append(str(exc))
-    if not reasons:
-        wanted = " or ".join(_PROTOCOL_TITLES.get(item, item) for item in client.protocols)
-        reasons.append(f"this stack has no {wanted}")
-    return ClientEntry(client, unavailable="; ".join(reasons))
+        else:
+            return ClientEntry(client, recipe=recipe, route=route)
+    if reasons:
+        return ClientEntry(client, unavailable="; ".join(reasons))
+    wanted = " or ".join(_PROTOCOL_TITLES.get(item, item) for item in client.routes)
+    reason = f"this stack has no {wanted}"
+    if not by_protocol:
+        # Nothing runs yet, so what the tool cannot do is not the news.
+        return ClientEntry(client, unavailable=reason)
+    if client.limits:
+        reason = f"{client.limits}, and {reason}"
+    advice = [client.instead] if client.instead else []
+    if not by_protocol.keys() & _LAKE_PROTOCOLS and set(client.routes) & _LAKE_PROTOCOLS:
+        advice.insert(0, _LAKE_STACK)
+    return ClientEntry(client, unavailable=reason, advice=" ".join(advice) or None)
+
+
+# What a stack made with `phlo init --stack lake` offers tools.
+_LAKE_PROTOCOLS = {"trino", "iceberg_rest"}
+_LAKE_STACK = (
+    "A lake stack has one: phlo migrate stack lake moves this project and its tables there."
+)
 
 
 # SQL first: it is what most tools use. Storage last: it only backs a catalogue.
