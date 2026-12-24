@@ -113,6 +113,11 @@ def test_the_readers_are_those_that_get_the_secret(project: Path) -> None:
     # Nothing names it, so it is for the project's own code.
     assert readers.of("MY_KEY") == ["worker"]
     assert readers.of_any(["CHARTS_PASSWORD"]) == {"charts", "worker"}
+    # Compose reads this layer too.
+    (project / ".phlo" / "compose.local.yaml").write_text(
+        "services: {proxy: {environment: {KEY: '${CHARTS_PASSWORD}'}}}"
+    )
+    assert readers_of_containers(project, SERVICES).of("CHARTS_PASSWORD") == ["charts", "proxy"]
 
 
 def test_each_secret_says_what_it_is_for_and_never_its_value(project: Path, stack: Stack) -> None:
@@ -195,3 +200,11 @@ def test_phlo_changes_its_own_passwords_itself(project: Path, stack: Stack) -> N
 )
 def test_a_key_cannot_have_a_name_that_steers_programs(name: str, refused: bool) -> None:
     assert (secret_change.refused_name(name) is not None) is refused
+
+
+def test_a_name_that_steers_programs_is_refused_with_or_without_apply(project: Path) -> None:
+    for more in ([], ["--apply"]):
+        result = _run("set", "LD_PRELOAD", "x", *more)
+        assert result.exit_code == 1
+        assert "decides how programs run" in result.output
+    assert "LD_PRELOAD" not in store.read_project_secrets(project / ".phlo")

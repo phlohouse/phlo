@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from phlo.plugins._service_yaml import load_service_yaml
 from phlo.plugins._service_yaml import refresh as refresh_yaml
+from phlo.plugins.discovery.setting_card import SettingCard
 from phlo.plugins.discovery.tool_card import ToolCard
 
 
@@ -389,6 +390,8 @@ class ServiceDefinition:
     # How people meet this service as a tool they can add or remove; None for the
     # parts a lakehouse needs and for helpers.
     tool: ToolCard | None = None
+    # What people can choose about this service in phlo.yaml.
+    settings: tuple[SettingCard, ...] = ()
     # Computes ``provides`` from phlo.yaml for a provider whose role values are
     # project settings (an external bucket's location); see
     # phlo.plugins.discovery.service_roles.
@@ -583,6 +586,7 @@ class ServiceDefinition:
             project_code_networks=data.get("project_code_networks") or [],
             external=data.get("external", False),
             tool=ToolCard.parse(data["name"], data.get("tool")),
+            settings=SettingCard.parse_all(data["name"], data.get("settings")),
         )
 
     @classmethod
@@ -634,6 +638,7 @@ class ServiceDefinition:
             project_code_networks=data.get("project_code_networks") or [],
             external=data.get("external", False),
             tool=ToolCard.parse(data["name"], data.get("tool")),
+            settings=SettingCard.parse_all(data["name"], data.get("settings")),
         )
 
     @classmethod

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from phlo.infrastructure.container_backend import project_compose_paths
 from phlo.plugins.compose.secret_env import PROJECT_SECRETS_NAME
 from phlo.yaml_reader import load_yaml
 
@@ -59,10 +60,7 @@ def readers_of_processes(services: Sequence[ServiceDefinition]) -> SecretReaders
 def readers_of_containers(root: Path, services: Iterable[ServiceDefinition]) -> SecretReaders:
     """The readers as the project's Compose files have them, without jobs that only prepare."""
     stack: dict[str, dict[str, list[Any]]] = {"services": {}, "configs": {}, "secrets": {}}
-    for path in (
-        root / ".phlo" / "docker-compose.yml",
-        root / ".phlo" / "overrides" / "compose.yaml",
-    ):
+    for path in project_compose_paths(root / ".phlo"):
         loaded = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
         for part, held in stack.items():
             for name, item in ((loaded or {}).get(part) or {}).items():

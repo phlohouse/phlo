@@ -4,6 +4,8 @@ from typing import Any
 
 import pytest
 
+from phlo.capabilities.asset_roles import EXTERNAL_DEPS_METADATA_KEY, READS_METADATA
+from phlo.capabilities.registry import CapabilityRegistry
 from phlo.capabilities.specs import AssetSpec
 
 

@@ -16,7 +16,7 @@ import { Notice, Said } from '@/components/ui/notice'
 import { isOver } from '@/lib/data/api/host'
 import { sentence } from '@/lib/words'
 import { useHostJob } from '@/lib/use-host-job'
-import type { HostJobWithLines } from '@/lib/data/api/host'
+import type { HostJob, HostJobWithLines } from '@/lib/data/api/host'
 import type { HostAsk } from '@/lib/use-host-job'
 import type { Env } from '@/lib/data/types'
 
@@ -40,6 +40,7 @@ export function HostChangeDialog({
   onClose,
   onDone,
   children,
+  after,
 }: {
   env: Env
   change: HostChange
@@ -47,9 +48,11 @@ export function HostChangeDialog({
   /** Whether what the change needs to know is filled in. */
   ready?: boolean
   onClose: () => void
-  onDone: () => void
+  onDone: (job: HostJob) => void
   /** What the change needs to know first. */
   children?: React.ReactNode
+  /** More about what it changes. */
+  after?: React.ReactNode
 }) {
   const { job, busy, away, error, ask, startOver } = useHostJob(env, onDone)
   const finished = job !== null && isOver(job)
@@ -71,6 +74,7 @@ export function HostChangeDialog({
             <>
               {children}
               <Points title="What will change" points={change.changes} />
+              {after}
               <Points title="What stays the same" points={change.stays} />
               <FromATerminal command={change.command} helperRuns={helperRuns} />
               {error ? <Said tone="bad">{error}</Said> : null}

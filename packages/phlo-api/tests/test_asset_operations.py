@@ -228,7 +228,10 @@ def test_scoped_refs_downstream_permissions_and_unsupported_full_refresh(operati
     assert calls == []
 
 
-def test_full_refresh_requires_work_branch_confirmation_and_mfa(operations):
+def test_full_refresh_requires_work_branch_confirmation_and_a_second_factor(
+    operations, monkeypatch
+):
+    monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: True)
     http, calls, *_ = operations
     assert (
         estimate(http, mode="full", from_time=None, to_time=None, write_ref="main").status_code

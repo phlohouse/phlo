@@ -1320,6 +1320,10 @@ DEV_PLATFORM_READS = (
     ("admin.read", "package", ("package_name=*",)),
     # Restarting and changing the services of this lakehouse from its pages.
     ("admin.manage", "host", ("project",)),
+    # Inviting people, giving them roles, making tokens for programs, and signing.
+    ("admin.manage", "admin", ("*",)),
+    ("admin.manage", "member", ("*",)),
+    ("admin.manage", "service_account", ("*",)),
 )
 
 
@@ -1327,7 +1331,7 @@ def dev_platform_read_policies() -> list[dict]:
     """Return the development identity's platform-wide policies (reads and project writes)."""
     return [
         {
-            "policy_id": f"observatory-dev-platform-{action.replace('.', '-')}-{index}",
+            "policy_id": f"observatory-dev-platform-{action.replace('.', '-')}-{resource_type}-{index}",
             "effect": "allow",
             "principal": {"roles": ["admin"]},
             "action": action,

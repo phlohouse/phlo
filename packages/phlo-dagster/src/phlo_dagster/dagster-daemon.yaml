@@ -21,6 +21,21 @@ build:
   # phlo:image-build markers); an extended image is built here, not pulled.
   extension_point: phlo-runtime
 
+# What people can choose about it in phlo.yaml.
+settings:
+  - key: env.PHLO_DAGSTER_MAX_RUNS
+    title: How many runs go at once
+    does: Raise it if runs wait. Each one needs memory.
+    group: runs
+    default: 10
+    at_least: 1
+    choices:
+      - {value: 2, label: "2"}
+      - {value: 5, label: "5"}
+      - {value: 10, label: "10"}
+      - {value: 20, label: "20"}
+      - {value: 40, label: "40"}
+
 uses:
   - object_store
   - data_catalog
@@ -53,6 +68,8 @@ compose:
     # Dropped unless a data_catalog service (phlo-catalog) is enabled.
     PHLO_CATALOG_URL: "{{data_catalog.url}}"
     DAGSTER_HOME: /opt/dagster
+    # How many runs go at once (dagster.yaml reads it).
+    PHLO_DAGSTER_MAX_RUNS: ${PHLO_DAGSTER_MAX_RUNS:-10}
     PYTHONPATH: /opt/dagster:/app
     MINIO_ROOT_USER: "{{object_store.access_key?}}"
     AWS_ACCESS_KEY_ID: "{{object_store.access_key?}}"

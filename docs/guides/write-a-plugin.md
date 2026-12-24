@@ -133,6 +133,36 @@ tool:
 
 Leave the block out for a helper, such as a setup job. It then comes and goes with the tool that needs it.
 
+### Let people change its settings
+
+A `settings` block lists what people choose about your service. `phlo settings` and Observatory's Settings page show it while the project runs the service:
+
+```yaml
+settings:
+  - key: env.MYDB_CONNECTIONS
+    title: How many programs can connect at once
+    does: Raise it if programs are turned away. Each one needs memory.
+    group: machine
+    default: 100
+    at_least: 1
+    choices:
+      - {value: 100, label: "100"}
+      - {value: 500, label: "500"}
+```
+
+| Key | What to write |
+| --- | --- |
+| `key` | Where it is in `phlo.yaml`. An environment variable is `env.` and its name. |
+| `title` | What it does, in words that need no manual. |
+| `does` | Optional. One more sentence. |
+| `group` | `runs`, `changes`, `alerts`, `ask` (questions and notebooks), `machine` or `security`. |
+| `default` | What happens when `phlo.yaml` does not say. |
+| `choices` | The answers people pick from. Leave it out for on or off. |
+| `at_least` | Optional. The lowest number that works. |
+| `needs` | Optional. The key of a setting that has to be on first. |
+| `read_by` | Optional. Services that read `phlo.yaml` themselves when they start, so they restart. Phlo finds the ones whose container changes. |
+| `containers` | Optional. `true` if it means nothing in a project without containers. |
+
 ### Keep passwords out of sight
 
 Do not put a credential in `compose.environment`: Docker stores it in the

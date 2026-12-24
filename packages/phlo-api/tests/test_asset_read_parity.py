@@ -203,6 +203,7 @@ def test_rollback_failure_never_changes_disposable_table(
     rollback_data, client, monkeypatch, failure, status
 ):
     http, catalogs, snapshots, payload, session, _ = rollback_data
+    monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: True)
     if failure == "revision":
         payload["expected_metadata_location"] = "stale.json"
     if failure == "missing_revision":

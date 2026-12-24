@@ -75,7 +75,7 @@ def _client(ctx: click.Context) -> Generator[httpx.Client, None, None]:
 
 _STATUS_HINTS = {
     401: "Sign in again with this deployment's supported provider.",
-    403: "Admin permission and, for signatures, recent verified MFA are required.",
+    403: "This needs an admin, and with `api.second_factor` a recent second sign-in factor too.",
     409: "Record or approval changed. Inspect members before starting a new operation.",
     422: "Check supported roles and request values.",
     503: "Identity storage or policy backend is unavailable. Restore it before retrying.",

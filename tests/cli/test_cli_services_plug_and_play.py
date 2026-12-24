@@ -170,7 +170,7 @@ def test_service_extras_need_phlo_api_metadata(monkeypatch: pytest.MonkeyPatch) 
 def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
     """Verify the generated dev identity gains the local operator actions.
 
-    Of administration it gets only the host's short list, never people or settings.
+    It is the admin of its own lakehouse: the host's short list, people, programs and settings.
     """
     path = tmp_path / "authorization" / "policies.yaml"
     path.parent.mkdir(parents=True)
@@ -185,7 +185,7 @@ def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
     managed = {
         policy["resource"]["type"] for policy in policies if policy.get("action") == "admin.manage"
     }
-    assert managed == {"host"}
+    assert managed == {"host", "admin", "member", "service_account"}
     assert "settings.manage" not in actions
 
 

@@ -143,3 +143,13 @@ def audit_enabled() -> bool:
     from phlo.config.project import get_api_audit_config
 
     return get_api_audit_config()
+
+
+def needs_second_factor() -> bool:
+    """Return whether signing, rolling back and refreshing in full need a second sign-in factor.
+
+    Regulated mode always does; any other project chooses it with ``api.second_factor``.
+    """
+    from phlo.config.project import get_second_factor_config
+
+    return is_regulated() or get_second_factor_config()

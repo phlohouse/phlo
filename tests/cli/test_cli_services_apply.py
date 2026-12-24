@@ -79,3 +79,31 @@ def test_a_stack_that_is_not_running_is_left_for_its_next_start(stack) -> None:
     stack.running = set()
     assert _apply() == []
     assert stack.calls == []
+
+
+def test_a_process_that_stops_while_it_reads_its_settings_did_not_start(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """A worker answers nowhere, so only staying up shows that it started."""
+    from phlo.cli.commands.services import containerless
+
+    looks = iter([["worker"], ["worker"], []])
+    known = {
+        "worker": SimpleNamespace(dev={}),
+        "api": SimpleNamespace(dev={"health_check": "http://127.0.0.1:1"}),
+    }
+    monkeypatch.setattr(
+        containerless, "ServiceDiscovery", lambda: SimpleNamespace(discover=lambda: known)
+    )
+    monkeypatch.setattr(containerless, "_load_native_state", lambda root: {})
+    monkeypatch.setattr(containerless, "_running", lambda state: next(looks, []))
+    monkeypatch.setattr(containerless, "sleep", lambda seconds: None)
+    logs = tmp_path / ".phlo/native-logs"
+    logs.mkdir(parents=True)
+    (logs / "worker.log").write_text("starting\ncannot read RUNS\n")
+    processes = containerless.ProcessStack(tmp_path)
+    assert processes.wait_healthy(["worker"], 60) == ["worker"]
+    assert processes.last_words("worker") == ["starting", "cannot read RUNS"]
+    # One with an address answered already, so nobody waits for it.
+    monkeypatch.setattr(containerless, "_running", lambda state: ["api"])
+    assert processes.wait_healthy(["api"], 60) == []

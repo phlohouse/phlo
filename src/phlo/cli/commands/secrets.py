@@ -265,6 +265,10 @@ def secrets_set(
             hide_input=True,
             confirmation_prompt=True,
         )
+    from phlo.cli.commands.secret_change import refused_name
+
+    if problem := refused_name(name):
+        raise click.ClickException(problem)
     phlo_dir = _phlo_dir()
     if apply_now:
         restarted = _apply_change(phlo_dir, name, value, output_json)

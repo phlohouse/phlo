@@ -156,6 +156,9 @@ class RolesConfig:
                 return []
 
             if name not in self.roles:
+                if name in BUILT_IN_ROLES:
+                    result_set.add(name)
+                    return [name]
                 raise ValueError(f"Role '{name}' referenced in hierarchy does not exist")
 
             path.append(name)

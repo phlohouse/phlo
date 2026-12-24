@@ -240,6 +240,24 @@ async function lookAfter() {
   await press('Close')
   await browser('wait', '--text', 'GITHUB_TOKEN')
   await capture('01y-key-added')
+  await browser('open', `${base}/settings?env=staging`)
+  await browser('wait', '--text', 'Check new data before anyone sees it')
+  await browser(
+    'find',
+    'role',
+    'switch',
+    'click',
+    '--name',
+    'Check new data before anyone sees it',
+  )
+  await browser('wait', '--text', '1 change is not saved')
+  await press('Save')
+  await browser('wait', '--text', 'dagster and phlo-api restart')
+  await confirm('Save')
+  await browser('wait', '--text', 'The settings are saved')
+  await press('Close')
+  await browser('wait', '--text', 'Go back to how it was')
+  await capture('01za-settings')
   const asked = fixture.requests
     .filter(
       ({ method, path }) => method === 'POST' && path === '/api/v1/host-jobs',
@@ -254,6 +272,7 @@ async function lookAfter() {
     'tools.add',
     'secrets.swap',
     'secrets.set',
+    'settings.set',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
@@ -572,6 +591,7 @@ try {
           'finding one table among hundreds',
           'a model changed, tried, put live and undone',
           'a backup, a daily backup and an upgrade',
+          'a setting changed',
           'query result',
           'permission failure without stale results',
           'Node bearer identity',
