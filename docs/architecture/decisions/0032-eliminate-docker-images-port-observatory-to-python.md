@@ -4,6 +4,8 @@
 
 **Accepted**
 
+Amended (2026-12-24): superseded in part by [ADR 0066](0066-observatory-node-runtime-as-api-adapter-tier.md). The routes moved to `phlo-api` as decided, but Observatory did not become a set of static files. It still has a Node server, and both it and `phlo-api` have images ([ADR 0172](0172-phlo-builds-only-its-own-images.md)).
+
 ## Context
 
 Observatory uses TanStack Start with Nitro and has 17+ server function modules that communicate with Trino, Nessie, Dagster, Loki, etc. These cannot be compiled to static assets, which means we cannot simply bundle Observatory as static files served by phlo-api.

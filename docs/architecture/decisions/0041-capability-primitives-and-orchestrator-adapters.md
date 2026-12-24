@@ -4,6 +4,8 @@
 
 ### Accepted
 
+Amended (2026-12-24): the base classes are now in the folder `src/phlo/plugins/base/`.
+
 ## Context
 
 Phlo has a unified plugin registry and multiple plugin types (services, sources, quality, transforms,
