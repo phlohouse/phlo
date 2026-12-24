@@ -17,6 +17,7 @@ import {
   number,
   sentence,
   tableName,
+  tablesAndFiles,
   teamName,
 } from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
@@ -141,7 +142,7 @@ export function RunView({
           <TabsTrigger value="overview">What happened</TabsTrigger>
           {story.tables.length > 1 ? (
             <TabsTrigger value="tables">
-              {counted(story.tables.length, 'table')}
+              {tablesAndFiles(story.tables.length, run.file_count)}
             </TabsTrigger>
           ) : null}
           {same ? <TabsTrigger value="earlier">Other runs</TabsTrigger> : null}
@@ -194,7 +195,7 @@ function RunActions({
           search={{ env }}
           className={quiet}
         >
-          Open the table
+          Open the {only.kind}
         </Link>
       ) : null}
       {alone ? null : (
@@ -242,7 +243,7 @@ function runningSummary({ run, tables, usual_seconds: usual }: RunStory) {
   const failed = tables.filter((table) => table.state === 'failed').length
   return [
     run.table_count > 1 && loaded + failed
-      ? `${number(loaded)} of ${counted(run.table_count, 'table')} loaded so far${failed ? `, and ${number(failed)} failed` : ''}.`
+      ? `${number(loaded)} of ${tablesAndFiles(run.table_count, run.file_count)} done so far${failed ? `, and ${number(failed)} failed` : ''}.`
       : '',
     usual === null ? '' : `It usually takes ${span(usual)}.`,
     'This page keeps itself up to date.',
@@ -252,8 +253,13 @@ function runningSummary({ run, tables, usual_seconds: usual }: RunStory) {
 }
 
 function failedSummary({ run, tables, reason }: RunStory) {
-  const held = tables.filter((table) => table.state === 'held').length
-  const written = tables.filter((table) => table.state === 'worked').length
+  const inState = (state: RunTable['state']) => {
+    const those = tables.filter((table) => table.state === state)
+    const files = those.filter((table) => table.kind === 'file').length
+    return those.length ? tablesAndFiles(those.length, files) : ''
+  }
+  const held = inState('held')
+  const written = inState('worked')
   const beforeWrite =
     run.table_count === 1 &&
     tables[0]?.stages.some(
@@ -263,9 +269,11 @@ function failedSummary({ run, tables, reason }: RunStory) {
     reason && reason.attempts > 1
       ? `phlo tried ${number(reason.attempts)} times.`
       : '',
-    beforeWrite ? 'It stopped before writing, so the table is unchanged.' : '',
-    held ? `${counted(held, 'more table')} did not get a turn.` : '',
-    written ? `${counted(written, 'table')} loaded.` : '',
+    beforeWrite
+      ? `It stopped before writing, so the ${tables[0]?.kind ?? 'table'} is unchanged.`
+      : '',
+    held ? `${held} did not get a turn.` : '',
+    written ? `${written} worked.` : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -460,13 +468,13 @@ function Around({
     reasonId !== undefined,
   )
   const past = table ? (
-    <Block title={`${tableName(table)}, last 24 loads`}>
+    <Block title={`${tableName(table)}, the last 24 times`}>
       <Ready read={about} lines={2}>
         {({ table: listing, observed_at: now, next_at: next }) => (
           <div className="flex flex-col gap-1.5 pt-1">
             <LoadMarks table={listing} zone={zone} now={now} />
             <Said>
-              {loadsWords(listing.loads, zone, now)}
+              {loadsWords(listing.loads, zone, now, listing.kind)}
               {next ? ` The next one is at ${moment(next, zone, now)}.` : ''}
             </Said>
           </div>
@@ -493,15 +501,15 @@ function Around({
         <Ready read={reason} lines={2}>
           {({ teams }) =>
             teams.length ? (
-              <Lines label="Tables stopped, by team">
-                {teams.slice(0, 5).map(({ team, count }) => (
-                  <Line key={team} aside={counted(count, 'table')}>
+              <Lines label="What stopped, by team">
+                {teams.slice(0, 5).map(({ team, count, files }) => (
+                  <Line key={team} aside={tablesAndFiles(count, files)}>
                     {teamName(team)}
                   </Line>
                 ))}
               </Lines>
             ) : (
-              <Said>No other table is waiting for it.</Said>
+              <Said>Nothing else is waiting for it.</Said>
             )
           }
         </Ready>
@@ -643,6 +651,11 @@ const tableSays: Record<RunTable['state'], string> = {
   waiting: 'Waiting',
   cancelled: 'Cancelled',
 }
+const fileSays: typeof tableSays = {
+  ...tableSays,
+  worked: 'Written',
+  running: 'Being written',
+}
 const shownTables = 50
 
 function RunTables({ env, tables }: { env: Env; tables: Array<RunTable> }) {
@@ -650,7 +663,7 @@ function RunTables({ env, tables }: { env: Env; tables: Array<RunTable> }) {
   const shown = all ? tables : tables.slice(0, shownTables)
   return (
     <DataTable
-      label="The tables in this run"
+      label="What this run updates"
       frameless
       stacks
       rows={shown}
@@ -658,7 +671,7 @@ function RunTables({ env, tables }: { env: Env; tables: Array<RunTable> }) {
       columns={[
         {
           key: 'table',
-          head: 'Table',
+          head: 'What it updates',
           kind: 'code',
           className: 'max-lg:flex-1',
           title: (table) => table.asset_id,
@@ -682,7 +695,8 @@ function RunTables({ env, tables }: { env: Env; tables: Array<RunTable> }) {
               : table.state === 'worked'
                 ? 'text-ok-text'
                 : 'text-muted-foreground',
-          cell: (table) => tableSays[table.state],
+          cell: (table) =>
+            (table.kind === 'file' ? fileSays : tableSays)[table.state],
         },
         {
           key: 'why',
@@ -764,8 +778,8 @@ function CancelButton({ env, story }: { env: Env; story: RunStory }) {
           </DialogHeader>
           <DialogBody className="flex flex-col gap-2 text-[13px]">
             <p className="m-0">
-              {runName(run)} stops loading. Tables that already loaded stay as
-              they are, and you can run it again later.
+              {runName(run)} stops. What it already wrote stays as it is, and
+              you can run it again later.
             </p>
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>

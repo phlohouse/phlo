@@ -6,12 +6,13 @@ import type {
   TableMap,
   TablePage,
 } from './data/api/tables'
-import type { ApiAssetDetail } from './data/api/assets'
+import type { ApiAssetDetail, Exported } from './data/api/assets'
 
 export const now = '2026-12-22T12:00:00Z'
 
 export const listed = (more: Partial<ListedTable> = {}): ListedTable => ({
   asset_id: 'dlt_sales_orders',
+  kind: 'table',
   relation: 'raw.sales_orders',
   team: 'sales',
   owned: true,
@@ -31,6 +32,7 @@ export const page = (more: Partial<TablePage> = {}): TablePage => ({
   total: 402,
   attention: 26,
   never_loaded: 200,
+  files: 0,
   teams: [
     { team: 'finance', tables: 60, attention: 26 },
     { team: 'sales', tables: 342, attention: 0 },
@@ -63,6 +65,7 @@ export const about = (more: Partial<TableAbout> = {}): TableAbout => ({
 
 export const onMap = (more: Partial<MapTable> = {}): MapTable => ({
   asset_id: 'orders',
+  kind: 'table',
   inside: true,
   team: 'sales',
   description: null,
@@ -85,8 +88,25 @@ export const tableMap = (more: Partial<TableMap> = {}): TableMap => ({
   further: nothing,
   edges: [],
   depends: 0,
+  files: 0,
   teams: [],
   first_to_notice: null,
+  ...more,
+})
+
+/** What a file that goes to one folder says about itself. */
+export const exported = (more: Partial<Exported> = {}): Exported => ({
+  state: 'delivered',
+  files: [{ name: 'daily_sales', path: 'daily_sales.csv', size_bytes: 412 }],
+  made_from: [{ relation: 'gold.daily_sales', asset_id: 'gold.daily_sales' }],
+  goes_to: [
+    {
+      name: 'finance_folder',
+      kind: 'folder',
+      location: 'file:///srv/finance/daily_sales_file',
+    },
+  ],
+  kept_in: 'exports/daily_sales_file',
   ...more,
 })
 
@@ -101,6 +121,7 @@ export const detail = (more: Partial<ApiAssetDetail> = {}): ApiAssetDetail => ({
   last_materialization_at: '2026-12-22T09:30:00Z',
   last_run_id: 'run-1',
   relation: 'raw.sales_orders',
+  exported: null,
   history_scoped: true,
   load_modes: ['latest', 'backfill'],
   layer: 'bronze',

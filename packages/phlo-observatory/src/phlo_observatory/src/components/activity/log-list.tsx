@@ -2,7 +2,13 @@
 import { Link } from '@tanstack/react-router'
 import { clockSeconds, day, moment } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import { counted, number, tableName, teamName } from '@/lib/words'
+import {
+  counted,
+  number,
+  tableName,
+  tablesAndFiles,
+  teamName,
+} from '@/lib/words'
 import { FewLines } from '@/components/activity/few-lines'
 import { buttonVariants } from '@/components/ui/button'
 import { Facts } from '@/components/ui/facts'
@@ -72,10 +78,13 @@ function whatFailed({
   text,
   tables,
   table_count: count,
+  file_count: files,
 }: ActivityLogs['unusual'][number]) {
   if (!count) return { ...namedApart(subject, text), full: text }
   const from =
-    count === 1 && tables[0] ? tableName(tables[0]) : counted(count, 'table')
+    count === 1 && tables[0]
+      ? tableName(tables[0])
+      : tablesAndFiles(count, files)
   const said = `${from}: `
   return {
     from,

@@ -316,7 +316,7 @@ const runColumns = (
   },
   {
     key: 'tables',
-    head: 'Tables',
+    head: 'What it updates',
     title: (run) => run.tables.join(', ') || run.job_id,
     className: 'max-lg:flex-1',
     cell: (run) => (

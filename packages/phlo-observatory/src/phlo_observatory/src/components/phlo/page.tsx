@@ -22,7 +22,7 @@ export function PageHeader({
   meta?: React.ReactNode
   /** Narrows the page, or picks what it shows. */
   views?: React.ReactNode
-  crumbs?: Array<{ label: string; to: string }>
+  crumbs?: Array<{ label: string; to: string; search?: { kind: 'file' } }>
   actions?: React.ReactNode
   className?: string
 }) {
@@ -38,7 +38,7 @@ export function PageHeader({
           <React.Fragment key={c.to}>
             <Link
               to={c.to}
-              search={(previous) => ({ env: previous.env })}
+              search={(previous) => ({ env: previous.env, ...c.search })}
               className="text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground"
             >
               {c.label}

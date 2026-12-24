@@ -1,7 +1,7 @@
 /** One table: whether it can be trusted, what is in it, where it comes from and who sees it. */
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { assetTabSchema, getAssetDetail } from '@/lib/data/api/assets'
+import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
 import { useRefresh } from '@/lib/use-refresh'
 import { tableName } from '@/lib/words'
 import {
@@ -12,7 +12,7 @@ import {
 } from '@/components/assets/view'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
-import { LayerSwatch, Mono } from '@/components/phlo/status'
+import { KindMark, Mono } from '@/components/phlo/status'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 
 const searchSchema = z.object({
@@ -38,7 +38,9 @@ export const Route = createFileRoute('/_app/assets/$assetId')({
 function TablePage() {
   const page = Route.useLoaderData()
   const { asset } = page
-  const { tab, dialog, column } = Route.useSearch()
+  const { tab: asked, dialog, column } = Route.useSearch()
+  const kind = asset.exported ? 'file' : 'table'
+  const tab = tabOf(kind, asked)
   const navigate = Route.useNavigate()
   useRefresh(60)
   const set = (next: Partial<z.infer<typeof searchSchema>>) =>
@@ -49,10 +51,18 @@ function TablePage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: 'Tables', to: '/assets' }]}
+        crumbs={[
+          asset.exported
+            ? {
+                label: 'Exported files',
+                to: '/assets',
+                search: { kind: 'file' },
+              }
+            : { label: 'Tables', to: '/assets' },
+        ]}
         title={
           <span className="flex items-center gap-2" title={asset.id}>
-            {asset.layer ? <LayerSwatch layer={asset.layer} /> : null}
+            <KindMark kind={kind} layer={asset.layer ?? null} />
             <Mono className="text-[13px]">{tableName(asset.id)}</Mono>
           </span>
         }
@@ -70,7 +80,7 @@ function TablePage() {
           set({ tab: assetTabSchema.parse(value), column: undefined })
         }
       >
-        <TableTabs tab={tab} />
+        <TableTabs tab={tab} kind={kind} />
         <TabsContent
           value={tab}
           className="@container flex flex-col overflow-y-auto"

@@ -5,7 +5,7 @@ import type { ColumnBar, Mark, MarkTone, Tick } from '@/components/ui/marks'
 import type { Activity, RunState } from './data/api/activity'
 import type { Tone } from './data/types'
 import type { HostServices } from './data/api/host'
-import type { ListedTable } from './data/api/tables'
+import type { AssetKind, ListedTable } from './data/api/tables'
 
 const tones: Record<Tone, MarkTone> = {
   ok: 'ok',
@@ -53,8 +53,16 @@ const failedLast = (loads: Loads) => {
 }
 
 /** "15 worked, then 9 failed in a row since 06:12." */
-export function loadsWords(loads: Loads, zone: string, now: string) {
-  if (!loads.length) return 'No loads in the last 7 days.'
+export function loadsWords(
+  loads: Loads,
+  zone: string,
+  now: string,
+  kind: AssetKind = 'table',
+) {
+  if (!loads.length)
+    return kind === 'file'
+      ? 'It was not written in the last 7 days.'
+      : 'No loads in the last 7 days.'
   const count = (state: RunState) =>
     loads.filter((load) => load.state === state).length
   const [worked, failed] = [count('worked'), count('failed')]

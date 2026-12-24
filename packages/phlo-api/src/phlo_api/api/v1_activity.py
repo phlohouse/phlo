@@ -120,6 +120,8 @@ class RunningRun(WireModel):
     run_id: str
     tables: list[str]
     table_count: int = Field(ge=0)
+    # Those of them that are exported files, and not tables.
+    file_count: int = Field(ge=0)
     started_at: AwareDatetime
     doing: str | None
     elapsed_seconds: float = Field(ge=0)
@@ -175,7 +177,8 @@ class ActivityRunPage(WireModel):
 
 def _table_counts(scene: Scene) -> TableCounts:
     teams: dict[str, Counter[str]] = defaultdict(Counter)
-    for asset, table in scene.tables.items():
+    tables = scene.only_tables()
+    for asset, table in tables.items():
         teams[table.team][scene.standing(asset)] += 1
     rows = [
         TeamTables(
@@ -188,11 +191,11 @@ def _table_counts(scene: Scene) -> TableCounts:
         for team, states in teams.items()
     ]
     return TableCounts(
-        total=len(scene.tables),
+        total=len(tables),
         stopped=sum(row.stopped for row in rows),
         late=sum(row.late for row in rows),
         never_loaded=sum(row.never_loaded for row in rows),
-        without_owner=sum(not table.owned for table in scene.tables.values()),
+        without_owner=sum(not table.owned for table in tables.values()),
         teams=sorted(rows, key=lambda row: (-row.stopped, -row.late, row.team)),
     )
 
@@ -236,6 +239,7 @@ def _running(scene: Scene) -> list[RunningRun]:
                 run_id=seen.run.run_id,
                 tables=list(seen.tables[:LISTED_TABLES]),
                 table_count=len(seen.tables),
+                file_count=scene.files(seen.tables),
                 started_at=started,
                 doing=seen.record.doing if seen.record else None,
                 elapsed_seconds=elapsed,
@@ -294,7 +298,7 @@ async def v1_activity_tables(
     scene = await read_scene(request, env, target, 24, allowed)
     found = [
         StandingTable(asset_id=asset, team=table.team, state=standing, owned=table.owned)
-        for asset, table in sorted(scene.tables.items())
+        for asset, table in sorted(scene.only_tables().items())
         if (standing := scene.standing(asset)) == (state or standing)
         and (owned is None or table.owned == owned)
         and (not team or table.team in team)
@@ -306,6 +310,7 @@ def _reason_table(scene: Scene, asset: str, stop: Stop, uses: int) -> ReasonTabl
     known = scene.tables.get(asset)
     return ReasonTable(
         asset_id=asset,
+        kind=scene.kind(asset),
         team=scene.team(asset),
         state=stop.state,
         run_id=stop.seen.run.run_id,
@@ -338,6 +343,11 @@ async def v1_activity_reason(
         for asset, stop in sorted(stops.items(), key=lambda item: (-uses[item[0]], item[0]))
     ]
     columns = Grid.over(scene)
+    waiting = [
+        asset
+        for asset in downstream(scene.tables, standing)
+        if asset in scene.tables and scene.standing(asset) in {"up_to_date", "late"}
+    ]
     retry = {
         stop.seen.run.run_id: None for stop in stops.values() if stop.state in {"failed", "held"}
     } | {job.run_id: None for job in reason.jobs if job.state == "failed"}
@@ -349,11 +359,8 @@ async def v1_activity_reason(
         next_at=next_at,
         tables=tables,
         retry_run_ids=list(retry),
-        downstream_count=sum(
-            scene.standing(asset) in {"up_to_date", "late"}
-            for asset in downstream(scene.tables, standing)
-            if asset in scene.tables
-        ),
+        downstream_count=len(waiting) - scene.files(waiting),
+        downstream_files=scene.files(waiting),
     )
 
 
@@ -525,6 +532,7 @@ def _activity_run(scene: Scene, seen: SeenRun) -> ActivityRun:
         duration_seconds=seen.run.duration_seconds,
         tables=[*seen.reasons, *(t for t in seen.tables if t not in seen.reasons)][:LISTED_TABLES],
         table_count=len(seen.tables),
+        file_count=scene.files(seen.tables),
         teams=scene.teams(seen.tables),
         partition=seen.record.partition if seen.record else None,
         reason_id=reason.id if reason else None,

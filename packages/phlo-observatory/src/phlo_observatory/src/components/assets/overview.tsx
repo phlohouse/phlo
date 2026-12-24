@@ -94,9 +94,13 @@ const amounts = (asset: ApiAssetDetail) =>
     .filter(Boolean)
     .join(', ')
 
+/** Said where the rows would be of something that names no table. */
+export const unknownTable =
+  'phlo doesn’t know which table in the lakehouse this is, so it can’t show its rows.'
+
 function Rows({ asset, about, parts, env }: OverviewProps) {
   const quiet = !asset.relation
-    ? 'phlo doesn’t know which table in the lakehouse this is, so it can’t show its rows.'
+    ? unknownTable
     : about.table.state === 'never_loaded'
       ? 'Nothing yet. Its rows show up here once it has loaded.'
       : parts.rows.error
@@ -105,7 +109,7 @@ function Rows({ asset, about, parts, env }: OverviewProps) {
   if (quiet)
     return (
       <Block title="What’s in it">
-        <Said>{quiet}</Said>
+        <Said data-unread={parts.rows.error ? true : undefined}>{quiet}</Said>
       </Block>
     )
   const hidden = hiddenHere(parts.access.value)
@@ -488,7 +492,7 @@ function details(
   const named = jobs.filter((job) => !job.startsWith('__ASSET_JOB'))
   const { transform } = asset
   return [
-    loaded
+    loaded && asset.relation
       ? [
           'Rows',
           <ExactRowCount key={`${env}:${asset.id}`} asset={asset} env={env} />,

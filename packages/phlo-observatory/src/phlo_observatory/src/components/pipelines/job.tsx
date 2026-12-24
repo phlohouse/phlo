@@ -142,9 +142,9 @@ function Loads({ page: { job, env } }: { page: JobPage }) {
   const names = job.selected_assets.map((path) => path.join('/'))
   if (!names.length) return null
   return (
-    <Block title="What it loads" aside={counted(names.length, 'table')}>
+    <Block title="What it updates" aside={number(names.length)}>
       <ul
-        aria-label="What it loads"
+        aria-label="What it updates"
         className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0"
       >
         {names.slice(0, all ? undefined : first).map((name) => (

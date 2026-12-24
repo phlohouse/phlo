@@ -27,7 +27,8 @@ const reasonKindSchema = z.enum([
 ])
 const stoppedStateSchema = z.enum(['failed', 'held', 'retrying', 'recovered'])
 const bucketsSchema = z.array(z.object({ runs: count, failed: count }))
-const teamCountSchema = z.object({ team: z.string(), count })
+/** `files` says how many of them are exported files, and not tables. */
+const teamCountSchema = z.object({ team: z.string(), count, files: count })
 const failureReasonSchema = z.object({
   id: z.string(),
   kind: reasonKindSchema,
@@ -103,6 +104,7 @@ export const activitySchema = z.object({
       run_id: z.string(),
       tables: z.array(z.string()),
       table_count: count,
+      file_count: count,
       started_at: z.string(),
       doing: z.string().nullable(),
       elapsed_seconds: seconds,
@@ -119,6 +121,7 @@ const reasonDetailSchema = failureReasonSchema.extend({
   tables: z.array(
     z.object({
       asset_id: z.string(),
+      kind: z.enum(['table', 'file']),
       team: z.string(),
       state: stoppedStateSchema,
       run_id: z.string(),
@@ -131,6 +134,7 @@ const reasonDetailSchema = failureReasonSchema.extend({
   ),
   retry_run_ids: z.array(z.string()),
   downstream_count: count,
+  downstream_files: count,
 })
 const activityRunSchema = z.object({
   run_id: z.string(),
@@ -142,6 +146,8 @@ const activityRunSchema = z.object({
   duration_seconds: seconds.nullable(),
   tables: z.array(z.string()),
   table_count: count,
+  /** Those of them that are exported files. */
+  file_count: count,
   teams: z.array(z.string()),
   partition: z.string().nullable(),
   reason_id: z.string().nullable(),
@@ -172,6 +178,7 @@ const storySchema = z.object({
   tables: z.array(
     z.object({
       asset_id: z.string(),
+      kind: z.enum(['table', 'file']),
       team: z.string(),
       state: z.enum([
         'worked',
@@ -257,6 +264,7 @@ const logsSchema = z.object({
       // What a failure stopped: a few of the tables, and how many there are.
       tables: z.array(z.string()),
       table_count: count,
+      file_count: count,
       teams: z.array(z.string()),
     }),
   ),

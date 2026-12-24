@@ -3,7 +3,7 @@ import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { NetworkIcon, PlusIcon } from 'lucide-react'
 import { z } from 'zod'
-import { assetTabSchema, getAssetDetail } from '@/lib/data/api/assets'
+import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
 import {
   getTablesPage,
   layerNameSchema,
@@ -11,6 +11,7 @@ import {
   tableStandingSchema,
   tablesPageSize,
 } from '@/lib/data/api/tables'
+import { exportWords } from '@/lib/exported'
 import { updatedWords } from '@/lib/table-words'
 import { useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
@@ -27,7 +28,7 @@ import {
 } from '@/components/assets/view'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
-import { LayerSwatch } from '@/components/phlo/status'
+import { KindMark } from '@/components/phlo/status'
 import { ListActions } from '@/components/tables/lists'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
@@ -37,7 +38,7 @@ import { ListPad, PickHeader, Split, usePicked } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Segmented } from '@/components/ui/toggle-group'
-import type { TableDialog } from '@/components/assets/view'
+import type { TableDialog, TableView } from '@/components/assets/view'
 import type { Column } from '@/components/ui/table'
 import type { ListedTable, TableList, TablePage } from '@/lib/data/api/tables'
 
@@ -46,6 +47,8 @@ const searchSchema = z.object({
   team: z.string().optional().catch(undefined),
   list: z.string().optional().catch(undefined),
   state: tableStandingSchema.optional().catch(undefined),
+  /** The exported files, and not the tables. */
+  kind: z.literal('file').optional().catch(undefined),
   layer: layerNameSchema.optional().catch(undefined),
   sort: tableSortSchema.optional().catch(undefined),
   page: z.number().int().min(1).optional().catch(undefined),
@@ -58,8 +61,15 @@ type TablesSearch = z.infer<typeof searchSchema>
 export const Route = createFileRoute('/_app/assets/')({
   validateSearch: searchSchema,
   loaderDeps: ({ search: { pick: _pick, tab: _tab, ...search } }) => search,
-  loader: ({ deps: { page = 1, ...filter } }) =>
-    getTablesPage({ data: { ...filter, offset: (page - 1) * tablesPageSize } }),
+  loader: ({ deps: { page = 1, kind, ...filter } }) =>
+    getTablesPage({
+      data: {
+        ...filter,
+        // A search finds exported files among the tables, and a list can have some.
+        kind: kind ?? (filter.q || filter.list ? undefined : 'table'),
+        offset: (page - 1) * tablesPageSize,
+      },
+    }),
   staleTime: 10_000,
   head: () => ({ meta: [{ title: 'Tables · phlo' }] }),
   pendingComponent: PageSkeleton,
@@ -72,19 +82,13 @@ const sorts = [
   { value: 'updated', label: 'Updated last' },
 ] as const
 
-const unfiltered = {
-  q: undefined,
-  team: undefined,
-  list: undefined,
-  state: undefined,
-  layer: undefined,
-}
+const narrowings = ['q', 'team', 'list', 'state', 'layer', 'kind'] as const
 
 function TablesPage() {
   const { tables, lists } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const { env, q, team, state, layer, pick } = search
+  const { env, q, team, state, layer, kind, pick } = search
   const list = lists?.find(({ id }) => id === search.list)
   const set = (next: TablesSearch, replace = true) =>
     void navigate({
@@ -98,7 +102,7 @@ function TablesPage() {
   // The first pick is a step of its own, so that Back on a phone shows the list again.
   const open = (id: string) => set({ pick: id }, pick !== undefined)
   const picking = usePicked(tables.items, (table) => table.asset_id, pick, open)
-  const narrowed = Boolean(q || team || state || layer || search.list)
+  const narrowed = narrowings.some((key) => search[key])
   // The first search waits for the columns to be read, and then finds more.
   useRefresh(q && !tables.columns_searched ? 3 : 60)
   return (
@@ -110,6 +114,7 @@ function TablesPage() {
             tables={tables}
             state={state}
             layer={layer}
+            kind={kind}
             onPick={narrow}
           />
         }
@@ -140,24 +145,28 @@ function TablesPage() {
                 placeholder="Search names, columns and descriptions"
                 className="w-full min-w-40 sm:flex-1"
               />
-              <TeamSelect
-                tables={tables}
-                lists={lists}
-                team={team}
-                list={search.list}
-                onPick={(next) =>
-                  narrow({ team: undefined, list: undefined, ...next })
-                }
-              />
-              <Select
-                aria-label="Sort by"
-                className="w-[112px]"
-                value={search.sort ?? 'used'}
-                onValueChange={(sort) =>
-                  narrow({ sort: sort === 'used' ? undefined : sort })
-                }
-                options={sorts}
-              />
+              {kind ? null : (
+                <>
+                  <TeamSelect
+                    tables={tables}
+                    lists={lists}
+                    team={team}
+                    list={search.list}
+                    onPick={(next) =>
+                      narrow({ team: undefined, list: undefined, ...next })
+                    }
+                  />
+                  <Select
+                    aria-label="Sort by"
+                    className="w-[112px]"
+                    value={search.sort ?? 'used'}
+                    onValueChange={(sort) =>
+                      narrow({ sort: sort === 'used' ? undefined : sort })
+                    }
+                    options={sorts}
+                  />
+                </>
+              )}
               {list ? (
                 <ListActions
                   key={list.id}
@@ -176,6 +185,7 @@ function TablesPage() {
             {tables.items.length ? (
               <TableRows
                 tables={tables}
+                files={kind === 'file'}
                 picked={picking.id}
                 onPick={open}
                 onPage={(page) =>
@@ -188,7 +198,13 @@ function TablesPage() {
                 q={q}
                 narrowed={narrowed}
                 onSearch={(words) => narrow({ q: words })}
-                onClear={() => narrow(unfiltered)}
+                onClear={() =>
+                  narrow(
+                    Object.fromEntries(
+                      narrowings.map((key) => [key, undefined]),
+                    ),
+                  )
+                }
               />
             )}
           </>
@@ -217,11 +233,13 @@ function Standing({
   tables,
   state,
   layer,
+  kind,
   onPick,
 }: {
   tables: TablePage
   state: TablesSearch['state']
   layer: TablesSearch['layer']
+  kind: TablesSearch['kind']
   onPick: (next: TablesSearch) => void
 }) {
   const gold = tables.layers.find((row) => row.layer === 'gold')
@@ -235,8 +253,9 @@ function Standing({
     },
     { value: 'ready', label: 'Ready', count: null },
     { value: 'gold', label: 'Gold', count: gold?.tables ?? 0 },
+    { value: 'files', label: 'Exported files', count: tables.files },
   ] as const
-  const value = state ?? (layer === 'gold' ? 'gold' : 'all')
+  const value = kind ? 'files' : (state ?? (layer === 'gold' ? 'gold' : 'all'))
   const shown = options.filter(
     (option) =>
       option.value === value ||
@@ -251,9 +270,10 @@ function Standing({
       onValueChange={(next) =>
         onPick({
           state:
-            next === 'all' || next === 'gold'
+            next === 'all' || next === 'gold' || next === 'files'
               ? undefined
               : tableStandingSchema.parse(next),
+          kind: next === 'files' ? 'file' : undefined,
           layer: next === 'gold' ? 'gold' : undefined,
         })
       }
@@ -325,7 +345,7 @@ const tableColumns = (
     className: 'max-lg:flex-1',
     cell: (table) => (
       <span className="flex min-w-0 items-center gap-2">
-        {table.layer ? <LayerSwatch layer={table.layer} /> : null}
+        <KindMark kind={table.kind} layer={table.layer} />
         <RowButton
           onClick={() => onPick(table.asset_id)}
           aria-current={table.asset_id === picked ? 'true' : undefined}
@@ -362,17 +382,30 @@ const tableColumns = (
     width: '76px',
     kind: 'number',
     phone: 'hide',
-    cell: (table) => number(table.uses),
+    cell: (table) => (table.kind === 'file' ? '' : number(table.uses)),
   },
 ]
 
+/** An exported file is not queried, so there is no column for how often. */
+const fileColumns: typeof tableColumns = (...props) =>
+  tableColumns(...props).flatMap((column) => {
+    if (column.key === 'table') return { ...column, head: 'Exported file' }
+    if (column.key === 'loads') return { ...column, head: 'Last 24 times' }
+    if (column.key === 'updated')
+      return { ...column, head: 'Written', width: '112px' }
+    return []
+  })
+
 function TableRows({
   tables,
+  files,
   picked,
   onPick,
   onPage,
 }: {
   tables: TablePage
+  /** Every row is an exported file. */
+  files: boolean
   picked: string | undefined
   onPick: (id: string) => void
   onPage: (page: number) => void
@@ -382,13 +415,18 @@ function TableRows({
   const page = tables.offset / tablesPageSize + 1
   return (
     <DataTable
-      label="Tables"
+      label={files ? 'Exported files' : 'Tables'}
       stacks
       fills
       rows={tables.items}
       rowKey={(table) => table.asset_id}
       isSelected={(table) => table.asset_id === picked}
-      columns={tableColumns(zone, tables.observed_at, picked, onPick)}
+      columns={(files ? fileColumns : tableColumns)(
+        zone,
+        tables.observed_at,
+        picked,
+        onPick,
+      )}
       footer={
         <>
           <Said as="span">
@@ -421,6 +459,23 @@ function TableRows({
   )
 }
 
+/** What the page says it is, or the list while that is being read. */
+function known(
+  page: TableView | undefined | null,
+  row: ListedTable | undefined,
+  filed: TablesSearch['kind'],
+) {
+  const said = page?.asset ?? row
+  const { exported } = page?.asset ?? {}
+  return {
+    kind: exported ? 'file' : page ? 'table' : (row?.kind ?? filed ?? 'table'),
+    layer: said?.layer ?? null,
+    about: exported
+      ? exportWords(exported)
+      : said && (said.description ?? 'Nobody has said what this is yet.'),
+  } as const
+}
+
 /** One table beside the list. What the list knows about it shows at once. */
 function TablePane({
   id,
@@ -435,15 +490,15 @@ function TablePane({
   next?: () => void
   onPick: (id: string) => void
 }) {
-  const { env, tab = 'overview' } = Route.useSearch()
+  const { env, tab: asked = 'overview', kind: filed } = Route.useSearch()
   const navigate = Route.useNavigate()
   const [dialog, setDialog] = React.useState<TableDialog>()
-  const read = useRead(['table', env, id, tab], () =>
-    getAssetDetail({ data: { id, env, tab } }),
+  const read = useRead(['table', env, id, asked], () =>
+    getAssetDetail({ data: { id, env, tab: asked } }),
   )
   const page = read.value
-  const layer = page?.asset.layer ?? row?.layer
-  const about = page?.asset.description ?? row?.description
+  const { kind, layer, about } = known(page, row, filed)
+  const tab = tabOf(kind, asked)
   const set = (change: TablesSearch) =>
     void navigate({
       search: (before) => ({ ...before, ...change }),
@@ -453,7 +508,7 @@ function TablePane({
   return (
     <>
       <PickHeader
-        mark={layer ? <LayerSwatch layer={layer} /> : null}
+        mark={<KindMark kind={kind} layer={layer} />}
         title={<span title={id}>{tableName(id)}</span>}
         code
         previous={previous}
@@ -465,8 +520,7 @@ function TablePane({
           ) : null
         }
       >
-        {about ??
-          (page || row ? 'Nobody has said what this is yet.' : undefined)}
+        {about}
       </PickHeader>
       <Tabs
         className="flex-1"
@@ -476,7 +530,7 @@ function TablePane({
           set({ tab: chosen === 'overview' ? undefined : chosen })
         }}
       >
-        <TableTabs tab={tab} />
+        <TableTabs tab={tab} kind={kind} />
         <TabsContent value={tab} className="flex flex-col">
           {page ? (
             <TableBody
@@ -539,7 +593,7 @@ function NothingFound({
         {q
           ? `Nothing matches “${q}”. phlo looked at names${tables.columns_searched ? ', columns' : ''} and descriptions.`
           : tables.total
-            ? 'No table is like that.'
+            ? 'Nothing here is like that.'
             : 'There are no tables yet.'}
       </p>
       {near ? (

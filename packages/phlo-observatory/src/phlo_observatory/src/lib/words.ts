@@ -6,6 +6,15 @@ export const number = (value: number) => value.toLocaleString('en-GB')
 export const counted = (value: number, one: string, many = `${one}s`) =>
   `${number(value)} ${value === 1 ? one : many}`
 
+/** "3 tables", "1 file", "9 tables and 1 file": `all` counts the exported files as well. */
+export const tablesAndFiles = (all: number, files: number) =>
+  [
+    all > files || !all ? counted(all - files, 'table') : '',
+    files ? counted(files, 'file') : '',
+  ]
+    .filter(Boolean)
+    .join(' and ')
+
 /** "is" for one thing, "are" for any other number of them. */
 export const are = (value: number, one = 'is', many = 'are') =>
   value === 1 ? one : many

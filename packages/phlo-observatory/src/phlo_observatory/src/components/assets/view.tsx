@@ -10,7 +10,7 @@ import {
   PlusIcon,
   RotateCwIcon,
 } from 'lucide-react'
-import { assetTabSchema } from '@/lib/data/api/assets'
+import { tabsOf } from '@/lib/data/api/assets'
 import { hiddenHere, inSql } from '@/lib/table-facts'
 import { AccessTab } from '@/components/assets/access'
 import { AddAuditDialog } from '@/components/assets/add-audit-dialog'
@@ -19,12 +19,17 @@ import { ChecksTab } from '@/components/assets/checks'
 import { ColumnsTab } from '@/components/assets/columns'
 import { HistoryTab } from '@/components/assets/history'
 import { MaterializeDialog } from '@/components/assets/materialize-dialog'
-import { OverviewPage, OverviewPane } from '@/components/assets/overview'
+import { ExportedOverview } from '@/components/assets/exported'
+import {
+  OverviewPage,
+  OverviewPane,
+  unknownTable,
+} from '@/components/assets/overview'
 import { useTableParts } from '@/components/assets/parts'
 import { DataTab } from '@/components/assets/rows'
 import { WhereFromTab } from '@/components/assets/where-from'
 import { ExtensionSlots } from '@/components/phlo/extension-slots'
-import { EmptyState } from '@/components/phlo/states'
+import { PanelUnavailable } from '@/components/phlo/states'
 import { ListButton } from '@/components/tables/lists'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -33,9 +38,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
+import { Said } from '@/components/ui/notice'
+import { ListPad } from '@/components/ui/split'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
-import type { getAssetDetail } from '@/lib/data/api/assets'
+import type { assetTabSchema, getAssetDetail } from '@/lib/data/api/assets'
 import type { z } from 'zod'
+import type { AssetKind } from '@/lib/data/api/tables'
 
 export type TableView = Awaited<ReturnType<typeof getAssetDetail>>
 export type TableTab = z.infer<typeof assetTabSchema>
@@ -51,7 +59,7 @@ const labels = {
   access: 'Who can see it',
 } satisfies Record<TableTab, string>
 
-export function TableTabs({ tab }: { tab: TableTab }) {
+export function TableTabs({ tab, kind }: { tab: TableTab; kind: AssetKind }) {
   const tabs = React.useRef<HTMLDivElement>(null)
   React.useEffect(() => {
     tabs.current
@@ -59,8 +67,8 @@ export function TableTabs({ tab }: { tab: TableTab }) {
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [tab])
   return (
-    <TabsList ref={tabs} aria-label="Parts of this table">
-      {assetTabSchema.options.map((value) => (
+    <TabsList ref={tabs} aria-label={`Parts of this ${kind}`}>
+      {tabsOf(kind).map((value) => (
         <TabsTrigger key={value} value={value}>
           {labels[value]}
         </TabsTrigger>
@@ -86,6 +94,38 @@ export function TableActions({
   const { asset, env } = page
   const navigate = useNavigate()
   const loads = canLoad(page)
+  const openIt = compact ? (
+    <Link
+      to="/assets/$assetId"
+      params={{ assetId: asset.id }}
+      search={{ env }}
+      className={buttonVariants({ variant: 'outline' })}
+    >
+      Open
+    </Link>
+  ) : null
+  if (asset.exported)
+    return (
+      <>
+        <ExtensionSlots slotId="asset.detail.actions" props={{ asset, env }} />
+        <Link
+          to="/map"
+          search={{ env, table: asset.id }}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          <NetworkIcon /> Map
+        </Link>
+        {openIt}
+        <Button
+          disabled={!loads}
+          title={loads ? undefined : 'No job writes this file.'}
+          onClick={() => open('materialize')}
+        >
+          <RotateCwIcon />
+          {asset.exported.goes_to.length ? 'Send now' : 'Write it now'}
+        </Button>
+      </>
+    )
   return (
     <>
       <ExtensionSlots slotId="asset.detail.actions" props={{ asset, env }} />
@@ -131,16 +171,7 @@ export function TableActions({
         </DropdownMenuContent>
       </DropdownMenu>
       <ListButton env={env} asset={asset.id} compact={compact} />
-      {compact ? (
-        <Link
-          to="/assets/$assetId"
-          params={{ assetId: asset.id }}
-          search={{ env }}
-          className={buttonVariants({ variant: 'outline' })}
-        >
-          Open
-        </Link>
-      ) : null}
+      {openIt}
       <Button
         variant="outline"
         disabled={!loads}
@@ -184,19 +215,24 @@ export function TableDialogs({
         open={dialog === 'materialize'}
         jobs={jobIds}
         modes={asset.load_modes}
+        sendsTo={asset.exported?.goes_to.map(({ name }) => name)}
       />
-      <BackfillDialog
-        key={`backfill:${env}:${asset.id}`}
-        {...shared}
-        open={dialog === 'backfill'}
-        jobs={jobIds}
-      />
-      <AddAuditDialog
-        key={`audit:${env}:${asset.id}`}
-        {...shared}
-        open={dialog === 'audit'}
-        columns={asset.columns}
-      />
+      {asset.exported ? null : (
+        <>
+          <BackfillDialog
+            key={`backfill:${env}:${asset.id}`}
+            {...shared}
+            open={dialog === 'backfill'}
+            jobs={jobIds}
+          />
+          <AddAuditDialog
+            key={`audit:${env}:${asset.id}`}
+            {...shared}
+            open={dialog === 'audit'}
+            columns={asset.columns}
+          />
+        </>
+      )}
     </>
   )
 }
@@ -252,8 +288,24 @@ export function TableBody(props: BodyProps) {
   const again = () => void router.invalidate()
   switch (page.kind) {
     case 'overview':
-      return <Overview key={asset.id} {...props} about={page.about} />
+      return asset.exported ? (
+        <ExportedOverview
+          asset={asset}
+          exported={asset.exported}
+          about={page.about}
+          env={env}
+          onOpen={props.onOpen}
+        />
+      ) : (
+        <Overview key={asset.id} {...props} about={page.about} />
+      )
     case 'data':
+      if (!page.data)
+        return (
+          <ListPad>
+            <Said>{unknownTable}</Said>
+          </ListPad>
+        )
       return (
         <DataTab
           key={asset.id}
@@ -278,6 +330,7 @@ export function TableBody(props: BodyProps) {
         <HistoryTab
           about={page.about}
           versions={page.versions}
+          kept={asset.exported?.kept_in}
           env={env}
           onChanged={again}
         />
@@ -310,16 +363,11 @@ export function TableBody(props: BodyProps) {
     case 'unavailable':
       return (
         <div className="p-3 lg:p-4">
-          <EmptyState
-            title="This part could not be read"
-            action={
-              <Button variant="outline" onClick={again}>
-                Try again
-              </Button>
-            }
-          >
-            {page.message}
-          </EmptyState>
+          <PanelUnavailable
+            title="This part"
+            status="could not be read"
+            message={page.message}
+          />
         </div>
       )
   }

@@ -30,6 +30,33 @@ const transformSchema = z.object({
   last_run: transformRunSchema.nullable().optional(),
 })
 
+/** What an export says about the files it writes. */
+const exportedSchema = z.object({
+  state: z.enum(['never', 'written', 'delivered', 'waiting', 'unknown']),
+  files: z.array(
+    z.object({
+      name: z.string(),
+      path: z.string(),
+      size_bytes: z.number().int().nonnegative().nullable(),
+    }),
+  ),
+  made_from: z.array(
+    z.object({
+      relation: z.string().nullable(),
+      asset_id: z.string().nullable(),
+    }),
+  ),
+  goes_to: z.array(
+    z.object({
+      name: z.string(),
+      kind: z.string().nullable(),
+      location: z.string().nullable(),
+    }),
+  ),
+  kept_in: z.string().nullable(),
+})
+export type Exported = z.infer<typeof exportedSchema>
+
 const assetSchema = z.object({
   id: z.string(),
   key: z.array(z.string()),
@@ -83,6 +110,8 @@ const assetSchema = z.object({
     .optional(),
   materialization_history_truncated: z.boolean().optional(),
   transform: transformSchema.nullable().optional(),
+  /** Null for a table. */
+  exported: exportedSchema.nullable(),
 })
 const assetDetailSchema = assetSchema.extend({
   current_snapshot_id: z
@@ -124,6 +153,18 @@ export const assetTabSchema = z.enum([
   'checks',
   'access',
 ])
+/** An exported file has no columns, rows or checks, and nobody opens it here. */
+const exportTabs: ReadonlyArray<z.infer<typeof assetTabSchema>> = [
+  'overview',
+  'lineage',
+  'history',
+]
+export const tabsOf = (kind: 'table' | 'file') =>
+  kind === 'file' ? exportTabs : assetTabSchema.options
+export const tabOf = (
+  kind: 'table' | 'file',
+  tab: z.infer<typeof assetTabSchema>,
+) => (tabsOf(kind).includes(tab) ? tab : 'overview')
 const accessPolicySchema = z.object({
   table: z.string(),
   catalog: z.string().nullable(),
@@ -505,9 +546,10 @@ async function readTab(
     case 'overview':
       return { kind: tab, about: await readTableAbout(env, id) }
     case 'data': {
+      if (!relation) return { kind: tab, data: null, access: null }
       const [data, access] = await Promise.all([
         readPreview(env, id, { limit: 100 }),
-        relation ? ifThere(readAccess(env, relation)) : null,
+        ifThere(readAccess(env, relation)),
       ])
       return { kind: tab, data, access }
     }
@@ -591,7 +633,14 @@ export const getAssetDetail = createServerFn({ method: 'GET' })
     )
     const base = { asset, jobs: matchingJobs, env }
     try {
-      return { ...base, ...(await readTab(env, asset, tab)) }
+      return {
+        ...base,
+        ...(await readTab(
+          env,
+          asset,
+          tabOf(asset.exported ? 'file' : 'table', tab),
+        )),
+      }
     } catch (error) {
       return {
         ...base,

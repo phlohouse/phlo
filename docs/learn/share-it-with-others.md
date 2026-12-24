@@ -126,6 +126,8 @@ sold_on,city,category,orders,revenue
 2025-03-03,Bristol,Paper,2,11.00
 ```
 
+In Observatory, open **Tables** and choose **Exported files**. The file has a page of its own, which says where it went, when, and which table it is made from.
+
 Four things happen here that a script with a `COPY` command would not do for you:
 
 - **It waits.** The export runs at the time from chapter 3, like everything else, and after the table it needs. If a check on that table fails, there is no file with wrong numbers. Finance keeps yesterday's.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import statistics
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -25,7 +25,10 @@ from phlo_api.activity import (
     USUAL_AT_LEAST,
     USUAL_RUNS,
     ActivityRun,
+    AssetKind,
     ReasonKind,
+    Table,
+    count_files,
     history,
     inventory,
     journal_root,
@@ -56,6 +59,7 @@ _NOT_TRIED: Mapping[str, TableOutcome] = {"SUCCESS": "worked", "CANCELED": "canc
 
 class RunTable(WireModel):
     asset_id: str
+    kind: AssetKind
     team: str
     state: TableOutcome
     duration_seconds: float | None = Field(default=None, ge=0)
@@ -162,7 +166,7 @@ def _stages(step: Step | None, doing: str | None) -> list[RunStage]:
     ]
 
 
-def _run_tables(scene_team: Callable[[str], str], run: Run, tree: RunTree) -> list[RunTable]:
+def _run_tables(known: Mapping[str, Table], run: Run, tree: RunTree) -> list[RunTable]:
     """Every table of a run, those that failed first."""
     selected = ["/".join(path) for path in run.selected_assets]
     parts = {
@@ -189,7 +193,8 @@ def _run_tables(scene_team: Callable[[str], str], run: Run, tree: RunTree) -> li
         found.append(
             RunTable(
                 asset_id=asset,
-                team=scene_team(asset),
+                kind=known[asset].kind if asset in known else "table",
+                team=known[asset].team if asset in known else NO_TEAM,
                 state=state,
                 duration_seconds=_seconds(part.last.node.duration_ms) if part else None,
                 attempts=len(part.attempts) if part else 0,
@@ -225,10 +230,7 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
         history(target).since(datetime.now(UTC) - timedelta(hours=24)),
     )
 
-    def team(asset: str) -> str:
-        return tables[asset].team if asset in tables else NO_TEAM
-
-    listed = _run_tables(team, run, tree)
+    listed = _run_tables(tables, run, tree)
     cause = tree.cause() if run.status == "FAILURE" else None
     failed = [table.asset_id for table in listed if table.state == "failed"]
     reason: Reason | None = None
@@ -259,6 +261,7 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
             duration_seconds=run.duration_seconds,
             tables=names[:LISTED_TABLES],
             table_count=len(names),
+            file_count=count_files(tables, names),
             teams=sorted({table.team for table in listed}),
             partition=tree.partition,
             reason_id=reason.id if reason else None,

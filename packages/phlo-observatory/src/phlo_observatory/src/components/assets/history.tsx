@@ -96,10 +96,13 @@ function Row({
 export function HistoryTab({
   about,
   versions,
+  kept,
   env,
   onChanged,
 }: {
   about: TableAbout
+  /** The folder that has every version of an exported file. */
+  kept?: string | null
   versions: AssetSnapshots | null
   env: Env
   onChanged: () => void
@@ -107,6 +110,7 @@ export function HistoryTab({
   const zone = useTimeZone()
   const [chosen, setChosen] = React.useState<Version | null>(null)
   const all = happenings(about, versions)
+  const file = about.table.kind === 'file'
   const canGoBack = Boolean(
     versions?.metadata_location &&
     versions.table_name &&
@@ -116,17 +120,20 @@ export function HistoryTab({
     return (
       <div className="px-3 py-3 lg:p-4">
         <EmptyState title="Nothing has happened to it yet">
-          Each load shows up here, and you can go back to the table as it was
-          then.
+          {file
+            ? 'Each time it is written shows up here.'
+            : 'Each load shows up here, and you can go back to the table as it was then.'}
         </EmptyState>
       </div>
     )
   return (
     <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
       <p className="m-0 max-w-[90ch] text-[13px] text-text-2">
-        {versions
-          ? 'Each load leaves a version of the table. Going back to one changes what everyone sees, and the later versions are kept.'
-          : 'This table’s store doesn’t keep earlier versions that phlo can read, so this shows its runs of the last 7 days.'}
+        {file
+          ? `Each time it was written in the last 7 days.${kept ? ` Every version of it is kept in ${kept}.` : ''}`
+          : versions
+            ? 'Each load leaves a version of the table. Going back to one changes what everyone sees, and the later versions are kept.'
+            : 'This table’s store doesn’t keep earlier versions that phlo can read, so this shows its runs of the last 7 days.'}
       </p>
       <ul aria-label="What happened to it" className="m-0 list-none p-0">
         {all.map((item) => (

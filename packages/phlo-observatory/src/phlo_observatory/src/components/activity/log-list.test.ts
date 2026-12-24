@@ -13,6 +13,7 @@ const item = (subject: string, text: string) => ({
   reason_id: null,
   tables: [] as Array<string>,
   table_count: 0,
+  file_count: 0,
   teams: [],
 })
 const rows = (...unusual: Array<ReturnType<typeof item>>) =>

@@ -1,13 +1,14 @@
 /** Works out what Home says from what the lakehouse has been doing. */
 import { standingReasons } from '@/components/phlo/nav-badges'
 import { standingJobs } from './reasons'
-import { are, counted, number } from './words'
+import { are, counted, listed, number } from './words'
 import type { Activity, FailureReason } from './data/api/activity'
 
 export type Problem = {
   reason: FailureReason
-  /** How many tables it stops. */
+  /** How many tables and exported files it stops, and how many of those are files. */
   stopped: number
+  files: number
   jobs: FailureReason['jobs']
 }
 
@@ -22,14 +23,16 @@ export function homeView(activity: Activity, teams: Array<string> | null) {
   const late = sum('late')
   const neverLoaded = sum('never_loaded')
   const problems: Array<Problem> = standingReasons(activity)
-    .map((reason) => ({
-      reason,
-      stopped: reason.teams
-        .filter((row) => mine(row.team))
-        .reduce((sofar, row) => sofar + row.count, 0),
-      // No team is known for a job that builds no table.
-      jobs: teams ? [] : standingJobs(reason),
-    }))
+    .map((reason) => {
+      const ours = reason.teams.filter((row) => mine(row.team))
+      return {
+        reason,
+        stopped: ours.reduce((sofar, row) => sofar + row.count, 0),
+        files: ours.reduce((sofar, row) => sofar + row.files, 0),
+        // No team is known for a job that builds no table.
+        jobs: teams ? [] : standingJobs(reason),
+      }
+    })
     .filter((problem) => problem.stopped + problem.jobs.length > 0)
     .sort((a, b) => b.stopped + b.jobs.length - (a.stopped + a.jobs.length))
   return {
@@ -48,11 +51,13 @@ export function homeTitle(view: HomeView, down: number) {
   const { problems, stopped, total } = view
   if (problems.length) {
     const jobs = problems.reduce((sum, problem) => sum + problem.jobs.length, 0)
+    const files = problems.reduce((sum, problem) => sum + problem.files, 0)
     const held = [
       stopped ? `${number(stopped)} of ${counted(total, 'table')}` : '',
+      files ? counted(files, 'exported file') : '',
       jobs ? counted(jobs, 'job') : '',
     ].filter(Boolean)
-    return `${counted(problems.length, 'problem')} ${are(problems.length)} holding up ${held.join(' and ')}`
+    return `${counted(problems.length, 'problem')} ${are(problems.length)} holding up ${listed(held)}`
   }
   if (total && view.neverLoaded === total)
     return down

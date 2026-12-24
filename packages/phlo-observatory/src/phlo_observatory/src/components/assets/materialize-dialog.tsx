@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
 import { FactGrid } from '@/components/ui/facts'
-import { number } from '@/lib/words'
+import { listed, number } from '@/lib/words'
 import { Mono } from '@/components/phlo/status'
 import { Said } from '@/components/ui/notice'
 import { formatJobLabel } from '@/lib/utils'
@@ -54,8 +54,33 @@ type MaterializeDialogProps = {
   jobs: Array<string>
   modes: Array<MaterializationInput['mode']>
   initialMode?: MaterializationInput['mode']
+  /** The places an exported file goes to. Undefined for a table. */
+  sendsTo?: Array<string>
   onExplicitPartitions?: () => void
 }
+
+/** What the dialog calls the thing it runs, and what it does with it. */
+function wordsFor(sendsTo: MaterializeDialogProps['sendsTo']) {
+  if (!sendsTo)
+    return {
+      itself: 'The table by itself',
+      hint: 'Choose a job when the table needs that job’s settings.',
+      now: 'Update now',
+      again: 'Update it again',
+      on: 'Goes to',
+      orRows: ' or how many rows come in',
+    }
+  const file = {
+    itself: 'The file by itself',
+    hint: 'Choose a job when the file needs that job’s settings.',
+    on: 'Made from the data on',
+    orRows: '',
+  }
+  return sendsTo.length
+    ? { ...file, now: 'Send now', again: 'Send it again' }
+    : { ...file, now: 'Write it now', again: 'Write it again' }
+}
+type Words = ReturnType<typeof wordsFor>
 
 function confirmedPlan(
   inputValid: boolean,
@@ -78,6 +103,7 @@ function useMaterialization({
   assetId,
   env,
   initialMode = 'latest',
+  sendsTo,
 }: MaterializeDialogProps) {
   const [job, setJob] = React.useState('')
   const [mode, setMode] = React.useState(initialMode)
@@ -88,7 +114,7 @@ function useMaterialization({
   // The table store has no branches: runs write to the live tables.
   const [noBranches, setNoBranches] = React.useState(false)
   const [target, setTarget] = React.useState('')
-  const [rebuild, setRebuild] = React.useState(true)
+  const [rebuild, setRebuild] = React.useState(!sendsTo)
   const [confirmed, setConfirmed] = React.useState(false)
   const [destructive, setDestructive] = React.useState('')
   const [state, setState] = React.useState<State>({ kind: 'idle' })
@@ -348,9 +374,11 @@ function LoadingFields({
   operation: op,
   jobs,
   modes,
+  words,
   onExplicitPartitions,
 }: {
   operation: Materialization
+  words: Words
   jobs: Array<string>
   modes: MaterializeDialogProps['modes']
   onExplicitPartitions?: () => void
@@ -362,14 +390,14 @@ function LoadingFields({
         <Field>
           <FieldLabel htmlFor="mz-job">How to run it</FieldLabel>
           {op.locked ? (
-            <Mono>{howItRuns(op.job)}</Mono>
+            <Mono>{howItRuns(op.job, words)}</Mono>
           ) : (
             <Select
               id="mz-job"
               value={op.job}
               onValueChange={op.setJob}
               options={[
-                { value: '', label: 'The table by itself' },
+                { value: '', label: words.itself },
                 ...namedJobs.map((name) => ({
                   value: name,
                   label: formatJobLabel(name),
@@ -377,9 +405,7 @@ function LoadingFields({
               ]}
             />
           )}
-          <FieldDescription>
-            Choose a job when the table needs that job’s settings.
-          </FieldDescription>
+          <FieldDescription>{words.hint}</FieldDescription>
         </Field>
       ) : null}
       {modes.length > 1 ? (
@@ -469,9 +495,16 @@ function LoadingFields({
   )
 }
 
-function WriteTargetField({ operation: op }: { operation: Materialization }) {
+function WriteTargetField({
+  operation: op,
+  file,
+}: {
+  operation: Materialization
+  file: boolean
+}) {
+  // The page of an exported file says where that goes.
   if (op.noBranches)
-    return (
+    return file ? null : (
       <div className="flex flex-col gap-1.5">
         <span className="text-[13.5px] font-medium">Where it goes</span>
         <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
@@ -482,13 +515,13 @@ function WriteTargetField({ operation: op }: { operation: Materialization }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span id="mz-target" className="text-[13.5px] font-medium">
-        Where it goes
+        {file ? 'Which data it is made from' : 'Where it goes'}
       </span>
       {op.locked ? (
         <Mono>{op.target}</Mono>
       ) : op.refs.length <= 3 ? (
         <Segmented
-          aria-label="Write to"
+          aria-label={file ? 'Made from the branch' : 'Write to'}
           value={op.target}
           onValueChange={op.setTarget}
           className="self-start max-w-full flex-wrap"
@@ -499,7 +532,7 @@ function WriteTargetField({ operation: op }: { operation: Materialization }) {
         />
       ) : (
         <Select
-          aria-label="Write to"
+          aria-label={file ? 'Made from the branch' : 'Write to'}
           value={op.target}
           onValueChange={op.setTarget}
           options={op.refs.map((ref) => ({ value: ref.name, label: ref.name }))}
@@ -514,18 +547,26 @@ function WriteTargetField({ operation: op }: { operation: Materialization }) {
       >
         Make a branch to try it on
       </ActionButton>
-      <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
-        On a branch, nobody’s reports use it until you merge it.
-      </p>
+      {file ? null : (
+        <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
+          On a branch, nobody’s reports use it until you merge it.
+        </p>
+      )}
       {op.refError ? <Said tone="bad">{op.refError}</Said> : null}
     </div>
   )
 }
 
-const howItRuns = (job: string | null) =>
-  job ? formatJobLabel(job) : 'The table by itself'
+const howItRuns = (job: string | null, words: Words) =>
+  job ? formatJobLabel(job) : words.itself
 
-function EstimatePanel({ operation: op }: { operation: Materialization }) {
+function EstimatePanel({
+  operation: op,
+  words,
+}: {
+  operation: Materialization
+  words: Words
+}) {
   const pending =
     op.estimate.kind === 'pending' && op.estimate.intent === op.intent
   return (
@@ -535,7 +576,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           className="grid-cols-2"
           items={[
             ['Runs', number(op.ready.partition_count)],
-            ['Tables', number(op.ready.selected_assets.length)],
+            ['Updates', number(op.ready.selected_assets.length)],
           ]}
         />
       ) : null}
@@ -558,7 +599,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
       {op.ready ? (
         <Said as="div" className="flex flex-col gap-1.5">
           <span>
-            Goes to{' '}
+            {words.on}{' '}
             <Mono>
               {op.ready.nessie_ref}
               {op.ready.ref_hash ? `@${op.ready.ref_hash.slice(0, 12)}` : null}
@@ -567,11 +608,12 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           <span>
             {howItRuns(
               op.ready.job_selection === 'automatic' ? null : op.ready.job_name,
+              words,
             )}{' '}
             · its code as of{' '}
             <Mono>{op.ready.job_snapshot_id?.slice(0, 12)}</Mono>
           </span>
-          <span>Tables: {op.ready.selected_assets.join(', ')}</span>
+          <span>Updates: {op.ready.selected_assets.join(', ')}</span>
           <span>
             {op.ready.partition_keys.length
               ? `For ${op.ready.partition_keys.join(', ')}`
@@ -581,7 +623,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
       ) : null}
       <p className="m-0 text-[12.5px] text-muted-foreground">
         This shows what will run before anything does. phlo can’t say yet how
-        long it takes or how many rows come in.
+        long it takes{words.orRows}.
       </p>
     </>
   )
@@ -589,9 +631,11 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
 
 function OperationResult({
   operation: op,
+  words,
   env,
 }: {
   operation: Materialization
+  words: Words
   env: Env
 }) {
   if (op.state.kind === 'failed')
@@ -637,7 +681,7 @@ function OperationResult({
         variant="outline"
         onClick={() => op.reset(true)}
       >
-        Update it again
+        {words.again}
       </ActionButton>
     </Said>
   )
@@ -645,9 +689,11 @@ function OperationResult({
 
 function OperationFooter({
   operation: op,
+  words,
   onClose,
 }: {
   operation: Materialization
+  words: Words
   onClose: () => void
 }) {
   return (
@@ -680,7 +726,7 @@ function OperationFooter({
           : op.state.kind === 'failed'
             ? 'Try again'
             : op.mode === 'latest'
-              ? 'Update now'
+              ? words.now
               : op.mode === 'full'
                 ? 'Load everything again'
                 : 'Load these days'}
@@ -690,7 +736,9 @@ function OperationFooter({
 }
 
 export function MaterializeDialog(props: MaterializeDialogProps) {
-  const { open, onClose, assetId, env, jobs, onExplicitPartitions } = props
+  const { open, onClose, assetId, env, jobs, sendsTo, onExplicitPartitions } =
+    props
+  const words = wordsFor(sendsTo)
   const op = useMaterialization(props)
   return (
     <Dialog
@@ -706,13 +754,11 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
         >
           <DialogHeader>
             <DialogTitle>
-              {props.initialMode === 'backfill'
-                ? 'Load older days'
-                : 'Update now'}
+              {props.initialMode === 'backfill' ? 'Load older days' : words.now}
             </DialogTitle>
             <DialogDescription>
               <Mono className="text-foreground">{assetId}</Mono> · via{' '}
-              <Mono>{howItRuns(op.job)}</Mono> · {env}
+              <Mono>{howItRuns(op.job, words)}</Mono> · {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
@@ -720,17 +766,20 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
               operation={op}
               jobs={jobs}
               modes={props.modes}
+              words={words}
               onExplicitPartitions={onExplicitPartitions}
             />
-            <WriteTargetField operation={op} />
-            <CheckLine
-              checked={op.rebuild}
-              disabled={op.locked}
-              onCheckedChange={op.setRebuild}
-            >
-              Also update the tables built from it
-            </CheckLine>
-            <EstimatePanel operation={op} />
+            <WriteTargetField operation={op} file={sendsTo !== undefined} />
+            {sendsTo ? null : (
+              <CheckLine
+                checked={op.rebuild}
+                disabled={op.locked}
+                onCheckedChange={op.setRebuild}
+              >
+                Also update what is built from it
+              </CheckLine>
+            )}
+            <EstimatePanel operation={op} words={words} />
             {op.mode === 'full' ? (
               <Field>
                 <FieldLabel htmlFor="mz-confirm">
@@ -753,14 +802,18 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
               disabled={op.locked || !op.ready}
               onCheckedChange={op.setConfirmed}
             >
-              Yes, change {env} on{' '}
-              {op.target ||
-                (op.noBranches ? 'the table everyone sees' : 'this branch')}
-              .
+              {sendsTo
+                ? sendsTo.length
+                  ? `Yes, send it to ${listed(sendsTo)}.`
+                  : 'Yes, write it.'
+                : `Yes, change ${env} on ${
+                    op.target ||
+                    (op.noBranches ? 'the table everyone sees' : 'this branch')
+                  }.`}
             </CheckLine>
-            <OperationResult operation={op} env={env} />
+            <OperationResult operation={op} words={words} env={env} />
           </DialogBody>
-          <OperationFooter operation={op} onClose={onClose} />
+          <OperationFooter operation={op} words={words} onClose={onClose} />
         </form>
       </DialogContent>
       <NewBranchDialog

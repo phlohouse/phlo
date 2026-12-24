@@ -271,7 +271,7 @@ class Reader:
         if code not in {0, 130, -signal.SIGINT}:
             self.problem(f"the worker ended with {code} after Ctrl-C\n{printed}")
 
-    def use_observatory(self, when: str) -> None:
+    def use_observatory(self, when: str, *, sends_a_file: bool = False) -> None:
         """Open and use every page of Observatory in a browser."""
         print(f"  Observatory {when}", flush=True)
         browser = Browser("http://localhost:3001", self.screenshots / re.sub(r"\W+", "-", when))
@@ -281,6 +281,8 @@ class Reader:
             self.problem(f"Observatory {when} could not be used: {exc}")
         for problem in browser.problems:
             self.problem(f"Observatory {when}: {problem}")
+        if sends_a_file and not browser.exported_file:
+            self.problem(f"Observatory {when} lists no exported file, and the course made one")
 
 
 def _first_payment(sign: str) -> Callable[[str], str]:
@@ -753,7 +755,7 @@ def main() -> int:
                     reader.type(STOP_THE_SERVER)
                 else:
                     reader.left_out.append(f"{page}: run it with --server on a Linux machine")
-            reader.use_observatory("at the end")
+            reader.use_observatory("at the end", sends_a_file=True)
     finally:
         if (reader.shop / ".phlo").is_dir():
             subprocess.run(

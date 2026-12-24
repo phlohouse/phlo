@@ -38,10 +38,10 @@ from phlo.table_checks import TABLE_CHECKS_METADATA, read_table_checks
 from phlo.wap_approval import requires_approval
 from pydantic import AwareDatetime, Field
 
-from phlo_api import engine_columns
+from phlo_api import engine_columns, exported_files
 from phlo_api.api.asset_preview_filters import preview_filters, preview_where
 from phlo_api.api.authentication import get_request_principal
-from phlo_api.api.operation_controls import shared_operation_controls
+from phlo_api.api.operation_controls import project_root, shared_operation_controls
 from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.api.v1_audit_proposals import (
     AssetAuditProposal,
@@ -65,6 +65,7 @@ from phlo_api.api.v1_git_review import (
 from phlo_api.api.v1_query import QuerySessionView, start_exact_asset_count
 from phlo_api.data_changes import DeclaredTable
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+from phlo_api.exported_files import Exported
 from phlo_api.kept import Kept
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.observatory_api.v1_preview import (
@@ -374,6 +375,8 @@ class AssetView(WireModel):
         default="unknown", exclude=True
     )
     transform: AssetTransformView | None = None
+    # The files it writes, for an export. Tables have none.
+    exported: Exported | None = None
 
 
 class AssetPage(WireModel):
@@ -1040,13 +1043,18 @@ def _string_list(value: Any) -> list[str]:
     return value
 
 
+def _declared_reads(entries: list[Any]) -> dict[str, Any]:
+    """The tables an asset says it reads, each with the assets that write it."""
+    reads = _declared_json(entries, READS_METADATA) or {}
+    if not isinstance(reads, dict):
+        raise BadGatewayError("Asset has invalid table reads metadata.")
+    return reads
+
+
 def _source_assets(definition_entries: list[Any]) -> list[str]:
     """Return the assets that write the model's sources: named by the project, or found."""
     keys = _string_list(_declared_json(definition_entries, "transform_source_assets"))
-    reads = _declared_json(definition_entries, READS_METADATA) or {}
-    if not isinstance(reads, dict):
-        raise BadGatewayError("Asset has invalid transform metadata.")
-    for writers in reads.values():
+    for writers in _declared_reads(definition_entries).values():
         keys = [*keys, *_string_list(writers)]
     return list(dict.fromkeys(keys))
 
@@ -1098,6 +1106,35 @@ def _transform_view(
         source_assets=_source_assets(definition_entries),
         tests=_string_list(_declared_json(definition_entries, "transform_test_names")),
         last_run=last_run,
+    )
+
+
+def _exported(
+    declared: list[Any], latest: dict[str, Any] | None, dependencies: list[list[str]]
+) -> Exported | None:
+    """What an export says about its files, or None for a table."""
+    if _declared_json(declared, exported_files.OUTPUTS) is None:
+        return None
+    wrote = (latest.get("metadataEntries") or []) if latest is not None else None
+    return exported_files.read_export(
+        {
+            exported_files.OUTPUTS: _declared_json(declared, exported_files.OUTPUTS),
+            exported_files.DELIVER_TO: _declared_json(declared, exported_files.DELIVER_TO),
+            exported_files.KEPT_IN: _declared_text(declared, exported_files.KEPT_IN),
+        },
+        {
+            exported_files.MANIFEST: _declared_json(wrote, exported_files.MANIFEST),
+            exported_files.DELIVERIES: _declared_json(wrote, exported_files.DELIVERIES),
+            exported_files.HELD: _declared_text(wrote, exported_files.HELD),
+        }
+        if wrote is not None
+        else None,
+        reads={
+            relation: _string_list(writers)
+            for relation, writers in _declared_reads(declared).items()
+        },
+        dependencies=["/".join(key) for key in dependencies],
+        root=project_root(),
     )
 
 
@@ -1185,6 +1222,9 @@ def _asset_view(node: dict[str, Any], ref: str) -> AssetView:
         ),
         check_definition_scope=node.get("_phlo_check_definition_scope", "unknown"),
         transform=transform,
+        exported=_exported(
+            node.get("metadataEntries") or [], latest, [_key_path(item) for item in dependencies]
+        ),
     )
 
 
@@ -1562,7 +1602,9 @@ async def _asset_page_with_table_stats(page: AssetPage, ref: str) -> AssetPage:
         if asset.relation is None:
             return asset.model_copy(
                 update={
-                    "table_metadata_error": "No declared table relation is available.",
+                    "table_metadata_error": None
+                    if asset.exported
+                    else "No declared table relation is available.",
                     "freshness_reason": "no_observation"
                     if asset.freshness_source is None
                     else asset.freshness_reason,
