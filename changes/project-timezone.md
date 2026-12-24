@@ -8,3 +8,6 @@
 
 ### Removed
 - phlo: `DAILY_TIMEZONE` in `phlo.orchestrators.partition_keys`; use `partition_timezone()`
+
+### Fixed
+- phlo: `phlo services add observatory` works after an attempt that failed. The access rules of that attempt stayed behind, and the next one left you signed out

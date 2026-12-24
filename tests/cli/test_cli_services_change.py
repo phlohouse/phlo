@@ -314,8 +314,11 @@ def test_files_and_packages_are_put_back(tmp_path: Path, monkeypatch: pytest.Mon
 
     settings.unlink()
     lock.write_text("new")
+    roles = tmp_path / ".phlo" / "authorization" / "roles.yaml"
+    roles.parent.mkdir(parents=True)
+    roles.write_text("new")
     present["phlo-charts"] = "1"
     before.put_back()
 
     assert settings.read_text() == "before" and settings.stat().st_mode & 0o777 == 0o640
-    assert not lock.exists() and taken_out == ["phlo-charts"]
+    assert not lock.exists() and not roles.exists() and taken_out == ["phlo-charts"]

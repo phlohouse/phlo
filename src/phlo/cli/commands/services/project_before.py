@@ -22,7 +22,14 @@ from phlo.plugins.compose.tls import CA_BUNDLE_FILE, TRUSTSTORE_FILE, tls_servic
 
 logger = get_logger(__name__)
 
-_PROJECT_FILES = ("phlo.yaml", "pyproject.toml", "uv.lock")
+# Access rules are here because leftover ones stop Observatory's setup the next time.
+_PROJECT_FILES = (
+    "phlo.yaml",
+    "pyproject.toml",
+    "uv.lock",
+    ".phlo/authorization/roles.yaml",
+    ".phlo/authorization/policies.yaml",
+)
 
 
 @dataclass(slots=True)

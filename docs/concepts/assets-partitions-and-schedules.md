@@ -115,7 +115,7 @@ Twice a year the clocks change. Phlo then does this:
 - A run at a time that the clock skips, such as 01:30, starts right after the change. On Airflow it starts an hour later than usual, at 02:30.
 - A run at a time that comes twice happens once, the second time. A schedule for every hour keeps running every hour.
 
-The names are those of the [time zone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. After you change the time zone, restart the services: `uv run phlo settings set timezone=Europe/London` does both.
+The names are those of the [time zone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. After you change the time zone, restart the services: `uv run phlo settings set timezone=Europe/London` does both. A schedule can run once right after that, when its time has already passed on the new clock.
 
 **If you already have data by day**, the names of the days stay the same, and what is loaded stays as it is. Only days that you load from then on start at the new midnight. The hours between the old midnight and the new one can be missing after the last day you loaded, so load that day once more.
 
