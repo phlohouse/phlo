@@ -27,6 +27,8 @@ from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 readiness"])
 
+_PROBE_SECONDS = 4
+
 
 class ReadinessCheck(WireModel):
     state: Literal["configured", "ready", "unavailable", "degraded", "disabled"]
@@ -212,9 +214,9 @@ async def _preview_readiness(request: Request, env: str, ref: str) -> list[Readi
                 engine.validate("SELECT 1 AS phlo_readiness", scope),
                 scope=scope,
                 limit=1,
-                budget=ReadOnlyQueryBudget(rows=1, seconds=4),
+                budget=ReadOnlyQueryBudget(rows=1, seconds=_PROBE_SECONDS),
             ),
-            timeout=4,
+            timeout=_PROBE_SECONDS,
         )
         if result.get("rows") != [{"phlo_readiness": 1}]:
             raise ReadOnlyQueryUnavailable("Readiness probe returned an invalid result.")
@@ -232,13 +234,23 @@ async def _preview_readiness(request: Request, env: str, ref: str) -> list[Readi
         ReadOnlyQueryInvalid,
         TimeoutError,
     ) as exc:
-        detail = f" {exc}" if isinstance(exc, ReadOnlyQueryUnavailable) else ""
+        if isinstance(exc, (TimeoutError, ReadOnlyQueryLimitExceeded)):
+            message = (
+                f"{engine.display_name} did not answer a test query in {_PROBE_SECONDS} seconds."
+            )
+            remediation = (
+                "It may be busy or still starting, so check again in a moment. "
+                "If it stays like this, check its address and its credentials."
+            )
+        else:
+            message = f"{engine.display_name} could not run a test query. {exc}"
+            remediation = "Fix this, then check again."
         checks = [
             ReadinessCheck(
                 state="unavailable",
                 reason_code="backend_unavailable",
-                message=f"{engine.display_name} read-only query probe failed or timed out.{detail}",
-                remediation="Check the query engine's reachability, trust and credentials, then check again.",
+                message=message,
+                remediation=remediation,
             )
         ]
     return checks

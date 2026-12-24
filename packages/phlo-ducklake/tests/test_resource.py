@@ -27,7 +27,13 @@ from phlo.exceptions import PhloConfigError
 from phlo.storage.lake import tidy_report
 
 from phlo_ducklake import resource as resource_module
-from phlo_ducklake.connection import lake_attachment, quote_literal
+from phlo_ducklake.connection import (
+    attach,
+    lake_attachment,
+    load_extensions,
+    new_connection,
+    quote_literal,
+)
 from phlo_ducklake.resource import DuckLakeResource, TableName, _table_snapshots
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
@@ -219,6 +225,26 @@ def test_engine_attachment_only_for_duckdb(store: DuckLakeResource) -> None:
     assert attachment.options["read_only"] is True
     assert attachment.extensions == ("ducklake", "sqlite")
     assert store.engine_attachment("trino") is None
+
+
+@pytest.mark.parametrize("half_made", [False, True])
+def test_an_engine_can_attach_a_lake_that_nothing_was_loaded_into(
+    store: DuckLakeResource, half_made: bool
+) -> None:
+    catalogue = Path(store.settings.catalog()[1])
+    if half_made:
+        # Another process has made the file, and not yet the lake in it.
+        catalogue.parent.mkdir(parents=True)
+        catalogue.touch()
+    attachment = store.engine_attachment("duckdb", read_only=True)
+    assert attachment is not None and attachment.prepare is not None
+    attachment.prepare()
+    attachment.prepare()
+    conn = new_connection(store.settings.extension_directory())
+    load_extensions(conn, attachment.extensions)
+    attach(conn, attachment)
+    assert conn.execute("SELECT count(*) FROM lake.snapshots()").fetchone() == (1,)
+    conn.close()
 
 
 def test_a_second_process_reads_while_the_lake_is_open(
