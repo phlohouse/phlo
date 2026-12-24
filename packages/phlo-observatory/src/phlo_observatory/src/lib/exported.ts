@@ -29,50 +29,64 @@ export function exportWords(exported: Exported) {
 export const placeWords = (location: string) =>
   location.replace(/^file:\/\/(?=\/)/, '')
 
-/** Whether the last one got there, and when the next one goes. */
-export function arrival(
-  { table, stopped_by: stop, next_at: next }: TableAbout,
-  exported: Exported,
-  zone: string,
-  now: string,
+const sent = { did: 'Sent', doing: 'sent', does: 'sends', again: 'goes again' }
+const written = {
+  did: 'Written',
+  doing: 'written',
+  does: 'writes',
+  again: 'is written again',
+}
+
+/** What the last one that was written came to. */
+function outcome(
+  state: Exported['state'],
+  at: string,
+  next: string | null,
+  { did, does, again }: typeof sent,
 ): Fact {
-  const [did, again, doing] = goesOut(exported)
-    ? ['Sent', 'goes again', 'sent']
-    : ['Written', 'is written again', 'written']
-  const at = table.updated_at ? moment(table.updated_at, zone, now) : null
-  const last = at ? `${did} ${at}` : `It was never ${doing}`
-  const then = next ? moment(next, zone, now) : null
-  if (table.state === 'stopped')
-    return stop?.retrying
-      ? { tone: 'warn', words: `It’s being ${doing} again`, more: last }
-      : { tone: 'bad', words: 'No, the last time failed', more: last }
-  if (!at)
-    return {
-      tone: 'neutral',
-      words: `It was never ${doing}`,
-      more: then
-        ? `The first one goes ${then}`
-        : `Nothing has ${doing === 'sent' ? 'sent' : 'written'} it yet`,
-    }
-  if (exported.state === 'waiting')
+  if (state === 'waiting')
     return {
       tone: 'warn',
       words: 'Waiting to go out',
       more: `Written ${at}. It goes out once the data of its run is published`,
     }
-  if (exported.state === 'unknown')
+  if (state === 'unknown')
     return {
       tone: 'neutral',
       words: 'Not known',
       more: `Written ${at}. phlo can’t tell whether it went out`,
     }
-  // Right after a run, phlo can know that it worked before it knows where the file went.
-  const known = exported.state === 'never' ? 'Written' : did
   return {
     tone: 'ok',
-    words: `${known} ${at}`,
-    more: then
-      ? `It ${again} ${then}`
-      : `No schedule ${doing === 'sent' ? 'sends' : 'writes'} it`,
+    // Right after a run, phlo can know that it worked before it knows where the file went.
+    words: `${state === 'never' ? 'Written' : did} ${at}`,
+    more: next ? `It ${again} ${next}` : `No schedule ${does} it`,
+  }
+}
+
+/** Whether the last one got there, and when the next one goes. */
+export function arrival(
+  { table, stopped_by: stop, next_at }: TableAbout,
+  exported: Exported,
+  zone: string,
+  now: string,
+): Fact {
+  const words = goesOut(exported) ? sent : written
+  const never = `It was never ${words.doing}`
+  const at = table.updated_at ? moment(table.updated_at, zone, now) : null
+  const next = next_at ? moment(next_at, zone, now) : null
+  if (table.state === 'stopped') {
+    const more = at ? `${words.did} ${at}` : never
+    return stop?.retrying
+      ? { tone: 'warn', words: `It’s being ${words.doing} again`, more }
+      : { tone: 'bad', words: 'No, the last time failed', more }
+  }
+  if (at) return outcome(exported.state, at, next, words)
+  return {
+    tone: 'neutral',
+    words: never,
+    more: next
+      ? `The first one goes ${next}`
+      : `Nothing has ${words.doing} it yet`,
   }
 }
