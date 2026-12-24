@@ -51,7 +51,7 @@ class ProjectStack:
     tables: str = ""
     files: str = ""
     answers: str = ""
-    # New data can wait on a branch until someone approves it.
+    # Its catalogue keeps branches, so a run can check new data before anyone reads it.
     branches: bool = False
 
     def capabilities_block(self) -> str:
@@ -406,6 +406,23 @@ def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str = DEFAUL
     elif orchestrator in _STACK_SERVICES:
         text = _enable_service(text, _STACK_SERVICES[orchestrator])
     config.write_text(text, encoding="utf-8")
+
+
+_WRITE_AUDIT_PUBLISH = """
+# Every run writes to a private copy first, and publishes it when its checks pass.
+# Start runs with `phlo materialize`, a schedule or Observatory.
+wap:
+  enabled: true
+"""
+
+
+def apply_write_audit_publish(project_dir: Path) -> None:
+    """Turn write-audit-publish on in a freshly rendered project."""
+    config = project_dir / "phlo.yaml"
+    text = config.read_text(encoding="utf-8")
+    if re.search(r"^wap:", text, re.MULTILINE):
+        raise ValueError("The template's phlo.yaml already has a wap block")
+    config.write_text(text.rstrip("\n") + "\n" + _WRITE_AUDIT_PUBLISH, encoding="utf-8")
 
 
 # Object stores outside the stack a new project can start on, by URL scheme:
