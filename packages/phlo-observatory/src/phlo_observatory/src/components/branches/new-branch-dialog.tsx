@@ -41,7 +41,10 @@ export function NewBranchDialog({
   const valid =
     /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(name) && suffix.length > 0
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog
+      open={open && refs.length > 0}
+      onOpenChange={(next) => !next && onClose()}
+    >
       <DialogContent className="max-w-[600px]">
         <form
           onSubmit={(event) => {

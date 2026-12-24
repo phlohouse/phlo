@@ -58,6 +58,8 @@ export function loadsWords(loads: Loads, zone: string, now: string) {
   const count = (state: RunState) =>
     loads.filter((load) => load.state === state).length
   const [worked, failed] = [count('worked'), count('failed')]
+  if (loads.length === 1 && worked + failed)
+    return worked ? 'It worked.' : 'It failed.'
   const row = failedLast(loads)
   const since = row[0] ? moment(row[0].at, zone, now) : ''
   if (!failed)

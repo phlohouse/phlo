@@ -114,9 +114,10 @@ WORKFLOWS = ROOT / ".github/workflows"
         ({"docs/learn/load-the-shop.md", "docs/index.md"}, ["course"]),
         ({"docs/learn/meta.json"}, ["course"]),
         ({"packages/phlo-observatory/setup.py"}, ["course"]),
+        ({"packages/phlo-observatory/src/phlo_observatory/src/lib/marks.ts"}, ["course"]),
         (
             {"packages/phlo-observatory/src/phlo_observatory/src/components/query/answer.tsx"},
-            ["ducklake-stack"],
+            ["course", "ducklake-stack"],
         ),
         (
             {"src/phlo/backup/plan.py", "packages/phlo-duckdb/README.md"},

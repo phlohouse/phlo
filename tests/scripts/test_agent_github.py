@@ -443,3 +443,28 @@ def test_collecting_maintenance_changes_skips_the_ignored_artifacts(tmp_path) ->
     # Even if the agent un-ignores it, the result never becomes part of the change.
     (work / ".gitignore").write_text("")
     assert "b/.artifacts/" not in collect_into(tmp_path / "out2")
+
+
+@pytest.mark.parametrize(("finishes_on", "calls"), [(1, 1), (2, 2), (9, 3)])
+def test_an_agent_that_stops_early_is_asked_to_finish(tmp_path, finishes_on, calls) -> None:
+    """Twice in a day the model ended its turn after reading and left no review."""
+    jobs = yaml.safe_load((ROOT / ".github/workflows/agent-review.yml").read_text())["jobs"]
+    steps = {step.get("name"): step for step in jobs["review"]["steps"]}
+    target = tmp_path / "target"
+    (target / ".artifacts/agent").mkdir(parents=True)
+    config = tmp_path / ".trusted/.github/agent/review.json"
+    config.parent.mkdir(parents=True)
+    config.write_text("{}")
+    opencode = tmp_path / "bin/opencode"
+    opencode.parent.mkdir()
+    opencode.write_text(
+        '#!/bin/sh\necho "$2" | head -c 10 >> ../calls; echo >> ../calls\n'
+        f"[ $(wc -l < ../calls) -lt {finishes_on} ] || echo done > .artifacts/agent/comment.md\n"
+    )
+    opencode.chmod(0o755)
+    env = {**os.environ, "PATH": f"{opencode.parent}:{os.environ['PATH']}"}
+    subprocess.run(
+        ["bash", "-e", "-c", steps["Run the agent"]["run"]], cwd=target, env=env, check=True
+    )
+    asked = (tmp_path / "calls").read_text().splitlines()
+    assert len(asked) == calls and set(asked[1:]) <= {"--continue"}

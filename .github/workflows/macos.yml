@@ -71,7 +71,7 @@ jobs:
   course:
     name: macos / the course (Apple Silicon)
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -81,8 +81,21 @@ jobs:
         with:
           version: "0.14.0"
 
+      - name: Install pinned browser driver with runner Chrome
+        run: scripts/install_browser_driver.sh
+
       - name: Do the course
-        run: uv run --no-project --python 3.13 python scripts/run_course.py
+        run: >-
+          uv run --no-project --python 3.13 python scripts/run_course.py
+          --screenshots "$RUNNER_TEMP/observatory-pages"
+
+      - name: Keep a picture of every Observatory page
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: course-observatory-pages-macos
+          path: ${{ runner.temp }}/observatory-pages
+          if-no-files-found: warn
 
   docker:
     name: macos / ${{ matrix.stack }} through Colima (Intel)

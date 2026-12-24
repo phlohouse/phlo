@@ -33,6 +33,8 @@ describe('the last loads', () => {
       '1 worked and 1 failed.',
     )
     expect(words(load(1, 'running'))).toBe('None finished.')
+    expect(words(load(1, 'worked'))).toBe('It worked.')
+    expect(words(load(1, 'failed'))).toBe('It failed.')
   })
 
   it('gives each load a mark that names its time', () => {

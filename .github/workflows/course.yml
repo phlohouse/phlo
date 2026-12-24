@@ -3,7 +3,8 @@ name: Course
 # Does the course of the docs as a reader does: every command and every file of all
 # six chapters, in an empty folder, with phlo installed the way the first command
 # says and a newest Python that phlo does not support yet. The runner is also the
-# server of chapter 5. Only here is phlo installed from a Git repository. Nightly calls
+# server of chapter 5. Each time a reader would look at Observatory, every page of it
+# is used in a browser. Only here is phlo installed from a Git repository. Nightly calls
 # it, and so do pull requests that change the pages or what such an install builds.
 # macos.yml does the same chapters on a Mac, except the server.
 
@@ -27,7 +28,7 @@ jobs:
   course:
     name: course / all chapters
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       PUBLISHED: ${{ inputs.published && 'yes' || '' }}
     steps:
@@ -45,8 +46,21 @@ jobs:
       - name: Let each user have settings of their own
         run: sudo sed -i '/^XDG_CONFIG_HOME=/d' /etc/environment
 
+      - name: Install pinned browser driver with runner Chrome
+        run: scripts/install_browser_driver.sh
+
       - name: Do the course
-        run: python3 scripts/run_course.py --server ${PUBLISHED:+--published}
+        run: >-
+          python3 scripts/run_course.py --server ${PUBLISHED:+--published}
+          --screenshots "$RUNNER_TEMP/observatory-pages"
+
+      - name: Keep a picture of every Observatory page
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: course-observatory-pages-linux
+          path: ${{ runner.temp }}/observatory-pages
+          if-no-files-found: warn
 
       - name: Show what the services wrote
         if: failure()
