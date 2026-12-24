@@ -12,6 +12,10 @@ run is printed at the end with the reason.
     python scripts/run_course.py                    # chapters 1 to 4 and 6
     python scripts/run_course.py --server           # chapter 5 too: Linux with cron and sudo
     python scripts/run_course.py --published        # what readers get now
+
+Where a page has the reader look at Observatory, every page of it is opened and used in a
+browser, and a picture of each is kept in ``--screenshots``. So is the Observatory of a
+shop that has loaded nothing yet. That needs ``scripts/install_browser_driver.sh``.
 """
 
 from __future__ import annotations
@@ -34,9 +38,11 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from course_browser import Browser  # noqa: E402  # reason: it is next to this file
 
 ROOT = Path(__file__).resolve().parents[1]
 COURSE = ROOT / "docs" / "learn"
@@ -131,6 +137,7 @@ class Reader:
     left_out: list[str] = dataclasses.field(default_factory=list)
     messages: list[str] = dataclasses.field(default_factory=list)
     page: str = ""
+    screenshots: Path = Path("observatory-pages")
 
     @property
     def shop(self) -> Path:
@@ -264,17 +271,16 @@ class Reader:
         if code not in {0, 130, -signal.SIGINT}:
             self.problem(f"the worker ended with {code} after Ctrl-C\n{printed}")
 
-    def open_page(self, address: str, wanted: str) -> None:
-        """Open an address in a browser, and expect ``wanted`` in the page."""
-        print(f"  open {address}", flush=True)
+    def use_observatory(self, when: str) -> None:
+        """Open and use every page of Observatory in a browser."""
+        print(f"  Observatory {when}", flush=True)
+        browser = Browser("http://localhost:3001", self.screenshots / re.sub(r"\W+", "-", when))
         try:
-            with urllib.request.urlopen(address, timeout=60) as answer:
-                text = answer.read().decode(errors="replace")
-        except OSError as exc:
-            self.problem(f"{address} does not open: {exc}")
-            return
-        if wanted not in text:
-            self.problem(f"{address} does not show {wanted!r}")
+            browser.use()
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            self.problem(f"Observatory {when} could not be used: {exc}")
+        for problem in browser.problems:
+            self.problem(f"Observatory {when}: {problem}")
 
 
 def _first_payment(sign: str) -> Callable[[str], str]:
@@ -353,9 +359,10 @@ IN_WORDS: dict[str, Callable[[Reader], None]] = {
     "Take the minus sign out again": lambda reader: reader.edit(
         "source/payments/2025-03-04.csv", _first_payment("")
     ),
-    "open [localhost:3001](http://localhost:3001)": lambda reader: reader.open_page(
-        "http://localhost:3001", "<html"
+    "open [localhost:3001](http://localhost:3001)": lambda reader: reader.use_observatory(
+        "when it is added"
     ),
+    "open **Runs** and choose **Failed**": lambda reader: reader.use_observatory("after failures"),
     "Add `where status = 'paid'` to the end of the file": _break_and_repair_the_model,
     "change `city` to `town` in the first line": _promise("town"),
     "Change both words back": _promise("city"),
@@ -558,7 +565,7 @@ class Server:
         self.type("exit")
         self.stop()
         self._do_cron_line("@reboot")
-        self.reader.open_page("http://localhost:3001", "<html")
+        self.reader.use_observatory("on the server")
 
     def backup_of_the_night(self) -> None:
         """Do once what cron does each night."""
@@ -650,6 +657,19 @@ def check_the_machines_own_python(reader: Reader) -> None:
     reader.type(f"uvx --from {requirement} phlo --version", shown="phlo, version")
 
 
+def look_at_an_empty_shop(reader: Reader) -> None:
+    """Use Observatory before anything is loaded, in a shop that is thrown away after."""
+    first = _command_blocks((COURSE / "load-the-shop.md").read_text(encoding="utf-8"))[0]["code"]
+    empty = dataclasses.replace(reader, folder=reader.folder / "empty", page="an empty shop")
+    empty.folder.mkdir()
+    empty.type(first)
+    try:
+        empty.type("uv run phlo services add observatory")
+        empty.use_observatory("in an empty shop")
+    finally:
+        empty.type("uv run phlo services stop")
+
+
 def _checkout_as_repository(folder: Path) -> Path:
     """This checkout's files as a repository. uv cannot use a shallow one, which CI has."""
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
@@ -710,13 +730,16 @@ def main() -> int:
     )
     parser.add_argument("--from", dest="first", help="continue a kept --folder at this page")
     parser.add_argument("--folder", type=Path, help="an empty folder to work in")
+    parser.add_argument("--screenshots", type=Path, help="where the pictures of Observatory go")
     args = parser.parse_args()
     folder = args.folder or Path(tempfile.mkdtemp(prefix="phlo-course-"))
     folder.mkdir(parents=True, exist_ok=True)
     folder.chmod(0o755)  # PostgreSQL runs as another user when this one is root.
     reader = Reader(folder, _environment(folder, published=args.published))
+    reader.screenshots = (args.screenshots or folder / "observatory-pages").absolute()
     if not args.first:
         check_the_machines_own_python(reader)
+        look_at_an_empty_shop(reader)
     pages = json.loads((COURSE / "meta.json").read_text(encoding="utf-8"))["pages"]
     pages = pages[pages.index(args.first) :] if args.first else pages
     try:
@@ -730,6 +753,7 @@ def main() -> int:
                     reader.type(STOP_THE_SERVER)
                 else:
                     reader.left_out.append(f"{page}: run it with --server on a Linux machine")
+            reader.use_observatory("at the end")
     finally:
         if (reader.shop / ".phlo").is_dir():
             subprocess.run(

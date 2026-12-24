@@ -19,6 +19,7 @@ import { Kbd } from '@/components/ui/separator'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import { BareInput } from '@/components/ui/input'
+import { useActionPermission } from './action-availability'
 import { pageKey } from './nav-items'
 import type { NavArea } from './nav-items'
 import type { Env } from '@/lib/data/types'
@@ -80,7 +81,11 @@ export function CommandPaletteProvider({
 const iconCls =
   'inline-flex size-6 shrink-0 items-center justify-center rounded-md'
 
-function buildCommands(env: Env, menu: Array<NavArea>): Array<Cmd> {
+function buildCommands(
+  env: Env,
+  menu: Array<NavArea>,
+  canBranch: boolean,
+): Array<Cmd> {
   const actions: Array<Cmd> = [
     {
       id: 'new-incident',
@@ -91,7 +96,9 @@ function buildCommands(env: Env, menu: Array<NavArea>): Array<Cmd> {
       run: (nav) =>
         nav({ to: '/incidents', search: { env, dialog: 'new-incident' } }),
     },
-    {
+  ]
+  if (canBranch)
+    actions.push({
       id: 'new-branch',
       group: 'Actions',
       label: 'New branch',
@@ -99,8 +106,7 @@ function buildCommands(env: Env, menu: Array<NavArea>): Array<Cmd> {
       icon: <GitBranchIcon className="size-4" />,
       run: (nav) =>
         nav({ to: '/branches', search: { env, dialog: 'new-branch' } }),
-    },
-  ]
+    })
   return [
     ...actions,
     ...menu.flatMap((area) =>
@@ -152,6 +158,7 @@ function CommandPalette({
   onOpenChange: (o: boolean) => void
 }) {
   const navigate = useNavigate()
+  const canBranch = useActionPermission('v1_branch_create').allowed
   const [q, setQ] = React.useState('')
   const [active, setActive] = React.useState(0)
   const [targets, setTargets] = React.useState<Array<Cmd>>([])
@@ -237,8 +244,8 @@ function CommandPalette({
     }
   }, [open, env])
   const all = React.useMemo(
-    () => [...buildCommands(env, menu), ...targets],
-    [targets, env, menu],
+    () => [...buildCommands(env, menu, canBranch), ...targets],
+    [targets, env, menu, canBranch],
   )
   const results = React.useMemo(() => {
     const s = q.trim().toLowerCase()

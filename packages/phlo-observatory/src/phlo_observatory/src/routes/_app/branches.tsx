@@ -148,9 +148,14 @@ function BranchList({
 }) {
   if (!data.branches.length)
     return (
-      <EmptyState title="There are no branches" className="m-3">
-        A branch is a copy of all tables to work in. phlo has them when its
-        catalog can keep them, as Nessie does.
+      <EmptyState title="These tables have no branches" className="m-3">
+        A branch is a copy of all tables to work in. Here each table has one
+        live copy. You can still try a new version of a model on a copy of its
+        own, on{' '}
+        <Link to="/models" className="underline">
+          Models
+        </Link>
+        .
       </EmptyState>
     )
   return (
@@ -527,7 +532,7 @@ function BranchHeader({
               Bring in {promotionSource}
             </Link>
           ) : null}
-          {view === 'wap' ? null : (
+          {view === 'wap' || !data.branches.length ? null : (
             <ActionButton
               operation="v1_branch_create"
               render={

@@ -93,6 +93,9 @@ def test_data_outlives_the_server_and_a_new_password_replaces_the_old_one(folder
         with connection.cursor() as cursor:
             cursor.execute("select value from kept")
             assert cursor.fetchone() == (42,)
+            # systemd empties a person's /dev/shm when they sign out of a server.
+            cursor.execute("show dynamic_shared_memory_type")
+            assert cursor.fetchone() == ("mmap",)
         connection.close()
         with pytest.raises(psycopg2.OperationalError, match="authentication"):
             _connect("first'one", port)

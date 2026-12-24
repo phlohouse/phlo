@@ -166,7 +166,7 @@ function Change({
   if (tool.needs_containers)
     return (
       <Notice strip>
-        {tool.title} runs in a container, and this lakehouse runs without them.
+        {tool.title} runs in a container, and this lakehouse runs without them.{' '}
         <Link to="/upgrades/move" search={{ env }} className="underline">
           Move it to a pond or a lake
         </Link>{' '}
