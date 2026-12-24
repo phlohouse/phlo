@@ -56,6 +56,18 @@ def unchanged_baseline(path: Path) -> bool:
     return source.returncode == 0 and source.stdout == path.read_bytes()
 
 
+def breaks_docs_page(path: Path) -> bool:
+    """Whether a module's docstring starts in a way that the docs site can't build.
+
+    The first line becomes the page's description in YAML, where a value can't start with
+    a backtick. The generator adds quotes only when the line also has a colon.
+    """
+    if path.suffix != ".py" or path.parts[:2] != ("src", "phlo"):
+        return False
+    first = (ast.get_docstring(ast.parse(path.read_text())) or "").partition("\n")[0]
+    return first.startswith("`") and ": " not in first
+
+
 def main(argv: list[str]) -> int:
     """Check each passed file; return nonzero listing any without a header."""
     missing = [
@@ -68,7 +80,10 @@ def main(argv: list[str]) -> int:
     ]
     for path in missing:
         print(f"{path}: missing top-of-file header (see CONTRIBUTING.md)")
-    return 1 if missing else 0
+    unbuildable = [arg for arg in argv if Path(arg).exists() and breaks_docs_page(Path(arg))]
+    for path in unbuildable:
+        print(f"{path}: start the module docstring with a word, or the docs site can't build")
+    return 1 if missing or unbuildable else 0
 
 
 if __name__ == "__main__":
