@@ -354,10 +354,27 @@ On the left is the table, on the right the asset that writes it. Check that ever
 uv run phlo transform check
 ```
 
-Now use the program that plays the shop, and let it trade for another week. On 11 March, Ada moves from Leeds to York:
+Now you need another week of orders. `shop.py`, the script in the top folder of your project, makes them up. Give it the first and the last day:
 
 ```bash
 uv run python shop.py trade 2025-03-10 2025-03-16
+```
+
+```text
+2025-03-10  20 orders, 4 returned
+2025-03-11  21 orders, 2 returned
+2025-03-12  21 orders, 3 returned
+2025-03-13  20 orders, 2 returned
+2025-03-14  16 orders, 2 returned
+2025-03-15  20 orders, 5 returned
+2025-03-16  17 orders, 2 returned
+```
+
+The new orders are in `source/shop.db`, and there are seven new files in `source/payments/`. One customer changed as well: on 11 March, Ada moved from Leeds to York.
+
+Your tables do not know any of this yet. Load the new days and rebuild everything:
+
+```bash
 uv run phlo materialize --select "*" --partition-range 2025-03-10..2025-03-16
 ```
 

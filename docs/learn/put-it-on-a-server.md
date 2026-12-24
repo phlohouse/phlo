@@ -105,7 +105,7 @@ tar -czf shop-tables.tar.gz --exclude=.phlo/bin --exclude=.phlo/duckdb .phlo sou
 scp shop-tables.tar.gz you@your-server:/tmp/
 ```
 
-`.phlo` holds the tables and the record of every run. The two folders that are left out hold programs, and Phlo downloads those again. `source` is only there because this shop is a file. A real one stays where it is, and the server connects to it.
+`.phlo` holds the tables and the record of every run. The two folders that are left out hold programs, and Phlo downloads those again. `source` is in it because `shop.py` writes the shop's data to that folder. A real shop's database stays where it is, and the server connects to it.
 
 On the server, unpack it in the project and ask for the revenue:
 
@@ -161,6 +161,14 @@ observatory  Up (native, pid 438)
 phlo-api     Up (native, pid 414)
 postgres     Up (native, pid 401)
 ```
+
+One thing is left, and only because this shop is made up. `shop.py` has to make new orders each day, or the load finds no payment file. Let the system run it:
+
+```bash
+echo '5 * * * * phlo cd /srv/shop && .venv/bin/python shop.py trade yesterday >/dev/null' | sudo tee /etc/cron.d/shop-orders
+```
+
+It runs every hour and skips a day that it has made already, so it works in any time zone. With a real shop you leave this out.
 
 If the machine was off at 06:00, the worker loads yesterday as soon as it is back.
 

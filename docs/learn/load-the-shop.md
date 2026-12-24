@@ -14,16 +14,21 @@ The first command creates the folder `shop`, with a week of the shop's data in i
 
 You run every other command from this folder, and each starts with `uv run`.
 
-Look at what the shop left for you:
+Two things in this folder belong to the shop:
 
 ```text
+shop.py             makes up the data
 source/
-├── shop.db                 the shop's own database
-└── payments/
-    ├── 2025-03-03.csv      what the payment company sent, one file per day
+├── shop.db         the shop's database
+└── payments/       one file per day
+    ├── 2025-03-03.csv
     ├── 2025-03-04.csv
     └── ...
 ```
+
+`shop.py` is a small Python script that stands in for a real shop. It makes up orders, payments and customers, and writes them into `source/`. It has already made the week of 3 to 9 March 2025. In the next chapter you run it to get more days. You never have to change it.
+
+`source/` is where you load from. It holds the shop's own database, and the files that the payment company sent.
 
 Always look at the data before you load it:
 
@@ -41,6 +46,8 @@ PAY-6103,6103,card,6.0,2025-03-03T08:36:00
 One row is one payment. `payment_id` tells them apart. That is all you need to know to load it.
 
 ## 2. Load the first file
+
+Your own code goes in the folder `workflows`. The file you make now is also called `shop.py`, but it is another file than the script in the top folder: this one holds your loads.
 
 Create `workflows/ingestion/shop.py`:
 
@@ -417,15 +424,14 @@ The shop has 136 orders and so do you. Always do a check like this after a first
 
 ```text
 shop/
-├── source/                    the shop's data
-├── shop.py                    a small program that plays the shop
+├── shop.py          makes up the data
+├── source/          the data it made
 └── workflows/
-    └── ingestion/shop.py      your five loads
+    └── ingestion/
+        └── shop.py  your five loads
 ```
 
 You wrote about 130 lines, and most of them say what a row looks like. You did not write how to save a table, how to replace a row, or how to check a value.
-
-You have not used `shop.py` yet. It made the first week of data, and in the next chapters you use it to let the shop trade for more days. In a real project it would be the shop's own software.
 
 The rows are in Parquet files in `.phlo/ducklake/`, together with a small database that knows which file belongs to which table. [Files and table formats](../concepts/files-and-table-formats.md) explains how that works.
 
