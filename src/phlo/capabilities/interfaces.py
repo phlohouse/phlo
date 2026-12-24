@@ -261,6 +261,8 @@ class EngineAttachment:
     string), so an engine never writes it to a file in the project. ``turn``
     is for a store whose users in one process must not overlap freely: the
     engine enters what it returns for as long as it has the store attached.
+    ``prepare`` makes a store that nothing has written to yet ready to attach;
+    the engine calls it before it attaches, and before it enters ``turn``.
     """
 
     alias: str
@@ -273,6 +275,7 @@ class EngineAttachment:
     filesystems: tuple[EngineFilesystem, ...] = ()
     path_is_secret: bool = False
     turn: Callable[[], AbstractContextManager[None]] | None = field(default=None, compare=False)
+    prepare: Callable[[], None] | None = field(default=None, compare=False)
 
 
 @runtime_checkable

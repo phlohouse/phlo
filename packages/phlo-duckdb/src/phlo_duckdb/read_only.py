@@ -34,12 +34,18 @@ from phlo.capabilities.read_only_query import (
     TableDescription,
 )
 from phlo.config.project import get_default_environment_ref
+from phlo.exceptions import redact_sensitive_text
 from sqlglot import exp, parse
 from sqlglot.errors import ParseError
 
 from phlo_duckdb import access_policies
 from phlo_duckdb.access_policies import AccessPolicyViolation, LakeLayout, apply_access_policies
-from phlo_duckdb.engine import open_connection, quote_literal, table_store_attachment
+from phlo_duckdb.engine import (
+    open_connection,
+    quote_literal,
+    table_store_attachment,
+    take_turn,
+)
 
 _MAX_SQL_BYTES = 64 * 1024
 # Where a caller's validated SQL goes in a statement, once access policies apply.
@@ -252,15 +258,19 @@ class DuckDBReadOnlyQuery:
             raise ReadOnlyQueryUnavailable(
                 f"access_policies are invalid, so nothing is served: {exc}"
             ) from exc
-        try:
-            attachment = table_store_attachment(read_only=True)
-            conn = open_connection(attachment)
-        except Exception as exc:
+        with contextlib.ExitStack() as opened:
+            try:
+                attachment = table_store_attachment(read_only=True)
+                opened.enter_context(take_turn(attachment))
+                conn = open_connection(attachment)
+            except Exception as exc:
+                ready.set()
+                raise ReadOnlyQueryUnavailable(
+                    f"The DuckDB lake could not be opened. {redact_sensitive_text(str(exc))}"
+                ) from exc
+            opened.callback(conn.close)
+            holder["conn"] = conn
             ready.set()
-            raise ReadOnlyQueryUnavailable("The DuckDB lake could not be opened.") from exc
-        holder["conn"] = conn
-        ready.set()
-        try:
             if attachment.locations:
                 # The store's own locations (catalog, table files) stay
                 # readable; every other file and URL is closed below.
@@ -285,8 +295,6 @@ class DuckDBReadOnlyQuery:
                     f"DuckDB rejected the query ({type(exc).__name__}).",
                     error_name=type(exc).__name__,
                 ) from exc
-        finally:
-            conn.close()
         names = [column[0] for column in description]
         return {
             "columns": [
