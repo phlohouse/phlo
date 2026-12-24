@@ -31,8 +31,9 @@ def module_names(path: str) -> set[str]:
 def nearest_tests(paths: set[str], root: Path = select_ci.ROOT) -> list[str]:
     """Return the test files most likely to fail for these changes, for a quick first run.
 
-    They are the changed test files, the tests that name a changed module or script, and
-    the tests that scan the whole repository for forbidden patterns. This only decides
+    They are the changed test files with the other tests of their package, the tests that
+    name a changed module or script, and the tests that scan the whole repository for
+    forbidden patterns. This only decides
     what runs first: a change can break any other test, so CI always runs all of them.
     """
     exact = {name for path in paths for name in module_names(path)}
@@ -49,6 +50,12 @@ def nearest_tests(paths: set[str], root: Path = select_ci.ROOT) -> list[str]:
         elif not path.endswith((".py", ".md")):
             patterns.append(re.escape(Path(path).name))
     named = re.compile("|".join(patterns)) if patterns else None
+    # A changed test can depend on what its package's other tests import.
+    packages = {
+        name.split("/")[1]
+        for name in paths
+        if re.fullmatch(r"packages/[^/]+/tests/(?:.+/)?(?:test_[^/]+|conftest)\.py", name)
+    }
     selected = []
     for file in sorted(
         [*root.glob("tests/**/test_*.py"), *root.glob("packages/*/tests/**/test_*.py")]
@@ -57,6 +64,7 @@ def nearest_tests(paths: set[str], root: Path = select_ci.ROOT) -> list[str]:
         source = file.read_text(encoding="utf-8")
         if (
             name in paths
+            or (name.startswith("packages/") and name.split("/")[1] in packages)
             or (named and named.search(source))
             or (name.startswith("tests/") and _SCANS_THE_REPOSITORY.search(source))
         ):

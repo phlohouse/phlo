@@ -267,8 +267,12 @@ def _allowlist_failures(
     ]
     if attempt < 1:
         failures.append(f"run_attempt={attempt!r} (expected at least 1)")
-    if run.get("status") not in {"in_progress", "completed"}:
-        failures.append(f"status={run.get('status')!r} (expected 'in_progress' or 'completed')")
+    # GitHub calls a run queued while its next jobs wait for a runner.
+    # _await_producer checks that the scan itself has completed.
+    if run.get("status") not in {"queued", "in_progress", "completed"}:
+        failures.append(
+            f"status={run.get('status')!r} (expected 'queued', 'in_progress' or 'completed')"
+        )
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
         failures.append(f"head_sha={sha!r} (expected a full lowercase commit SHA)")
     return failures
