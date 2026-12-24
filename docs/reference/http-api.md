@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (296)
+## Endpoints (293)
 
 ### action-availability
 
@@ -34,13 +34,10 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
+| `POST /api/v1/admin/access` | Change who may do what, with statements such as `GRANT ROLE analyst TO USER anna`. |
 | `GET /api/v1/admin/audit/export` | Download the audit records that a search finds. |
 | `GET /api/v1/admin/audit/records` | Search the audit records: who did what, and when. |
 | `GET /api/v1/admin/audit/verify` | Check that nobody changed the audit records. |
-| `GET /api/v1/admin/invitations` | List the people who are invited but have not joined yet. |
-| `POST /api/v1/admin/invitations` | Invite a person and choose their roles. |
-| `GET /api/v1/admin/members` | List the people who can sign in, with their roles. |
-| `PATCH /api/v1/admin/members/{subject}/roles` | Change the roles of one person. |
 | `POST /api/v1/admin/packages/{package_name}/install` | Install a package, following a plan that you confirmed. |
 | `POST /api/v1/admin/packages/{package_name}/install-plan` | Say what installing a package would change, without installing it. |
 | `GET /api/v1/admin/permissions` | List what you are allowed to do. |
@@ -299,12 +296,6 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `PUT /api/v1/incidents/{incident_id}/subscriptions` | Follow an incident, or stop following it. |
 | `GET /api/v1/incidents/{incident_id}/timeline` | List what happened in an incident, in order. |
 
-### invitations
-
-| Request | What it does |
-| --- | --- |
-| `POST /api/v1/invitations/accept` | Accept an invitation. |
-
 ### jobs
 
 | Request | What it does |
@@ -357,6 +348,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/me` | Say who you are to the API: your roles and what you may do. |
+| `POST /api/v1/me/role` | Read a USE ROLE statement and check that you have the role. |
 
 ### metric-models
 
@@ -462,7 +454,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `POST /api/v1/queries` | Run a read-only SQL query. |
+| `POST /api/v1/queries` | Run SQL: a query, or a change to the tables that your role lets you change. |
 | `POST /api/v1/queries/explain` | Show how the engine would run a query, without running it. |
 | `GET /api/v1/queries/history` | List the queries that finished. Their SQL and rows are left out. |
 | `GET /api/v1/queries/saved` | List the saved queries. |

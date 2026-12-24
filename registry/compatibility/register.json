@@ -630,6 +630,96 @@
       "replacement": "A .sql model for Phlo Transform or dbt",
       "decision": "phlo.transform.sql reported success without running its SQL, so no working use of it exists. Pre-1.0 with no users outside the maintainer, so it went outright.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz identity",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz sql",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz identity assign",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz sql",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz identity members",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz sql",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz identity permissions",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz sql",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz identity roles",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz sql",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/admin/invitations",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/queries",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/admin/members",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/queries",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "PATCH /api/v1/admin/members/{subject}/roles",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/queries",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/admin/invitations",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/queries",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/invitations/accept",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/queries",
+      "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
     }
   ]
 }

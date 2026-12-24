@@ -19,6 +19,7 @@ from typing import Any, Protocol
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine, ReadOnlyQueryUnavailable
 from phlo.capabilities.registry import CapabilityRegistry, get_capability_registry
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
+from phlo.capabilities.sql_write import SqlWriteEngine
 from phlo.capabilities.support import CapabilitySupport
 from phlo.config.project import (
     get_capability_defaults_from_config,
@@ -241,3 +242,9 @@ def resolve_read_only_query(name: str | None = None) -> tuple[str, ReadOnlyQuery
             f"(engines that do: {installed})."
         )
     return engine, resolved.provider
+
+
+def resolve_sql_write(engine: str) -> SqlWriteEngine | None:
+    """Return the path for people's changes on ``engine``, or None when it can only be read."""
+    resolved = resolve_capability("sql_write", engine)
+    return None if resolved is None else resolved.provider

@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 import sqlglot
+from phlo.capabilities.sql_write import engine_user
 from phlo.config.query_auth import project_query_auth_enabled
+from phlo.plugins.compose.query_auth import identities_for_people
 from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
@@ -85,6 +87,10 @@ def parse_trino_policies(project_config: Mapping[str, Any]) -> AccessPolicies | 
     return policies
 
 
+# The users that people's own changes run as (``phlo_trino.writes``).
+PEOPLE = re.escape(engine_user("")) + ".*"
+
+
 def _users_regex(entry: TableAccessPolicy, *, everyone: bool) -> str:
     if everyone:
         return ".*"
@@ -94,14 +100,39 @@ def _users_regex(entry: TableAccessPolicy, *, everyone: bool) -> str:
     return f"(?!(?:{names})$).+"
 
 
-def _masked_rule(entry: TableAccessPolicy, match: dict[str, str]) -> list[dict[str, Any]]:
-    """The hidden-metadata deny and the masked SELECT rule for one table policy."""
+def _people_rules(access: AccessPolicies) -> list[dict[str, Any]]:
+    """Every table policy for a person who changes data with SQL, as where they read it.
+
+    Phlo reads for people as one identity that every policy applies to, so a copy
+    that somebody makes with SQL holds no more than the Query page shows them.
+    A policy of one catalog also holds in the catalogs of its branches.
+    """
+    rules: list[dict[str, Any]] = []
+    for entry in access.tables:
+        match = {
+            "user": PEOPLE,
+            "catalog": re.escape(entry.catalog) + "(_.*)?" if entry.catalog else ".*",
+            "schema": re.escape(entry.schema_name),
+        }
+        rules.extend(_masked_rule(entry, match))
+    return rules
+
+
+def _masked_rule(
+    entry: TableAccessPolicy, match: dict[str, str], *, in_views: bool = False
+) -> list[dict[str, Any]]:
+    """The hidden-metadata deny and the masked SELECT rule for one table policy.
+
+    ``in_views`` lets a view show the table to others, which is safe only where
+    the policy applies to whoever made the view as well.
+    """
     # Hidden metadata tables (``t$files``, ``t$partitions``) carry column
     # statistics of the raw data, so restricted users get none of them.
     rules: list[dict[str, Any]] = [
         {**match, "table": re.escape(entry.table_name) + r"\$.*", "privileges": []}
     ]
-    rule: dict[str, Any] = {**match, "table": re.escape(entry.table_name), "privileges": ["SELECT"]}
+    privileges = ["SELECT", "GRANT_SELECT"] if in_views else ["SELECT"]
+    rule: dict[str, Any] = {**match, "table": re.escape(entry.table_name), "privileges": privileges}
     if entry.column_masks:
         rule["columns"] = [
             {"name": column, "mask": mask} for column, mask in entry.column_masks.items()
@@ -167,11 +198,12 @@ def render_table_rules(access: AccessPolicies, *, everyone: bool = False) -> lis
     for entry in access.tables:
         match = {
             "user": _users_regex(entry, everyone=everyone),
-            "catalog": re.escape(entry.catalog) if entry.catalog else ".*",
+            # The preview server has the same tables in catalogs with names of its own.
+            "catalog": re.escape(entry.catalog) if entry.catalog and not everyone else ".*",
             "schema": re.escape(entry.schema_name),
         }
-        rules.extend(_masked_rule(entry, match))
-    return rules
+        rules.extend(_masked_rule(entry, match, in_views=everyone))
+    return rules if everyone else [*rules, *_people_rules(access)]
 
 
 # Groups Trino's file group provider reads from the identities the stack's services
@@ -182,47 +214,67 @@ WRITE_GROUP = "phlo_write"
 ADMIN_USER = "admin"
 
 
-def signed_in_rules(table_rules: list[dict[str, Any]]) -> dict[str, Any]:
+def signed_in_rules(
+    table_rules: list[dict[str, Any]], *, for_people: Collection[str] = ()
+) -> dict[str, Any]:
     """Rules for a Trino that accepts only the stack's identities.
 
     Write identities may do everything; read identities may only read; any other
     name, even one that signed in, may do nothing. A client may act only as the
-    identity it signed in with.
+    identity it signed in with. Those in ``for_people`` may also act as a person
+    whose change they checked, who can change tables and nothing else.
     """
+    people = {"user": PEOPLE}
     return {
         "catalogs": [
             # owner: also create and drop catalogs (WAP and candidate catalogs).
             {"group": WRITE_GROUP, "allow": "owner"},
             {"group": READ_GROUP, "allow": "read-only"},
+            {**people, "allow": "all"},
             {"allow": "none"},
         ],
-        "schemas": [{"group": WRITE_GROUP, "owner": True}, {"owner": False}],
+        "schemas": [
+            {"group": WRITE_GROUP, "owner": True},
+            {**people, "owner": True},
+            {"owner": False},
+        ],
         "tables": [
             *table_rules,
             {"group": WRITE_GROUP, "privileges": _PRIVILEGES},
             {"group": READ_GROUP, "privileges": ["SELECT"]},
+            {**people, "privileges": _PRIVILEGES},
         ],
         "procedures": [{"group": WRITE_GROUP, "privileges": ["EXECUTE"]}],
         "queries": [
             {"group": WRITE_GROUP, "allow": ["execute", "kill", "view"]},
             {"group": READ_GROUP, "allow": ["execute"]},
+            {**people, "allow": ["execute"]},
         ],
         # Trino matches these rules by user or role only, not group.
         "system_information": [{"user": ADMIN_USER, "allow": ["read", "write"]}],
-        "impersonation": [{"original_user": "(.*)", "new_user": "$1", "allow": True}],
+        "impersonation": [
+            *(
+                {"original_user": re.escape(user), "new_user": PEOPLE, "allow": True}
+                for user in sorted(for_people)
+            ),
+            # Nobody else may take a person's name, whatever they signed in as.
+            {"original_user": ".*", "new_user": PEOPLE, "allow": False},
+            {"original_user": "(.*)", "new_user": "$1", "allow": True},
+        ],
     }
 
 
 def render_access_control(
-    access: AccessPolicies | None, *, signed_in: bool = False
+    access: AccessPolicies | None, *, signed_in: bool = False, for_people: Collection[str] = ()
 ) -> dict[str, str]:
     """The file-based access control files for the main Trino.
 
     ``signed_in`` (query_auth) limits every identity to its declared access as well.
+    ``for_people`` are the identities that may then act as a person.
     """
     table_rules = render_table_rules(access) if access is not None else []
     if signed_in:
-        document = signed_in_rules(table_rules)
+        document = signed_in_rules(table_rules, for_people=for_people)
         source = "query_auth and access_policies"
     else:
         # Without catalog rules Trino's file access control refuses CREATE and
@@ -256,7 +308,8 @@ def generate_service_files(project_config: Mapping[str, Any]) -> dict[str, str |
     signed_in = project_query_auth_enabled(project_config)
     if access is None and not signed_in:
         return {ACCESS_CONTROL_PROPERTIES: None, ACCESS_CONTROL_JSON: None}
-    return dict(render_access_control(access, signed_in=signed_in))
+    for_people = identities_for_people(project_config) if signed_in else ()
+    return dict(render_access_control(access, signed_in=signed_in, for_people=for_people))
 
 
 def preview_table_rules(project_config: Mapping[str, Any]) -> list[dict[str, Any]]:

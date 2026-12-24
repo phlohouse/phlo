@@ -126,7 +126,9 @@ def _tls(root: Path, password: str = "disposable-preview-password") -> None:
 
 
 @pytest.mark.integration
-def test_generated_preview_reads_denies_writes_and_recovers_evidence(tmp_path, monkeypatch) -> None:
+def test_generated_preview_reads_denies_writes_and_recovers_evidence(
+    tmp_path, monkeypatch, data_access
+) -> None:
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.delenv("PHLO_V1_ENVIRONMENTS", raising=False)
     monkeypatch.delenv("PHLO_V1_PREVIEW_CATALOGS", raising=False)
@@ -454,6 +456,9 @@ def test_generated_preview_reads_denies_writes_and_recovers_evidence(tmp_path, m
                         "resolve_read_only_query",
                         lambda: ("trino", TrinoReadOnlyQuery()),
                     )
+                    monkeypatch.setattr(
+                        v1_query, "access_of", lambda _request, env: data_access(env=env)
+                    )
                     # Exercise public query contracts with the real executor and evidence store.
                     # This isolated router does not assert production API authentication readiness.
                     app = FastAPI()
@@ -471,7 +476,8 @@ def test_generated_preview_reads_denies_writes_and_recovers_evidence(tmp_path, m
                         ):
                             assert (
                                 client.post(
-                                    "/api/v1/queries?env=analytics", json={"sql": sql}
+                                    "/api/v1/queries?env=analytics",
+                                    json={"sql": sql, "read_only": True},
                                 ).status_code
                                 == 422
                             )

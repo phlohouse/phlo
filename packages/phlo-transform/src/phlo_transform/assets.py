@@ -46,6 +46,7 @@ from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.failed_rows import failed_rows, rows_text
 from phlo.logging import get_logger
 from phlo.run_evidence.declared import evidence_providers_tag
+from phlo.table_checks import TableCheck, not_empty, table_checks_metadata, unique
 from phlo.wap_approval import model_approval
 
 from phlo_transform.binary import binary_capabilities, require_feature, run_json
@@ -155,6 +156,20 @@ def _check_specs(
         )
         for test in workspace.tests_for(model.name)
     ]
+
+
+def _table_checks(workspace: TransformWorkspace, model: WorkspaceModel) -> list[TableCheck]:
+    """The model's tests as SQL, to run again when a person changes its table by hand."""
+    if model.relation is None:
+        return []
+    checks = [not_empty(model.relation, column) for column in model.key]
+    if model.key:
+        checks.append(unique(model.relation, model.key))
+    for test in workspace.tests_for(model.name):
+        sql = workspace.test_sql(test)
+        if sql is not None:
+            checks.append(TableCheck(_check_name(test.name), f"The test {test.name}", sql))
+    return checks
 
 
 # Adapters a binary that cannot be asked is assumed to ship: callers without
@@ -814,6 +829,7 @@ def build_workspace_asset_specs(
                     "transform_model": model.name,
                     **({"phlo/relation": model.relation} if model.relation else {}),
                     **({UNIQUE_KEY_METADATA: list(model.key)} if model.key else {}),
+                    **table_checks_metadata(_table_checks(workspace, model)),
                     **({"owner": model.owner} if model.owner else {}),
                     "transform_target": model.target,
                     "transform_materialization": model.materialization,

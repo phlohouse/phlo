@@ -79,9 +79,9 @@ function QueryPage() {
           Queries can’t run here yet
         </Heading>
         <Said tone="info">
-          The Query page asks the lakehouse’s query engine questions, and only
-          reads. Fix what is listed here, then check again. The rest of
-          Observatory works without it.
+          The Query page runs SQL on the lakehouse’s query engine. Fix what is
+          listed here, then check again. The rest of Observatory works without
+          it.
         </Said>
         <QueryPreviewStatus checks={preview ?? environment ?? []} />
         <QueryHistory key={env} env={env} />
@@ -195,6 +195,19 @@ const engineTitle = (
   engine: Available['data']['engines'][number] | undefined,
 ) => engine?.display_name || engine?.id || 'No query engine'
 
+const noEngine = { can_explain: false, can_write: false }
+
+/** The query to make a model of: the asked one, or the one that filled a new table. */
+function toKeep({ name, session }: Queries['tab'], asked: string) {
+  const made = session?.change
+  if (!made?.query) return { title: name, sql: asked }
+  return {
+    title: made.target.replace(/^.*\./, ''),
+    sql: made.query,
+    exists: true,
+  }
+}
+
 /** As tall as the query, up to two fifths of the screen. */
 const editorHeight = (sql: string) =>
   `clamp(130px, ${sql.split('\n').length * 22 + 22}px, 40dvh)`
@@ -241,7 +254,7 @@ function Workspace({
   const troubled = checks.some((check) =>
     ['unavailable', 'degraded'].includes(check.state),
   )
-  const canExplain = engine?.can_explain ?? false
+  const { can_explain: canExplain, can_write: canWrite } = engine ?? noEngine
 
   const tables = (
     <TableTree
@@ -307,9 +320,12 @@ function Workspace({
                 queries={queries}
                 engine={engineName}
                 canExplain={canExplain}
+                canWrite={canWrite}
               />
               <Answer
                 queries={queries}
+                env={env}
+                canWrite={canWrite}
                 picked={beside.at}
                 onPick={beside.pick}
               />
@@ -354,7 +370,7 @@ function Workspace({
         env={env}
         query={
           dialog === 'table'
-            ? { title: tab.name, sql: answered, origin: 'the Query page' }
+            ? { ...toKeep(tab, answered), origin: 'the Query page' }
             : null
         }
         onClose={shut}

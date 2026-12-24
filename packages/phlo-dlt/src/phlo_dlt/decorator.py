@@ -75,6 +75,7 @@ from phlo.logging import log_event
 from phlo.operations.parquet_validation import ValidationMode
 from phlo.retention import normalize_retention, retention_metadata
 from phlo.run_evidence.declared import evidence_providers_tag
+from phlo.table_checks import schema_checks, table_checks_metadata
 from phlo.wap_approval import approval_tags
 
 from phlo_dlt.dlt_helpers import (
@@ -870,6 +871,11 @@ def phlo_ingestion(
                 "source_name": getattr(func, "__name__", table_config.table_name),
                 "table_name": table_config.table_name,
                 "phlo/relation": table_config.full_table_name,
+                **table_checks_metadata(
+                    schema_checks(table_config.full_table_name, table_config.validation_schema)
+                    if validate and table_config.validation_schema is not None
+                    else ()
+                ),
                 "write_mode": merge_strategy,
                 "primary_key": [unique_key] if isinstance(unique_key, str) else list(unique_key),
                 "schema_ref": getattr(table_config.validation_schema, "__name__", None),

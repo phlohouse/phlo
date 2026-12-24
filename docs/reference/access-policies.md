@@ -45,7 +45,7 @@ access_policies:
 
 Each rule needs `column_masks`, `row_filter` or both. Two rules for the same person and table are refused, because the query engine would apply only the first.
 
-A limited person cannot write to the table. Phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
+A limited person cannot write to the table. In Observatory nobody can [change it with SQL](../guides/change-tables-with-sql.md). Phlo's own loads run as `dagster` and `phlo-dagster`: leave those two out of `users`, and put them in `except_users`.
 
 ## Allow only some tables
 
@@ -78,13 +78,13 @@ This stops with the key and the reason if a rule is wrong. Trino reads the new r
 
 To see the result, open a table in Observatory and choose **Who can see it**.
 
-To change or take away access, edit the rules and run the command again. `GRANT` and `REVOKE` in SQL do not work on these tables.
+To change or take away access, edit the rules and run the command again. `GRANT` and `REVOKE` do not change these rules: they say [which tables a role may read](auth-and-access.md#change-who-may-do-what) in Observatory.
 
 ## With Trino
 
 - **The rules trust the user name.** Without passwords, anyone can use another name. Turn on [`query_auth`](configuration.md#query_auth) so that names are proven.
 - Only users can be named, not groups or roles.
-- Observatory's Query page and notebooks use a second, read-only Trino. It runs as Phlo, not as the person, so there **every** mask and filter applies to everyone. It ignores the lists of allowed tables.
+- Observatory's Query page and notebooks use a second, read-only Trino. It runs as Phlo, not as the person, so there **every** mask and filter applies to everyone. The lists of allowed tables do not count in Observatory, neither for reading nor for changing data with SQL: there, [the rules for roles](auth-and-access.md#rules-for-some-tables) say who may use which table.
 - A limited person also cannot read a table's hidden details, such as `customers$files`, because those contain values from the columns.
 - If the rules file cannot be read, Trino refuses everyone until it can.
 

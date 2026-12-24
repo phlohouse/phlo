@@ -66,8 +66,10 @@ def test_preview_provision_is_opt_in_private_and_ref_pinned(tmp_path, monkeypatc
     assert "private-disposable-password" not in generated.output
     assert output.stat().st_mode & 0o077 == 0
     assert all(path.stat().st_mode & 0o077 == 0 for path in output.rglob("*"))
-    assert [path.name for path in (output / "trino/catalog").iterdir()] == [
-        "preview_analytics.properties"
+    # Views name their tables in the main Trino's catalog of the branch.
+    assert sorted(path.name for path in (output / "trino/catalog").iterdir()) == [
+        "iceberg_release_42.properties",
+        "preview_analytics.properties",
     ]
     catalog = (output / "trino/catalog/preview_analytics.properties").read_text()
     assert "iceberg.rest-catalog.prefix=release_42\n" in catalog

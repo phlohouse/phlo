@@ -47,6 +47,7 @@ async function add(env: string, path: string, query: Query, create: boolean) {
       path,
       cells: [...cells, ...questionCells(cells, query)],
       packages: before?.packages ?? [],
+      role: before?.role ?? null,
       expected_digest: before?.digest ?? null,
     },
   })

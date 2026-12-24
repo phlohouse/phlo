@@ -34,6 +34,7 @@ CellKind = Literal["markdown", "python", "sql"]
 # "duckdb" runs in the kernel on the notebook's own results.
 SqlEngine = Literal["lakehouse", "trino", "duckdb"]
 QUERY_ENGINE_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,63}$")
+ROLE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.@ -]{0,127}$")
 _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 _SEGMENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
 _WRITE_LOCK = threading.Lock()
@@ -86,6 +87,15 @@ class NotebookSchedule:
     since: int | None = None
     # Whether the owner could query the lakehouse when they set it.
     query: bool = False
+    # What the sign-in service said about the owner when they set it. Their roles
+    # are worked out from it at each run, so a role taken away since does not count.
+    owner_type: str = "user"
+    owner_groups: tuple[str, ...] = ()
+    # Only one that the sign-in service had checked: roles.yaml can name people by it.
+    owner_email: str | None = None
+    # The one role they worked in, or None when all of theirs counted or the
+    # notebook has a role of its own.
+    role: str | None = None
     # The API's HMAC over the schedule and the notebook's code (see
     # ``notebook_signing``). A schedule without a valid one never runs.
     signature: str | None = None
@@ -95,6 +105,8 @@ class NotebookSchedule:
 class NotebookSettings:
     packages: tuple[str, ...] = ()
     schedule: NotebookSchedule | None = None
+    # The role that its SQL works in. None is the role of whoever runs it.
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -233,6 +245,12 @@ def _settings_from_json(metadata: object) -> NotebookSettings:
                     enabled=raw.get("enabled") is not False,
                     since=raw["since"] if type(raw.get("since")) is int else None,
                     query=raw.get("query") is True,
+                    owner_type=str(raw.get("owner_type") or "user"),
+                    owner_groups=_names(raw.get("owner_groups")),
+                    owner_email=raw["owner_email"]
+                    if isinstance(raw.get("owner_email"), str)
+                    else None,
+                    role=_role_name(raw.get("role")),
                     signature=raw["signature"][:128]
                     if isinstance(raw.get("signature"), str)
                     else None,
@@ -241,13 +259,25 @@ def _settings_from_json(metadata: object) -> NotebookSettings:
                 schedule = None
     if schedule is not None and not schedule.env:
         schedule = None
-    return NotebookSettings(packages=packages, schedule=schedule)
+    return NotebookSettings(packages=packages, schedule=schedule, role=_role_name(phlo.get("role")))
+
+
+def _role_name(value: object) -> str | None:
+    return value if isinstance(value, str) and ROLE_NAME.fullmatch(value) else None
+
+
+def _names(value: object) -> tuple[str, ...]:
+    return tuple(item for item in value if isinstance(item, str)) if isinstance(value, list) else ()
 
 
 def _settings_to_json(settings: NotebookSettings) -> dict[str, Any]:
     phlo: dict[str, Any] = {}
     if settings.packages:
         phlo["packages"] = list(settings.packages)
+    if settings.role is not None:
+        if not ROLE_NAME.fullmatch(settings.role):
+            raise NotebookInvalid(f"'{settings.role}' is not a role name.")
+        phlo["role"] = settings.role
     if settings.schedule is not None:
         if not _ENV.fullmatch(settings.schedule.env):
             raise NotebookInvalid("A schedule needs an environment name.")
@@ -261,6 +291,14 @@ def _settings_to_json(settings: NotebookSettings) -> dict[str, Any]:
             schedule["since"] = settings.schedule.since
         if settings.schedule.query:
             schedule["query"] = True
+        if settings.schedule.owner_type != "user":
+            schedule["owner_type"] = settings.schedule.owner_type
+        if settings.schedule.owner_groups:
+            schedule["owner_groups"] = list(settings.schedule.owner_groups)
+        if settings.schedule.owner_email:
+            schedule["owner_email"] = settings.schedule.owner_email
+        if settings.schedule.role:
+            schedule["role"] = settings.schedule.role
         if settings.schedule.signature:
             schedule["signature"] = settings.schedule.signature
         phlo["schedule"] = schedule

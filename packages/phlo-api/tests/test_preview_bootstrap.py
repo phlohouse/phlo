@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import ssl
 import subprocess
@@ -66,6 +67,11 @@ def test_makes_private_credentials_the_server_can_verify(tmp_path: Path) -> None
         "catalog": "preview_sandbox",
         "allow": "read-only",
     }
+    # Views read their tables through the main Trino's catalogs; who signs in cannot.
+    for_views = rules["catalogs"][-2]
+    assert for_views["catalog"] == "iceberg(_.*)?"
+    assert re.fullmatch(for_views["user"], "person:ana@x.org")
+    assert not re.fullmatch(for_views["user"], "phlo_api_preview_sandbox")
     assert rules["catalogs"][-1] == {"catalog": ".*", "allow": "none"}
     assert (server / "targets").read_text() == "preview_sandbox main\npreview_pre_prod release_1\n"
 

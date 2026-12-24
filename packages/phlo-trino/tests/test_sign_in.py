@@ -14,6 +14,7 @@ import pytest
 from phlo_trino.access_control import (
     ACCESS_CONTROL_JSON,
     ACCESS_CONTROL_PROPERTIES,
+    PEOPLE,
     READ_GROUP,
     WRITE_GROUP,
     generate_service_files,
@@ -68,10 +69,16 @@ def test_signed_in_rules_limit_each_identity_to_its_access() -> None:
     assert rules["catalogs"] == [
         {"group": WRITE_GROUP, "allow": "owner"},
         {"group": READ_GROUP, "allow": "read-only"},
+        {"user": PEOPLE, "allow": "all"},
         {"allow": "none"},
     ]
     assert {"group": READ_GROUP, "privileges": ["SELECT"]} in rules["tables"]
-    assert rules["impersonation"] == [{"original_user": "(.*)", "new_user": "$1", "allow": True}]
+    # Only the API acts for people. Others act as themselves, whatever they are called.
+    assert rules["impersonation"] == [
+        {"original_user": r"phlo\-api", "new_user": PEOPLE, "allow": True},
+        {"original_user": ".*", "new_user": PEOPLE, "allow": False},
+        {"original_user": "(.*)", "new_user": "$1", "allow": True},
+    ]
     # Trino matches system_information rules by user or role only.
     assert all("group" not in rule for rule in rules["system_information"])
 
@@ -86,7 +93,18 @@ def test_access_policies_come_before_the_signed_in_table_rules() -> None:
     rules = json.loads(str(generate_service_files(config)[ACCESS_CONTROL_JSON]))
 
     assert rules["tables"][0].get("user") == "superset"
-    assert rules["tables"][-1] == {"group": READ_GROUP, "privileges": ["SELECT"]}
+    assert rules["tables"][-2] == {"group": READ_GROUP, "privileges": ["SELECT"]}
+    # What is hidden from a person comes before the rule that lets them change tables.
+    people = [rule for rule in rules["tables"] if rule.get("user") == PEOPLE]
+    assert [rule["privileges"] for rule in people[:2]] == [[], ["SELECT"]]
+    assert "INSERT" in people[-1]["privileges"]
+
+
+def test_the_api_acts_for_people_under_the_name_it_was_given() -> None:
+    config = {**SIGNED_IN, "env": {"PHLO_API_TRINO_USER": "front-desk"}}
+    rules = json.loads(str(generate_service_files(config)[ACCESS_CONTROL_JSON]))
+
+    assert rules["impersonation"][0]["original_user"] == r"front\-desk"
 
 
 def test_without_either_block_only_stale_files_are_removed() -> None:

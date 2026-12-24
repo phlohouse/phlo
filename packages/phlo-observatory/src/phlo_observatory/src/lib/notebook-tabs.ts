@@ -5,7 +5,14 @@ import type { CellState, NotebookCell } from '@/lib/notebook'
 export type NotebookDraft = {
   cells: Array<NotebookCell>
   packages: Array<string>
-  saved: { cells: Array<NotebookCell>; packages: Array<string>; digest: string }
+  /** The role that is saved with it. Null follows the rest of Observatory. */
+  role: string | null
+  saved: {
+    cells: Array<NotebookCell>
+    packages: Array<string>
+    role: string | null
+    digest: string
+  }
   states: Record<string, CellState>
 }
 
@@ -48,6 +55,7 @@ export function dropDraft(env: string, path: string) {
 export function isDirty(draft: NotebookDraft | undefined) {
   if (!draft) return false
   return (
+    draft.role !== draft.saved.role ||
     JSON.stringify(draft.cells) !== JSON.stringify(draft.saved.cells) ||
     JSON.stringify(draft.packages) !== JSON.stringify(draft.saved.packages)
   )

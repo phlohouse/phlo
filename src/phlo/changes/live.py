@@ -88,9 +88,8 @@ def undo(root: Path, outcome: Outcome, *, by: str) -> Outcome:
     return outcome
 
 
-def commit(root: Path, files: list[ChangedFile], message: str) -> str:
+def commit(root: Path, paths: list[str], message: str) -> str:
     """Commit exactly these files, and return the commit's id."""
-    paths = [file.path for file in files]
     _git(root, "add", "--", *paths)
     _git(root, "commit", "--quiet", "-m", message, "--", *paths)
     return _git(root, "rev-parse", "HEAD").strip()

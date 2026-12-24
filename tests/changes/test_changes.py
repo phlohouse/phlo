@@ -224,7 +224,7 @@ def test_only_the_changed_files_are_committed(root: Path) -> None:
     (root / "phlo.yaml").write_text("name: other\n")
     change = a_change(root)
     live.put_live(root, change, by="ann")
-    commit = live.commit(root, change.files, "Count refunds too")
+    commit = live.commit(root, [file.path for file in change.files], "Count refunds too")
     assert git("show", "--name-only", "--format=%s", commit).split("\n\n") == [
         "Count refunds too",
         f"{MODEL}\n",

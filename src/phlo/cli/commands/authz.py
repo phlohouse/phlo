@@ -12,16 +12,19 @@ from __future__ import annotations
 
 import sys
 from contextlib import suppress
+from dataclasses import asdict
 from pathlib import Path
 
 import click
 
 from phlo.application.discovery import discover_capabilities
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.authz_identity import identity_group
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo.rbac.config import RBACConfigLoader
+from phlo.rbac.files import AccessPlan, AccessRefused, plan_access, write_access
+from phlo.rbac.show import Answer, answer
+from phlo.rbac.statements import Show, StatementInvalid, UseRole, read_statements
 from phlo.rbac.sync import SyncController
 
 logger = get_logger(__name__)
@@ -56,7 +59,116 @@ def authz_group():
     _ensure_capabilities_discovered()
 
 
-authz_group.add_command(identity_group)
+@authz_group.command("sql")
+@click.argument("statements", required=False)
+@click.option("--stdin", "from_stdin", is_flag=True, help="Read the statements from standard input")
+@click.option(
+    "--check", "check_only", is_flag=True, help="Say what would change, and change nothing"
+)
+@click.option("--by", help="Who asked for it, for the commit")
+@click.option("--why", help="The reason, for the commit")
+@json_option
+@require_mutation_authorization("authz.sql", when=lambda given: not given["check_only"])
+def access_sql(  # noqa: PLR0913 # reason: one parameter per option
+    statements: str | None,
+    from_stdin: bool,
+    check_only: bool,
+    by: str | None,
+    why: str | None,
+    output_json: bool,
+) -> None:
+    """Change or show who may do what, with the SQL that Observatory takes too.
+
+    It changes access/roles.yaml and access/policies.yaml, and phlo uses the new
+    rules right away.
+
+    Examples:
+        phlo authz sql "CREATE ROLE finance; GRANT SELECT ON SCHEMA gold TO ROLE finance"
+        phlo authz sql "GRANT ROLE finance TO USER anna@example.com"
+        phlo authz sql "SHOW USERS"
+    """
+    sql = sys.stdin.read() if from_stdin else statements
+    if not sql:
+        raise click.UsageError("Give the statements, or --stdin to read them.")
+    root = Path.cwd()
+    try:
+        asked = read_statements(sql)
+        shows = [one for one in asked if isinstance(one, Show)]
+        if shows:
+            if len(asked) > 1:
+                raise StatementInvalid("Run SHOW by itself.")
+            _print_answer(answer(RBACConfigLoader(root).load(), shows[0]), output_json)
+            return
+        changes = [one for one in asked if not isinstance(one, Show | UseRole)]
+        if len(changes) < len(asked):
+            raise StatementInvalid("USE ROLE is for the Query page and notebooks.")
+        plan = plan_access(root, changes)
+        if not check_only:
+            write_access(root, plan)
+    except (AccessRefused, StatementInvalid, FileNotFoundError, ValueError) as exc:
+        raise user_error(str(exc)) from exc
+    commit = None if check_only else _commit_access(root, plan, sql, by=by, why=why)
+    if output_json:
+        echo_json(
+            {
+                "did": plan.did,
+                "notes": plan.notes,
+                "newly_listed": plan.newly_listed,
+                "files": [asdict(change) for change in plan.files],
+                "commit": commit,
+            }
+        )
+        return
+    for line in [*plan.did, *plan.notes]:
+        click.echo(line)
+    if check_only and plan.files:
+        click.echo(f"This would change {' and '.join(change.path for change in plan.files)}.")
+
+
+def _print_answer(shown: Answer, output_json: bool) -> None:
+    if output_json:
+        echo_json({"columns": list(shown.columns), "rows": shown.rows})
+        return
+    if not shown.rows:
+        click.echo("Nothing.")
+        return
+    table = [
+        shown.columns,
+        *(tuple(_cell(row[key]) for key in shown.columns) for row in shown.rows),
+    ]
+    widths = [max(len(row[at]) for row in table) for at in range(len(shown.columns))]
+    for row in table:
+        click.echo(
+            "  ".join(text.ljust(width) for text, width in zip(row, widths, strict=True)).rstrip()
+        )
+
+
+def _cell(value: object) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    return "" if value is None else str(value)
+
+
+def _commit_access(
+    root: Path, plan: AccessPlan, sql: str, *, by: str | None, why: str | None
+) -> str | None:
+    """Commit the access files, in a project that keeps its changes in Git."""
+    from phlo.changes.live import commit
+    from phlo.config.project import load_project_model
+    from phlo.exceptions import PhloConfigError
+
+    if not plan.files or not load_project_model(root).changes.commit:
+        return None
+    message = "\n\n".join(
+        part
+        for part in (f"access: {plan.did[0]}", sql.strip(), why, f"Changed by {by}" if by else None)
+        if part
+    )
+    try:
+        return commit(root, [change.path for change in plan.files], message)
+    except PhloConfigError as exc:
+        click.echo(f"Warning: the files are written but not committed: {exc.message}", err=True)
+        return None
 
 
 @authz_group.command()

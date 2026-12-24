@@ -139,6 +139,14 @@ class ASecretValue(ASecret):
     value: Annotated[SecretStr, Field(min_length=1, max_length=20_000)]
 
 
+class AccessSql(_Details):
+    """Statements that change who may do what, who wrote them, and why."""
+
+    sql: str = Field(min_length=1, max_length=64 * 1024)
+    by: str = Field(min_length=1, max_length=320)
+    why: str | None = Field(default=None, max_length=4000)
+
+
 class SettingChanges(_Details):
     """New settings, each written as ``phlo settings set`` takes it."""
 
@@ -214,6 +222,15 @@ def _move(details: AMove) -> Command:
         *(["--ignore-sql"] if details.ignore_sql else []),
     ]
     return Command(["migrate", "stack", details.to, *accepted, "--yes", "--json"])
+
+
+def _access(details: AccessSql) -> Command:
+    why = [f"--why={details.why}"] if details.why else []
+    # Not an argument, because it can be long and start with a dash.
+    return Command(
+        ["authz", "sql", "--stdin", f"--by={details.by}", *why, "--json"],
+        secret_input=details.sql,
+    )
 
 
 def _tidy(details: TablesToTidy) -> Command:
@@ -478,6 +495,12 @@ KINDS: dict[str, HostJobKind] = {
             title="Change settings",
             details=SettingChanges,
             command=lambda details: Command(["settings", "set", *details.changes, "--json"]),
+        ),
+        HostJobKind(
+            name="access.change",
+            title="Change who may do what",
+            details=AccessSql,
+            command=_access,
         ),
         HostJobKind(
             name="upgrades.look",

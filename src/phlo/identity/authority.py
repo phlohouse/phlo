@@ -1,12 +1,15 @@
-"""Durable Phlo-owned membership and service-account authority."""
+"""The tokens of programs and the signatures of people, kept in the database.
+
+Who may do what is not kept here: ``access/roles.yaml`` says it.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import secrets
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
@@ -18,44 +21,14 @@ from phlo.plugins.observatory_settings import (
     StorageUnavailableError,
     get_settings_service,
 )
-from phlo.rbac.models import BUILT_IN_ROLES, BuiltInRole
 from phlo.security.mode import needs_second_factor
 
 _NAMESPACE = "phlo.identity.authority"
 _SCHEMA_VERSION = 1
-IdentityRole = BuiltInRole
-SUPPORTED_ROLES = BUILT_IN_ROLES
 
 
 class IdentityConflictError(ValueError):
     """Raised when an identity mutation conflicts with its current version."""
-
-
-@dataclass(frozen=True)
-class IdentityMember:
-    """Phlo's managed role assignment for one authenticated identity."""
-
-    subject: str
-    email: str | None
-    principal_type: str
-    roles: tuple[str, ...]
-    active: bool
-    version: int
-    created_at: str
-    updated_at: str
-
-
-@dataclass(frozen=True)
-class IdentityInvitation:
-    """Invitation metadata; the one-time secret is never stored."""
-
-    invitation_id: str
-    email: str
-    roles: tuple[str, ...]
-    status: str
-    invited_by: str
-    expires_at: str
-    created_at: str
 
 
 @dataclass(frozen=True)
@@ -64,7 +37,6 @@ class IdentityServiceAccount:
 
     subject: str
     name: str
-    roles: tuple[str, ...]
     active: bool
     version: int
     created_at: str
@@ -78,14 +50,6 @@ class StoredSignature:
     consumed_at: str | None
 
 
-def validate_roles(roles: Sequence[str]) -> tuple[str, ...]:
-    """Return canonical, de-duplicated role names or reject unknown roles."""
-    canonical = tuple(sorted(set(roles)))
-    if not canonical or any(role not in SUPPORTED_ROLES for role in canonical):
-        raise ValueError("One or more role names are invalid.")
-    return canonical
-
-
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -95,7 +59,7 @@ def _timestamp() -> str:
 
 
 class IdentityAuthority:
-    """Manage Phlo membership using the shared, transactional SettingsStore.
+    """Keep them in the shared, transactional SettingsStore.
 
     The authority occupies one settings record so its mutations use the store's
     atomic `mutate` operation. In PostgreSQL mode that operation serializes
@@ -111,197 +75,25 @@ class IdentityAuthority:
             store = get_settings_service()
         self._store = store
 
-    def members(self) -> list[IdentityMember]:
-        state = self._read()
-        return sorted(
-            (_member(subject, item) for subject, item in state["members"].items()),
-            key=lambda item: item.subject,
-        )
-
-    def member(self, subject: str) -> IdentityMember | None:
-        item = self._read()["members"].get(subject)
-        return _member(subject, item) if item is not None else None
-
-    def managed_roles(self, subject: str, principal_type: str) -> tuple[str, ...] | None:
-        """Return assigned roles, empty for disabled users, or None if unmanaged."""
-        state = self._read()
-        member = state["members"].get(subject)
-        if member is None:
-            account = state["service_accounts"].get(subject)
-            if account is None or not account["active"]:
-                return None
-            return tuple(account["roles"])
-        if member["principal_type"] != principal_type or not member["active"]:
-            return ()
-        return tuple(member["roles"])
-
-    def assign_roles(
-        self,
-        *,
-        subject: str,
-        email: str | None,
-        principal_type: str,
-        roles: list[str] | tuple[str, ...],
-        expected_version: int,
-        active: bool = True,
-    ) -> IdentityMember:
-        """Replace a member's role set only at the requested current version."""
-        if not subject.strip() or principal_type not in {"user", "service", "platform"}:
-            raise ValueError("Identity subject or type is invalid.")
-        canonical_roles = validate_roles(roles)
-        result: IdentityMember | None = None
-
-        def update(state: dict[str, Any]) -> dict[str, Any]:
-            nonlocal result
-            existing = state["members"].get(subject)
-            if existing is None and expected_version == 0:
-                now = _timestamp()
-                item = {
-                    "email": email.strip().casefold() if email else None,
-                    "principal_type": principal_type,
-                    "roles": list(canonical_roles),
-                    "active": active,
-                    "version": 1,
-                    "created_at": now,
-                    "updated_at": now,
-                }
-                state["members"][subject] = item
-                result = _member(subject, item)
-                return state
-            if existing is None or existing["version"] != expected_version:
-                raise IdentityConflictError("Member is missing or has changed.")
-            now = _timestamp()
-            item = {
-                **existing,
-                "email": email or existing["email"],
-                "roles": list(canonical_roles),
-                "active": active,
-                "version": expected_version + 1,
-                "updated_at": now,
-            }
-            state["members"][subject] = item
-            result = _member(subject, item)
-            return state
-
-        self._mutate(update)
-        assert result is not None
-        return result
-
-    def create_invitation(
-        self,
-        *,
-        email: str,
-        roles: list[str] | tuple[str, ...],
-        invited_by: str,
-        ttl: timedelta = timedelta(days=7),
-    ) -> tuple[IdentityInvitation, str]:
-        """Create an email-bound, one-time invitation and return its secret once.
-
-        An older one for the same email stops working.
-        """
-        normalized_email = email.strip().casefold()
-        if "@" not in normalized_email or ttl <= timedelta(0):
-            raise ValueError("Invitation email or expiry is invalid.")
-        canonical_roles = validate_roles(roles)
-        invitation_id = secrets.token_urlsafe(18)
-        token = secrets.token_urlsafe(32)
-        created_at = _now()
-        item = {
-            "email": normalized_email,
-            "roles": list(canonical_roles),
-            "status": "pending",
-            "invited_by": invited_by,
-            "expires_at": (created_at + ttl).isoformat(),
-            "created_at": created_at.isoformat(),
-            "token_hash": hashlib.sha256(token.encode()).hexdigest(),
-        }
-
-        def insert(state: dict[str, Any]) -> dict[str, Any]:
-            for invite in state["invitations"].values():
-                if invite["email"] == normalized_email and invite["status"] == "pending":
-                    # The newest one counts: it may be there to correct the role, or
-                    # because the other ran out or got lost.
-                    invite["status"] = "replaced"
-            state["invitations"][invitation_id] = item
-            return state
-
-        self._mutate(insert)
-        return _invitation(invitation_id, item), token
-
-    def invitations(self) -> list[IdentityInvitation]:
-        state = self._read()
-        return sorted(
-            (_invitation(identity, item) for identity, item in state["invitations"].items()),
-            key=lambda item: item.created_at,
-            reverse=True,
-        )
-
-    def accept_invitation(
-        self, *, token: str, subject: str, email: str, principal_type: str = "user"
-    ) -> IdentityMember:
-        """Accept a live invitation only for its matching authenticated email."""
-        if principal_type != "user" or not subject.strip():
-            raise ValueError("Only an authenticated user can accept an invitation.")
-        normalized_email = email.strip().casefold()
-        token_hash = hashlib.sha256(token.encode()).hexdigest()
-        result: IdentityMember | None = None
-
-        def accept(state: dict[str, Any]) -> dict[str, Any]:
-            nonlocal result
-            matches = [
-                (identity, invite)
-                for identity, invite in state["invitations"].items()
-                if secrets.compare_digest(invite["token_hash"], token_hash)
-            ]
-            if len(matches) != 1:
-                raise IdentityConflictError("Invitation is invalid or already used.")
-            invitation_id, invite = matches[0]
-            if (
-                invite["status"] != "pending"
-                or invite["email"] != normalized_email
-                or datetime.fromisoformat(invite["expires_at"]) <= _now()
-                or subject in state["members"]
-            ):
-                raise IdentityConflictError("Invitation is invalid, expired, or already used.")
-            now = _timestamp()
-            member_data = {
-                "email": normalized_email,
-                "principal_type": principal_type,
-                "roles": invite["roles"],
-                "active": True,
-                "version": 1,
-                "created_at": now,
-                "updated_at": now,
-            }
-            state["members"][subject] = member_data
-            state["invitations"][invitation_id] = {**invite, "status": "accepted"}
-            result = _member(subject, member_data)
-            return state
-
-        self._mutate(accept)
-        assert result is not None
-        return result
-
     def create_service_account(
         self,
         *,
         name: str,
-        roles: list[str] | tuple[str, ...],
         idempotency_key: str | None = None,
         actor_subject: str | None = None,
     ) -> tuple[IdentityServiceAccount, str]:
-        """Create a Phlo service identity and return its random bearer secret once."""
+        """Create a Phlo service identity and return its random bearer secret once.
+
+        ``access/roles.yaml`` says what it may do, as for everyone.
+        """
         if not name.strip():
             raise ValueError("Service-account name is required.")
         if idempotency_key is not None and (not idempotency_key.strip() or not actor_subject):
             raise ValueError("An actor is required when using an idempotency key.")
-        canonical_roles = validate_roles(roles)
         subject = f"phlo-service:{secrets.token_urlsafe(12)}"
         token = secrets.token_urlsafe(40)
         normalized_name = name.strip()
-        request_digest = hashlib.sha256(
-            f"{normalized_name}\0{','.join(canonical_roles)}".encode()
-        ).hexdigest()
+        request_digest = hashlib.sha256(normalized_name.encode()).hexdigest()
         operation_id = (
             hashlib.sha256(f"{actor_subject}\0{idempotency_key}".encode()).hexdigest()
             if idempotency_key is not None
@@ -309,7 +101,6 @@ class IdentityAuthority:
         )
         item = {
             "name": normalized_name,
-            "roles": list(canonical_roles),
             "active": True,
             "version": 1,
             "created_at": _timestamp(),
@@ -441,14 +232,27 @@ class IdentityAuthority:
         self._mutate(insert)
         return result
 
+    def note_signer_email(self, signature_id: str, email: str) -> None:
+        """Keep the signer's checked email, by which ``access/roles.yaml`` may name them."""
+
+        def note(state: dict[str, Any]) -> dict[str, Any]:
+            state["signatures"][signature_id]["signer_email"] = email
+            return state
+
+        self._mutate(note)
+
     def consume_signature(
         self,
         signature_id: str,
         expected: SignatureRequest,
         *,
         review: tuple[str, SignatureRequest] | None = None,
+        may_review: Callable[[str, str | None], bool] | None = None,
     ) -> bool:
-        """Consume exact approval and optional independent review atomically."""
+        """Consume exact approval and optional independent review atomically.
+
+        ``may_review`` says whether a person, by subject and checked email, may review.
+        """
         consumed = False
         assurances = {"mfa"} if needs_second_factor() else {"mfa", "session"}
 
@@ -457,7 +261,7 @@ class IdentityAuthority:
             intents = [(signature_id, expected)]
             if review is not None:
                 review_id, reviewer = review
-                member = state["members"].get(reviewer.signer_subject)
+                signed = state["signatures"].get(review_id, {})
                 if (
                     review_id == signature_id
                     or reviewer.signer_subject == expected.signer_subject
@@ -467,10 +271,8 @@ class IdentityAuthority:
                     or reviewer.record_type != expected.record_type
                     or reviewer.record_id != expected.record_id
                     or reviewer.record_version != expected.record_version
-                    or member is None
-                    or not member["active"]
-                    or member["principal_type"] != "user"
-                    or not {"admin", "operator"}.intersection(member["roles"])
+                    or may_review is None
+                    or not may_review(reviewer.signer_subject, signed.get("signer_email"))
                 ):
                     return state
                 intents.append(review)
@@ -532,8 +334,6 @@ class IdentityAuthority:
 def _empty_state() -> dict[str, Any]:
     return {
         "schema_version": _SCHEMA_VERSION,
-        "members": {},
-        "invitations": {},
         "service_accounts": {},
         "signatures": {},
         "operations": {},
@@ -542,8 +342,7 @@ def _empty_state() -> dict[str, Any]:
 
 def _validate_state(state: dict[str, Any]) -> dict[str, Any]:
     if state.get("schema_version") != _SCHEMA_VERSION or any(
-        not isinstance(state.get(key), dict)
-        for key in ("members", "invitations", "service_accounts", "signatures")
+        not isinstance(state.get(key), dict) for key in ("service_accounts", "signatures")
     ):
         raise StorageCorruptionError("Identity authority state is unavailable")
     state.setdefault("operations", {})
@@ -552,36 +351,10 @@ def _validate_state(state: dict[str, Any]) -> dict[str, Any]:
     return state
 
 
-def _member(subject: str, item: dict[str, Any]) -> IdentityMember:
-    return IdentityMember(
-        subject=subject,
-        email=item["email"],
-        principal_type=item["principal_type"],
-        roles=tuple(item["roles"]),
-        active=item["active"],
-        version=item["version"],
-        created_at=item["created_at"],
-        updated_at=item["updated_at"],
-    )
-
-
-def _invitation(identity: str, item: dict[str, Any]) -> IdentityInvitation:
-    return IdentityInvitation(
-        invitation_id=identity,
-        email=item["email"],
-        roles=tuple(item["roles"]),
-        status=item["status"],
-        invited_by=item["invited_by"],
-        expires_at=item["expires_at"],
-        created_at=item["created_at"],
-    )
-
-
 def _service_account(subject: str, item: dict[str, Any]) -> IdentityServiceAccount:
     return IdentityServiceAccount(
         subject=subject,
         name=item["name"],
-        roles=tuple(item["roles"]),
         active=item["active"],
         version=item["version"],
         created_at=item["created_at"],

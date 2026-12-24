@@ -75,6 +75,7 @@ from phlo.capabilities.specs import (
     SemanticSinkSpec,
     SettingsStoreSpec,
     SlingConnectionSpec,
+    SqlWriteSpec,
     TableStoreSpec,
     UiContributionSpec,
     WorkflowAuthoringSpec,
@@ -129,6 +130,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=ReadOnlyQuerySpec,
         key=lambda spec: spec.name,
         provider_method="get_read_only_queries",
+    ),
+    "sql_write": CapabilityFamilyDefinition(
+        name="sql_write",
+        spec_type=SqlWriteSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_sql_writers",
     ),
     "maintenance_executor": CapabilityFamilyDefinition(
         name="maintenance_executor",

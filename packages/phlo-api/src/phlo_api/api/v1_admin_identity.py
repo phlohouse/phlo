@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
+import asyncio
 import math
 from collections.abc import Callable
 from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
-from phlo.capabilities.authentication import NO_AUTH_USER
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
 from phlo.capabilities.interfaces import (
     AuthenticatedSession,
@@ -24,28 +22,33 @@ from phlo.compliance.signatures.step_up import project_challenge, what_signing_n
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.process import get_process_settings
 from phlo.identity.authority import (
-    SUPPORTED_ROLES,
     IdentityAuthority,
     IdentityConflictError,
-    IdentityInvitation,
-    IdentityMember,
-    IdentityRole,
     IdentityServiceAccount,
     StoredSignature,
-    validate_roles,
 )
-from phlo.identity.bridge import DEFAULT_GROUP_ROLE_MAPPING
+from phlo.identity.bridge import DEFAULT_GROUP_ROLE_MAPPING, checked_email
 from phlo.plugins.observatory_settings import (
     SettingsScope,
     StorageUnavailableError,
     get_settings_service,
     parse_operational_settings,
 )
-from phlo.rbac.models import CanonicalAction, CanonicalRBAC, SubjectAssignment
+from phlo.rbac.models import BUILT_IN_ROLES, CanonicalRBAC, SubjectAssignment
+from phlo.rbac.statements import StatementInvalid
 from phlo.security.enforcement import EnforcementContext
 from phlo.security.mode import is_regulated
 from pydantic import Field, field_validator
 
+from phlo_api.access_sql import (
+    AccessChanges,
+    AccessView,
+    AccessWork,
+    changing_access,
+    make_access_change,
+    plan_access_sql,
+    project_backend,
+)
 from phlo_api.api.authentication import authenticate_request, get_request_principal
 from phlo_api.api.authorization import (
     create_decision_context,
@@ -54,17 +57,13 @@ from phlo_api.api.authorization import (
 )
 from phlo_api.api.operation_controls import MutationRejected
 from phlo_api.api.v1_admin_audit import _audit_store
-from phlo_api.errors import BackendUnavailableError
+from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
+from phlo_api.sql_access import access_of
 from phlo_api.v1_contract import WireModel
 
 router = APIRouter(tags=["v1 admin identity"])
 
-Role = IdentityRole
 SignedAction = Literal[
-    "admin.member.roles.change",
-    "admin.invitation.create",
-    "admin.service_account.create",
-    "admin.service_account.revoke",
     "incident.resolve",
     "branch.merge",
     "staging.promote",
@@ -73,21 +72,6 @@ SignedAction = Literal[
 SignatureMeaningValue = Literal["approved", "released", "reviewed", "acknowledged", "authored"]
 _SETTINGS_KEY = "phlo.identity.admin-settings"
 _Result = TypeVar("_Result")
-
-
-class MemberView(WireModel):
-    subject: str
-    email: str | None
-    principal_type: str
-    roles: list[Role]
-    active: bool
-    version: int
-    created_at: str
-    updated_at: str
-
-
-class MemberPage(WireModel):
-    items: list[MemberView]
 
 
 class RolePolicyView(WireModel):
@@ -103,8 +87,8 @@ class RolePolicyView(WireModel):
 class RoleView(WireModel):
     name: str
     description: str | None = None
-    # Whether someone can get it here. The others exist only in roles.yaml.
-    assignable: bool
+    # phlo comes with it, so it cannot be dropped.
+    built_in: bool
     # People in these groups of the sign-in service have the role.
     groups: list[str]
     # Those that roles.yaml gives this role have these too.
@@ -120,14 +104,15 @@ class RoleSubjectView(WireModel):
     roles: list[str]
 
 
-AccessChanges = Literal["possible", "no_sign_in", "not_allowed", "second_factor", "not_kept"]
-
-
 class RoleCatalog(WireModel):
     assignment_scope: Literal["installation"] = "installation"
     policy_status: Literal["available", "unavailable"]
     # Whether you can give and take roles now, or what stands in the way.
     changes: AccessChanges
+    # Whether a program can get a token of its own: phlo keeps those in its database.
+    programs: bool
+    # Whether a change has to say why.
+    needs_reason: bool
     subjects: list[RoleSubjectView]
     items: list[RoleView]
 
@@ -137,47 +122,10 @@ class PermissionView(WireModel):
     reason_code: str | None
 
 
-class MemberRolesUpdate(WireModel):
-    expected_version: int = Field(ge=0)
-    roles: list[Role] = Field(min_length=1, max_length=6)
-    email: str | None = Field(default=None, max_length=320)
-    principal_type: Literal["user", "service", "platform"] = "user"
-    active: bool = True
-    signature_id: str = Field(min_length=1, max_length=100)
-
-
-class InvitationView(WireModel):
-    invitation_id: str
-    email: str
-    roles: list[Role]
-    status: str
-    invited_by: str
-    expires_at: str
-    created_at: str
-
-
-class InvitationCreated(InvitationView):
-    token: str
-
-
-class InvitationPage(WireModel):
-    items: list[InvitationView]
-
-
-class InvitationCreate(WireModel):
-    email: str = Field(min_length=3, max_length=320)
-    roles: list[Role] = Field(min_length=1, max_length=6)
-    signature_id: str = Field(min_length=1, max_length=100)
-
-
-class InvitationAccept(WireModel):
-    token: str = Field(min_length=20, max_length=200)
-
-
 class ServiceAccountView(WireModel):
     subject: str
     name: str
-    roles: list[Role]
+    roles: list[str]
     active: bool
     version: int
     created_at: str
@@ -189,8 +137,8 @@ class ServiceAccountPage(WireModel):
 
 class ServiceAccountCreate(WireModel):
     name: str = Field(min_length=1, max_length=120)
-    roles: list[Role] = Field(min_length=1, max_length=6)
-    signature_id: str = Field(min_length=1, max_length=100)
+    roles: list[str] = Field(min_length=1, max_length=50)
+    reason: str | None = Field(default=None, max_length=4000)
 
 
 class ServiceAccountCreated(WireModel):
@@ -201,9 +149,6 @@ class ServiceAccountCreated(WireModel):
 class SignatureCreate(WireModel):
     action: SignedAction
     target_type: Literal[
-        "member",
-        "invitation",
-        "service_account",
         "incident",
         "branch",
         "promotion",
@@ -291,41 +236,12 @@ def _audit(event: CanonicalAuditEvent) -> None:
         TamperEvidentAuditSink(store).write(event)
 
 
-def _view_member(member: IdentityMember) -> MemberView:
-    return MemberView.model_validate(
-        {
-            "subject": member.subject,
-            "email": member.email,
-            "principal_type": member.principal_type,
-            "roles": list(member.roles),
-            "active": member.active,
-            "version": member.version,
-            "created_at": member.created_at,
-            "updated_at": member.updated_at,
-        }
-    )
-
-
-def _view_invitation(invitation: IdentityInvitation) -> InvitationView:
-    return InvitationView.model_validate(
-        {
-            "invitation_id": invitation.invitation_id,
-            "email": invitation.email,
-            "roles": list(invitation.roles),
-            "status": invitation.status,
-            "invited_by": invitation.invited_by,
-            "expires_at": invitation.expires_at,
-            "created_at": invitation.created_at,
-        }
-    )
-
-
 def _view_service_account(account: IdentityServiceAccount) -> ServiceAccountView:
     return ServiceAccountView.model_validate(
         {
             "subject": account.subject,
             "name": account.name,
-            "roles": list(account.roles),
+            "roles": _service_roles(account.subject),
             "active": account.active,
             "version": account.version,
             "created_at": account.created_at,
@@ -408,13 +324,6 @@ def _consume_signature(
         raise error_type(
             status_code=409, detail="Signature is missing, stale, reused, or mismatched."
         )
-
-
-def _payload_version(expected_version: int, values: dict[str, object]) -> str:
-    digest = hashlib.sha256(
-        json.dumps(values, sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
-    return f"{expected_version}:{digest}"
 
 
 def _action_audit(
@@ -543,31 +452,13 @@ def _decide(
     return None if decision.reason_code == "backend_unavailable" else decision
 
 
-def _access_changes(request: Request) -> AccessChanges:
-    """Say whether this session can give and take roles, or what is missing for it."""
+def _keeps_tokens() -> bool:
+    """Whether this lakehouse has the database that keeps the tokens of programs."""
     try:
         _authority()
     except BackendUnavailableError:
-        # Switched off, or a lakehouse without the database that would keep them.
-        return "not_kept"
-    result = authenticate_request(request)
-    if result.principal is None or result.principal.subject == NO_AUTH_USER:
-        return "no_sign_in"
-    # Inviting, changing a role and taking back a token each have a rule of their own.
-    for resource_type in ("admin", "member", "service_account"):
-        may = _decide(
-            request,
-            result.principal,
-            CanonicalAction.ADMIN_MANAGE.value,
-            ResourceRef(resource_type=resource_type, resource_id="project"),
-            None,
-        )
-        if may is None or not may.allowed:
-            return "not_allowed"
-    session = result.session
-    if not isinstance(session, AuthenticatedSession):
-        return "second_factor"
-    return "possible" if project_challenge().challenge(session).success else "second_factor"
+        return False
+    return True
 
 
 def _role_groups(role: str) -> list[str]:
@@ -591,7 +482,9 @@ def v1_admin_roles(request: Request) -> RoleCatalog:
     assigned = configured.subjects if configured else SubjectAssignment()
     return RoleCatalog(
         policy_status="unavailable" if rules is None else "available",
-        changes=_access_changes(request),
+        changes=changing_access(request, access_of(request, "")),
+        programs=_keeps_tokens(),
+        needs_reason=is_regulated(),
         subjects=[
             RoleSubjectView(subject=subject, kind=kind, roles=roles)
             for kind, subjects in (("user", assigned.users), ("service", assigned.services))
@@ -601,7 +494,7 @@ def v1_admin_roles(request: Request) -> RoleCatalog:
             RoleView(
                 name=role,
                 description=defined[role].description if role in defined else None,
-                assignable=role in SUPPORTED_ROLES,
+                built_in=role in BUILT_IN_ROLES,
                 groups=_role_groups(role),
                 includes=(
                     sorted(configured.get_effective_roles(role) - {role})
@@ -622,7 +515,7 @@ def v1_admin_roles(request: Request) -> RoleCatalog:
                     if not rule.principal_roles or role in rule.principal_roles
                 ],
             )
-            for role in sorted({*SUPPORTED_ROLES, *defined})
+            for role in sorted({*BUILT_IN_ROLES, *defined})
         ],
     )
 
@@ -652,185 +545,10 @@ def v1_admin_permissions(
     return PermissionView(allowed=decision.allowed, reason_code=decision.reason_code)
 
 
-@router.get("/admin/members", response_model=MemberPage)
-def v1_admin_members() -> MemberPage:
-    """List the people who can sign in, with their roles."""
-    members = _identity_call(lambda: _authority().members())
-    return MemberPage(items=[_view_member(member) for member in members])
-
-
-@router.patch("/admin/members/{subject}/roles", response_model=MemberView)
-def v1_admin_member_roles(subject: str, payload: MemberRolesUpdate, request: Request) -> MemberView:
-    """Change the roles of one person."""
-    actor = _actor(request)
-    roles = list(validate_roles(payload.roles))
-    email = payload.email.strip().casefold() if payload.email else None
-    version = _payload_version(
-        payload.expected_version,
-        {
-            "roles": roles,
-            "active": payload.active,
-            "email": email,
-            "principal_type": payload.principal_type,
-        },
-    )
-    authority = _authority()
-    _consume_signature(
-        authority,
-        payload.signature_id,
-        _expected_signature(
-            actor=actor.subject,
-            action="admin.member.roles.change",
-            target_type="member",
-            target_id=subject,
-            target_version=version,
-        ),
-    )
-    _action_audit(
-        actor=actor,
-        action="admin.member.roles.change",
-        target_type="member",
-        target_id=subject,
-        signature_id=payload.signature_id,
-        outcome="attempted",
-    )
-    member = _identity_call(lambda: authority.member(subject))
-    if payload.expected_version == 0 and member is not None:
-        raise HTTPException(status_code=409, detail="Member already exists.")
-    if payload.expected_version > 0 and member is None:
-        raise HTTPException(status_code=404, detail="Member not found.")
-    if payload.expected_version == 0:
-        member_email = email
-        member_type = payload.principal_type
-    else:
-        if member is None:
-            raise HTTPException(status_code=404, detail="Member not found.")
-        member_email = member.email
-        member_type = member.principal_type
-    try:
-        updated = _identity_call(
-            lambda: authority.assign_roles(
-                subject=subject,
-                email=member_email,
-                principal_type=member_type,
-                roles=roles,
-                expected_version=payload.expected_version,
-                active=payload.active,
-            )
-        )
-    except IdentityConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    _action_audit(
-        actor=actor,
-        action="admin.member.roles.change",
-        target_type="member",
-        target_id=subject,
-        signature_id=payload.signature_id,
-    )
-    return _view_member(updated)
-
-
-@router.get("/admin/invitations", response_model=InvitationPage)
-def v1_admin_invitations() -> InvitationPage:
-    """List the people who are invited but have not joined yet."""
-    invitations = _identity_call(lambda: _authority().invitations())
-    return InvitationPage(items=[_view_invitation(item) for item in invitations])
-
-
-@router.post("/admin/invitations", response_model=InvitationCreated, status_code=201)
-def v1_admin_invitation_create(payload: InvitationCreate, request: Request) -> InvitationCreated:
-    """Invite a person and choose their roles."""
-    actor = _actor(request)
-    email = payload.email.strip().casefold()
-    roles = list(validate_roles(payload.roles))
-    version = _payload_version(0, {"email": email, "roles": roles})
-    authority = _authority()
-    _consume_signature(
-        authority,
-        payload.signature_id,
-        _expected_signature(
-            actor=actor.subject,
-            action="admin.invitation.create",
-            target_type="invitation",
-            target_id=email,
-            target_version=version,
-        ),
-    )
-    _action_audit(
-        actor=actor,
-        action="admin.invitation.create",
-        target_type="invitation",
-        target_id=email,
-        signature_id=payload.signature_id,
-        outcome="attempted",
-    )
-    try:
-        invitation, token = _identity_call(
-            lambda: authority.create_invitation(email=email, roles=roles, invited_by=actor.subject)
-        )
-    except IdentityConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    _action_audit(
-        actor=actor,
-        action="admin.invitation.create",
-        target_type="invitation",
-        target_id=invitation.invitation_id,
-        signature_id=payload.signature_id,
-    )
-    return InvitationCreated(**_view_invitation(invitation).model_dump(), token=token)
-
-
-@router.post("/invitations/accept", response_model=MemberView)
-def v1_invitation_accept(payload: InvitationAccept, request: Request) -> MemberView:
-    """Accept an invitation."""
-    actor = _actor(request)
-    if actor.email is None:
-        raise HTTPException(status_code=403, detail="Authenticated email is required.")
-    actor_email = actor.email
-    _audit(
-        CanonicalAuditEvent(
-            event_type=AuditEventType.MUTATION,
-            surface="phlo-api",
-            actor_subject=actor.subject,
-            actor_type=actor.principal_type,
-            actor_roles=actor.groups,
-            authentication_source=actor.issuer or "phlo-authentication",
-            action="admin.invitation.accept",
-            resource_type="invitation",
-            resource_id=actor_email.casefold(),
-            decision="skip",
-            reason_code="invitation_accept_attempt",
-            outcome="attempted",
-        )
-    )
-    try:
-        member = _identity_call(
-            lambda: _authority().accept_invitation(
-                token=payload.token,
-                subject=actor.subject,
-                email=actor_email,
-                principal_type=actor.principal_type,
-            )
-        )
-    except IdentityConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    _audit(
-        CanonicalAuditEvent(
-            event_type=AuditEventType.MUTATION,
-            surface="phlo-api",
-            actor_subject=actor.subject,
-            actor_type=actor.principal_type,
-            actor_roles=actor.groups,
-            authentication_source=actor.issuer or "phlo-authentication",
-            action="admin.invitation.accept",
-            resource_type="member",
-            resource_id=member.subject,
-            decision="allow",
-            reason_code="invitation_accepted",
-            outcome="success",
-        )
-    )
-    return _view_member(member)
+def _service_roles(subject: str) -> list[str]:
+    backend = project_backend()
+    rbac = backend.rbac if backend is not None else None
+    return list(rbac.roles.subjects.services.get(subject) or ()) if rbac is not None else []
 
 
 @router.get("/admin/service-accounts", response_model=ServiceAccountPage)
@@ -841,100 +559,95 @@ def v1_admin_service_accounts() -> ServiceAccountPage:
 
 
 @router.post("/admin/service-accounts", response_model=ServiceAccountCreated, status_code=201)
-def v1_admin_service_account_create(
+async def v1_admin_service_account_create(
     payload: ServiceAccountCreate,
     request: Request,
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
 ) -> ServiceAccountCreated:
     """Make an account for a program. Its token is shown once."""
     actor = _actor(request)
-    name = payload.name.strip()
-    roles = list(validate_roles(payload.roles))
-    version = _payload_version(0, {"name": name, "roles": roles})
     authority = _authority()
-    _consume_signature(
-        authority,
-        payload.signature_id,
-        _expected_signature(
-            actor=actor.subject,
-            action="admin.service_account.create",
-            target_type="service_account",
-            target_id=name,
-            target_version=version,
-        ),
-    )
-    _action_audit(
-        actor=actor,
-        action="admin.service_account.create",
-        target_type="service_account",
-        target_id=name,
-        signature_id=payload.signature_id,
-        outcome="attempted",
-    )
+    roles = ", ".join(_quoted(role) for role in payload.roles)
+
+    def giving(subject: str) -> AccessWork:
+        sql = f"GRANT ROLE {roles} TO SERVICE {_quoted(subject)}"
+        return _planned(request, sql, payload.reason)
+
+    # Before there is a token, so that a refusal leaves none behind.
+    giving("phlo-service:new")
     try:
-        account, token = _identity_call(
+        account, token = await asyncio.to_thread(
+            _identity_call,
             lambda: authority.create_service_account(
-                name=name,
-                roles=roles,
+                name=payload.name.strip(),
                 idempotency_key=idempotency_key,
                 actor_subject=actor.subject,
-            )
+            ),
         )
     except IdentityConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    _action_audit(
-        actor=actor,
-        action="admin.service_account.create",
-        target_type="service_account",
-        target_id=account.subject,
-        signature_id=payload.signature_id,
-    )
+    try:
+        await make_access_change(giving(account.subject))
+    except Exception:
+        # Nobody saw the token yet, and without roles it would only confuse.
+        await asyncio.to_thread(authority.revoke_service_account, account.subject, account.version)
+        raise
     return ServiceAccountCreated(account=_view_service_account(account), token=token)
 
 
 @router.delete("/admin/service-accounts/{subject}", response_model=ServiceAccountView)
-def v1_admin_service_account_revoke(
+async def v1_admin_service_account_revoke(
     subject: str,
     request: Request,
     expected_version: Annotated[int, Header(ge=1)],
-    signature_id: Annotated[str, Header(min_length=1, max_length=100)],
+    reason: Annotated[str | None, Query(max_length=4000)] = None,
 ) -> ServiceAccountView:
     """Stop a program's account from working."""
-    actor = _actor(request)
+    work = _planned(request, f"DROP SERVICE IF EXISTS {_quoted(subject)}", reason)
     authority = _authority()
-    _consume_signature(
-        authority,
-        signature_id,
-        _expected_signature(
-            actor=actor.subject,
-            action="admin.service_account.revoke",
-            target_type="service_account",
-            target_id=subject,
-            target_version=str(expected_version),
-        ),
-    )
-    _action_audit(
-        actor=actor,
-        action="admin.service_account.revoke",
-        target_type="service_account",
-        target_id=subject,
-        signature_id=signature_id,
-        outcome="attempted",
-    )
     try:
-        account = _identity_call(
-            lambda: authority.revoke_service_account(subject, expected_version)
+        account = await asyncio.to_thread(
+            _identity_call, lambda: authority.revoke_service_account(subject, expected_version)
         )
     except IdentityConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    _action_audit(
-        actor=actor,
-        action="admin.service_account.revoke",
-        target_type="service_account",
-        target_id=subject,
-        signature_id=signature_id,
-    )
+    # The token has stopped working by now, whatever happens to its line in the file.
+    await make_access_change(work)
     return _view_service_account(account)
+
+
+def _quoted(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _planned(request: Request, sql: str, reason: str | None) -> AccessWork:
+    """Statements about access that this caller may run, or the reason why not."""
+    try:
+        work = plan_access_sql(request, _actor(request), sql, access_of(request, ""), reason=reason)
+    except StatementInvalid as exc:
+        raise UnprocessableInputError(str(exc), code="statement_invalid") from exc
+    if work is None or work.plan is None:
+        raise UnprocessableInputError(
+            "Send statements that change access, such as GRANT ROLE.", code="statement_invalid"
+        )
+    return work
+
+
+class AccessChange(WireModel):
+    sql: str = Field(min_length=1, max_length=64 * 1024)
+    # Kept in the audit log, and in the commit where the project commits its changes.
+    reason: str | None = Field(default=None, max_length=4000)
+    check: bool = Field(default=False, description="Say what would change, and change nothing.")
+
+
+@router.post("/admin/access", response_model=AccessView)
+async def v1_admin_access_change(payload: AccessChange, request: Request) -> AccessView:
+    """Change who may do what, with statements such as ``GRANT ROLE analyst TO USER anna``."""
+    work = _planned(request, payload.sql, payload.reason)
+    if not payload.check:
+        await make_access_change(work)
+    assert work.view is not None
+    return work.view
 
 
 @router.post("/signatures", response_model=SignatureView, status_code=201)
@@ -1017,6 +730,8 @@ def v1_signature_create(
             },
         )
     )
+    if email := checked_email(result.principal):
+        _identity_call(lambda: authority.note_signer_email(record.signature_id, email))
     stored = next(
         item
         for item in _identity_call(lambda: authority.signatures(record.signer_subject))

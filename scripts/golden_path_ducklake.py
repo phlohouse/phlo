@@ -489,7 +489,7 @@ def _verify_observatory_query(run: GoldenPathRun, env: str) -> None:
         engine = _browser(
             session,
             "eval",
-            "document.querySelector('[title^=\"Only reads\"]')?.textContent.split(',')[0].trim()",
+            "document.querySelector('[title^=\"Stops at\"]')?.textContent.split(',')[0].trim()",
         ).get("result")
         _expect(engine == "DuckDB", f"Query page engine is {engine!r}, expected DuckDB")
         _browser(session, "click", ".cm-content")

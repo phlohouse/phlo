@@ -6,14 +6,22 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { pageKey } from './nav-items'
 import { BrandMark, EnvSwitcher, NavPageLink, useCurrentPage } from './sidebar'
+import { ObservatoryRole } from './role-picker'
 import { ThemeToggleButton } from './theme-switch'
 import { useCommandPalette } from './command-palette'
 import type { NavArea } from './nav-items'
+import type { RolesOfSomeone } from './role-picker'
 import type { NavBadges } from './sidebar'
 import type { Env } from '@/lib/data/types'
 
 /** Phone header: brand, environment, search, theme. Shown below the lg breakpoint. */
-export function MobileTopBar({ env }: { env: Env }) {
+export function MobileTopBar({
+  env,
+  identity,
+}: {
+  env: Env
+  identity: RolesOfSomeone
+}) {
   const { setOpen } = useCommandPalette()
   return (
     <header className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line bg-card px-4 lg:hidden">
@@ -26,6 +34,12 @@ export function MobileTopBar({ env }: { env: Env }) {
         <BrandMark className="size-7" />
       </Link>
       <EnvSwitcher env={env} compact />
+      {identity.usable_roles.length > 1 || identity.role ? (
+        <ObservatoryRole
+          identity={identity}
+          className="max-w-[30vw] text-xs text-muted-foreground"
+        />
+      ) : null}
       <Button
         variant="ghost"
         size="icon"

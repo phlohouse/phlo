@@ -17,10 +17,6 @@ not a schema of the lake, such as the hidden DuckLake catalogue, is refused.
 
 from __future__ import annotations
 
-import asyncio
-import contextlib
-import threading
-import time
 from collections.abc import Callable
 from typing import Any
 
@@ -29,24 +25,22 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryBudget,
     ReadOnlyQueryInvalid,
     ReadOnlyQueryLimitExceeded,
-    ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
     TableDescription,
     unreadable_sql,
 )
 from phlo.config.project import get_default_environment_ref
-from phlo.exceptions import redact_sensitive_text
 from sqlglot import exp, parse
 from sqlglot.errors import SqlglotError
 
-from phlo_duckdb import access_policies
 from phlo_duckdb.access_policies import AccessPolicyViolation, LakeLayout, apply_access_policies
-from phlo_duckdb.engine import (
-    open_store,
-    quote_literal,
-    start_duckdb,
-    table_store_attachment,
-    take_turn,
+from phlo_duckdb.engine import quote_literal, table_store_attachment
+from phlo_duckdb.sessions import (
+    Session,
+    bounded,
+    open_lake,
+    policies_in_force,
+    rejected,
 )
 
 _MAX_SQL_BYTES = 64 * 1024
@@ -213,78 +207,24 @@ class DuckDBReadOnlyQuery:
         """Run ``statement``; with ``user_sql``, its policy-applied form replaces ``_USER_SQL``."""
         if not 1 <= limit <= budget.rows:
             raise ValueError("Query limit is outside the supported range.")
-        holder: dict[str, Any] = {}
-        ready = threading.Event()
-        task = asyncio.create_task(
-            asyncio.to_thread(self._run, statement, limit, holder, ready, user_sql)
+        result = await bounded(
+            lambda session: self._run(statement, limit, session, user_sql),
+            seconds=budget.seconds,
+            should_cancel=should_cancel,
         )
-        deadline = time.monotonic() + budget.seconds
-        try:
-            while not task.done():
-                if should_cancel is not None and should_cancel():
-                    self._interrupt(holder, ready)
-                    raise ReadOnlyQueryUnavailable("The query was cancelled.")
-                if time.monotonic() >= deadline:
-                    self._interrupt(holder, ready)
-                    raise ReadOnlyQueryLimitExceeded(
-                        "The query exceeded its execution time budget."
-                    )
-                await asyncio.wait({task}, timeout=0.25)
-            result = task.result()
-        finally:
-            if not task.done():
-                task.cancel()
         if len(str(result).encode("utf-8")) > budget.response_bytes:
             raise ReadOnlyQueryLimitExceeded("The query result exceeded its size budget.")
         return result
 
     @staticmethod
-    def _interrupt(holder: dict[str, Any], ready: threading.Event) -> None:
-        if ready.wait(timeout=1) and holder.get("conn") is not None:
-            # Best effort; the connection closes anyway.
-            with contextlib.suppress(Exception):
-                holder["conn"].interrupt()
-
-    @staticmethod
     def _run(
         statement: str,
         limit: int,
-        holder: dict[str, Any],
-        ready: threading.Event,
+        session: Session,
         user_sql: str | None = None,
     ) -> dict[str, Any]:
-        try:
-            policies = access_policies.configured_policies()
-        except ValueError as exc:
-            ready.set()
-            raise ReadOnlyQueryUnavailable(
-                f"access_policies are invalid, so nothing is served: {exc}"
-            ) from exc
-        with contextlib.ExitStack() as opened:
-            try:
-                attachment = table_store_attachment(read_only=True)
-                # Before the turn: the first start downloads the extensions.
-                conn = start_duckdb(attachment)
-                try:
-                    opened.enter_context(take_turn(attachment))
-                finally:
-                    # Closed before the turn is over, or without one.
-                    opened.callback(conn.close)
-                open_store(conn, attachment)
-            except Exception as exc:
-                ready.set()
-                raise ReadOnlyQueryUnavailable(
-                    f"The DuckDB lake could not be opened. {redact_sensitive_text(str(exc))}"
-                ) from exc
-            holder["conn"] = conn
-            ready.set()
-            if attachment.locations:
-                # The store's own locations (catalog, table files) stay
-                # readable; every other file and URL is closed below.
-                listed = ", ".join(quote_literal(location) for location in attachment.locations)
-                conn.execute(f"SET allowed_directories = [{listed}]")
-            conn.execute("SET enable_external_access = false")
-            conn.execute("SET lock_configuration = true")
+        policies = policies_in_force()
+        with open_lake(session, read_only=True) as (attachment, conn):
             if user_sql is not None:
                 try:
                     applied = apply_access_policies(
@@ -298,10 +238,7 @@ class DuckDBReadOnlyQuery:
                 description = cursor.description or []
                 rows = cursor.fetchall()
             except Exception as exc:  # the driver raises its own error types
-                raise ReadOnlyQueryRejected(
-                    f"DuckDB rejected the query ({type(exc).__name__}).",
-                    error_name=type(exc).__name__,
-                ) from exc
+                raise rejected(exc, policies, "query") from exc
         names = [column[0] for column in description]
         return {
             "columns": [

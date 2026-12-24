@@ -206,7 +206,7 @@ function useGoBack(versions: AssetSnapshots, chosen: Version) {
   return { state, goBack }
 }
 
-function GoBack({
+export function GoBack({
   versions,
   chosen,
   when,

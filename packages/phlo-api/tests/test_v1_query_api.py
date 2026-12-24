@@ -20,7 +20,7 @@ from phlo_api.observatory_api.v1_preview import PreviewQueryRejected, PreviewUna
 
 
 @pytest.fixture
-def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path):
+def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path, data_access):
     monkeypatch.setenv(
         "PHLO_V1_ENVIRONMENTS",
         json.dumps(
@@ -49,6 +49,9 @@ def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path):
         v1_query,
         "get_request_principal",
         lambda _request: AuthPrincipal(subject="analyst", principal_type="user", groups=()),
+    )
+    monkeypatch.setattr(
+        v1_query, "access_of", lambda _request, env, **_kwargs: data_access(env=env)
     )
     # The selected engine is Trino, whatever other engine plugins this test run has installed.
     monkeypatch.setattr(
@@ -209,6 +212,7 @@ def test_catalog_refs_and_engines_are_resolved_from_each_environment(query_api):
             "sql_dialect": "trino",
             "can_explain": True,
             "can_browse": True,
+            "can_write": True,
         }
     ]
     assert client.get("/api/v1/query/catalog?env=invalid").status_code == 422
@@ -334,7 +338,7 @@ def test_catalog_outage_is_not_reported_as_an_empty_catalog(query_api, monkeypat
 def test_query_rejects_writes_and_staging_catalog_qualification(query_api, tmp_path):
     client, calls = query_api
     for sql in (
-        "DELETE FROM analytics.orders",
+        "CALL system.runtime.kill_query('x')",
         "SELECT * FROM warehouse_staging.analytics.orders",
         "SELECT 1; SELECT 2",
     ):
@@ -738,6 +742,7 @@ def test_query_page_runs_on_any_selected_engine(query_api, monkeypatch):
             "sql_dialect": "duckdb",
             "can_explain": False,
             "can_browse": False,
+            "can_write": False,
         }
     ]
     submitted = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT 1 AS n"})

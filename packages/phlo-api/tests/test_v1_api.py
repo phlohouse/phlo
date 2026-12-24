@@ -6,6 +6,7 @@ import asyncio
 import itertools
 import json
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -106,6 +107,7 @@ def client(monkeypatch):
             subject="alice", principal_type="user", roles=("operator",)
         ),
     )
+    monkeypatch.setattr(v1, "held_roles", lambda _request: ("operator",))
     monkeypatch.setattr(security_manifest, "is_regulated", lambda: False)
     monkeypatch.setattr(v1, "is_regulated", lambda: False)
     calls = []
@@ -188,6 +190,8 @@ def test_identity_and_environment_scoped_services(client):
         "principal_type": "user",
         "email": "alice@example.org",
         "roles": ["operator"],
+        "role": None,
+        "usable_roles": ["operator"],
         "permissions": {
             "prod": ["service.read", "run.read"],
             "staging": ["service.read", "run.read"],
@@ -433,7 +437,7 @@ def test_single_configured_environment_keeps_unavailable_default_and_denies_unkn
     assert http.get("/api/v1/services?env=sandbox").status_code == 200
 
 
-def test_policy_filters_environments_and_denies_cross_environment_read(client):
+def test_policy_filters_environments_and_denies_cross_environment_read(client, data_access):
     http, _, urls, monkeypatch, _ = client
 
     class ProdOnly:
@@ -445,6 +449,9 @@ def test_policy_filters_environments_and_denies_cross_environment_read(client):
 
     monkeypatch.setattr(security_manifest, "get_authorization_backend", lambda: ProdOnly())
     monkeypatch.setattr(v1, "get_authorization_backend", lambda: ProdOnly())
+    monkeypatch.setattr(
+        v1, "access_of", lambda _request, env: replace(data_access(env=env), backend=ProdOnly())
+    )
     assert http.get("/api/v1/me").json()["permissions"]["staging"] == []
     assert http.get("/api/v1/environments").json()["items"] == [
         {"env": "prod", "status": "available"}

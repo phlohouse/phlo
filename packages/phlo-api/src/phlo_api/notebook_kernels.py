@@ -221,6 +221,8 @@ class ExecutionResult:
     outputs: list[KernelOutput]
     truncated: bool = False
     table: dict[str, Any] | None = None
+    # After USE ROLE: the role for the cells that follow, and the roles that count then.
+    use_role: dict[str, Any] | None = None
 
 
 KernelState = Literal["installing", "starting", "ready", "failed"]
@@ -1088,6 +1090,7 @@ def _result_dict(result: ExecutionResult) -> dict[str, Any]:
         "outputs": [asdict(output) for output in result.outputs],
         "truncated": result.truncated,
         "table": result.table,
+        "use_role": result.use_role,
     }
 
 

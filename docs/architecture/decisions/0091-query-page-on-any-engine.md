@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-08).
+Accepted (2026-12-08). Amended by [ADR 0158](0158-change-data-and-access-with-sql.md): SQL that changes tables takes a path of its own.
 
 - Decision owner: Phlo project maintainers
 - Builds on ADR 0082 (declared capabilities, not engine names), ADR 0088 (read-only query per engine) and ADR 0089 (DuckLake and DuckDB local stack).

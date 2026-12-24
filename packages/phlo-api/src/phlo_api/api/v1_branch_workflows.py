@@ -26,6 +26,7 @@ from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.env import project_env_value
 from pydantic import Field
 
+from phlo_api.access_sql import project_backend
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
     MutationDeferred,
@@ -584,6 +585,14 @@ async def _requires_independent_review(
     return any(layers.get(key, key.split(".")[0]) not in {"bronze", "silver"} for key in keys)
 
 
+def _may_review(subject: str, email: str | None) -> bool:
+    """Whether the project's own files make this person an operator or an admin."""
+    backend = project_backend()
+    rbac = backend.rbac if backend is not None else None
+    roles = rbac.assigned_roles(subject, "user", email) if rbac is not None else None
+    return not {"admin", "operator"}.isdisjoint(roles or ())
+
+
 def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest) -> None:
     from dataclasses import replace
 
@@ -599,26 +608,20 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
             409, "Gold or unclassified changes require a different reviewer's signature."
         )
     authority = v1_admin_identity._authority()
-    member = authority.member(payload.reviewer_subject)
-    if (
-        member is None
-        or not member.active
-        or member.principal_type != "user"
-        or not {"admin", "operator"}.intersection(member.roles)
-    ):
-        raise MutationDeferred(
-            409, "The gold reviewer must be an active authorised human operator."
-        )
-    reviewed = replace(expected, signer_subject=member.subject, meaning=SignatureMeaning.REVIEWED)
+    reviewed = replace(
+        expected, signer_subject=payload.reviewer_subject, meaning=SignatureMeaning.REVIEWED
+    )
     review_id = payload.review_signature_id
     if not v1_admin_identity._identity_call(
         lambda: authority.consume_signature(
-            payload.signature_id, expected, review=(review_id, reviewed)
+            payload.signature_id, expected, review=(review_id, reviewed), may_review=_may_review
         )
     ):
         # Neither signature is consumed unless both are valid.
         raise MutationRejected(
-            409, "Approval or independent review is missing, stale, reused or invalid."
+            409,
+            "Approval or independent review is missing, stale, reused or invalid. "
+            "access/roles.yaml has to name the reviewer as an operator or an admin.",
         )
 
 

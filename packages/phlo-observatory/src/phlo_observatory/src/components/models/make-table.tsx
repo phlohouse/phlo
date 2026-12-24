@@ -24,6 +24,8 @@ export type TableQuery = {
   sql: string
   /** Where it was written, for whoever reads the model later. */
   origin?: string
+  /** The table is there already, and nothing updates it. */
+  exists?: boolean
 }
 
 function Form({
@@ -124,7 +126,9 @@ export function MakeTable({
     <Dialog open={query !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>Make it a table</DialogTitle>
+          <DialogTitle>
+            {query?.exists ? 'Make it a model' : 'Make it a table'}
+          </DialogTitle>
           <DialogDescription>
             phlo keeps the answer as a table and builds it again when the tables
             it reads are updated. You can try it on a private copy before it

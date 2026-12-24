@@ -26,6 +26,8 @@ async function optionalPermittedRead<T>(request: Promise<T>) {
     if (error instanceof PhloApiError && error.status === 401) throw error
     return {
       state: 'unavailable' as const,
+      // Not a fault: the person, or the role they work in, may not read it.
+      denied: error instanceof PhloApiError && error.status === 403,
       error:
         error instanceof Error ? error.message : 'Phlo API is unavailable.',
     }
@@ -86,6 +88,23 @@ export const getEnvironments = createServerFn({ method: 'GET' })
     }
   })
 
+const roleChoiceSchema = z.object({
+  role: z.string().nullable(),
+  roles: z.array(z.string()),
+})
+
+/** What USE ROLE asks for, once the API agrees that this person has that role. */
+export const readRoleChange = createServerFn({ method: 'POST' })
+  .validator(z.object({ sql: z.string().min(1).max(1000) }))
+  .handler(({ data }) =>
+    phloApi('api/v1/me/role', roleChoiceSchema, {
+      method: 'POST',
+      body: { sql: data.sql },
+      // From any role you can go to another one of yours.
+      role: null,
+    }),
+  )
+
 export const getShell = createServerFn({ method: 'GET' })
   .validator(environmentSchema)
   .handler(async ({ data: env }) => {
@@ -98,8 +117,8 @@ export const getShell = createServerFn({ method: 'GET' })
       extensions,
       adminSettings,
     ] = await Promise.all([
-      optionalRead(readActivity(env, '24h')),
-      optionalRead(
+      optionalPermittedRead(readActivity(env, '24h')),
+      optionalPermittedRead(
         phloApi(`api/v1/services?env=${env}`, servicesSchema, { env }),
       ),
       phloApi(
@@ -109,10 +128,12 @@ export const getShell = createServerFn({ method: 'GET' })
           email: z.string().nullable(),
           principal_type: z.string(),
           roles: z.array(z.string()),
+          role: z.string().nullable(),
+          usable_roles: z.array(z.string()),
           permissions: z.record(z.string(), z.array(z.string())),
         }),
       ),
-      optionalRead(
+      optionalPermittedRead(
         phloApi(`api/v1/incidents?env=${env}&limit=100`, incidentsPageSchema, {
           env,
         }),
@@ -139,7 +160,7 @@ export const getShell = createServerFn({ method: 'GET' })
         serviceList.state === 'available' ? serviceList.data.items : null,
       panelErrors: [activity, serviceList, incidents].flatMap(
         (result, index) =>
-          result.state === 'unavailable'
+          result.state === 'unavailable' && !result.denied
             ? [
                 {
                   panel: ['Runs', 'Services', 'Incidents'][index],

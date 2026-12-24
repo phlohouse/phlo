@@ -97,7 +97,7 @@ def _plain(value: Any) -> Any:
 
 
 @pytest.fixture
-def semantic_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+def semantic_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, data_access):
     monkeypatch.setenv(
         "PHLO_V1_ENVIRONMENTS",
         json.dumps({"prod": {"dagster_location": "prod", "nessie_ref": "main"}}),
@@ -110,6 +110,7 @@ def semantic_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         v1_semantic, "resolve_read_only_query", lambda name=None: ("example", engine)
     )
     monkeypatch.setattr(v1_query, "resolve_read_only_query", lambda: ("example", engine))
+    monkeypatch.setattr(v1_query, "access_of", lambda _request, env: data_access(env=env))
     principal = AuthPrincipal(subject="analyst", principal_type="user", groups=())
     monkeypatch.setattr(v1_query, "get_request_principal", lambda _request: principal)
     monkeypatch.setattr(v1_semantic, "get_request_principal", lambda _request: principal)

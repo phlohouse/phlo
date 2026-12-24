@@ -48,7 +48,13 @@ _EVERYWHERE: Mapping[BuiltInRole, tuple[_Rule, ...]] = {
 # An action and the kind of thing it is for, in each environment.
 _IN_ENVIRONMENT: Mapping[BuiltInRole, tuple[tuple[str, str], ...]] = {
     "viewer": (("*.read", "*"),),
-    "analyst": (("*.read", "*"), ("dataset.query", "*"), ("object.write", "project")),
+    # run.execute on the project runs notebooks. Pipelines take asset.execute.
+    "analyst": (
+        ("*.read", "*"),
+        ("dataset.query", "*"),
+        ("object.write", "project"),
+        ("run.execute", "project"),
+    ),
     "developer": (
         ("*.read", "*"),
         ("dataset.query", "*"),
@@ -115,6 +121,27 @@ def starting_rules(
             for index, pattern in enumerate(_in_environment(environment))
         )
     return added
+
+
+# What everyone needs to find their way: which services there are and how the runs went. Saved
+# queries and notebooks are theirs to write, and a notebook reads tables only as their role may.
+_A_NEW_ROLE: tuple[_Rule, ...] = (
+    ("platform_metadata.read", "platform_metadata", ("*",)),
+    ("service.read", "service", ("project", "name=*")),
+    ("run.read", "run", ("project_id=*",)),
+    ("object.read", "*", ("env=*",)),
+    ("object.write", "project", ("env=*",)),
+    ("run.execute", "project", ("env=*",)),
+)
+
+
+def rules_of_a_new_role(role: str) -> list[dict[str, Any]]:
+    """Return what a role that somebody makes may do before it is given any table."""
+    return [
+        _rule(role, _ANYWHERE, action, kind, pattern, index)
+        for action, kind, patterns in _A_NEW_ROLE
+        for index, pattern in enumerate(patterns)
+    ]
 
 
 def _in_environment(environment: str) -> tuple[str, str]:

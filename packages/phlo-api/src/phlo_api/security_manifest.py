@@ -17,11 +17,13 @@ from typing import Any, NoReturn
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
-from phlo.capabilities import DecisionContext, ResourceRef
+from phlo.capabilities import AuthPrincipal, DecisionContext, ResourceRef
 from phlo.config.process import get_process_settings
+from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.rbac.models import CanonicalAction
 from phlo.security import enforce, is_regulated
+from phlo.security.enforcement import EnforcementContext
 from phlo.security.mode import (
     audit_enabled,
     explicit_authorization_opt_out,
@@ -30,7 +32,7 @@ from phlo.security.mode import (
 from starlette.responses import JSONResponse
 from starlette.routing import Match
 
-from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
 from phlo_api.api.authorization import (
     create_decision_context,
     get_authorization_backend,
@@ -38,6 +40,7 @@ from phlo_api.api.authorization import (
     resolve_request_principal,
 )
 from phlo_api.route_table import flat_routes
+from phlo_api.sql_access import KNOWS_TABLES, some_table_allows
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,9 @@ class OperationSpec:
     public: bool = False
     # Whoever signed in may call it. The operation itself decides the rest.
     any_signed_in: bool = False
+    # A rule that allows one of these on some table is enough to get in. The
+    # operation checks each table that it reads, or shows only what the caller asked.
+    enough_on_a_table: tuple[str, ...] = ()
     resource_keys: tuple[str, ...] = ()
     resource_sources: tuple[tuple[str, str], ...] = ()
     methods: tuple[str, ...] = ()
@@ -74,6 +80,8 @@ def _specs(
     resource_type: str,
     resource_keys: tuple[str, ...] = (),
     resource_sources: tuple[tuple[str, str], ...] = (),
+    any_signed_in: bool = False,
+    enough_on_a_table: tuple[str, ...] = (),
 ) -> tuple[OperationSpec, ...]:
     return tuple(
         OperationSpec(
@@ -83,6 +91,8 @@ def _specs(
             resource_type=resource_type,
             resource_keys=resource_keys,
             resource_sources=resource_sources,
+            any_signed_in=any_signed_in,
+            enough_on_a_table=enough_on_a_table,
         )
         for name in names
     )
@@ -100,7 +110,21 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         public=True,
     ),
     *_specs(
-        ("v1_me", "v1_environments", "v1_action_availability", "v1_source_kinds"),
+        ("v1_me", "v1_me_role"),
+        action=CanonicalAction.PLATFORM_METADATA_READ.value,
+        resource_type="platform_metadata",
+        # Someone who works in a role that may do little still has to see which one it is.
+        any_signed_in=True,
+    ),
+    *_specs(
+        ("v1_environments", "v1_action_availability"),
+        action=CanonicalAction.PLATFORM_METADATA_READ.value,
+        resource_type="platform_metadata",
+        # Whoever may read some table needs these to open a page at all.
+        enough_on_a_table=KNOWS_TABLES,
+    ),
+    *_specs(
+        ("v1_source_kinds",),
         action=CanonicalAction.PLATFORM_METADATA_READ.value,
         resource_type="platform_metadata",
     ),
@@ -165,8 +189,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_admin_settings_get",
             "v1_admin_roles",
             "v1_admin_permissions",
-            "v1_admin_members",
-            "v1_admin_invitations",
             "v1_admin_service_accounts",
             "v1_signatures",
             "v1_host_jobs",
@@ -181,7 +203,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_admin_settings_put",
-            "v1_admin_invitation_create",
+            "v1_admin_access_change",
             "v1_admin_service_account_create",
             "v1_signature_create",
         ),
@@ -198,13 +220,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         ),
         action=CanonicalAction.ADMIN_MANAGE.value,
         resource_type="host",
-    ),
-    *_specs(
-        ("v1_admin_member_roles",),
-        action=CanonicalAction.ADMIN_MANAGE.value,
-        resource_type="member",
-        resource_keys=("subject",),
-        resource_sources=(("subject", "path"),),
     ),
     *_specs(
         ("v1_admin_service_account_revoke",),
@@ -227,21 +242,21 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_keys=("package_name",),
         resource_sources=(("package_name", "path"),),
     ),
-    # Someone who was invited has no role yet, so no rule can allow them this. The
-    # operation asks for the invitation's token and the email it was made for.
-    OperationSpec(
-        operation_name="v1_invitation_accept",
-        surface="http",
-        action=CanonicalAction.OBJECT_WRITE.value,
-        resource_type="invitation",
-        any_signed_in=True,
-    ),
     *_specs(
-        ("v1_services", "v1_readiness"),
+        ("v1_services",),
         action=CanonicalAction.SERVICE_READ.value,
         resource_type="service",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
+    ),
+    *_specs(
+        ("v1_readiness",),
+        action=CanonicalAction.SERVICE_READ.value,
+        resource_type="service",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        # The Query page asks whether a query can run.
+        enough_on_a_table=KNOWS_TABLES,
     ),
     *_specs(
         ("v1_assets", "v1_sources", "v1_layers", "v1_overview", "v1_transform"),
@@ -426,6 +441,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="catalog",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
+        enough_on_a_table=KNOWS_TABLES,
     ),
     *_specs(
         (
@@ -715,6 +731,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
+        enough_on_a_table=KNOWS_TABLES,
     ),
     *_specs(
         (
@@ -722,8 +739,19 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_query_explain",
             "v1_query_cancel",
             "v1_query_catalog_sample",
-            "v1_semantic_query",
         ),
+        action=CanonicalAction.DATASET_QUERY.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        # Each table is checked, whether the SQL reads it or changes it.
+        enough_on_a_table=(
+            CanonicalAction.DATASET_QUERY.value,
+            CanonicalAction.DATASET_WRITE.value,
+        ),
+    ),
+    *_specs(
+        ("v1_semantic_query",),
         action=CanonicalAction.DATASET_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
@@ -1308,6 +1336,23 @@ def _validate_v1_principal_and_selection(
             )
 
 
+def _require_role_held(request: Request, principal: AuthPrincipal) -> None:
+    """Refuse a request that names a role its caller does not have."""
+    role = getattr(principal, "attributes", {}).get(ROLE_IN_USE)
+    CURRENT_ROLE.set(role)
+    if role is None:
+        return
+    try:
+        if is_regulated():
+            EnforcementContext.get_instance().canonicalize(principal)
+        else:
+            resolve_request_principal(request, require_auth=True)
+    except RoleNotHeldError as exc:
+        raise HTTPException(
+            status_code=403, detail={"error": "role_not_held", "reason": str(exc)}
+        ) from exc
+
+
 def _audit_decision(
     principal: Any,
     spec: OperationSpec,
@@ -1327,7 +1372,6 @@ def _audit_decision(
     required = allowed and _requires_durable_audit(spec.action)
     if allowed and not required:
         return
-    from phlo.security.enforcement import EnforcementContext
 
     try:
         EnforcementContext.get_instance().audit_emitter.emit_authorization(
@@ -1371,6 +1415,7 @@ async def enforce_http_operation(
     if auth_principal is None:
         _raise_unauthorized()
     _validate_v1_principal_and_selection(request, spec, auth_principal)
+    _require_role_held(request, auth_principal)
     if spec.any_signed_in:
         return
 
@@ -1401,12 +1446,17 @@ async def enforce_http_operation(
                 status_code=503,
                 detail={"error": "service_unavailable", "reason": "authorization_unavailable"},
             )
-        if not result.allowed:
-            raise HTTPException(
-                status_code=403,
-                detail={"error": "forbidden", "reason": "access_denied"},
-            )
-        return
+        if result.allowed:
+            return
+        if spec.enough_on_a_table:
+            enforcement = EnforcementContext.get_instance()
+            roles = enforcement.canonicalize(auth_principal).roles
+            if some_table_allows(enforcement.authorization_backend, roles, spec.enough_on_a_table):
+                return
+        raise HTTPException(
+            status_code=403,
+            detail={"error": "forbidden", "reason": "access_denied"},
+        )
 
     principal = resolve_request_principal(request, require_auth=True)
     if principal is None:
@@ -1423,17 +1473,21 @@ async def enforce_http_operation(
             status_code=503,
             detail={"error": "service_unavailable", "reason": "authorization_unavailable"},
         )
+    allowed = decision.allowed or (
+        bool(spec.enough_on_a_table)
+        and some_table_allows(backend, principal.roles, spec.enough_on_a_table)
+    )
     if audit_enabled():
         _audit_decision(
             principal,
             spec,
             resource,
-            allowed=decision.allowed,
+            allowed=allowed,
             reason_code=decision.reason_code,
             policy_id=decision.policy_id,
             correlation_id=correlation_id,
         )
-    if not decision.allowed:
+    if not allowed:
         raise HTTPException(
             status_code=403,
             detail={"error": "forbidden", "reason": "access_denied"},

@@ -24,6 +24,16 @@ export type ScheduleChange = {
   enabled: boolean
 }
 
+/** Whose access the runs have, and what saving does to that. */
+function whoseAccess(schedule: NotebookSchedule | null) {
+  if (!schedule)
+    return 'Runs use your access. A missed run is not caught up later.'
+  if (!schedule.approved)
+    return `Paused: the notebook changed since ${schedule.owner} scheduled it. Save to resume it with your access.`
+  const role = schedule.role ? ` in the role ${schedule.role}` : ''
+  return `Runs as ${schedule.owner}${role}. Saving makes you the owner, so runs use your access.`
+}
+
 export function ScheduleDialog({
   open,
   onOpenChange,
@@ -129,11 +139,7 @@ export function ScheduleDialog({
             {enabled ? 'On' : 'Paused'}
           </label>
           <p className="text-xs text-muted-foreground">
-            {schedule
-              ? schedule.approved
-                ? `Runs as ${schedule.owner}. Saving makes you the owner, so runs use your access.`
-                : `Paused: the notebook changed since ${schedule.owner} scheduled it. Save to resume it with your access.`
-              : 'Runs use your access. A missed run is not caught up later.'}
+            {whoseAccess(schedule)}
           </p>
           {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>

@@ -3,7 +3,9 @@ import { PostgreSQL, keywordCompletionSource } from '@codemirror/lang-sql'
 import { getCatalogObjects } from '@/lib/data/api/catalog'
 import { completePython } from '@/lib/data/api/notebooks'
 import { sqlReads } from '@/lib/notebook'
+import { keptRole } from '@/lib/data/api/role'
 import type { CatalogObject } from '@/lib/data/api/catalog'
+import type { NotebookRole } from '@/lib/data/api/role'
 import type {
   Completion,
   CompletionContext,
@@ -11,17 +13,27 @@ import type {
   CompletionSource,
 } from '@codemirror/autocomplete'
 
+type Reader = { env: string; role: NotebookRole }
+
 const keywords = keywordCompletionSource(PostgreSQL, true)
 
 /** One catalog level, fetched once per page load and shared by every cell. */
 const levels = new Map<string, Promise<Array<CatalogObject>>>()
 let catalogName: string | null = null
 
-function level(env: string, schema?: string, table?: string) {
-  const id = [env, schema ?? '', table ?? ''].join('\u0000')
+function level({ env, role }: Reader, schema?: string, table?: string) {
+  // Another role reads other tables.
+  const id = JSON.stringify([
+    env,
+    role === undefined ? keptRole() : role,
+    schema,
+    table,
+  ])
   let found = levels.get(id)
   if (!found) {
-    found = getCatalogObjects({ data: { env, schema, table, offset: 0 } }).then(
+    found = getCatalogObjects({
+      data: { env, role, schema, table, offset: 0 },
+    }).then(
       (result) => {
         if (result.state !== 'available') return []
         catalogName = result.page.catalog
@@ -52,24 +64,24 @@ function option(item: CatalogObject): Completion {
 }
 
 /** What the dotted name before the cursor points into: schemas, tables or columns. */
-async function dotted(env: string, parts: Array<string>) {
-  const known = catalogName ?? (await level(env).then(() => catalogName))
+async function dotted(reader: Reader, parts: Array<string>) {
+  const known = catalogName ?? (await level(reader).then(() => catalogName))
   const path = parts[0] === known ? parts.slice(1) : parts
-  if (path.length === 0) return level(env)
-  if (path.length === 1) return level(env, path[0])
-  return level(env, path[0], path[1])
+  if (path.length === 0) return level(reader)
+  if (path.length === 1) return level(reader, path[0])
+  return level(reader, path[0], path[1])
 }
 
 /** Columns of the tables this cell already reads, so `SELECT` lists complete too. */
-async function readColumns(env: string, source: string) {
-  const known = catalogName ?? (await level(env).then(() => catalogName))
+async function readColumns(reader: Reader, source: string) {
+  const known = catalogName ?? (await level(reader).then(() => catalogName))
   const tables = sqlReads(source).slice(0, 6)
   const columns = await Promise.all(
     tables.map((name) => {
       const parts = name.split('.')
       const path = parts[0] === known ? parts.slice(1) : parts
       return path.length === 2
-        ? level(env, path[0], path[1])
+        ? level(reader, path[0], path[1])
         : Promise.resolve([])
     }),
   )
@@ -80,10 +92,13 @@ export function sqlCompletion(
   env: string,
   /** Result names earlier cells bound, for DuckDB cells */
   results: () => Array<string>,
+  /** The role of a notebook, when it has its own */
+  role: () => NotebookRole = () => undefined,
 ): CompletionSource {
   return async (
     context: CompletionContext,
   ): Promise<CompletionResult | null> => {
+    const reader = { env, role: role() }
     const word = context.matchBefore(/(?:"[^"]*"|[\w$]+|\.)*$/)
     if (!word || (word.from === word.to && !context.explicit)) return null
     const text = word.text
@@ -91,12 +106,12 @@ export function sqlCompletion(
     const typed = parts.pop() ?? ''
     const from = word.to - typed.length
     if (parts.length > 0) {
-      const items = await dotted(env, parts.map(unquote))
+      const items = await dotted(reader, parts.map(unquote))
       return { from, options: items.map(option), validFor: /^[\w$]*$/ }
     }
     const [schemas, columns, words] = await Promise.all([
-      level(env),
-      readColumns(env, context.state.doc.toString()),
+      level(reader),
+      readColumns(reader, context.state.doc.toString()),
       Promise.resolve(keywords(context)),
     ])
     const options: Array<Completion> = [

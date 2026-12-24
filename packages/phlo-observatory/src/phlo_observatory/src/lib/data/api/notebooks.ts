@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { PhloApiError, environmentSchema, phloApi } from './client'
+import { roleSchema } from './role'
 
 const resultName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/)
 export const notebookPathSchema = z
@@ -26,6 +27,7 @@ const scheduleSchema = z.object({
   cron: z.string(),
   env: environmentSchema,
   owner: z.string(),
+  role: z.string().nullable().default(null),
   approved: z.boolean().default(true),
   enabled: z.boolean(),
 })
@@ -37,6 +39,8 @@ const notebookSchema = z.object({
   cells: z.array(cellSchema),
   packages: z.array(z.string()),
   schedule: scheduleSchema.nullable(),
+  // The role that its SQL works in. Null follows the rest of Observatory.
+  role: z.string().nullable().default(null),
   access: z.object({
     edit: z.boolean(),
     run: z.boolean(),
@@ -95,6 +99,11 @@ const runSchema = z.object({
   ),
   truncated: z.boolean(),
   table: tableSchema.nullable(),
+  // After USE ROLE: the role of the cells that follow.
+  use_role: z
+    .object({ role: z.string().nullable(), roles: z.array(z.string()) })
+    .nullable()
+    .default(null),
 })
 const runViewSchema = z.object({
   id: z.string(),
@@ -266,6 +275,7 @@ export const saveNotebook = createServerFn({ method: 'POST' })
     pathInput.extend({
       cells: z.array(cellSchema).max(500),
       packages: z.array(z.string().max(200)).max(50).default([]),
+      role: roleSchema,
       expected_digest: digestSchema.nullable(),
     }),
   )
@@ -282,6 +292,7 @@ export const saveNotebook = createServerFn({ method: 'POST' })
             body: {
               cells: data.cells,
               packages: data.packages,
+              role: data.role ?? null,
               expected_digest: data.expected_digest,
             },
           },
@@ -447,6 +458,7 @@ export const startCellRun = createServerFn({ method: 'POST' })
       query_engine: engineName.nullable().optional(),
       cell_id: z.string().min(1).max(64),
       path: notebookPathSchema,
+      role: roleSchema,
     }),
   )
   .handler(({ data }) =>
@@ -456,6 +468,7 @@ export const startCellRun = createServerFn({ method: 'POST' })
         runViewSchema,
         {
           env: data.env,
+          role: data.role,
           method: 'POST',
           body: {
             kind: data.kind,

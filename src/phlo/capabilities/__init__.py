@@ -225,6 +225,7 @@ from phlo.capabilities.resolver import (
     missing_required_capabilities,
     resolve_capability,
     resolve_read_only_query,
+    resolve_sql_write,
 )
 from phlo.capabilities.runtime import (
     DataInterval,
@@ -292,12 +293,14 @@ from phlo.capabilities.specs import (
     SemanticSinkSpec,
     SettingsStoreSpec,
     SlingConnectionSpec,
+    SqlWriteSpec,
     TableStoreSpec,
     WatchSpec,
     WorkflowAuthoringSpec,
     WorkflowValidationSpec,
     is_blocking_severity,
 )
+from phlo.capabilities.sql_write import SqlChange, SqlChangeResult, SqlWriteEngine
 from phlo.capabilities.support import (
     CapabilitySupport,
     IngestionSupport,
@@ -484,6 +487,10 @@ __all__ = [
     "ReadOnlyQuerySpec",
     "ReadOnlyQueryUnavailable",
     "SlingConnectionSpec",
+    "SqlChange",
+    "SqlChangeResult",
+    "SqlWriteEngine",
+    "SqlWriteSpec",
     "RegulatedSurfaceSpec",
     "RequestContext",
     "ResourceRef",
@@ -569,6 +576,7 @@ __all__ = [
     "resolve_runtime_ref",
     "resolve_capability",
     "resolve_read_only_query",
+    "resolve_sql_write",
     "routing_from_context",
     "TelemetryRecorder",
     "validate_proposal_request",

@@ -1,6 +1,6 @@
 # Use notebooks in Observatory
 
-A notebook answers a question with SQL and Python side by side, and keeps the working. In Observatory, SQL cells run on your lakehouse, and each result is ready to use in Python as a pandas data frame. Notebooks only read the lakehouse, and they are saved as ordinary Jupyter files in your project's `notebooks/` folder.
+A notebook answers a question with SQL and Python side by side, and keeps the working. In Observatory, SQL cells run on your lakehouse, and each result is ready to use in Python as a pandas data frame. SQL cells can also [change tables](change-tables-with-sql.md) that your role lets you. Notebooks are saved as ordinary Jupyter files in your project's `notebooks/` folder.
 
 Notebooks are a preview feature. They are off until you add them.
 
@@ -46,6 +46,7 @@ Shift+Enter runs one cell. To run a cell on another query engine, or to query th
 | Run it on a timetable | **Choose a time**, beside the notebook |
 | Start from a query you already have | **Add to a notebook**, under its answer on the Query page |
 | Keep a SQL cell's answer as a table | The cell's **...** menu, [**Make it a table**](change-a-model.md#make-a-table-from-a-query) |
+| Run its SQL in one of your roles | The role at the top of the notebook, or `USE ROLE` in a cell ([how roles work](../reference/auth-and-access.md#work-in-one-role)) |
 | Commit it from the browser | **Share > Commit to git**, once it is [turned on](#commit-notebooks-to-git) |
 | Clear the Python state | The **Python 3** menu, **Restart kernel** |
 
@@ -63,17 +64,19 @@ If you [decide yourself who may do what](secure-the-stack.md#decide-who-may-do-w
 | --- | --- |
 | Open and save notebooks | `object.read` and `object.write` |
 | Start a kernel | `run.execute` |
-| Run SQL cells | `dataset.query` |
+| Run SQL cells | `dataset.query`, and `dataset.write` to change tables |
 | Schedule a notebook | `run.manage` |
 | Make a table from a cell | `object.write`, and `asset.manage` to put it live |
 
 ## Which engine SQL cells use
 
-Cells use your project's query engine, and can only read:
+Cells use your project's query engine. Queries take a path that can only read:
 
 - **Trino:** the read-only `trino-preview` server, in every environment. The [Query page](set-up-observatory-locally.md#query-page) uses the same one.
 - **ClickHouse:** the server's `readonly` mode, in the default environment only, because ClickHouse has no branches.
 - **DuckDB:** inside the API.
+
+SQL that [changes a table](change-tables-with-sql.md) takes another path, on Trino and DuckDB.
 
 A cell can use another engine if you have added one, for example with `phlo services add clickhouse`. Choose it in the cell's header. If you remove that engine later, the cell fails and says so.
 
@@ -172,7 +175,8 @@ project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone).
 signed over the notebook path, the schedule and the notebook's code. If anyone
 else edits a scheduled notebook, the schedule pauses until its owner saves the
 notebook or sets the schedule again. A schedule also pauses if its owner loses
-`run.execute` or, for notebooks with SQL cells, `dataset.query`.
+`run.execute`, the role that the notebook uses or, for notebooks with SQL
+cells, `dataset.query`.
 
 ## Limits
 

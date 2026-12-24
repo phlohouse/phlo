@@ -16,7 +16,9 @@ unchanged for every service that declares nothing. Two declarations take part:
   several identities. One marked ``when: <block>.<key>`` takes part only when
   that phlo.yaml setting is ``true``; the engine declares the read-only
   ``phlo-reader`` identity for tools outside the stack this way
-  (``when: connect.reader``, see ``phlo connect``).
+  (``when: connect.reader``, see ``phlo connect``). One marked
+  ``for_people: true`` may also run a statement in the name of a person whose
+  rights it has checked; the API does so for SQL that changes a table.
 
 * a project lists query users that are not services (people, BI tools,
   downstream consumers) in ``phlo.yaml``::
@@ -63,6 +65,7 @@ unchanged for every service that declares nothing. Two declarations take part:
 from __future__ import annotations
 
 import copy
+import os
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -91,6 +94,7 @@ class QueryIdentity:
     user: str
     access: str
     password: str | None
+    for_people: bool = False
 
     def line(self) -> str:
         """The identity as the engine reads it; Compose fills in the password.
@@ -104,6 +108,7 @@ class QueryIdentity:
 
 
 _KEYS = {"user", "access", "password"}
+_OPTIONAL = {"when", "for_people"}
 
 
 def _setting_on(config: Mapping[str, Any], path: str) -> bool:
@@ -125,9 +130,10 @@ def parse_query_identities(
     entries = declared if isinstance(declared, list) else [declared]
     identities: list[QueryIdentity] = []
     for entry in entries:
-        if not isinstance(entry, Mapping) or not (_KEYS <= set(entry) <= {*_KEYS, "when"}):
+        if not isinstance(entry, Mapping) or not (_KEYS <= set(entry) <= _KEYS | _OPTIONAL):
             raise ValueError(
-                f"{service.name}: query_identity takes user, access, password and optional when"
+                f"{service.name}: query_identity takes user, access, password and optional "
+                "when and for_people"
             )
         when = entry.get("when")
         if when is not None and not (
@@ -148,8 +154,29 @@ def parse_query_identities(
             )
         if when is not None and not _setting_on(config or {}, when):
             continue
-        identities.append(QueryIdentity(service.name, user, access, password))
+        identities.append(
+            QueryIdentity(service.name, user, access, password, entry.get("for_people") is True)
+        )
     return identities
+
+
+def identities_for_people(config: Mapping[str, Any] | None = None) -> list[str]:
+    """The users that may act in the name of a person, of every installed service."""
+    from phlo.connect.context import expand
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    environment = {**_text_settings(config), **os.environ}
+    return [
+        expand(identity.user, environment)
+        for service in ServiceDiscovery().discover().values()
+        for identity in parse_query_identities(service, config)
+        if identity.for_people
+    ]
+
+
+def _text_settings(config: Mapping[str, Any] | None) -> dict[str, str]:
+    env = (config or {}).get("env")
+    return {str(key): str(value) for key, value in env.items()} if isinstance(env, Mapping) else {}
 
 
 def parse_query_identity(service: ServiceDefinition) -> QueryIdentity | None:

@@ -14,9 +14,11 @@ and authorization test suites.
 from __future__ import annotations
 
 import fnmatch
-from collections.abc import Mapping
+import threading
+import time
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import (
     AuthorizationDecision,
@@ -27,7 +29,11 @@ from phlo.capabilities.interfaces import (
 from phlo.capabilities.registry import register_capability
 from phlo.capabilities.specs import AuthorizationPolicyBackendSpec
 from phlo.capabilities.support import CapabilitySupport
+from phlo.config.layout import POLICIES_FILE, ROLES_FILE
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from phlo.rbac.config import RBACConfigLoader
 
 logger = get_logger(__name__)
 
@@ -62,26 +68,19 @@ class DefaultAuthorizationPolicyBackend:
         policies: list[dict[str, Any]] | None = None,
         rbac: Any = None,
     ):
-        self.rbac = rbac
+        self._rbac = rbac
         if policies is None and rbac is not None:
-            policies = [
-                {
-                    "policy_id": policy.policy_id,
-                    "effect": policy.effect.value,
-                    "principal": {
-                        "roles": policy.principal_roles,
-                        "attributes": dict(policy.principal_attributes),
-                    },
-                    "action": policy.action,
-                    "resource": {
-                        "type": policy.resource_type,
-                        "id_pattern": policy.resource_id_pattern,
-                        "attributes": dict(policy.resource_attributes),
-                    },
-                }
-                for policy in rbac.policies.policies
-            ]
-        self._policies = self._parse_policies(policies or [])
+            policies = _as_configs(rbac.policies.policies)
+        self._rules = self._parse_policies(policies or [])
+
+    @property
+    def rbac(self) -> Any:
+        """The project's roles and rules as its files have them, or ``None``."""
+        return self._rbac
+
+    @property
+    def _policies(self) -> list[PolicyRule]:
+        return self._rules
 
     def policy_rules(self) -> tuple[PolicyRule, ...]:
         """Return the loaded rules for administrative inspection, not grants.
@@ -250,6 +249,93 @@ class DefaultAuthorizationPolicyBackend:
         return True
 
 
+def _as_configs(policies: Iterable[Any]) -> list[dict[str, Any]]:
+    return [
+        {
+            "policy_id": policy.policy_id,
+            "effect": policy.effect.value,
+            "principal": {
+                "roles": policy.principal_roles,
+                "attributes": dict(policy.principal_attributes),
+            },
+            "action": policy.action,
+            "resource": {
+                "type": policy.resource_type,
+                "id_pattern": policy.resource_id_pattern,
+                "attributes": dict(policy.resource_attributes),
+            },
+        }
+        for policy in policies
+    ]
+
+
+class ProjectAuthorizationPolicyBackend(DefaultAuthorizationPolicyBackend):
+    """The rules of the project's access files, read again when somebody changes them.
+
+    A change that is not valid changes nothing: the rules of before stay until
+    the files are right again.
+    """
+
+    # How long an answer may rest on files that have changed since.
+    LOOKS_AGAIN_AFTER = 0.5
+
+    def __init__(self, loader: RBACConfigLoader, *, policies: Any = None, rbac: Any = None) -> None:
+        super().__init__(None if policies is None else _as_configs(policies), rbac)
+        self._loader = loader
+        self._lock = threading.Lock()
+        self._stamps = self._stamps_now()
+        self._looked_at = time.monotonic()
+
+    @property
+    def rbac(self) -> Any:
+        """The project's roles and rules as its files have them now."""
+        self._look()
+        return self._rbac
+
+    @property
+    def _policies(self) -> list[PolicyRule]:
+        self._look()
+        return self._rules
+
+    def refresh(self) -> None:
+        """See a change to the files right away."""
+        self._look(now=True)
+
+    def _stamps_now(self) -> tuple[tuple[int, int, int] | None, ...]:
+        stamps: list[tuple[int, int, int] | None] = []
+        for name in (ROLES_FILE, POLICIES_FILE):
+            try:
+                info = (self._loader.root / name).stat()
+            except OSError:
+                stamps.append(None)
+            else:
+                stamps.append((info.st_mtime_ns, info.st_size, info.st_ino))
+        return tuple(stamps)
+
+    def _look(self, *, now: bool = False) -> None:
+        if not now and time.monotonic() - self._looked_at < self.LOOKS_AGAIN_AFTER:
+            return
+        with self._lock:
+            stamps = self._stamps_now()
+            self._looked_at = time.monotonic()
+            if stamps == self._stamps:
+                return
+            self._stamps = stamps
+            try:
+                rbac = self._loader.load()
+                rules = self._parse_policies(_as_configs(rbac.policies.policies))
+            except Exception as exc:  # reason: any broken file leaves the rules of before
+                logger.warning(
+                    "authorization_files_invalid",
+                    reason=str(exc),
+                    effect="The roles and rules of before the change still hold",
+                    hint="Run `phlo authz validate`",
+                )
+                return
+            self._rbac, self._rules = rbac, rules
+            logger.info("authorization_files_read_again", version=rbac.version_hash)
+
+
 def register_default_capability_providers(*, rbac: Any = None) -> None:
     """Register the default backend from the authoritative project policy file."""
     from phlo.config.project import _default_project_root
@@ -280,26 +366,7 @@ def register_default_capability_providers(*, rbac: Any = None) -> None:
         "authorization_policy_backend",
         AuthorizationPolicyBackendSpec(
             name="default",
-            provider=DefaultAuthorizationPolicyBackend(
-                policies=[
-                    {
-                        "policy_id": policy.policy_id,
-                        "effect": policy.effect.value,
-                        "principal": {
-                            "roles": policy.principal_roles,
-                            "attributes": dict(policy.principal_attributes),
-                        },
-                        "action": policy.action,
-                        "resource": {
-                            "type": policy.resource_type,
-                            "id_pattern": policy.resource_id_pattern,
-                            "attributes": dict(policy.resource_attributes),
-                        },
-                    }
-                    for policy in policies
-                ],
-                rbac=rbac,
-            ),
+            provider=ProjectAuthorizationPolicyBackend(loader, policies=policies, rbac=rbac),
             metadata={
                 "policy_format": "rbac",
                 "default_policies": [policy.policy_id for policy in policies],

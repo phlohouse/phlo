@@ -181,6 +181,9 @@ dev:
   depends_on: []
   command: [phlo, worker]
   cwd: "{project_root}"
+  environment:
+    # It is the stack's worker, though not in a container.
+    PHLO_DBOS_IN_WORKER: "true"
 
 hooks:
   post_start:

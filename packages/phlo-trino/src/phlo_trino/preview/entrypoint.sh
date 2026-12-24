@@ -99,11 +99,8 @@ cp "$source_dir/ca.pem" "$config/secrets/ca.pem"
 
 # One read-only catalog per environment: the main Iceberg catalog pinned to
 # that environment's Nessie ref.
-while read -r catalog ref; do
-    if ! [[ "$catalog" =~ ^[a-z_][a-z0-9_]*$ && "$ref" =~ ^[A-Za-z0-9._-]+$ ]]; then
-        echo "trino-preview: refusing catalog '$catalog' for ref '$ref'." >&2
-        exit 1
-    fi
+catalog_of_ref() {
+    local catalog="$1" ref="$2"
     {
         each_line /etc/trino-source/iceberg.properties | while IFS= read -r line; do
             case "$line" in
@@ -114,11 +111,29 @@ while read -r catalog ref; do
         echo "iceberg.rest-catalog.prefix=$ref"
         echo "iceberg.security=READ_ONLY"
     } >"$config/catalog/$catalog.properties"
+}
+# A view names its tables in the main Trino's catalog of the branch that it was
+# made on, so that name has to mean the same here. No preview identity may read
+# through it: the access rules leave it to the views.
+catalog_of_ref iceberg main
+while read -r catalog ref; do
+    if ! [[ "$catalog" =~ ^[a-z_][a-z0-9_]*$ && "$ref" =~ ^[A-Za-z0-9._-]+$ ]]; then
+        echo "trino-preview: refusing catalog '$catalog' for ref '$ref'." >&2
+        exit 1
+    fi
+    if [ "$ref" != main ]; then
+        catalog_of_ref "iceberg_$ref" "$ref"
+    fi
+    catalog_of_ref "$catalog" "$ref"
 done <"$source_dir/targets"
 
 # chmod first: once Trino owns it, root has no FOWNER to change its mode.
 chmod 0755 "$config"
 chown -R trino:trino "$config"
+# Root rewrites the rules in here while Trino runs, and has no rights over a
+# folder that belongs to somebody else.
+chown root:root "$config/preview"
+chmod 0755 "$config/preview"
 
 # Compose copies the object-store credentials owned by the service user (root
 # here), so hand them to Trino's user before dropping privileges.

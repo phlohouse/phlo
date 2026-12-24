@@ -385,6 +385,17 @@ export const getAssetPreview = createServerFn({ method: 'GET' })
   )
   .handler(({ data: { env, id, ...options } }) => readPreview(env, id, options))
 
+/** The versions of a table, also of one that no pipeline makes. */
+export const getTableVersions = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema, table: z.string().min(1) }))
+  .handler(({ data: { env, table } }) =>
+    phloApi(
+      `api/v1/tables/${encodeURIComponent(table)}/snapshots?${query({ env })}`,
+      snapshotsSchema,
+      { env },
+    ),
+  )
+
 export const rollbackAssetSnapshot = createServerFn({ method: 'POST' })
   .validator(
     z.object({

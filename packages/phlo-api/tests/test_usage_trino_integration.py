@@ -35,7 +35,7 @@ def _ready(url: str, *, trino: bool = False) -> None:
 
 @pytest.mark.integration
 def test_trino_query_selected_catalog_version_proves_direct_nessie_ref(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, data_access
 ) -> None:
     events: list[dict] = []
 
@@ -317,7 +317,12 @@ def test_trino_query_selected_catalog_version_proves_direct_nessie_ref(
                             )
                         ]
                     _workspace_acceptance(
-                        monkeypatch, tmp_path, trino.get_exposed_port(8443), descriptors, events
+                        monkeypatch,
+                        tmp_path,
+                        trino.get_exposed_port(8443),
+                        descriptors,
+                        events,
+                        data_access,
                     )
     finally:
         server.shutdown()
@@ -325,7 +330,7 @@ def test_trino_query_selected_catalog_version_proves_direct_nessie_ref(
         thread.join(timeout=5)
 
 
-def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events):
+def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events, data_access):
     """Compose the real provider with disposable durable workspace evidence."""
     from fastapi import FastAPI, Request
     from fastapi.responses import JSONResponse
@@ -386,6 +391,7 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events):
         "get_request_principal",
         lambda _request: AuthPrincipal(subject=actor, principal_type="user"),
     )
+    monkeypatch.setattr(v1_query, "access_of", lambda _request, env: data_access(env=env))
     monkeypatch.setattr(
         usage,
         "get_request_principal",
@@ -456,7 +462,9 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events):
                     "INSERT INTO warehouse.orders VALUES (99)",
                     f"SELECT id FROM {other}.warehouse.orders",
                 ):
-                    rejected = client.post(f"/api/v1/queries?env={env}", json={"sql": sql})
+                    rejected = client.post(
+                        f"/api/v1/queries?env={env}", json={"sql": sql, "read_only": True}
+                    )
                     assert rejected.status_code == 422, rejected.text
             actor = "bob"
             for env, (query_id, _) in ids.items():

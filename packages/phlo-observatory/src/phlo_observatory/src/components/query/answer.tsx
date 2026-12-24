@@ -1,9 +1,12 @@
 /** What a query brought back: how it went, the rows or a chart of them, and ways to keep them. */
+import * as React from 'react'
+import { useRouter } from '@tanstack/react-router'
 import {
   CircleCheckIcon,
   DownloadIcon,
   Loader2Icon,
   TableIcon,
+  Undo2Icon,
 } from 'lucide-react'
 import {
   PlanView,
@@ -12,15 +15,20 @@ import {
   ResultsPivot,
 } from '@/components/query/result-views'
 import { isRunning, viewOf } from '@/components/query/use-queries'
+import { GoBack } from '@/components/assets/history'
+import { FileChanges } from '@/components/host/file-changes'
+import { getTableVersions } from '@/lib/data/api/assets'
 import { queryRows } from '@/lib/data/api/query'
 import { queryDraftChangedSinceAttempt } from '@/lib/query-workspace'
-import { span } from '@/lib/time'
-import { counted, number } from '@/lib/words'
+import { moment, span, useTimeZone } from '@/lib/time'
+import { counted, errorWords, number } from '@/lib/words'
 import { EmptyState } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
 import { Notice, Said } from '@/components/ui/notice'
 import { Segmented } from '@/components/ui/toggle-group'
 import type { Queries, View } from '@/components/query/use-queries'
+import type { AssetSnapshots } from '@/lib/data/api/assets'
+import type { Env } from '@/lib/data/types'
 import type { QueryTab } from '@/lib/query-workspace'
 
 /** "3 rows in 0.4 s", "The first 1,000 rows in 2 s" */
@@ -29,6 +37,7 @@ export function answerWords(session: NonNullable<QueryTab['session']>) {
   if (!result) return ''
   const took =
     (Date.parse(session.updated_at) - Date.parse(session.created_at)) / 1000
+  if (session.said) return `Done in ${span(Math.max(0, took))}`
   const rows = result.has_more
     ? `The first ${counted(result.rows.length, 'row')}`
     : counted(result.rows.length, 'row')
@@ -59,6 +68,13 @@ function How({ tab, isPending }: { tab: QueryTab; isPending: boolean }) {
           : answerWords(tab.session)}
       </span>
     )
+  if (tab.said)
+    return (
+      <span className="flex items-center gap-2 text-ok-text">
+        <CircleCheckIcon className="size-3.5" />
+        Done
+      </span>
+    )
   return <span>Not run yet</span>
 }
 
@@ -66,10 +82,13 @@ export function AnswerBar({
   queries: { tab, isPending, show },
   engine,
   canExplain,
+  canWrite,
 }: {
   queries: Queries
   engine: string
   canExplain: boolean
+  /** Whether SQL can change tables here too. */
+  canWrite: boolean
 }) {
   const options: Array<{ value: View; label: string }> = [
     { value: 'results', label: 'Rows' },
@@ -89,11 +108,15 @@ export function AnswerBar({
       ) : null}
       <span
         className="ml-auto hidden text-muted-foreground sm:inline"
-        title={`Only reads, and stops at ${number(queryRows)} rows`}
+        title={
+          canWrite
+            ? `Stops at ${number(queryRows)} rows`
+            : `Only reads, and stops at ${number(queryRows)} rows`
+        }
       >
         {engine}
         <span className="hidden @3xl:inline">
-          , only reads, stops at {number(queryRows)} rows
+          {canWrite ? '' : ', only reads'}, stops at {number(queryRows)} rows
         </span>
       </span>
       <Segmented
@@ -106,12 +129,149 @@ export function AnswerBar({
   )
 }
 
+type Checks = NonNullable<NonNullable<QueryTab['session']>['change']>['checks']
+
+/** How the table's own checks went after someone changed it with SQL. */
+function Checked({ checks }: { checks: Checks }) {
+  const failed = checks.filter(({ passed }) => passed === false)
+  const skipped = checks.filter(({ passed }) => passed === null)
+  const passed = checks.length - failed.length - skipped.length
+  return (
+    <>
+      {passed ? (
+        <Notice tone="ok" className="w-full">
+          {counted(passed, 'check')} passed.
+        </Notice>
+      ) : null}
+      {failed.length ? (
+        <Notice tone="bad" className="w-full">
+          {number(failed.length)} of {counted(checks.length, 'check')} failed.
+          <ul className="mt-1 list-disc pl-4">
+            {failed.map(({ name, about, rows }) => (
+              <li key={name}>
+                {about}: {counted(rows ?? 0, 'row')}{' '}
+                {rows === 1 ? 'breaks' : 'break'} this
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
+      {skipped.length ? (
+        <Notice tone="quiet" className="w-full">
+          {counted(skipped.length, 'check')} did not run. {skipped[0].reason}
+        </Notice>
+      ) : null}
+    </>
+  )
+}
+
+/** What SQL did to a table, and the way back to how the table was. */
+function Changed({
+  session,
+  env,
+}: {
+  session: NonNullable<QueryTab['session']>
+  env: Env
+}) {
+  const router = useRouter()
+  const [going, setGoing] = React.useState<{
+    versions: AssetSnapshots
+    chosen: AssetSnapshots['items'][number]
+  }>()
+  const [trouble, setTrouble] = React.useState<string>()
+  const [looking, startLooking] = React.useTransition()
+  const zone = useTimeZone()
+  const { change, access, said, warning } = session
+  const before = change?.version_before
+  const find = () =>
+    startLooking(async () => {
+      try {
+        const versions = await getTableVersions({
+          data: { env, table: change?.target ?? '' },
+        })
+        const chosen = versions.items.find(
+          ({ snapshot_id: id }) => id === before,
+        )
+        setTrouble(chosen ? undefined : 'The version before is no longer kept.')
+        if (chosen) setGoing({ versions, chosen })
+      } catch (error) {
+        setTrouble(errorWords(error))
+      }
+    })
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-start gap-3 overflow-y-auto p-4 lg:p-5">
+      <Notice tone="ok" className="w-full">
+        {said}
+      </Notice>
+      {warning ? (
+        <Notice tone="warn" className="w-full">
+          {warning}
+        </Notice>
+      ) : null}
+      <Checked checks={change?.checks ?? []} />
+      <FileChanges
+        files={access?.files ?? []}
+        title={(files) => `The lines that changed in ${files}`}
+      />
+      {before ? (
+        <Button variant="outline" disabled={looking} onClick={find}>
+          <Undo2Icon /> Go back to the version before
+        </Button>
+      ) : null}
+      {trouble ? <Said tone="bad">{trouble}</Said> : null}
+      {going ? (
+        <GoBack
+          {...going}
+          when={moment(
+            new Date(going.chosen.timestamp_ms).toISOString(),
+            zone,
+            new Date().toISOString(),
+          )}
+          onClose={(done) => {
+            setGoing(undefined)
+            if (done) void router.invalidate()
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/** What stands where the answer would be: what went wrong, was done, or to do. */
+function Without({ tab, canWrite }: { tab: QueryTab; canWrite: boolean }) {
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
+      {tab.error ? (
+        <Notice tone="bad">{tab.error}</Notice>
+      ) : tab.said ? (
+        <Notice tone="ok">{tab.said}</Notice>
+      ) : (
+        <EmptyState
+          title={
+            tab.session?.status === 'cancelled'
+              ? 'You stopped it'
+              : 'The answer shows here'
+          }
+        >
+          {canWrite
+            ? 'Press Run. SQL can also change the tables that your role lets you.'
+            : 'Press Run. A query only reads, so it can’t change anything.'}
+        </EmptyState>
+      )}
+    </div>
+  )
+}
+
 export function Answer({
   queries,
+  env,
+  canWrite,
   picked,
   onPick,
 }: {
   queries: Queries
+  env: Env
+  canWrite: boolean
   /** The row that is shown beside the answer. */
   picked: number | null
   onPick: (at: number) => void
@@ -119,24 +279,9 @@ export function Answer({
   const { tab, isPending, shape } = queries
   const result = tab.session?.result
   if (isPending || isRunning(tab)) return <div className="min-h-0 flex-1" />
-  if (tab.error || !result)
-    return (
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
-        {tab.error ? (
-          <Notice tone="bad">{tab.error}</Notice>
-        ) : (
-          <EmptyState
-            title={
-              tab.session?.status === 'cancelled'
-                ? 'You stopped it'
-                : 'The answer shows here'
-            }
-          >
-            Press Run. A query only reads, so it can’t change anything.
-          </EmptyState>
-        )}
-      </div>
-    )
+  if (tab.error || !result) return <Without tab={tab} canWrite={canWrite} />
+  if (tab.session?.said)
+    return <Changed key={tab.session.id} session={tab.session} env={env} />
   const view = viewOf(tab)
   return (
     <div className="flex min-h-[320px] flex-1 flex-col lg:min-h-0">
@@ -178,6 +323,17 @@ export function KeepBar({
   /** Leave it out where the project has no models. */
   onTable?: () => void
 }) {
+  if (tab.session?.change?.query && onTable)
+    return (
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-1">
+        <span className="mr-auto text-[12.5px] text-muted-foreground">
+          Nothing updates this table. Make a model of it to keep it up to date.
+        </span>
+        <Button variant="outline" onClick={onTable}>
+          <TableIcon /> Make it a model
+        </Button>
+      </div>
+    )
   if (!tab.session?.result?.rows.length || tab.mode === 'plan') return null
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-1">

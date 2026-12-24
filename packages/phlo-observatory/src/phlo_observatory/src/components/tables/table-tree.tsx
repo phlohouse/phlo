@@ -11,6 +11,7 @@ import { groupTables, nearTables } from '@/lib/pick-tables'
 import { remember, useRemembered } from '@/lib/remembered'
 import { isBookkeeping, typeWords } from '@/lib/table-facts'
 import { counted, errorWords, number } from '@/lib/words'
+import { useInRole } from '@/components/phlo/in-role'
 import { TableDetailsDialog } from '@/components/tables/table-details'
 import { Button } from '@/components/ui/button'
 import { SearchInput } from '@/components/ui/input'
@@ -37,6 +38,7 @@ type Act = {
 const shownColumns = 12
 
 function useColumns(env: string, table: PickTable) {
+  const role = useInRole()
   const [columns, setColumns] = React.useState<Array<CatalogObject> | null>(
     null,
   )
@@ -44,7 +46,7 @@ function useColumns(env: string, table: PickTable) {
   React.useEffect(() => {
     let wanted = true
     getCatalogObjects({
-      data: { env, schema: table.schema, table: table.name },
+      data: { env, role, schema: table.schema, table: table.name },
     }).then(
       (read) => {
         if (!wanted) return
@@ -56,7 +58,7 @@ function useColumns(env: string, table: PickTable) {
     return () => {
       wanted = false
     }
-  }, [env, table.schema, table.name])
+  }, [env, role, table.schema, table.name])
   return { columns, error }
 }
 
@@ -209,6 +211,7 @@ function TableLine({
 
 /** Columns whose name matches what was typed. Tables are found without asking. */
 function useColumnHits(env: string, words: string) {
+  const role = useInRole()
   const [hits, setHits] = React.useState<{
     words: string
     items: Array<CatalogHit>
@@ -217,7 +220,7 @@ function useColumnHits(env: string, words: string) {
     if (words.length < 2) return
     let wanted = true
     const timer = setTimeout(() => {
-      searchCatalog({ data: { env, q: words.slice(0, 64) } }).then(
+      searchCatalog({ data: { env, role, q: words.slice(0, 64) } }).then(
         (found) =>
           wanted &&
           setHits({
@@ -235,7 +238,7 @@ function useColumnHits(env: string, words: string) {
       wanted = false
       clearTimeout(timer)
     }
-  }, [env, words])
+  }, [env, role, words])
   return hits?.words === words ? hits.items : []
 }
 

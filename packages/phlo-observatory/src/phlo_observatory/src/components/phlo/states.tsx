@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { keepRole, keptRole } from '@/lib/data/api/role'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
 import type { ErrorComponentProps } from '@tanstack/react-router'
@@ -158,6 +159,9 @@ export function PanelUnavailable({
 
 export function RouteError({ error, reset }: ErrorComponentProps) {
   const router = useRouter()
+  // One role may do less than all of them, and the menu that changes it can be missing here.
+  const [role, setRole] = React.useState<string | null>(null)
+  React.useEffect(() => setRole(keptRole()), [])
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <div className="flex max-w-md flex-col gap-3 rounded-xl border border-bad-line bg-bad-wash p-5 text-bad-ink">
@@ -169,7 +173,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
             {error instanceof Error ? error.message : String(error)}
           </pre>
         </Said>
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -180,6 +184,21 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
           >
             Try again
           </Button>
+          {role ? (
+            <Button
+              variant="outline"
+              size="sm"
+              title={`You are working as ${role}`}
+              onClick={() => {
+                keepRole(null)
+                setRole(null)
+                reset()
+                void router.invalidate()
+              }}
+            >
+              Use all my roles instead of {role}
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

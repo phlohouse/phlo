@@ -1,0 +1,147 @@
+"""What a statement changes and reads, and which statements never run."""
+
+from __future__ import annotations
+
+import pytest
+
+from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
+from phlo.sql_changes import read_change, tables_read, target_table
+
+
+def _read(sql: str, dialect: str = "duckdb"):
+    return read_change(sql, dialect=dialect, catalog="lake")
+
+
+@pytest.mark.parametrize("dialect", ["duckdb", "trino"])
+@pytest.mark.parametrize(
+    ("sql", "kind", "target", "reads"),
+    [
+        ("INSERT INTO gold.a VALUES (1)", "insert", "gold.a", set()),
+        ("INSERT INTO lake.gold.A SELECT * FROM raw.b", "insert", "gold.a", {"raw.b"}),
+        ("UPDATE gold.a SET x = (SELECT max(y) FROM raw.b)", "update", "gold.a", {"raw.b"}),
+        ("DELETE FROM gold.a WHERE x IN (SELECT x FROM raw.b)", "delete", "gold.a", {"raw.b"}),
+        (
+            "MERGE INTO gold.a t USING raw.b s ON t.i = s.i "
+            "WHEN MATCHED THEN UPDATE SET x = s.x "
+            "WHEN NOT MATCHED THEN INSERT (i, x) VALUES (s.i, s.x)",
+            "merge",
+            "gold.a",
+            {"raw.b"},
+        ),
+        ("TRUNCATE TABLE gold.a", "truncate", "gold.a", set()),
+        ("CREATE TABLE gold.n AS SELECT * FROM raw.b", "create_table", "gold.n", {"raw.b"}),
+        ("CREATE TABLE gold.n (a INTEGER)", "create_table", "gold.n", set()),
+        ("CREATE VIEW gold.v AS SELECT * FROM raw.b", "create_view", "gold.v", {"raw.b"}),
+        ("CREATE SCHEMA team", "create_schema", "team", set()),
+        ("ALTER TABLE gold.a ADD COLUMN z INTEGER", "alter_table", "gold.a", set()),
+        ("DROP TABLE IF EXISTS gold.a", "drop_table", "gold.a", set()),
+        ("DROP VIEW gold.v", "drop_view", "gold.v", set()),
+        ("DROP SCHEMA lake.team", "drop_schema", "team", set()),
+        # A name that a WITH defines is not a table.
+        (
+            "INSERT INTO gold.a WITH q AS (SELECT * FROM raw.b) SELECT * FROM q",
+            "insert",
+            "gold.a",
+            {"raw.b"},
+        ),
+    ],
+)
+def test_what_a_statement_changes_and_reads(dialect, sql, kind, target, reads):
+    change = _read(sql, dialect)
+    assert change is not None
+    assert (change.kind, change.target, change.reads) == (kind, target, reads)
+
+
+def test_a_query_changes_nothing():
+    assert _read("SELECT * FROM gold.a") is None
+    assert _read("WITH q AS (SELECT 1) SELECT * FROM q") is None
+
+
+def test_a_rename_needs_both_names():
+    change = _read("ALTER TABLE gold.a RENAME TO b")
+    assert change is not None
+    assert change.becomes == "gold.b"
+    assert change.changes == ("gold.a", "gold.b")
+
+
+def test_a_schema_is_all_that_is_in_it():
+    change = _read("DROP SCHEMA team")
+    assert change is not None
+    assert change.changes == ("team.*",)
+
+
+@pytest.mark.parametrize("dialect", ["duckdb", "trino"])
+@pytest.mark.parametrize(
+    ("sql", "why"),
+    [
+        ("", "Write some SQL"),
+        ("SELECT 1; DROP TABLE gold.a", "one statement"),
+        ("SELECT * FROM (", "not complete or has a mistake"),
+        ("INSERT INTO other.gold.a SELECT 1", "outside this environment"),
+        ("INSERT INTO gold.a SELECT * FROM other.raw.b", "outside this environment"),
+        ("UPDATE gold.a SET x = 1 RETURNING *", "RETURNING"),
+        ("DROP TABLE gold.a CASCADE", "CASCADE"),
+        ("DROP SCHEMA team CASCADE", "CASCADE"),
+        ("CREATE TABLE gold.n WITH (location = 's3://x') AS SELECT 1 AS a", "location"),
+        ("GRANT SELECT ON gold.a TO ann", "not allowed here"),
+        ("CREATE FUNCTION f(x) AS x", "not allowed here"),
+        ("INSERT INTO gold.a SELECT * FROM my_function('x')", "Table functions"),
+    ],
+)
+def test_what_never_runs(dialect, sql, why):
+    with pytest.raises(ReadOnlyQueryInvalid, match=why):
+        _read(sql, dialect)
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "COPY gold.a TO 'x.csv'",
+        "COPY gold.a FROM 'x.csv'",
+        "ATTACH 'x.db'",
+        "INSTALL httpfs",
+        "SET memory_limit = '1GB'",
+        "PRAGMA database_list",
+        "USE x",
+        "CALL ducklake_expire_snapshots('lake')",
+        "CREATE MACRO f(x) AS x",
+        "CREATE SECRET (TYPE s3)",
+        "CREATE SEQUENCE s",
+        "CREATE INDEX i ON gold.a (x)",
+        "CREATE TEMP TABLE n AS SELECT 1 AS a",
+        "BEGIN",
+        "VACUUM",
+        "INSERT INTO gold.a SELECT * FROM read_csv('/etc/passwd')",
+        "INSERT INTO gold.a SELECT * FROM 'f.parquet'",
+        "CREATE TABLE gold.n AS SELECT * FROM query('DROP TABLE x')",
+        "INSERT OR REPLACE INTO gold.a VALUES (1) RETURNING x",
+    ],
+)
+def test_nothing_reaches_past_the_lake(sql):
+    with pytest.raises(ReadOnlyQueryInvalid):
+        _read(sql)
+
+
+def test_what_runs_is_what_was_checked():
+    # The parser writes this back without the schema, which would name another table.
+    with pytest.raises(ReadOnlyQueryInvalid, match="could not be read exactly"):
+        _read("ALTER TABLE gold.a RENAME TO silver.b")
+
+
+def test_a_table_without_a_schema_is_refused_where_the_engine_has_no_default():
+    with pytest.raises(ReadOnlyQueryInvalid, match="Say which schema"):
+        _read("INSERT INTO a SELECT 1", "trino")
+    change = _read("INSERT INTO a SELECT 1")
+    assert change is not None
+    assert change.target == "main.a"
+
+
+def test_names_are_the_same_for_reading_and_changing():
+    assert tables_read("SELECT * FROM lake.gold.A", dialect="trino", catalog="lake") == {"gold.a"}
+
+
+def test_the_target_is_found_again_in_parsed_sql():
+    import sqlglot
+
+    statement = sqlglot.parse_one("INSERT INTO gold.a (x) SELECT x FROM raw.b", read="duckdb")
+    assert target_table(statement).name == "a"

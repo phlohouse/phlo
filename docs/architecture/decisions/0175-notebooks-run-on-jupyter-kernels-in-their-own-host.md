@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (back-filled 2026-12-24).
+Accepted (back-filled 2026-12-24). Amended by [ADR 0158](0158-change-data-and-access-with-sql.md): SQL cells can also change tables.
 
 - Original decision: November 2026
 - Evidence: [#1292](https://github.com/phlohouse/phlo/pull/1292) (merged 2026-11-20)

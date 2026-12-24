@@ -1338,7 +1338,7 @@ def test_run_query_waits_for_the_rows(monkeypatch) -> None:
 
     assert client.run_query("prod", "select 1", row_limit=5)["status"] == "completed"
     assert calls == [
-        ("/queries", {"env": "prod"}, {"sql": "select 1", "row_limit": 5}),
+        ("/queries", {"env": "prod"}, {"sql": "select 1", "row_limit": 5, "read_only": True}),
         ("/queries/q1", {"env": "prod"}, None),
         ("/queries/q1", {"env": "prod"}, None),
     ]

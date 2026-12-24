@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import time
+from importlib.resources import files
 from types import SimpleNamespace
 
 import pytest
@@ -101,6 +102,9 @@ def test_in_the_container_the_command_runs_there(worker, monkeypatch):
     assert DbosOrchestratorAdapter().exec_service_name() == "dbos-worker"
     monkeypatch.setenv(stack.IN_WORKER_ENV, "true")
     assert not stack.handed_to_worker()
+    # ``services start --native`` runs the same service as a process, which says so too.
+    manifest = yaml.safe_load(files("phlo_dbos").joinpath("service.yaml").read_text())
+    assert manifest["dev"]["environment"][stack.IN_WORKER_ENV] == "true"
 
 
 def test_without_the_service_nothing_is_handed_over(shop):

@@ -24,7 +24,7 @@ SHOWN_BY = {
     "Home": "components/phlo/nav-items.tsx",
     "Older": "routes/_app/branches.tsx",
     "How it ended": "routes/_app/reports.tsx",
-    "Only reads": "components/query/answer.tsx",
+    "Stops at": "components/query/answer.tsx",
     "Query results": "components/query/result-views.tsx",
     "Run": "components/query/query-header.tsx",
     "The report could not be read": "routes/_app/reports.tsx",
@@ -65,8 +65,8 @@ def test_a_comment_or_a_longer_word_is_not_shown() -> None:
 def test_words_are_found_in_every_kind_of_step() -> None:
     source = """
         _browser(session, "wait", '[aria-label="Rows"] tr')
-        "document.querySelector('[title^=\\"Only reads\\"]')"
+        "document.querySelector('[title^=\\"Stops at\\"]')"
         _browser(session, "wait", "--text", "Outcome: success")
         _browser(session, "find", "role", "link", "click", "--name", "Older", "--exact")
     """
-    assert words_waited_for(source) == {"Rows", "Only reads", "Outcome", "Older"}
+    assert words_waited_for(source) == {"Rows", "Stops at", "Outcome", "Older"}

@@ -99,6 +99,12 @@ def provision_preview(config_file: Path, output: Path, project_root: Path | None
         target.catalog: _catalog(root / target.catalog_file, targets[env].nessie_ref)
         for env, target in previews.items()
     }
+    # A view names its tables in the main Trino's catalog of the branch it was made on.
+    for env, target in previews.items():
+        ref = targets[env].nessie_ref
+        catalogs.setdefault(
+            "iceberg" if ref == "main" else f"iceberg_{ref}", catalogs[target.catalog]
+        )
     output.mkdir(mode=0o700)  # Fail if the destination already exists, including a symlink.
     try:
         _write_bundle(
@@ -157,7 +163,17 @@ def _write_bundle(
             }
             for env, target in mapping.items()
         ]
-        + [{"catalog": ".*", "allow": "none"}],
+        # A view names its tables in the catalog that it was made in, and reads them as
+        # whoever made it. Trino shows them to others only with full access, which nobody
+        # else gets: only preview identities can sign in, and the catalogs cannot be written.
+        + [
+            {
+                "user": "(?!phlo_api_preview_).*",
+                "catalog": "iceberg(_.*)?",
+                "allow": "all",
+            },
+            {"catalog": ".*", "allow": "none"},
+        ],
         "system_session_properties": [{"allow": False}],
         "catalog_session_properties": [{"allow": False}],
         "queries": [{"allow": ["execute"]}],

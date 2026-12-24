@@ -146,7 +146,7 @@ def _commit(root: Path, outcome: Outcome, step: PutLive, files: list[ChangedFile
     if not load_project_model(root).changes.commit:
         return
     try:
-        step.commit = live.commit(root, files, message)
+        step.commit = live.commit(root, [file.path for file in files], message)
     except PhloConfigError as exc:
         click.echo(f"Warning: the files are written but not committed: {exc.message}", err=True)
     records.keep(root, outcome)

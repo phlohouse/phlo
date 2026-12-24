@@ -264,6 +264,8 @@ class EngineAttachment:
     ``prepare`` makes a store that nothing has written to yet ready to attach;
     the engine calls it before it attaches the store, and before it enters
     ``turn``. The copy of a ref is there already, so it needs none.
+    ``commit_note`` is for a store that keeps who made each version of a table:
+    it returns the SQL that signs the open transaction with a name and a note.
     """
 
     alias: str
@@ -277,6 +279,7 @@ class EngineAttachment:
     path_is_secret: bool = False
     turn: Callable[[], AbstractContextManager[None]] | None = field(default=None, compare=False)
     prepare: Callable[[], None] | None = field(default=None, compare=False)
+    commit_note: Callable[[str, str], str] | None = field(default=None, compare=False)
 
 
 @runtime_checkable

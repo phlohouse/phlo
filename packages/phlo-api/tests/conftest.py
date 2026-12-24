@@ -80,6 +80,41 @@ def use_memory_observatory_settings_store(monkeypatch, tmp_path) -> None:
     registry.clear("dataset_evidence")
 
 
+@pytest.fixture
+def data_access() -> Callable[..., object]:
+    """Make a ``DataAccess`` from rules of (role, action, resource id pattern).
+
+    Without rules, whoever asks may do everything.
+    """
+    from phlo.capabilities import DecisionContext, Principal
+    from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
+
+    from phlo_api.sql_access import DataAccess
+
+    def make(
+        *rules: tuple[str, str, str], env: str = "prod", roles: tuple[str, ...] = ("analyst",)
+    ) -> DataAccess:
+        policies = [
+            {
+                "policy_id": f"rule-{number}",
+                "effect": "deny" if action.startswith("!") else "allow",
+                "principal": {"roles": [role] if role != "*" else []},
+                "action": action.lstrip("!"),
+                "resource": {"type": "*", "id_pattern": pattern},
+            }
+            for number, (role, action, pattern) in enumerate(rules or (("*", "*", "*"),))
+        ]
+        return DataAccess(
+            principal=Principal(subject="alice", principal_type="user", roles=roles),
+            env=env,
+            backend=DefaultAuthorizationPolicyBackend(policies=policies),
+            context=DecisionContext(environment=env),
+            held=roles,
+        )
+
+    return make
+
+
 _OBSERVATORY_LOADER_SEAMS: tuple[str, ...] = (
     "capability_registry",
     "capability_registry_uncached",

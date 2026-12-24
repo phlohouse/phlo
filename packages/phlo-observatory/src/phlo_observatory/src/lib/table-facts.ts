@@ -365,14 +365,16 @@ export function happenings(about: TableAbout, versions: AssetSnapshots | null) {
     versions?.items.map((version) => [version.snapshot_id, version]),
   )
   const made = (versions?.items ?? []).map((version): Happening => {
+    const person = version.summary['phlo.changed_by']
     const run =
       version.summary['phlo.run_id'] ??
-      runDuring(about, version.timestamp_ms)?.run_id ??
+      (person ? null : runDuring(about, version.timestamp_ms)?.run_id) ??
       null
+    const words = versionWords(version, byId.get(version.parent_id ?? ''))
     return {
       id: version.snapshot_id,
       at: new Date(version.timestamp_ms).toISOString(),
-      words: versionWords(version, byId.get(version.parent_id ?? '')),
+      words: person ? `${words}, with SQL by ${person}` : words,
       failed: false,
       run,
       partition:

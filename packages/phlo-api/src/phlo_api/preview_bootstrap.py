@@ -236,7 +236,17 @@ def _access_control(mapping: dict[str, dict[str, str]]) -> str:
             }
             for env, target in mapping.items()
         ]
-        + [{"catalog": ".*", "allow": "none"}],
+        # A view names its tables in the catalog that it was made in, and reads them as
+        # whoever made it. Trino shows them to others only with full access, which nobody
+        # else gets: only preview identities can sign in, and the catalogs cannot be written.
+        + [
+            {
+                "user": "(?!phlo_api_preview_).*",
+                "catalog": "iceberg(_.*)?",
+                "allow": "all",
+            },
+            {"catalog": ".*", "allow": "none"},
+        ],
         "system_session_properties": [{"allow": False}],
         "catalog_session_properties": [{"allow": False}],
         "queries": [{"allow": ["execute"]}],

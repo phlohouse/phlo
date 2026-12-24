@@ -55,6 +55,7 @@ from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.refs import is_owned_ref
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.secrets import SecretBackend
+from phlo.capabilities.sql_write import SqlWriteEngine
 from phlo.capabilities.support import CapabilitySupport
 
 if TYPE_CHECKING:
@@ -333,6 +334,16 @@ class ReadOnlyQuerySpec:
 
     name: str
     provider: ReadOnlyQueryEngine
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class SqlWriteSpec:
+    """A query engine's path for the changes a person writes in SQL (named like its engine)."""
+
+    name: str
+    provider: SqlWriteEngine
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

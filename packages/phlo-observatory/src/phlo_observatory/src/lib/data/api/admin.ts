@@ -1,17 +1,9 @@
-/** Validates and executes administration, membership, and audit API operations. */
+/** Validates and executes access and audit API operations. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { PhloApiError, phloApi } from './client'
-import { forAdmins } from './host'
+import { fileChangeSchema, forAdmins } from './host'
 
-export const adminRoleSchema = z.enum([
-  'admin',
-  'operator',
-  'developer',
-  'analyst',
-  'viewer',
-  'service',
-])
 const rolePolicySchema = z.object({
   policy_id: z.string(),
   effect: z.string(),
@@ -24,7 +16,7 @@ const rolePolicySchema = z.object({
 const roleViewSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
-  assignable: z.boolean(),
+  built_in: z.boolean(),
   groups: z.array(z.string()),
   includes: z.array(z.string()),
   policies: z.array(rolePolicySchema),
@@ -39,6 +31,10 @@ const roleCatalogSchema = z.object({
     'second_factor',
     'not_kept',
   ]),
+  /** Whether a program can get a token of its own here. */
+  programs: z.boolean(),
+  /** Whether a change has to say why. */
+  needs_reason: z.boolean(),
   subjects: z.array(
     z.object({
       subject: z.string(),
@@ -69,32 +65,19 @@ export const checkMyPermission = createServerFn({ method: 'GET' })
       z.object({ allowed: z.boolean(), reason_code: z.string().nullable() }),
     ),
   )
-const memberSchema = z.object({
-  subject: z.string(),
-  email: z.string().nullable(),
-  principal_type: z.string(),
-  roles: z.array(adminRoleSchema),
-  active: z.boolean(),
-  version: z.number().int().nonnegative(),
-  created_at: z.string(),
-  updated_at: z.string(),
-})
-const invitationSchema = z.object({
-  invitation_id: z.string(),
-  email: z.string(),
-  roles: z.array(adminRoleSchema),
-  status: z.string(),
-  invited_by: z.string(),
-  expires_at: z.string(),
-  created_at: z.string(),
-})
 const serviceAccountSchema = z.object({
   subject: z.string(),
   name: z.string(),
-  roles: z.array(adminRoleSchema),
+  roles: z.array(z.string()),
   active: z.boolean(),
   version: z.number().int().nonnegative(),
   created_at: z.string(),
+})
+/** What statements about access did, and what is not as someone may expect. */
+export const accessChangeSchema = z.object({
+  did: z.array(z.string()),
+  notes: z.array(z.string()),
+  files: z.array(fileChangeSchema),
 })
 const signatureSchema = z.object({
   signature_id: z.string(),
@@ -146,123 +129,40 @@ const verificationSchema = z.object({
   error_message: z.string().nullable(),
 })
 
-export type AdminRole = z.infer<typeof adminRoleSchema>
-export type AdminMember = z.infer<typeof memberSchema>
-export type AdminInvitation = z.infer<typeof invitationSchema>
 export type AdminServiceAccount = z.infer<typeof serviceAccountSchema>
 export type AuditRecord = z.infer<typeof auditRecordSchema>
 export type AuditSignature = z.infer<typeof signatureSchema>
 
 const page = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item) })
-const actionInput = z.object({
-  justification: z.string().trim().min(1).max(4000),
-  confirmed: z.literal(true),
-})
-
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value === 'boolean') return JSON.stringify(value)
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value))
-      throw new Error('Canonical payload numbers must be finite.')
-    return JSON.stringify(value)
-  }
-  if (typeof value === 'string') {
-    return JSON.stringify(value).replace(
-      /[\u0080-\uffff]/g,
-      (character) =>
-        `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
-    )
-  }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  if (typeof value === 'object') {
-    return `{${Object.entries(value)
-      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-      .map(([key, item]) => `${canonicalJson(key)}:${canonicalJson(item)}`)
-      .join(',')}}`
-  }
-  throw new Error('Canonical payload contains an unsupported value.')
-}
-
-export async function payloadVersion(
-  expectedVersion: number,
-  values: Record<string, unknown>,
-) {
-  const canonical = canonicalJson(values)
-  const hash = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(canonical),
-  )
-  return `${expectedVersion}:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')}`
-}
-
-function normalizeRoles(roles: Array<AdminRole>) {
-  return [...new Set(roles)].sort()
-}
-
 function adminError(error: unknown): never {
-  const status = error instanceof PhloApiError ? error.status : undefined
-  const message = error instanceof Error ? error.message : ''
-  if (status === 403)
-    throw new Error(
-      message.includes('second factor')
-        ? 'This lakehouse asks for a sign-in with a second factor from the last five minutes. Sign in again with one, then try it again.'
-        : 'This needs an admin, and your role is another one.',
-    )
-  if (status === 401)
+  if (!(error instanceof PhloApiError)) throw error
+  if (error.status === 401)
     throw new Error('You were signed out. Sign in again, then try it again.')
-  if (status === 409)
+  // The API says which rule stood in the way, and what to do about it.
+  if (error.detail) throw new Error(error.detail)
+  if (error.status === 403)
+    throw new Error('This needs an admin, and your role is another one.')
+  if (error.status === 409)
     throw new Error(
       'Someone changed this in the meantime. Close this, look at it again, then try it again.',
     )
   throw error
 }
 
-async function sign(input: {
-  action: string
-  targetType: string
-  targetId: string
-  targetVersion: string
-  justification: string
-  operationId: string
-}) {
-  return phloApi('api/v1/signatures', signatureSchema, {
-    method: 'POST',
-    idempotencyKey: `signature:${input.operationId}`,
-    body: {
-      action: input.action,
-      target_type: input.targetType,
-      target_id: input.targetId,
-      target_version: input.targetVersion,
-      meaning: 'approved',
-      justification: input.justification,
-    },
-  })
-}
-
 export type AdminAccess = {
-  members: Array<AdminMember>
-  invitations: Array<AdminInvitation>
   serviceAccounts: Array<AdminServiceAccount>
   roleCatalog: AdminRoleCatalog
 }
 
 async function readAccess(): Promise<AdminAccess> {
   const roleCatalog = await phloApi('api/v1/admin/roles', roleCatalogSchema)
-  // Without them everything comes from roles.yaml.
-  if (roleCatalog.changes === 'not_kept')
-    return { members: [], invitations: [], serviceAccounts: [], roleCatalog }
-  const [members, invitations, serviceAccounts] = await Promise.all([
-    phloApi('api/v1/admin/members', page(memberSchema)),
-    phloApi('api/v1/admin/invitations', page(invitationSchema)),
-    phloApi('api/v1/admin/service-accounts', page(serviceAccountSchema)),
-  ])
-  return {
-    members: members.items,
-    invitations: invitations.items,
-    serviceAccounts: serviceAccounts.items,
-    roleCatalog,
-  }
+  if (!roleCatalog.programs) return { serviceAccounts: [], roleCatalog }
+  const accounts = await phloApi(
+    'api/v1/admin/service-accounts',
+    page(serviceAccountSchema),
+  )
+  return { serviceAccounts: accounts.items, roleCatalog }
 }
 
 /** Null for someone who may not see who has access. */
@@ -270,167 +170,63 @@ export const getAdminIdentity = createServerFn({ method: 'GET' }).handler(() =>
   forAdmins(readAccess()),
 )
 
-const roleChangeInput = actionInput.extend({
-  subject: z.string().min(1),
-  expectedVersion: z.number().int().nonnegative(),
-  roles: z.array(adminRoleSchema).min(1),
-  email: z.string().nullable(),
-  principalType: z.enum(['user', 'service', 'platform']),
-  active: z.boolean(),
-  operationId: z.string().uuid(),
-})
-export const changeMemberRoles = createServerFn({ method: 'POST' })
-  .validator(roleChangeInput)
-  .handler(async ({ data }) => {
-    const roles = normalizeRoles(data.roles)
-    const values = {
-      active: data.active,
-      email: data.email?.trim().toLowerCase() ?? null,
-      principal_type: data.principalType,
-      roles,
-    }
-    try {
-      const signature = await sign({
-        action: 'admin.member.roles.change',
-        targetType: 'member',
-        targetId: data.subject,
-        targetVersion: await payloadVersion(data.expectedVersion, values),
-        justification: data.justification,
-        operationId: data.operationId,
-      })
-      return await phloApi(
-        `api/v1/admin/members/${encodeURIComponent(data.subject)}/roles`,
-        memberSchema,
-        {
-          method: 'PATCH',
-          idempotencyKey: data.operationId,
-          body: {
-            expected_version: data.expectedVersion,
-            roles,
-            email: data.email,
-            principal_type: data.principalType,
-            active: data.active,
-            signature_id: signature.signature_id,
-          },
-        },
-      )
-    } catch (error) {
-      return adminError(error)
-    }
-  })
+const reasonSchema = z.string().trim().max(4000).optional()
 
-const invitationInput = actionInput.extend({
-  email: z.string().trim().email(),
-  roles: z.array(adminRoleSchema).min(1),
-  operationId: z.string().uuid(),
-})
-export const createInvitation = createServerFn({ method: 'POST' })
-  .validator(invitationInput)
-  .handler(async ({ data }) => {
-    const email = data.email.toLowerCase()
-    const roles = normalizeRoles(data.roles)
-    try {
-      const signature = await sign({
-        action: 'admin.invitation.create',
-        targetType: 'invitation',
-        targetId: email,
-        targetVersion: await payloadVersion(0, { email, roles }),
-        justification: data.justification,
-        operationId: data.operationId,
-      })
-      return await phloApi(
-        'api/v1/admin/invitations',
-        invitationSchema.extend({ token: z.string() }),
-        {
-          method: 'POST',
-          idempotencyKey: data.operationId,
-          body: { email, roles, signature_id: signature.signature_id },
-        },
-      )
-    } catch (error) {
-      return adminError(error)
-    }
-  })
-
-/** Uses up an invitation for whoever is signed in. */
-export const acceptInvitation = createServerFn({ method: 'POST' })
-  .validator(z.object({ token: z.string().trim().min(20).max(200) }))
+/** Changes who may do what, with statements such as `GRANT ROLE analyst TO USER anna`. */
+export const changeAccess = createServerFn({ method: 'POST' })
+  .validator(z.object({ sql: z.string().min(1), reason: reasonSchema }))
   .handler(({ data }) =>
-    phloApi('api/v1/invitations/accept', memberSchema, {
+    phloApi('api/v1/admin/access', accessChangeSchema, {
       method: 'POST',
-      body: data,
-    }),
+      body: { sql: data.sql, reason: data.reason || null },
+    }).catch(adminError),
   )
 
-const serviceCreateInput = actionInput.extend({
-  name: z.string().trim().min(1).max(120),
-  roles: z.array(adminRoleSchema).min(1),
-  operationId: z.string().uuid(),
-})
 export const createServiceAccount = createServerFn({ method: 'POST' })
-  .validator(serviceCreateInput)
-  .handler(async ({ data }) => {
-    const roles = normalizeRoles(data.roles)
-    try {
-      const signature = await sign({
-        action: 'admin.service_account.create',
-        targetType: 'service_account',
-        targetId: data.name,
-        targetVersion: await payloadVersion(0, { name: data.name, roles }),
-        justification: data.justification,
-        operationId: data.operationId,
-      })
-      return await phloApi(
-        'api/v1/admin/service-accounts',
-        z.object({ account: serviceAccountSchema, token: z.string() }),
-        {
-          method: 'POST',
-          idempotencyKey: data.operationId,
-          body: {
-            name: data.name,
-            roles,
-            signature_id: signature.signature_id,
-          },
+  .validator(
+    z.object({
+      name: z.string().trim().min(1).max(120),
+      roles: z.array(z.string()).min(1),
+      reason: reasonSchema,
+      operationId: z.string().uuid(),
+    }),
+  )
+  .handler(({ data }) =>
+    phloApi(
+      'api/v1/admin/service-accounts',
+      z.object({ account: serviceAccountSchema, token: z.string() }),
+      {
+        method: 'POST',
+        idempotencyKey: data.operationId,
+        body: {
+          name: data.name,
+          roles: data.roles,
+          reason: data.reason || null,
         },
-      )
-    } catch (error) {
-      return adminError(error)
-    }
-  })
+      },
+    ).catch(adminError),
+  )
 
-const serviceRevokeInput = actionInput.extend({
-  subject: z.string().min(1),
-  expectedVersion: z.number().int().positive(),
-  operationId: z.string().uuid(),
-})
 export const revokeServiceAccount = createServerFn({ method: 'POST' })
-  .validator(serviceRevokeInput)
-  .handler(async ({ data }) => {
-    try {
-      const signature = await sign({
-        action: 'admin.service_account.revoke',
-        targetType: 'service_account',
-        targetId: data.subject,
-        targetVersion: String(data.expectedVersion),
-        justification: data.justification,
-        operationId: data.operationId,
-      })
-      return await phloApi(
-        `api/v1/admin/service-accounts/${encodeURIComponent(data.subject)}`,
-        serviceAccountSchema,
-        {
-          method: 'DELETE',
-          idempotencyKey: data.operationId,
-          headers: {
-            'expected-version': String(data.expectedVersion),
-            'signature-id': signature.signature_id,
-          },
-        },
-      )
-    } catch (error) {
-      return adminError(error)
-    }
-  })
+  .validator(
+    z.object({
+      subject: z.string().min(1),
+      expectedVersion: z.number().int().positive(),
+      reason: reasonSchema,
+    }),
+  )
+  .handler(({ data }) =>
+    phloApi(
+      `api/v1/admin/service-accounts/${encodeURIComponent(data.subject)}${
+        data.reason ? `?${new URLSearchParams({ reason: data.reason })}` : ''
+      }`,
+      serviceAccountSchema,
+      {
+        method: 'DELETE',
+        headers: { 'expected-version': String(data.expectedVersion) },
+      },
+    ).catch(adminError),
+  )
 
 const auditFilters = z.object({
   since: z.iso.datetime({ offset: true }).optional(),

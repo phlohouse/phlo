@@ -31,7 +31,7 @@ from phlo_api import (
     notebook_state,
 )
 from phlo_api.api import v1_notebooks
-from phlo_api.errors import PhloApiError, error_envelope
+from phlo_api.errors import PhloApiError, UnprocessableInputError, error_envelope
 from phlo_api.notebook_kernels import (
     _PREAMBLE,
     KernelRegistry,
@@ -80,7 +80,7 @@ def denied() -> set[str]:
 
 
 @pytest.fixture
-def notebook_api(monkeypatch: pytest.MonkeyPatch, tmp_path, actor, denied):
+def notebook_api(monkeypatch: pytest.MonkeyPatch, tmp_path, actor, denied, data_access):
     monkeypatch.setenv(
         "PHLO_V1_ENVIRONMENTS",
         json.dumps({"prod": {"dagster_location": "prod", "nessie_ref": "main"}}),
@@ -95,6 +95,13 @@ def notebook_api(monkeypatch: pytest.MonkeyPatch, tmp_path, actor, denied):
     )
     monkeypatch.setattr(
         v1_notebooks, "is_allowed", lambda _request, _env, action, _type: action not in denied
+    )
+    monkeypatch.setattr(
+        v1_notebooks,
+        "access_of",
+        lambda _request, env: data_access(
+            ("nobody" if "dataset.query" in denied else "*", "*", "*"), env=env
+        ),
     )
     (tmp_path / "notebooks" / "market").mkdir(parents=True)
     (tmp_path / "notebooks" / "market" / "trials.ipynb").write_text(json.dumps(SAMPLE))
@@ -263,6 +270,7 @@ def test_schedule_has_its_own_permission_and_survives_saves(notebook_api, actor,
         "cron": "30 6 * * 1-5",
         "env": "prod",
         "owner": "analyst",
+        "role": None,
         "enabled": True,
         "approved": True,
     }
@@ -552,7 +560,7 @@ def kernel_api(notebook_api, monkeypatch, kernel_dir, kernel_host):
     monkeypatch.setattr(v1_notebooks, "resolve_read_only_query", _fake_engine)
     queries = _Queries()
 
-    def fake_rows(_deployment):
+    def fake_rows(_deployment, _access, _request=None):
         async def run(env, sql, cancelled, engine=None):
             _fake_engine(engine)  # a named engine that is not installed fails, never falls back
             queries.append(sql)
@@ -620,7 +628,7 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
 
     invalid = client.post(
         f"{base}/runs?env=prod",
-        json={"kind": "sql", "source": "DELETE FROM lake.gold.trials", "name": "x"},
+        json={"kind": "sql", "source": "COPY lake.gold.trials TO 'x.csv'", "name": "x"},
     )
     assert invalid.status_code == 422
 
@@ -838,7 +846,7 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
     scheduler = NotebookScheduler(
         registry,
         project=lambda: root,
-        query=query,
+        query=lambda _document, _schedule: query,
         timeout=60,
         output_days=14,
         allow_packages=False,
@@ -896,7 +904,7 @@ def test_a_schedule_set_as_a_slot_begins_waits_for_the_next_one(kernel_api):
     scheduler = NotebookScheduler(
         registry,
         project=lambda: root,
-        query=None,
+        query=lambda _document, _schedule: None,
         timeout=60,
         output_days=14,
         allow_packages=False,
@@ -1151,25 +1159,13 @@ def replace_cell(cell, **changes):
     return replace(cell, **changes)
 
 
-def test_picking_an_engine_changes_what_a_schedule_signed_but_old_signatures_hold(tmp_path):
-    import hashlib
+def test_what_a_run_would_do_is_covered_by_the_signature(tmp_path):
     from dataclasses import replace
 
     from phlo_api import notebook_signing
 
     document = _parse(tmp_path, json.dumps(SAMPLE), "market/trials.ipynb")
     before = notebook_signing.code_digest(document)
-    # A notebook from before cells could pick an engine hashes exactly as the
-    # old digest did, so schedules signed then keep their signatures.
-    old_payload = {
-        "cells": [
-            [cell.kind, cell.engine, cell.name, cell.source]
-            for cell in document.cells
-            if cell.kind != "markdown"
-        ],
-        "packages": list(document.settings.packages),
-    }
-    assert before == hashlib.sha256(json.dumps(old_payload, sort_keys=True).encode()).hexdigest()
     picked = replace(
         document,
         cells=[
@@ -1177,6 +1173,8 @@ def test_picking_an_engine_changes_what_a_schedule_signed_but_old_signatures_hol
         ],
     )
     assert notebook_signing.code_digest(picked) != before
+    in_role = replace(document, settings=replace(document.settings, role="admin"))
+    assert notebook_signing.code_digest(in_role) != before
 
 
 def test_the_list_offers_every_installed_engine(notebook_api, monkeypatch):
@@ -1253,3 +1251,213 @@ def test_a_whole_notebook_run_uses_each_cells_engine(kernel_api):
         time.sleep(0.3)
     assert runs["items"][0]["status"] == "ok", runs["items"][0]
     assert queries.engines == ["clickhouse", None]
+
+
+# -- roles ----------------------------------------------------------------------
+
+
+@pytest.fixture
+def ran(monkeypatch) -> list[str]:
+    """The SQL that got as far as an engine."""
+    sent: list[str] = []
+
+    class Engine(_FakeEngine):
+        async def run(self, sql, **_kwargs):
+            sent.append(sql)
+            return ROWS
+
+    monkeypatch.setattr(v1_notebooks, "query_engine", lambda _env, _name=None: ("e", Engine(), "l"))
+    return sent
+
+
+def test_use_role_changes_what_the_cells_after_it_may_read(notebook_api, data_access, ran):
+    import asyncio
+
+    from phlo_api.settings import get_deployment_settings
+    from phlo_api.sql_access import QueryDeniedError
+
+    access = data_access(
+        ("analyst", "dataset.query", "gold.*"),
+        ("hr", "dataset.query", "hr.*"),
+        roles=("analyst", "hr"),
+    )
+    query = v1_notebooks.sql_rows(get_deployment_settings(), access)
+
+    def run(sql: str) -> dict:
+        return asyncio.run(query("prod", sql, lambda: False))
+
+    assert run("SELECT * FROM gold.a, hr.pay") == ROWS
+    assert run("USE ROLE analyst") == {"use_role": {"role": "analyst", "roles": ["analyst"]}}
+    assert run("SELECT * FROM gold.a") == ROWS
+    with pytest.raises(QueryDeniedError, match="hr.pay as analyst"):
+        run("SELECT * FROM hr.pay")
+    assert run("USE ROLE ALL")["use_role"] == {"role": None, "roles": ["analyst", "hr"]}
+    assert run("SELECT * FROM hr.pay") == ROWS
+    assert len(ran) == 3
+
+
+def test_only_a_cell_with_an_answer_needs_a_name():
+    for sql in ("USE ROLE analyst", "DELETE FROM gold.a"):
+        assert v1_notebooks._work(v1_notebooks.RunStart(kind="sql", source=sql)).name is None
+    with pytest.raises(UnprocessableInputError, match="result name"):
+        v1_notebooks._work(v1_notebooks.RunStart(kind="duckdb", source="SELECT 1"))
+
+
+def test_a_notebook_keeps_the_role_it_was_saved_with(notebook_api):
+    client, root = notebook_api
+    document = _open(client)
+    assert document["role"] is None
+    saved = client.put(
+        "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
+        json={
+            "cells": document["cells"],
+            "expected_digest": document["digest"],
+            "role": "Sales Team",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["role"] == _open(client)["role"] == "Sales Team"
+    raw = json.loads((root / "notebooks" / "market" / "trials.ipynb").read_text())
+    assert raw["metadata"]["phlo"] == {"role": "Sales Team"}
+
+
+def test_a_schedule_runs_with_the_roles_its_owner_has_then(notebook_api, monkeypatch, ran):
+    import asyncio
+    from dataclasses import replace
+
+    from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
+    from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
+
+    from phlo_api import sql_access
+    from phlo_api.api import authorization
+    from phlo_api.errors import ForbiddenError
+    from phlo_api.settings import get_deployment_settings
+
+    def rule(role: str, action: str, pattern: str) -> dict:
+        return {
+            "policy_id": f"{role}-{action}",
+            "effect": "allow",
+            "principal": {"roles": [role]},
+            "action": action,
+            "resource": {"id_pattern": pattern},
+        }
+
+    def roles_are(*names: str) -> None:
+        rbac = CanonicalRBAC.from_configs(
+            RolesConfig.from_dict(
+                {
+                    "roles": {"sales": {}, "hr": {}},
+                    "subjects": {"users": {"lee": list(names)}},
+                }
+            ),
+            PoliciesConfig.from_dict(
+                {
+                    "policies": [
+                        rule("sales", "*", "*"),
+                        rule("hr", "dataset.query", "hr.*"),
+                    ]
+                }
+            ),
+        )
+        backend = DefaultAuthorizationPolicyBackend(rbac=rbac)
+        for module in (sql_access, authorization):
+            monkeypatch.setattr(module, "get_authorization_backend", lambda: backend)
+
+    _, root = notebook_api
+    document = notebook_files.read_notebook(root, "market/trials.ipynb")
+    schedule = notebook_files.NotebookSchedule(cron="0 * * * *", env="prod", owner="lee")
+
+    def start(schedule=schedule, document=document):
+        query = v1_notebooks.scheduled_sql(get_deployment_settings(), document, schedule)
+        return asyncio.run(query("prod", "SELECT * FROM hr.pay", lambda: False))
+
+    roles_are("sales", "hr")
+    assert start() == ROWS
+    # In the role it was scheduled with, and never in one that was taken away since.
+    in_hr = replace(schedule, role="hr")
+    with pytest.raises(ForbiddenError, match="may no longer run notebooks"):
+        start(in_hr)
+    roles_are("sales")
+    with pytest.raises(ValueError, match="do not have the role 'hr'"):
+        start(in_hr)
+    roles_are()
+    with pytest.raises(ForbiddenError, match="lee may no longer run notebooks"):
+        start()
+    # roles.yaml can also name the owner by their email address.
+    by_email = replace(schedule, owner="opaque-7", owner_email="lee")
+    roles_are("sales")
+    assert start(by_email) == ROWS
+    with pytest.raises(ForbiddenError, match="opaque-7 may no longer run notebooks"):
+        start(replace(by_email, owner_email=None))
+
+
+def test_a_schedule_knows_its_owner_by_the_email_that_was_checked(notebook_api, monkeypatch):
+    from phlo.capabilities import AuthPrincipal
+    from phlo.identity.bridge import ROLE_IN_USE
+
+    client, root = notebook_api
+    path = "/api/v1/notebooks/schedule?env=prod&path=market/trials.ipynb"
+
+    def schedule_as(role: str | None, verified: bool = True):
+        opened = _open(client)
+        saved = client.put(
+            "/api/v1/notebooks/content?env=prod&path=market/trials.ipynb",
+            json={"cells": opened["cells"], "expected_digest": opened["digest"], "role": role},
+        )
+        owner = AuthPrincipal(
+            subject="opaque-7",
+            principal_type="user",
+            email="lee@example.com",
+            claims={"email_verified": verified},
+            attributes={ROLE_IN_USE: "viewer"},
+        )
+        monkeypatch.setattr(v1_notebooks, "get_request_principal", lambda _request: owner)
+        answer = client.put(
+            path, json={"cron": "0 * * * *", "expected_digest": saved.json()["digest"]}
+        )
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["schedule"]["approved"]
+        return notebook_files.read_notebook(root, "market/trials.ipynb").settings.schedule
+
+    kept = schedule_as(None)
+    assert (kept.owner_email, kept.role) == ("lee@example.com", "viewer")
+    # The page's role is nothing to a notebook that has its own.
+    assert schedule_as("sales").role is None
+    assert schedule_as(None, verified=False).owner_email is None
+
+
+def test_somebody_elses_output_needs_the_right_to_read_every_table(
+    notebook_api, monkeypatch, data_access, actor
+):
+    from phlo_api import notebook_state
+
+    client, root = notebook_api
+    run = {
+        "status": "ok",
+        "execution_count": 1,
+        "duration_ms": 1,
+        "outputs": [],
+        "truncated": False,
+    }
+    notebook_state.record_output(
+        root,
+        "market/trials.ipynb",
+        "q1",
+        source_sha256="0" * 64,
+        actor="analyst",
+        run=run,
+        retention_days=7,
+    )
+
+    def seen() -> int:
+        url = "/api/v1/notebooks/outputs?env=prod&path=market/trials.ipynb"
+        return len(client.get(url).json()["items"])
+
+    some = data_access(("analyst", "dataset.query", "gold.*"))
+    monkeypatch.setattr(v1_notebooks, "access_of", lambda _request, _env: some)
+    assert seen() == 1
+    actor["subject"] = "somebody-else"
+    assert seen() == 0
+    reader = data_access(("analyst", "*.read", "env=prod*"))
+    monkeypatch.setattr(v1_notebooks, "access_of", lambda _request, _env: reader)
+    assert seen() == 1

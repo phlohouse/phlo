@@ -27,12 +27,15 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_PARTITIONS,
     FEATURE_WAP_QUEUE,
 )
+from phlo.capabilities.sql_write import person_of
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     StorageUnavailableError,
     get_operational_settings,
 )
+from phlo.table_checks import TABLE_CHECKS_METADATA, read_table_checks
+from phlo.wap_approval import requires_approval
 from pydantic import AwareDatetime, Field
 
 from phlo_api import engine_columns
@@ -60,6 +63,7 @@ from phlo_api.api.v1_git_review import (
     publish_project_draft_pr,
 )
 from phlo_api.api.v1_query import QuerySessionView, start_exact_asset_count
+from phlo_api.data_changes import DeclaredTable
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
 from phlo_api.kept import Kept
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
@@ -1197,6 +1201,15 @@ def _table_name(value: str) -> str:
     return value
 
 
+def _snapshot_summary(snapshot: Any) -> dict[str, str]:
+    """What a store notes about a version, with the person who made it with SQL."""
+    properties = snapshot.summary.additional_properties if snapshot.summary else {}
+    summary = {str(key): str(value) for key, value in properties.items()}
+    # An engine with users of its own notes the user, whichever key it uses for that.
+    person = next(filter(None, map(person_of, summary.values())), None)
+    return {**summary, "phlo.changed_by": person} if person else summary
+
+
 def _iceberg_history(table_name: str, ref: str, limit: int) -> dict[str, Any]:
     from phlo_api.table_revisions import list_snapshots, load_table
 
@@ -1206,12 +1219,7 @@ def _iceberg_history(table_name: str, ref: str, limit: int) -> dict[str, Any]:
             "snapshot_id": int(snapshot.snapshot_id),
             "timestamp_ms": int(snapshot.timestamp_ms),
             "operation": snapshot.summary.operation.value if snapshot.summary else None,
-            "summary": {
-                str(key): str(value)
-                for key, value in (
-                    snapshot.summary.additional_properties.items() if snapshot.summary else []
-                )
-            },
+            "summary": _snapshot_summary(snapshot),
             "parent_id": snapshot.parent_snapshot_id,
             "schema_id": snapshot.schema_id,
             "sequence_number": snapshot.sequence_number,
@@ -1423,6 +1431,35 @@ async def _asset_nodes(
         # What someone changes is checked against the definitions as they are.
         return await _read_asset_nodes(location)
     return await _nodes.get(location, lambda: _read_asset_nodes(location))
+
+
+async def declared_tables(location: str) -> list[DeclaredTable]:
+    """The tables that the project's models and loads write."""
+    tables = []
+    for node in await _read_asset_nodes(location):
+        entries = node.get("metadataEntries") or []
+        relation = _declared_relation(entries)
+        if relation is None:
+            continue
+        checks = next(
+            (
+                read_table_checks(entry.get("text") or entry.get("jsonString"))
+                for entry in entries
+                if entry.get("label") == TABLE_CHECKS_METADATA
+            ),
+            [],
+        )
+        tables.append(
+            DeclaredTable(
+                relation=relation,
+                written_by="/".join(_key_path(node.get("assetKey"))),
+                needs_approval=requires_approval(
+                    {tag.get("key"): tag.get("value") for tag in node.get("tags") or []}
+                ),
+                checks=checks,
+            )
+        )
+    return tables
 
 
 async def _read_asset_nodes(location: str) -> list[dict[str, Any]]:
