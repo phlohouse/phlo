@@ -56,6 +56,7 @@ LANE_PATHS = {
         "packages/phlo-observatory/src/phlo_observatory/src/routes/_app/query.tsx",
         "packages/phlo-observatory/src/phlo_observatory/src/components/query/**",
         "scripts/golden_path_ducklake.py",
+        "scripts/install_browser_driver.sh",
         "scripts/run_golden_path.py",
         ".github/workflows/ducklake-stack.yml",
     ),

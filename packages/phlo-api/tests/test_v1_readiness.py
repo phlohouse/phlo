@@ -183,6 +183,29 @@ def test_engine_without_preflight_needs_only_the_single_process_assertions(
     assert engine.probed == ["SELECT 1 AS phlo_readiness"]
 
 
+def test_the_page_shows_why_the_engine_failed(readiness_client, monkeypatch):
+    from phlo.capabilities.read_only_query import (
+        ReadOnlyQueryLimitExceeded,
+        ReadOnlyQueryUnavailable,
+    )
+
+    engine = _PreflightEngine(checks=[])
+    _select(monkeypatch, engine)
+
+    def check(error):
+        async def run(sql, **_):
+            raise error
+
+        engine.run = run
+        path = "/api/v1/readiness?env=prod"
+        [found] = readiness_client.get(path).json()["capabilities"]["query_preview"]
+        assert found["state"] == "unavailable"
+        return found["message"]
+
+    assert "The disk is full." in check(ReadOnlyQueryUnavailable("The disk is full."))
+    assert "4 seconds" in check(ReadOnlyQueryLimitExceeded("Too slow."))
+
+
 def test_no_read_only_engine_disables_the_query_page(readiness_client, monkeypatch):
     from phlo.capabilities.read_only_query import ReadOnlyQueryUnavailable
 

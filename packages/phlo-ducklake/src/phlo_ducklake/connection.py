@@ -18,7 +18,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -187,6 +187,7 @@ def lake_attachment(
         turn=(lambda: _turns.take(read_only=read_only))
         if settings.catalog_is_local_file()
         else None,
+        prepare=(lambda: make_lake_if_missing(settings)) if read_only else None,
     )
 
 
@@ -372,6 +373,38 @@ if hasattr(os, "register_at_fork"):
     os.register_at_fork(after_in_child=_forget_parent_turns)
 
 
+# What DuckLake says when a read-only ATTACH finds a catalogue without a lake in it.
+_NO_LAKE_YET = "creating a new ducklake is explicitly disabled"
+# The lakes this process has seen: once made, a lake is not checked again.
+_made: set[tuple[str, str]] = set()
+
+
+def make_lake_if_missing(settings: DuckLakeSettings) -> None:
+    """Create the empty lake when nothing has written to this project yet.
+
+    A read-only ATTACH refuses a lake that is not there, so the first read of a
+    fresh project makes it, as the first write would. Without this, everything
+    that only reads fails until something is loaded.
+    """
+    lake = (settings.attach_path(), settings.metadata_schema())
+    if not settings.local_catalog_missing():
+        if lake in _made:
+            return
+        attachment = replace(lake_attachment(settings, read_only=True), prepare=None)
+        try:
+            with _borrowed(settings.extension_directory(), attachment):
+                pass
+        except duckdb.Error as exc:
+            if _NO_LAKE_YET not in str(exc).lower():
+                raise
+        else:
+            _made.add(lake)
+            return
+    with lake_connection(settings):
+        pass
+    _made.add(lake)
+
+
 @contextmanager
 def lake_connection(
     settings: DuckLakeSettings | None = None, *, read_only: bool = False
@@ -382,13 +415,9 @@ def lake_connection(
     have it at a time; the others wait here.
     """
     settings = settings or get_settings()
-    if read_only and settings.local_catalog_missing():
-        # A read-only ATTACH cannot open a catalogue file that does not exist,
-        # so the first read of a fresh project (a schema probe before the first
-        # write) creates the empty lake, as the first write would.
-        with lake_connection(settings):
-            pass
-    if not read_only:
+    if read_only:
+        make_lake_if_missing(settings)
+    else:
         settings.prepare_local_paths()
     attachment = lake_attachment(settings, read_only=read_only)
     with _borrowed(settings.extension_directory(), attachment) as conn:

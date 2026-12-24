@@ -224,6 +224,8 @@ def setup_statements(attachment: EngineAttachment, *, extension_directory: str) 
             ),
             suggestions=["Run this DuckDB work in-process, or keep the tables in an S3 bucket"],
         )
+    if attachment.prepare:
+        attachment.prepare()
     statements = [f"SET extension_directory = {quote_literal(extension_directory)}"]
     for name in attachment.extensions:
         statements.extend([f"INSTALL {quote_identifier(name)}", f"LOAD {quote_identifier(name)}"])
@@ -327,7 +329,10 @@ def _attach_store(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment)
     attach(conn, attachment)
 
 
-def _turn(attachment: EngineAttachment) -> AbstractContextManager[None]:
+def take_turn(attachment: EngineAttachment) -> AbstractContextManager[None]:
+    """Make the store ready to attach; what this returns is held while it is attached."""
+    if attachment.prepare:
+        attachment.prepare()
     return attachment.turn() if attachment.turn else nullcontext()
 
 
@@ -402,7 +407,7 @@ class DuckDBEngine:
         attachment = table_store_attachment(
             read_only=self.read_only if read_only is None else read_only
         )
-        with _turn(attachment):
+        with take_turn(attachment):
             conn = open_connection(attachment)
             try:
                 for ref, alias in list(self._ref_catalogs.items()):
@@ -444,7 +449,7 @@ class DuckDBEngine:
             root = _start(attachment, directory)
         keep = False
         try:
-            with _turn(attachment):
+            with take_turn(attachment):
                 _attach_store(root, attachment)
                 attached = [attachment.alias]
                 for ref, alias in list(self._ref_catalogs.items()):

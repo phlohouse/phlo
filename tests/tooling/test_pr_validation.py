@@ -380,13 +380,9 @@ def test_independent_jobs_preserve_named_checks_and_single_setup():
 def test_browser_setup_uses_runner_chrome_without_installing_browser_or_os(
     tmp_path, chrome_available
 ):
-    step = next(
-        step
-        for step in workflow("ci.yml")["jobs"]["frontend"]["steps"]
-        if step.get("name") == "Install pinned browser driver with runner Chrome"
-    )
     binary = tmp_path / "bin"
     binary.mkdir()
+    (binary / "bash").symlink_to("/bin/bash")
     calls = tmp_path / "calls"
     # Only these executables exist on PATH. An apt or browser install would fail.
     npm = binary / "npm"
@@ -398,7 +394,7 @@ def test_browser_setup_uses_runner_chrome_without_installing_browser_or_os(
         chrome.chmod(0o755)
     output = tmp_path / "env"
     actual = subprocess.run(
-        ["/bin/bash", "-c", step["run"]],
+        ["/bin/bash", ROOT / "scripts/install_browser_driver.sh"],
         env=dict(os.environ, PATH=str(binary), GITHUB_ENV=str(output)),
         capture_output=True,
         text=True,
@@ -410,7 +406,7 @@ def test_browser_setup_uses_runner_chrome_without_installing_browser_or_os(
             "AGENT_BROWSER_EXECUTABLE_PATH": str(chrome)
         }
     else:
-        assert "::error::Runner Google Chrome is unavailable" in actual.stdout
+        assert "::error::This runner has no browser" in actual.stderr
         assert not calls.exists()
         assert not output.exists()
 
