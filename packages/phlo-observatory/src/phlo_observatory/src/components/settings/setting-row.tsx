@@ -6,7 +6,14 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { isChosen, labelOf, same, valueOf, waitsFor } from '@/lib/settings-list'
+import {
+  isChosen,
+  isOutOfReach,
+  labelOf,
+  same,
+  valueOf,
+  waitsFor,
+} from '@/lib/settings-list'
 import type { Draft, Row, Value } from '@/lib/settings-list'
 
 export function SettingRow({
@@ -36,6 +43,14 @@ export function SettingRow({
         </span>
         <span className="block text-[12.5px] leading-snug text-muted-foreground">
           {waits ? <Waits id={waits.id} title={waits.title} /> : row.does}
+          {isOutOfReach(row) ? (
+            <span className="block">
+              No page can turn this on. At the lakehouse’s computer, run{' '}
+              <code className="font-mono [overflow-wrap:anywhere]">
+                {row.command}
+              </code>
+            </span>
+          ) : null}
         </span>
       </span>
       <span className="flex min-w-0 items-center gap-3 sm:justify-end">
@@ -54,7 +69,7 @@ export function SettingRow({
           labelledBy={id}
           row={row}
           value={value}
-          disabled={waits !== null}
+          disabled={waits !== null || isOutOfReach(row)}
           onChoose={onChoose}
         />
       </span>

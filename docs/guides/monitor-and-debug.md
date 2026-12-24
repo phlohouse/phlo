@@ -297,6 +297,24 @@ uv run phlo helper status
 
 This says whether the helper is running, what the pages asked for lately and how it went. To do without the helper, set `helper: false` in `phlo.yaml`. The page then shows you the command instead.
 
+### Open a terminal in the browser
+
+Observatory can give administrators a terminal on the computer that runs Phlo, under **Build**, **Terminal**. It is off until you turn it on. In the project's folder on that computer, run:
+
+```bash
+uv run phlo settings set terminal.enabled=true
+```
+
+A terminal is a real shell of the person who started Phlo, and it can do everything that person can. That is why no page can turn it on. A page can turn it off again, under **Settings**.
+
+**Warning:** in a project without sign-in, everyone who can open Observatory gets this shell. [Turn on sign-in](secure-the-stack.md#sign-in-for-the-web-pages) before other machines can reach it.
+
+- **Keep it below other pages** keeps the terminal in sight while you go through Observatory. Commands on other pages then have a button that types them for you. You press Enter.
+- What runs in a terminal goes on when you close the page, and is there when you come back. After half an hour without you, it ends.
+- You see only your own terminals. The audit log says who opened one and when, not what they typed.
+
+It needs macOS or Linux, and the helper.
+
 ## Common problems
 
 | You see | Do this |

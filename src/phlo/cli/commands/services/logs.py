@@ -352,7 +352,7 @@ def _show_runs(
     summary = journal.resolve_run(root, run_ref)
     if summary is None:
         raise user_error(
-            f"no run matches '{run_ref}'",
+            journal.none_like(run_ref) or f"no run matches '{run_ref}'",
             details=["Runs are kept in .phlo/runs for 14 days."],
             run="phlo logs --runs",
         )

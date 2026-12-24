@@ -25,6 +25,8 @@ export type Row = {
   placeholder?: string
   /** The setting that has to be on first, and whether it is. */
   needs: { id: string; on: boolean } | null
+  /** What turns it on at the lakehouse's computer, where no page may. */
+  command: string | null
   /** Where it is kept: in phlo.yaml, or by this app. */
   kept: 'file' | 'app'
 }
@@ -212,6 +214,7 @@ export function rowsOf(
         start: read(emptySettings),
         choices: typeof value === 'boolean' ? onOff : null,
         needs: null,
+        command: null,
         kept: 'app',
       })
     }
@@ -236,6 +239,10 @@ export function waitsFor(rows: Array<Row>, row: Row, draft: Draft) {
   const isOn = other ? Boolean(valueOf(other, draft)) : on
   return isOn ? null : { id, title: other?.title ?? null }
 }
+
+/** Whether only someone at the lakehouse's computer can change it now. A page can turn it off. */
+export const isOutOfReach = (row: Row) =>
+  row.command !== null && same(row.value, row.start)
 
 /** The draft with one more choice. What needs a setting that goes off goes off with it. */
 export function choose(

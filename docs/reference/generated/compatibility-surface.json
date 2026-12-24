@@ -13725,7 +13725,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 291,
+    "http_routes": 296,
     "python_api_names": 59
   },
   "entry_points": {
@@ -13967,6 +13967,11 @@
     "GET /api/v1/host-jobs/{job_id}",
     "GET /api/v1/host-looks/{kind}",
     "GET /api/v1/host-services",
+    "GET /api/v1/host-terminals",
+    "POST /api/v1/host-terminals",
+    "DELETE /api/v1/host-terminals/{terminal_id}",
+    "POST /api/v1/host-terminals/{terminal_id}/input",
+    "GET /api/v1/host-terminals/{terminal_id}/output",
     "GET /api/v1/incident-policies",
     "GET /api/v1/incidents",
     "POST /api/v1/incidents",

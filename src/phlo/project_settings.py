@@ -128,6 +128,15 @@ _PROJECT = (
         choices=SWITCH,
         read_by=("phlo-api",),
     ),
+    SettingCard(
+        key="terminal.enabled",
+        title="Let administrators open a terminal on this computer",
+        does="A shell of the person who started phlo, on the Terminal page.",
+        group="security",
+        default=False,
+        choices=SWITCH,
+        from_here_only=True,
+    ),
 )
 
 _TLS = SettingCard(

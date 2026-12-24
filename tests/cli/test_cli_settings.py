@@ -13,6 +13,7 @@ from click.testing import CliRunner, Result
 from phlo.cli.commands import settings as settings_module
 from phlo.cli.commands.services import setting_change
 from phlo.config.layout import SHARED_LAYOUT_MARKER
+from phlo.hostjobs.helper import JOB_ENV
 from phlo.plugins.discovery import ServiceDefinition
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.discovery.setting_card import SettingCard
@@ -258,6 +259,27 @@ def test_a_new_service_that_does_not_start_is_removed_again(
     assert (result.exit_code, "vault did not start" in result.output) == (1, True)
     assert _files(project) == before
     assert containers.asked == [("start", ["vault"]), ("remove", ["engine"]), ("recreate", [])]
+
+
+def test_a_page_can_turn_terminals_off_and_not_on(
+    project: Path, containers: Containers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(JOB_ENV, "job")
+    for words in (["terminal.enabled=true"], ["wap.enabled=true", "terminal.enabled=true"]):
+        refused = _run("set", *words)
+        assert refused.exit_code == 1
+        assert "only be turned on at the lakehouse's computer" in refused.output
+        assert "phlo settings set terminal.enabled=true" in refused.output
+    assert _saved(project) == {"name": "shop"}
+    assert _listed()["terminal.enabled"]["command"] == "phlo settings set terminal.enabled=true"
+    monkeypatch.delenv(JOB_ENV)
+    monkeypatch.setattr(settings_module.os, "name", "posix")
+    turned_on = _run("set", "terminal.enabled=true")
+    assert turned_on.exit_code == 0 and "open a shell on this computer" in turned_on.output
+    assert containers.asked == []
+    monkeypatch.setenv(JOB_ENV, "job")
+    assert _run("set", "terminal.enabled=false").exit_code == 0
+    assert _saved(project) == {"name": "shop"}
 
 
 def test_alerts_keep_their_address_when_one_kind_goes_off(project: Path) -> None:

@@ -6,6 +6,7 @@ import {
   choose,
   forFile,
   isChosen,
+  isOutOfReach,
   labelOf,
   matches,
   rowsOf,
@@ -33,6 +34,7 @@ const setting = (
   ],
   needs: null,
   ready: true,
+  command: null,
   ...more,
 })
 
@@ -139,6 +141,18 @@ describe('the list of settings', () => {
     expect(matches(row('sla.gold'), 'late GOLD')).toBe(true)
     expect(matches(row('sla.gold'), 'silver')).toBe(false)
     expect(matches(row('sla.gold'), '')).toBe(true)
+  })
+
+  it('leaves what only the computer can turn on to the computer', () => {
+    const terminal = (value: boolean) =>
+      rowsOf(
+        [setting('terminal.enabled', { value, command: 'phlo settings set' })],
+        null,
+        [],
+      )[0]
+    expect(isOutOfReach(terminal(false))).toBe(true)
+    expect(isOutOfReach(terminal(true))).toBe(false)
+    expect(isOutOfReach(row('sla.gold'))).toBe(false)
   })
 
   it('says what restarts', () => {

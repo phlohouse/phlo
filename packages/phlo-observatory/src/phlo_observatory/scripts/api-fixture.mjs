@@ -5,6 +5,7 @@ import { fileTableAnswers } from './file-table-fixture.mjs'
 import { hostAnswers } from './host-fixture.mjs'
 import { modelAnswers } from './models-fixture.mjs'
 import { peopleAnswers } from './people-fixture.mjs'
+import { terminalAnswers } from './terminal-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
 
 const sqlCell = (id, name, source, engine = 'trino') => ({
@@ -723,6 +724,7 @@ export function startApiFixture({
   const modelAnswer = modelAnswers()
   const hostAnswer = hostAnswers()
   const peopleAnswer = peopleAnswers()
+  const terminalAnswer = terminalAnswers()
   const controls = { delayMs: 0, overrides: new Map() }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
@@ -758,6 +760,7 @@ export function startApiFixture({
       res.writeHead(403).end(JSON.stringify({ detail: 'Access denied' }))
       return
     }
+    if (terminalAnswer(req.method, url, body, res)) return
     const page = { env, items: [], next_cursor: null }
     const ref = env === 'staging' ? 'candidate' : 'main'
     // One source is down and stopped two of the tables.
