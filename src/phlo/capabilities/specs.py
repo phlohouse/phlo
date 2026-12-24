@@ -120,8 +120,8 @@ class ConnectEndpointSpec:
 class ConnectClientSpec:
     """A tool ``phlo connect`` can explain how to connect.
 
-    The provider is a ``phlo.connect.ConnectClient``; one named like a built-in
-    recipe replaces it.
+    The provider is a ``phlo.connect.ConnectClient``; one named like a tool
+    that phlo knows adds its routes to that tool, ahead of the ones it has.
     """
 
     name: str

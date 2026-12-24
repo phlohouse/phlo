@@ -361,7 +361,7 @@ def test_deduplication_runs_in_utc_whatever_the_host_timezone(monkeypatch) -> No
     table = pa.table({"id": [1, 1], "name": ["old", "new"]})
     deduplicated = resource_module._deduplicate(table, "id", "last", None)
     assert deduplicated.column("name").to_pylist() == ["new"]
-    assert configs == [{"TimeZone": "UTC"}]
+    assert [config["TimeZone"] for config in configs] == ["UTC"]
 
 
 def test_writes_are_recorded_with_their_rows_and_size(

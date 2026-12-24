@@ -116,7 +116,7 @@ uv run phlo duckdb query "select * from raw.events limit 10"
 
 On a pond, you can also use the Query page and notebooks in Observatory. Both can only read.
 
-To open the tables from another tool, run `uv run phlo connect`. It prints the connection details.
+To open the tables from Power BI, Tableau, Metabase, DBeaver or another tool, run `uv run phlo connect`. It lists what can connect and prints the steps. These tools read the lake's files themselves, so Phlo's roles and hidden columns do not apply to them. [Connect tools](connect-tools.md) explains more.
 
 ## Use Dagster instead of DBOS
 

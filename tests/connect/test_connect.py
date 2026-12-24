@@ -13,11 +13,16 @@ from click.testing import CliRunner
 
 from phlo.cli.commands import connect as connect_cli
 from phlo.connect import (
+    ClientRecipe,
+    ClientRoute,
+    ConnectClient,
     ConnectContext,
     ConnectCredential,
     ConnectEndpoint,
+    ConnectPlan,
     build_plan,
     fill_secrets,
+    known_clients,
     load_context,
     secret_ref,
 )
@@ -247,7 +252,7 @@ def test_a_tool_without_its_endpoint_says_why() -> None:
     plan = build_plan(context, {"nessie": Fixed(_iceberg())}, BUILTIN_CLIENTS)
     power_bi = plan.client("powerbi")
     assert power_bi is not None and power_bi.recipe is None
-    assert power_bi.unavailable == "this stack has no Trino SQL endpoint"
+    assert power_bi.unavailable == "this stack has no Trino SQL endpoint or DuckLake catalogue"
     duckdb = plan.client("duckdb")
     assert duckdb is not None and duckdb.recipe is None
     assert "object store" in (duckdb.unavailable or "")
@@ -276,10 +281,143 @@ def test_duckdb_prefers_a_ducklake_and_attaches_it_read_only() -> None:
     duckdb = plan.client("duckdb")
     assert duckdb is not None and duckdb.recipe is not None
     assert duckdb.recipe.endpoint == "ducklake"
-    assert "READ_ONLY" in (duckdb.recipe.snippet or "")
-    assert "AS lake (DATA_PATH '/p/.phlo/ducklake/data/', READ_ONLY)" in (
+    assert "AS lake (DATA_PATH '/p/.phlo/ducklake/data/', OVERRIDE_DATA_PATH true, READ_ONLY)" in (
         duckdb.recipe.snippet or ""
     )
+
+
+def _ducklake(**changes) -> ConnectEndpoint:
+    """A lake on disk, or with ``changes`` one that several people share."""
+    return replace(
+        ConnectEndpoint(
+            name="ducklake",
+            protocol="ducklake",
+            title="DuckLake catalogue",
+            url="ducklake:sqlite:/p/catalog.sqlite",
+            credential=ConnectCredential(sign_in="file", access="read"),
+            properties={
+                "data_path": "/p/data/",
+                "connection_name": "phlo_shop",
+                "duckdb_version": "2.0",
+            },
+        ),
+        **changes,
+    )
+
+
+def _shared_ducklake() -> ConnectEndpoint:
+    return _ducklake(
+        url=f"ducklake:postgres:postgresql://me:{secret_ref('PG_PASSWORD')}@localhost/phlo",
+        credential=ConnectCredential(
+            sign_in="access_key", access="write", user="key", secret="STORE_KEY"
+        ),
+        properties={
+            "data_path": "s3://lake/ducklake/",
+            "metadata_schema": "ducklake",
+            "connection_name": "phlo_shop",
+            "storage_address": "stack",
+        },
+    )
+
+
+def _plan(*endpoints: ConnectEndpoint) -> ConnectPlan:
+    context = ConnectContext(project_root=Path("/p"))
+    return build_plan(context, {item.name: Fixed(item) for item in endpoints}, BUILTIN_CLIENTS)
+
+
+DUCKDB_TOOLS = ("powerbi", "tableau", "metabase", "dbeaver", "jdbc", "python", "duckdb")
+
+
+def test_a_lake_on_disk_serves_every_tool_that_carries_duckdb() -> None:
+    plan = _plan(_ducklake())
+    for name in DUCKDB_TOOLS:
+        entry = plan.client(name)
+        assert entry is not None and entry.recipe is not None, name
+        assert "trino" not in f"{entry.recipe} {entry.description} {entry.docs_url}".lower(), name
+        assert any("2.0 or later" in step or ">=2.0" in step for step in entry.recipe.steps), name
+    dbeaver = plan.client("dbeaver")
+    assert dbeaver is not None and dbeaver.recipe is not None
+    assert dbeaver.recipe.fields[0].value.startswith(
+        "jdbc:duckdb:ducklake:sqlite:/p/catalog.sqlite;access_mode=READ_ONLY"
+    )
+    assert dbeaver.recipe.snippet is None
+
+
+def test_a_shared_lake_is_saved_once_and_opened_by_name() -> None:
+    plan = _plan(_shared_ducklake(), _storage())
+    for name in ("powerbi", "metabase", "dbeaver", "jdbc"):
+        entry = plan.client(name)
+        assert entry is not None and entry.recipe is not None, name
+        address = entry.recipe.fields[0].value
+        assert "ducklake:phlo_shop" in address and "{{secret:" not in address
+        snippet = entry.recipe.snippet or ""
+        assert "CREATE OR REPLACE PERSISTENT SECRET phlo_shop (" in snippet
+        assert "METADATA_SCHEMA 'ducklake'" in snippet
+        assert "ENDPOINT 'localhost:10001'" in snippet
+        assert entry.recipe.secrets() == ["MINIO_ROOT_PASSWORD", "PG_PASSWORD"]
+        assert any("unencrypted" in note for note in entry.recipe.notes)
+    # These run SQL as they connect, so nothing is saved on the computer.
+    for name in ("tableau", "python", "duckdb"):
+        entry = plan.client(name)
+        assert entry is not None and entry.recipe is not None, name
+        assert "PERSISTENT" not in (entry.recipe.snippet or "")
+
+
+def test_a_bucket_with_the_stacks_certificate_is_trusted_or_refused() -> None:
+    store = replace(_storage(), tls=True, ca_file="/p/ca.crt")
+    plan = _plan(_shared_ducklake(), store)
+    jdbc, duckdb, power_bi = (plan.client(name) for name in ("jdbc", "duckdb", "powerbi"))
+    assert jdbc is not None and jdbc.recipe is not None
+    assert jdbc.recipe.fields[0].value.endswith(";ca_cert_file=/p/ca.crt")
+    assert duckdb is not None and duckdb.recipe is not None
+    assert "SET ca_cert_file = '/p/ca.crt';" in (duckdb.recipe.snippet or "")
+    assert power_bi is not None and power_bi.recipe is None
+    assert "certificate" in (power_bi.unavailable or "")
+
+
+def test_a_path_the_reader_cannot_use_as_it_is_says_so() -> None:
+    relative = _ducklake(
+        url="ducklake:sqlite:.phlo/catalog.sqlite",
+        properties={"data_path": ".phlo/data/", "catalog_file": ".phlo/catalog.sqlite"},
+    )
+    for lake, expected in ((relative, True), (_ducklake(), False)):
+        entry = _plan(lake).client("dbeaver")
+        assert entry is not None and entry.recipe is not None
+        assert any("full path" in note for note in entry.recipe.notes) is expected
+
+
+def test_a_tool_that_cannot_read_a_ducklake_says_what_would_help() -> None:
+    plan = _plan(_ducklake())
+    for name in ("looker", "pyiceberg", "spark", "databricks", "snowflake"):
+        entry = plan.client(name)
+        assert entry is not None and entry.recipe is None, name
+        assert entry.client.limits and entry.client.limits in (entry.unavailable or "")
+        assert "phlo migrate stack lake" in (entry.advice or "")
+    snowflake = plan.client("snowflake")
+    assert snowflake is not None and "@phlo.export" in (snowflake.advice or "")
+
+
+def test_a_server_comes_before_the_files() -> None:
+    trino = _trino(ConnectCredential(sign_in="none", access="write"))
+    entry = _plan(trino, _ducklake()).client("dbeaver")
+    assert entry is not None and entry.recipe is not None
+    assert entry.recipe.endpoint == "trino"
+
+
+def test_a_package_teaches_a_known_tool_another_way_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    mine = ConnectClient(
+        "dbeaver",
+        "DBeaver",
+        "sql",
+        {"otherdb": ClientRoute(lambda endpoint, _: ClientRecipe(endpoint.name, ("Open it.",)))},
+    )
+    registry = SimpleNamespace(list=lambda family: [SimpleNamespace(provider=mine)])
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda **_: None)
+    monkeypatch.setattr("phlo.capabilities.registry.get_capability_registry", lambda: registry)
+    before = next(client for client in BUILTIN_CLIENTS if client.name == "dbeaver")
+    dbeaver = next(client for client in known_clients() if client.name == "dbeaver")
+    assert (dbeaver.description, dbeaver.docs_url) == (before.description, before.docs_url)
+    assert dbeaver.protocols == ("otherdb", "trino", "ducklake")
 
 
 @pytest.fixture

@@ -194,7 +194,14 @@ def lake_attachment(
 def new_connection(extension_directory: str) -> duckdb.DuckDBPyConnection:
     """Return an in-memory DuckDB connection using ``extension_directory``."""
     # UTC sessions export TIMESTAMPTZ columns to Arrow with a UTC zone, whatever the host's.
-    return duckdb.connect(config={"extension_directory": extension_directory, "TimeZone": "UTC"})
+    # Secrets that a person saved for their own DuckDB, as `phlo connect` has them do, stay out.
+    return duckdb.connect(
+        config={
+            "extension_directory": extension_directory,
+            "TimeZone": "UTC",
+            "allow_persistent_secrets": False,
+        }
+    )
 
 
 # What a borrower can leave in the DuckDB itself, outside the lake and its own session.

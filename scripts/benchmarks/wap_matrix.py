@@ -3,7 +3,7 @@
 
 The WAP matrix scaffolds a fresh ``phlo init`` lakehouse (csv-batch template,
 Dagster, Airflow or DBOS), adds a fixture that touches every kind of asset WAP
-publishes and starts the project's own stack with ``wap.enabled: true``.
+publishes and starts the project's own stack with ``phlo init --wap``.
 Then it runs one scenario at a time:
 
 - a manual ``phlo materialize --wait`` of one partitioned table;
@@ -408,8 +408,6 @@ def write_fixture(project_dir: Path) -> None:
     marker = "dependencies = ["
     added = "".join(f'\n    "{name}",' for name in EXTRA_DEPENDENCIES if f'"{name}"' not in text)
     pyproject.write_text(text.replace(marker, marker + added, 1), encoding="utf-8")
-    with (project_dir / "phlo.yaml").open("a", encoding="utf-8") as handle:
-        handle.write("\nwap:\n  enabled: true\n")
 
 
 # The lakehouse ----------------------------------------------------------------
@@ -1335,7 +1333,7 @@ def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
         shutil.rmtree(project_dir)
     project_dir.parent.mkdir(parents=True, exist_ok=True)
     lake = Lakehouse(project_dir, args.orchestrator)
-    init = ["init", project_dir.name, "--template", "csv-batch", "--stack", "lake"]
+    init = ["init", project_dir.name, "--template", "csv-batch", "--stack", "lake", "--wap"]
     if args.orchestrator != "dagster":
         init += ["--orchestrator", args.orchestrator]
     subprocess.run([lake.phlo_bin, *init], cwd=project_dir.parent, check=True, timeout=300)

@@ -154,14 +154,9 @@ def _cards(root: Path, config: dict[str, Any]) -> list[SettingCard]:
 
 def _catalog_has_branches() -> bool:
     """Whether new data can go to a branch first, and to everyone after its checks."""
-    from phlo.application.discovery import discover_capabilities
-    from phlo.capabilities.resolver import resolve_capability
+    from phlo.wap_offer import catalog_branches
 
-    discover_capabilities()
-    catalog = resolve_capability("catalog")
-    return catalog is not None and (
-        catalog.support.supports_refs and catalog.support.supports_promote
-    )
+    return bool(catalog_branches())
 
 
 def _orchestrator_looks_after_tables() -> bool:

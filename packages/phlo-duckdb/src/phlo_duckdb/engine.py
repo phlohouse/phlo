@@ -300,6 +300,8 @@ def start_duckdb(
     config: dict[str, Any] = {
         "extension_directory": extension_directory or settings.extension_directory(),
         "TimeZone": "UTC",
+        # A person's own saved secrets are not for phlo's queries.
+        "allow_persistent_secrets": False,
     }
     if settings.duckdb_threads > 0:
         config["threads"] = settings.duckdb_threads
@@ -575,7 +577,7 @@ class DuckDBEngine:
 
     def sql_function_names(self) -> frozenset[str]:
         """Every function name DuckDB accepts, upper-cased, for portability checks."""
-        with duckdb.connect(":memory:") as conn:
+        with duckdb.connect(config={"allow_persistent_secrets": False}) as conn:
             rows = conn.execute("SELECT DISTINCT upper(function_name) FROM duckdb_functions()")
             return frozenset(str(row[0]) for row in rows.fetchall())
 

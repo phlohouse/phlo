@@ -6,7 +6,7 @@ A finished table is worth nothing until somebody uses it. People and programs wa
 
 ## Query, copy or send
 
-**Query it.** A chart tool or a person with SQL asks the query engine directly. There is no copy, so they always see the newest rows. A question takes a second or so. That is fine for a person, and too slow for an application that asks a thousand times a minute.
+**Query it.** A chart tool or a person with SQL asks the query engine directly. There is no copy, so they always see the newest rows. On a lake that engine is Trino. On a puddle or a pond the tool brings its own, DuckDB. A question takes a second or so. That is fine for a person, and too slow for an application that asks a thousand times a minute.
 
 **Copy it.** Put finished tables in a normal database and let applications read them there. Looking up one row takes milliseconds. The copy is as old as the last time you made it.
 
