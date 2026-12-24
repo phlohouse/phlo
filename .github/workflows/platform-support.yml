@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: platform-support-${{ github.ref }}
+  group: platform-support-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -1,8 +1,9 @@
 name: Release Build
 
 # Build the release set once, pin it into a BOM, and run the artifact golden
-# path against exactly those bytes. Release Rehearsal calls this on ReleaseX
-# PRs, release-machinery PRs and nightly; Release calls it before publishing,
+# path against exactly those bytes. Release Rehearsal calls this on the
+# ReleaseX PR and nightly, and Optional checks after merges that change release
+# machinery; Release calls it before publishing,
 # so release day runs the same jobs that have been green all month.
 
 on:
@@ -18,14 +19,14 @@ on:
         default: true
       hosts:
         description: >-
-          JSON list of golden-path hosts. PR rehearsals run amd64 only; nightly
-          and Release run both. amd64 is always required.
+          JSON list of golden-path hosts. Rehearsals after a merge run amd64
+          only; nightly and Release run both. amd64 is always required.
         type: string
         default: '["amd64","arm64"]'
       upgrade_scope:
         description: >-
           How much of the Observatory journey the retained-volume upgrade repeats.
-          PR rehearsals run "upgrade" (the upgrade-only checks; the fresh part
+          Rehearsals after a merge run "upgrade" (the upgrade-only checks; the fresh part
           proves the rest). Nightly and Release run "full".
         type: string
         default: full
@@ -220,8 +221,8 @@ jobs:
     continue-on-error: ${{ matrix.host == 'arm64' }}
     strategy:
       fail-fast: false
-      # A pull request leaves runners for the checks that others wait for.
-      max-parallel: ${{ github.event_name == 'pull_request' && 3 || 10 }}
+      # A rehearsal for a pull request or a merge leaves runners for the checks that others wait for.
+      max-parallel: ${{ inputs.rehearsal && contains(fromJSON('["pull_request","push"]'), github.event_name) && 3 || 10 }}
       matrix:
         host: ${{ fromJSON(inputs.hosts) }}
         # Each part starts its own stack; together they are the whole golden path.

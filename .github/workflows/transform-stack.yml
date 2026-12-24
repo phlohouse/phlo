@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: transform-stack-${{ github.ref }}
+  group: transform-stack-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

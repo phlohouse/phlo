@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: crash-recovery-${{ github.ref }}
+  group: crash-recovery-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

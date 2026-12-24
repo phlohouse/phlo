@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -419,80 +418,11 @@ def test_rescan_verifies_exact_subject_and_workflow_and_rejects_unsigned_images(
     assert step["if"] == scan["if"] == "${{ !cancelled() && steps.fleet.outcome == 'success' }}"
 
 
-@pytest.mark.parametrize(
-    ("branch_change", "rehearses"),
-    [
-        ("docs/notes.md", False),
-        ("packages/phlo-nessie/src/phlo_nessie/service.yaml", True),
-        ("packages/phlo-trino/src/phlo_trino/audit-service.yaml", True),
-        ("packages/phlo-hasura/src/phlo_hasura/service.yaml", False),
-    ],
-)
-def test_rehearsal_selection_ignores_main_changes_a_stale_branch_lacks(
-    tmp_path: Path, branch_change: str, rehearses: bool
-) -> None:
-    """A PR behind main must not rehearse for release-path changes it did not make."""
-
-    def git(*args: str) -> str:
-        return subprocess.check_output(
-            ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-            cwd=tmp_path,
-            text=True,
-        ).strip()
-
-    def write(path: str) -> None:
-        target = tmp_path / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(path)
-
-    git("init", "-q", "-b", "main")
-    write("README.md")
-    git("add", ".")
-    git("commit", "-qm", "base")
-    git("checkout", "-qb", "feature")
-    write(branch_change)
-    git("add", ".")
-    git("commit", "-qm", "feature")
-    git("checkout", "-q", "main")
-    # main moves on with a release-path change the branch has not merged
-    write("packages/phlo-trino/src/phlo_trino/service.yaml")
-    write(".github/workflows/release-build.yml")
-    git("add", ".")
-    git("commit", "-qm", "main moves")
-    git("merge", "-q", "--no-ff", "--no-edit", "feature")
+def test_of_the_pull_requests_only_the_release_one_rehearses() -> None:
     select = workflow("release-rehearsal.yml")["jobs"]["select"]
-    step = next(step for step in select["steps"] if step.get("id") == "select")
-    output = tmp_path / "output"
-    subprocess.run(
-        [BASH, "-c", step["run"]],
-        cwd=tmp_path,
-        env=dict(
-            os.environ,
-            EVENT_NAME="pull_request",
-            HEAD_REF="feature",
-            HEAD_REPO="phlohouse/phlo",
-            GITHUB_REPOSITORY="phlohouse/phlo",
-            GITHUB_OUTPUT=str(output),
-        ),
-        check=True,
+    assert " ".join(select["if"].split()) == (
+        "github.event_name == 'pull_request' "
+        "&& github.head_ref == 'relx/release/monorepo/main-release-set' "
+        "&& github.event.pull_request.head.repo.full_name == github.repository "
+        "|| github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"
     )
-    assert output.read_text().strip() == f"run={str(rehearses).lower()}"
-
-
-def test_rehearsal_selection_covers_every_default_service() -> None:
-    """A package that joins the default install must also start rehearsing its service."""
-    root = WORKFLOWS.parents[1]
-    extras = tomllib.loads((root / "pyproject.toml").read_text())["project"][
-        "optional-dependencies"
-    ]
-    defaults = {re.split(r"[<>=\[ ]", requirement)[0] for requirement in extras["defaults"]}
-    with_services = {path.parts[-4] for path in root.glob("packages/*/src/*/*service.yaml")}
-    select = workflow("release-rehearsal.yml")["jobs"]["select"]
-    script = next(step for step in select["steps"] if step.get("id") == "select")["run"]
-    listed = re.search(r"packages/phlo-\(([^)]+)\)", script)
-    assert listed
-    # Airflow and DBOS are not default services, but the release builds their images.
-    assert {f"phlo-{name}" for name in listed[1].split("|")} == (defaults & with_services) | {
-        "phlo-airflow",
-        "phlo-dbos",
-    }

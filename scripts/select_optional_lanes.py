@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pick which optional lanes, and which of their jobs, a pull request needs.
+"""Pick which optional lanes, and which of their jobs, a change needs.
 
 Every lane runs in full every night. GitHub gives the organisation 20 jobs at a
-time, so a pull request runs only the jobs its own changes can break; without
+time, so a merge, or a pull request that asks, runs only what its changes can break; without
 ``--base`` (nightly and manual runs) every job is selected.
 """
 
@@ -29,6 +29,20 @@ AIRFLOW_PACKAGE = "packages/phlo-airflow/"
 DBOS_PACKAGE = "packages/phlo-dbos/"
 SELECTOR = "scripts/select_optional_lanes.py"
 OPTIONAL_WORKFLOW = ".github/workflows/optional-checks.yml"
+# The default services, and Airflow and DBOS, whose images a release builds.
+REHEARSED_SERVICES = (
+    "airflow",
+    "api",
+    "dagster",
+    "dbos",
+    "minio",
+    "nessie",
+    "oauth2-proxy",
+    "observatory",
+    "observe-plugin",
+    "postgres",
+    "trino",
+)
 # The changes that make optional-checks.yml run each lane; names are workflow files.
 LANE_PATHS = {
     # The pages, the project they start from, and what an install from GitHub builds.
@@ -79,6 +93,25 @@ LANE_PATHS = {
     "platform-support": (
         ".github/workflows/platform-support.yml",
         "scripts/check_image_platforms.py",
+    ),
+    # Of the service files, only those of packages the release images or a default
+    # project install: the rehearsal starts no other service.
+    "release-build": (
+        ".github/workflows/release-*",
+        ".github/workflows/build-*",
+        ".github/actions/report-red-run/**",
+        "scripts/release_*",
+        "scripts/install_browser_driver*",
+        "scripts/github_api*",
+        "scripts/check_published_extras*",
+        "scripts/generated_image_matrix*",
+        "scripts/golden_path_common*",
+        "scripts/run_golden_path*",
+        "security/container-waivers.yml",
+        "relx.toml",
+        "registry/support/**",
+        "**Dockerfile*",
+        *(f"packages/phlo-{name}/**service.yaml" for name in REHEARSED_SERVICES),
     ),
     "scale-benchmark": (
         "scripts/benchmarks/scale_envelope.py",

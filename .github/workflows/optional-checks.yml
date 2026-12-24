@@ -1,43 +1,82 @@
 name: Optional checks
 
-# Runs the slow live-stack lanes a pull request's changes can break. They are
-# not part of `pr / required`. GitHub runs 20 jobs at a time for the whole
-# organisation, in the order they were asked for, so these start only when the
-# pull request's required checks have passed and no other pull request or merge
-# queue entry needs a runner for its own. The next one usually comes minutes later,
-# so the lanes run in three rounds of about six jobs and leave it free runners.
+# Runs the slow live-stack lanes that a change can break, after it has merged.
+# A merge waits only for `pr / required`; this finds what those checks can't.
+#
+# On main, one run goes at a time and only the newest merge waits for it, so a
+# run covers everything merged since the last green one, and a lane that failed
+# runs again until it passes. A red run opens the issue "ci: main is broken",
+# which names the failed jobs and the merges, and the next green run closes it.
+#
+# The label `slow-checks` runs the same lanes on a pull request before it merges.
+# ReleaseX's pull request always runs them, because merging it publishes.
+#
+# GitHub runs 20 jobs at a time for the whole organisation, in the order they
+# were asked for, so the lanes start when no pull request or merge queue entry
+# needs a runner, and run in rounds of about six jobs.
 # scripts/select_optional_lanes.py lists the changes that start each lane;
 # Nightly runs all of them on main.
 
 on:
+  push:
+    branches: [main]
   pull_request:
+    types: [opened, reopened, synchronize, labeled]
 
 permissions:
   contents: read
 
 concurrency:
-  group: optional-checks-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  # Any other label gets a group of its own, so that it doesn't stop a run.
+  group: >-
+    optional-checks-${{ github.event_name == 'push' && 'main'
+    || github.event.action == 'labeled' && github.event.label.name != 'slow-checks' && github.run_id
+    || github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   select:
     name: optional / select
+    if: >-
+      github.event_name == 'push'
+      || (github.event.action != 'labeled' || github.event.label.name == 'slow-checks')
+      && (contains(github.event.pull_request.labels.*.name, 'slow-checks')
+      || github.head_ref == 'relx/release/monorepo/main-release-set')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      base: ${{ steps.select.outputs.base }}
       lanes: ${{ steps.select.outputs.lanes }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          # The checked-out merge commit and its first parent (the current base).
+          # A pull request's merge commit and its first parent (the current base).
           fetch-depth: 2
       - name: Select the lanes to run
         id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          # ReleaseX's pull request has a rehearsal of its own, and a fork can't push images.
+          SKIP: >-
+            ${{ github.event_name == 'pull_request'
+            && (github.head_ref == 'relx/release/monorepo/main-release-set'
+            || github.event.pull_request.head.repo.full_name != github.repository)
+            && 'release-build' || '' }}
         run: |
           set -euo pipefail
-          lanes="$(python3 scripts/select_optional_lanes.py lanes --base 'HEAD^1')"
-          echo "lanes=$lanes" | tee -a "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = push ]; then
+            base="$(python3 scripts/main_checks.py base)"
+            git fetch --quiet --no-tags --depth=1 origin "$base"
+          else
+            base="$(git rev-parse 'HEAD^1')"
+          fi
+          lanes="$(python3 scripts/select_optional_lanes.py lanes --base "$base" | jq -c --arg skip "$SKIP" '. - [$skip]')"
+          printf 'base=%s\nlanes=%s\n' "$base" "$lanes" | tee -a "$GITHUB_OUTPUT"
 
   # One job waits for all lanes, so waiting takes one runner.
   wait:
@@ -45,7 +84,7 @@ jobs:
     needs: select
     if: needs.select.outputs.lanes != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 190
     permissions:
       contents: read
       actions: read
@@ -54,10 +93,16 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      # Until a release has published, main names packages and images that don't exist.
+      - name: Wait for a running release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/wait_for_required_check.py --release
       - name: Wait for the required checks to finish
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 scripts/wait_for_required_check.py "$HEAD_SHA"
 
   # Round 1.
@@ -103,6 +148,8 @@ jobs:
       ${{ !cancelled() && needs.wait.result == 'success' &&
       contains(fromJSON(needs.select.outputs.lanes), 'wap-matrix') }}
     uses: ./.github/workflows/wap-matrix.yml
+    with:
+      base: ${{ needs.select.outputs.base }}
 
   # Round 3. A lane that failed or was not selected does not stop it.
   live-packages:
@@ -111,6 +158,8 @@ jobs:
       ${{ !cancelled() && needs.wait.result == 'success' &&
       contains(fromJSON(needs.select.outputs.lanes), 'live-packages') }}
     uses: ./.github/workflows/live-packages.yml
+    with:
+      base: ${{ needs.select.outputs.base }}
 
   platform-support:
     needs: [select, wait, crash-recovery, transform-stack, wap-matrix]
@@ -125,3 +174,66 @@ jobs:
       ${{ !cancelled() && needs.wait.result == 'success' &&
       contains(fromJSON(needs.select.outputs.lanes), 'course') }}
     uses: ./.github/workflows/course.yml
+
+  # Round 4: the release rehearsal without its signing, which Nightly proves.
+  release-build:
+    needs: [select, wait, course, live-packages, platform-support]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'release-build') }}
+    uses: ./.github/workflows/release-build.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      rehearsal: true
+      # Release Rehearsal proves arm64, the whole journey after an upgrade and
+      # production scope every night.
+      hosts: '["amd64"]'
+      upgrade_scope: upgrade
+      qualification: auto
+
+  report:
+    name: optional / report the state of main
+    needs:
+      - select
+      - wait
+      - ducklake-stack
+      - lived-in-project
+      - scale-benchmark
+      - crash-recovery
+      - transform-stack
+      - wap-matrix
+      - live-packages
+      - platform-support
+      - course
+      - release-build
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    env:
+      # A job that ran out of time counts as cancelled.
+      RED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Name the failed jobs and the merges they cover
+        id: details
+        if: env.RED == 'true'
+        # The issue must open without them too.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.select.outputs.base }}
+        run: python3 scripts/main_checks.py details --base "$BASE" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/report-red-run
+        with:
+          title: "ci: main is broken"
+          outcome: ${{ env.RED == 'true' && 'red' || 'green' }}
+          details: ${{ steps.details.outputs.details }}
+          github-token: ${{ github.token }}
