@@ -18,6 +18,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from phlo_testing.live import free_port
 
 import phlo.plugins.compose.native as compose_native
 from phlo.plugins.compose.native import NativeProcess, NativeProcessManager
@@ -505,7 +506,7 @@ class TestWithoutContainers:
 
     def test_a_service_that_only_accepts_connections_is_waited_for(self, tmp_path: Path) -> None:
         """A tcp:// health check passes once something listens, not before."""
-        port = _free_port()
+        port = free_port()
         script = (
             "import socket, sys, time; time.sleep(0.5); "
             "s = socket.create_server(('127.0.0.1', int(sys.argv[1]))); time.sleep(60)"
@@ -527,7 +528,7 @@ class TestWithoutContainers:
         """A service that dies at once fails at once, not when the wait runs out."""
         dev = {
             "command": [sys.executable, "-c", "raise SystemExit(1)"],
-            "health_check": f"tcp://127.0.0.1:{_free_port()}",
+            "health_check": f"tcp://127.0.0.1:{free_port()}",
         }
         before = time.monotonic()
         assert asyncio.run(NativeProcessManager(tmp_path).start_service(_svc("s", dev=dev))) is None
@@ -560,8 +561,3 @@ class TestWithoutContainers:
             _svc("api", dev={"command": ["python"]}), {}
         )
         assert environment["PATH"].split(os.pathsep)[0] == str(Path(sys.executable).parent)
-
-
-def _free_port() -> int:
-    with socket.create_server(("127.0.0.1", 0)) as listener:
-        return listener.getsockname()[1]

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import shutil
 import socket
 import subprocess
@@ -41,7 +42,7 @@ import sys
 import time
 import uuid
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -383,10 +384,17 @@ def _report_troubled_containers(project_name: str) -> None:
 
 
 def free_port() -> int:
-    """Return a host port nothing is listening on right now."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
+    """Return a host port nothing is listening on right now.
+
+    The port is below the ranges that Linux and macOS give to outgoing connections:
+    one of those could take it before the caller's service listens.
+    """
+    # Not the shared generator: a seed would give parallel workers the same ports.
+    for port in random.SystemRandom().sample(range(20000, 32000), 100):
+        with socket.socket() as probe, suppress(OSError):
+            probe.bind(("127.0.0.1", port))
+            return port
+    raise RuntimeError("no free port between 20000 and 32000")
 
 
 def _add_dependencies(pyproject: Path, packages: Sequence[str]) -> None:
