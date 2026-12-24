@@ -77,6 +77,7 @@ jobs:
         run: |
           uv build --all-packages --wheel --out-dir provider-wheelhouse
           python3 scripts/check_monitor_wheel.py provider-wheelhouse
+          python3 scripts/check_observatory_wheel.py provider-wheelhouse
           uv export --all-packages --no-dev --locked --no-emit-workspace --no-hashes \
             --output-file provider-wheelhouse/constraints.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

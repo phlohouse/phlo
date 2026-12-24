@@ -1,5 +1,6 @@
 [build-system]
-build-backend = "setuptools.build_meta"
+build-backend = "build_backend"
+backend-path = ["."]
 requires = [
     "setuptools>=77",
     "wheel",
@@ -61,7 +62,8 @@ phlo_observatory = [
     "public/**",
     "src/**",
     "scripts/**",
-    # The built server (`make observatory-server`), which runs without containers.
+    # The built server, which runs without containers. A release builds it first
+    # (`make observatory-server`); otherwise setup.py builds it into the wheel.
     ".output/**",
 ]
 
