@@ -16,7 +16,7 @@ The repository had no licence from November 2025 to July 2026. Without one, nobo
 
 ## Decision
 
-1. **Phlo is licensed under AGPL-3.0-or-later.** That includes every `phlo-*` package in this repository. #647 changed only the main package. The others kept MIT from the template they were made with until #1619.
+1. **Phlo is licensed under AGPL-3.0-or-later.** That includes every `phlo-*` package in this repository. #647 changed only the main package. Until #1619 the others said MIT, from the template they were made with, or Apache-2.0 in the case of `phlo-catalog-plugin`.
 2. **A contribution comes under the same licence.** For a large one, Phlo may ask for a signed agreement, `CLA.md`, that lets it offer the work under other licences too.
 3. **Commercial licences are possible** for those who cannot follow the AGPL.
 4. **The separate projects have their own licences.** `stencil` is MIT. `phlo-observe`, `phlo-transform` and `phlo-catalog` are Apache-2.0.
