@@ -1,0 +1,207 @@
+"""``phlo backfill`` for orchestrators that build several partitions in one launch.
+
+The command chooses the days, remembers which are still to build and carries on
+from there with ``--resume``. How the days are built is the orchestrator's own
+``phlo materialize``, which it passes in as ``build``.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from pathlib import Path
+
+import click
+
+from phlo.cli.contract import PhloCommand
+from phlo.cli.output import json_envelope, user_error
+from phlo.cli.partitions import parse_partitions
+from phlo.cli.starts_runs import starts_runs
+
+STATE_FILE = Path(".phlo") / "backfill_state.json"
+
+
+@dataclass(frozen=True, slots=True)
+class Backfill:
+    """One backfill, for the orchestrator to run."""
+
+    selection: str
+    partitions: list[str]
+    timeout: float | None
+    dry_run: bool
+    output_json: bool
+
+
+# Runs the days, carrying on after a failed one. Returns the exit code and the
+# state of every run it started: its partition (None for assets without one)
+# and whether it succeeded.
+type BuildPartitions = Callable[[Backfill, list[tuple[str | None, bool]]], int]
+
+
+def days_to_build(
+    start_date: str | None, end_date: str | None, partitions: str | None
+) -> list[str]:
+    """The days asked for; a range without an end runs to the latest complete day."""
+    if partitions and (start_date or end_date):
+        raise click.UsageError("Pass --partitions or a date range, not both.")
+    if partitions:
+        return parse_partitions(",".join(day.strip() for day in partitions.split(",")), None)
+    if not start_date:
+        raise user_error(
+            "Pass --start-date, or --partitions.", reason_code="missing_input", exit_code=2
+        )
+    if end_date is None:
+        from phlo.orchestrators.partition_keys import last_daily_partition_key
+
+        end_date = last_daily_partition_key()
+        if end_date is None:  # no day has ended yet
+            return []
+    return parse_partitions(None, f"{start_date}..{end_date}")
+
+
+def still_to_build(asked: list[str], runs: Iterable[tuple[str | None, bool]]) -> list[str]:
+    """The days of ``asked`` that ``runs`` did not all build.
+
+    When only assets without partitions failed, they are built again with the
+    newest day: they read every day, and a backfill always names at least one.
+    """
+    outcomes = list(runs)
+    failed = {day for day, ok in outcomes if not ok}
+    built = {day for day, ok in outcomes if ok} - failed
+    left = [day for day in asked if day not in built]
+    return left or (asked[-1:] if None in failed else [])
+
+
+def _saved(path: Path) -> tuple[str, list[str]]:
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        return str(state["asset_name"]), [str(day) for day in state["remaining_partitions"]]
+    except FileNotFoundError:
+        raise user_error(
+            "No backfill was left unfinished, so there is nothing to resume.",
+            reason_code="backfill_state_missing",
+        ) from None
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise user_error(
+            f"Could not read the backfill state in {path}.",
+            reason_code="backfill_state_unreadable",
+        ) from exc
+
+
+def _save(path: Path, selection: str, asked: list[str], left: list[str]) -> None:
+    if not left:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {
+        "asset_name": selection,
+        "completed_partitions": [day for day in asked if day not in left],
+        "remaining_partitions": left,
+    }
+    # A crash while writing leaves the older file whole.
+    draft = path.with_suffix(".tmp")
+    draft.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    draft.replace(path)
+
+
+def backfill_command(
+    build: BuildPartitions, *, forward: Callable[[click.Context], bool] | None = None
+) -> click.Command:
+    """The ``phlo backfill`` command that builds days with ``build``.
+
+    ``forward`` runs the command somewhere else (a container that holds the
+    orchestrator) and returns true when it did.
+    """
+
+    @click.command(
+        "backfill", cls=PhloCommand, help="Build assets for every day in a range, oldest first."
+    )
+    @click.argument("asset_name", required=False)
+    @click.option("--start-date", help="First day to build (YYYY-MM-DD)")
+    @click.option(
+        "--end-date", help="Last day to build (YYYY-MM-DD); the latest complete day if left out"
+    )
+    @click.option("--partitions", help="Days to build instead of a range, separated by commas")
+    @click.option(
+        "--select",
+        help="Assets to build: keys, key+ (and downstream), +key (and upstream), "
+        "group:, kind:, tag:k=v",
+    )
+    @click.option("--resume", is_flag=True, help="Build the days the last backfill did not")
+    @click.option(
+        "--timeout",
+        type=click.FloatRange(min=1),
+        help="With Write-Audit-Publish, seconds to wait for publication",
+    )
+    @click.option("--dry-run", is_flag=True, help="Show what would run without running it")
+    @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+    @click.pass_context
+    @starts_runs
+    def backfill(
+        ctx: click.Context,
+        asset_name: str | None,
+        start_date: str | None,
+        end_date: str | None,
+        partitions: str | None,
+        select: str | None,
+        resume: bool,
+        timeout: float | None,
+        dry_run: bool,
+        output_json: bool,
+    ) -> None:
+        """Build the days in one launch, and remember the ones that failed."""
+        from phlo.config.env import resolve_project_root
+        from phlo.orchestrators.wap.launch import wap_lifecycle_lock
+
+        if forward is not None and forward(ctx):
+            return
+        path = resolve_project_root(None) / STATE_FILE
+        if resume:
+            if asset_name or select or start_date or end_date or partitions:
+                raise click.UsageError("--resume carries on with the last backfill; pass it alone.")
+            selection, days = _saved(path)
+        else:
+            if select and asset_name:
+                raise click.UsageError("Give ASSET_NAME or --select, not both.")
+            selection = select or asset_name or ""
+            if not selection:
+                raise click.UsageError("Provide ASSET_NAME or --select.")
+            days = days_to_build(start_date, end_date, partitions)
+        if not days:
+            if output_json:
+                click.echo(json_envelope(data={"partitions": []}, reason_code="no_partitions"))
+            else:
+                click.echo("No days to build.")
+            return
+        request = Backfill(selection, days, timeout, dry_run, output_json)
+        if dry_run:
+            ctx.exit(build(request, []))
+        try:
+            with wap_lifecycle_lock(path, blocking=False):
+                code, left = _build_days(build, request, path)
+        except BlockingIOError as exc:
+            raise click.ClickException(
+                "Another backfill of this project is still running."
+            ) from exc
+        if left:
+            click.echo(
+                f"{len(left)} of {len(days)} day(s) are still to build. Fix the cause, then run: "
+                "phlo backfill --resume",
+                err=True,
+            )
+        ctx.exit(code)
+
+    return backfill
+
+
+def _build_days(build: BuildPartitions, request: Backfill, path: Path) -> tuple[int, list[str]]:
+    """Build the days; what is left is on disk however this ends."""
+    runs: list[tuple[str | None, bool]] = []
+    _save(path, request.selection, request.partitions, request.partitions)
+    try:
+        code = build(request, runs)
+    finally:
+        left = still_to_build(request.partitions, runs)
+        _save(path, request.selection, request.partitions, left)
+    return code, left

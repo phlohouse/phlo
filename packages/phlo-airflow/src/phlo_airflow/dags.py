@@ -11,6 +11,9 @@ Mapping (ADR 0123):
   DAG runs only when launched (``phlo materialize``, the Observatory, Airflow).
   Assets on one cron that read each other are started in order by a
   ``phlo_cron_<hash>`` DAG instead, so a model waits for the load it reads;
+* a day that such a schedule missed is loaded before today's
+  (:mod:`phlo_airflow.catch_up`), so a cron with daily assets has a
+  ``phlo_cron_<hash>`` DAG too;
 * daily partitions -> the run's ``partition`` conf, else the newest complete day;
 * retries, retry delay and ``max_runtime_seconds`` -> the task's own settings;
 * ``watch`` -> a polling DAG that starts the asset's DAG (and ``with_assets``)
@@ -38,7 +41,15 @@ from phlo.orchestrators.asset_selection import reachable, resolve_selection
 from phlo.orchestrators.grouping import group_asset_specs
 from phlo.orchestrators.results import checks_by_asset
 
-from phlo_airflow import alerting, descriptor, execution, naming, run_end, wap_schedules
+from phlo_airflow import (
+    alerting,
+    catch_up,
+    descriptor,
+    execution,
+    naming,
+    run_end,
+    wap_schedules,
+)
 
 logger = get_logger(__name__)
 
@@ -272,11 +283,16 @@ def _by_cron(assets: Iterable[AssetSpec]) -> dict[str, list[str]]:
 
 
 def _ordered_crons(assets: list[AssetSpec]) -> dict[str, list[str]]:
-    """The crons one DAG has to start, because some of their assets read each other."""
+    """The crons one DAG has to start.
+
+    Some of their assets read each other, or are loaded by the day, and a day
+    that was missed comes first.
+    """
+    daily = {spec.key for spec in assets if spec.partitions} if catch_up.catches_up() else set()
     return {
         cron: keys
         for cron, keys in _by_cron(assets).items()
-        if any(_upstream(assets, key) & set(keys) for key in keys)
+        if daily & set(keys) or any(_upstream(assets, key) & set(keys) for key in keys)
     }
 
 
@@ -297,6 +313,7 @@ def _cron_dag(
         description=f"Runs {', '.join(sorted(keys))} on {cron} ({project_timezone().key}), in order.",
         tags=["schedule"],
     )
+    caught_up = catch_up.add_tasks(dag, cron, keys, assets, dag_ids, wap=False)
     started: dict[str, Any] = {}
     for key in resolve_selection(",".join(keys), assets):
         started[key] = TriggerDagRunOperator(
@@ -309,6 +326,8 @@ def _cron_dag(
         )
         for earlier in _upstream(assets, key) & started.keys():
             started[earlier] >> started[key]
+        if caught_up is not None:
+            caught_up >> started[key]
     return dag
 
 
@@ -325,7 +344,14 @@ def _wap_cron_dags(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> list[
             tags=["schedule", "wap"],
         )
         dags.append(
-            wap_schedules.batch_dag(dag, kind="cron", keys=keys, assets=assets, dag_ids=dag_ids)
+            wap_schedules.batch_dag(
+                dag,
+                kind="cron",
+                keys=keys,
+                assets=assets,
+                dag_ids=dag_ids,
+                upstream=catch_up.add_tasks(dag, cron, keys, assets, dag_ids, wap=True),
+            )
         )
     return dags
 

@@ -36,6 +36,8 @@ _ERROR_LIMIT = 1500
 # time, so events can be seen twice; remember recent keys to send each once.
 _SEEN_LIMIT = 500
 _RUN_MARGIN = timedelta(minutes=10)
+# The sensor ticks every minute; after a longer silence the daemon was off.
+_SILENCE = timedelta(minutes=10)
 
 
 def _latest_storage_id(instance: Any, event_type: Any) -> int:
@@ -134,8 +136,10 @@ def _check_failure_event(instance: Any, record: Any) -> AlertEvent | None:
     )
 
 
-def _late_assets(instance: Any, now: datetime) -> tuple[list[AlertEvent], set[str]]:
-    """Alerts for assets past their freshness window, and which assets are late.
+def _late_assets(
+    instance: Any, now: datetime, awake_since: datetime
+) -> tuple[list[AlertEvent], set[str]]:
+    """Alerts for assets past their freshness window or scheduled time, and which are late.
 
     Dagster keeps a freshness policy's state to itself: it is not a check, so
     no check event reports it.
@@ -146,10 +150,15 @@ def _late_assets(instance: Any, now: datetime) -> tuple[list[AlertEvent], set[st
     assets = [
         spec
         for spec in get_capability_registry().list("asset")
-        if spec.run is not None and spec.run.freshness_hours
+        if spec.run is not None and (spec.run.freshness_hours or spec.run.cron)
     ]
     written = newest_visible_writes(instance, [asset_key_from_string(spec.key) for spec in assets])
-    return freshness_events(assets, now, lambda key: written.get(asset_key_from_string(key)))
+    return freshness_events(
+        assets,
+        now,
+        lambda key: written.get(asset_key_from_string(key)),
+        awake_since=awake_since,
+    )
 
 
 @dg.sensor(
@@ -176,7 +185,11 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
     except (KeyError, TypeError, ValueError):
         since = now - _RUN_MARGIN
     seen: list[str] = [key for key in cursor.get("seen") or [] if isinstance(key, str)]
-    next_cursor: dict[str, Any] = {"at": now.isoformat()}
+    # After a longer silence than this the daemon was off: nothing is late at once.
+    awake_since = now
+    if now - since <= _RUN_MARGIN + _SILENCE:
+        awake_since = datetime.fromisoformat(cursor.get("awake_since") or now.isoformat())
+    next_cursor: dict[str, Any] = {"at": now.isoformat(), "awake_since": awake_since.isoformat()}
     # Start from now: an operator turning alerts on wants news, not history.
     for name, event_type, convert in (
         ("runs", dg.DagsterEventType.RUN_FAILURE, _run_failure_event),
@@ -197,7 +210,7 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
         next_cursor[name] = last
     next_cursor["seen"] = seen[-_SEEN_LIMIT:]
 
-    late_events, late = _late_assets(instance, now)
+    late_events, late = _late_assets(instance, now, awake_since)
     already = set(cursor.get("late") or [])
     events.extend(event for event in late_events if event.subject not in already)
     next_cursor["late"] = sorted(late)

@@ -16,6 +16,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 import click
+from phlo.cli.backfill import Backfill, backfill_command
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, service_unavailable_error
 from phlo.cli.partitions import parse_partitions
@@ -186,6 +187,35 @@ def materialize(
 
         default_key = last_daily_partition_key()
         partitions = [default_key] if default_key else []
+    returncode = _run(
+        selection,
+        partitions,
+        tags=tags,
+        timeout=timeout,
+        keep_going=keep_going,
+        no_contract_refresh=no_contract_refresh,
+        wait=wait,
+        dry_run=dry_run,
+        output_json=output_json,
+    )
+    if returncode:
+        sys.exit(returncode)
+
+
+def _run(
+    selection: str,
+    partitions: list[str],
+    *,
+    tags: tuple[str, ...],
+    timeout: float,
+    keep_going: bool,
+    no_contract_refresh: bool,
+    wait: bool,
+    dry_run: bool,
+    output_json: bool,
+    ended: list[tuple[str | None, bool]] | None = None,
+) -> int:
+    """Run the DAGs in the scheduler and report; ``ended`` receives each run's day and success."""
     command = _exec_command(
         _runs_argv(
             selection,
@@ -199,10 +229,19 @@ def materialize(
     )
     if dry_run:
         _show_dry_run(selection, partitions, command, output_json=output_json)
-        return
+        return 0
 
     collector = _RunEvents(selection, output_json=output_json)
-    returncode, other = _stream(command, collector.on_event)
+    try:
+        returncode, other = _stream(command, collector.on_event)
+    finally:
+        if ended is not None:
+            # A staged batch counts once it is published.
+            readable = collector.wap is None or bool((collector.outcome or {}).get("published"))
+            ended += [
+                (run.get("partition"), readable and run.get("state") == "success")
+                for run in collector.finished
+            ]
     failed = [run for run in collector.finished if run.get("state") != "success"]
     if returncode != 0 and not collector.finished and not collector.errors:
         raise _unavailable(returncode, other)
@@ -227,8 +266,26 @@ def materialize(
         _report_failed_runs(failed)
     if collector.outcome and not output_json:
         _report_outcome(selection, collector.outcome)
-    if returncode:
-        sys.exit(returncode)
+    return returncode
+
+
+def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
+    """Start every day's DAG runs from one command, carrying on after a failed one."""
+    return _run(
+        request.selection,
+        request.partitions,
+        tags=(),
+        timeout=request.timeout or 6 * 3600.0,
+        keep_going=True,
+        no_contract_refresh=False,
+        wait=True,
+        dry_run=request.dry_run,
+        output_json=request.output_json,
+        ended=ended,
+    )
+
+
+backfill = backfill_command(_backfill)
 
 
 def _reason_code(returncode: int, outcome: dict[str, Any] | None) -> str:

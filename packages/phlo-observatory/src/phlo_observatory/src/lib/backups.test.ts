@@ -23,7 +23,6 @@ const found = (
   backups: Array<Backup>,
   more: Partial<Backups> = {},
 ): Backups => ({
-  not_possible: null,
   backups,
   schedule: { state: 'off' },
   keep_days: null,

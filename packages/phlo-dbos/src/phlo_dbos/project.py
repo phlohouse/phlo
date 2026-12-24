@@ -188,12 +188,21 @@ def plan_tick(
     *,
     job: str,
     tags: Mapping[str, str],
+    missed: Mapping[str, Sequence[str]] | None = None,
 ) -> dict[str, Any]:
-    """Plan the one run a schedule or watch starts; each asset builds its own partition."""
-    units = _plan_units(project, keys, partition_for)
+    """Plan the run a schedule or watch starts; each asset builds its own partition.
+
+    ``missed`` maps earlier partitions to the assets that still lack them. Each is
+    a run of its own before that one, and one that fails does not stop the rest.
+    """
+    batches = [
+        _plan_units(project, late, lambda _spec, key=key: key)
+        for key, late in (missed or {}).items()
+    ]
+    batches.append(_plan_units(project, keys, partition_for))
     return {
         "job": job,
         "tags": dict(tags),
-        "keep_going": False,
-        "runs": [_run(launch_id, 0, units)],
+        "keep_going": len(batches) > 1,
+        "runs": [_run(launch_id, number, units) for number, units in enumerate(batches)],
     }

@@ -64,6 +64,7 @@ from phlo.cli.starts_runs import starts_runs
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.orchestrators.partition_keys import last_daily_partition_key
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
@@ -157,7 +158,7 @@ def _in_stack_backfill_args(**options: Any) -> list[str]:
 @click.option(
     "--end-date",
     type=str,
-    help="End date (YYYY-MM-DD)",
+    help="End date (YYYY-MM-DD); the latest complete day if left out",
 )
 @click.option(
     "--partitions",
@@ -405,12 +406,12 @@ def _plan_backfill(
         if partitions:
             partition_dates = [p.strip() for p in partitions.split(",")]
             _validate_partition_dates(partition_dates)
-        elif start_date and end_date:
-            partition_dates = _generate_partition_dates(start_date, end_date)
+        elif start_date and (last_day := end_date or last_daily_partition_key()):
+            partition_dates = _generate_partition_dates(start_date, last_day)
         else:
             logger.error("dagster_backfill_partitions_missing")
             raise user_error(
-                "Pass either --start-date and --end-date, or --partitions.",
+                "Pass --start-date, or --partitions.",
                 reason_code="missing_input",
                 exit_code=2,
             )

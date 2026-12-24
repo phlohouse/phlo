@@ -724,14 +724,102 @@ class BackupConfig(BaseModel):
     @field_validator("schedule")
     @classmethod
     def validate_schedule(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        from phlo.backup.cron import CronError, parse
+        return _cron_expression(value)
 
-        try:
-            return parse(value).expression
-        except CronError as exc:
-            raise ValueError(str(exc)) from exc
+
+def _cron_expression(value: str | None) -> str | None:
+    if value is None:
+        return None
+    from phlo.backup.cron import CronError, parse
+
+    try:
+        return parse(value).expression
+    except CronError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+class TidyConfig(BaseModel):
+    """Tidying every table on a schedule."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cron: str = Field(description="When to tidy, as five fields such as `0 4 * * 0`.")
+    keep_days: int = Field(
+        default=7,
+        ge=1,
+        strict=True,
+        description=(
+            "Old versions of a table younger than this stay, so you can still go back to them."
+        ),
+    )
+
+    @field_validator("cron")
+    @classmethod
+    def valid_cron(cls, value: str) -> str:
+        """Refuse a schedule that no orchestrator would run."""
+        return _cron_expression(value) or value
+
+
+class SchedulesConfig(BaseModel):
+    """What runs by itself, and what phlo does when a run was missed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cron: str | None = Field(
+        default=None,
+        description=(
+            "When everything without a `cron` of its own runs: loads, models and exports, each "
+            'after what it reads. `cron="never"` on an asset keeps it out. Absent means that '
+            "only assets with a `cron` run by themselves."
+        ),
+    )
+    catch_up_days: int = Field(
+        default=7,
+        ge=0,
+        le=366,
+        strict=True,
+        description=(
+            "How many days back a scheduled run looks for days that were missed, because the "
+            "computer was off or a run failed, and loads them too. 0 loads only the latest day."
+        ),
+    )
+    late_after_hours: float = Field(
+        default=2,
+        gt=0,
+        description=(
+            "How long after its scheduled time a table counts as late, if it was not loaded. A "
+            "table with its own `freshness_hours` goes by those. Late tables raise an alert."
+        ),
+    )
+    heartbeat: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | None = (
+        Field(
+            default=None,
+            description=(
+                "A URL that phlo requests every 5 minutes while schedules run. A service such as "
+                "healthchecks.io then tells you when the requests stop. It may hold `${NAME}` "
+                "references to project secrets."
+            ),
+        )
+    )
+    tidy: TidyConfig | None = Field(
+        default=None,
+        description=(
+            "Joins the small files of every table and deletes its old versions on a schedule. "
+            "`tidy: 0 4 * * 0` is enough. Absent means that phlo never does this by itself."
+        ),
+    )
+
+    @field_validator("cron")
+    @classmethod
+    def valid_cron(cls, value: str | None) -> str | None:
+        """Refuse a schedule that no orchestrator would run."""
+        return _cron_expression(value)
+
+    @field_validator("tidy", mode="before")
+    @classmethod
+    def tidy_shorthand(cls, value: Any) -> Any:
+        """Accept ``tidy: <cron>`` for ``tidy: {cron: <cron>}``."""
+        return {"cron": value} if isinstance(value, str) else value
 
 
 class RetentionRuleConfig(BaseModel):
@@ -1113,6 +1201,8 @@ class ProjectConfig(BaseModel):
     name: str | None = None
     # Whose midnight starts a day, and whose clock schedules go by.
     timezone: str = "UTC"
+    # What runs by itself, and what happens after a run was missed.
+    schedules: SchedulesConfig = Field(default_factory=SchedulesConfig)
     infrastructure: InfrastructureConfig = Field(default_factory=InfrastructureConfig)
     services: ProjectServices = Field(default_factory=ProjectServices)
     capabilities: CapabilityDefaultsConfig = Field(default_factory=CapabilityDefaultsConfig)
@@ -1214,7 +1304,7 @@ class ProjectConfig(BaseModel):
             )
         return value
 
-    @field_validator("wap", mode="before")
+    @field_validator("wap", "schedules", mode="before")
     @classmethod
-    def empty_wap(cls, value: Any) -> Any:
+    def empty_block(cls, value: Any) -> Any:
         return {} if value is None else value

@@ -22,6 +22,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from phlo.cache_folders import mark_cache
 from phlo.config.network import inside_container
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
@@ -402,7 +403,7 @@ def install_from_source(
                 message=f"cargo could not build phlo-transform at {ENGINE_REVISION}",
                 suggestions=["Read cargo's output above", "Check network access to github.com"],
             )
-        destination.mkdir(parents=True, exist_ok=True)
+        mark_cache(destination)
         staged = destination / f".{binary_name()}.tmp"
         shutil.copyfile(built, staged)
     staged.chmod(0o755)

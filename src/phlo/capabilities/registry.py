@@ -482,6 +482,16 @@ def _bind_reads(asset: AssetSpec, writers: _TableWriters) -> AssetSpec:
     return replace(asset, deps=list(dict.fromkeys([*asset.deps, *keys])), metadata=metadata)
 
 
+def _bind_schedules(assets: list[AssetSpec]) -> list[AssetSpec]:
+    """Put the assets without a schedule of their own on the project's, when it has one."""
+    if not any(asset.run is not None for asset in assets):
+        return assets
+    from phlo.config.project import load_schedules_config
+    from phlo.orchestrators.asset_schedules import bind_schedules
+
+    return bind_schedules(assets, load_schedules_config().cron)
+
+
 def _bind_check(check: AssetCheckSpec, writers: _TableWriters) -> AssetCheckSpec:
     if check.table is None:
         return check
@@ -579,7 +589,7 @@ class CapabilityRegistry:
             specs = self._specs.families[family].list()
         if family == "asset":
             writers = _TableWriters(specs)
-            return [_bind_reads(spec, writers) for spec in specs]
+            return _bind_schedules([_bind_reads(spec, writers) for spec in specs])
         if family == "check":
             writers = self.table_writers()
             return [_bind_check(spec, writers) for spec in specs]

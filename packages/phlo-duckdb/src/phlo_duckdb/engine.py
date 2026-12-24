@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+from phlo.cache_folders import mark_cache
 from phlo.capabilities.interfaces import (
     EngineAttachableTableStore,
     EngineAttachment,
@@ -255,6 +256,9 @@ def load_extensions(conn: duckdb.DuckDBPyConnection, names: tuple[str, ...]) -> 
             conn.load_extension(name)
         except duckdb.Error:
             conn.install_extension(name)
+            row = conn.execute("SELECT current_setting('extension_directory')").fetchone()
+            if row and row[0]:
+                mark_cache(Path(row[0]))
             conn.load_extension(name)
 
 
