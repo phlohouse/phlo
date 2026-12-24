@@ -7,6 +7,10 @@ that implements branches and publishing from them counts, on every stack.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from phlo.cli.templates.stacks import ProjectStack
 
 WAP_OFFER = (
     "Write-audit-publish is off. To check new data before anyone sees it:\n"
@@ -21,6 +25,15 @@ def catalog_branches(name: str | None = None) -> bool | None:
     """
     catalog = _catalog(name)
     return None if catalog is None else catalog[1]
+
+
+def stack_branches(stack: ProjectStack) -> bool:
+    """Whether the catalogue ``stack`` gives a project keeps branches, as its package declares.
+
+    Where the package is not installed yet (the project installs it), the stack says.
+    """
+    declared = catalog_branches(stack.capabilities["catalog"])
+    return stack.branches if declared is None else declared
 
 
 def _catalog(name: str | None) -> tuple[str, bool] | None:

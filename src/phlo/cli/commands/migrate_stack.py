@@ -60,9 +60,10 @@ def stack_edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackE
     """What a move writes in the project's files."""
     from phlo.orchestrators.selection import get_active_orchestrator
     from phlo.project_settings import is_on
+    from phlo.wap_offer import stack_branches
 
     files = read_project_files(root)
-    if is_on(files.document, "wap.enabled") and not target.branches:
+    if is_on(files.document, "wap.enabled") and not stack_branches(target):
         raise StackMoveError(
             message=(
                 "This project uses write-audit-publish, which needs a catalogue with branches. "

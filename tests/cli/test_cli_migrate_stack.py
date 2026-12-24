@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from click.testing import CliRunner
 
+from phlo import wap_offer
 from phlo.cli.commands import migrate_stack
 from phlo.cli.main import cli
 from phlo.operations.stack_move import MoveRecord, StackMoveError, moves
@@ -130,7 +131,7 @@ def test_what_cannot_be_moved_is_said_plainly(
 
 @pytest.mark.parametrize("split", [False, True])
 def test_write_audit_publish_stops_a_move_to_a_stack_without_branches(
-    project: Path, fake: FakeMove, split: bool
+    project: Path, fake: FakeMove, monkeypatch: pytest.MonkeyPatch, split: bool
 ) -> None:
     (project / "pyproject.toml").write_text(PYPROJECT.format(extras="lake"))
     wap = "wap:\n  enabled: true\n"
@@ -142,6 +143,10 @@ def test_write_audit_publish_stops_a_move_to_a_stack_without_branches(
     assert "write-audit-publish" in result.output
     assert "phlo settings set wap.enabled=false" in result.output
     assert fake.calls == []
+    # What the installed catalogue declares decides, as it does for a new project.
+    monkeypatch.setattr(wap_offer, "catalog_branches", lambda _name: True)
+    result = _run("puddle", "--yes")
+    assert result.exit_code == 0, result.output
 
 
 def test_moving_back_replaces_the_old_tables_only_when_told_to(

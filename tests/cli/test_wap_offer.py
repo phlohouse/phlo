@@ -36,10 +36,15 @@ def test_any_package_that_declares_branches_counts(project: Path) -> None:
     assert offered_by(project) == "orchard"
 
 
-def test_nothing_is_offered_when_it_is_on_or_impossible(project: Path) -> None:
-    (project / "phlo.yaml").write_text(CONFIG.format(catalog="ducklake"))
-    assert offered_by(project) is None
-    text = CONFIG.format(catalog="orchard") + "wap:\n  enabled: true\n"
+@pytest.mark.parametrize(
+    "text",
+    [
+        CONFIG.format(catalog="ducklake"),
+        CONFIG.format(catalog="orchard") + "wap:\n  enabled: true\n",
+    ],
+    ids=["no branches", "already on"],
+)
+def test_nothing_is_offered_when_it_is_on_or_impossible(project: Path, text: str) -> None:
     (project / "phlo.yaml").write_text(text)
     assert offered_by(project) is None
 

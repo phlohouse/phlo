@@ -744,19 +744,14 @@ def _check_object_store_options(stack: str, object_store: str | None, region: st
 
 
 def _has_branches(stack: ProjectStack, *, needed: bool) -> bool:
-    """Whether the catalogue a new project gets keeps branches, as its package declares.
+    """Whether the catalogue a new project gets keeps branches; an error if ``needed``."""
+    from phlo.wap_offer import stack_branches
 
-    Where the package is not installed yet (the project installs it), the stack says.
-    """
-    from phlo.wap_offer import catalog_branches
-
-    catalog = stack.capabilities["catalog"]
-    declared = catalog_branches(catalog)
-    found = stack.branches if declared is None else declared
+    found = stack_branches(stack)
     if needed and not found:
         raise click.UsageError(
             "--wap needs a catalogue with branches, such as Nessie. "
-            f"The {stack.name} stack uses {catalog}, which has none"
+            f"The {stack.name} stack uses {stack.capabilities['catalog']}, which has none"
         )
     return found
 
