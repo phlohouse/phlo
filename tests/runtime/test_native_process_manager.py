@@ -219,6 +219,27 @@ class TestNativeEnvSetup:
         assert captured_env["VIRTUAL_ENV"] == str(tmp_path / ".venv")
 
 
+@pytest.mark.skipif(not hasattr(os, "openpty"), reason="needs a terminal")
+def test_a_service_does_not_hold_the_terminal_that_started_it(tmp_path) -> None:
+    """A terminal, or an ssh command, ends only when nothing has it open any more."""
+    seen = tmp_path / "seen"
+    script = f"import os; open({str(seen)!r}, 'w').write(str(os.isatty(0)))"
+    mgr = NativeProcessManager(tmp_path)
+    terminal, side = os.openpty()
+    kept = os.dup(0)
+    try:
+        os.dup2(side, 0)
+        asyncio.run(mgr.start_service(_svc("api", dev={"command": [sys.executable, "-c", script]})))
+        until = time.monotonic() + 10
+        while not (seen.exists() and seen.read_text()) and time.monotonic() < until:
+            time.sleep(0.05)
+    finally:
+        os.dup2(kept, 0)
+        for descriptor in (kept, terminal, side):
+            os.close(descriptor)
+    assert seen.read_text() == "False"
+
+
 def test_start_service_discards_process_when_declared_health_check_fails(
     monkeypatch, tmp_path
 ) -> None:
