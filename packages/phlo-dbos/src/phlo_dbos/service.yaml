@@ -147,6 +147,7 @@ env_vars:
   DBOS_TRINO_PASSWORD:
     description: Password of the DBOS worker's Trino identity (used once query_auth is on in phlo.yaml)
     secret: true
+    only_with: trino
     rotate: restart
   PHLO_PII_HASH_KEY:
     description: >-

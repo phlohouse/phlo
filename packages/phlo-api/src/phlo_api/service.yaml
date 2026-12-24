@@ -233,6 +233,7 @@ env_vars:
     PHLO_API_TRINO_PASSWORD:
         description: Password of the API's Trino identity (used once query_auth is on in phlo.yaml)
         secret: true
+        only_with: trino
         rotate: restart
     PHLO_API_EXTRAS:
         default: "dagster,dlt,iceberg,nessie,trino"
@@ -332,18 +333,21 @@ env_vars:
         default: ""
         description: Password for the prod-only Trino preview identity phlo_api_preview_prod
         secret: true
+        only_with: trino
         rotate:
             refuse: a preview Trino you provision yourself holds its hash; re-provision it with a new password, then set that with phlo secrets set (the generated preview rotates with PHLO_V1_PREVIEW_PASSWORD_KEY)
     PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING:
         default: ""
         description: Password for the staging-only Trino preview identity phlo_api_preview_staging
         secret: true
+        only_with: trino
         rotate:
             refuse: a preview Trino you provision yourself holds its hash; re-provision it with a new password, then set that with phlo secrets set (the generated preview rotates with PHLO_V1_PREVIEW_PASSWORD_KEY)
     PHLO_V1_PREVIEW_PASSWORD_KEY:
         default: ""
         description: Key the generated preview Trino's per-environment passwords are derived from
         secret: true
+        only_with: trino
         # Re-derives the password files and the preview server's hashes before the restart.
         rotate:
             apply: phlo_api.rotation:rederive_query_preview_passwords
@@ -405,11 +409,13 @@ env_vars:
         default: ""
         description: Bearer token shared by the API and the notebook kernel host
         secret: true
+        only_with: phlo-notebook-kernels
         rotate: restart
     PHLO_NOTEBOOK_SCHEDULE_KEY:
         default: ""
         description: Key the API signs notebook schedules with, so a notebook file cannot name its own runner
         secret: true
+        only_with: phlo-notebook-kernels
         # Re-signs the schedules the old key signed, so they keep running.
         rotate:
             apply: phlo_api.rotation:resign_notebook_schedules

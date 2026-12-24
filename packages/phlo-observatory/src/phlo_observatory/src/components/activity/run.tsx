@@ -594,7 +594,7 @@ function Settings({ env, story }: { env: Env; story: RunStory }) {
         params={{ jobName: run.job_id }}
         search={{ env }}
       >
-        {run.job_id}
+        {formatJobLabel(run.job_id)}
       </Link>,
     ])
   if (run.partition) items.push(['For', run.partition])

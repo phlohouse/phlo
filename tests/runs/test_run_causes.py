@@ -348,3 +348,14 @@ def test_a_bad_row_is_a_reason_of_its_own_table() -> None:
     assert reason_for(later, ["dlt_refunds"]).id != reason.id
     another = _cause(message.replace("orders_13", "orders_14"), "CsvTableError")
     assert reason_for(another, ["dlt_orders"]).id != reason.id
+
+
+def test_a_title_leaves_out_why_it_was_not_tried_again() -> None:
+    message = (
+        "Unexpected columns for raw.orders: ['channel']; opt into 'drop_extra' "
+        "(not retried: the same input fails the same way on every attempt)"
+    )
+    title = reason_for(_cause(message, "SchemaError"), ["dlt_orders"]).title
+    assert title.endswith("'drop_extra'")
+    plain = reason_for(_cause("it broke (not retried: same input)", "ValueError"), []).title
+    assert plain == "it broke"

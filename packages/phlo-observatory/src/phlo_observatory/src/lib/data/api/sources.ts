@@ -14,6 +14,9 @@ const sourceSchema = z.object({
   relation: z.string().nullable(),
   last_materialization_at: z.string().nullable(),
   last_run_id: z.string().nullable(),
+  freshness_reason: z.string().nullable().optional(),
+  freshness_observed_at: z.string().nullable().optional(),
+  materializations: z.array(z.object({ run_id: z.string() })).optional(),
   freshness_status: z.enum(['fresh', 'stale', 'unknown']).optional(),
 })
 const sourcePageSchema = z.object({

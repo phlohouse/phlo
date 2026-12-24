@@ -999,23 +999,21 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             {"project": report["project"], "run": report["run"], "attempt": 1}
         )
         _browser(session, "open", f"{base}/reports?env={env}&{query}")
-        _browser(session, "wait", "--text", "Terminal outcome: success")
+        _browser(session, "wait", "--text", "How it ended: success")
         shown = _browser(
             session,
             "eval",
             "({title:document.querySelector('h1')?.textContent, text:document.querySelector('main')?.textContent})",
         ).get("result", {})
         _browser(session, "screenshot", str(artifacts / "reports.png"))
-        heading = f"{report['project']} / {report['run']} / attempt 1"
-        if shown.get("title", "").strip() != "Durable run reports" or heading not in shown.get(
-            "text", ""
-        ):
+        heading = f"{report['project']} / {report['run']} / try 1"
+        if shown.get("title", "").strip() != "Run report" or heading not in shown.get("text", ""):
             raise golden.CandidateError("Packaged Observatory /reports did not show the run report")
         missing = urllib.parse.urlencode(
             {"project": report["project"], "run": report["run"] + "-missing", "attempt": 1}
         )
         _browser(session, "open", f"{base}/reports?env={env}&{missing}")
-        _browser(session, "wait", "--text", "Report unavailable")
+        _browser(session, "wait", "--text", "The report could not be read")
         _browser(session, "screenshot", str(artifacts / "reports-unavailable.png"))
         visited.append("reports")
         api = golden.service_url(config, "phlo-api", 4000)

@@ -80,7 +80,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             package="phlo-dlt",
             stage="source",
             label="REST API source",
-            description="Create a DLT ingestion asset for a REST API source.",
+            description="Load records from a web API into a table.",
             required_capabilities=["table_store"],
             optional_capabilities=["quality_backend"],
             fields=[
@@ -168,7 +168,7 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             required_capabilities=["table_store"],
             modes={WorkflowContributionMode.APPLY},
             # Observatory runs its upload and review flow instead of a field form.
-            metadata={"browser_flow": "file-upload"},
+            metadata={"browser_flow": "file-upload", "needs_branches": True},
         ),
     ]
 

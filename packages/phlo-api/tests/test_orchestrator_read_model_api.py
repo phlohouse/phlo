@@ -26,6 +26,7 @@ from phlo.capabilities.orchestrator_reads import (
     RunStatus,
 )
 
+from phlo_api import orchestrator_reads
 from phlo_api.api import (
     operation_controls,
     v1_asset_insights,
@@ -363,3 +364,34 @@ def test_refusals_leave_the_action_free_to_retry(airflowish):
         json={**wrong_state, "idempotency_key": "r2", "expected_status": "FAILURE"},
     )
     assert second.status_code == 200, second.text
+
+
+def test_a_source_loaded_day_by_day_says_when_and_how_many_rows(airflowish, monkeypatch):
+    monkeypatch.setattr(
+        v1_assets,
+        "_iceberg_asset_metadata",
+        lambda *_: {"row_count": 2, "size_bytes": 10, "freshness_observed_at": WHEN},
+    )
+    http, model = airflowish
+
+    async def loads():
+        [orders] = await FakeReadModel.list_assets(model)
+        return [replace(orders, tags={"asset_type": "ingestion"})]
+
+    model.list_assets = loads
+    answer = http.get("/api/v1/sources?env=prod")
+    assert answer.status_code == 200, answer.text
+    [orders] = answer.json()["items"]
+    # One day of a table is not the whole of it, so the table itself says when it changed.
+    assert orders["last_materialization_at"] is None
+    assert datetime.fromisoformat(orders["freshness_observed_at"]) == WHEN
+    assert orders["freshness_status"] in {"fresh", "stale"}
+    rows = v1_assets._asset_write_counts(
+        orchestrator_reads.asset_node(
+            asyncio.run(FakeReadModel.list_assets(model))[0],
+            asyncio.run(model.list_materializations(None, limit_per_asset=5)),
+            LOCATION,
+        ),
+        "main",
+    )
+    assert [(row.run_id, row.rows_inserted) for row in rows] == [(RUN_ID, 2)]

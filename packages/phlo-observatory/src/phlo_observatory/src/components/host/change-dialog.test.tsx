@@ -53,7 +53,7 @@ it('says what changes and does nothing until someone agrees', async () => {
   show()
   expect(screen.getByText('trino stops and starts again.')).toBeTruthy()
   expect(screen.getByText('Your data.')).toBeTruthy()
-  expect(screen.getByText(change.command)).toBeTruthy()
+  expect(screen.getByText(`uv run ${change.command}`)).toBeTruthy()
   expect(api.askHost).not.toHaveBeenCalled()
   vi.useRealTimers()
   expect((await axe(screen.getByRole('dialog'))).violations).toEqual([])
@@ -91,8 +91,8 @@ it('says why it failed and lets someone try again', async () => {
 
 it('gives the command when nothing takes requests', () => {
   show({ helperRuns: false })
-  expect(screen.getByText('phlo helper start')).toBeTruthy()
-  expect(screen.getByText(change.command)).toBeTruthy()
+  expect(screen.getByText('uv run phlo helper start')).toBeTruthy()
+  expect(screen.getByText(`uv run ${change.command}`)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Restart trino' })).toHaveProperty(
     'disabled',
     true,

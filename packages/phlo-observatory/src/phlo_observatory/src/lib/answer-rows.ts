@@ -1,5 +1,5 @@
 /** Works out what there is to say about one row of an answer, from the rows that came with it. */
-import { numericResultColumns } from './query-results'
+import { numericResultColumns, resultNumber } from './query-results'
 import { cellText } from './table-facts'
 import type { PickTable } from './pick-tables'
 import type { QueryResult } from './data/api/query'
@@ -33,14 +33,12 @@ const places = 12
 
 /** How the values of a number spread over the rows, and where one of them is. */
 export function placeAmong(
-  { rows }: QueryResult,
+  { rows, columns }: QueryResult,
   name: string,
   picked: number,
 ) {
-  const numbers = rows.flatMap((row) => {
-    const value = row[name]
-    return typeof value === 'number' && Number.isFinite(value) ? [value] : []
-  })
+  const column = columns.find((known) => known.name === name)
+  const numbers = rows.flatMap((row) => resultNumber(column, row) ?? [])
   const from = Math.min(...numbers)
   const width = (Math.max(...numbers) - from) / places
   if (!numbers.length || !(width > 0)) return null
@@ -48,10 +46,10 @@ export function placeAmong(
     Math.min(places - 1, Math.floor((value - from) / width))
   const times = Array.from({ length: places }, () => 0)
   for (const value of numbers) times[placeOf(value)] += 1
-  const own = rows[picked]?.[name]
+  const own = resultNumber(column, rows[picked])
   return {
     times,
-    at: typeof own === 'number' ? placeOf(own) : -1,
+    at: own === null ? -1 : placeOf(own),
     edge: (place: number) => from + place * width,
   }
 }

@@ -7,6 +7,7 @@ import { FollowUps } from '@/components/incidents/follow-ups'
 import { IncidentHistory } from '@/components/incidents/history'
 import {
   NOBODY,
+  incidentKinds,
   incidentStates,
   incidentWords,
 } from '@/components/incidents/list'
@@ -293,7 +294,10 @@ function About({
             asset?.downstream?.map(({ id }) => id) ?? [],
           ),
           ...whereFrom(timeline, env),
-          ['Kind', incidentWords(incident.kind)],
+          [
+            'Kind',
+            incidentKinds[incident.kind] ?? incidentWords(incident.kind),
+          ],
           ['Changed', dayAndClock(incident.updated_at, zone)],
         ]}
       />

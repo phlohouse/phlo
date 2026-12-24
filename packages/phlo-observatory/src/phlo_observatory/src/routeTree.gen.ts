@@ -29,7 +29,6 @@ import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
-import { Route as AppStatesRouteImport } from './routes/_app/states'
 import { Route as AppStorageRouteImport } from './routes/_app/storage'
 import { Route as AppTerminalRouteImport } from './routes/_app/terminal'
 import { Route as AppToolsRouteImport } from './routes/_app/tools'
@@ -158,11 +157,6 @@ const AppSourcesRoute = AppSourcesRouteImport.update({
 const AppStagingRoute = AppStagingRouteImport.update({
   id: '/staging',
   path: '/staging',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppStatesRoute = AppStatesRouteImport.update({
-  id: '/states',
-  path: '/states',
   getParentRoute: () => AppRoute,
 } as any)
 const AppStorageRoute = AppStorageRouteImport.update({
@@ -338,7 +332,6 @@ export interface FileRoutesByFullPath {
   '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
-  '/states': typeof AppStatesRoute
   '/storage': typeof AppStorageRoute
   '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
@@ -389,7 +382,6 @@ export interface FileRoutesByTo {
   '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
-  '/states': typeof AppStatesRoute
   '/storage': typeof AppStorageRoute
   '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
@@ -443,7 +435,6 @@ export interface FileRoutesById {
   '/_app/services': typeof AppServicesRoute
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
-  '/_app/states': typeof AppStatesRoute
   '/_app/storage': typeof AppStorageRoute
   '/_app/terminal': typeof AppTerminalRoute
   '/_app/tools': typeof AppToolsRoute
@@ -498,7 +489,6 @@ export interface FileRouteTypes {
     | '/services'
     | '/sources'
     | '/staging'
-    | '/states'
     | '/storage'
     | '/terminal'
     | '/tools'
@@ -549,7 +539,6 @@ export interface FileRouteTypes {
     | '/services'
     | '/sources'
     | '/staging'
-    | '/states'
     | '/storage'
     | '/terminal'
     | '/tools'
@@ -602,7 +591,6 @@ export interface FileRouteTypes {
     | '/_app/services'
     | '/_app/sources'
     | '/_app/staging'
-    | '/_app/states'
     | '/_app/storage'
     | '/_app/terminal'
     | '/_app/tools'
@@ -783,13 +771,6 @@ declare module '@tanstack/react-router' {
       path: '/staging'
       fullPath: '/staging'
       preLoaderRoute: typeof AppStagingRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/states': {
-      id: '/_app/states'
-      path: '/states'
-      fullPath: '/states'
-      preLoaderRoute: typeof AppStatesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/storage': {
@@ -1022,7 +1003,6 @@ interface AppRouteChildren {
   AppServicesRoute: typeof AppServicesRoute
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
-  AppStatesRoute: typeof AppStatesRoute
   AppStorageRoute: typeof AppStorageRoute
   AppTerminalRoute: typeof AppTerminalRoute
   AppToolsRoute: typeof AppToolsRoute
@@ -1071,7 +1051,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppServicesRoute: AppServicesRoute,
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,
-  AppStatesRoute: AppStatesRoute,
   AppStorageRoute: AppStorageRoute,
   AppTerminalRoute: AppTerminalRoute,
   AppToolsRoute: AppToolsRoute,

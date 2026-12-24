@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
+from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
 from sqlglot import exp, parse
-from sqlglot.errors import ParseError
+from sqlglot.errors import SqlglotError
 
 
 class InvalidWorkspaceQuery(ReadOnlyQueryInvalid):
@@ -50,8 +50,8 @@ def validate_workspace_query(sql: str, catalog: str) -> str:
         raise InvalidWorkspaceQuery("Query must be non-empty and at most 64 KiB.")
     try:
         statements = [statement for statement in parse(sql, read="trino") if statement is not None]
-    except ParseError as exc:
-        raise InvalidWorkspaceQuery("SQL could not be parsed.") from exc
+    except SqlglotError as exc:
+        raise InvalidWorkspaceQuery(unreadable_sql(exc)) from exc
     if len(statements) != 1 or not isinstance(statements[0], exp.Query):
         raise InvalidWorkspaceQuery("Only one read-only SQL query is allowed.")
     statements[0] = _unparenthesized(statements[0])

@@ -4,8 +4,12 @@ import { CheckIcon, CopyIcon, SquareTerminalIcon } from 'lucide-react'
 import { useTerminals } from '@/components/terminal/terminals'
 import { Button } from '@/components/ui/button'
 
+/** A project's phlo is in its own environment, so a terminal finds it through uv. */
+const runnable = (command: string) =>
+  command.replace(/^phlo /gm, 'uv run phlo ')
+
 export function CommandLine({
-  command,
+  command: said,
   prompt = '$',
   what = 'the command',
 }: {
@@ -14,6 +18,7 @@ export function CommandLine({
   prompt?: string
   what?: string
 }) {
+  const command = prompt ? runnable(said) : said
   const [copied, setCopied] = React.useState(false)
   const terminals = useTerminals()
   // A line break would run it, and running it is up to them.
@@ -28,7 +33,7 @@ export function CommandLine({
           {prompt}
         </span>
       ) : null}
-      <code className="min-w-0 flex-1 leading-normal [overflow-wrap:anywhere]">
+      <code className="min-w-0 flex-1 leading-normal whitespace-pre-line [overflow-wrap:anywhere]">
         {command}
       </code>
       {canType ? (

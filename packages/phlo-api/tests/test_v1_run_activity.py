@@ -440,6 +440,7 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
         "shop-db did not answer",
         3,
     )
+    assert (found["unusual"][0]["table_count"], len(found["unusual"][0]["tables"])) == (3, 3)
     assert _get(http, "run-activity/logs?hours=6&team=finance")["entries"] == []
 
 

@@ -1,4 +1,5 @@
 /** Aggregates returned query rows without inventing values for missing groups. */
+import { isNumber } from './table-facts'
 import type { QueryResult } from './data/api/query'
 
 export type ResultAggregation = 'avg' | 'sum' | 'min' | 'max' | 'count'
@@ -9,13 +10,30 @@ export const resultLabel = (value: unknown) =>
       ? JSON.stringify(value)
       : String(value)
 
+type ResultColumn = QueryResult['columns'][number]
+
+/** The number in a cell. Exact numbers, such as decimals, arrive as text so that no digit is lost. */
+export function resultNumber(
+  column: ResultColumn | undefined,
+  row: QueryResult['rows'][number] | undefined,
+) {
+  const value = column && row?.[column.name]
+  const number =
+    typeof value === 'string' && value.trim() && isNumber(column?.type)
+      ? Number(value)
+      : value
+  return typeof number === 'number' && Number.isFinite(number) ? number : null
+}
+
 export function numericResultColumns(result: QueryResult) {
   return result.columns.filter(
     (column) =>
-      result.rows.some((row) => typeof row[column.name] === 'number') &&
+      result.rows.some((row) => resultNumber(column, row) !== null) &&
       result.rows.every(
         (row) =>
-          row[column.name] === null || typeof row[column.name] === 'number',
+          row[column.name] === null ||
+          typeof row[column.name] === 'number' ||
+          resultNumber(column, row) !== null,
       ),
   )
 }
@@ -40,6 +58,7 @@ export function aggregateQueryResult(
   const temporal = /date|timestamp/i.test(
     result.columns.find((column) => column.name === x)?.type ?? '',
   )
+  const measured = result.columns.find((column) => column.name === y)
   const series = new Map<string, { key: string; value: unknown }>()
   const axes = new Map<string, unknown>()
   const groups = new Map<string, Map<string, Array<number>>>()
@@ -59,8 +78,8 @@ export function aggregateQueryResult(
     const key = series.get(categoryIdentity)!.key
     const bucket = groups.get(identity) ?? new Map<string, Array<number>>()
     const values = bucket.get(key) ?? []
-    const value = row[y]
-    if (typeof value === 'number' && Number.isFinite(value)) values.push(value)
+    const value = resultNumber(measured, row)
+    if (value !== null) values.push(value)
     bucket.set(key, values)
     groups.set(identity, bucket)
   }
@@ -134,13 +153,12 @@ export function scatterResultData(
   x: string,
   rows: ReturnType<typeof aggregateQueryResult>['rows'],
 ) {
-  if (!numericResultColumns(result).some((column) => column.name === x))
-    return null
+  const across = numericResultColumns(result).find(({ name }) => name === x)
+  if (!across) return null
   const coordinates = new Map<string, number>()
   for (const row of result.rows) {
-    const value = row[x]
-    if (typeof value === 'number' && Number.isFinite(value))
-      coordinates.set(resultLabel(value), value)
+    const value = resultNumber(across, row)
+    if (value !== null) coordinates.set(resultLabel(row[x]), value)
   }
   return {
     rows: rows.flatMap((row) => {

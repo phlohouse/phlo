@@ -204,6 +204,21 @@ def test_source_kinds_come_only_from_installed_contributions(monkeypatch):
     assert [field["name"] for field in kinds[1]["fields"]] == [*target, "extra"]
 
 
+@pytest.mark.parametrize("branches", [True, False])
+def test_a_kind_that_loads_onto_a_branch_needs_tables_with_branches(monkeypatch, branches):
+    from phlo_api.api import v1_branch_workflows
+
+    review = {
+        "id": "review",
+        "stage": "source",
+        "metadata": {"browser_flow": "file-upload", "needs_branches": True},
+    }
+    monkeypatch.setattr(v1_branch_workflows, "tables_have_branches", lambda: branches)
+    monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", lambda: [review])
+    monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
+    assert [kind["id"] for kind in wizard.list_source_kinds()] == (["review"] if branches else [])
+
+
 def test_source_kinds_are_empty_without_ingestion_packages(monkeypatch):
     monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", list)
     monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)

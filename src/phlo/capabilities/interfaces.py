@@ -262,7 +262,8 @@ class EngineAttachment:
     is for a store whose users in one process must not overlap freely: the
     engine enters what it returns for as long as it has the store attached.
     ``prepare`` makes a store that nothing has written to yet ready to attach;
-    the engine calls it before it attaches, and before it enters ``turn``.
+    the engine calls it before it attaches the store, and before it enters
+    ``turn``. The copy of a ref is there already, so it needs none.
     """
 
     alias: str

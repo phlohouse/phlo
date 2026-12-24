@@ -74,9 +74,20 @@ describe('the list of settings', () => {
   })
 
   it('leaves out merging where tables have no branches', () => {
-    const ids = rowsOf([], emptySettings, [], false).map(({ id }) => id)
+    const ids = rowsOf([], emptySettings, [], { branches: false }).map(
+      ({ id }) => id,
+    )
     expect(ids).not.toContain('protectMain')
     expect(ids).toContain('signTags')
+  })
+
+  it('leaves out what no orchestrator would act on', () => {
+    const ids = rowsOf([], emptySettings, [], { upkeep: false }).map(
+      ({ id }) => id,
+    )
+    expect(ids).not.toContain('compactNightly')
+    expect(ids).not.toContain('digest')
+    expect(ids).toContain('protectMain')
   })
 
   it('knows what someone chose, and what is not saved', () => {

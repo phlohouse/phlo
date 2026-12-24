@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -150,6 +151,17 @@ def test_new_data_cannot_wait_for_its_checks_without_branches(
     assert "wap.enabled" not in _listed() and _answer("list")["branches"] is False
     (project / "phlo.yaml").write_text("name: shop\nwap: {enabled: true}\n")
     assert _listed()["wap.enabled"]["value"] is True
+
+
+@pytest.mark.parametrize("looks_after", [True, False])
+def test_it_says_whether_anything_acts_on_the_settings_for_tables(
+    project: Path, monkeypatch: pytest.MonkeyPatch, looks_after: bool
+) -> None:
+    orchestrator = SimpleNamespace(looks_after_tables=lambda: looks_after)
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator", lambda: orchestrator
+    )
+    assert _answer("list")["looks_after_tables"] is looks_after
 
 
 def test_a_value_written_by_hand_is_shown_as_one(project: Path) -> None:

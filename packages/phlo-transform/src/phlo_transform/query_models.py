@@ -10,6 +10,7 @@ from phlo.capabilities.model_promotion import (
     ModelPromotionInvalid,
     PromotedFile,
 )
+from phlo.capabilities.read_only_query import unreadable_sql
 
 from phlo_transform.settings import get_settings
 from phlo_transform.workspace import find_workspace
@@ -21,12 +22,12 @@ _MODEL = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 def _body(sql: str, catalog: str, dialect: str) -> str:
     """The query with its tables as ``schema.table``, the way the engine links models."""
     from sqlglot import exp, parse_one
-    from sqlglot.errors import ParseError
+    from sqlglot.errors import SqlglotError
 
     try:
         statement = parse_one(sql, read=dialect)
-    except ParseError as exc:
-        raise ModelPromotionInvalid("The query's SQL could not be parsed.") from exc
+    except SqlglotError as exc:
+        raise ModelPromotionInvalid(unreadable_sql(exc)) from exc
     if not isinstance(statement, exp.Query):
         raise ModelPromotionInvalid("Only a read-only query can become a model.")
     for table in statement.find_all(exp.Table):

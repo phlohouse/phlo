@@ -61,6 +61,9 @@ class UnusualEntry(WireModel):
     count: int = Field(ge=1)
     run_id: str | None = None
     reason_id: str | None = None
+    # What a failure stopped: a few of the tables, and how many there are.
+    tables: list[str] = Field(default_factory=list)
+    table_count: int = Field(default=0, ge=0)
     teams: list[str]
 
 
@@ -185,6 +188,8 @@ def _unusual(scene: Scene, view: now.View | None) -> list[UnusualEntry]:
             count=reason.run_count,
             run_id=reason.latest_run_id,
             reason_id=reason.id,
+            tables=reason.affected,
+            table_count=sum(item.count for item in reason.teams),
             teams=[item.team for item in reason.teams],
         )
         for reason, _ in failure_reasons(scene)
@@ -308,7 +313,11 @@ async def v1_activity_logs(
             *_line_entries([line for line in said.lines if _has(needle, line)], scene.team),
             *(entry for entry in said.services if _has(needle, entry)),
         ]
-        unusual = [item for item in unusual if needle in f"{item.subject}\n{item.text}".lower()]
+        unusual = [
+            item
+            for item in unusual
+            if needle in "\n".join([item.subject, item.text, *item.tables]).lower()
+        ]
     if service:
         entries = [e for e in entries if e.origin == "service" and e.source == service]
         unusual = [item for item in unusual if item.subject == service]

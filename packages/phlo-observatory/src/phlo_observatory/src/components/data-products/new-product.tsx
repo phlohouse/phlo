@@ -160,19 +160,19 @@ export function NewProduct({
             {
               name: 'name',
               label: 'Name',
-              placeholder: 'Product quality data',
+              placeholder: 'Daily sales',
               value: values.name,
             },
             {
               name: 'product_id',
               label: 'Short name for addresses',
-              placeholder: 'batch-record-cgt04',
+              placeholder: 'daily-sales',
               value: values.product_id,
             },
             {
               name: 'owner',
               label: 'Owner',
-              placeholder: 'QC Analytics',
+              placeholder: 'Sales team',
               value: values.owner,
             },
             {

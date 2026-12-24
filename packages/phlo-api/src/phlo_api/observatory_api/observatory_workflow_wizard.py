@@ -259,6 +259,8 @@ def list_source_kinds() -> list[dict[str, Any]]:
     authoring provider declares it, so every listed kind can be created.
     """
 
+    from phlo_api.api.v1_branch_workflows import tables_have_branches
+
     providers = _authoring_providers_by_contribution()
     kinds: list[dict[str, Any]] = []
     for contribution in list_workflow_wizard_contributions():
@@ -267,6 +269,8 @@ def list_source_kinds() -> list[dict[str, Any]]:
         metadata = contribution.get("metadata") or {}
         flow = str(metadata.get("browser_flow") or "fields")
         if flow not in SOURCE_KIND_FLOWS:
+            continue
+        if metadata.get("needs_branches") and not tables_have_branches():
             continue
         provider = providers.get(str(contribution["id"]))
         if flow == "fields":

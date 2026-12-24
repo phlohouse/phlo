@@ -36,11 +36,11 @@ export const Route = createFileRoute('/_app/reports')({
       return {
         kind: 'unavailable' as const,
         message:
-          error instanceof Error ? error.message : 'Run evidence unavailable.',
+          error instanceof Error ? error.message : 'Try again in a moment.',
       }
     }
   },
-  head: () => ({ meta: [{ title: 'Durable run reports · phlo' }] }),
+  head: () => ({ meta: [{ title: 'Run report · phlo' }] }),
   component: ReportsPage,
 })
 
@@ -51,14 +51,14 @@ function ReportsPage() {
   return (
     <>
       <PageHeader
-        title="Durable run reports"
+        title="Run report"
         crumbs={[{ label: 'Runs', to: '/runs' }]}
       />
       <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
         <p className="text-[13px] text-muted-foreground">
-          One durable project, logical run and attempt. The environment selector
-          does not remap this producer-recorded identity. An orchestrator run ID
-          is not assumed to be a logical run ID.
+          Everything phlo kept about one try of a run. The page of a run opens
+          its report. To find another, fill in the names it was kept under,
+          which can differ from the run’s name on the Runs page.
         </p>
         <form
           className="my-5 flex flex-wrap items-end gap-3"
@@ -75,13 +75,13 @@ function ReportsPage() {
             })
           }}
         >
-          <Labelled label="Project ID">
+          <Labelled label="Project">
             <Input name="project" defaultValue={search.project} required />
           </Labelled>
-          <Labelled label="Logical run ID">
+          <Labelled label="Run">
             <Input name="run" defaultValue={search.run} required />
           </Labelled>
-          <Labelled label="Attempt">
+          <Labelled label="Try">
             <Input
               name="attempt"
               type="number"
@@ -91,37 +91,29 @@ function ReportsPage() {
               required
             />
           </Labelled>
-          <Button type="submit">Load report</Button>
+          <Button type="submit">Open the report</Button>
         </form>
         {data.kind === 'empty' ? (
-          <Said>
-            Enter the exact durable run identity to inspect retained evidence.
-          </Said>
+          <Said>Fill in the three names above to open a report.</Said>
         ) : null}
         {data.kind === 'unavailable' ? (
-          <Said tone="bad">
-            Report unavailable. {data.message} No partial report or success
-            outcome is inferred.
-          </Said>
+          <Said tone="bad">The report could not be read. {data.message}</Said>
         ) : null}
         {data.kind === 'report' ? (
           <>
             <Heading level={2} size="page">
-              {data.report.project_id} / {data.report.run_id} / attempt{' '}
+              {data.report.project_id} / {data.report.run_id} / try{' '}
               {data.report.attempt}
             </Heading>
             <p>
-              Terminal outcome:{' '}
-              {data.report.terminal_outcome?.status ??
-                'unavailable or ambiguous'}
-              . Evidence:{' '}
-              {data.report.lifecycle.run?.evidence_completeness ??
-                'run header unavailable'}
-              .
+              How it ended:{' '}
+              {data.report.terminal_outcome?.status ?? 'not known'}. What was
+              kept:{' '}
+              {data.report.lifecycle.run?.evidence_completeness ?? 'not known'}.
             </p>
             {data.report.gaps.length ? (
-              <section aria-label="Evidence gaps">
-                <Heading level={3}>Evidence gaps</Heading>
+              <section aria-label="What is missing">
+                <Heading level={3}>What is missing</Heading>
                 <ul>
                   {data.report.gaps.map((gap, index) => (
                     <li key={index}>

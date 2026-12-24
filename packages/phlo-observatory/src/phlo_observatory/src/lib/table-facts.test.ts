@@ -247,6 +247,40 @@ describe('what happened to it', () => {
     ])
   })
 
+  it('counts from the version before in a lake that keeps only totals', () => {
+    const version = (
+      id: string,
+      minute: string,
+      rows: string,
+      parent: string | null,
+    ) => ({
+      snapshot_id: id,
+      parent_id: parent,
+      timestamp_ms: Date.parse(`2026-12-22T09:${minute}:58Z`),
+      operation: 'overwrite',
+      summary: { 'total-records': rows },
+    })
+    const all = happenings(
+      about({ runs: [run('run-2', 'worked', '2026-12-22T09:30:00Z')] }),
+      {
+        env: 'prod',
+        nessie_ref: 'main',
+        items: [
+          version('4', '40', '70', '3'),
+          version('3', '35', '80', '2'),
+          version('2', '29', '80', '1'),
+          version('1', '20', '40', null),
+        ],
+      },
+    )
+    expect(all.map(({ words, run: by }) => [words, by])).toEqual([
+      ['10 fewer rows', null],
+      ['Same number of rows', null],
+      ['40 more rows', 'run-2'],
+      ['Began with 40 rows', null],
+    ])
+  })
+
   it('shows the runs when the store keeps no versions', () => {
     expect(
       happenings(

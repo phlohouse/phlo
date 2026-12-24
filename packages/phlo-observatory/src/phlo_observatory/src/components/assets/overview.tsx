@@ -11,6 +11,7 @@ import {
   size,
 } from '@/lib/table-facts'
 import { moment, useTimeZone } from '@/lib/time'
+import { formatJobLabel } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
 import { ColumnProfile } from '@/components/assets/column-profile'
 import { ExactRowCount } from '@/components/assets/exact-count'
@@ -530,7 +531,7 @@ function details(
                 search={{ env }}
                 className="truncate font-mono text-xs"
               >
-                {job}
+                {formatJobLabel(job)}
               </Link>
             ))}
           </span>,

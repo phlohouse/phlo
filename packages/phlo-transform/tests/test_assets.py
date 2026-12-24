@@ -45,6 +45,7 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     assert supports_full_refresh(specs[1])
     assert specs[1].metadata["transform_test_names"] == ["analytics.orders.generated.not_null_id"]
     assert specs[1].checks[0].name == "analytics_orders_generated_not_null_id"
+    assert specs[1].checks[0].description == "id is never empty"
 
 
 def test_logical_keys_keep_the_namespace(

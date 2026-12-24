@@ -1498,3 +1498,13 @@ ERROR: failed to build: failed to solve: process "/bin/sh -c install foo" did no
 def test_a_build_that_ends_in_another_way_shows_its_last_lines():
     said = "STEP 2/3: RUN install foo\nno such package: foo\nError: building at STEP 2/3: exit 3\n"
     assert CommandResult(1, "", said).tail() == said.strip()
+
+
+def test_a_project_without_containers_is_told_what_to_run(project, stack) -> None:
+    (project / "phlo.yaml").write_text(
+        "name: shop\ninfrastructure:\n  container_backend: none\n", encoding="utf-8"
+    )
+    seen = _overview(project, stack)
+    assert "without containers" in seen["not_possible"]
+    assert seen["by_hand"][1:3] == ["uv lock --upgrade", "uv sync"]
+    assert seen["plan"] is None

@@ -29,6 +29,7 @@ import { done, headline, outcome, when } from '@/lib/upgrades'
 import { useHostJob } from '@/lib/use-host-job'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
+import { CommandLine } from '@/components/activity/command-line'
 import type { UpgradeAsk } from '@/components/host/upgrade-changes'
 import type { Env } from '@/lib/data/types'
 import type { Upgrades, UpgradesLook } from '@/lib/data/api/upgrades'
@@ -113,12 +114,21 @@ function Nothing({ look }: { look: UpgradesLook | null }) {
         An upgrade stops the whole lakehouse for some minutes.
       </EmptyState>
     )
-  return look.result ? (
-    <EmptyState title="phlo cannot upgrade this lakehouse from here">
-      {look.result.not_possible}
-    </EmptyState>
-  ) : (
-    <NotSeen what="the upgrades" look={look} />
+  if (!look.result) return <NotSeen what="the upgrades" look={look} />
+  const { not_possible: why, by_hand: commands } = look.result
+  return (
+    <div className="flex max-w-xl flex-col gap-3">
+      <EmptyState title="phlo cannot upgrade this lakehouse from here">
+        {why}
+      </EmptyState>
+      {commands.length ? (
+        <CommandLine
+          command={commands.join('\n')}
+          prompt=""
+          what="the commands"
+        />
+      ) : null}
+    </div>
   )
 }
 

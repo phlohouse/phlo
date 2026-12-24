@@ -138,4 +138,4 @@ Do not use these in production.
 
 ## Durable run-report support boundary
 
-Observatory's **Durable run reports** page (`/reports`) shows a report about one attempt of one run, which is kept after the run ends. The API serves it to people who may read it. It is at alpha maturity: its format can still change. Other pages about runs link to it, but are not the report.
+Observatory's **Run report** page (`/reports`) shows a report about one attempt of one run, which is kept after the run ends. The API serves it to people who may read it. It is at alpha maturity: its format can still change. Other pages about runs link to it, but are not the report.

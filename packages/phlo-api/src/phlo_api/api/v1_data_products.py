@@ -151,7 +151,7 @@ def _view(record: ProductRecord, authority: DatasetAuthority, visible: set[str])
                 if member not in visible
                 else None
                 if member in authority.surface.tables
-                else "Governance declarations are incomplete."
+                else "It does not say yet what it promises and who may read it."
             ),
         )
         for member in record.member_dataset_ids

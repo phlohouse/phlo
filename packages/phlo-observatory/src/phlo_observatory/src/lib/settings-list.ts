@@ -176,6 +176,18 @@ const aboutBranches = new Set([
   'secondReviewer',
 ])
 
+/** What the orchestrator does all the time, where it does. */
+const aboutUpkeep = new Set([
+  'openIncidentOnBreach',
+  'holdDownstream',
+  'compactNightly',
+  'fileSize',
+  'expireDays',
+  'keepTagged',
+  'orphan',
+  'digest',
+])
+
 const kept = (extensions: Array<Extension>) => [
   ...app,
   ...extensions.map(extension),
@@ -191,7 +203,7 @@ export function rowsOf(
   project: Array<ProjectSetting>,
   settings: Settings | null,
   extensions: Array<Extension>,
-  branches = true,
+  { branches = true, upkeep = true } = {},
 ): Array<Row> {
   const rows = project.map(
     ({ name, default: start, needs, ready, choices, ...setting }): Row => ({
@@ -219,9 +231,10 @@ export function rowsOf(
         kept: 'app',
       })
     }
-  const shown = branches
-    ? rows
-    : rows.filter(({ id }) => !aboutBranches.has(id))
+  const shown = rows.filter(
+    ({ id }) =>
+      (branches || !aboutBranches.has(id)) && (upkeep || !aboutUpkeep.has(id)),
+  )
   return groups.flatMap((group) => shown.filter((row) => row.group === group))
 }
 

@@ -24,6 +24,8 @@ type LogRow = {
   what: string
   from: string
   text: string
+  /** Every word of it, for the pane. */
+  full: string
   count: number
   runId: string | null
   reasonId: string | null
@@ -64,6 +66,24 @@ function identified(rows: Array<Omit<LogRow, 'id'>>): Array<LogRow> {
   })
 }
 
+/** What failed says which tables it stopped, and its title says more than what was written. */
+function whatFailed({
+  subject,
+  text,
+  tables,
+  table_count: count,
+}: ActivityLogs['unusual'][number]) {
+  if (!count) return { ...namedApart(subject, text), full: text }
+  const from =
+    count === 1 && tables[0] ? tableName(tables[0]) : counted(count, 'table')
+  const said = `${from}: `
+  return {
+    from,
+    text: subject.startsWith(said) ? subject.slice(said.length) : subject,
+    full: text,
+  }
+}
+
 /** A failed step can be named after what it wrote, such as "orders: no rows". */
 function namedApart(subject: string, text: string) {
   const at = text.indexOf(': ')
@@ -77,7 +97,7 @@ export const unusualRows = ({ unusual }: ActivityLogs) =>
     unusual.map((item) => ({
       ...(kinds[item.kind] ?? { what: item.kind, tone: 'warn' }),
       at: item.at,
-      ...namedApart(item.subject, item.text),
+      ...whatFailed(item),
       count: item.count,
       runId: item.run_id,
       reasonId: item.reason_id,
@@ -95,6 +115,7 @@ export const lineRows = ({ entries }: ActivityLogs) =>
           ? counted(entry.source_count, 'table')
           : tableName(entry.source),
       text: entry.text,
+      full: entry.text,
       count: entry.count,
       runId: entry.run_id,
       reasonId: null,
@@ -255,7 +276,7 @@ export function LogPane({
             row.tone === 'bad' && 'text-bad-text',
           )}
         >
-          {row.text}
+          {row.full}
         </p>
       </Block>
       <Block title="About it">

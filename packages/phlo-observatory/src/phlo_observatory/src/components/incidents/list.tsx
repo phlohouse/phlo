@@ -33,6 +33,15 @@ type Part = keyof typeof parts
 const partNames: Array<Part> = ['severity', 'layer', 'kind', 'owner']
 export type Filters = { q?: string } & Partial<Record<Part, string>>
 
+export const incidentKinds: Record<string, string> = {
+  freshness: 'Old data',
+  schema: 'Changed columns',
+  data_quality: 'Wrong data',
+  performance: 'Slow',
+  catalog: 'Tables cannot be opened',
+  audit: 'Something for the record',
+}
+
 export const incidentWords = (value: string) =>
   sentence(value.replaceAll('_', ' '))
 

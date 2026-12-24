@@ -4,7 +4,6 @@ import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import { PlayIcon } from 'lucide-react'
 import { changeSchedule, launchJob } from '@/lib/data/api/pipelines'
 import { ActionButton } from '@/components/phlo/action-button'
-import { Mono } from '@/components/phlo/status'
 import { ConfirmedAction } from '@/components/pipelines/controls'
 import {
   scheduleActionLabel,
@@ -21,6 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { Labelled } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { formatJobLabel } from '@/lib/utils'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
 
 type JobPage = Awaited<ReturnType<typeof getPipelineJob>>
@@ -74,7 +74,7 @@ export function JobActions({
               {asked === 'schedule' ? 'What starts it' : 'Run this job'}
             </DialogTitle>
             <DialogDescription>
-              <Mono>{job.id}</Mono> in {env}
+              {formatJobLabel(job.id)} in {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="gap-4">
@@ -119,7 +119,7 @@ function Launch({
         actionContext={{ job_id: job.id }}
         key={`launch:${env}:${job.id}:${partition}`}
         storageKey={`phlo:launch:${env}:${job.id}:${partition}`}
-        confirmation={`I confirm a new run of ${job.id} in ${env}${partition ? ` for partition ${partition}` : ''}.`}
+        confirmation={`I confirm a new run of ${formatJobLabel(job.id)} in ${env}${partition ? ` for partition ${partition}` : ''}.`}
         actionLabel="Run"
         acceptedMessage="It is starting. Opening the run…"
         execute={async (idempotencyKey) => {

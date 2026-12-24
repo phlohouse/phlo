@@ -29,13 +29,22 @@ const freshness: Record<
 const freshnessOf = (source: Source) =>
   freshness[source.freshness_status ?? 'unknown']
 
+// A table can only be behind once someone has said how old it may be.
+const onTime = (source: Source) =>
+  source.freshness_reason === 'missing_sla'
+    ? 'No limit set'
+    : freshnessOf(source).says
+
 const cameFrom = (source: Source) =>
   source.source_name ?? source.compute_kind ?? 'Not said'
 
-const loadedAt = (source: Source, zone: string, now: string) =>
-  source.last_materialization_at
-    ? moment(source.last_materialization_at, zone, now)
-    : 'Never'
+// A table that is loaded one day at a time has no load of the whole table to go by.
+const loadedAt = (source: Source, zone: string, now: string) => {
+  const at = source.last_materialization_at ?? source.freshness_observed_at
+  return at ? moment(at, zone, now) : 'Never'
+}
+const lastRun = (source: Source) =>
+  source.last_run_id ?? source.materializations?.[0]?.run_id
 
 const columns = (
   zone: string,
@@ -75,7 +84,7 @@ const columns = (
     head: 'Up to date?',
     width: '104px',
     className: 'text-muted-foreground',
-    cell: (source) => freshnessOf(source).says,
+    cell: onTime,
   },
   {
     key: 'loaded',
@@ -130,6 +139,7 @@ export function SourcePane({
   now: string
 }) {
   const quiet = buttonVariants({ variant: 'outline' })
+  const run = lastRun(source)
   const loadedBy =
     jobs.state === 'available' ? sourceJobIds(source, jobs.data.items) : []
   return (
@@ -141,10 +151,10 @@ export function SourcePane({
         {...steps}
         actions={
           <>
-            {source.last_run_id ? (
+            {run ? (
               <Link
                 to="/runs/$runId"
-                params={{ runId: source.last_run_id }}
+                params={{ runId: run }}
                 search={{ env }}
                 className={quiet}
               >
@@ -168,7 +178,7 @@ export function SourcePane({
         items={[
           ['Comes from', cameFrom(source)],
           ['Last loaded', loadedAt(source, zone, now)],
-          ['Is it up to date?', freshnessOf(source).says],
+          ['Is it up to date?', onTime(source)],
           ['Owner', source.owner ?? 'Nobody named'],
         ]}
       />

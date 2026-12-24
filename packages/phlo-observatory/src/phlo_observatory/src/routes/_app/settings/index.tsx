@@ -283,7 +283,10 @@ function useRows() {
     look?.result?.settings ?? [],
     app.state === 'available' ? (app.data?.settings ?? null) : null,
     pages,
-    look?.result?.branches,
+    {
+      branches: look?.result?.branches,
+      upkeep: look?.result?.looks_after_tables,
+    },
   )
   // An answer from before the save still has the old values, also when it came in later.
   const old = saved && Date.parse(look?.seen_at ?? '') <= Date.parse(saved.at)

@@ -34,6 +34,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.capabilities.resolver import list_capabilities, resolve_read_only_query
+from phlo.config.project import runs_without_containers
 from phlo.rbac.models import CanonicalAction
 from pydantic import Field
 
@@ -370,7 +371,14 @@ def _registry(deployment: ApiDeploymentSettings) -> Any:
 def _kernels_off(deployment: ApiDeploymentSettings) -> str | None:
     """Why no notebook can run in this deployment, or None when kernels can start."""
     if not deployment.notebook_kernels:
-        return "Notebook kernels are not installed. Add them with: phlo services add notebooks"
+        if runs_without_containers(project_root()):
+            return (
+                "Cells run in a container, and this project runs without containers. "
+                "To run SQL, use the Query page."
+            )
+        return (
+            "Notebook kernels are not installed. Add them with: uv run phlo services add notebooks"
+        )
     if not deployment.query_single_process or deployment.web_concurrency != 1:
         return (
             "Notebook kernels need one API process (PHLO_V1_QUERY_SINGLE_PROCESS=1, "

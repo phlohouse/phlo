@@ -319,26 +319,60 @@ const amount = (version: Version, key: string) => {
     : null
 }
 
+/** What a version did, from how many rows it and the one before it had: "40 more rows" */
+function differenceWords(version: Version, before: Version | undefined) {
+  const rows = amount(version, 'total-records')
+  if (rows !== null && version.parent_id === null)
+    return `Began with ${rows ? counted(rows, 'row') : 'no rows'}`
+  const had = before ? amount(before, 'total-records') : null
+  if (rows === null || had === null) return 'Changed the table'
+  if (rows === had) return 'Same number of rows'
+  return rows > had
+    ? counted(rows - had, 'more row')
+    : counted(had - rows, 'fewer row')
+}
+
 /** "Added 40 rows and took 12 away" */
-function versionWords(version: Version) {
+function versionWords(version: Version, before: Version | undefined) {
   const added = amount(version, 'added-records')
   const removed = amount(version, 'deleted-records')
   if (added && removed)
     return `Added ${counted(added, 'row')} and took ${number(removed)} away`
   if (added) return `Added ${counted(added, 'row')}`
   if (removed) return `Took ${counted(removed, 'row')} away`
+  if (added === null && removed === null)
+    return differenceWords(version, before)
   return version.operation === 'append' ? 'Added no rows' : 'Changed the table'
+}
+
+/** A lake that does not say which run wrote a version: the one that ran then, if there was only one. */
+function runDuring({ runs }: TableAbout, at: number) {
+  const then = runs.filter((run) => {
+    const ended = Date.parse(run.at)
+    return (
+      run.duration_seconds !== null &&
+      at <= ended &&
+      at >= ended - run.duration_seconds * 1000
+    )
+  })
+  return then.length === 1 ? then[0] : undefined
 }
 
 /** Each version of a table with the run that made it, and each try that failed. */
 export function happenings(about: TableAbout, versions: AssetSnapshots | null) {
   const runs = new Map(about.runs.map((run) => [run.run_id, run]))
+  const byId = new Map(
+    versions?.items.map((version) => [version.snapshot_id, version]),
+  )
   const made = (versions?.items ?? []).map((version): Happening => {
-    const run = version.summary['phlo.run_id'] ?? null
+    const run =
+      version.summary['phlo.run_id'] ??
+      runDuring(about, version.timestamp_ms)?.run_id ??
+      null
     return {
       id: version.snapshot_id,
       at: new Date(version.timestamp_ms).toISOString(),
-      words: versionWords(version),
+      words: versionWords(version, byId.get(version.parent_id ?? '')),
       failed: false,
       run,
       partition:

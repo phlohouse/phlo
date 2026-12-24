@@ -3,14 +3,14 @@ import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { PlayIcon } from 'lucide-react'
 import { z } from 'zod'
-import { getTableMap } from '@/lib/data/api/tables'
+import { getMapPage } from '@/lib/data/api/tables'
 import { mapColumns } from '@/lib/map-layout'
 import { updatedWords } from '@/lib/table-words'
 import { useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
-import { PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
+import { PageBody, PageHeader } from '@/components/phlo/page'
+import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { MapDrawing, groupName } from '@/components/tables/map'
 import { TablePicker } from '@/components/tables/table-picker'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -39,7 +39,7 @@ const searchSchema = z.object({
 export const Route = createFileRoute('/_app/map')({
   validateSearch: searchSchema,
   loaderDeps: ({ search: { env, table, back } }) => ({ env, table, back }),
-  loader: ({ deps }) => getTableMap({ data: deps }),
+  loader: ({ deps }) => getMapPage({ data: deps }),
   head: () => ({ meta: [{ title: 'Map · phlo' }] }),
   pendingComponent: PageSkeleton,
   component: MapPage,
@@ -47,6 +47,32 @@ export const Route = createFileRoute('/_app/map')({
 
 function MapPage() {
   const map = Route.useLoaderData()
+  return map ? <Drawn map={map} /> : <NoTables />
+}
+
+function NoTables() {
+  const { env } = Route.useSearch()
+  return (
+    <>
+      <PageHeader title="Map" />
+      <PageBody>
+        <EmptyState
+          title="There are no tables yet"
+          action={
+            <Link to="/sources" search={{ env, tab: 'add' }}>
+              Add a source
+            </Link>
+          }
+        >
+          The map shows what each table is built from and what uses it. It
+          starts with the first table your project loads.
+        </EmptyState>
+      </PageBody>
+    </>
+  )
+}
+
+function Drawn({ map }: { map: TableMap }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()

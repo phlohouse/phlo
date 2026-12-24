@@ -208,3 +208,20 @@ def test_a_name_that_steers_programs_is_refused_with_or_without_apply(project: P
         assert result.exit_code == 1
         assert "decides how programs run" in result.output
     assert "LD_PRELOAD" not in store.read_project_secrets(project / ".phlo")
+
+
+def test_a_secret_for_a_service_that_is_not_here_is_left_out(
+    project: Path, stack: Stack, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = [
+        _service(
+            "db",
+            DB_PASSWORD={"rotate": "restart", "only_with": "charts"},
+            HASH={"rotate": "restart", "only_with": "trino"},
+        ),
+        *SERVICES[1:],
+    ]
+    monkeypatch.setattr(rotation, "installed_services", lambda _root: services)
+    names = [secret["name"] for secret in _details()["secrets"]]
+    assert "DB_PASSWORD" in names and "MY_KEY" in names
+    assert "HASH" not in names

@@ -23,11 +23,11 @@ WORDS = re.compile(r"""(?:aria-label|title)\^?=\\?"([^"\\]+)|"--(?:text|name)",\
 SHOWN_BY = {
     "Home": "components/phlo/nav-items.tsx",
     "Older": "routes/_app/branches.tsx",
+    "How it ended": "routes/_app/reports.tsx",
     "Only reads": "components/query/answer.tsx",
     "Query results": "components/query/result-views.tsx",
-    "Report unavailable": "routes/_app/reports.tsx",
     "Run": "components/query/query-header.tsx",
-    "Terminal outcome": "routes/_app/reports.tsx",
+    "The report could not be read": "routes/_app/reports.tsx",
     "What changed": "routes/_app/branches.tsx",
 }
 

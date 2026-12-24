@@ -17,13 +17,11 @@ export const Route = createFileRoute('/_app/datasets')({
       return {
         kind: 'unavailable' as const,
         message:
-          error instanceof Error
-            ? error.message
-            : 'Dataset authority unavailable.',
+          error instanceof Error ? error.message : 'Try again in a moment.',
       }
     }
   },
-  head: () => ({ meta: [{ title: 'Governed Datasets · phlo' }] }),
+  head: () => ({ meta: [{ title: 'Datasets · phlo' }] }),
   component: DatasetsPage,
 })
 
@@ -32,27 +30,26 @@ function DatasetsPage() {
   return (
     <>
       <PageHeader
-        title="Governed Datasets"
+        title="Datasets"
         crumbs={[{ label: 'Tables', to: '/assets' }]}
       />
       <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
         <p className="text-[13px] text-muted-foreground">
-          Project-scoped declarations and canonical core Dataset authority. The
-          environment selector does not remap governance state. Materialisation
-          does not establish publication. Stored candidates outside the
-          declaration inventory are not listed here.
+          The datasets your project declares, and whether each one is approved
+          and published. This is the same in every environment. Loading a table
+          does not publish it.
         </p>
         {result.kind === 'unavailable' ? (
-          <Said tone="bad">Inventory unavailable. {result.message}</Said>
+          <Said tone="bad">
+            The datasets could not be read. {result.message}
+          </Said>
         ) : (
           <>
             {!result.data.items.length ? (
-              <Said>No governed Dataset declarations.</Said>
+              <Said>This project declares no datasets.</Said>
             ) : null}
             {result.data.truncated ? (
-              <Said tone="info">
-                Only the first 500 declarations are displayed.
-              </Said>
+              <Said tone="info">These are the first 500.</Said>
             ) : null}
             <div className="grid gap-4 lg:grid-cols-2">
               {result.data.items.map((dataset) => (
