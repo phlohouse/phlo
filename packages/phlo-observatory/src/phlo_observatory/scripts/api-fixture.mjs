@@ -791,6 +791,7 @@ export function startApiFixture({
       run_count: 2,
       stopped_count: 2,
       recovered_count: 0,
+      gone_count: 0,
       retrying_count: 0,
       never_loaded_count: 0,
       teams: [{ team: 'warehouse', count: 2, files: 0 }],
@@ -997,6 +998,7 @@ export function startApiFixture({
         tables: [
           {
             asset_id: 'bronze/orders',
+            in_project: true,
             kind: 'table',
             team: 'warehouse',
             state: 'failed',

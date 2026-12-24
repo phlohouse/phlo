@@ -31,6 +31,7 @@ from phlo_api.activity import (
     count_files,
     history,
     inventory,
+    is_gone,
     journal_root,
     moment_of,
     orchestrator_reason,
@@ -59,6 +60,8 @@ _NOT_TRIED: Mapping[str, TableOutcome] = {"SUCCESS": "worked", "CANCELED": "canc
 
 class RunTable(WireModel):
     asset_id: str
+    # False when it was deleted since, or got another name.
+    in_project: bool
     kind: AssetKind
     team: str
     state: TableOutcome
@@ -193,6 +196,7 @@ def _run_tables(known: Mapping[str, Table], run: Run, tree: RunTree) -> list[Run
         found.append(
             RunTable(
                 asset_id=asset,
+                in_project=not is_gone(known, run, asset),
                 kind=known[asset].kind if asset in known else "table",
                 team=known[asset].team if asset in known else NO_TEAM,
                 state=state,

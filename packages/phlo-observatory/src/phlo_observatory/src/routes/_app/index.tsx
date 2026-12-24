@@ -8,7 +8,7 @@ import { getWapRuns } from '@/lib/data/api/branches'
 import { getHostJobs, getHostServices } from '@/lib/data/api/host'
 import { homeRest, homeTitle, homeView } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
-import { isRetrying, isStanding } from '@/lib/reasons'
+import { isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
 import { servicesNow, troubled } from '@/lib/services'
 import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
@@ -377,10 +377,10 @@ function Home({
             ) : null}
             {fixed.length ? (
               <>
-                <ListStrip title="Fixed in the last 24 hours">
+                <ListStrip title="Over in the last 24 hours">
                   {number(fixed.length)}
                 </ListStrip>
-                <PickLines label="Fixed in the last 24 hours">
+                <PickLines label="Over in the last 24 hours">
                   {fixed.map((reason) => (
                     <PickLine
                       key={reason.id}
@@ -389,8 +389,8 @@ function Home({
                       when={ago(reason.last_failed_at, now)}
                       {...line(`reason:${reason.id}`)}
                     >
-                      {counted(reason.run_count, 'run')} failed, and everything
-                      has worked since.
+                      {counted(reason.run_count, 'run')} failed.{' '}
+                      {overWords(reason)}
                     </PickLine>
                   ))}
                 </PickLines>

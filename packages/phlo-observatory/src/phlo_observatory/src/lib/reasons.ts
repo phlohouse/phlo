@@ -12,6 +12,18 @@ export const standingCount = (reason: Stops) =>
 
 export const isStanding = (reason: Stops) => standingCount(reason) > 0
 
+/** Why a reason stops nothing any more. */
+export const overWords = ({
+  gone_count: gone,
+  recovered_count: recovered,
+  jobs,
+}: Pick<FailureReason, 'gone_count' | 'recovered_count' | 'jobs'>) =>
+  !gone
+    ? 'Everything it stopped has worked since.'
+    : recovered || jobs.length
+      ? 'What it stopped has worked since, or is no longer in the project.'
+      : 'What it stopped is no longer in the project.'
+
 /** Whether everything it still stops has been started again. */
 export const isRetrying = (reason: Stops) =>
   isStanding(reason) &&

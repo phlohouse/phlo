@@ -125,6 +125,8 @@ class FailureReason(WireModel):
     # Tables that still have not loaded since, and those that have.
     stopped_count: int = Field(ge=0)
     recovered_count: int = Field(ge=0)
+    # Those that it stopped and that the project no longer has, so nothing waits for them.
+    gone_count: int = Field(ge=0)
     # Those of the stopped tables that are being loaded again.
     retrying_count: int = Field(ge=0)
     # Those of the stopped tables that have nothing to show, because they never loaded.
@@ -253,6 +255,8 @@ class Scene:
     # Jobs that failed in a run without tables.
     jobs: dict[str, Stop] = field(default_factory=dict)
     last_worked: dict[str, datetime] = field(default_factory=dict)
+    # What failed last and is no longer in the project, by the id of the reason.
+    gone: Counter[str] = field(default_factory=Counter)
 
     def team(self, asset: str) -> str:
         known = self.tables.get(asset)
@@ -326,8 +330,10 @@ class Grid:
         return found
 
 
+# How many seconds old the list of tables can be.
+_INVENTORY_KEPT = 300
 _histories: dict[tuple[str, str], RunHistory[Run]] = {}
-_inventories: Kept[dict[str, Table]] = Kept(fresh=30, kept=300)
+_inventories: Kept[dict[str, Table]] = Kept(fresh=30, kept=_INVENTORY_KEPT)
 # A finished run's error does not change, so each is asked for once.
 _orchestrator_reasons: dict[tuple[str, str, str], Reason] = {}
 
@@ -428,6 +434,20 @@ async def inventory(
     """
     return await _inventories.get(
         (target.dagster_location, target.nessie_ref), lambda: _read_inventory(request, env, allowed)
+    )
+
+
+def is_gone(tables: Mapping[str, Table], run: Run, asset: str) -> bool:
+    """Whether a run was for something that is no longer in the project.
+
+    A step that builds nothing has a name that was never in the list. What is newer than
+    the list can be is not in it yet. With no list at all, the project did not load.
+    """
+    return (
+        bool(tables)
+        and asset not in tables
+        and any("/".join(path) == asset for path in run.selected_assets)
+        and datetime.now(UTC) - run.created_at > timedelta(seconds=_INVENTORY_KEPT)
     )
 
 
@@ -568,6 +588,15 @@ def _follow(scene: Scene) -> None:
                     stop.state = "retrying"
 
 
+def _leave_out_gone(scene: Scene) -> None:
+    """Hold nothing against what is no longer in the project, but keep count of it."""
+    for asset, stop in list(scene.stops.items()):
+        if is_gone(scene.tables, stop.seen.run, asset):
+            del scene.stops[asset]
+            if stop.state != "recovered":
+                scene.gone[stop.reason.id] += 1
+
+
 async def read_scene(
     request: Request, env: Environment, target: EnvironmentTarget, hours: int, allowed: frozenset
 ) -> Scene:
@@ -593,6 +622,7 @@ async def read_scene(
         )
     await _explain(scene, target)
     _follow(scene)
+    _leave_out_gone(scene)
     return scene
 
 
@@ -690,7 +720,7 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
             asset
             for seen in failed
             for asset in seen.reasons
-            if seen.reasons[asset].id == reason_id
+            if seen.reasons[asset].id == reason_id and not is_gone(scene.tables, seen.run, asset)
         ]
         its_jobs = {job: stop for job, stop in scene.jobs.items() if stop.reason.id == reason_id}
         failed_ids = {seen.run.run_id for seen in failed}
@@ -717,6 +747,7 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     run_count=len(failed),
                     stopped_count=len(standing),
                     recovered_count=len(stopped) - len(standing),
+                    gone_count=scene.gone[reason_id],
                     retrying_count=sum(stopped[asset].state == "retrying" for asset in standing),
                     never_loaded_count=sum(scene.never_loaded(asset) for asset in standing),
                     teams=team_counts(scene, set(affected)),
