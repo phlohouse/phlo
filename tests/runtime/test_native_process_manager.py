@@ -223,7 +223,10 @@ class TestNativeEnvSetup:
 def test_a_service_does_not_hold_the_terminal_that_started_it(tmp_path) -> None:
     """A terminal, or an ssh command, ends only when nothing has it open any more."""
     seen = tmp_path / "seen"
-    script = f"import os; open({str(seen)!r}, 'w').write(str(os.isatty(0)))"
+    script = (
+        "import os, pathlib, time; "
+        f"pathlib.Path({str(seen)!r}).write_text(str(os.isatty(0))); time.sleep(60)"
+    )
     mgr = NativeProcessManager(tmp_path)
     terminal, side = os.openpty()
     kept = os.dup(0)
@@ -233,6 +236,7 @@ def test_a_service_does_not_hold_the_terminal_that_started_it(tmp_path) -> None:
         until = time.monotonic() + 10
         while not (seen.exists() and seen.read_text()) and time.monotonic() < until:
             time.sleep(0.05)
+        asyncio.run(mgr.stop_service("api"))
     finally:
         os.dup2(kept, 0)
         for descriptor in (kept, terminal, side):
