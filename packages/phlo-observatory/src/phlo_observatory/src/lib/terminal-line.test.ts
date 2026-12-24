@@ -6,6 +6,7 @@ type Answer = () => Response | Promise<Response>
 let answers: Array<Answer>
 let heard: Array<string>
 let typed: Array<unknown>
+let typing: Array<Answer>
 let starts: Array<string | null>
 const lines: Array<TerminalLine> = []
 
@@ -29,7 +30,8 @@ function line() {
     words: (content, old) =>
       heard.push(`${old ? 'old' : 'new'} ${new TextDecoder().decode(content)}`),
     gap: () => heard.push('gap'),
-    up: (up) => heard.push(up ? 'up' : 'down'),
+    up: () => heard.push('up'),
+    down: (reason) => heard.push(reason ? `down ${reason}` : 'down'),
     ended: (reason) => heard.push(`ended ${reason}`),
   })
   lines.push(one)
@@ -42,13 +44,14 @@ beforeEach(() => {
   answers = []
   heard = []
   typed = []
+  typing = []
   starts = []
   vi.stubGlobal('window', { setTimeout: (run: () => void) => setTimeout(run) })
   vi.stubGlobal('fetch', async (where: string, init: RequestInit) => {
     if (init.method === 'POST') {
       typed.push(JSON.parse(String(init.body)))
       await new Promise((resolve) => setTimeout(resolve, 5))
-      return new Response(null, { status: 204 })
+      return (typing.shift() ?? ended())()
     }
     starts.push(new URL(where, 'http://x').searchParams.get('start'))
     return (answers.shift() ?? ended())()
@@ -105,6 +108,49 @@ describe('the line to a terminal', () => {
     line()
     await over()
     expect(heard).toEqual(['ended There is no such terminal.'])
+  })
+
+  it('tells old words from new ones that come in the same piece', async () => {
+    answers = [says('hello you', 0, 5)]
+    line()
+    await over()
+    expect(heard).toEqual(['up', 'old hello', 'new  you', 'ended null'])
+  })
+
+  it('shows no sign-in page, says who is signed out, and goes on after', async () => {
+    answers = [
+      () =>
+        new Response('<p>Sign in</p>', {
+          headers: { 'content-type': 'text/html' },
+        }),
+      () => new Response(null, { status: 401 }),
+      says('hello', 0),
+    ]
+    line()
+    await over()
+    const signedOut = expect.stringMatching(/^down You are signed out/)
+    expect(heard).toEqual([
+      signedOut,
+      signedOut,
+      'up',
+      'old hello',
+      'ended null',
+    ])
+  })
+
+  it('keeps what was typed while it is refused, and says why', async () => {
+    answers = [() => new Promise<Response>(() => undefined)]
+    typing = [
+      () =>
+        Response.json(
+          { error: { message: 'Only admins open terminals.' } },
+          { status: 403 },
+        ),
+    ]
+    line().type('ls')
+    await vi.waitFor(() => expect(heard).toHaveLength(2))
+    expect(typed).toEqual([{ typed: 'ls' }, { typed: 'ls' }])
+    expect(heard).toEqual(['down Only admins open terminals.', 'up'])
   })
 
   it('types one request at a time, in order, with the newest size', async () => {

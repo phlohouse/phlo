@@ -127,6 +127,10 @@ class LakeSize:
 class TableSizeStore(Protocol):
     """Optional table-store capability to say what tables take up, and join small files."""
 
+    def list_table_names(self) -> list[str]:
+        """Return every table as ``namespace.table``."""
+        ...
+
     def lake_size(
         self, *, older_than_hours: int, table_names: Collection[str] | None = None
     ) -> LakeSize:

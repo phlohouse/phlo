@@ -3,3 +3,4 @@
 - phlo: `terminal.enabled` in phlo.yaml lets Observatory open terminals; it is off, and no page can turn it on (ADR 0153)
 ### Fixed
 - phlo: `phlo why last-failed` and `phlo logs --run last-failed` say so when no run has failed
+- phlo-observatory: a terminal says when you are signed out, and goes on after you sign in again

@@ -9,7 +9,7 @@ import { useTerminals } from './terminals'
 
 export function TerminalWindow({ actions }: { actions?: React.ReactNode }) {
   const terminals = useTerminals()
-  const [down, setDown] = React.useState(false)
+  const [down, setDown] = React.useState<string | null>(null)
   if (!terminals) return null
   const { tabs, active, opening, error, pick, open, close } = terminals
   return (
@@ -64,7 +64,7 @@ export function TerminalWindow({ actions }: { actions?: React.ReactNode }) {
         </Notice>
       ) : down && active ? (
         <Notice tone="warn" strip>
-          The line to the lakehouse’s computer is down. phlo keeps trying.
+          {down}
         </Notice>
       ) : null}
       {active ? (
@@ -73,7 +73,13 @@ export function TerminalWindow({ actions }: { actions?: React.ReactNode }) {
           id={active.id}
           name={active.name}
           onReady={terminals.setTypist}
-          onUp={(up) => setDown(!up)}
+          onUp={() => setDown(null)}
+          onDown={(reason) =>
+            setDown(
+              reason ??
+                'The line to the lakehouse’s computer is down. phlo keeps trying.',
+            )
+          }
           onEnded={(reason) => terminals.ended(active.id, reason)}
           onFailed={() =>
             terminals.setError('This browser could not draw the terminal.')

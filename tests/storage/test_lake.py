@@ -24,11 +24,14 @@ class Store:
         self.joined: list[str] = []
         self.expired: list[tuple[str, int, bool]] = []
 
+    def list_table_names(self) -> list[str]:
+        return list(self.tables)
+
     def lake_size(self, *, older_than_hours: int, table_names: Any = None) -> LakeSize:
         wanted = [
             table
             for name, table in self.tables.items()
-            if table_names is None or any(name.endswith(asked) for asked in table_names)
+            if table_names is None or name in table_names
         ]
         return LakeSize(tables=tuple(wanted), loose_bytes=5, loose_files=1)
 
@@ -136,3 +139,21 @@ def test_a_table_may_be_named_without_its_schema() -> None:
     assert (done["table"], store.joined) == ("raw.orders", ["raw.orders"])
     with pytest.raises(LookupError, match="ders"):
         tidy_report(["ders"], keep_days=7, check=True)
+
+
+def test_a_name_with_its_catalogue_and_one_without_its_schema_are_one_table() -> None:
+    store = ForgettingStore(ORDERS)
+    _use(store)
+    report = tidy_report(["lake.raw.orders", "orders"], keep_days=7, check=False)
+    assert ([row["table"] for row in report["tables"]], store.joined) == (
+        ["raw.orders"],
+        ["raw.orders"],
+    )
+
+
+def test_a_name_that_two_tables_have_is_refused_before_anything_changes() -> None:
+    store = ForgettingStore(ORDERS, replace(ORDERS, table="silver.orders"))
+    _use(store)
+    with pytest.raises(LookupError, match="raw.orders or silver.orders"):
+        tidy_report(["orders"], keep_days=7, check=False)
+    assert store.joined == []
