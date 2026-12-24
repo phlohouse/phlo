@@ -1,3 +1,5 @@
+// Hours on the clock of a time zone, also on the nights when it changes.
+
 import { describe, expect, it } from 'vitest'
 import { atHour, clock } from './time'
 
