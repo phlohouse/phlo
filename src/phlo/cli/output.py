@@ -279,6 +279,16 @@ def missing_compose_file_error(compose_file: str | Path) -> click.ClickException
     )
 
 
+def no_containers_error() -> click.ClickException:
+    """Return the error for commands that work on generated Compose config, in a project without."""
+    return user_error(
+        "This project runs without containers, so it has no generated files for this command.",
+        details=["`phlo services start` uses the packages that are installed now."],
+        run="phlo services start",
+        reason_code="project_without_containers",
+    )
+
+
 def exclusive_options_error(left: str, right: str) -> click.ClickException:
     """Return the standard error for mutually-exclusive input options."""
     return user_error(

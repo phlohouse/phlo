@@ -29,7 +29,12 @@ from phlo.cli.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
-from phlo.cli.output import missing_compose_file_error, missing_phlo_project_error, user_error
+from phlo.cli.output import (
+    missing_compose_file_error,
+    missing_phlo_project_error,
+    no_containers_error,
+    user_error,
+)
 from phlo.config.env import resolve_project_root
 from phlo.config.layout import (
     POLICIES_FILE,
@@ -41,6 +46,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_enabled_disabled_service_names as get_enabled_disabled_service_names,
 )
+from phlo.config.project import runs_without_containers
 from phlo.config.project_file import read_project_document
 from phlo.config.query_auth import QUERY_AUTH_ENV, project_query_auth_enabled
 from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
@@ -100,8 +106,10 @@ def ensure_phlo_dir() -> Path:
 
 def ensure_compose_project() -> Path:
     """Ensure generated service configuration exists before compose-backed commands run."""
+    compose_file = get_phlo_dir() / "docker-compose.yml"
+    if not compose_file.exists() and runs_without_containers(Path.cwd()):
+        raise no_containers_error()
     phlo_dir = ensure_phlo_dir()
-    compose_file = phlo_dir / "docker-compose.yml"
     env_file = env_defaults_path(phlo_dir)
 
     if not compose_file.exists():

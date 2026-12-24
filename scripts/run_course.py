@@ -672,18 +672,69 @@ def look_at_an_empty_shop(reader: Reader) -> None:
         empty.type("uv run phlo services stop")
 
 
+# A shop made with this phlo must still work after an update. It is the first that did the
+# whole course. Move it on only when an update is meant to need more than UPDATE does.
+OLDER_PHLO = "73b58b9fba45be09a361d881e27a47e66e877118"
+UPDATE = """uv run phlo services stop
+uv lock --upgrade
+uv sync
+uv run phlo services start"""
+
+
+def update_an_older_shop(reader: Reader, repository: Path) -> None:
+    """Make a shop with an older phlo, update it, and use Observatory in it."""
+    _older_phlo_as_repository(repository)
+    first = _command_blocks((COURSE / "load-the-shop.md").read_text(encoding="utf-8"))[0]["code"]
+    older = dataclasses.replace(reader, folder=reader.folder / "older", page="an older shop")
+    older.folder.mkdir()
+    older.type(first)
+    try:
+        older.type("uv run phlo services add observatory")
+        _checkout_as_repository(repository)
+        older.type(UPDATE)
+        older.use_observatory("in an older shop after an update")
+    finally:
+        older.type("uv run phlo services stop")
+
+
+def _older_phlo_as_repository(folder: Path) -> None:
+    """OLDER_PHLO's files as a repository."""
+    have = ["git", "cat-file", "-e", f"{OLDER_PHLO}^{{commit}}"]
+    if subprocess.run(have, cwd=ROOT, check=False).returncode:
+        # CI's checkout has one commit.
+        fetch = ["git", "fetch", "-q", "--depth=1", f"{GITHUB}.git", OLDER_PHLO]
+        subprocess.run(fetch, cwd=ROOT, check=True)
+    _clear(folder)
+    archive = subprocess.check_output(["git", "archive", OLDER_PHLO], cwd=ROOT)
+    subprocess.run(["tar", "-x"], cwd=folder, input=archive, check=True)
+    _commit(folder)
+
+
 def _checkout_as_repository(folder: Path) -> Path:
     """This checkout's files as a repository. uv cannot use a shallow one, which CI has."""
+    _clear(folder)
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     for name in filter(None, files):
         if (ROOT / name).is_file():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, folder / name)
+    _commit(folder)
+    return folder
+
+
+def _clear(folder: Path) -> None:
+    for old in folder.iterdir():
+        if old.name != ".git":
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
+
+
+def _commit(folder: Path) -> None:
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
     git += ["-c", "commit.gpgsign=false"]
-    for arguments in (["init", "-q", "-b", "main"], ["add", "-Af"], ["commit", "-qm", "phlo"]):
+    if not (folder / ".git").exists():
+        subprocess.run([*git, "init", "-q", "-b", "main"], cwd=folder, check=True)
+    for arguments in (["add", "-Af"], ["commit", "-qm", "phlo"]):
         subprocess.run([*git, *arguments], cwd=folder, check=True)
-    return folder
 
 
 def _environment(folder: Path, *, published: bool) -> dict[str, str]:
@@ -741,6 +792,10 @@ def main() -> int:
     reader.screenshots = (args.screenshots or folder / "observatory-pages").absolute()
     if not args.first:
         check_the_machines_own_python(reader)
+        if args.published:
+            reader.left_out.append("an update of an older shop: run it without --published")
+        else:
+            update_an_older_shop(reader, folder / "phlo")
         look_at_an_empty_shop(reader)
     pages = json.loads((COURSE / "meta.json").read_text(encoding="utf-8"))["pages"]
     pages = pages[pages.index(args.first) :] if args.first else pages

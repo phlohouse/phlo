@@ -12,6 +12,7 @@ from pathlib import Path
 
 from phlo.cli.commands.services.utils import UV_LOCK_METADATA_FILES, PlannedStack
 from phlo.config.layout import (
+    OLD_ACCESS,
     POLICIES_FILE,
     ROLES_FILE,
     env_defaults_path,
@@ -34,6 +35,8 @@ _PROJECT_FILES = (
     "uv.lock",
     ROLES_FILE,
     POLICIES_FILE,
+    # A start moves them from here, and a start that fails has to move them back.
+    *(f"{OLD_ACCESS}/{Path(name).name}" for name in (ROLES_FILE, POLICIES_FILE)),
 )
 
 
