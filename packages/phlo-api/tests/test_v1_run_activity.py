@@ -212,6 +212,54 @@ def test_a_table_that_loaded_since_is_not_held_up_any_more(lakehouse) -> None:
     assert detail["retry_run_ids"] == ["s1"]
 
 
+def test_what_is_no_longer_in_the_project_is_not_held_up(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("old", "renamed", 30, failed=DOWN.format("0"))
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["recovered_count"], reason["gone_count"]) == (0, 0, 1)
+    assert (reason["teams"], reason["affected"]) == ([], [])
+    detail = _get(http, f"run-activity/reasons/{reason['id']}")
+    assert (detail["tables"], detail["retry_run_ids"]) == ([], [])
+    [table] = _get(http, "runs/old/story")["tables"]
+    assert (table["asset_id"], table["state"], table["in_project"]) == ("renamed", "failed", False)
+
+    house.ran("s0", "shop_0", 30, failed=DOWN.format("1"))
+    activity.forget()
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["gone_count"]) == (1, 1)
+    assert _get(http, "runs/s0/story")["tables"][0]["in_project"] is True
+
+
+def test_a_deleted_table_is_known_from_what_its_run_recorded(lakehouse) -> None:
+    http, house = lakehouse
+    # A job's run can name no table, and its table may have worked before it was deleted.
+    house.ran("job", "renamed", 30, failed=DOWN.format("0"), assets=())
+    house.ran("bad", "dropped", 30, failed=DOWN.format("1"))
+    house.ran("good", "dropped", 20)
+
+    [reason] = _get(http, "run-activity")["reasons"]
+
+    assert (reason["stopped_count"], reason["recovered_count"], reason["gone_count"]) == (0, 0, 2)
+    assert reason["jobs"] == []
+    assert _get(http, "runs/job/story")["tables"][0]["in_project"] is False
+
+
+def test_what_may_only_be_new_still_counts_as_held_up(lakehouse, monkeypatch) -> None:
+    http, house = lakehouse
+    house.ran("new", "just_added", 1, failed=DOWN.format("0"))
+    assert _get(http, "run-activity")["reasons"][0]["stopped_count"] == 1
+    assert _get(http, "runs/new/story")["tables"][0]["in_project"] is True
+
+    # A project that did not load lists nothing, and must not hide what failed.
+    async def nothing(*_: Any) -> dict[str, Any]:
+        return {}
+
+    house.ran("old", "shop_0", 30, failed=DOWN.format("0"))
+    monkeypatch.setattr(activity, "_read_inventory", nothing)
+    activity.forget()
+    assert _get(http, "run-activity")["reasons"][0]["stopped_count"] == 2
+
+
 def test_a_reason_says_when_it_failed_and_what_is_used_the_most(lakehouse, monkeypatch) -> None:
     http, house = lakehouse
 

@@ -92,6 +92,10 @@ const isOver = ({ state }: RunStory['run']) =>
 const onlyTable = ({ run, tables }: RunStory) =>
   run.table_count === 1 ? tables[0] : undefined
 
+/** Nothing that it was for is left, so running it again can't work. */
+const allGone = ({ tables }: RunStory) =>
+  tables.length > 0 && tables.every((table) => !table.in_project)
+
 export const runTitle = ({ run }: RunStory) => runName(run)
 
 export function RunView({
@@ -188,7 +192,7 @@ function RunActions({
           Open the report
         </Link>
       ) : null}
-      {only && alone ? (
+      {only?.in_project && alone ? (
         <Link
           to="/assets/$assetId"
           params={{ assetId: only.asset_id }}
@@ -208,7 +212,7 @@ function RunActions({
           Open
         </Link>
       )}
-      {run.state === 'failed' ? (
+      {run.state === 'failed' && !allGone(story) ? (
         <RetryRunButton env={env} runId={run.run_id} />
       ) : null}
     </>
@@ -361,12 +365,7 @@ function Happened({
           }
         />
       )}
-      <Around
-        env={env}
-        table={only?.asset_id}
-        reasonId={reason?.id}
-        zone={zone}
-      />
+      <Around env={env} table={only} reasonId={reason?.id} zone={zone} />
     </>
   )
 }
@@ -408,9 +407,16 @@ function stepBars({ stages }: RunTable): Array<SpanBar> {
 
 function Fixes({ env, story }: { env: Env; story: RunStory }) {
   const { reason, probably } = story
-  const fixes = reason
-    ? fixesFor(reason)
-    : [{ title: 'Run it again', says: 'It starts from where it failed.' }]
+  const fixes = allGone(story)
+    ? [
+        {
+          title: 'Nothing',
+          says: 'What this run was for is no longer in the project.',
+        },
+      ]
+    : reason
+      ? fixesFor(reason)
+      : [{ title: 'Run it again', says: 'It starts from where it failed.' }]
   return (
     <>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -423,8 +429,9 @@ function Fixes({ env, story }: { env: Env; story: RunStory }) {
                   env={env}
                   kind={reason?.kind}
                   asset={
-                    story.tables.find((table) => table.state === 'failed')
-                      ?.asset_id
+                    story.tables.find(
+                      (table) => table.state === 'failed' && table.in_project,
+                    )?.asset_id
                   }
                 />
               </div>
@@ -453,22 +460,22 @@ function Around({
   zone,
 }: {
   env: Env
-  table?: string
+  table?: RunTable
   reasonId?: string
   zone: string
 }) {
   const about = useRead(
-    ['about', env, table],
-    () => getTableAbout({ data: { env, table: table ?? '' } }),
-    table !== undefined,
+    ['about', env, table?.asset_id],
+    () => getTableAbout({ data: { env, table: table?.asset_id ?? '' } }),
+    table?.in_project === true,
   )
   const reason = useRead(
     ['reason', env, '7d', reasonId],
     () => getReason({ data: { env, id: reasonId ?? '', range: '7d' } }),
     reasonId !== undefined,
   )
-  const past = table ? (
-    <Block title={`${tableName(table)}, the last 24 times`}>
+  const past = table?.in_project ? (
+    <Block title={`${tableName(table.asset_id)}, the last 24 times`}>
       <Ready read={about} lines={2}>
         {({ table: listing, observed_at: now, next_at: next }) => (
           <div className="flex flex-col gap-1.5 pt-1">
@@ -675,15 +682,20 @@ function RunTables({ env, tables }: { env: Env; tables: Array<RunTable> }) {
           kind: 'code',
           className: 'max-lg:flex-1',
           title: (table) => table.asset_id,
-          cell: (table) => (
-            <Link
-              to="/assets/$assetId"
-              params={{ assetId: table.asset_id }}
-              search={{ env }}
-            >
-              {tableName(table.asset_id)}
-            </Link>
-          ),
+          cell: (table) =>
+            table.in_project ? (
+              <Link
+                to="/assets/$assetId"
+                params={{ assetId: table.asset_id }}
+                search={{ env }}
+              >
+                {tableName(table.asset_id)}
+              </Link>
+            ) : (
+              <span title="It is no longer in the project">
+                {tableName(table.asset_id)}
+              </span>
+            ),
         },
         {
           key: 'state',

@@ -45,6 +45,8 @@ const failureReasonSchema = z.object({
   run_count: count,
   stopped_count: count,
   recovered_count: count,
+  /** Those that the project no longer has, which nothing waits for. */
+  gone_count: count,
   retrying_count: count,
   never_loaded_count: count,
   /** Its failures over the time looked at, in the same steps as all runs. */
@@ -178,6 +180,8 @@ const storySchema = z.object({
   tables: z.array(
     z.object({
       asset_id: z.string(),
+      /** False when it was deleted since, or got another name. */
+      in_project: z.boolean(),
       kind: z.enum(['table', 'file']),
       team: z.string(),
       state: z.enum([

@@ -3,7 +3,7 @@ import { Link, getRouteApi } from '@tanstack/react-router'
 import { getReason, getRunPage } from '@/lib/data/api/activity'
 import { fixesFor } from '@/lib/fixes'
 import { runBars, stepTicks } from '@/lib/marks'
-import { isRetrying, isStanding } from '@/lib/reasons'
+import { isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { formatJobLabel } from '@/lib/utils'
@@ -115,9 +115,7 @@ export function CauseView({
         {...steps}
         actions={<RetryButtons retries={retries} />}
       >
-        {isStanding(reason)
-          ? reasonStory(reason)
-          : 'Fixed. Everything it stopped has worked since.'}
+        {isStanding(reason) ? reasonStory(reason) : overWords(reason)}
       </PickHeader>
       <RetryProgress env={env} retries={retries} />
       <FactStrip items={topFacts(reason, zone, now)} />
@@ -206,7 +204,9 @@ function topFacts(
   const [team, ...others] = teams
   return [
     !reason.tables.length
-      ? ['Jobs', number(reason.jobs.length)]
+      ? reason.jobs.length
+        ? ['Jobs', number(reason.jobs.length)]
+        : ['No longer here', number(reason.gone_count)]
       : stopped
         ? files
           ? ['Behind', tablesAndFiles(stopped, files)]
@@ -233,7 +233,9 @@ function topFacts(
         ? `${moment(reason.next_at, zone, now)}, on schedule`
         : isRetrying(reason)
           ? 'Running now'
-          : 'When you start it',
+          : isStanding(reason)
+            ? 'When you start it'
+            : 'None needed',
     ],
   ]
 }
@@ -246,7 +248,14 @@ const failureBars = (reason: ReasonDetail, zone: string) =>
   ).map(({ bad = 0, says }) => ({ value: bad, says }))
 
 function WhatToCheck({ env, reason }: { env: Env; reason: ReasonDetail }) {
-  if (!isStanding(reason)) return <Said>Nothing. It works again.</Said>
+  if (!isStanding(reason))
+    return (
+      <Said>
+        {reason.gone_count
+          ? 'Nothing is left to fix.'
+          : 'Nothing. It works again.'}
+      </Said>
+    )
   if (isRetrying(reason))
     return <Said>It is running again now. This keeps itself up to date.</Said>
   return (

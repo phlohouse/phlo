@@ -17,6 +17,7 @@ export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
   run_count: 38,
   stopped_count: 38,
   recovered_count: 0,
+  gone_count: 0,
   retrying_count: 0,
   never_loaded_count: 0,
   buckets: Array.from({ length: 24 }, (_, hour) => ({
