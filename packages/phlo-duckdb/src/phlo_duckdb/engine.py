@@ -293,7 +293,12 @@ def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment
 def _start(attachment: EngineAttachment, extension_directory: str) -> duckdb.DuckDBPyConnection:
     """Return an in-memory DuckDB with the attachment's extensions loaded, and nothing attached."""
     settings = get_settings()
-    config: dict[str, Any] = {"extension_directory": extension_directory, "TimeZone": "UTC"}
+    config: dict[str, Any] = {
+        "extension_directory": extension_directory,
+        "TimeZone": "UTC",
+        # A person's own saved secrets are not for phlo's queries.
+        "allow_persistent_secrets": False,
+    }
     if settings.duckdb_threads > 0:
         config["threads"] = settings.duckdb_threads
     if settings.duckdb_memory_limit.strip():
