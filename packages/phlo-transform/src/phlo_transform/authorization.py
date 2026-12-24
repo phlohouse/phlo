@@ -13,6 +13,7 @@ SURFACE_NAME = "phlo-transform"
 FRAMEWORK_TYPE = "cli"
 MUTATION_COMMANDS: frozenset[str] = frozenset(
     {
+        "transform.contract",
         "transform.install",
         "transform.run",
         "transform.translate",
@@ -32,12 +33,14 @@ READ_COMMANDS: frozenset[str] = frozenset(
     }
 )
 COMMAND_RESOURCE_MAP: dict[str, str] = {
+    "transform.contract": "project",
     "transform.install": "project",
     "transform.run": "dataset",
     "transform.translate": "project",
     "transform.use": "project",
 }
 COMMAND_ACTION_MAP: dict[str, str] = {
+    "transform.contract": "project.update",
     "transform.install": "project.create",
     "transform.run": "dataset.write",
     "transform.translate": "project.create",
