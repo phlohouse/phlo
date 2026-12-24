@@ -6,6 +6,8 @@ Date: 2025-12-14
 
 Accepted
 
+Historical (2026-12-24): the Data Explorer and its routes no longer exist. The Tables and Query pages work in the environment that is chosen at the top of Observatory, and the environment decides the branch.
+
 ## Context
 
 Observatory’s Data Explorer must support browsing non-main branches (e.g., feature/dev branches) for

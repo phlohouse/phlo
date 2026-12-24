@@ -4,6 +4,8 @@
 
 **Accepted**
 
+Amended (2026-12-24): each log record still goes to the hook bus and is now also an event of `phlo-observe`, which is the main record ([ADR 0170](0170-one-event-stream-for-telemetry.md)). The API in `phlo.logging` is unchanged.
+
 ## Context
 
 Phlo logs are currently emitted via a mix of stdlib logging, Dagster

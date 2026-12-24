@@ -6,6 +6,8 @@ Date: 2025-12-14
 
 Accepted
 
+Amended (2026-12-24): what blocks is now decided in one place, `CheckSeverity` in `phlo.capabilities.specs` ([#817](https://github.com/phlohouse/phlo/pull/817), [#818](https://github.com/phlohouse/phlo/pull/818)). Only `error` and `critical` block. `warning` and `info` do not, and an unknown word counts as `info`. The mapping of Pandera and dbt checks below is unchanged.
+
 ## Context
 
 Not all quality failures should have the same impact:

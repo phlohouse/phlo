@@ -6,6 +6,8 @@
 
 Amended (2026-11-20): the separation of publication from support claims now comes from [ADR 0068](0068-release-publishing.md), which supersedes ADR 0050. Publishing never changes the manifest.
 
+Amended (2026-12-24): the list in decision 4 has grown. `blessed_core` now also has `phlo-transform`, `phlo-monitor`, `phlo-oauth2-proxy`, `phlo-alerting` and `phlo-openbao`. RustFS, Delta and ClickHouse moved from `preview` to `supported_optional`. Polaris is still `preview`. The manifest is the current list.
+
 - Original decision: July 2026, extended September 2026
 - Evidence: [#579](https://github.com/phlohouse/phlo/pull/579) (merged 2026-07-13,
   "declare v1 support boundary"); [#895](https://github.com/phlohouse/phlo/pull/895)

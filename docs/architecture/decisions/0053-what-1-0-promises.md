@@ -10,6 +10,8 @@ Amended (2026-11-20): decision 5's Python 3.13 evidence is the scheduled Nightly
 
 Amended (2026-11-20): [ADR 0068](0068-release-publishing.md) supersedes ADR 0050. The 1.0 candidate is published under ADR 0068 in production qualification scope, which keeps production preflight and a real supported upgrade and recovery path. Only the release mechanics change: one smoke run on the built bytes replaces three qualifying runs. Decisions 1, 5 and 7 now name ADR 0068.
 
+Amended (2026-12-24): three parts below no longer describe the project. Python 3.14 is supported too ([#1646](https://github.com/phlohouse/phlo/pull/1646)), and macOS and arm64 Linux have scheduled CI lanes ([#1418](https://github.com/phlohouse/phlo/pull/1418), [#1709](https://github.com/phlohouse/phlo/pull/1709)), so the table in decision 5 is out of date and the support manifest is right. The freeze in decision 6 was not kept as written: `blessed_core` gained packages through [ADR 0086](0086-opt-in-sign-in-for-web-uis.md), [ADR 0104](0104-alerts-from-one-setting.md), [ADR 0109](0109-secrets-in-an-external-secret-manager.md), [ADR 0126](0126-phlo-transform-in-blessed-core.md) and [ADR 0130](0130-monitor-screen-is-a-compiled-program.md). The remaining routes outside `/api/v1` were removed in `0.20.0` ([ADR 0100](0100-stability-deprecation-and-upgrade-paths.md)).
+
 - Date: 2026-10-30
 - Decision owner: iamgp
 - Scope: the `1.0.0` release of the `blessed_core` profile in `registry/support/v1.json`, and the compatibility rules for the `1.x` release line

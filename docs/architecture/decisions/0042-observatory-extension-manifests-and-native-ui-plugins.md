@@ -4,6 +4,8 @@
 
 **Accepted**
 
+Amended (2026-12-24): the routes for extensions and settings are now under `/api/v1`, for example `GET /api/v1/extensions`. The base class is in `src/phlo/plugins/base/`, and discovery is in `src/phlo/plugins/discovery/`.
+
 ## Context
 
 - Observatory now ships in core, but UI assumes services/packages installed.

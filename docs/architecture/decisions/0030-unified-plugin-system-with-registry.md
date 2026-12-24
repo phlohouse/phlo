@@ -4,6 +4,8 @@
 
 **Accepted** - Implemented in epic `phlo-930`
 
+Amended (2026-12-24): some paths below have moved. The base classes are in `src/phlo/plugins/base/`, and discovery is in `src/phlo/plugins/discovery/`. The page `hub/plugins` in Observatory no longer exists.
+
 ## Context
 
 Phlo's plugin system originally supported three Python-based plugin types (source connectors, quality checks, transformations). Docker-based services (postgres, dagster, minio, nessie, trino) were managed separately via `service.yaml` files in `services/core/`.
