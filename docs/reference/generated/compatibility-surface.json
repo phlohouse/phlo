@@ -4859,6 +4859,23 @@
           "type": "text"
         },
         {
+          "default": null,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "wap",
+          "nargs": 1,
+          "options": [
+            "--wap"
+          ],
+          "required": false,
+          "secondary_options": [
+            "--no-wap"
+          ],
+          "type": "boolean"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,

@@ -32,7 +32,7 @@ This is what each one contains:
 | Runs loads and schedules | DBOS | DBOS | Dagster |
 | Observatory, Phlo's web page | [If you add it](run-a-puddle-or-pond.md#add-observatory-to-a-puddle) | Yes | Yes |
 
-Only a lake can check new data on a private copy before it publishes it, which Phlo calls [write-audit-publish](../concepts/write-audit-publish.md). If you need that, or people approving data before it is published, choose a lake.
+Only a lake can check new data on a private copy before it publishes it, which Phlo calls [write-audit-publish](../concepts/write-audit-publish.md). If you need that, or people approving data before it is published, choose a lake. `phlo init` asks whether you want it, and leaves it off unless you say yes. In a script, pass `--wap`.
 
 You can change two of these parts when you create the project, on any stack:
 
