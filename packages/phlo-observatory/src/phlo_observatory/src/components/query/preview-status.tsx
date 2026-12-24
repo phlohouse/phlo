@@ -76,6 +76,7 @@ export function QueryPreviewStatus({
             </>
           )}
           <Button
+            data-check="check-again"
             variant="outline"
             size="sm"
             className="w-fit"

@@ -29,7 +29,7 @@ NOT_IN_THE_SHOP = re.compile(r"\b(Trino|Nessie|Dagster|MinIO|Docker)\b", re.IGNO
 NAMES_EVERY_TOOL = {"/tools", "/connect"}
 
 # What the page shows now. An alert is how Observatory says that something went wrong, and
-# "Check again" is on what it could not read. A request that failed is one the page made.
+# the button to check again is on what it could not read. A request that failed is one the page made.
 LOOK = r"""(() => {
   const seen = (e) => e.checkVisibility() && e.textContent.trim() !== '';
   // A page that could not load at all has no main part, only what went wrong.
@@ -43,7 +43,7 @@ LOOK = r"""(() => {
       || !!main.querySelector('[aria-busy=true], [data-slot=skeleton]')
       || /(^|\n)(Loading|Reading|Looking (at|for))\b[^\n]*(\n|$)/.test(text),
     alerts: here('[role=alert]').map((e) => e.innerText.trim()),
-    unread: here('button').filter((e) => e.innerText.trim() === 'Check again')
+    unread: here('[data-check=check-again]')
       .map((e) => e.parentElement.innerText.trim()),
     problem: !!document.querySelector('[data-check="page-problem"]'),
     failed: performance.getEntriesByType('resource')

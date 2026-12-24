@@ -139,6 +139,7 @@ export function PanelUnavailable({
       </div>
       <p className="m-0 whitespace-pre-wrap">{message}</p>
       <Button
+        data-check="check-again"
         variant="outline"
         size="sm"
         disabled={retrying}
