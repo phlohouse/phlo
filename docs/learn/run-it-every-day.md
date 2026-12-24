@@ -112,7 +112,7 @@ Set it only on tables where someone would act on it. For the others it is noise.
 
 ## 6. Hear about it
 
-Nobody looks at a web page every morning. Let Phlo send a message. For Slack, [make an incoming webhook](https://api.slack.com/messaging/webhooks), which is a web address that posts to one channel. Anyone who has the address can post there, so store it as a secret. Phlo asks for the value:
+Nobody looks at a web page every morning. Let Phlo send a message. For Slack, [make an incoming webhook](https://api.slack.com/messaging/webhooks), which is a web address that posts to one channel. Anyone who has the address can post there, so store it as a secret. Phlo asks for the value twice, and does not show what you type or paste:
 
 ```bash
 uv run phlo secrets set ALERTS_URL

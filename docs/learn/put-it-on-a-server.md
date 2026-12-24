@@ -77,7 +77,7 @@ git commit -am "Let the server read the secrets"
 git push
 ```
 
-Then fetch that on the server, and check:
+Then fetch that on the server, where you are still the user `phlo` in `/srv/shop`, and check:
 
 ```bash
 git pull
@@ -92,7 +92,7 @@ You could leave the tables behind. Everything in the lakehouse comes from the so
 
 ```text
 Did not materialize *
-  fct_sales: fct_sales: blocking check gold_fct_sales_generated_not_null_customer_version_id failed
+  fct_sales: fct_sales: gold_fct_sales_generated_not_null_customer_version_id failed (test returned 18 row(s))
 ```
 
 Some customers moved in the second week, and the shop's database only knows where they live now. The orders they placed before that have no address that was true at the time. You have those addresses, since you saved every version from the first day. The source has forgotten them.
@@ -119,7 +119,13 @@ The number is the same as on your own computer. From now on, only the server loa
 
 ## 4. Start it with the machine
 
-On your own computer you started everything by hand. On a server, let the system do it. Leave the `phlo` user with `exit`, and save this as `/etc/systemd/system/phlo-shop.service`, for example with `sudo nano`:
+On your own computer you started everything by hand. On a server, let the system do it. That takes `sudo`, which the user `phlo` may not use, so go back to your own user:
+
+```bash
+exit
+```
+
+Save this as `/etc/systemd/system/phlo-shop.service`, for example with `sudo nano`:
 
 ```ini
 [Unit]
@@ -162,9 +168,10 @@ phlo-api     Up (native, pid 414)
 postgres     Up (native, pid 401)
 ```
 
-One thing is left, and only because this shop is made up. `shop.py` has to make new orders each day, or the load finds no payment file. Let the system run it:
+One thing is left, and only because this shop is made up. `shop.py` has to make new orders each day, or the load finds no payment file. Let the system run it. `exit` makes you your own user again:
 
 ```bash
+exit
 echo '5 * * * * phlo cd /srv/shop && .venv/bin/python shop.py trade yesterday >/dev/null' | sudo tee /etc/cron.d/shop-orders
 ```
 
@@ -205,7 +212,24 @@ find /var/backups/shop -name '*.tar.gz' -mtime +14 -delete
 
 The three folders that it leaves out hold programs, and Phlo downloads those again. `umask 077` makes the copy readable for the administrator only. The `trap` line starts Phlo again also when the copy fails, for example because the disk is full.
 
-Add the file to git and get it onto the server. Then let the system run it each night at 02:00, well before the loads:
+Add the file to git:
+
+```bash
+git add backup.sh
+git commit -m "Back up every night"
+git push
+```
+
+Get it onto the server, as the user `phlo`:
+
+```bash
+sudo -iu phlo
+cd /srv/shop
+git pull
+exit
+```
+
+Then let the system run it each night at 02:00, well before the loads:
 
 ```bash
 echo '0 2 * * * root sh /srv/shop/backup.sh' | sudo tee /etc/cron.d/phlo-shop
@@ -230,7 +254,14 @@ uv sync
 uv run phlo semantic query --metric revenue
 ```
 
-You should see the number that the real one gives. Remove `/srv/restored` afterwards. This is also the way back after a disaster: unpack the newest copy in `/srv/shop`, run `uv sync`, and start. Afterwards, load the days since that copy again. [Backups and recovery](../concepts/backups-and-recovery.md) helps you decide how often is often enough.
+You should see the number that the real one gives. Then remove the copy:
+
+```bash
+exit
+sudo rm -r /srv/restored
+```
+
+This is also the way back after a disaster: unpack the newest copy in `/srv/shop`, run `uv sync`, and start. Afterwards, load the days since that copy again. [Backups and recovery](../concepts/backups-and-recovery.md) helps you decide how often is often enough.
 
 ## 7. Put a new version live
 
@@ -245,6 +276,8 @@ git push origin HEAD v2
 On the server, fetch it and put it live:
 
 ```bash
+sudo -iu phlo
+cd /srv/shop
 git fetch --tags
 uv run phlo deploy v2
 ```
@@ -252,7 +285,7 @@ uv run phlo deploy v2
 ```text
 Checking v2 in a separate copy
 
-v2 loads, with 10 assets. It replaces v1 and changes 1 file:
+v2 loads, with 10 assets. It replaces 6c457f9f65 and changes 1 file:
   changed  transforms/silver/orders.sql
 Running jobs finish first. New ones wait until the version is live.
 
@@ -267,7 +300,7 @@ v2 is live. Every run from now on is marked with it.
 Return to the version before it with: phlo deploy --back
 ```
 
-The version is checked *before* anything stops. One with a mistake in it never becomes live. If the numbers are wrong all the same, go back:
+It replaces the commit that was on the server, and names it by its number. The version is checked *before* anything stops. One with a mistake in it never becomes live. If the numbers are wrong all the same, go back:
 
 ```bash
 uv run phlo deploy --back
@@ -279,9 +312,10 @@ That brings back the code, and not the tables. Whatever the wrong version wrote,
 
 Your alerts come from the server. When it is off, they are off, and silence looks the same as good news.
 
-So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address and send you a message when nobody has opened it for a day. The end of the backup is a good moment, because then you know that the machine is on *and* that the backup worked. Add the address you got as the last line of the job:
+So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address and send you a message when nobody has opened it for a day. The end of the backup is a good moment, because then you know that the machine is on *and* that the backup worked. Add the address you got to the end of the job:
 
 ```bash
+exit
 echo '0 2 * * * root sh /srv/shop/backup.sh && curl -fsS https://hc-ping.com/your-id' | sudo tee /etc/cron.d/phlo-shop
 ```
 

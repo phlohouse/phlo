@@ -112,6 +112,8 @@ WORKFLOWS = ROOT / ".github/workflows"
         ({"packages/phlo-dagster/src/phlo_dagster/deeper/wap_runs.py"}, []),
         ({"packages/phlo-hasura/tests/test_live_hasura.py"}, ["live-packages"]),
         ({"scripts/run_golden_path.py"}, ["ducklake-stack"]),
+        ({"docs/learn/load-the-shop.md", "docs/index.md"}, ["course"]),
+        ({"packages/phlo-observatory/setup.py"}, ["course"]),
         (
             {"packages/phlo-observatory/src/phlo_observatory/src/components/query/answer.tsx"},
             ["ducklake-stack"],

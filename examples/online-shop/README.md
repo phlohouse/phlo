@@ -15,7 +15,7 @@ The finished project of the course [Build a lakehouse for a shop](../../docs/lea
 The shop itself, `shop.py`, comes with the project template `online-shop`. To run all this without following the course, make a project from the template and copy these files over it:
 
 ```bash
-uvx --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle --template online-shop
+uvx --python 3.14 --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle --template online-shop
 cp -r examples/online-shop/. shop/
 cd shop
 cat >> phlo.yaml <<'END'

@@ -7,7 +7,7 @@ It is a supported alternative to dbt, on Trino and on DuckDB. It can also build 
 ## Start a project
 
 ```bash
-uvx --from "phlo[defaults]" phlo init shop --transform phlo-transform
+uvx --python 3.14 --from "phlo[defaults]" phlo init shop --transform phlo-transform
 cd shop
 uv sync
 uv run phlo services init

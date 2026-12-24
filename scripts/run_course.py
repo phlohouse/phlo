@@ -1,0 +1,713 @@
+#!/usr/bin/env python3
+"""Do the course as a reader does: from an empty folder, with only what the pages say.
+
+Every command block of ``docs/learn`` runs in order, every file is written as a page says,
+and what comes back is compared with what the page shows. phlo is installed from GitHub's
+address, as the first command says. By default Git serves this checkout in GitHub's place,
+so a change is tried before it is merged; ``--published`` uses the real repository.
+
+What a page tells the reader in words, and not in a block, is in ``IN_WORDS``. What did not
+run is printed at the end with the reason.
+
+    python scripts/run_course.py                    # chapters 1 to 4 and 6
+    python scripts/run_course.py --server           # chapter 5 too: Linux with systemd and sudo
+    python scripts/run_course.py --published        # what readers get now
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import contextlib
+import dataclasses
+import http.server
+import json
+import os
+import pty
+import re
+import runpy
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+COURSE = ROOT / "docs" / "learn"
+GITHUB = "https://github.com/phlohouse/phlo"
+SERVER_PAGE = "put-it-on-a-server"
+COMMAND_SECONDS = 900
+
+# "Create `a.py`:", "Add to `a.py`:", "Change `name` in `a.py` to:", "Replace the top of
+# `a.py` with:" and "Add to each load in `a.py`:", then a code block.
+STEP = re.compile(
+    r"(?P<verb>Create|Add to each load in|Add this line to|Add to|Change|Replace the top of)"
+    r"(?: `(?P<name>\w+)` in)? `(?P<path>[\w./-]+)`(?: to| with)?:\n\n"
+    r"```\w+\n(?P<code>.*?)\n```",
+    re.DOTALL,
+)
+# A command block, and what the page shows for it: right after it, or after "It ends like this:".
+BLOCK = re.compile(
+    r"^```bash\n(?P<code>(?:(?!^```).)*)\n```"
+    r"(?:\n\n(?:The [^\n`]+:\n\n)?```text\n(?P<shown>(?:(?!^```).)*)\n```"
+    r"(?P<roughly>\n\nYour numbers are a little different)?)?",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def _replace_definition(source: str, name: str, code: str) -> str:
+    """Put ``code`` in the place of the function or class called ``name``."""
+    found = [node for node in ast.parse(source).body if getattr(node, "name", None) == name]
+    assert len(found) == 1, f"the course changes {name}, which it has not created"
+    node = found[0]
+    first = min([node.lineno, *(item.lineno for item in node.decorator_list)])
+    lines = source.splitlines()
+    return "\n".join([*lines[: first - 1], code, *lines[node.end_lineno :]])
+
+
+def _replace_top(source: str, code: str) -> str:
+    """Put ``code`` in the place of everything above the first class."""
+    return code + "\n\n\n" + source[source.index("class ") :]
+
+
+def apply_step(step: re.Match[str], source: str | None) -> str:
+    """Return a file after doing what one step of the course says."""
+    code = step["code"]
+    if step["verb"] == "Create":
+        assert source is None, f"the course creates {step['path']} twice"
+        return code + "\n"
+    if step["verb"] in {"Add to", "Add this line to"}:
+        return f"{source.rstrip()}\n\n\n{code}\n" if source else code + "\n"
+    assert source is not None, f"the course changes {step['path']} before it creates it"
+    if step["verb"] == "Replace the top of":
+        return _replace_top(source, code)
+    if step["verb"] == "Add to each load in":
+        return re.sub(r"^\)\ndef ", f"    {code}\n)\ndef ", source, flags=re.MULTILINE)
+    return _replace_definition(source, step["name"], code) if step["name"] else code + "\n"
+
+
+def _masked(line: str) -> str:
+    """A line without what differs between two runs: ids, times, spacing, order of a list."""
+    line = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", line)
+    line = re.sub(r"\b20(?:2[6-9]|[3-9]\d)-\d\d-\d\d(?: \d\d:\d\d(?::\d\d)?)?", "<now>", line)
+    line = re.sub(r"\b(?=[a-f]*\d)[0-9a-f]{8,64}(?:\.\.\.|\b)", "<id>", line)
+    line = re.sub(r"\bpid \d+", "pid <n>", line)
+    line = re.sub(r"\b\d+\.\d+s\b", "<n>s", line)
+    # Assets that run side by side are named in any order.
+    line = re.sub(r"\w+(?:, \w+)+", lambda names: ", ".join(sorted(names[0].split(", "))), line)
+    return " ".join(line.split())
+
+
+def not_shown(shown: str, printed: str, *, roughly: bool = False) -> list[str]:
+    """The lines that the page shows and the command did not print, with any numbers if roughly."""
+
+    def comparable(line: str) -> str:
+        line = _masked(line)
+        return re.sub(r"\d+", "<n>", line) if roughly else line
+
+    lines = [comparable(line) for line in printed.splitlines()]
+    whole = " ".join(lines)
+    return [
+        line
+        for line in shown.splitlines()
+        if (wanted := comparable(line)) and wanted != "..." and wanted not in whole
+    ]
+
+
+@dataclasses.dataclass
+class Reader:
+    """Someone at a terminal in the project's folder."""
+
+    folder: Path
+    environment: dict[str, str]
+    problems: list[str] = dataclasses.field(default_factory=list)
+    left_out: list[str] = dataclasses.field(default_factory=list)
+    messages: list[str] = dataclasses.field(default_factory=list)
+    page: str = ""
+
+    @property
+    def shop(self) -> Path:
+        """The project that the first command creates."""
+        return self.folder / "shop"
+
+    def problem(self, text: str) -> None:
+        """Note something that is not as the page says, and go on."""
+        print(f"  ✗ {text}", flush=True)
+        self.problems.append(f"{self.page}: {text}")
+
+    def type(
+        self, commands: str, *, fails: bool = False, shown: str = "", roughly: bool = False
+    ) -> str:
+        """Run a block of commands and compare what it prints with the page."""
+        cwd = self.shop if self.shop.is_dir() else self.folder
+        print(f"$ {commands}", flush=True)
+        started = time.monotonic()
+        done = subprocess.run(
+            ["bash", "-ec", commands],
+            cwd=cwd,
+            env=self.environment,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=COMMAND_SECONDS,
+            check=False,
+        )
+        self.judge(
+            commands, done.returncode, done.stdout, fails=fails, shown=shown, roughly=roughly
+        )
+        print(f"  ({time.monotonic() - started:.0f} s)", flush=True)
+        return done.stdout
+
+    def judge(
+        self,
+        commands: str,
+        code: int,
+        printed: str,
+        *,
+        fails: bool = False,
+        shown: str = "",
+        roughly: bool = False,
+    ) -> None:
+        """Compare an outcome with what the page says."""
+        first = commands.strip().splitlines()[0]
+        if (code != 0) != fails:
+            self.problem(f"`{first}` ended with {code}")
+            print(printed[-6000:], flush=True)
+        elif missing := not_shown(shown, printed, roughly=roughly):
+            self.problem(f"`{first}` did not print: {' | '.join(missing)}")
+            print(printed[-3000:], flush=True)
+
+    def answer(self, command: str, question: str, reply: str, *, shown: str = "") -> str:
+        """Run one command in a terminal, and type ``reply`` each time it asks."""
+        print(f"$ {command}   (answering {question!r})", flush=True)
+        child, terminal = pty.fork()
+        if child == 0:
+            os.chdir(self.shop)
+            os.execvpe("bash", ["bash", "-c", command], self.environment)
+        printed, answered, until = "", 0, time.monotonic() + 300
+        while time.monotonic() < until:
+            if not select.select([terminal], [], [], 1)[0]:
+                continue
+            try:
+                piece = os.read(terminal, 65536)
+            except OSError:  # Linux says so when the program has ended.
+                break
+            if not piece:
+                break
+            printed += piece.decode(errors="replace")
+            if len(re.findall(question, printed)) > answered:
+                answered += 1
+                os.write(terminal, f"{reply}\n".encode())
+        else:
+            os.kill(child, signal.SIGKILL)
+        code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+        self.judge(command, code, printed, shown=shown)
+        if not answered:
+            self.problem(f"`{command}` did not ask for anything: {printed}")
+        return printed
+
+    def edit(self, path: str, change: Callable[[str], str]) -> None:
+        """Change a file of the project in an editor."""
+        file = self.shop / path
+        before = file.read_text(encoding="utf-8")
+        after = change(before)
+        assert after != before, f"{self.page}: the edit of {path} changed nothing"
+        print(f"  edit {path}", flush=True)
+        file.write_text(after, encoding="utf-8")
+
+    def do_step(self, step: re.Match[str]) -> None:
+        """Create or change a file as the page says."""
+        file = self.shop / step["path"]
+        print(f"  {step['verb']} {step['path']}", flush=True)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        before = file.read_text(encoding="utf-8") if file.exists() else None
+        file.write_text(apply_step(step, before), encoding="utf-8")
+
+    def watch_worker(self, _commands: str, shown: str) -> None:
+        """Start the worker, read its first lines and press Ctrl-C."""
+        print("$ uv run phlo worker   (then Ctrl-C)", flush=True)
+        log = self.folder / "worker.log"
+        with log.open("w") as out:
+            worker = subprocess.Popen(
+                ["uv", "run", "phlo", "worker"],
+                cwd=self.shop,
+                env=self.environment | {"COLUMNS": "200"},
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        try:
+            until = time.monotonic() + 120
+            while "schedule 0 6" not in log.read_text() and time.monotonic() < until:
+                time.sleep(0.5)
+            time.sleep(1)
+        finally:
+            os.killpg(worker.pid, signal.SIGINT)
+            code = worker.wait(60)
+        printed = log.read_text()
+        assets = re.findall(r"dlt_\w+|dim_\w+|fct_sales|order_items|orders", shown)
+        self.judge("uv run phlo worker", 0, printed, shown="Worker ready")
+        if missing := sorted(set(assets) - set(re.findall(r"\w+", printed))):
+            self.problem(f"the worker does not list {', '.join(missing)}\n{printed}")
+        if code not in {0, 130, -signal.SIGINT}:
+            self.problem(f"the worker ended with {code} after Ctrl-C\n{printed}")
+
+    def open_page(self, address: str, wanted: str) -> None:
+        """Open an address in a browser, and expect ``wanted`` in the page."""
+        print(f"  open {address}", flush=True)
+        try:
+            with urllib.request.urlopen(address, timeout=60) as answer:
+                text = answer.read().decode(errors="replace")
+        except OSError as exc:
+            self.problem(f"{address} does not open: {exc}")
+            return
+        if wanted not in text:
+            self.problem(f"{address} does not show {wanted!r}")
+
+
+def _first_payment(sign: str) -> Callable[[str], str]:
+    def change(text: str) -> str:
+        head, first, *rest = text.splitlines(keepends=True)
+        cells = first.split(",")
+        at = head.strip().split(",").index("amount")
+        cells[at] = sign + cells[at].lstrip("-")
+        return "".join([head, ",".join(cells), *rest])
+
+    return change
+
+
+def _break_and_repair_the_model(reader: Reader) -> None:
+    model = "transforms/silver/orders.sql"
+    before = (reader.shop / model).read_text(encoding="utf-8")
+    reader.edit(model, lambda text: text.rstrip() + "\nwhere status = 'paid'\n")
+    printed = reader.type("uv run phlo try run orders")
+    for table in ("silver.orders", "gold.fct_sales"):
+        # The reader's own yesterday is in it, so the numbers are not exactly the page's.
+        row = re.search(rf"^\s*{re.escape(table)}\s+(\d+)\s+(\d+)\s+0\s+(\d+)", printed, re.M)
+        if not row or int(row[3]) < 30 or int(row[1]) - int(row[2]) != int(row[3]):
+            reader.problem(f"`phlo try` does not say which rows of {table} disappear")
+    reader.edit(model, lambda _text: before)
+
+
+def _promise(name: str) -> Callable[[Reader], None]:
+    def change(reader: Reader) -> None:
+        old, new = ("city", "town") if name == "town" else ("town", "city")
+        column = {"city": "c.city,", "town": "c.city as town,"}
+        reader.edit(
+            "transforms/gold/daily_sales.sql",
+            lambda text: text.replace(f"sold_on, {old},", f"sold_on, {new},").replace(
+                column[old], column[new], 1
+            ),
+        )
+        if name == "city":
+            reader.type("uv run phlo materialize daily_sales")
+
+    return change
+
+
+def _finance_folder(reader: Reader) -> None:
+    text = (COURSE / f"{reader.page}.md").read_text(encoding="utf-8")
+    [block] = re.findall(r"```yaml\n(exports:.*?)```", text, re.S)
+    shutil.rmtree("/tmp/finance", ignore_errors=True)  # noqa: S108  # reason: the page's own folder
+    reader.edit("phlo.yaml", lambda content: f"{content.rstrip()}\n\n{block}")
+
+
+def _new_name_for_category(reader: Reader) -> None:
+    model = "transforms/gold/daily_sales.sql"
+    before = (reader.shop / model).read_text(encoding="utf-8")
+    reader.edit(
+        model,
+        lambda text: text.replace(
+            "    p.category,\n", "    p.category,\n    p.category as product_group,\n"
+        ),
+    )
+    reader.type(
+        "uv run phlo try run daily_sales", shown="gold.daily_sales: new column product_group"
+    )
+    reader.edit(model, lambda _text: before)
+
+
+# What a page says in words. Each is done when the reader gets to those words.
+IN_WORDS: dict[str, Callable[[Reader], None]] = {
+    "put a minus sign in front of the first amount": lambda reader: reader.edit(
+        "source/payments/2025-03-04.csv", _first_payment("-")
+    ),
+    "Take the minus sign out again": lambda reader: reader.edit(
+        "source/payments/2025-03-04.csv", _first_payment("")
+    ),
+    "open [localhost:3001](http://localhost:3001)": lambda reader: reader.open_page(
+        "http://localhost:3001", "<html"
+    ),
+    "Add `where status = 'paid'` to the end of the file": _break_and_repair_the_model,
+    "change `city` to `town` in the first line": _promise("town"),
+    "Change both words back": _promise("city"),
+    "Then say in `phlo.yaml` where `finance_folder` is": _finance_folder,
+    "make sure that is running (`uv run phlo services start`)": lambda reader: reader.type(
+        "uv run phlo services start"
+    ),
+    "Put `p.category as product_group,` below `p.category,`": _new_name_for_category,
+}
+
+
+def _alerts_url(reader: Reader, command: str, _shown: str) -> None:
+    reader.answer(command, r"ALERTS_URL:|confirmation:", reader.environment["COURSE_ALERTS_URL"])
+
+
+def _alerts_test(reader: Reader, command: str, shown: str) -> None:
+    before = len(reader.messages)
+    reader.type(command, shown=shown)
+    if len(reader.messages) == before:
+        reader.problem("no test message arrived at the address of the alerts")
+
+
+# Blocks that need more than to be run.
+SPECIAL: dict[str, Callable[[Reader, str, str], None]] = {
+    "uv run phlo worker": Reader.watch_worker,
+    "uv run phlo secrets set ALERTS_URL": _alerts_url,
+    "uv run phlo alerts test": _alerts_test,
+}
+
+# The numbers after chapter 3 include the reader's own yesterday, as the page says.
+OWN_NUMBERS = ("/api/v1/semantic/query",)
+
+
+@contextlib.contextmanager
+def messages(reader: Reader) -> Iterator[str]:
+    """An address that takes the alerts, in Slack's place."""
+
+    class Channel(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            size = int(self.headers.get("Content-Length", 0))
+            reader.messages.append(self.rfile.read(size).decode(errors="replace"))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Keep the output to what the reader sees."""
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Channel)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/alerts"
+    finally:
+        server.shutdown()
+
+
+# Blocks of the server chapter that belong to the reader's own computer; the rest is typed on
+# the server. Here both are this machine, so an address of either is a folder on it.
+ON_OWN_COMPUTER = (
+    "git remote add",
+    "secrets recipients add",
+    "scp ",
+    "git add backup.sh",
+    "git tag v2",
+)
+NOT_ON_ONE_MACHINE = {
+    "ssh -N": "a tunnel to another machine",
+    "hc-ping.com": "an account at Healthchecks.io",
+}
+SHOP_REPOSITORY = "git@github.com:you/shop.git"
+
+
+class Server:
+    """The machine that the server chapter fills, with its own user and its own secrets."""
+
+    def __init__(self, reader: Reader) -> None:
+        """Make the empty repository that the page asks for."""
+        self.reader = reader
+        self.repository = reader.folder / "shop.git"
+        self.revenue = self.key = self.folder = ""
+        self.is_phlo = False
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.repository], check=True)
+        count = int(reader.environment["GIT_CONFIG_COUNT"])
+        reader.environment |= {
+            "GIT_CONFIG_COUNT": str(count + 1),
+            f"GIT_CONFIG_KEY_{count}": f"url.{self.repository}.insteadOf",
+            f"GIT_CONFIG_VALUE_{count}": SHOP_REPOSITORY,
+        }
+
+    def let_phlo_read_git(self) -> None:
+        """Give the server's user the addresses that stand in for GitHub's."""
+        environment = self.reader.environment
+        settings = {"safe.directory": "*"}
+        for number in range(int(environment["GIT_CONFIG_COUNT"])):
+            name = environment[f"GIT_CONFIG_KEY_{number}"]
+            if name.startswith("url."):
+                settings[name] = environment[f"GIT_CONFIG_VALUE_{number}"]
+        lines = [f"git config --global {name!r} {value!r}" for name, value in settings.items()]
+        if "UV_NO_GITHUB_FAST_PATH" in environment:
+            lines.append("echo 'export UV_NO_GITHUB_FAST_PATH=1' >> ~/.profile")
+        self.type("\n".join(lines))
+
+    def type(self, commands: str, *, shown: str = "", reply: str = "") -> str:
+        """Type commands on the server, as the user and in the folder that the last ones left."""
+        printed = ""
+        for part in re.split(r"^(sudo -iu phlo|exit)$", commands, flags=re.MULTILINE):
+            if part in {"sudo -iu phlo", "exit"}:
+                if (part == "exit") != self.is_phlo:
+                    self.reader.problem(f"`{part}` is typed by {'phlo' if self.is_phlo else 'you'}")
+                self.is_phlo, self.folder = part != "exit", ""
+            elif part := part.replace("exec bash -l", "").strip():
+                printed = self._run(part, shown, reply)
+        return printed
+
+    def _run(self, commands: str, shown: str, reply: str) -> str:
+        reader = self.reader
+        script, where = reader.folder / "typed.sh", reader.folder / "where"
+        where.touch()
+        where.chmod(0o666)
+        cd = f"cd {self.folder}\n" if self.folder else "cd\n"
+        script.write_text(f"set -e\n{cd}{commands}\npwd > {where}\n", encoding="utf-8")
+        script.chmod(0o644)
+        user = "phlo" if self.is_phlo else "you"
+        print("\n".join(f"  {user}@server: {line}" for line in commands.splitlines()), flush=True)
+        run = f"sudo -iu phlo bash -l {script}" if self.is_phlo else f"bash {script}"
+        printed = (
+            reader.answer(run, r"\[y/N\]:", reply, shown=shown)
+            if reply
+            else reader.type(run, shown=shown)
+        )
+        self.folder = where.read_text(encoding="utf-8").strip()
+        return printed
+
+    def do_block(self, block: re.Match[str]) -> None:
+        """Do one block of the chapter on the machine it is meant for."""
+        reader, commands, shown = self.reader, block["code"], block["shown"] or ""
+        for part, reason in NOT_ON_ONE_MACHINE.items():
+            if part in commands:
+                reader.left_out.append(f"`{commands.splitlines()[-1]}`: it needs {reason}")
+                return
+        if any(part in commands for part in ON_OWN_COMPUTER):
+            self._on_own_computer(commands)
+        elif commands.startswith("uv run phlo secrets key"):
+            printed = self.type(commands)
+            self.key = re.findall(r"age1\w+", printed)[0]
+        elif "semantic query --metric revenue" in commands:
+            if self.revenue not in (printed := self.type(commands)):
+                reader.problem(f"the server's revenue is not {self.revenue}: {printed[-500:]}")
+        elif "phlo deploy v2" in commands:
+            self.type(commands, shown=shown.replace("[y/N]: y", "[y/N]:"), reply="y")
+        elif "phlo deploy --back" in commands:
+            self.type(commands, reply="y")
+        else:
+            self.type(commands, shown=shown)
+            if "useradd" in commands:
+                self.let_phlo_read_git()
+
+    def _on_own_computer(self, commands: str) -> None:
+        reader = self.reader
+        if "recipients add" in commands:
+            commands = re.sub(r"age1\w+", self.key, commands)
+        if "scp " in commands:
+            printed = reader.type("uv run phlo semantic query --metric revenue")
+            self.revenue = printed.split()[-1]
+            commands = commands.replace("scp ", "cp ").replace("you@your-server:/tmp/", "/tmp/")
+        if "git tag v2" in commands:
+            reader.edit(
+                "transforms/silver/orders.sql", lambda text: f"-- One row per order.\n{text}"
+            )
+        reader.type(commands)
+
+    def save_unit(self, block: str) -> None:
+        """Save the systemd unit as the page says."""
+        unit = self.reader.folder / "phlo-shop.service"
+        unit.write_text(f"{block}\n", encoding="utf-8")
+        self.reader.type(f"sudo cp {unit} /etc/systemd/system/phlo-shop.service")
+
+    def restart(self) -> None:
+        """What a reboot does to the service, on a machine that must stay on."""
+        self.reader.left_out.append("`sudo reboot`: the service is stopped and started instead")
+        self.reader.type("sudo systemctl restart phlo-shop")
+        self.reader.open_page("http://localhost:3001", "<html")
+
+    def job_of_the_hour(self) -> None:
+        """Do once what cron does each hour, exactly as its line says."""
+        line = subprocess.check_output(["cat", "/etc/cron.d/shop-orders"], text=True)
+        self.reader.type(f"sudo -u phlo sh -c {line.split(maxsplit=6)[6].strip()!r}")
+
+
+def _command_blocks(text: str) -> list[re.Match[str]]:
+    """The command blocks of a page, without scripts that the reader saves in a file."""
+    files = [step.span() for step in STEP.finditer(text)]
+    return [
+        block
+        for block in BLOCK.finditer(text)
+        if not any(start < block.start() < end for start, end in files)
+    ]
+
+
+def _server_events(reader: Reader, text: str) -> list[tuple[int, Callable[[], object]]]:
+    server = Server(reader)
+    [unit] = re.finditer(r"```ini\n(.*?)\n```", text, re.DOTALL)
+    words = {
+        "Run `sudo reboot`": server.restart,
+        "It runs every hour and skips a day": server.job_of_the_hour,
+    }
+    return [
+        (unit.start(), lambda: server.save_unit(unit[1])),
+        *((text.index(said), act) for said, act in words.items()),
+        *(
+            (block.start(), lambda block=block: server.do_block(block))
+            for block in _command_blocks(text)
+        ),
+    ]
+
+
+def read_page(reader: Reader, page: str) -> None:
+    """Do everything a page says, from top to bottom."""
+    print(f"\n=== {page}", flush=True)
+    reader.page = page
+    text = (COURSE / f"{page}.md").read_text(encoding="utf-8")
+    events: list[tuple[int, Callable[[], object]]] = []
+    for step in STEP.finditer(text):
+        events.append((step.start(), lambda step=step: reader.do_step(step)))
+    for words, act in IN_WORDS.items():
+        if (at := text.find(words)) >= 0:
+            events.append((at, lambda act=act: act(reader)))
+    if page == SERVER_PAGE:
+        events += _server_events(reader, text)
+    else:
+        for block in _command_blocks(text):
+            events.append((block.start(), lambda block=block: _do_block(reader, block)))
+    for _at, act in sorted(events, key=lambda event: event[0]):
+        act()
+
+
+def _do_block(reader: Reader, block: re.Match[str]) -> None:
+    commands, shown = block["code"], block["shown"] or ""
+    roughly = bool(block["roughly"])
+    for start, act in SPECIAL.items():
+        if commands.startswith(start):
+            return act(reader, commands, shown)
+    if any(part in commands for part in OWN_NUMBERS):
+        printed = reader.type(commands)
+        rows = json.loads(printed[printed.index("{") :]) if "{" in printed else {}
+        if '"city": "Leeds"' not in json.dumps(rows):
+            reader.problem(f"the API gave no revenue per city: {printed[-2000:]}")
+        return None
+    reader.type(commands, fails=shown.startswith("Did not "), shown=shown, roughly=roughly)
+    return None
+
+
+def check_the_machines_own_python(reader: Reader) -> None:
+    """Give the reader a Python that is too new, and see that phlo is not installed on it."""
+    support = runpy.run_path(str(ROOT / "src" / "phlo" / "cli" / "python_support.py"))
+    major, minor = support["NEWEST_SUPPORTED"]
+    reader.page = "a Python that is too new"
+    reader.type(f"uv python install --no-bin {major}.{minor + 1}")
+    if f"{major}.{minor + 1}" not in (found := reader.type("uv python find")):
+        reader.problem(
+            f"uv does not choose the newest Python here, so this proves nothing: {found}"
+        )
+    first = (COURSE / "load-the-shop.md").read_text(encoding="utf-8")
+    requirement = re.findall(r'uvx .*--from ("[^"]+")', first)[0]
+    # The pages name a Python. Without that, phlo itself has to keep uv from this one.
+    reader.type(f"uvx --from {requirement} phlo --version", shown="phlo, version")
+
+
+def _checkout_as_repository(folder: Path) -> Path:
+    """This checkout's files as a repository. uv cannot use a shallow one, which CI has."""
+    files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+    for name in filter(None, files):
+        if (ROOT / name).is_file():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, folder / name)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    git += ["-c", "commit.gpgsign=false"]
+    for arguments in (["init", "-q", "-b", "main"], ["add", "-Af"], ["commit", "-qm", "phlo"]):
+        subprocess.run([*git, *arguments], cwd=folder, check=True)
+    return folder
+
+
+def _environment(folder: Path, *, published: bool) -> dict[str, str]:
+    """A reader's own environment: nothing of this checkout, and a home that is empty."""
+    kept = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in {"VIRTUAL_ENV", "PYTHONPATH", "UV_PYTHON", "UV_PROJECT_ENVIRONMENT"}
+        and not name.startswith(("PHLO_", "GIT_"))
+    }
+    home = folder / "home"
+    home.mkdir(exist_ok=True)
+    settings = [
+        ("user.name", "Reader"),
+        ("user.email", "reader@example.com"),
+        ("init.defaultBranch", "main"),
+        ("commit.gpgsign", "false"),
+    ]
+    if not published:
+        repository = folder / "phlo"
+        if not repository.exists():
+            repository.mkdir()
+            _checkout_as_repository(repository)
+        settings.append((f"url.{repository.as_uri()}.insteadOf", GITHUB))
+        kept["UV_NO_GITHUB_FAST_PATH"] = "1"  # It would ask GitHub for the newest commit.
+    for number, (name, value) in enumerate(settings):
+        kept |= {f"GIT_CONFIG_KEY_{number}": name, f"GIT_CONFIG_VALUE_{number}": value}
+    return kept | {
+        "GIT_CONFIG_COUNT": str(len(settings)),
+        "HOME": str(home),
+        "COLUMNS": "200",
+        # Like a Mac whose only Python is the newest one of Homebrew.
+        "UV_PYTHON_PREFERENCE": "only-managed",
+    }
+
+
+def main() -> int:
+    """Do the course and say what was not as the pages say."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--published", action="store_true", help="install phlo from GitHub itself")
+    parser.add_argument(
+        "--server",
+        action="store_true",
+        help="do chapter 5 too: this adds a user, /srv/shop, a systemd unit and cron jobs here",
+    )
+    parser.add_argument("--from", dest="first", help="continue a kept --folder at this page")
+    parser.add_argument("--folder", type=Path, help="an empty folder to work in")
+    args = parser.parse_args()
+    folder = args.folder or Path(tempfile.mkdtemp(prefix="phlo-course-"))
+    folder.mkdir(parents=True, exist_ok=True)
+    folder.chmod(0o755)  # PostgreSQL runs as another user when this one is root.
+    reader = Reader(folder, _environment(folder, published=args.published))
+    if not args.first:
+        check_the_machines_own_python(reader)
+    pages = json.loads((COURSE / "meta.json").read_text(encoding="utf-8"))["pages"]
+    pages = pages[pages.index(args.first) :] if args.first else pages
+    try:
+        with messages(reader) as address:
+            reader.environment["COURSE_ALERTS_URL"] = address
+            for page in pages:
+                if page != SERVER_PAGE:
+                    read_page(reader, page)
+                elif args.server:
+                    read_page(reader, page)
+                    reader.type("sudo systemctl stop phlo-shop")
+                else:
+                    reader.left_out.append(f"{page}: run it with --server on a Linux machine")
+    finally:
+        if (reader.shop / ".phlo").is_dir():
+            subprocess.run(
+                ["uv", "run", "phlo", "services", "stop"],
+                cwd=reader.shop,
+                env=reader.environment,
+                check=False,
+            )
+    print("\nNot run:" if reader.left_out else "\nEverything ran.")
+    for part in reader.left_out:
+        print(f"- {part}")
+    print(f"\n{len(reader.problems)} problem(s)")
+    for problem in reader.problems:
+        print(f"- {problem}")
+    return 1 if reader.problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

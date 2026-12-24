@@ -5,12 +5,12 @@ In this chapter you create the project and load five tables from two sources. Yo
 ## 1. Create the project
 
 ```bash
-uvx --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle --template online-shop
+uvx --python 3.14 --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle --template online-shop
 cd shop
 uv sync
 ```
 
-The first command creates the folder `shop`, with a week of the shop's data in it. `uv sync` installs Phlo for this project, which takes a minute or two the first time. It comes from GitHub, because this course uses parts that are newer than the latest release, 0.20.
+The first command creates the folder `shop`, with a week of the shop's data in it. `--python 3.14` chooses a version of Python that Phlo supports, and uv downloads it if you do not have it. `uv sync` installs Phlo for this project, which takes a minute or two the first time. It comes from GitHub, because this course uses parts that are newer than the latest release, 0.20.
 
 You run every other command from this folder, and each starts with `uv run`.
 

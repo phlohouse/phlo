@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 
 import pytest
 from click.testing import CliRunner
@@ -47,6 +48,8 @@ def test_plan_relaunches_under_the_target_release(monkeypatch, tmp_path) -> None
         "uv",
         "tool",
         "run",
+        "--python",
+        f"{sys.version_info.major}.{sys.version_info.minor}",
         "--from",
         "phlo[defaults]==0.20.0",
         "--with",
