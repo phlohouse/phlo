@@ -7,6 +7,7 @@ const listed = (name) => {
   const index = names.indexOf(name)
   return {
     asset_id: name,
+    kind: 'table',
     relation: `raw.${name}`,
     team: teams[index % teams.length],
     owned: true,
@@ -42,6 +43,7 @@ function tableList(url, env) {
     total: all.length,
     attention: behind(all),
     never_loaded: 0,
+    files: 0,
     teams: teams.map((name) => {
       const tables = all.filter((table) => table.team === name)
       return { team: name, tables: tables.length, attention: behind(tables) }
@@ -104,6 +106,7 @@ const assetOf = (name) => ({
   last_materialization_at: at,
   last_run_id: 'run-1',
   relation: `raw.${name}`,
+  exported: null,
   history_scoped: true,
   load_modes: ['latest', 'backfill'],
   row_count: 1,
@@ -136,6 +139,7 @@ export function tableAnswer(url, env, ref) {
       further: nothing,
       edges: [{ source: table ?? names[0], target: 'orders_8' }],
       depends: 1,
+      files: 0,
       teams: ['shop'],
       first_to_notice: null,
     }
