@@ -52,6 +52,10 @@ def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[
         return names
     if (any(refused.values()) and not names) or not _only_processes(names):
         return None
+    if used := [name for name, value in refused.items() if value and name != "--backend"]:
+        raise click.UsageError(
+            f"{', '.join(used)} needs containers, and {', '.join(names)} runs as a process here."
+        )
     names = names or processes.running(Path.cwd())
     processes.restart(names)
     return names

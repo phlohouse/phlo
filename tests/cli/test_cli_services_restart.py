@@ -159,6 +159,9 @@ def test_what_runs_as_a_process_restarts_as_one(monkeypatch, tmp_path) -> None:
 
     CliRunner().invoke(restart_cmd, ["--backend", "docker", "--service", "worker"])
     assert (again.pop(), calls) == (["worker"], [])
+    refused = CliRunner().invoke(restart_cmd, ["--build", "--service", "worker"])
+    assert refused.exit_code == 2 and "--build needs containers" in refused.output
+    assert (len(again), calls) == (2, [])
 
 
 def test_processes_and_containers_restart_together(monkeypatch, tmp_path) -> None:
