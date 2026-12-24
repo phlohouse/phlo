@@ -5,12 +5,14 @@ from __future__ import annotations
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
 
 import dagster as dg
 import pytest
+from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec
 
+from phlo_dagster.adapter import _asset_policies
 from phlo_dagster.partition_keys import last_daily_partition_key
-from phlo_dagster.partitions import daily_partition
 
 
 @pytest.mark.parametrize(
@@ -36,9 +38,23 @@ from phlo_dagster.partitions import daily_partition
         datetime(2024, 12, 30, 12, 0, tzinfo=UTC),
     ],
 )
-def test_the_key_matches_dagster(moment: datetime) -> None:
+@pytest.mark.parametrize("zone", ["Europe/London", "UTC", "America/New_York"])
+def test_the_key_matches_dagster(
+    moment: datetime, zone: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text(f"timezone: {zone}\n")
+    monkeypatch.chdir(tmp_path)
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        partitions=PartitionSpec(kind="daily"),
+        run=RunSpec(fn=lambda _runtime: iter(()), cron="0 6 * * *"),
+    )
+    policies = _asset_policies(spec)
+    assert policies["automation_condition"].get_label() == f"on_cron(0 6 * * *, {zone})"
     with dg.partition_loading_context(effective_dt=moment):
-        expected = daily_partition.get_last_partition_key()
+        expected = policies["partitions_def"].get_last_partition_key()
 
     assert last_daily_partition_key(moment) == expected
 

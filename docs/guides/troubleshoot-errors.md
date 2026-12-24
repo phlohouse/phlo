@@ -57,7 +57,7 @@ Verify that the schema comparison passes before rerunning the asset.
 **Symptom:** Phlo rejects a schedule's cron expression.
 
 1. Check the number of fields and each field's allowed range.
-2. Confirm the intended timezone and schedule name.
+2. Confirm the schedule's name, and the `timezone` in `phlo.yaml`.
 3. Validate the expression with the orchestrator that owns execution.
 
 Verify that Dagster loads the schedule and shows the expected next tick.

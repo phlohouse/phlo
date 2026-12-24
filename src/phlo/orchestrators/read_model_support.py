@@ -21,7 +21,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorRun,
     OrchestratorUnavailable,
 )
-from phlo.orchestrators.partition_keys import DAILY_START_DATE, DAILY_TIMEZONE
+from phlo.orchestrators.partition_keys import DAILY_START_DATE, partition_timezone
 
 
 def asset_key(key: str) -> AssetKey:
@@ -46,7 +46,8 @@ def default_ref() -> str | None:
 
 def daily_partition_keys(spec: Mapping[str, Any], now: datetime | None = None) -> list[str]:
     """Every complete day of a daily partition, newest first (as Dagster lists them)."""
-    zone = ZoneInfo(spec.get("timezone") or DAILY_TIMEZONE)
+    named = spec.get("timezone")
+    zone = ZoneInfo(named) if named else partition_timezone()
     start = date.fromisoformat(spec.get("start_date") or DAILY_START_DATE)
     moment = (now or datetime.now(UTC)).astimezone(zone)
     newest = moment.date() - timedelta(days=1)

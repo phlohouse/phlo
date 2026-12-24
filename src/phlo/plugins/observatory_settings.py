@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import datetime
 from threading import RLock
 from typing import Any, Literal
 
@@ -18,9 +18,10 @@ from jsonschema import ValidationError, validate
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 from pydantic import ValidationError as ModelValidationError
 
+from phlo.backup import cron
 from phlo.capabilities.settings import SettingsRecord, SettingsScope, SettingsStore
 from phlo.config.base import BaseConfig
-from phlo.config.project import get_environment_targets
+from phlo.config.project import get_environment_targets, project_timezone
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -270,7 +271,7 @@ class OperationalSettings(BaseModel):
         if value and not re.fullmatch(
             r"(?:Daily|Weekdays|Sundays) (?:at )?(?:[01][0-9]|2[0-3]):[0-5][0-9]", value
         ):
-            raise ValueError("Use Daily, Weekdays or Sundays followed by HH:MM (UTC).")
+            raise ValueError("Use Daily, Weekdays or Sundays followed by HH:MM.")
         return value
 
     def freshness_sla_seconds(self, layer: str | None) -> int | None:
@@ -313,19 +314,19 @@ def get_operational_settings() -> OperationalSettings:
         raise StorageCorruptionError("Stored operational settings are malformed.") from exc
 
 
+_CRON_DAYS = {"Daily": "*", "Weekdays": "1-5", "Sundays": "0"}
+
+
 def operational_schedule_slot(schedule: str, at: datetime) -> datetime | None:
-    """Return today's due UTC slot for a validated schedule, or no slot."""
+    """Return today's due slot for a validated schedule in the project's time zone, or no slot."""
     if not schedule:
         return None
     OperationalSettings.schedule_input(schedule)
-    now = at.astimezone(UTC)
-    if schedule.startswith("Weekdays") and now.weekday() >= 5:
-        return None
-    if schedule.startswith("Sundays") and now.weekday() != 6:
-        return None
+    zone = project_timezone()
     hour, minute = map(int, schedule.split()[-1].split(":"))
-    slot = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    return slot if slot <= now else None
+    days = _CRON_DAYS[schedule.split()[0]]
+    slot = cron.parse(f"{minute} {hour} * * {days}").latest_instant(at, zone).astimezone(zone)
+    return slot if slot.date() == at.astimezone(zone).date() else None
 
 
 def operational_environment_target(env: str) -> tuple[str, str]:

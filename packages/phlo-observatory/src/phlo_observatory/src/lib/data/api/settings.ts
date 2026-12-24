@@ -50,7 +50,7 @@ const cadence = z
       /^(Daily|Weekdays|Sundays) (at )?([01][0-9]|2[0-3]):[0-5][0-9]$/.test(
         value,
       ),
-    'Use Daily, Weekdays or Sundays followed by HH:MM (UTC).',
+    'Use Daily, Weekdays or Sundays followed by HH:MM.',
   )
 
 export const settingsSchema = z.object({

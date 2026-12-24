@@ -90,7 +90,7 @@ It prints what it will run, and when:
 
 The worker runs everything that happens by itself: `cron=` schedules, `watch=`, alerts about old data, and retention policies.
 
-- Times are in UTC.
+- Times are in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone), which is UTC until you choose one.
 - Assets with the same `cron` run together, in the order they depend on each other.
 - If a run is still going when the next one is due, the next one waits.
 - If the worker was stopped for a while, it makes up the missed times with one run.

@@ -6,15 +6,10 @@ Shared by the orchestrator adapters without partitions of their own.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
 
 from phlo.capabilities.runtime import DataInterval
 from phlo.capabilities.specs import PartitionSpec
-from phlo.orchestrators.partition_keys import DAILY_START_DATE, DAILY_TIMEZONE
-
-
-def _timezone(partitions: PartitionSpec | None) -> ZoneInfo:
-    return ZoneInfo((partitions.timezone if partitions else None) or DAILY_TIMEZONE)
+from phlo.orchestrators.partition_keys import DAILY_START_DATE, partition_timezone
 
 
 def scheduled_partition_key(
@@ -29,7 +24,7 @@ def scheduled_partition_key(
         return None
     if moment.tzinfo is None:
         raise ValueError("moment must carry a timezone")
-    newest = moment.astimezone(_timezone(partitions)).date() - timedelta(days=1)
+    newest = moment.astimezone(partition_timezone(partitions)).date() - timedelta(days=1)
     start = partitions.start_date or datetime.fromisoformat(DAILY_START_DATE).date()
     return newest.isoformat() if newest >= start else None
 
@@ -38,7 +33,7 @@ def partition_interval(partitions: PartitionSpec | None, key: str | None) -> Dat
     """The calendar window a daily partition key covers, in its timezone."""
     if partitions is None or partitions.kind != "daily" or not key:
         return None
-    zone = _timezone(partitions)
+    zone = partition_timezone(partitions)
     day = datetime.fromisoformat(key).date()
     start = datetime(day.year, day.month, day.day, tzinfo=zone)
     end = start + timedelta(days=1)

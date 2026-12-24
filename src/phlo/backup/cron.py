@@ -9,7 +9,7 @@ same thing in phlo.yaml, a crontab and the schedule status.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 
 _FIELDS = (("minute", 0, 59), ("hour", 0, 23), ("day of month", 1, 31), ("month", 1, 12))
 _DOW = ("day of week", 0, 7)
@@ -22,6 +22,8 @@ _SHORTHANDS = {
 }
 # Five years of minutes bounds every search; a valid expression always matches sooner.
 _SEARCH_LIMIT = timedelta(days=366 * 5)
+# Longer than any clock change, so a search started this far off cannot miss a run.
+_CLOCK_CHANGE = timedelta(hours=3)
 
 
 class CronError(ValueError):
@@ -67,6 +69,53 @@ class CronSchedule:
         """The latest run at or before ``moment``."""
         return self._search(moment.replace(second=0, microsecond=0), timedelta(minutes=-1))
 
+    def next_instant(self, after: datetime, zone: tzinfo) -> datetime:
+        """The first run strictly after ``after`` on the clock of ``zone``, in UTC.
+
+        When the clocks change, a run at a time that is skipped starts right after
+        the gap, and a run at a time that comes twice starts the second time. A
+        schedule for every hour keeps to every real hour.
+        """
+        local, margin = _on_clock(after, zone)
+        wall = self.next_after(local - margin)
+        found: datetime | None = None
+        while True:
+            for moment in self._instants(wall, zone):
+                if moment > after and (found is None or moment < found):
+                    found = moment
+            if found is not None and wall >= local + margin:
+                return found
+            wall = self.next_after(wall)
+
+    def latest_instant(self, at: datetime, zone: tzinfo) -> datetime:
+        """The latest run at or before ``at`` on the clock of ``zone``, in UTC."""
+        local, margin = _on_clock(at, zone)
+        wall = self.previous_at_or_before(local + margin)
+        found: datetime | None = None
+        while True:
+            for moment in self._instants(wall, zone):
+                if moment <= at and (found is None or moment > found):
+                    found = moment
+            if found is not None and wall <= local - margin:
+                return found
+            wall = self.previous_at_or_before(wall - timedelta(minutes=1))
+
+    def _instants(self, wall: datetime, zone: tzinfo) -> list[datetime]:
+        """When the clock of ``zone`` shows ``wall`` and this schedule runs then."""
+        first, second = (wall.replace(tzinfo=zone, fold=fold).astimezone(UTC) for fold in (0, 1))
+        every_hour = len(self.hours) == 24
+        if first == second:
+            return [first]
+        if first < second:  # The clock shows this time twice.
+            return [first, second] if every_hour else [second]
+        if every_hour:
+            return []
+        # The clock skips this time: the first minute after the gap.
+        moment = second
+        while moment.astimezone(zone).replace(tzinfo=None) < wall:
+            moment += timedelta(minutes=1)
+        return [moment]
+
     def _search(self, start: datetime, step: timedelta) -> datetime:
         candidate = start
         limit = start + (_SEARCH_LIMIT if step > timedelta(0) else -_SEARCH_LIMIT)
@@ -81,6 +130,15 @@ class CronSchedule:
                 continue
             candidate += step
         raise CronError(f"{self.expression!r} never runs")
+
+
+def _on_clock(moment: datetime, zone: tzinfo) -> tuple[datetime, timedelta]:
+    """What the clock of ``zone`` shows, and how far off it a search has to start."""
+    before, after = (
+        (moment + step).astimezone(zone).utcoffset() for step in (-_CLOCK_CHANGE, _CLOCK_CHANGE)
+    )
+    margin = timedelta(0) if before == after else _CLOCK_CHANGE
+    return moment.astimezone(zone).replace(tzinfo=None), margin
 
 
 def _skip_hour(moment: datetime, *, forward: bool) -> datetime:

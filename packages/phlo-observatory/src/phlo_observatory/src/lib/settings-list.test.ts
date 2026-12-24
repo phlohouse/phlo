@@ -169,4 +169,16 @@ describe('the list of settings', () => {
     expect(said).toContain('phlo-api and dagster restart.')
     expect(said).toContain('These pages can go away for a moment.')
   })
+
+  it('lets someone type a setting without choices', () => {
+    const [zone] = rowsOf(
+      [setting('timezone', { value: 'UTC', default: 'UTC', choices: [] })],
+      null,
+      [],
+    )
+    expect(zone.choices).toBeNull()
+    expect(labelOf(zone, 'UTC')).toBe('UTC')
+    const draft = choose([zone], {}, zone, 'Europe/London')
+    expect(forFile([zone], draft)).toEqual(['timezone="Europe/London"'])
+  })
 })

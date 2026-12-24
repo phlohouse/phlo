@@ -432,6 +432,7 @@ async def _jobs_inventory() -> dict[str, Any]:
                     "name": schedule.schedule_id,
                     "pipelineName": schedule.job_id,
                     "cronSchedule": schedule.cron,
+                    "executionTimezone": schedule.timezone,
                     "scheduleState": {
                         "id": schedule.schedule_id,
                         "status": "RUNNING" if schedule.running else "STOPPED",

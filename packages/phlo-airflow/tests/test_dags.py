@@ -169,6 +169,15 @@ def test_an_asset_named_like_a_phlo_dag_is_refused(monkeypatch):
         build_dags(assets=[_asset("wap_requests")], checks=[], resources=[])
 
 
+def test_schedules_go_by_the_projects_time_zone(monkeypatch, tmp_path):
+    (tmp_path / "phlo.yaml").write_text("timezone: America/New_York\n")
+    monkeypatch.chdir(tmp_path)
+    [dag] = build_dags(
+        assets=[_asset("orders", cron="0 6 * * *")], checks=[], resources=[]
+    ).values()
+    assert dag.schedule.timezone == "America/New_York"
+
+
 def test_wap_projects_run_cron_and_watch_as_wap_batches(monkeypatch):
     from types import SimpleNamespace as WapConfig
 

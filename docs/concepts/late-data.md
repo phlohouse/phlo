@@ -77,7 +77,7 @@ Tell people too. "Yesterday's number can still go up a little until noon" preven
 
 ## Days and time zones
 
-A day in London starts at a different moment from a day in New York. Decide whose day you mean, store times in UTC, and convert at the end. In Phlo, loads by interval use Europe/London days unless you change that, and schedules are in UTC.
+A day in London starts at a different moment from a day in New York. Decide whose day you mean, store times in UTC, and convert at the end. In Phlo, days and schedules are in UTC until you [choose a time zone](assets-partitions-and-schedules.md#time-zone).
 
 ## Related
 

@@ -30,6 +30,7 @@ export function ScheduleDialog({
   env,
   environments,
   schedule,
+  zone,
   schedulerOn,
   onSave,
 }: {
@@ -38,6 +39,8 @@ export function ScheduleDialog({
   env: string
   environments: ReadonlyArray<string>
   schedule: NotebookSchedule | null
+  /** The project's time zone, whose clock the schedule goes by. */
+  zone: string
   /** Whether this API runs the scheduler at all */
   schedulerOn: boolean
   onSave: (change: ScheduleChange) => Promise<string | null>
@@ -91,7 +94,7 @@ export function ScheduleDialog({
               </Button>
             ))}
           </div>
-          <Labelled label="Cron, in UTC">
+          <Labelled label={`Cron, in ${zone} time`}>
             <Input
               aria-label="Cron expression"
               value={cron}
@@ -102,8 +105,8 @@ export function ScheduleDialog({
               className="font-mono text-[12.5px]"
             />
             <span className="text-xs text-muted-foreground">
-              {describeCron(cron)} (UTC). Minute, hour, day of month, month, day
-              of week.
+              {describeCron(cron)}. Minute, hour, day of month, month, day of
+              week.
             </span>
           </Labelled>
           <Labelled label="Environment">

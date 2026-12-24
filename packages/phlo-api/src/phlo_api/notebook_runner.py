@@ -24,6 +24,7 @@ from typing import Any
 from uuid import uuid4
 
 from croniter import croniter
+from phlo.config.project import project_timezone
 
 from phlo_api import notebook_files as files
 from phlo_api import notebook_signing as signing
@@ -235,12 +236,9 @@ def _keep_outputs(
             )
 
 
-def next_due(cron: str, after: datetime) -> datetime | None:
-    return croniter(cron, after).get_next(datetime)
-
-
 def previous_due(cron: str, now: datetime) -> datetime | None:
-    return croniter(cron, now).get_prev(datetime)
+    """The newest time at or before now that a schedule names, on the project's clock."""
+    return croniter(cron, now.astimezone(project_timezone())).get_prev(datetime)
 
 
 class NotebookScheduler:

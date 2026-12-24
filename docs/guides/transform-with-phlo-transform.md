@@ -109,7 +109,7 @@ A `cron` on a load runs that load only. To rebuild your models after it, give th
 "*" = "0 6 * * *"
 ```
 
-Each model then waits for the tables it reads, and is not built if one of them failed. Times are in UTC.
+Each model then waits for the tables it reads, and is not built if one of them failed. Times are in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone), which is UTC until you choose one.
 
 The name on the left is a model, such as `analytics.orders`, or a pattern, such as `gold.*`. If several lines fit a model, the last one counts. Phlo refuses a line that fits no model.
 

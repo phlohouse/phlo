@@ -1838,6 +1838,7 @@ def {_slug(workflow_name)}_external_sensor(context):
     return f'''"""Generated Dagster orchestration scaffold for {_safe_doc(workflow_name)}."""
 
 import dagster as dg
+from phlo.config.project import project_timezone
 
 WORKFLOW_ASSETS = [{asset_list}]
 WORKFLOW_MODELS = [{model_list}]
@@ -1852,6 +1853,7 @@ TARGET_TABLE = {_python_string(table_name)}
 {_slug(workflow_name)}_schedule = dg.ScheduleDefinition(
     job={job_name},
     cron_schedule={_python_string(schedule)},
+    execution_timezone=project_timezone().key,
 )
 {sensor}
 

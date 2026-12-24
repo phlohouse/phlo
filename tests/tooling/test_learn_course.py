@@ -15,7 +15,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from phlo.orchestrators.partition_keys import DAILY_TIMEZONE
+import pytest
+
+from phlo.orchestrators.partition_keys import last_daily_partition_key
 
 ROOT = Path(__file__).resolve().parents[2]
 COURSE = ROOT / "docs" / "learn"
@@ -115,5 +117,13 @@ def test_shop_trades_and_breaks_the_same_way_every_time(tmp_path: Path) -> None:
     assert "channel" in shop("trouble", "new-column", "2025-03-20")
 
 
-def test_shop_and_phlo_mean_the_same_yesterday() -> None:
-    assert runpy.run_path(str(SHOP))["PHLO_DAYS"].key == DAILY_TIMEZONE
+@pytest.mark.parametrize("zone", ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
+def test_shop_and_phlo_mean_the_same_yesterday(
+    zone: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # These two are 25 hours apart, so at any moment at least one is not on UTC's day.
+    (tmp_path / "phlo.yaml").write_text(f"name: shop\ntimezone: {zone}\n", encoding="utf-8")
+    program = shutil.copy(SHOP, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    yesterday = runpy.run_path(str(program))["_day"]("yesterday")
+    assert yesterday.isoformat() == last_daily_partition_key()

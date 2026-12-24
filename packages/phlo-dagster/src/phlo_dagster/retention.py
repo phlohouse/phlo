@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import dagster as dg
+from phlo.config.project import project_timezone
 from phlo.logging import get_logger
 from phlo.plugins.base import PluginMetadata
 from phlo.retention import RetentionReport, TablePolicy, collect_policies, run_retention
@@ -71,6 +72,7 @@ def build_retention_definitions(configured: list[TablePolicy] | None = None) -> 
         name=RETENTION_SCHEDULE_NAME,
         job=retention_job,
         cron_schedule=DEFAULT_RETENTION_CRON,
+        execution_timezone=project_timezone().key,
         default_status=dg.DefaultScheduleStatus.RUNNING,
     )
     return dg.Definitions(jobs=[retention_job], schedules=[schedule])

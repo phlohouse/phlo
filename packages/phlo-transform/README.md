@@ -37,7 +37,7 @@ workflows/transforms/native/
 default_namespace = "analytics"
 default_materialization = "table"
 
-# Optional: rebuild models on a schedule (UTC), by name or pattern.
+# Optional: rebuild models on a schedule, by name or pattern.
 [phlo_transform.schedules]
 "*" = "0 6 * * *"
 ```

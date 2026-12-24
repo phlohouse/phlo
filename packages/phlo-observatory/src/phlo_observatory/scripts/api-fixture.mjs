@@ -900,6 +900,7 @@ export function startApiFixture({
         ),
         default_environment: defaultEnvironment,
         promotion_source_environment: null,
+        timezone: 'UTC',
       },
       '/api/v1/me': {
         subject: 'browser-smoke',

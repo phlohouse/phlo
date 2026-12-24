@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from phlo.exceptions import PhloConfigError
-from phlo.helpers.partitions import PartitionScope
+from phlo.helpers.partitions import PartitionScope, today
 
 _DANGEROUS_SQL = re.compile(
     r"\b(insert|update|delete|drop|create|alter|truncate|merge|grant|revoke)\b",
@@ -169,7 +169,7 @@ def render_partition_predicate(scope: PartitionScope) -> str | None:
     if scope.end:
         predicates.append(f"{column} <= {literal(scope.end)}")
     if scope.rolling_window_days:
-        start = (datetime.now(UTC).date() - timedelta(days=scope.rolling_window_days)).isoformat()
+        start = (today() - timedelta(days=scope.rolling_window_days)).isoformat()
         predicates.append(f"{column} >= {literal(start)}")
     return where_and(*predicates) or None
 

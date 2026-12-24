@@ -4,7 +4,8 @@ composition with existing filters, and rolling-window date bounds."""
 from __future__ import annotations
 
 import importlib
-from datetime import UTC, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -67,7 +68,7 @@ def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
             requested_zones.append(tz)
             return cls(2024, 1, 10, 12, tzinfo=tz)
 
-    module = importlib.import_module("phlo_pandera.partitioning")
+    module = importlib.import_module("phlo.helpers.partitions")
     monkeypatch.setattr(module, "datetime", _DateTime)
 
     scope = PartitionScope(
@@ -80,7 +81,7 @@ def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
         apply_partition_scope("SELECT * FROM some_table", scope=scope)
         == "SELECT * FROM some_table\nWHERE _phlo_partition_date >= '2024-01-03'"
     )
-    assert requested_zones == [UTC]
+    assert requested_zones == [ZoneInfo("UTC")]
 
 
 def test_apply_partition_scope_full_table_noop() -> None:

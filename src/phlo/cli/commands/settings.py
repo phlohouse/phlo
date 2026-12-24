@@ -178,9 +178,8 @@ def _described(card: SettingCard, config: dict[str, Any]) -> dict[str, Any]:
 
 
 def _label(item: dict[str, Any]) -> str:
-    return next(
-        choice["label"] for choice in item["choices"] if same(choice["value"], item["value"])
-    )
+    labels = (choice["label"] for choice in item["choices"] if same(choice["value"], item["value"]))
+    return next(labels, _written(item["value"]))
 
 
 def _written(value: Any) -> str:
@@ -217,7 +216,9 @@ def _planned(
     except ValidationError as exc:
         first = exc.errors()[0]
         where = ".".join(str(part) for part in first["loc"])
-        raise user_error(f"{where or 'phlo.yaml'}: {first['msg']}") from exc
+        raise user_error(
+            f"{where or 'phlo.yaml'}: {first['msg'].removeprefix('Value error, ')}"
+        ) from exc
     except ValueError as exc:
         raise user_error(str(exc)) from exc
     differ = [

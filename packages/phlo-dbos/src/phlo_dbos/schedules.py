@@ -20,10 +20,12 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from phlo.backup import cron
 from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.specs import AssetSpec
+from phlo.config.project import project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_selection import resolve_selection
@@ -87,6 +89,8 @@ class Schedules:
     _retention: bool = False
     _wap: bool = False
     _next_publish: float = 0.0
+    # Whose clock the crons go by.
+    _zone: ZoneInfo = field(default_factory=project_timezone)
 
     def __post_init__(self) -> None:
         from phlo.alerts import alerts_enabled
@@ -120,9 +124,10 @@ class Schedules:
 
     def describe(self) -> list[str]:
         """What will run, one line each, for the worker's log."""
-        now = datetime.now(UTC).replace(tzinfo=None)
+        now = datetime.now(UTC)
         lines = [
-            f"schedule {text} (UTC), next {schedule.next_after(now):%Y-%m-%d %H:%M}: "
+            f"schedule {text} ({self._zone.key}), next "
+            f"{schedule.next_instant(now, self._zone).astimezone(self._zone):%Y-%m-%d %H:%M}: "
             + ", ".join(keys)
             for text, (schedule, keys) in sorted(self._crons.items())
         ]
@@ -130,7 +135,7 @@ class Schedules:
         if self._alerts:
             lines.append("alerts: every minute")
         if self._retention:
-            lines.append(f"retention: {RETENTION_CRON} (UTC)")
+            lines.append(f"retention: {RETENTION_CRON} ({self._zone.key})")
         if self._wap:
             lines.append(f"publishing staged runs: every {PUBLISH_SECONDS:g} seconds")
         return lines
@@ -138,10 +143,10 @@ class Schedules:
     def jobs(self) -> list[dict[str, Any]]:
         """Each schedule and watch as the job its runs carry, for readers of the run database."""
         return [
-            {"name": schedule_job(text), "cron": text, "assets": keys}
+            {"name": schedule_job(text), "cron": text, "timezone": self._zone.key, "assets": keys}
             for text, (_schedule, keys) in sorted(self._crons.items())
         ] + [
-            {"name": watch_job(key), "cron": None, "assets": keys}
+            {"name": watch_job(key), "cron": None, "timezone": None, "assets": keys}
             for key, keys in sorted(self._watches.items())
         ]
 
@@ -192,8 +197,8 @@ class Schedules:
     # Cron
 
     def _due_slot(self, cursor: str, schedule: cron.CronSchedule, now: datetime) -> str | None:
-        """The newest slot at or before ``now`` that has not run yet."""
-        slot = schedule.previous_at_or_before(now.replace(tzinfo=None)).isoformat()
+        """The newest slot at or before ``now`` that has not run yet, in UTC."""
+        slot = schedule.latest_instant(now, self._zone).replace(tzinfo=None).isoformat()
         last = self.store.cursor(cursor)
         if last is None:
             # First seen now: slots from before the schedule existed do not run.

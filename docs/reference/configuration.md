@@ -20,6 +20,7 @@ uv run phlo settings set wap.enabled=true
 
 | To do this | Use | Guide |
 | --- | --- | --- |
+| Choose when a day starts, and whose clock schedules go by | [`timezone`](#project) | [Partitions and schedules](../concepts/assets-partitions-and-schedules.md#time-zone) |
 | Set an environment variable for Phlo | [`env`](#env) | |
 | Choose which package does a job, such as running queries | [`capabilities`](#capabilities) | |
 | Change a service: its port, memory or image | [`services`](#services) | |
@@ -51,6 +52,7 @@ uv run phlo settings set wap.enabled=true
 | --- | --- | --- |
 | `name` | none | The project's name. It is part of the container names. |
 | `description` | none | A sentence for people. |
+| `timezone` | `UTC` | The [time zone](../concepts/assets-partitions-and-schedules.md#time-zone) of the project, such as `Europe/London`. A day of data starts at midnight there, and schedules go by its clock. Backups are the exception: they go by the clock of this computer. |
 | `format_version` | `1` | The format of this file. `uv run phlo migrate config --write` moves an older file to the current format. |
 | `regulated` | `false` | Turns on regulated mode, which records more and refuses more. See [Sign-in and permissions](auth-and-access.md#regulated-mode). |
 | `helper` | `true` | Runs a small helper on this computer that lets Observatory restart and change services. With `false`, Observatory shows you the command instead. |

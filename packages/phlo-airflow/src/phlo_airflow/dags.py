@@ -7,7 +7,7 @@ Mapping (ADR 0123):
 * a provider group (one source landing several tables) -> one DAG and task;
 * each declared asset check -> a task after ``materialize``; a failed blocking
   check fails the run;
-* ``cron`` -> a cron trigger in UTC (as Dagster's ``on_cron``); no cron -> the
+* ``cron`` -> a cron trigger in the project's time zone; no cron -> the
   DAG runs only when launched (``phlo materialize``, the Observatory, Airflow).
   Assets on one cron that read each other are started in order by a
   ``phlo_cron_<hash>`` DAG instead, so a model waits for the load it reads;
@@ -46,14 +46,20 @@ START_DATE = datetime(2025, 1, 1, tzinfo=UTC)
 DEFAULT_RETRY_DELAY_SECONDS = 30
 
 
-def _schedule(spec: AssetSpec, *, started_elsewhere: bool) -> Any:
+def cron_timetable(cron: str) -> Any:
+    """A cron as Airflow runs it, on the clock of the project's time zone."""
     from airflow.sdk import CronTriggerTimetable
+    from phlo.config.project import project_timezone
 
+    return CronTriggerTimetable(cron, timezone=project_timezone().key)
+
+
+def _schedule(spec: AssetSpec, *, started_elsewhere: bool) -> Any:
     if started_elsewhere or spec.run is None or not spec.run.cron:
         return None
     if spec.run.isolated_write is not None:
         return None
-    return CronTriggerTimetable(spec.run.cron, timezone="UTC")
+    return cron_timetable(spec.run.cron)
 
 
 def _task_policy(spec: AssetSpec) -> dict[str, Any]:
@@ -283,12 +289,12 @@ def _cron_dag(
 ) -> Any:
     """Start each asset's DAG once the DAGs it reads from succeeded, others side by side."""
     from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
-    from airflow.sdk import CronTriggerTimetable
+    from phlo.config.project import project_timezone
 
     dag = _dag(
         naming.cron_dag_id(cron),
-        schedule=CronTriggerTimetable(cron, timezone="UTC"),
-        description=f"Runs {', '.join(sorted(keys))} on {cron} (UTC), in order.",
+        schedule=cron_timetable(cron),
+        description=f"Runs {', '.join(sorted(keys))} on {cron} ({project_timezone().key}), in order.",
         tags=["schedule"],
     )
     started: dict[str, Any] = {}
@@ -308,14 +314,14 @@ def _cron_dag(
 
 def _wap_cron_dags(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> list[Any]:
     """Under WAP, one batch DAG per cron: each tick is one WAP batch of its assets."""
-    from airflow.sdk import CronTriggerTimetable
+    from phlo.config.project import project_timezone
 
     dags = []
     for cron, keys in _by_cron(assets).items():
         dag = _dag(
             naming.wap_cron_dag_id(cron),
-            schedule=CronTriggerTimetable(cron, timezone="UTC"),
-            description=f"Runs {', '.join(sorted(keys))} as one WAP batch on {cron} (UTC).",
+            schedule=cron_timetable(cron),
+            description=f"Runs {', '.join(sorted(keys))} as one WAP batch on {cron} ({project_timezone().key}).",
             tags=["schedule", "wap"],
         )
         dags.append(

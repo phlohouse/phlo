@@ -37,6 +37,7 @@ from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Request
 from phlo.capabilities import AlertSink, resolve_capability
 from phlo.config.process import get_process_settings
+from phlo.config.project import project_timezone
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
     SettingsScope,
@@ -267,7 +268,8 @@ def get_operational_maintenance_windows(env: str) -> list[dict[str, str]] | None
                 "Orphan discovery only; destructive orphan deletion is unavailable",
             )
         )
-    now = datetime.now(UTC)
+    # The end of each day where the schedules are, or a slot late in the day would be missed.
+    now = datetime.now(project_timezone())
     items = []
     for offset in range(8):
         day = (now + timedelta(days=offset)).replace(hour=23, minute=59)
@@ -277,8 +279,8 @@ def get_operational_maintenance_windows(env: str) -> list[dict[str, str]] | None
                 items.append(
                     {
                         "id": f"observatory:{env}:{name}:{slot.date()}:v{settings.settings_revision}",
-                        "starts_at": slot.isoformat(),
-                        "ends_at": (slot + timedelta(hours=1)).isoformat(),
+                        "starts_at": slot.astimezone(UTC).isoformat(),
+                        "ends_at": (slot.astimezone(UTC) + timedelta(hours=1)).isoformat(),
                         "description": description,
                     }
                 )

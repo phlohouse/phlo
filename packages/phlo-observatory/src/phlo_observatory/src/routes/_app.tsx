@@ -50,6 +50,8 @@ export const Route = createFileRoute('/_app')({
     return {
       environments: discovery.items,
       promotionSource: discovery.promotion_source_environment ?? null,
+      // Whose clock schedules go by, and whose midnight starts a day.
+      projectZone: discovery.timezone,
     }
   },
   loaderDeps: ({ search }) => ({ env: search.env }),

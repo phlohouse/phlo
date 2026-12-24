@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 import dagster as dg
+from phlo.config.project import project_timezone
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -249,6 +250,7 @@ def build_wap_cron_schedule(
         if partitions_def is None
         else tuple(sorted(key.to_user_string() for key in (partitioned_keys or asset_keys)))
     )
+    timezone = project_timezone().key
     digest = hashlib.sha256("\n".join([cron, *keys]).encode()).hexdigest()[:10]
     name = f"{WAP_SCHEDULE_PREFIX}{digest}"
 
@@ -269,11 +271,11 @@ def build_wap_cron_schedule(
     return dg.ScheduleDefinition(
         name=name,
         cron_schedule=cron,
-        execution_timezone="UTC",
+        execution_timezone=timezone,
         target=dg.AssetSelection.assets(*asset_keys),
         execution_fn=execution_fn,
         default_status=dg.DefaultScheduleStatus.RUNNING,
-        description=f"Runs {', '.join(keys)} on {cron} (UTC) as one WAP run.",
+        description=f"Runs {', '.join(keys)} on {cron} ({timezone}) as one WAP run.",
     )
 
 

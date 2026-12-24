@@ -20,6 +20,29 @@ const format = (
     ...options,
   }).format(new Date(at))
 
+/** The moment when clocks in a time zone show this hour, on the day it is there now. */
+export function atHour(hour: number, zone: string, now = Date.now()) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    hourCycle: 'h23',
+  })
+  const shown = (at: number) => {
+    const part = Object.fromEntries(
+      parts.formatToParts(at).map(({ type, value }) => [type, Number(value)]),
+    )
+    return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute)
+  }
+  const wanted = new Date(shown(now)).setUTCHours(hour, 0, 0, 0)
+  const near = wanted - (shown(wanted) - wanted)
+  // Once more, for a day on which the clocks change.
+  return near + wanted - shown(near)
+}
+
 /** 20:17 */
 export const clock = (at: string | number, zone: string) =>
   format(at, zone, { hour: '2-digit', minute: '2-digit' })

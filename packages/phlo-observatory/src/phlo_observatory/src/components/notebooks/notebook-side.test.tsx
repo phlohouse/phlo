@@ -37,6 +37,7 @@ const props: ComponentProps<typeof NotebookSide> = {
     dirty: false,
     onRun: vi.fn(),
     onChange: vi.fn(),
+    projectZone: 'UTC',
   },
 }
 const variable = (shape: string | null, type = 'DataFrame') => ({

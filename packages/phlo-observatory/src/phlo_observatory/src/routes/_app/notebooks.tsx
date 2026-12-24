@@ -208,7 +208,7 @@ function useFileActions(env: string, active: string | undefined) {
 function NotebooksPage() {
   const data = Route.useLoaderData()
   const { env } = Route.useSearch()
-  const { environments } = Route.useRouteContext()
+  const { environments, projectZone } = Route.useRouteContext()
   const [creating, setCreating] = React.useState(false)
   const active =
     data.notebook.state === 'open'
@@ -238,6 +238,7 @@ function NotebooksPage() {
           document={data.notebook.document}
           outputs={data.notebook.outputs.items}
           environments={environments.map((item) => item.env)}
+          projectZone={projectZone}
           onNew={() => setCreating(true)}
           onFile={files.act}
         />
@@ -641,6 +642,7 @@ function NotebookWorkspace({
   document,
   outputs,
   environments,
+  projectZone,
   onNew,
   onFile,
 }: {
@@ -648,6 +650,7 @@ function NotebookWorkspace({
   document: NotebookDocument
   outputs: ReadonlyArray<SavedOutput>
   environments: Array<string>
+  projectZone: string
   onNew: () => void
   onFile: (action: FileAction | { kind: 'link'; path: string }) => void
 }) {
@@ -971,6 +974,7 @@ function NotebookWorkspace({
                 dirty,
                 onRun: () => void runInBackground(),
                 onChange: () => setDialog('schedule'),
+                projectZone,
               }}
             />
           </div>
@@ -986,6 +990,7 @@ function NotebookWorkspace({
           onSavePackages={(next) => notebook.save(next)}
           environments={environments}
           schedule={schedule}
+          projectZone={projectZone}
           schedulerOn={notebookRuns.runs?.schedules_enabled ?? false}
           onSaveSchedule={saveSchedule}
           dirty={dirty}
@@ -1007,6 +1012,7 @@ function NotebookDialogs({
   editable,
   onSavePackages,
   environments,
+  projectZone,
   schedule,
   schedulerOn,
   onSaveSchedule,
@@ -1023,6 +1029,7 @@ function NotebookDialogs({
   editable: boolean
   onSavePackages: (packages: Array<string>) => Promise<string | null>
   environments: Array<string>
+  projectZone: string
   schedule: NotebookDocument['schedule']
   schedulerOn: boolean
   onSaveSchedule: React.ComponentProps<typeof ScheduleDialog>['onSave']
@@ -1047,6 +1054,7 @@ function NotebookDialogs({
         env={env}
         environments={environments}
         schedule={schedule}
+        zone={projectZone}
         schedulerOn={schedulerOn}
         onSave={onSaveSchedule}
       />

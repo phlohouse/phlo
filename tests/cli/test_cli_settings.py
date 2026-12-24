@@ -159,6 +159,19 @@ def test_a_value_written_by_hand_is_shown_as_one(project: Path) -> None:
     assert item["choices"][-1] == {"value": 7, "label": "7, set by hand"}
 
 
+def test_a_time_zone_is_typed_and_checked(project: Path) -> None:
+    item = _listed()["timezone"]
+    assert (item["value"], item["choices"]) == ("UTC", [])
+    assert "Time zone of days and schedules: UTC" in _run("list").output
+    change = _answer("set", "timezone=Europe/London", "--check")
+    # The engine of this project is no orchestrator.
+    assert change["restarts"] == ["phlo-api"]
+    assert "timezone: Europe/London" in change["file"]["after"]
+    refused = _run("set", "timezone=Europe/Lodnon")
+    assert refused.exit_code != 0
+    assert "did you mean Europe/London" in refused.output
+
+
 def test_a_check_says_what_restarts_and_changes_nothing(
     project: Path, containers: Containers
 ) -> None:
