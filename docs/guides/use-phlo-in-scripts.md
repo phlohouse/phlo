@@ -31,7 +31,7 @@ uv run phlo query "select count(*) as n from raw.payments" --json
 | Key | What it holds |
 | --- | --- |
 | `data` | The answer. Each command has its own. |
-| `status` | `success`, `partial`, `error` or `cancelled` |
+| `status` | `success`, `error`, or a word of the command's own, such as `planned` after a `--dry-run` |
 | `errors`, `warnings` | Sentences for a person |
 | `reason_code` | The kind of error, for a program |
 | `next_steps` | Commands that may solve it |

@@ -7,7 +7,7 @@ from typing import Any
 
 import click
 
-from phlo.cli.output import echo_json
+from phlo.cli.output import confirm_action, echo_json
 from phlo.cli.templates.stacks import (
     STACKS,
     ProjectStack,
@@ -165,7 +165,7 @@ def _confirm(source: ProjectStack, target: ProjectStack, *, here: bool) -> None:
     click.echo("Its services stop while the tables are copied. The old tables are not changed.")
     if here:
         click.echo("Stop `phlo dev` or `phlo worker` first, so that nothing loads meanwhile.")
-    click.confirm("Move now?", abort=True)
+    confirm_action("Move now?", abort=True)
 
 
 def _echo_list(title: str, items: list[str]) -> None:
@@ -228,8 +228,7 @@ def run_undo(*, yes: bool, output_json: bool) -> None:
     if record is None:
         raise StackMoveError(message="There is no move to undo")
     mover, _commands = _mover(root, require_uv_project(root), quiet=output_json)
-    if not yes:
-        click.confirm(f"Return from {record.target} to {record.source}?", abort=True)
+    confirm_action(f"Return from {record.target} to {record.source}?", yes=yes, abort=True)
     mover.undo(record)
     if output_json:
         echo_json(record.to_dict())

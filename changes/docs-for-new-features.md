@@ -5,6 +5,7 @@
 
 ### Fixed
 - phlo: a misspelled command with `--json` reports its error as JSON
+- phlo: `phlo migrate stack` in a script stops and says to pass `--yes`, like other commands, and no longer waits for an answer
 - phlo: `phlo authz sql --check` says first that nothing has changed yet
 - phlo-monitor: the tables that a model reads, and the ones that read it, are separated by commas and no longer run together
 - phlo-observatory: resolving an incident and loading a table in full no longer say that a second sign-in step is needed in a project that does not ask for one

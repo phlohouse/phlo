@@ -70,7 +70,10 @@ def _finished(root: Path, move_id: str, **fields: Any) -> None:
     (folder / "move.json").write_text(json.dumps(record.to_dict()))
 
 
-def test_a_move_asks_first_and_reports_what_it_did(project: Path, fake: FakeMove) -> None:
+def test_a_move_asks_first_and_reports_what_it_did(
+    project: Path, fake: FakeMove, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phlo.cli.output.is_interactive", lambda: True)
     assert _run("lake", answer="n\n").exit_code == 130
     assert fake.calls == []
     result = _run("lake", answer="y\n")
@@ -80,6 +83,18 @@ def test_a_move_asks_first_and_reports_what_it_did(project: Path, fake: FakeMove
     assert "marked as done: 5" in result.output
     assert "Views created: ok" in result.output
     assert "View broken was not created: no column" in result.output
+
+
+@pytest.mark.parametrize("args", [["lake"], ["--undo"], ["lake", "--json"], ["--undo", "--json"]])
+def test_a_script_is_never_asked(project: Path, fake: FakeMove, args: list[str]) -> None:
+    if "--undo" in args:
+        _finished(project, "1", status="completed")
+    result = _run(*args)
+    assert result.exit_code == 2, result.output
+    assert "--yes" in result.output
+    assert fake.calls == []
+    if "--json" in args:
+        assert result.stdout == ""
 
 
 def test_json_output_is_only_json(project: Path, fake: FakeMove) -> None:
@@ -185,8 +200,9 @@ def test_a_failed_move_exits_with_its_advice(
 
 @pytest.mark.parametrize("target", ["pond", "lake"])
 def test_a_project_that_runs_on_this_machine_moves_too(
-    project: Path, fake: FakeMove, target: str
+    project: Path, fake: FakeMove, target: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr("phlo.cli.output.is_interactive", lambda: True)
     fake.exec_service = None
     result = _run(target, answer="y\n")
     assert result.exit_code == 0, result.output
