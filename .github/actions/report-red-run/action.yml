@@ -10,6 +10,10 @@ inputs:
     description: red opens or updates the issue; green closes it if one is open.
     required: false
     default: red
+  details:
+    description: Markdown to add below the link to a red run.
+    required: false
+    default: ""
   assignee:
     description: GitHub login to assign a newly opened issue to
     required: false
@@ -27,6 +31,7 @@ runs:
         TITLE: ${{ inputs.title }}
         OUTCOME: ${{ inputs.outcome }}
         ASSIGNEE: ${{ inputs.assignee }}
+        DETAILS: ${{ inputs.details }}
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       run: |
         set -euo pipefail
@@ -42,7 +47,7 @@ runs:
             fi
             ;;
           red)
-            body="$(printf 'Run failed on %s: %s\n\nThis issue closes itself the next time this check is green.\n' "$(date -u +%Y-%m-%d)" "$RUN_URL")"
+            body="$(printf 'Run failed on %s: %s\n%s\nThis issue closes itself the next time this check is green.\n' "$(date -u +%Y-%m-%d)" "$RUN_URL" "${DETAILS:+$'\n'$DETAILS$'\n'}")"
             if [ -n "$number" ]; then
               gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
             else

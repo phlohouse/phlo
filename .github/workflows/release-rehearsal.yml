@@ -1,9 +1,10 @@
 name: Release Rehearsal
 
 # Run the release build and smoke (release-build.yml) exactly as Release does,
-# without publishing. It runs on the ReleaseX PR, on PRs that change release
-# machinery, and nightly on main, so a broken release path shows up when it
-# breaks rather than on release day. A rehearsal BOM is refused by publishing.
+# without publishing. It runs on the ReleaseX PR and nightly on main. After a
+# merge that changes release machinery, optional-checks.yml runs the same build,
+# so a broken release path shows up when it breaks rather than on release day.
+# A rehearsal BOM is refused by publishing.
 
 on:
   pull_request:
@@ -21,58 +22,25 @@ concurrency:
 jobs:
   select:
     name: rehearsal / select
+    # Of the pull requests, only ReleaseX's: merging it publishes.
+    if: >-
+      github.event_name == 'pull_request'
+      && github.head_ref == 'relx/release/monorepo/main-release-set'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      || github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 65
     permissions:
       contents: read
       actions: read
       checks: read
-    outputs:
-      run: ${{ steps.select.outputs.run }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        if: github.event_name == 'pull_request'
         with:
           persist-credentials: false
-          # The checked-out merge commit and its first parent (the current base).
-          fetch-depth: 2
-      - name: Decide whether this change needs a rehearsal
-        id: select
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" != pull_request ]; then
-            echo "run=$([ "$GITHUB_REF" = refs/heads/main ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Fork PRs cannot push rehearsal images; they never rehearse.
-          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
-            echo 'run=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$HEAD_REF" = relx/release/monorepo/main-release-set ]; then
-            echo 'run=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # Only what this PR changes: the merge commit against the current base.
-          # Diffing the event base against the head also counted every main
-          # commit a stale branch lacked, so a PR behind main rehearsed for
-          # main's release-path changes.
-          changed="$(git diff --name-only HEAD^1 HEAD)"
-          # Of the service files, only those of packages the release images or a
-          # default project install: the rehearsal starts no other service.
-          pattern='^(\.github/workflows/(release-|build-)|\.github/actions/report-red-run/|scripts/(release_|install_browser_driver|github_api|check_published_extras|generated_image_matrix|golden_path_common|run_golden_path)|security/container-waivers\.yml|relx\.toml|registry/support/|.*Dockerfile[^/]*$|packages/phlo-(airflow|api|dagster|dbos|minio|nessie|oauth2-proxy|observatory|observe-plugin|postgres|trino)/.*service\.yaml$)'
-          if grep -Eq "$pattern" <<< "$changed"; then
-            echo 'run=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'run=false' >> "$GITHUB_OUTPUT"
-          fi
       # Leave the runners to the checks a merge waits for (see optional-checks.yml).
       - name: Wait for the required checks to finish
-        if: github.event_name == 'pull_request' && steps.select.outputs.run == 'true'
+        if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -80,7 +48,6 @@ jobs:
 
   build:
     needs: select
-    if: needs.select.outputs.run == 'true'
     uses: ./.github/workflows/release-build.yml
     permissions:
       contents: read

@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -94,10 +95,8 @@ def test_nightly_still_runs_both_lanes_in_full() -> None:
         assert nightly[name]["uses"] == f"./.github/workflows/{name}.yml"
         assert name in nightly["nightly-status"]["needs"]
         steps = yaml.safe_load((workflows / f"{name}.yml").read_text())["jobs"]["select"]["steps"]
-        assert (
-            steps[-1]["env"]["BASE"]
-            == "${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}"
-        )
+        assert steps[-1]["env"]["BASE"] == "${{ inputs.base }}"
+        assert "with" not in nightly[name]
 
 
 WORKFLOWS = ROOT / ".github/workflows"
@@ -111,7 +110,7 @@ WORKFLOWS = ROOT / ".github/workflows"
         ({"packages/phlo-dagster/src/phlo_dagster/wap_runs.py"}, ["wap-matrix"]),
         ({"packages/phlo-dagster/src/phlo_dagster/deeper/wap_runs.py"}, []),
         ({"packages/phlo-hasura/tests/test_live_hasura.py"}, ["live-packages"]),
-        ({"scripts/run_golden_path.py"}, ["ducklake-stack"]),
+        ({"scripts/run_golden_path.py"}, ["ducklake-stack", "release-build"]),
         ({"docs/learn/load-the-shop.md", "docs/index.md"}, ["course"]),
         ({"docs/learn/meta.json"}, ["course"]),
         ({"packages/phlo-observatory/setup.py"}, ["course"]),
@@ -132,7 +131,7 @@ def test_a_change_starts_only_the_lanes_it_can_break(paths, expected) -> None:
 def test_optional_lanes_wait_for_the_required_checks() -> None:
     """Every lane is wired to its selection, and none takes a runner early."""
     jobs = yaml.safe_load((WORKFLOWS / "optional-checks.yml").read_text())["jobs"]
-    assert set(jobs) == {"select", "wait", *LANES.LANE_PATHS}
+    assert set(jobs) == {"select", "wait", *LANES.LANE_PATHS, "report"}
     assert "wait_for_required_check.py" in jobs["wait"]["steps"][-1]["run"]
     nightly = yaml.safe_load((WORKFLOWS / "nightly.yml").read_text())["jobs"]
     nightly_uses = {job.get("uses") for job in nightly.values()}
@@ -143,10 +142,11 @@ def test_optional_lanes_wait_for_the_required_checks() -> None:
             f"contains(fromJSON(needs.select.outputs.lanes), '{lane}') }}}}"
         )
         assert jobs[lane]["uses"] == f"./.github/workflows/{lane}.yml"
-        assert jobs[lane]["uses"] in nightly_uses
+        # The release build runs every night in Release Rehearsal.
+        assert jobs[lane]["uses"] in nightly_uses or lane == "release-build"
         triggers = yaml.safe_load((WORKFLOWS / f"{lane}.yml").read_text())[True]
         assert "pull_request" not in triggers
-        assert f".github/workflows/{lane}.yml" in LANES.LANE_PATHS[lane]
+        assert lane in LANES.optional_lanes({f".github/workflows/{lane}.yml"})
 
 
 def test_optional_lanes_leave_runners_for_the_next_pull_request() -> None:
@@ -156,16 +156,13 @@ def test_optional_lanes_leave_runners_for_the_next_pull_request() -> None:
     for lane in LANES.LANE_PATHS:
         rounds.setdefault(tuple(jobs[lane]["needs"][2:]), set()).add(lane)
     before: tuple[str, ...] = ()
-    for _ in range(3):
+    for _ in range(4):
         before = tuple(sorted(rounds.pop(before)))
         assert len(before) <= 3
     assert not rounds
 
 
 def test_rehearsal_starts_for_every_local_action_a_release_uses() -> None:
-    rehearsal = (WORKFLOWS / "release-rehearsal.yml").read_text()
-    pattern = re.search(r"pattern='([^']+)'", rehearsal)
-    assert pattern
     used = {
         action
         for name in WORKFLOWS.glob("*.yml")
@@ -174,8 +171,39 @@ def test_rehearsal_starts_for_every_local_action_a_release_uses() -> None:
     }
     assert used
     for action in used:
-        assert re.search(pattern[1], f"{action}/action.yml"), action
-    assert not re.search(pattern[1], ".github/actions/python-workspace/action.yml")
+        assert LANES.optional_lanes({f"{action}/action.yml"}) == ["release-build"], action
+    assert not LANES.optional_lanes({".github/actions/python-workspace/action.yml"})
+
+
+@pytest.mark.parametrize(
+    "path,rehearses",
+    [
+        ("packages/phlo-nessie/src/phlo_nessie/service.yaml", True),
+        ("packages/phlo-trino/src/phlo_trino/audit-service.yaml", True),
+        ("packages/phlo-hasura/src/phlo_hasura/service.yaml", False),
+        ("packages/phlo-superset/src/phlo_superset/Dockerfile", True),
+        ("scripts/release_stage.py", True),
+        ("registry/support/v1.json", True),
+        (".github/workflows/build-core-services.yml", True),
+        ("docs/notes.md", False),
+    ],
+)
+def test_release_machinery_starts_the_release_build(path, rehearses) -> None:
+    assert ("release-build" in LANES.optional_lanes({path})) is rehearses
+
+
+def test_the_release_build_covers_every_default_service() -> None:
+    """A package that joins the default install must also start rehearsing its service."""
+    extras = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"][
+        "optional-dependencies"
+    ]
+    defaults = {re.split(r"[<>=\[ ]", requirement)[0] for requirement in extras["defaults"]}
+    with_services = {path.parts[-4] for path in ROOT.glob("packages/*/src/*/*service.yaml")}
+    # Airflow and DBOS are not default services, but the release builds their images.
+    assert {f"phlo-{name}" for name in LANES.REHEARSED_SERVICES} == (defaults & with_services) | {
+        "phlo-airflow",
+        "phlo-dbos",
+    }
 
 
 PASSED = '[{"id": 1, "status": "completed", "conclusion": "success"}]'
@@ -245,6 +273,36 @@ def test_optional_lanes_start_once_no_required_check_needs_a_runner(
     assert module.main() == code
     assert clock[0] == seconds
     assert message in capsys.readouterr().out
+
+
+def test_a_release_is_waited_for_however_long_it_takes(monkeypatch, capsys) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "wait_for_required_check", ROOT / "scripts/wait_for_required_check.py"
+    )
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    slept: list[float] = []
+    # Two hours of publishing, one look that GitHub doesn't answer, then the end.
+    answers = ['{"total_count": 1}'] * 360 + [None, '{"total_count": 0}', '{"total_count": 0}']
+
+    def run(command, **_kwargs):
+        assert "actions/workflows/release-promotion.yml/runs" in command[4]
+        answer = answers.pop(0)
+        return subprocess.CompletedProcess(command, int(answer is None), answer or "", "502")
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "phlohouse/phlo")
+    monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=run))
+    monkeypatch.setattr(
+        module, "time", SimpleNamespace(monotonic=lambda: sum(slept), sleep=slept.append)
+    )
+    monkeypatch.setattr(sys, "argv", ["wait", "--release"])
+    assert module.main() == 0
+    assert (len(slept), answers) == (361, [])
+    assert "No release is running" in capsys.readouterr().out
+    steps = yaml.safe_load((WORKFLOWS / "optional-checks.yml").read_text())["jobs"]["wait"]["steps"]
+    assert steps[1]["if"] == "github.event_name == 'push'"
+    assert steps[1]["run"].endswith("wait_for_required_check.py --release")
 
 
 def test_waiting_jobs_may_read_checks_and_runs() -> None:

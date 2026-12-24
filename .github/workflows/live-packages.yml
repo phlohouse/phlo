@@ -5,19 +5,24 @@ name: Live packages
 # dependency, real containers started with `phlo services start`, and the
 # running service asked to do its job. Every package with a test module
 # marked `pytest.mark.live` gets its own job, so a new live test needs no
-# change here. Nightly runs every package. A pull request runs only the
-# packages whose live test it changes, or all of them when it changes the
-# shared harness, and a few at a time so other pull requests get runners.
+# change here. Nightly runs every package. Optional checks runs only the
+# packages whose live test changed, or all of them when the shared harness
+# changed, and a few at a time so pull requests get runners.
 
 on:
   workflow_call:
+    inputs:
+      base:
+        description: Commit to compare with to run only what changed. Empty runs everything.
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: live-packages-${{ github.ref }}
+  group: live-packages-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,14 +40,13 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          # The checked-out merge commit and its first parent (the current base).
-          fetch-depth: 2
       - name: Select the packages to run
         id: packages
         env:
-          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          BASE: ${{ inputs.base }}
         run: |
           set -euo pipefail
+          if [ -n "$BASE" ]; then git fetch --quiet --no-tags --depth=1 origin "$BASE"; fi
           packages="$(python3 scripts/select_optional_lanes.py live ${BASE:+--base "$BASE"})"
           echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
 
@@ -52,7 +56,7 @@ jobs:
     if: needs.select.outputs.packages != '[]'
     strategy:
       fail-fast: false
-      max-parallel: ${{ github.event_name == 'pull_request' && 4 || 20 }}
+      max-parallel: ${{ inputs.base && 4 || 20 }}
       matrix:
         package: ${{ fromJSON(needs.select.outputs.packages) }}
     runs-on: ubuntu-latest

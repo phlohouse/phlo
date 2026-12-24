@@ -51,15 +51,8 @@ jobs queue. Two rules keep that wait short:
   one queue wait. `pr / required` waits for at most four in a row, and a test
   holds it there. Do not add a job that only collects the results of others: a
   reusable workflow already fails when any of its jobs fails.
-- Optional lanes run only what the PR can break
-  (`scripts/select_optional_lanes.py`). **Live packages** runs the packages whose
-  live test changed, four at a time, or all of them when the shared harness
-  changes. **WAP matrix** runs Dagster, and Airflow when `phlo-airflow` changes.
-  **Course** does the course on phlohouse.com from an empty folder, as a reader
-  does, when its pages or what a GitHub install builds change
-  (`scripts/run_course.py`). Nightly runs the course, every live package and the
-  whole WAP matrix, TLS included. No optional lane is part of `pr / required`. To run one in full for a branch, start its
-  workflow by hand.
+- The slow live-stack lanes run on `main` after a merge, not on the pull request.
+  See [checks after a merge](#checks-after-a-merge).
 
 Image build caches are written on `main` only: by Nightly, and by image
 publishing and release builds that run there. GitHub lets a branch
@@ -71,18 +64,33 @@ Compiled Python packages follow the same rule: the `python-workspace` action sav
 them on `main`, so test workers don't each compile hundreds of packages again.
 Python checks them against the installed source by hash, so an old cache is safe.
 
-The slow live-stack lanes start only when `pr / required` has passed and no other
-pull request or merge queue entry is running its required checks, so they don't
-take runners from the checks a merge waits for. After an hour they start anyway.
-**Optional checks** (`optional-checks.yml`) starts them, and Release Rehearsal
-waits the same way. The lanes then run in three rounds of about six jobs, so the
-pull request that is pushed next finds free runners.
-If `pr / required` fails, they don't start, because the fix brings a new run; if a
-re-run of `pr / required` passes instead, re-run the failed wait job as well.
-They can finish after an auto-merged PR has merged. If your change
-needs one of them, wait for its result before you turn on auto-merge.
-`LANE_PATHS` in `scripts/select_optional_lanes.py` lists the changes that start
-each lane.
+### Checks after a merge
+
+Merge when `pr / required` passes; turn on auto-merge when you open the pull request.
+**Optional checks** (`optional-checks.yml`) then runs the slow lanes on `main`:
+
+- One run goes at a time, and only the newest merge waits for it. A run covers
+  everything merged since the last green run, so nothing is skipped, and a lane
+  that failed runs again after the next merge until it passes.
+- It runs only the lanes those changes can break. `LANE_PATHS` in
+  `scripts/select_optional_lanes.py` lists them. **Live packages** runs the
+  packages whose live test changed, four at a time, or all of them when the shared
+  harness changes. **WAP matrix** runs Dagster, and Airflow or DBOS when their
+  package changes. **Course** does the course on phlohouse.com from an empty
+  folder, as a reader does (`scripts/run_course.py`). **Release build** is the
+  [release rehearsal](#release-rehearsal) on amd64, without its signing.
+- It starts when no pull request or merge queue entry is running its required
+  checks, or after an hour, and never while a release is publishing. The lanes run
+  in four rounds of about six jobs, so the next pull request finds free runners.
+- A red run opens the issue `ci: main is broken`, or comments on it, with the failed
+  jobs and the merges since the last green run. Fix it or revert the merge at once.
+  The next green run closes the issue.
+
+To run the same lanes before a risky change merges, add the label `slow-checks` to
+its pull request and wait for them before you turn on auto-merge. They start once
+`pr / required` has passed; if it fails, they don't, because the fix brings a new
+run. ReleaseX's pull request always runs them. To run one lane in full for a branch,
+start its workflow by hand. Nightly runs every lane in full, TLS included.
 
 The ReleaseX PR is updated once a day instead of after every merge, and the
 agent reviews a PR when it opens instead of on every push. When several PRs are
@@ -107,8 +115,9 @@ environments.
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
 | Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk and container policy run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
+| After a merge | The slow live-stack lanes, and the release build, that the merged changes can break. A red run opens an issue. |
 | Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability, the course and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
-| Release Rehearsal | On the ReleaseX PR, release-machinery PRs and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
+| Release Rehearsal | On the ReleaseX PR and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
 | Release | On the ReleaseX merge commit: the release-mode dependency assessment, the same build and smoke, then publish the tested bytes. |
 
 `pr / required` records queue evidence after every selected lane finishes. The
@@ -279,25 +288,26 @@ a repository variable or secret.
 without publishing anything. It builds the distributions and images exactly as
 the release does, pins them in a BOM under `rehearsal-<sha>` image tags, and
 runs the artifact golden path against those bytes. The upgrade baseline is the
-latest published release. It runs on the ReleaseX PR, on PRs that change
-release machinery (release workflows and scripts, Dockerfiles, the
-`service.yaml` files of the default services and of Airflow, `relx.toml`, the
-support manifest and the local actions those workflows use), and nightly on main.
+latest published release. It runs on the ReleaseX PR and nightly on main.
+Optional checks runs the same build after a merge that changes release machinery:
+release workflows and scripts, Dockerfiles, the `service.yaml` files of the default
+services, Airflow and DBOS, `relx.toml`, the support manifest and the local actions
+those workflows use.
 
 A rehearsal BOM records `"rehearsal": true`, and publishing refuses it. The
-amd64 golden path must pass. PR rehearsals run the golden path on amd64 only;
+amd64 golden path must pass. On the PR and after a merge it runs on amd64 only;
 the nightly rehearsal and Release also run arm64, which reports without
 blocking. Images are still built for both architectures on every rehearsal.
-PR rehearsals also shorten the retained-volume upgrade part to the checks only
+Those runs also shorten the retained-volume upgrade part to the checks only
 an upgrade can fail (the transition, the retained rows, the restarted stack,
-readiness and the preview the upgrade brings); the fresh part on the same PR
+readiness and the preview the upgrade brings); the fresh part of the same run
 proves the rest of the Observatory journey. Nightly and Release rerun the whole
 journey on the upgraded stack, and the golden path refuses the shortened
 upgrade for a BOM that is not a rehearsal. It is not part of
 `pr / required`, but a red rehearsal on the ReleaseX PR means the release will
 fail.
 
-Scheduled Nightly, Release Rehearsal and mutation test failures open, or
+Scheduled Nightly, Release Rehearsal and mutation test failures also open, or
 comment on, one issue per workflow (`ci: nightly is failing`,
 `ci: nightly release rehearsal is failing`,
 `ci: weekly mutation tests are failing`), assigned to the maintainer. The

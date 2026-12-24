@@ -28,7 +28,9 @@ def _workflow(name: str) -> dict:
     return yaml.safe_load((WORKFLOW_ROOT / name).read_text(encoding="utf-8"))
 
 
-def _run_action(tmp_path: Path, outcome: str, open_issues: list[dict]) -> tuple[int, list[str]]:
+def _run_action(
+    tmp_path: Path, outcome: str, open_issues: list[dict], details: str = ""
+) -> tuple[int, list[str]]:
     """Run the action's script with a fake gh that records every call."""
     script = yaml.safe_load(ACTION.read_text(encoding="utf-8"))["runs"]["steps"][0]["run"]
     calls = tmp_path / "calls"
@@ -49,6 +51,7 @@ def _run_action(tmp_path: Path, outcome: str, open_issues: list[dict]) -> tuple[
         "TITLE": TITLE,
         "OUTCOME": outcome,
         "ASSIGNEE": "iamgp",
+        "DETAILS": details,
         "RUN_URL": "https://github.com/o/r/actions/runs/1",
         "GITHUB_REPOSITORY": "o/r",
     }
@@ -79,6 +82,14 @@ def test_green_without_an_issue_does_nothing_and_red_opens_one(tmp_path: Path) -
     assert code == 0
     assert len(calls) == 1 and calls[0].startswith("issue create ")
     assert TITLE in calls[0]
+
+
+@needs_shell
+def test_red_adds_the_details_it_is_given(tmp_path: Path) -> None:
+    details = "Failed jobs:\n\n- `wap` $(touch owned) %s"
+    _, calls = _run_action(tmp_path, "red", [], details)
+    assert "Failed jobs:  - `wap` $(touch owned) %s" in calls[0]
+    assert "This issue closes itself" in calls[0]
 
 
 @needs_shell

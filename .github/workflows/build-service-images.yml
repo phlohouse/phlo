@@ -20,7 +20,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: generated-service-images-${{ github.ref }}
+  # A rehearsal on main must neither hold up a release nor push it out of the queue.
+  group: generated-service-images-${{ inputs.rehearsal && github.run_id || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -35,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       # A rehearsal must leave runners for the checks a merge waits for.
-      max-parallel: ${{ github.event_name == 'pull_request' && 3 || 8 }}
+      max-parallel: ${{ inputs.rehearsal && contains(fromJSON('["pull_request","push"]'), github.event_name) && 3 || 8 }}
       matrix:
         target: ${{ fromJSON(inputs.targets) }}
         architecture:

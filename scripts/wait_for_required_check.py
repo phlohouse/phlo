@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Wait until a pull request's required check has passed and no other one needs a runner.
+"""Wait until a commit's required check has passed and no other one needs a runner.
 
 Optional lanes run this first, so that they do not take runners from the checks
-a merge waits for: the pull request's own, its entry in the merge queue, and those
-of other pull requests. A failed required check fails this step too, and the lanes do
+a merge waits for: the commit's own, those of the merge queue, and those of other
+pull requests. A failed required check fails this step too, and the lanes do
 not start: the fix brings a new run. After ``--timeout`` minutes they start anyway.
+
+``--release`` waits for a running release instead, however long it takes: until it has
+published, main names packages and images that do not exist.
 """
 
 from __future__ import annotations
@@ -19,6 +22,8 @@ from typing import Any
 REQUIRED = "pr / required"
 # The workflow that reports it, for pull requests and for the merge queue.
 REQUIRED_WORKFLOW = "pr.yml"
+# It looks at every push to main, and takes long only when it publishes.
+RELEASE_WORKFLOW = "release-promotion.yml"
 # A pull request that has just passed takes up to half a minute to enter the queue.
 QUIET_SECONDS = 60
 
@@ -44,10 +49,10 @@ def required_check_conclusion(sha: str) -> str | None:
     return newest["conclusion"] if newest["status"] == "completed" else None
 
 
-def required_checks_are_running() -> bool:
-    """Whether any pull request or merge queue entry still waits for its required checks."""
+def is_running(workflow: str) -> bool:
+    """Whether any run of this workflow has not finished; also when GitHub does not say."""
     for status in ("in_progress", "queued"):
-        answer = _github(f"actions/workflows/{REQUIRED_WORKFLOW}/runs", status=status, per_page="1")
+        answer = _github(f"actions/workflows/{workflow}/runs", status=status, per_page="1")
         if answer is None or answer["total_count"]:
             return True
     return False
@@ -55,10 +60,18 @@ def required_checks_are_running() -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sha", help="head commit of the pull request")
+    parser.add_argument("sha", nargs="?", help="commit whose required check must pass")
+    parser.add_argument("--release", action="store_true", help="wait for a running release")
     parser.add_argument("--timeout", type=float, default=60.0, help="minutes")
     parser.add_argument("--interval", type=float, default=20.0, help="seconds")
     args = parser.parse_args()
+    if args.release == bool(args.sha):
+        parser.error("give either a commit or --release")
+    if args.release:
+        while is_running(RELEASE_WORKFLOW):
+            time.sleep(args.interval)
+        print("No release is running")
+        return 0
     deadline = time.monotonic() + args.timeout * 60
     while (conclusion := required_check_conclusion(args.sha)) is None:
         if time.monotonic() >= deadline:
@@ -80,7 +93,7 @@ def main() -> int:
             )
             return 0
         time.sleep(args.interval)
-        if required_checks_are_running():
+        if is_running(REQUIRED_WORKFLOW):
             quiet_since = time.monotonic()
     print("No required checks are running")
     return 0
