@@ -314,6 +314,7 @@ Only the first is required.
 | `code_location` | The name under which it serves the assets. |
 | `exec_service_name()` | The container that commands run in, if there is one. |
 | `run_ref_tag_services` | The services that keep each run's branch. |
+| `looks_after_tables()` | Whether it runs the `maintenance` settings for the tables. `False` unless you say so, and Observatory then leaves those settings out. |
 
 ## Observatory pages
 

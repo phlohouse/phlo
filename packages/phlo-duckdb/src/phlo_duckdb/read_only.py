@@ -265,10 +265,11 @@ class DuckDBReadOnlyQuery:
                 attachment = table_store_attachment(read_only=True)
                 # Before the turn: the first start downloads the extensions.
                 conn = start_duckdb(attachment)
-                opened.callback(conn.close)
-                opened.enter_context(take_turn(attachment))
-                # Closed before the turn is over, whatever happens next.
-                opened.callback(conn.close)
+                try:
+                    opened.enter_context(take_turn(attachment))
+                finally:
+                    # Closed before the turn is over, or without one.
+                    opened.callback(conn.close)
                 open_store(conn, attachment)
             except Exception as exc:
                 ready.set()

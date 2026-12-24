@@ -217,12 +217,15 @@ def test_a_kind_that_loads_onto_a_branch_needs_tables_with_branches(monkeypatch,
     monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", lambda: [review])
     monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
     assert [kind["id"] for kind in wizard.list_source_kinds()] == (["review"] if branches else [])
+    if not branches:
+        assert "have no branches" in wizard.why_no_file_upload()
 
 
 def test_source_kinds_are_empty_without_ingestion_packages(monkeypatch):
     monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", list)
     monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
     assert wizard.list_source_kinds() == []
+    assert "No installed ingestion package" in wizard.why_no_file_upload()
 
 
 def test_authoring_providers_map_every_declared_contribution(monkeypatch):

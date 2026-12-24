@@ -25,7 +25,10 @@ from phlo_api.api.v1_jobs import _require_single_replica_actions
 from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
-from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
+from phlo_api.observatory_api.observatory_workflow_wizard import (
+    file_upload_source_kind,
+    why_no_file_upload,
+)
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
@@ -160,10 +163,7 @@ def _csv_prerequisites(
     upload_kind: Callable[[], dict[str, Any] | None] | None = None,
 ) -> None:
     if (upload_kind or file_upload_source_kind)() is None:
-        raise BackendUnavailableError(
-            "No installed ingestion package can load CSV uploads. "
-            "Install one that offers an upload source."
-        )
+        raise BackendUnavailableError(why_no_file_upload())
     if operation != "v1_csv_candidate_preview":
         require_scope(request, "project:write")
     if operation in {"v1_csv_destination", "v1_csv_candidate_plan", "v1_csv_candidate_load"}:

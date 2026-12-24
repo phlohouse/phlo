@@ -362,7 +362,9 @@ function LoadingFields({
         <Field>
           <FieldLabel htmlFor="mz-job">How to run it</FieldLabel>
           {op.locked ? (
-            <Mono>{op.job || 'The table by itself'}</Mono>
+            <Mono>
+              {op.job ? formatJobLabel(op.job) : 'The table by itself'}
+            </Mono>
           ) : (
             <Select
               id="mz-job"
@@ -564,7 +566,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           <span>
             {op.ready.job_selection === 'automatic'
               ? 'The table by itself'
-              : op.ready.job_name}{' '}
+              : formatJobLabel(op.ready.job_name)}{' '}
             · its code as of{' '}
             <Mono>{op.ready.job_snapshot_id?.slice(0, 12)}</Mono>
           </span>
@@ -709,7 +711,10 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
             </DialogTitle>
             <DialogDescription>
               <Mono className="text-foreground">{assetId}</Mono> · via{' '}
-              <Mono>{op.job || 'The table by itself'}</Mono> · {env}
+              <Mono>
+                {op.job ? formatJobLabel(op.job) : 'The table by itself'}
+              </Mono>{' '}
+              · {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>

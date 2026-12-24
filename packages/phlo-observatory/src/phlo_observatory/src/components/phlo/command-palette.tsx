@@ -14,7 +14,7 @@ import {
 import { getAllTables } from '@/lib/data/api/tables'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
-import { cn } from '@/lib/utils'
+import { cn, formatJobLabel } from '@/lib/utils'
 import { Kbd } from '@/components/ui/separator'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
@@ -189,7 +189,7 @@ function CommandPalette({
           ...pipelines.jobs.map((job): Cmd => ({
             id: `job:${job.id}`,
             group: 'Jobs',
-            label: job.id,
+            label: formatJobLabel(job.id),
             mono: true,
             icon: (
               <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>

@@ -1,5 +1,6 @@
 /** Collects and validates an asset backfill request. */
 import * as React from 'react'
+import { formatJobLabel } from '@/lib/utils'
 import { backfillAsset } from '@/lib/data/api/assets'
 import { Mono } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
@@ -82,14 +83,17 @@ function BackfillRequestFields({
           <FieldLabel>Job</FieldLabel>
           {locked ? (
             <div className="flex h-9 items-center rounded-lg border border-input bg-card px-3 opacity-50">
-              <Mono>{job}</Mono>
+              <Mono>{formatJobLabel(job)}</Mono>
             </div>
           ) : (
             <Select
               value={job}
               onValueChange={setJob}
               className="font-mono text-[13px]"
-              options={jobs.map((name) => ({ value: name, label: name }))}
+              options={jobs.map((name) => ({
+                value: name,
+                label: formatJobLabel(name),
+              }))}
             />
           )}
         </Field>

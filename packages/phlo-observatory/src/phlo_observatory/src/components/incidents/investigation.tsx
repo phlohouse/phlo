@@ -1,6 +1,7 @@
 /** What phlo recorded when it noticed an incident, beside how the table is doing now. */
 import { Link } from '@tanstack/react-router'
 import { dayAndClock } from '@/lib/time'
+import { formatJobLabel } from '@/lib/utils'
 import { sentence } from '@/lib/words'
 import { SchemaDecisions } from '@/components/incidents/schema-decisions'
 import { Facts } from '@/components/ui/facts'
@@ -231,7 +232,7 @@ export function Investigation({
                 search={{ env }}
                 className="font-mono text-[12.5px]"
               >
-                {job.id}
+                {formatJobLabel(job.id)}
               </Link>
             ))}
           </div>

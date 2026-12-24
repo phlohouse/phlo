@@ -43,7 +43,10 @@ from phlo_api.observatory_api.dagster import (
     resolve_dagster_url,
 )
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
-from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
+from phlo_api.observatory_api.observatory_workflow_wizard import (
+    file_upload_source_kind,
+    why_no_file_upload,
+)
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -865,8 +868,5 @@ def _upload_source() -> dict[str, Any]:
     """Return the installed source kind that writes reviewed CSV uploads."""
     kind = file_upload_source_kind()
     if kind is None:
-        raise BackendUnavailableError(
-            "No installed ingestion package can load CSV uploads. "
-            "Install one that offers an upload source."
-        )
+        raise BackendUnavailableError(why_no_file_upload())
     return kind

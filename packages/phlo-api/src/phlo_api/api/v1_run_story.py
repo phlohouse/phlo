@@ -289,15 +289,10 @@ _ASKED_IN = {
 def _launched_by(run: Run) -> str | None:
     """What started a run, when the orchestrator recorded it."""
     tags = run.tags
-    schedule = next(
-        filter(
-            None,
-            map(tags.get, ("dagster/schedule_name", "phlo/schedule_name", "dagster/sensor_name")),
-        ),
-        None,
-    )
-    if schedule:
-        return f"schedule {schedule}"
+    for kind in ("schedule", "sensor"):
+        name = tags.get(f"phlo/{kind}_name") or tags.get(f"dagster/{kind}_name")
+        if name:
+            return f"{kind} {name}"
     operation = tags.get("phlo/operation")
     return _ASKED_IN.get(operation, operation.replace("_", " ")) if operation else None
 

@@ -251,6 +251,22 @@ def file_upload_source_kind() -> dict[str, Any] | None:
     return source_kind_for_flow("file-upload")
 
 
+def why_no_file_upload() -> str:
+    """Say what is missing when no source kind loads reviewed file uploads."""
+    if any(
+        (contribution.get("metadata") or {}).get("browser_flow") == "file-upload"
+        for contribution in list_workflow_wizard_contributions()
+    ):
+        return (
+            "This project's tables have no branches, so an upload can't wait on one for review. "
+            "Make a table from the file instead."
+        )
+    return (
+        "No installed ingestion package can load CSV uploads. "
+        "Install one that offers an upload source."
+    )
+
+
 def list_source_kinds() -> list[dict[str, Any]]:
     """Return the source kinds the installed packages can add, for the Sources page.
 
