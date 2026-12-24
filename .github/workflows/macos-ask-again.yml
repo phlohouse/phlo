@@ -4,7 +4,6 @@ name: macOS, ask again
 # the jobs of the latest macOS run on main that never got one.
 
 on:
-  workflow_dispatch:
   schedule:
     - cron: "35 * * * *"
 
