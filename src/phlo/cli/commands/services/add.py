@@ -181,8 +181,19 @@ def add_cmd(
         return
     with progress_on_stderr(output_json):
         result = _add_services(service_name, profiles, services, no_start)
+        _offer_write_audit_publish(result)
     if output_json:
         echo_json(result)
+
+
+def _offer_write_audit_publish(result: dict[str, object]) -> None:
+    """Say that write-audit-publish is possible, when a new service is what makes it so."""
+    from phlo.wap_offer import WAP_OFFER, offered_by
+
+    # A catalogue's service has the catalogue's name.
+    names = result.get("enabled")
+    if isinstance(names, list) and offered_by(Path.cwd()) in names:
+        click.echo(f"\n{WAP_OFFER}")
 
 
 @dataclass(frozen=True, slots=True)

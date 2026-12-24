@@ -457,6 +457,9 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
     store = _object_store_diagnostic(verbose)
     if store is not None:
         results.append(store)
+    offer = _write_audit_publish_diagnostic(Path.cwd())
+    if offer is not None:
+        results.append(offer)
     return results
 
 
@@ -576,6 +579,25 @@ def _object_store_diagnostic(verbose: bool) -> DiagnosticResult | None:
             {"error": str(exc)} if verbose else {},
         )
     return DiagnosticResult("project.object_store", "Project", DiagnosticStatus.OK, summary)
+
+
+def _write_audit_publish_diagnostic(project_dir: Path) -> DiagnosticResult | None:
+    """Say that write-audit-publish is possible and off; it is a choice, so never a warning."""
+    from phlo.wap_offer import offered_by
+
+    try:
+        catalog = offered_by(project_dir)
+    except Exception:  # a broken phlo.yaml or package has a check of its own
+        return None
+    if catalog is None:
+        return None
+    return DiagnosticResult(
+        "project.write_audit_publish",
+        "Project",
+        DiagnosticStatus.OK,
+        f"write-audit-publish is off, and {catalog} can do it: "
+        "`phlo settings set wap.enabled=true` checks new data before anyone sees it",
+    )
 
 
 def _backup_schedule_diagnostic(project_dir: Path) -> DiagnosticResult | None:

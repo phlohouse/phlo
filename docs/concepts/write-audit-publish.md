@@ -33,7 +33,15 @@ It needs a catalog with branches. The default stack, `lake`, has them in Nessie.
 
 ## Turn it on
 
-In `phlo.yaml`:
+It is off until you choose it. When the project's catalog has branches, `phlo init` asks whether you want it. You can also answer in the command:
+
+```bash
+uvx --python 3.14 --from "phlo[defaults]" phlo init shop --wap
+```
+
+If you add such a catalog later, `phlo services add` and `phlo doctor` tell you that you can turn it on.
+
+In a project you already have, turn it on in `phlo.yaml`:
 
 ```yaml
 wap:

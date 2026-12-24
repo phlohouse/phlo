@@ -59,10 +59,19 @@ def _stacks(root: Path, target_name: str) -> tuple[ProjectStack, ProjectStack]:
 def stack_edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackEdit:
     """What a move writes in the project's files."""
     from phlo.orchestrators.selection import get_active_orchestrator
+    from phlo.project_settings import is_on
 
+    files = read_project_files(root)
+    if is_on(files.document, "wap.enabled") and not target.branches:
+        raise StackMoveError(
+            message=(
+                "This project uses write-audit-publish, which needs a catalogue with branches. "
+                f"The {target.name} stack has none"
+            ),
+            suggestions=["Turn it off first: phlo settings set wap.enabled=false"],
+        )
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
     try:
-        files = read_project_files(root)
         settings = files.changed(
             switch_config(files.document, source, target, get_active_orchestrator().metadata.name)
         )

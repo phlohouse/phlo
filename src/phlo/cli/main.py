@@ -26,12 +26,12 @@ from phlo.cli.commands.doctor import doctor_cmd
 from phlo.cli.commands.support import support_group
 from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
 from phlo.cli.lazy import LazyPhloGroup
-from phlo.cli.output import echo_json, json_envelope, json_option, user_error
+from phlo.cli.output import echo_json, is_interactive, json_envelope, json_option, user_error
 from phlo.cli.python_support import NEWEST_SUPPORTED
 from phlo.cli.templates.models import TemplateRenderContext
 from phlo.cli.templates.registry import get_template, missing_required_packages
 from phlo.cli.templates.registry import list_templates as get_project_templates
-from phlo.cli.templates.stacks import DEFAULT_STACK, ORCHESTRATORS, STACKS, TRANSFORMS
+from phlo.cli.templates.stacks import DEFAULT_STACK, ORCHESTRATORS, STACKS, TRANSFORMS, ProjectStack
 from phlo.logging import get_logger, setup_logging
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 
@@ -535,6 +535,16 @@ def _has_existing_content(project_dir: Path) -> bool:
     default=None,
     help="Region of the --object-store bucket (S3), for example eu-west-2.",
 )
+@click.option(
+    "--wap/--no-wap",
+    "wap",
+    default=None,
+    show_default="off; a terminal asks when the catalogue has branches",
+    help=(
+        "Write-audit-publish: runs write to a private copy, which goes live when their "
+        "checks pass. Needs a catalogue with branches, such as Nessie."
+    ),
+)
 @click.option("--force", is_flag=True, help="Initialize in non-empty directory")
 @click.option("--list-templates", is_flag=True, help="List available project templates and exit.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
@@ -547,6 +557,7 @@ def init(
     orchestrator: str | None,
     object_store: str | None,
     region: str | None,
+    wap: bool | None,
     force: bool,
     list_templates: bool,
     output_json: bool,
@@ -565,6 +576,7 @@ def init(
         phlo init shop --stack pond        # One shared machine, few services
         phlo init shop --transform phlo-transform  # SQL models without dbt
         phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
+        phlo init shop --wap               # Check new data before anyone sees it
         phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
         phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
         phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -609,6 +621,7 @@ def init(
     orchestrator = orchestrator or STACKS[stack].orchestrator
     transform = transform or STACKS[stack].transform
     _check_object_store_options(stack, object_store, region)
+    can_wap = wap is not False and _has_branches(STACKS[stack], needed=bool(wap))
 
     # Check if directory exists and is not empty
     if project_dir.exists() and _has_existing_content(project_dir) and not force:
@@ -617,6 +630,8 @@ def init(
             details=["Use --force to initialize anyway."],
             reason_code="directory_not_empty",
         )
+    if wap is None and can_wap and is_interactive():
+        wap = _ask_for_wap()
     # Snapshot for rollback: a failed render must not leave a half-built project.
     project_existed = project_dir.exists()
     before = set(project_dir.rglob("*")) if project_existed else set()
@@ -632,6 +647,7 @@ def init(
             object_store,
             region,
             orchestrator=orchestrator,
+            wap=bool(wap),
         )
         next_steps = _with_object_store_steps(
             _render_next_steps(selected_template, orchestrator, stack), object_store
@@ -648,6 +664,7 @@ def init(
                         "object_store": object_store,
                         "transform": transform,
                         "orchestrator": orchestrator,
+                        "wap": bool(wap),
                         "generated_paths": list(selected_template.metadata.generated_paths),
                         "next_steps": (
                             [f"cd {project_dir}", *next_steps]
@@ -672,7 +689,9 @@ def init(
             click.echo(f"  {step_number}. {next_step}")
             step_number += 1
 
-        click.echo("\nDocumentation: https://phlohouse.com/docs")
+        click.echo(
+            f"{_wap_note(wap) if can_wap else ''}\nDocumentation: https://phlohouse.com/docs"
+        )
 
     except click.ClickException:
         _rollback_failed_init(project_dir, project_existed, before)
@@ -724,6 +743,46 @@ def _check_object_store_options(stack: str, object_store: str | None, region: st
         )
 
 
+def _has_branches(stack: ProjectStack, *, needed: bool) -> bool:
+    """Whether the catalogue a new project gets keeps branches, as its package declares.
+
+    Where the package is not installed yet (the project installs it), the stack says.
+    """
+    from phlo.wap_offer import catalog_branches
+
+    catalog = stack.capabilities["catalog"]
+    declared = catalog_branches(catalog)
+    found = stack.branches if declared is None else declared
+    if needed and not found:
+        raise click.UsageError(
+            "--wap needs a catalogue with branches, such as Nessie. "
+            f"The {stack.name} stack uses {catalog}, which has none"
+        )
+    return found
+
+
+def _wap_note(wap: bool | None) -> str:
+    """What init's last lines say about write-audit-publish."""
+    from phlo.wap_offer import WAP_OFFER
+
+    if wap:
+        return (
+            "\nWrite-audit-publish is on: new data goes live when its checks pass.\n"
+            "Start runs with `phlo materialize`, a schedule or Observatory.\n"
+        )
+    return f"\n{WAP_OFFER}\n"
+
+
+def _ask_for_wap() -> bool:
+    """Offer write-audit-publish, with what it costs. Enter leaves it off."""
+    click.echo(
+        "\nWrite-audit-publish keeps new data in a private copy until its checks pass.\n"
+        "Data then appears up to a minute later, and someone has to look at a failed check.\n"
+        "You can change this later."
+    )
+    return click.confirm("Turn it on?", default=False)
+
+
 def _with_object_store_steps(next_steps: list[str], object_store: str | None) -> list[str]:
     """Put the bucket's credentials in right after ``uv sync``, before anything talks to it."""
     if not object_store:
@@ -747,6 +806,7 @@ def _create_project_structure(
     region: str | None = None,
     *,
     orchestrator: str = "dagster",
+    wap: bool = False,
 ):
     """Resolve the named project template, validate its packages, apply stack and transform."""
     from phlo.cli.templates.stacks import (
@@ -754,6 +814,7 @@ def _create_project_structure(
         apply_orchestrator,
         apply_stack,
         apply_transform,
+        apply_write_audit_publish,
         object_store_for,
     )
 
@@ -804,6 +865,11 @@ def _create_project_structure(
             apply_object_store(project_dir, object_store, region)
         except ValueError as exc:
             raise click.ClickException(str(exc)) from exc
+    if wap:
+        try:
+            apply_write_audit_publish(project_dir)
+        except ValueError as exc:
+            raise click.ClickException(f"Template '{template}' cannot use --wap: {exc}") from exc
     return selected_template
 
 

@@ -2571,6 +2571,7 @@ Examples:
     phlo init shop --stack pond        # One shared machine, few services
     phlo init shop --transform phlo-transform  # SQL models without dbt
     phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
+    phlo init shop --wap               # Check new data before anyone sees it
     phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
     phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
     phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -2591,6 +2592,7 @@ Supports `--json`.
 | `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on puddle). One of `dagster`, `airflow`, `dbos`. |  |
 | `--object-store` `TEXT` | Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist. |  |
 | `--region` `TEXT` | Region of the --object-store bucket (S3), for example eu-west-2. |  |
+| `--wap`, `--no-wap` | Write-audit-publish: runs write to a private copy, which goes live when their checks pass. Needs a catalogue with branches, such as Nessie. |  |
 | `--force` | Initialize in non-empty directory. |  |
 | `--list-templates` | List available project templates and exit. |  |
 | `--json` | Emit machine-readable JSON. |  |

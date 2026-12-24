@@ -7167,6 +7167,24 @@
           "type": "text"
         },
         {
+          "default": null,
+          "envvar": null,
+          "help": "Write-audit-publish: runs write to a private copy, which goes live when their checks pass. Needs a catalogue with branches, such as Nessie.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "wap",
+          "nargs": 1,
+          "options": [
+            "--wap"
+          ],
+          "required": false,
+          "secondary_options": [
+            "--no-wap"
+          ],
+          "type": "boolean"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Initialize in non-empty directory",

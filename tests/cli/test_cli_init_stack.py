@@ -9,6 +9,11 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
+from phlo import wap_offer
+from phlo.application.discovery import discover_capabilities
+from phlo.capabilities.resolver import resolve_capability
+from phlo.capabilities.support import CapabilitySupport
+from phlo.cli import main as cli_main
 from phlo.cli.commands.services.utils import (
     api_provider_extras,
     installed_query_engines,
@@ -16,11 +21,13 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.main import cli
 from phlo.cli.templates.stacks import (
     STACKS,
+    ProjectStack,
     current_stack,
     switch_config,
     switch_extras,
 )
 from phlo.config.yaml_blocks import render_changes
+from phlo.config_schema import ProjectConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DUCKLAKE = {"table_store": "ducklake", "catalog": "ducklake", "query_engine": "duckdb"}
@@ -108,6 +115,84 @@ def test_lake_is_the_default(tmp_path: Path) -> None:
     assert '"phlo[defaults]"' in (project / "pyproject.toml").read_text()
     config = yaml.safe_load((project / "phlo.yaml").read_text())
     assert config["capabilities"]["defaults"] == {"table_store": "iceberg", "query_engine": "trino"}
+
+
+def test_write_audit_publish_is_off_unless_chosen(tmp_path: Path) -> None:
+    _, config, output = _init(tmp_path / "plain")
+    assert "wap" not in config
+    # Without a terminal nobody is asked, so the output says how to turn it on.
+    assert "phlo settings set wap.enabled=true" in output
+    _, config, output = _init(tmp_path / "declined", "--no-wap")
+    assert "wap" not in config and "wap.enabled" not in output
+
+
+@pytest.mark.parametrize("orchestrator", ["dagster", "airflow", "dbos"])
+def test_write_audit_publish_can_be_chosen(tmp_path: Path, orchestrator: str) -> None:
+    options = ("--wap", "--orchestrator", orchestrator, "--template", "csv-batch")
+    _, config, output = _init(tmp_path / "proj", *options)
+    assert ProjectConfig.model_validate(config).wap.enabled
+    assert "Write-audit-publish is on" in output
+
+
+@pytest.mark.parametrize(("answer", "chosen"), [("y\n", True), ("n\n", False), ("\n", False)])
+def test_a_terminal_is_asked_on_a_stack_with_branches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, answer: str, chosen: bool
+) -> None:
+    monkeypatch.setattr(cli_main, "is_interactive", lambda: True)
+    project = tmp_path / "proj"
+    result = CliRunner().invoke(cli, ["init", str(project)], input=answer)
+    assert result.exit_code == 0, result.output
+    assert "Turn it on? [y/N]" in result.output
+    config = yaml.safe_load((project / "phlo.yaml").read_text(encoding="utf-8"))
+    assert config.get("wap", {}).get("enabled", False) is chosen
+
+
+@pytest.mark.parametrize("options", [("--stack", "puddle"), ("--stack", "pond"), ("--wap",)])
+def test_nobody_is_asked_what_is_settled_already(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, options: tuple[str, ...]
+) -> None:
+    monkeypatch.setattr(cli_main, "is_interactive", lambda: True)
+    _, _, output = _init(tmp_path / "proj", *options)
+    assert "Turn it on?" not in output and "wap.enabled" not in output
+
+
+@pytest.mark.parametrize("stack", ["puddle", "pond"])
+def test_write_audit_publish_is_refused_without_branches(tmp_path: Path, stack: str) -> None:
+    project = tmp_path / "proj"
+    result = CliRunner().invoke(cli, ["init", str(project), "--stack", stack, "--wap"])
+    assert result.exit_code == 2
+    assert "needs a catalogue with branches" in result.output
+    assert not project.exists()
+
+
+@pytest.mark.parametrize(
+    ("stack", "declared", "offered"),
+    [
+        ("pond", True, True),  # What the catalogue's package declares decides, on any stack.
+        ("lake", False, False),
+        ("lake", None, True),  # Not installed yet: the project installs the stack's own.
+        ("puddle", None, False),
+    ],
+)
+def test_the_installed_catalogue_decides_whether_it_is_offered(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    stack: str,
+    declared: bool | None,
+    offered: bool,
+) -> None:
+    monkeypatch.setattr(wap_offer, "catalog_branches", lambda _name: declared)
+    _, _, output = _init(tmp_path / "proj", "--stack", stack)
+    assert ("wap.enabled=true" in output) is offered
+
+
+@pytest.mark.parametrize("stack", STACKS.values(), ids=lambda stack: stack.name)
+def test_a_stack_has_branches_when_its_catalogue_does(stack: ProjectStack) -> None:
+    """`phlo init` runs before the project's packages are there to ask."""
+    discover_capabilities()
+    catalog = resolve_capability("catalog", stack.capabilities["catalog"])
+    support = catalog.support if catalog else CapabilitySupport()
+    assert stack.branches is (support.supports_refs and support.supports_promote)
 
 
 def test_unknown_stack_is_refused(tmp_path: Path) -> None:

@@ -42,6 +42,7 @@ What speaks against it: a new project is not protected from bad rows that only a
 - With the policy on, readers see either the old tables or the checked new ones.
 - A run that fails its checks leaves a branch that someone has to look at and discard.
 - Later ADRs build on this one: approval by a person ([ADR 0093](0093-approval-before-publish.md)), Airflow ([ADR 0124](0124-write-audit-publish-on-airflow.md)), evidence ([ADR 0125](0125-wap-evidence-follows-the-run.md)) and a target that moved ([ADR 0128](0128-rebase-wap-runs-onto-a-moved-target.md)).
+- `phlo init` offers the policy when the project's catalogue declares branches, whichever package provides it, and leaves it off unless the person says yes. `phlo services add` and `phlo doctor` mention it in a project that gains such a catalogue later (December 2026).
 
 ## Alternatives considered
 
