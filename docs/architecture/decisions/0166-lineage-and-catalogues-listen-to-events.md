@@ -21,6 +21,23 @@ Within its first six weeks the project used Marquez, DataHub and OpenMetadata in
 3. **A catalogue that is down does not stop a run.** The failure is logged.
 4. **None of them is part of the default stack.** OpenMetadata and phlo-catalog are two packages for the same place.
 
+## Why this makes sense (written afterwards)
+
+No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
+
+For dropping Marquez:
+
+- **It shows lineage only.** The notes that came with DataHub also name owners, documentation and lineage of columns as what the new tool adds.
+- **It needed code in the loads.** A sensor and a separate asset sent the events for Airbyte.
+
+For dropping DataHub:
+
+- **It was too big for the stack.** It added 9 of the 22 services in the Compose file, among them Kafka, MySQL and OpenSearch. DataHub's own guide names 8 GB of memory as its tested setup.
+- **There was little to look up.** One source and a handful of tables do not need a catalogue with a search engine. Dagster showed the lineage already.
+- **It went out together with Airbyte**, in the change that brought the stack down to what a small team can run.
+
+What speaks against it: without a catalogue, someone who is not an engineer has no page to look up a table and its owner. OpenMetadata came back as an option for that three weeks later, and today Observatory and phlo-catalog do it too.
+
 ## Consequences
 
 - Another catalogue can be added without changing a load.
@@ -29,7 +46,7 @@ Within its first six weeks the project used Marquez, DataHub and OpenMetadata in
 
 ## Alternatives considered
 
-- **Marquez and DataHub.** Both were used and removed. No reason is recorded.
+- **Marquez and DataHub.** Both were used and removed. See the reasons above.
 
 ## Related
 

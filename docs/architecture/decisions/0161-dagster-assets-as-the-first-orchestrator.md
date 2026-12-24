@@ -20,6 +20,16 @@ The first version had three separate jobs for loading, transforming and checking
 2. **Order, lineage and backfills follow from the assets.** Nobody writes a separate graph.
 3. **Dagster is the default orchestrator** of the lake.
 
+## Why this makes sense (written afterwards)
+
+No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
+
+- **Phlo is about tables, and so are Dagster's assets.** In Dagster the asset comes first, and the run follows from it. Airflow and Prefect start from tasks. With those, Phlo would have had to keep its own list of which table comes from which.
+- **What a lakehouse needs was already there in October 2025**: days as partitions, backfills, checks that belong to a table, and a graph of all tables. Airflow got partitions for its assets only in version 3.2, in 2026.
+- **It is Python**, like the loads and the checks, and it reads a dbt project as one asset for each model.
+
+What speaks against it: Dagster needs several processes and a database, and used 813 MB while idle in the measurement of [ADR 0136](0136-dbos-as-an-orchestrator-without-services.md). Airflow is also more widely used. That is why both others were added later, and why the default is only a default.
+
 ## Consequences
 
 - One asset, or an asset and all that depends on it, can be run on its own.
@@ -29,7 +39,7 @@ The first version had three separate jobs for loading, transforming and checking
 ## Alternatives considered
 
 - **Keep the jobs.** Rejected for the reasons above.
-- **Another orchestrator.** No comparison is recorded.
+- **Airflow or Prefect.** No comparison was recorded at the time. See the reasons above.
 
 ## Related
 
