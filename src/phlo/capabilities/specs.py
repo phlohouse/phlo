@@ -217,6 +217,10 @@ class WatchSpec:
             raise ValueError("WatchSpec.interval_seconds must be at least 1")
 
 
+# The ``cron`` of an asset that the project's own schedule must not start either.
+NO_SCHEDULE = "never"
+
+
 @dataclass(frozen=True, slots=True)
 class RunSpec:
     """Execution details for an asset."""

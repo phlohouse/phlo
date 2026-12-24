@@ -146,20 +146,33 @@ class Session:
             if ended <= {SUCCESS, FAILED, SKIPPED}:
                 self.outcome(run, unit).set_result(FAILED if FAILED in ended else SUCCESS)
 
-    def missing_upstream(self, run: int, unit: int) -> str | None:
-        """Why a unit cannot be built, when an asset it needs was not built in its run."""
+    def missing_upstream(self, run: int, unit: int) -> dict[str, str]:
+        """The unit's assets that cannot be built, and why: one they need was not built.
+
+        The rest of a group does not need it, and is built without them.
+        """
         planned = self.plan["runs"][run]
         edges = {key: set(spec.deps) for key, spec in self.project.assets.items()}
         assets = set(planned["units"][unit]["assets"])
-        needed = reachable(assets, edges) - assets
         states = {
-            row["state"]
+            row["asset"]: row["state"]
             for row in self.store.assets_of(self.launch_id)
-            if row["run_id"] == planned["run_id"] and row["asset"] in needed
+            if row["run_id"] == planned["run_id"] and row["asset"] not in assets
         }
-        if FAILED in states:
-            return "an asset upstream of it failed"
-        return "an asset upstream of it was skipped" if states - {SUCCESS} else None
+        missing: dict[str, str] = {}
+        for asset in planned["units"][unit]["assets"]:
+            needed = {states[key] for key in reachable({asset}, edges) if key in states}
+            if FAILED in needed:
+                missing[asset] = "an asset upstream of it failed"
+            elif needed - {SUCCESS}:
+                missing[asset] = "an asset upstream of it was skipped"
+        return missing
+
+    def work(self, run: int, unit: int) -> dict[str, Any]:
+        """The unit as it can be built, once everything upstream of it has ended."""
+        planned = self.plan["runs"][run]["units"][unit]
+        missing = self.missing_upstream(run, unit)
+        return {**planned, "assets": [key for key in planned["assets"] if key not in missing]}
 
     @contextmanager
     def writing(self, assets: list[str], label: str) -> Generator[None]:
@@ -260,7 +273,7 @@ def _note_loads(session: Session, run_id: str, assets: list[str]) -> None:
 def _materialize(run: int, unit: int) -> list[dict[str, Any]]:
     session = _current()
     planned = session.plan["runs"][run]
-    work = planned["units"][unit]
+    work = session.work(run, unit)
     label = ", ".join(work["assets"])
     spec = session.project.assets.get(work["assets"][0])
     limit = spec.run.max_runtime_seconds if spec is not None and spec.run is not None else None
@@ -312,10 +325,9 @@ def _is_blocking(session: Session, check: Mapping[str, str]) -> bool:
     return next((c.blocking for c in declared if c.name == check["name"]), True)
 
 
-def _build(session: Session, run: int, unit: int) -> str:
+def _build(session: Session, run: int, unit: int, work: Mapping[str, Any]) -> str:
     """Build a unit and run its checks; record and return how it ended."""
     planned = session.plan["runs"][run]
-    work = planned["units"][unit]
     assets, run_id = work["assets"], planned["run_id"]
     label = ", ".join(assets)
     session.store.update_assets(run_id, assets, moment="started_at", state="running")
@@ -413,25 +425,23 @@ def unit_workflow(launch_id: str, run: int, unit: int) -> str:
     for upstream in work["upstream"]:
         session.outcome(run, upstream).result()
     missing = session.missing_upstream(run, unit)
-    if missing:
-        state = SKIPPED
+    for reason in dict.fromkeys(missing.values()):
+        skipped = [asset for asset in work["assets"] if missing.get(asset) == reason]
         session.store.update_assets(
-            planned["run_id"],
-            work["assets"],
-            state=SKIPPED,
-            finished_at=time.time(),
-            error=missing,
+            planned["run_id"], skipped, state=SKIPPED, finished_at=time.time(), error=reason
         )
         session.emit(
             "finished",
             run_id=planned["run_id"],
-            unit=", ".join(work["assets"]),
+            unit=", ".join(skipped),
             state=SKIPPED,
-            message=missing,
+            message=reason,
         )
-    else:
+    state = SKIPPED
+    work = session.work(run, unit)
+    if work["assets"]:
         with session.writing(work["assets"], ", ".join(work["assets"])):
-            state = _build(session, run, unit)
+            state = _build(session, run, unit, work)
     future = session.outcome(run, unit)
     if not future.done():
         future.set_result(state)

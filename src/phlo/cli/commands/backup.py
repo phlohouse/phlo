@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -12,6 +12,9 @@ from phlo.cli.commands.backup_remote import remote_group
 from phlo.cli.commands.backup_settings import set_backup_setting
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope
+
+if TYPE_CHECKING:
+    from phlo.backup.folder import ProjectServices
 
 
 def _progress(message: str) -> None:
@@ -69,6 +72,17 @@ def _backup_config():
         return load_backup_config(Path.cwd())
     except (ProjectConfigError, ValueError) as exc:
         raise _fail(exc) from exc
+
+
+def _services() -> ProjectServices | None:
+    """The processes of a project without containers, for the backup to stop and start."""
+    from phlo.config.project import runs_without_containers
+
+    if not runs_without_containers(Path.cwd()):
+        return None
+    from phlo.cli.commands.services.containerless import ProcessStack
+
+    return ProcessStack(Path.cwd())
 
 
 def _remote_store():
@@ -140,7 +154,8 @@ def backup_create(
 
     Offline (the default), writers are stopped while the backup runs and
     started again afterwards. Online, only services that cannot be copied while
-    they run are paused, and only while their state is copied. When phlo.yaml
+    they run are paused, and only while their state is copied. A project without
+    containers is always backed up offline. When phlo.yaml
     has a backup.remote block, the finished set is also uploaded there
     (encrypted and object-locked if configured).
     """
@@ -158,6 +173,7 @@ def backup_create(
             progress=_progress,
             online=online,
             space_check=not skip_space_check,
+            services=_services(),
         )
     except (BackupError, StackError, PitrError, OSError) as exc:
         _alert_backup_failed(str(exc))
@@ -286,9 +302,6 @@ def backup_status(output_json: bool) -> None:
     if output_json:
         click.echo(json_envelope(data=report))
         return
-    if report["not_possible"]:
-        click.echo(report["not_possible"])
-        return
     sets = [row for row in report["backups"] if row.get("readable")]
     if sets:
         newest, oldest = sets[0], sets[-1]
@@ -372,7 +385,7 @@ def backup_run(output_json: bool) -> None:
     from phlo.backup.schedule import run_job
 
     try:
-        record = run_job(Path.cwd(), progress=_progress)
+        record = run_job(Path.cwd(), progress=_progress, services=_services())
     except Exception as exc:
         _alert_backup_failed(str(exc), command="Scheduled backup (phlo backup run)")
         raise _fail(exc) from exc
@@ -478,19 +491,17 @@ def schedule_group() -> None:
 def schedule_enable(expression: str | None, keep_days: int | None, output_json: bool) -> None:
     """Install the schedule and record it as backup.schedule in phlo.yaml."""
     from phlo.backup import cron, schedule
-    from phlo.backup.stack import StackError, require_containers
 
     config = _backup_config()
     expression = expression or config.schedule or "0 2 * * *"
     try:
         expression = cron.parse(expression).expression
-        require_containers(Path.cwd())
         entry = schedule.install(Path.cwd(), expression)
         set_backup_setting("schedule", expression)
         if keep_days is not None:
             kept = config.retention.model_dump(exclude_none=True) if config.retention else {}
             set_backup_setting("retention", {**kept, "keep_days": keep_days})
-    except (cron.CronError, schedule.ScheduleError, StackError, OSError) as exc:
+    except (cron.CronError, schedule.ScheduleError, OSError) as exc:
         raise _fail(exc) from exc
     data = {"schedule": expression, "scheduler": entry.scheduler, "entry": entry.entry}
     if output_json:
@@ -747,6 +758,7 @@ def restore_cmd(
         _preview_restore(set_dir, keep_current, output_json)
         return
     kept = None
+    services = _services()
     try:
         if keep_current:
             kept = _keep_current(set_dir, confirm)
@@ -756,6 +768,7 @@ def restore_cmd(
             confirm=confirm,
             restart=not no_restart,
             progress=_progress,
+            services=services,
         )
     except (BackupError, StackError) as exc:
         raise _fail(exc) from exc
@@ -770,7 +783,10 @@ def restore_cmd(
         return
     if kept:
         click.echo(f"What was there before is in backup {kept}.")
-    click.echo(f"Restored backup {result.backup_id}; row counts and content digests match.")
+    matches = (
+        "every file is back" if services is not None else "row counts and content digests match"
+    )
+    click.echo(f"Restored backup {result.backup_id}; {matches}.")
     if not result.restarted:
         click.echo("Services are stopped. Start them with: phlo services start")
 
@@ -790,8 +806,8 @@ def _preview_restore(set_dir: Path, keep_current: bool, output_json: bool) -> No
     summary = {
         "backup_id": verification.backup_id,
         "created_at": manifest.get("created_at"),
-        "databases": sorted((parts["postgres"].get("databases") or {}).keys()),
-        "volumes": sorted((parts["volumes"].get("volumes") or {}).keys()),
+        "databases": sorted(((parts.get("postgres") or {}).get("databases") or {}).keys()),
+        "volumes": sorted(((parts.get("volumes") or {}).get("volumes") or {}).keys()),
         "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
         "confirm_with": (
             f"phlo restore {verification.backup_id} --confirm {verification.backup_id}{keep}"
@@ -802,8 +818,9 @@ def _preview_restore(set_dir: Path, keep_current: bool, output_json: bool) -> No
         return
     click.echo(f"Backup {summary['backup_id']} from {summary['created_at']} is intact.")
     click.echo("Restoring it stops every service and replaces, in this project:")
-    click.echo(f"  databases: {', '.join(summary['databases'])}")
-    click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
+    if manifest.get("containers", True):
+        click.echo(f"  databases: {', '.join(summary['databases'])}")
+        click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
     click.echo(f"  files: {', '.join(summary['project_paths'])}")
     click.echo(f"To go ahead, run: {summary['confirm_with']}")
 
@@ -822,7 +839,10 @@ def _keep_current(set_dir: Path, confirm: str) -> str:
         )
     _progress("Backing up what is there now")
     current = create_backup(
-        Path.cwd(), reason=f"before going back to {set_dir.name}", progress=_progress
+        Path.cwd(),
+        reason=f"before going back to {set_dir.name}",
+        progress=_progress,
+        services=_services(),
     )
     if not (read := check_backup(Path.cwd(), current.path)).ok:
         raise BackupError(

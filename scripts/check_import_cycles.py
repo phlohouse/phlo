@@ -35,7 +35,6 @@ KNOWN_LEGACY_CYCLES: frozenset[tuple[str, ...]] = frozenset(
         (
             "phlo_airflow.dags",
             "phlo_airflow.loader",
-            "phlo_airflow.platform",
             "phlo_airflow.runs",
             "phlo_airflow.wap_schedules",
         ),

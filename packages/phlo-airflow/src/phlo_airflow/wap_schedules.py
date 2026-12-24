@@ -32,6 +32,9 @@ from typing import Any, cast
 from phlo.capabilities.specs import AssetSpec
 from phlo.logging import get_logger
 
+from phlo_airflow import naming
+from phlo_airflow.timetables import run_moment
+
 logger = get_logger(__name__)
 
 START_TASK = "start_batch"
@@ -54,18 +57,12 @@ def logical_run_id(kind: str, name: str, occurrence: str) -> str:
     return f"airflow-{digest}"
 
 
-def _moment(context: Mapping[str, Any]) -> datetime:
-    dag_run = context.get("dag_run")
-    moment = getattr(dag_run, "run_after", None) or context.get("logical_date")
-    return moment if isinstance(moment, datetime) else datetime.now(UTC)
-
-
 def _occurrence(kind: str, context: Mapping[str, Any]) -> str:
     if kind == "watch":
         change = context["ti"].xcom_pull(task_ids="source_changed")
         if change:
             return str(change)
-    return _moment(context).isoformat()
+    return run_moment(context).isoformat()
 
 
 def start_batch(
@@ -103,7 +100,7 @@ def start_batch(
         )
     assets = [key for _, keys, _ in runs for key in keys]
     tags = {_KIND_TAG[kind]: name, TRIGGER_TAG: kind}
-    moment = _moment(context)
+    moment = run_moment(context)
     partition_keys = {
         # A run's partitioned assets share one partitioning; its first key
         # may be an unpartitioned asset in the same run.
@@ -173,6 +170,27 @@ REQUEST_TRIGGER = "request"
 def request_dag_run_id(logical_run_id: str) -> str:
     """The ``phlo_wap_requests`` run that starts one requested launch."""
     return f"{REQUEST_TRIGGER}__{logical_run_id}"
+
+
+def request_missed_day(cron: str, run: Any, slot: datetime) -> dict[str, Any]:
+    """Queue a staged launch of a day that a schedule missed, and return the run that starts it."""
+    from phlo.orchestrators.wap.serial import project_launch_queue, request_launch
+
+    name = naming.wap_cron_dag_id(cron)
+    queued = request_launch(
+        project_launch_queue(),
+        assets=run.assets,
+        requested_by=name,
+        request_id=f"{slot.isoformat()}:{run.dag_id}:{run.partition}",
+        partition_key=run.partition,
+        partitioned_keys=run.assets,
+        tags={SCHEDULE_NAME_TAG: name},
+    )
+    return {
+        "trigger_dag_id": REQUESTS_DAG_ID,
+        "trigger_run_id": request_dag_run_id(queued.logical_run_id),
+        "conf": {"logical_run_id": queued.logical_run_id},
+    }
 
 
 def start_request(

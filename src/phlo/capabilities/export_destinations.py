@@ -201,13 +201,24 @@ def _write_pointer(
 TABULAR_SUFFIXES: tuple[str, ...] = (".csv", ".parquet")
 
 
+@runtime_checkable
+class TableLoadingDestination(Protocol):
+    """Optional destination capability: it loads outputs into tables, so types matter.
+
+    An export that phlo writes itself then goes out as Parquet, which carries
+    the column types, where a file for a person would be CSV.
+    """
+
+    loads_tables: bool
+
+
 def table_loads(
     target: ExportTarget, delivery: ExportDelivery
 ) -> tuple[list[tuple[DeliveryFile, str]], list[str]]:
     """Which outputs a table destination loads, and into which table.
 
-    Every CSV or Parquet output loads into ``<export>_<output>``; the
-    destination's ``tables`` option renames one with ``<output>`` or
+    Every CSV or Parquet output loads into ``<export>_<output>``, or just
+    ``<export>`` when the output has the export's own name; the destination's ``tables`` option renames one with ``<output>`` or
     ``<export>.<output>`` keys (the value may be ``schema.table``). Other
     outputs are returned as skipped. Raises ValueError when a key names a
     non-tabular output, a bare ``<output>`` key or an ``<export>.<output>``
@@ -228,7 +239,8 @@ def table_loads(
             continue
         if key is not None:
             used.add(key)
-        loads.append((item, str(renames[key]) if key else f"{delivery.export}_{item.name}"))
+        table = item.name if item.name == delivery.export else f"{delivery.export}_{item.name}"
+        loads.append((item, str(renames[key]) if key else table))
     outputs = {item.name for item in delivery.files}
     for key in renames:
         export, _, output = key.rpartition(".")
@@ -323,6 +335,7 @@ __all__ = [
     "ExportTarget",
     "FileSetWriter",
     "TABULAR_SUFFIXES",
+    "TableLoadingDestination",
     "deliver_file_set",
     "delivery_paths",
     "check_table_options",

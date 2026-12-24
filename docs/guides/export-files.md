@@ -2,11 +2,56 @@
 
 An *export* writes a set of files, such as a CSV and a summary, and publishes them together. A reader gets the whole new set or the whole old one, never a mix, even if the run fails halfway.
 
-It can also send those files to somebody else: to an S3 bucket, an SFTP server, a Postgres or ClickHouse database, or a shared folder. Steps 1 to 3 write the files into your project. Steps 4 to 7 send them.
+It can also send those files to somebody else: to an S3 bucket, an SFTP server, a Postgres or ClickHouse database, or a shared folder.
+
+To export one table as it is, you need four lines in `phlo.yaml`. [Export a table](#export-a-table) shows them. For several files, a summary or a query of your own, [write the export in Python](#1-write-the-export): steps 1 to 3 write the files into your project, and steps 4 to 7 send them.
 
 ## Before you start
 
 You need a project with its services running, and a table to export. The example uses `raw.events`. To send files, you also need the address of each destination and the password or key it needs. For ClickHouse, add its package: `uv add phlo-clickhouse`.
+
+## Export a table
+
+Name the export and its table under `exports.tables` in `phlo.yaml`:
+
+```yaml
+exports:
+  tables:
+    events_file: raw.events
+```
+
+Run it like any other asset:
+
+```bash
+uv run phlo materialize events_file
+```
+
+The file is `.phlo/exports/events_file/runs/<run>/events.csv`. The table's [access policy](../reference/access-policies.md) applies, so masked columns stay masked. The export runs after whatever writes the table, at the project's [schedule](../reference/configuration.md#schedules).
+
+To send it somewhere, or to choose the columns, use the longer form. This copies the table to a Postgres database:
+
+```yaml
+exports:
+  destinations:
+    sales_db:
+      to: postgresql://loader@db.example.com/sales
+      password: ${SALES_DB_PASSWORD}
+  tables:
+    events:
+      table: raw.events
+      columns: [id, name, value]
+      to: sales_db
+```
+
+| Setting | What it does |
+| --- | --- |
+| `table` | The table, as `schema.table`. |
+| `columns` | The columns to export, in this order. Default: all of them. |
+| `to` | One destination, or a list. Default: the files stay in the project. |
+| `file` | The file name. It ends in `.csv` or `.parquet`. Default: the table's name. |
+| `cron` | A schedule for this export alone, or `never`. |
+
+A database gets a table named like the export, here `events`. If the file goes only to databases, Phlo writes Parquet, so that the columns keep their types. [Store the passwords](#4-store-the-passwords-of-the-destinations) and [Describe the destinations](#5-describe-the-destinations) work the same for these exports.
 
 ## 1. Write the export
 
@@ -24,7 +69,7 @@ from phlo.exports import ExportContext
     name="event_report",
     destination=".phlo/exports",
     outputs={"events": "events.csv", "summary": "summary.json"},
-    depends_on=["dlt_events"],
+    reads=["raw.events"],
     resources=["trino"],
 )
 def event_report(context: ExportContext) -> None:
@@ -42,8 +87,8 @@ def event_report(context: ExportContext) -> None:
 
 - `outputs` names every file the export promises. If one is missing when the function returns, the run fails and nothing is published.
 - `context.staging_dir` is where you write them. Create folders inside it for nested paths, and close each file.
-- `depends_on` runs the export after the assets it reads.
-- `cron`, which is not used here, runs the export on a schedule, such as `cron="0 6 * * *"`. Give it the same time as the table it reads, and it runs right after that table.
+- `reads` names the tables that the function reads. The export runs after whatever writes them.
+- `cron`, which is not used here, runs the export on a schedule of its own, such as `cron="0 6 * * *"`. If the project has a [schedule](../reference/configuration.md#schedules), the export already follows it and runs right after the table it reads.
 - `resources` names what the function uses. `trino` runs a query and returns a list of rows.
 
 ### Why use `context.select`
@@ -53,7 +98,6 @@ The files leave your stack, so nobody can check later who reads them. `context.s
 ## 2. Run it
 
 ```bash
-uv run phlo services restart --service dagster-code
 uv run phlo materialize event_report
 ```
 
@@ -171,7 +215,7 @@ Receivers never see half a file. `current.json`, or `manifest.json` with `latest
 
 ### Tables
 
-`postgresql://` and `clickhouse://` load each CSV or Parquet file into a table. Other files are skipped. A table is named `<export>_<output>` unless `tables` renames it:
+`postgresql://` and `clickhouse://` load each CSV or Parquet file into a table. Other files are skipped. A table is named `<export>_<output>`, or only `<export>` if the output has the same name. `tables` renames it:
 
 ```yaml
     initech_warehouse:

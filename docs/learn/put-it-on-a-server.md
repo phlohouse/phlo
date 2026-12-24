@@ -77,7 +77,7 @@ git commit -am "Let the server read the secrets"
 git push
 ```
 
-Then fetch that on the server, and check:
+Then fetch that on the server, where you are still the user `phlo` in `/srv/shop`, and check:
 
 ```bash
 git pull
@@ -92,7 +92,7 @@ You could leave the tables behind. Everything in the lakehouse comes from the so
 
 ```text
 Did not materialize *
-  fct_sales: fct_sales: blocking check gold_fct_sales_generated_not_null_customer_version_id failed
+  fct_sales: fct_sales: gold_fct_sales_generated_not_null_customer_version_id failed (test returned 18 row(s))
 ```
 
 Some customers moved in the second week, and the shop's database only knows where they live now. The orders they placed before that have no address that was true at the time. You have those addresses, since you saved every version from the first day. The source has forgotten them.
@@ -119,34 +119,16 @@ The number is the same as on your own computer. From now on, only the server loa
 
 ## 4. Start it with the machine
 
-On your own computer you started everything by hand. On a server, let the system do it. Leave the `phlo` user with `exit`, and save this as `/etc/systemd/system/phlo-shop.service`, for example with `sudo nano`:
-
-```ini
-[Unit]
-Description=Phlo, the shop
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-User=phlo
-WorkingDirectory=/srv/shop
-ExecStart=/srv/shop/.venv/bin/phlo services start
-ExecStop=/srv/shop/.venv/bin/phlo services stop
-TimeoutStartSec=300
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Then switch it on:
+On your own computer you started everything by hand. On a server, let the machine do it. Start Phlo, and tell it to come back after a reboot:
 
 ```bash
-sudo systemctl enable --now phlo-shop
+uv run phlo services start
+uv run phlo services boot enable
 ```
 
-From now on the worker and Observatory start when the machine does. Try that now, and not on the day you need it. Run `sudo reboot`, wait a minute, sign in again and ask:
+This uses `cron`, the scheduler that nearly every Linux machine has. If the command says that `crontab` is missing, install it with `sudo apt install cron`.
+
+From now on the worker and Observatory start when the machine does. Try that now, and not on the day you need it. Leave the `phlo` user with `exit`, run `sudo reboot`, wait a minute, sign in again and ask:
 
 ```bash
 sudo -iu phlo
@@ -162,15 +144,18 @@ phlo-api     Up (native, pid 414)
 postgres     Up (native, pid 401)
 ```
 
-One thing is left, and only because this shop is made up. `shop.py` has to make new orders each day, or the load finds no payment file. Let the system run it:
+If something is missing, `.phlo/logs/start-at-boot.log` says what happened.
+
+One thing is left, and only because this shop is made up. `shop.py` has to make new orders each day, or the load finds no payment file. Let the system run it. That needs `sudo`, which the user `phlo` may not use, so `exit` makes you your own user again:
 
 ```bash
+exit
 echo '5 * * * * phlo cd /srv/shop && .venv/bin/python shop.py trade yesterday >/dev/null' | sudo tee /etc/cron.d/shop-orders
 ```
 
 It runs every hour and skips a day that it has made already, so it works in any time zone. With a real shop you leave this out.
 
-If the machine was off at 06:00, the worker loads yesterday as soon as it is back.
+If the machine was off at 06:00, the worker loads what it missed as soon as it is back.
 
 ## 5. Look at it from your own computer
 
@@ -188,49 +173,64 @@ This is fine for you and one or two colleagues with an account on the server. If
 
 ## 6. Make a backup every night
 
-A puddle is a folder, so a backup is a copy of that folder. Stop Phlo while you copy, or you may copy a table that is half written. Create `backup.sh`:
+First say when, and how long to keep them. On your own computer, add this at the end of `phlo.yaml`:
 
-```bash
-#!/bin/sh
-# Copy the whole project while nothing writes to it, and keep 14 days.
-set -eu
-umask 077
-trap 'systemctl start phlo-shop' EXIT
-systemctl stop phlo-shop
-mkdir -p /var/backups/shop
-tar -czf "/var/backups/shop/$(date +%F).tar.gz" -C /srv/shop \
-    --exclude=./.venv --exclude=./.phlo/bin --exclude=./.phlo/duckdb .
-find /var/backups/shop -name '*.tar.gz' -mtime +14 -delete
+```yaml
+backup:
+  schedule: "0 2 * * *"
+  retention:
+    keep_days: 14
 ```
 
-The three folders that it leaves out hold programs, and Phlo downloads those again. `umask 077` makes the copy readable for the administrator only. The `trap` line starts Phlo again also when the copy fails, for example because the disk is full.
-
-Add the file to git and get it onto the server. Then let the system run it each night at 02:00, well before the loads:
+Send that to git:
 
 ```bash
-echo '0 2 * * * root sh /srv/shop/backup.sh' | sudo tee /etc/cron.d/phlo-shop
+git commit -am "Back up every night"
+git push
 ```
+
+On the server, fetch it and switch it on:
+
+```bash
+sudo -iu phlo
+cd /srv/shop
+git pull
+uv run phlo backup schedule enable
+```
+
+Every night at 02:00, well before the loads, Phlo stops for a moment, copies the tables, the settings and the secrets to `.phlo/backups`, and starts again. It deletes backups that are older than 14 days. `uv run phlo backup status` shows what you have, and you get an alert when one fails.
 
 Two things are still missing, and people usually find out too late:
 
-- **The copy is on the same disk.** Send it to another machine or to cloud storage as well, with the tool that you already use for that, such as `rsync` or `rclone`.
+- **The copy is on the same disk.** Send it somewhere else as well. `uv run phlo backup remote on` does that for cloud storage: run it on your own computer too, and commit what it changes. For another machine, copy `.phlo/backups` with a tool such as `rsync`.
 - **The key is not in it.** The backup holds the secrets, encrypted. Keep a copy of `/home/phlo/.config/sops/age/keys.txt` in your password manager. If you still have your own computer, its key opens them too.
 
 ### Try to restore it
 
-A backup that you have never restored is only a hope. Make one now, unpack it in an empty folder, and ask it a question:
+A backup that you have never restored is only a hope. Make one now:
 
 ```bash
-sudo sh /srv/shop/backup.sh
-sudo mkdir /srv/restored
-sudo sh -c 'tar -xzf /var/backups/shop/$(date +%F).tar.gz -C /srv/restored'
-sudo -iu phlo
-cd /srv/restored
+uv run phlo backup create
+```
+
+It ends with the id of the backup, such as `20261224T122121Z-7fbd9e`. Get the project a second time in an empty folder, and put the backup in there. Type your own id in the two places of `BACKUP_ID`:
+
+```bash
+git clone /srv/shop ~/restored
+cd ~/restored
 uv sync
+uv run phlo restore /srv/shop/.phlo/backups/BACKUP_ID --confirm BACKUP_ID --no-restart
 uv run phlo semantic query --metric revenue
 ```
 
-You should see the number that the real one gives. Remove `/srv/restored` afterwards. This is also the way back after a disaster: unpack the newest copy in `/srv/shop`, run `uv sync`, and start. Afterwards, load the days since that copy again. [Backups and recovery](../concepts/backups-and-recovery.md) helps you decide how often is often enough.
+You should see the number that the real one gives. Then remove the copy:
+
+```bash
+rm -rf ~/restored
+exit
+```
+
+This is also the way back after a disaster: get the project from git, and restore the newest backup in it. Afterwards, load the days since that backup again. [Backups and recovery](../concepts/backups-and-recovery.md) helps you decide how often is often enough.
 
 ## 7. Put a new version live
 
@@ -245,6 +245,8 @@ git push origin HEAD v2
 On the server, fetch it and put it live:
 
 ```bash
+sudo -iu phlo
+cd /srv/shop
 git fetch --tags
 uv run phlo deploy v2
 ```
@@ -252,7 +254,7 @@ uv run phlo deploy v2
 ```text
 Checking v2 in a separate copy
 
-v2 loads, with 10 assets. It replaces v1 and changes 1 file:
+v2 loads, with 10 assets. It replaces 6c457f9f65 and changes 1 file:
   changed  transforms/silver/orders.sql
 Running jobs finish first. New ones wait until the version is live.
 
@@ -267,7 +269,7 @@ v2 is live. Every run from now on is marked with it.
 Return to the version before it with: phlo deploy --back
 ```
 
-The version is checked *before* anything stops. One with a mistake in it never becomes live. If the numbers are wrong all the same, go back:
+It replaces the commit that was on the server, and names it by its number. The version is checked *before* anything stops. One with a mistake in it never becomes live. If the numbers are wrong all the same, go back:
 
 ```bash
 uv run phlo deploy --back
@@ -279,11 +281,15 @@ That brings back the code, and not the tables. Whatever the wrong version wrote,
 
 Your alerts come from the server. When it is off, they are off, and silence looks the same as good news.
 
-So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address and send you a message when nobody has opened it for a day. The end of the backup is a good moment, because then you know that the machine is on *and* that the backup worked. Add the address you got as the last line of the job:
+So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address, and send you a message when nobody has opened it for a while. Phlo opens it every five minutes, for as long as the worker runs. On your own computer, add the address you got under `schedules:` in `phlo.yaml`:
 
-```bash
-echo '0 2 * * * root sh /srv/shop/backup.sh && curl -fsS https://hc-ping.com/your-id' | sudo tee /etc/cron.d/phlo-shop
+```yaml
+schedules:
+  cron: "0 6 * * *"
+  heartbeat: https://hc-ping.com/your-id
 ```
+
+At the service, ask for a message after half an hour of silence, since the backup also stops the worker for a moment. Then put this version live, as in step 7.
 
 ## When this is no longer enough
 

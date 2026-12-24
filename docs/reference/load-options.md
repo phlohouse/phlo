@@ -177,7 +177,7 @@ pii = {"email": "hash", "phone": "redact", "date_of_birth": "drop"}
 | `redact` | A fixed text instead of the value. |
 | `drop` | No column. |
 
-- The code is made with a secret key, `PHLO_PII_HASH_KEY`, which must have at least 32 characters. `phlo services start` makes one, or set it with `phlo secrets set`. Without it the load stops before it reads the source. If you change the key, the codes change too.
+- The code is made with a secret key, `PHLO_PII_HASH_KEY`, which must have at least 32 characters. `phlo services init` makes one, and on a puddle the first load that needs it does. Where phlo cannot make it, the load stops before it reads the source, and you set it with `phlo secrets set`. If you change the key, the codes change too.
 - Empty values stay empty.
 - You cannot drop the key column, or a column that your schema still lists.
 - A column that is not in the data is ignored.

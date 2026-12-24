@@ -98,19 +98,13 @@ from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
+from phlo_dagster.asset_keys import asset_key_from_string
 from phlo_dagster.private_run import ASSET_ERRORS_METADATA, run_privately
 
 logger = get_logger(__name__)
 
 # Runs the on_cron automation conditions of assets that declare a cron.
 CRON_SENSOR_NAME = "phlo_cron_automation_sensor"
-
-
-def asset_key_from_string(key: str) -> dg.AssetKey:
-    """Convert a dotted asset key string into a Dagster asset key."""
-    if "." in key:
-        return dg.AssetKey(key.split("."))
-    return dg.AssetKey([key])
 
 
 def _metadata_value(value: Any) -> dg.MetadataValue:
@@ -510,6 +504,15 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
                     default_status=dg.DefaultSensorStatus.RUNNING,
                 )
             )
+            from phlo_dagster.catch_up import build_catch_up_sensor
+
+            by_cron: dict[str, list[AssetSpec]] = {}
+            for spec in cron_specs:
+                assert spec.run is not None and spec.run.cron is not None
+                by_cron.setdefault(spec.run.cron, []).append(spec)
+            catch_up = build_catch_up_sensor(by_cron, assets_list)
+            if catch_up is not None:
+                sensors.append(catch_up)
         # A watched asset starts a run when its source changes.
         sensors.extend(
             _build_watch_sensor(
@@ -736,13 +739,16 @@ def _wap_cron_schedules(specs: list[AssetSpec]) -> list[dg.ScheduleDefinition]:
     from phlo_dagster.wap_schedules import build_wap_cron_schedule
 
     by_cron: dict[str, list[tuple[dg.AssetKey, Any]]] = {}
+    by_key = {asset_key_from_string(spec.key): spec for spec in specs}
     for spec in specs:
         assert spec.run is not None and spec.run.cron is not None
         by_cron.setdefault(spec.run.cron, []).append(
             (asset_key_from_string(spec.key), _asset_policies(spec)["partitions_def"])
         )
     return [
-        build_wap_cron_schedule(cron, keys, partitions_def, partitioned)
+        build_wap_cron_schedule(
+            cron, keys, partitions_def, partitioned, [by_key[key] for key in partitioned]
+        )
         for cron, members in by_cron.items()
         for partitions_def, keys, partitioned in _shared_partitioning(members)
     ]

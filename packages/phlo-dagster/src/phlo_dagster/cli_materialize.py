@@ -74,6 +74,7 @@ from phlo.cli.output import (
 )
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
+from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
@@ -93,6 +94,7 @@ from phlo.wap_approval import AWAITING_REASONS
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import wait_for_dagster_http
+from phlo_dagster.reload_code import load_changed_code
 from phlo_dagster.settings import get_process_settings
 from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE, PARTITION_RESULT_PREFIX
 from phlo_dagster.wap_endpoint import (
@@ -577,7 +579,13 @@ def _materialize_wap(
 ) -> None:
     from phlo.orchestrators.wap.context import select_wap_target
 
-    select_wap_target(environment)
+    try:
+        select_wap_target(environment)
+    except ValueError as exc:
+        raise click.ClickException(
+            f"{exc}. Write-audit-publish publishes to one of them: "
+            "see `environments` in the configuration reference."
+        ) from exc
     if not wap_config.dagster_url and not in_stack_network():
         # A launch binds the catalog and engine routes it sees, and the run and
         # its promotion check them from inside the stack: launch from there too.
@@ -618,6 +626,7 @@ def _materialize_wap(
     # GraphQL route serves; a single launch attempt against the warming
     # server fails as ambiguous. Wait for HTTP first.
     asyncio.run(wait_for_dagster_http(dagster_url))
+    load_changed_code(resolve_project_root())
     discover_capabilities()
     # The selected environment always routes to the configured WAP location.
     location = wap_config.repository_location_name

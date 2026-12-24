@@ -1,0 +1,138 @@
+"""Days that a schedule missed are loaded one by one, then the models that read them."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+
+import dagster as dg
+import pytest
+from phlo.capabilities.load_history import AssetLoad
+from phlo.capabilities.specs import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
+
+from phlo_dagster import catch_up, wap_schedules
+from phlo_dagster.adapter import DagsterOrchestratorAdapter
+from phlo_dagster.load_history import _record
+
+CRON = "0 6 * * *"
+NOW = datetime(2026, 3, 10, 6, 5, tzinfo=UTC)
+DAILY = PartitionSpec(kind="daily")
+
+
+def _asset(key: str, deps: tuple[str, ...] = (), partitions=None) -> AssetSpec:
+    return AssetSpec(
+        key=key,
+        group=None,
+        description=None,
+        deps=list(deps),
+        partitions=partitions,
+        run=RunSpec(fn=lambda _context: [MaterializeResult()], cron=CRON),
+    )
+
+
+ASSETS = [_asset("orders", partitions=DAILY), _asset("sales", ("orders",)), _asset("other")]
+
+
+def _load(instance, *days: str) -> None:
+    for day in days:
+        _record(instance, dg.AssetKey("orders"), AssetLoad("orders", day, NOW, None))
+
+
+@pytest.fixture
+def ticks(monkeypatch):
+    """Evaluate the sensor and run what it asks for, as the daemon would."""
+    definitions = DagsterOrchestratorAdapter().build_definitions(
+        assets=ASSETS, checks=[], resources=[]
+    )
+    assert catch_up.CATCH_UP_SENSOR_NAME in {sensor.name for sensor in definitions.sensors or []}
+
+    def run(instance, sensor, cursor=None, *, launch=True):
+        result = sensor(dg.build_sensor_context(instance=instance, cursor=cursor))
+        for request in result.run_requests if launch else ():
+            dg.materialize(
+                list(definitions.assets),
+                selection=request.asset_selection,
+                partition_key=request.partition_key,
+                tags=request.tags,
+                instance=instance,
+            )
+        asked = [
+            (request.partition_key, [key.to_user_string() for key in request.asset_selection])
+            for request in result.run_requests
+        ]
+        return asked, result.cursor
+
+    return run
+
+
+def test_missed_days_run_one_after_the_other_and_models_last(ticks):
+    sensor = catch_up.build_catch_up_sensor({CRON: ASSETS}, ASSETS, now=lambda: NOW)
+    with dg.instance_for_test() as instance:
+        _load(instance, "2026-03-05", "2026-03-07")
+        seen, cursor = [], None
+        for _ in range(5):
+            asked, cursor = ticks(instance, sensor, cursor)
+            seen += asked
+        assert seen == [
+            ("2026-03-06", ["orders"]),
+            ("2026-03-08", ["orders"]),
+            (None, ["sales"]),
+        ]
+
+
+def test_the_next_day_waits_for_the_run_of_the_one_before(ticks):
+    sensor = catch_up.build_catch_up_sensor({CRON: ASSETS}, ASSETS, now=lambda: NOW)
+    with dg.instance_for_test() as instance:
+        _load(instance, "2026-03-05")
+        asked, cursor = ticks(instance, sensor)
+        name = json.loads(cursor)[CRON]["running"]
+        run = instance.create_run_for_job(
+            _waiting,
+            tags={"phlo/catch_up": name},
+        )
+        assert asked == [("2026-03-06", ["orders"])]
+        assert ticks(instance, sensor, cursor)[0] == []
+        instance.report_run_canceled(run)
+        assert ticks(instance, sensor, cursor)[0] == [("2026-03-07", ["orders"])]
+
+
+@dg.job
+def _waiting() -> None: ...
+
+
+def test_nothing_is_missed_in_a_new_project_or_when_turned_off(ticks, tmp_path, monkeypatch):
+    sensor = catch_up.build_catch_up_sensor({CRON: ASSETS}, ASSETS, now=lambda: NOW)
+    with dg.instance_for_test() as instance:
+        assert ticks(instance, sensor)[0] == []
+    assert catch_up.build_catch_up_sensor({CRON: ASSETS[1:]}, ASSETS) is None
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("schedules: {catch_up_days: 0}\n")
+    assert catch_up.build_catch_up_sensor({CRON: ASSETS}, ASSETS) is None
+
+
+def test_under_wap_the_schedule_launches_missed_days_before_its_own_run(monkeypatch):
+    launched = []
+
+    def launch(trigger, keys, partition, partitioned=None):
+        launched.append((trigger.occurrence, keys, partition))
+        if partition == "2026-03-07":
+            raise RuntimeError("no catalog")
+        return "ok"
+
+    monkeypatch.setattr(wap_schedules, "launch_unattended_wap", launch)
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+    key = dg.AssetKey("orders")
+    schedule = wap_schedules.build_wap_cron_schedule(
+        CRON, [key], dg.DailyPartitionsDefinition("2026-01-01"), daily=ASSETS[:1]
+    )
+    tick = datetime(2026, 3, 10, 6, tzinfo=UTC)
+    with dg.instance_for_test() as instance:
+        _load(instance, "2026-03-06")
+        schedule.evaluate_tick(
+            dg.build_schedule_context(instance=instance, scheduled_execution_time=tick)
+        )
+    assert launched == [
+        ("2026-03-09:missed:2026-03-07", ["orders"], "2026-03-07"),
+        ("2026-03-09:missed:2026-03-08", ["orders"], "2026-03-08"),
+        (tick.isoformat(), ["orders"], "2026-03-09"),
+    ]

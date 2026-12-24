@@ -44,11 +44,11 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         ),
     )
 
-    def restore(project, path, *, confirm, restart, progress):
+    def restore(project, path, *, confirm, restart, progress, services=None):
         calls.restore.append({"confirm": confirm, "restart": restart})
         return SimpleNamespace(backup_id=BACKUP_ID, restarted=(), evidence={}, warnings=())
 
-    def create(project, *, reason, target, progress, online=False, space_check=True):
+    def create(project, *, reason, target, progress, online=False, space_check=True, services=None):
         calls.create.append(
             {"reason": reason, "target": target, "online": online, "space_check": space_check}
         )
@@ -236,7 +236,7 @@ def test_restore_to_time_previews_then_needs_the_base_id(monkeypatch, tmp_path: 
 def test_going_back_can_keep_what_is_there_now(engine, monkeypatch) -> None:
     import phlo.backup.engine as backup
 
-    def create(_project, *, reason, progress):
+    def create(_project, *, reason, progress, services=None):
         engine.create.append(reason)
         name = "20261209T000000Z-bbbbbb"
         return SimpleNamespace(backup_id=name, path=Path(name))
@@ -271,20 +271,20 @@ def test_status_says_how_far_back_and_whether_it_was_checked(engine, tmp_path: P
     )
     before = json.loads(CliRunner().invoke(backup_group, ["status", "--json"]).stdout)["data"]
     assert before["backups"][0]["checked"] is None
-    assert (before["keep_days"], before["remote"], before["not_possible"]) == (14, None, None)
+    assert (before["keep_days"], before["remote"]) == (14, None)
     assert CliRunner().invoke(backup_group, ["verify", BACKUP_ID]).exit_code == 0
     after = json.loads(CliRunner().invoke(backup_group, ["status", "--json"]).stdout)["data"]
     assert after["backups"][0]["checked"]["ok"] is True
     assert "checked, and whole" in CliRunner().invoke(backup_group, ["status"]).output
 
 
-def test_status_of_a_project_without_containers_says_what_to_do(tmp_path, monkeypatch) -> None:
+def test_a_project_without_containers_can_be_backed_up(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     (tmp_path / "phlo.yaml").write_text(
         "name: demo\ninfrastructure:\n  container_backend: none\n", encoding="utf-8"
     )
     result = CliRunner().invoke(backup_group, ["status"])
-    assert result.exit_code == 0 and "copy the folder" in result.output
+    assert result.exit_code == 0 and "phlo backup create" in result.output
 
 
 def test_a_preview_repeats_that_the_current_data_is_to_be_kept(monkeypatch, tmp_path: Path) -> None:

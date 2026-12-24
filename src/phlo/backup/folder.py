@@ -1,0 +1,86 @@
+"""Back up and restore a project that runs without containers.
+
+Its tables, databases, secrets and run history are files in ``.phlo``, so the
+set has one part, ``project``. The project's services are stopped and commands
+that start runs are held off while the files are read or replaced, so the set
+describes one instant.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Protocol
+
+from phlo.backup import project_files
+from phlo.cache_folders import is_cache
+from phlo.deploy import hold
+
+# How long a backup waits for the runs that someone started in a terminal.
+_WAIT_SECONDS = 1800
+# Kept out: what a restore must not bring back, and what only says what runs now.
+_LEFT_OUT = frozenset(
+    {"backups", "upgrade-backups", "logs", "native-logs", "native-processes.json", "deploy"}
+)
+
+
+class ProjectServices(Protocol):
+    """The project's running processes, as a backup stops and starts them."""
+
+    def running_services(self) -> list[str]:
+        """The services whose process is alive."""
+        ...
+
+    def stop(self, services: Sequence[str]) -> None:
+        """Stop these services and wait until they are gone."""
+        ...
+
+    def start(self, services: Sequence[str]) -> None:
+        """Start these services, with what they need, and wait until they answer."""
+        ...
+
+
+def state_paths(project_dir: Path) -> list[Path]:
+    """The project-relative paths that hold what cannot be made again."""
+    from phlo.plugins.compose.project_state import project_state_paths
+
+    phlo_dir = project_dir / ".phlo"
+    inside = {
+        path.relative_to(project_dir)
+        for path in (phlo_dir.iterdir() if phlo_dir.is_dir() else ())
+        if path.name not in _LEFT_OUT
+        and path.suffix not in {".lock", ".tmp"}
+        and not is_cache(path)
+    }
+    declared = {Path(path) for path in project_state_paths(project_dir)}
+    return sorted(inside | {path for path in declared if path.parts[0] != ".phlo"})
+
+
+@contextmanager
+def quiet(
+    project_dir: Path, services: ProjectServices, progress: Callable[[str], None]
+) -> Generator[list[str], None, None]:
+    """Stop what writes to the project for the block; yields the services that ran.
+
+    They are not started again here: a restore that fails must leave them stopped.
+    """
+    with hold.no_new_runs(project_dir, wait_seconds=_WAIT_SECONDS, progress=progress):
+        running = services.running_services()
+        if running:
+            progress(f"Stopping {', '.join(running)}")
+            services.stop(running)
+        yield running
+
+
+def restore(project_dir: Path, set_dir: Path, evidence: dict[str, Any]) -> None:
+    """Make ``.phlo`` hold what the backup holds, and nothing made after it."""
+    kept = {str(entry["path"]) for entry in evidence.get("paths") or []}
+    since = [
+        {"path": path.as_posix(), "kind": "absent"}
+        for path in state_paths(project_dir)
+        if path.as_posix() not in kept
+    ]
+    project_files.restore(
+        project_dir, set_dir / "project", {**evidence, "paths": [*evidence["paths"], *since]}
+    )

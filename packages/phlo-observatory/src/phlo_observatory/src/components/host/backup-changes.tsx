@@ -99,7 +99,7 @@ function plain(ask: BackupAsk, { found, zone }: Common): HostChange {
 const pause = (online: boolean, when: string) =>
   online
     ? 'These pages stop for a few seconds. The other services keep on.'
-    : `Every service except the database stops while the data is copied, and then starts again. A run that is going on ${when} is cut off.`
+    : `The services stop while the data is copied, and then start again. A run that is going on ${when} is cut off.`
 
 function create(found: Backups): HostChange {
   const size = found.backups.find((backup) => backup.size_bytes)?.size_bytes

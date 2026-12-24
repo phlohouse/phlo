@@ -7,6 +7,7 @@ import time
 import pytest
 import sqlalchemy as sa
 from phlo.capabilities.specs import PartitionSpec
+from phlo.config.source_files import project_files
 
 from phlo_dbos import reporting, worker
 from phlo_dbos.engine import launch_lock
@@ -76,11 +77,11 @@ def test_every_file_with_settings_counts_as_a_change(tmp_path, name):
 
     (tmp_path / ".phlo").mkdir()
     (tmp_path / ".phlo" / ".gitignore").write_text(SHARED_LAYOUT_MARKER, encoding="utf-8")
-    before = worker.project_files(tmp_path)
+    before = project_files(tmp_path)
     path = tmp_path / ".phlo" / name
     path.parent.mkdir(exist_ok=True)
     path.write_text("A=1", encoding="utf-8")
-    assert worker.project_files(tmp_path) != before
+    assert project_files(tmp_path) != before
 
 
 def test_an_interrupted_launch_goes_on_unless_it_is_old_or_keeps_dying(shop, launcher):
@@ -118,9 +119,9 @@ def test_only_the_projects_own_files_count_as_a_change(tmp_path, folder):
     tmp_path = tmp_path / folder
     (tmp_path / "workflows" / "dbt" / "target").mkdir(parents=True)
     (tmp_path / "workflows" / "a.py").write_text("x = 1", encoding="utf-8")
-    before = worker.project_files(tmp_path)
+    before = project_files(tmp_path)
     (tmp_path / "workflows" / "dbt" / "target" / "manifest.json").write_text("{}", encoding="utf-8")
     (tmp_path / "workflows" / "dbt" / "profiles.yml").write_text("{}", encoding="utf-8")
-    assert worker.project_files(tmp_path) == before
+    assert project_files(tmp_path) == before
     (tmp_path / "workflows" / "a.py").write_text("x = 22", encoding="utf-8")
-    assert worker.project_files(tmp_path) != before
+    assert project_files(tmp_path) != before

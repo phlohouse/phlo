@@ -8,6 +8,7 @@ its configure-on-first-use behaviour.
 from __future__ import annotations
 
 import contextvars
+import logging
 import sys
 import traceback
 from collections.abc import MutableMapping
@@ -47,8 +48,10 @@ def get_logger(
     if not structlog.is_configured():
         # Early discovery logs still redact secrets before an entrypoint sets
         # handlers, levels and routing. Do not replace caller configuration.
+        # A plain script that imports phlo prints its own output, not phlo's progress.
         structlog.configure(
-            processors=[_redact_sensitive_processor, *structlog.get_config()["processors"]]
+            processors=[_redact_sensitive_processor, *structlog.get_config()["processors"]],
+            wrapper_class=structlog.make_filtering_bound_logger(logging.WARNING),
         )
     logger = structlog.get_logger(name)
     return logger.bind(service=service) if service else logger

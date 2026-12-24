@@ -20,6 +20,17 @@ The project started with Great Expectations and replaced it with Pandera two day
 4. **`@phlo.quality.pandera` checks a table that exists**, for rules that belong to neither.
 5. **All three report in the same way**, as checks of the asset, with one rule for what stops a run ([ADR 0003](0003-quality-severity-policy.md)).
 
+## Why this makes sense (written afterwards)
+
+No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
+
+- **The contract is a Python class.** The code that loads the rows, the types of the table and the documentation can all use it. In Great Expectations the rules were in a JSON file, with a checkpoint and a configuration file beside it, all apart from the code.
+- **It checks a data frame in memory**, so a load can be stopped before its rows are stored. That is the moment at which Phlo needs an answer.
+- **There is little to set up.** A project needs one class, and no folder of its own for checks.
+- **An editor and a type checker understand it**, and a change to a rule is a normal change to code.
+
+What speaks against it: Great Expectations can check a table inside the database, and makes readable reports. Pandera has to load the rows into memory. For tables that exist, dbt tests and `@phlo.quality.pandera` do that work, and Observatory shows the results.
+
 ## Consequences
 
 - One class is both the documentation of a source and the check on it.
@@ -28,7 +39,7 @@ The project started with Great Expectations and replaced it with Pandera two day
 
 ## Alternatives considered
 
-- **Great Expectations.** Used for two days and replaced. No reason is recorded.
+- **Great Expectations.** Used for two days and replaced. See the reasons above.
 - **Only dbt tests.** They run after the rows are stored, which is too late to keep bad rows out.
 
 ## Related

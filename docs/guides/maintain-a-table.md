@@ -39,6 +39,26 @@ Joining small files writes new ones, and the old ones become an old version. An 
 
 A DuckLake lake keeps one history for all tables. Deleting the old versions of one table deletes those of every table.
 
+## Tidy on a schedule
+
+To tidy every table by itself, put a time in `phlo.yaml`. This does it every Sunday at 04:00:
+
+```yaml
+schedules:
+  tidy: 0 4 * * 0
+```
+
+It does the same as `phlo storage tidy` for all tables, so it also deletes versions older than seven days. To keep them for longer:
+
+```yaml
+schedules:
+  tidy:
+    cron: 0 4 * * 0
+    keep_days: 30
+```
+
+If a table fails, the others are still tidied, and the failure is in the log. Schedules must be running: Dagster or Airflow on a lake, or the [DBOS worker](run-phlo-on-dbos.md#run-schedules).
+
 ## Plan each step for an Iceberg table
 
 When you want to see the exact files before anything is deleted, or set limits, use a plan. There are two jobs:

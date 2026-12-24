@@ -152,6 +152,11 @@ def _newest_loads(instance: DagsterInstance, key: dg.AssetKey) -> dict[str | Non
     return found
 
 
+def loaded_partitions(instance: DagsterInstance, key: dg.AssetKey) -> set[str]:
+    """The partitions of an asset that its readers can see."""
+    return {partition for partition in _newest_loads(instance, key) if partition is not None}
+
+
 def list_loads() -> list[AssetLoad]:
     """The newest published materialization of every asset and partition Dagster knows."""
     with _instance(create=False) as instance:

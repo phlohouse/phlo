@@ -10,6 +10,9 @@ A backup is one directory, by default ``.phlo/backups/<id>/``, holding:
 - ``manifest.json``: what was captured, image references per service, row
   counts and content digests used to verify the set and prove a restore.
 
+A project without containers has only ``project/`` and the manifest: its tables
+and databases are project files too (:mod:`phlo.backup.folder`).
+
 Writers are stopped while a backup runs, so all parts describe one instant.
 Restore is in place: it replaces the project's current state with the
 backup's, then reconciles row counts and digests against the manifest.
@@ -33,8 +36,15 @@ from typing import Any
 
 import yaml
 
-from phlo.backup import capabilities, pitr, postgres, project_files, volumes
-from phlo.backup.stack import HELPER_LABEL, POSTGRES_SERVICE, ComposeStack, StackError
+from phlo.backup import capabilities, folder, pitr, postgres, project_files, volumes
+from phlo.backup.folder import ProjectServices
+from phlo.backup.stack import (
+    HELPER_LABEL,
+    POSTGRES_SERVICE,
+    ComposeStack,
+    StackError,
+    project_name,
+)
 from phlo.installed_packages import installed_phlo_packages
 from phlo.yaml_reader import load_yaml
 
@@ -213,6 +223,7 @@ def create_backup(
     stack: ComposeStack | None = None,
     online: bool = False,
     space_check: bool = True,
+    services: ProjectServices | None = None,
 ) -> BackupResult:
     """Back up the project's whole lakehouse and return the finished set.
 
@@ -231,8 +242,15 @@ def create_backup(
     Before anything is stopped, the backup refuses to start when the target's
     disk has less free space than the data it would copy (``space_check``
     turns that off), and it removes what an interrupted earlier run left.
+
+    ``services`` are the processes of a project without containers. Its backup
+    is a copy of its files, always taken while they are stopped.
     """
     project_dir = Path(project_dir).resolve()
+    if services is not None:
+        return _back_up_folder(
+            project_dir, services, reason, target, progress, online=online, space_check=space_check
+        )
     stack = stack or ComposeStack(project_dir)
     backup_id = _new_id()
     root = Path(target).resolve() if target else project_dir / DEFAULT_DIR
@@ -292,7 +310,9 @@ def create_backup(
             )
             parts["volumes"] = volumes.backup(stack, staging / "volumes", progress, live=live)
             progress("Copying secrets and project state")
-            parts["project"] = project_files.backup(stack, staging / "project")
+            parts["project"] = project_files.backup(
+                project_dir, project_files.state_paths(stack), staging / "project"
+            )
         except Exception:
             shutil.rmtree(staging, ignore_errors=True)
             raise
@@ -300,15 +320,9 @@ def create_backup(
             _restart_after_backup(stack, stopped if paused else [], started_postgres, progress)
 
         manifest: dict[str, Any] = {
-            "format": FORMAT,
-            "format_version": FORMAT_VERSION,
-            "backup_id": backup_id,
-            "created_at": datetime.now(UTC).isoformat(),
-            "reason": reason,
+            **_manifest(backup_id, reason, stack.project_name),
             "mode": "online" if online else "offline",
             "paused_services": stopped,
-            "project": stack.project_name,
-            "phlo_versions": _versions(),
             "images": {
                 name: spec.image for name, spec in sorted(model.services.items()) if spec.image
             },
@@ -320,12 +334,7 @@ def create_backup(
             # The catalogue in this backup refers to table files the backup
             # does not hold; say where they are, so a restore can be checked.
             manifest["object_store_outside_stack"] = outside
-        _restrict(staging)
-        manifest["files"] = _file_records(staging)
-        manifest_path = staging / MANIFEST_NAME
-        manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
-        manifest_path.chmod(0o600)
-        staging.rename(set_dir)
+        _finish_set(staging, set_dir, manifest)
         # Still under the lock: another backup or restore would stop the
         # services this one is waiting for.
         silent = [service for service in stopped if service not in served]
@@ -333,13 +342,116 @@ def create_backup(
     for warning in warnings:
         progress(warning)
     if outside:
-        progress(
-            f"Table files in {outside} live outside the stack and are not in this backup; "
-            "keep them with the bucket's own versioning or replication. Restoring this "
-            "backup needs the bucket to still hold the files its catalogue refers to."
-        )
+        progress(_kept_outside(outside))
     progress(f"Backup {backup_id} written to {set_dir}")
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest, warnings=warnings)
+
+
+def _manifest(backup_id: str, reason: str, project: str) -> dict[str, Any]:
+    return {
+        "format": FORMAT,
+        "format_version": FORMAT_VERSION,
+        "backup_id": backup_id,
+        "created_at": datetime.now(UTC).isoformat(),
+        "reason": reason,
+        "project": project,
+        "phlo_versions": _versions(),
+    }
+
+
+def _finish_set(staging: Path, set_dir: Path, manifest: dict[str, Any]) -> None:
+    """Record every file and give the set its name; until then it does not exist."""
+    _restrict(staging)
+    manifest["files"] = _file_records(staging)
+    manifest_path = staging / MANIFEST_NAME
+    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    manifest_path.chmod(0o600)
+    staging.rename(set_dir)
+
+
+def _kept_outside(location: str) -> str:
+    return (
+        f"Table files in {location} live outside the stack and are not in this backup; "
+        "keep them with the bucket's own versioning or replication. Restoring this "
+        "backup needs the bucket to still hold the files its catalogue refers to."
+    )
+
+
+def _back_up_folder(
+    project_dir: Path,
+    services: ProjectServices,
+    reason: str,
+    target: Path | None,
+    progress: Progress,
+    *,
+    online: bool,
+    space_check: bool,
+) -> BackupResult:
+    """A set of a project without containers: a copy of its files while nothing writes."""
+    if online:
+        raise BackupError(
+            "a project without containers cannot be backed up while it runs. Leave out --online, "
+            "and `backup.online` in phlo.yaml. Its services stop only while files are copied."
+        )
+    backup_id = _new_id()
+    root = Path(target).resolve() if target else project_dir / DEFAULT_DIR
+    set_dir = root / backup_id
+    staging = root / f".{backup_id}.partial"
+    with _project_lock(project_dir):
+        root.mkdir(parents=True, exist_ok=True)
+        root.chmod(0o700)
+        _remove_unfinished(project_dir, progress)
+        if space_check:
+            _require_free_space(
+                project_files.size_bytes(project_dir, folder.state_paths(project_dir)), root
+            )
+        staging.mkdir(mode=0o700)
+        stopped = services.running_services()
+        try:
+            with folder.quiet(project_dir, services, progress):
+                progress("Copying tables, secrets and project state")
+                part = project_files.backup(
+                    project_dir, folder.state_paths(project_dir), staging / "project"
+                )
+        except Exception:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+        finally:
+            warnings = _start_again(services, stopped, progress)
+        manifest = {
+            **_manifest(backup_id, reason, project_name(project_dir)),
+            "containers": False,
+            "mode": "offline",
+            "paused_services": stopped,
+            "images": {},
+            "running_services": stopped,
+            "parts": {"project": part},
+        }
+        outside = _object_store_outside_stack(project_dir)
+        if outside:
+            manifest["object_store_outside_stack"] = outside
+        _finish_set(staging, set_dir, manifest)
+    if outside:
+        progress(_kept_outside(outside))
+    progress(f"Backup {backup_id} written to {set_dir}")
+    return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest, warnings=warnings)
+
+
+def _start_again(
+    services: ProjectServices, stopped: list[str], progress: Progress
+) -> tuple[str, ...]:
+    """Start what was stopped. A service that will not start is a warning: the files are safe."""
+    missing = sorted(set(stopped) - set(services.running_services()))
+    if not missing:
+        return ()
+    progress(f"Starting {', '.join(missing)} again")
+    try:
+        services.start(missing)
+    except StackError as exc:
+        warning = f"The services did not all start again: {exc}. Run: phlo services start"
+        progress(warning)
+        return (warning,)
+    return ()
 
 
 # Room kept free beyond the estimate: the stack keeps writing logs and, online,
@@ -365,7 +477,13 @@ def _check_free_space(stack: ComposeStack, root: Path, progress: Progress) -> No
     """
     progress("Checking free space for the backup")
     names = [*volumes.volumes_to_copy(stack).values(), *postgres.data_volumes(stack).values()]
-    needed = volumes.disk_usage(stack, sorted(set(names))) + project_files.size_bytes(stack)
+    needed = volumes.disk_usage(stack, sorted(set(names))) + project_files.size_bytes(
+        stack.project_dir, project_files.state_paths(stack)
+    )
+    _require_free_space(needed, root)
+
+
+def _require_free_space(needed: int, root: Path) -> None:
     free = shutil.disk_usage(root).free
     if free < needed + _SPACE_MARGIN:
         raise BackupError(
@@ -391,6 +509,10 @@ def _remove_leftovers(stack: ComposeStack, project_dir: Path, progress: Progress
     if found:
         progress(f"Removing {len(found)} helper container(s) an interrupted backup left")
         stack.run([stack.engine, "rm", "--force", *(item.decode() for item in found)])
+    _remove_unfinished(project_dir, progress)
+
+
+def _remove_unfinished(project_dir: Path, progress: Progress) -> None:
     own = project_dir / DEFAULT_DIR
     if own.is_dir():
         for path in own.iterdir():
@@ -570,7 +692,8 @@ def verify_backup(path: Path) -> VerifyResult:
     if backup_id != set_dir.name:
         problems.append("the directory name does not match the manifest's backup id")
     parts = manifest.get("parts") or {}
-    for part in _PART_DIRS:
+    needed_parts = _PART_DIRS if manifest.get("containers", True) else ("project",)
+    for part in needed_parts:
         if part not in parts:
             problems.append(f"the backup has no {part} part")
     declared: dict[str, dict[str, Any]] = {}
@@ -603,11 +726,12 @@ def verify_backup(path: Path) -> VerifyResult:
 
 
 def _referenced_files(parts: dict[str, Any]) -> dict[str, list[str]]:
-    pg = parts.get("postgres") or {}
-    needed = {"postgres": [f"postgres/{pg.get('globals', '')}"]}
-    needed["postgres"] += [
-        f"postgres/{record.get('file')}" for record in (pg.get("databases") or {}).values()
-    ]
+    needed: dict[str, list[str]] = {}
+    if pg := parts.get("postgres"):
+        needed["postgres"] = [
+            f"postgres/{pg.get('globals', '')}",
+            *(f"postgres/{record.get('file')}" for record in (pg.get("databases") or {}).values()),
+        ]
     needed["volumes"] = [
         f"volumes/{record.get('file')}"
         for record in ((parts.get("volumes") or {}).get("volumes") or {}).values()
@@ -663,6 +787,7 @@ def restore_backup(
     progress: Progress = _noop,
     stack: ComposeStack | None = None,
     fresh_postgres: bool = False,
+    services: ProjectServices | None = None,
 ) -> RestoreResult:
     """Replace the project's lakehouse state with ``backup``, in place.
 
@@ -675,6 +800,8 @@ def restore_backup(
     ``fresh_postgres`` empties PostgreSQL's data volume first, so a server of
     the backup's major version initialises it again (undoing a major upgrade,
     whose data directory the older server cannot read).
+
+    ``services`` are the processes of a project without containers.
     """
     project_dir = Path(project_dir).resolve()
     set_dir = resolve_backup(project_dir, backup)
@@ -691,11 +818,19 @@ def restore_backup(
             f"restore replaces this project's data with backup {backup_id}; "
             f"confirm with the backup id {backup_id}"
         )
+    if bool(manifest.get("containers", True)) != (services is None):
+        raise BackupError(
+            "this backup is of a project that "
+            + ("runs in" if services is not None else "runs without")
+            + " containers, and this one does not. Restore it in a project of its own kind."
+        )
     parts = manifest["parts"]
     if problem := project_files.unopenable_secrets(
         set_dir / "project", parts["project"], project_dir
     ):
         raise BackupError(f"{problem} Nothing was changed.")
+    if services is not None:
+        return _restore_folder(project_dir, set_dir, manifest, services, restart, progress)
     with _project_lock(project_dir):
         stack = stack or ComposeStack(project_dir)
         running = stack.running_services()
@@ -724,6 +859,46 @@ def restore_backup(
         path=set_dir,
         restarted=tuple(restarted),
         evidence={"postgres": restored_pg, "volumes": restored_volumes},
+        warnings=warnings,
+    )
+
+
+def _restore_folder(
+    project_dir: Path,
+    set_dir: Path,
+    manifest: dict[str, Any],
+    services: ProjectServices,
+    restart: bool,
+    progress: Progress,
+) -> RestoreResult:
+    backup_id = str(manifest["backup_id"])
+    part = manifest["parts"]["project"]
+    with _project_lock(project_dir):
+        try:
+            with folder.quiet(project_dir, services, progress) as running:
+                progress("Putting tables, secrets and project state back")
+                folder.restore(project_dir, set_dir, part)
+                if problems := project_files.reconcile(project_dir, part):
+                    raise BackupError(
+                        f"restore of {backup_id} did not match the backup:\n  "
+                        + "\n  ".join(problems)
+                    )
+        except (OSError, RuntimeError) as exc:
+            if isinstance(exc, BackupError):
+                raise
+            raise BackupError(
+                f"restore of {backup_id} failed partway and services were left stopped: {exc}\n"
+                "Fix the cause and run the same restore again; it replaces everything "
+                "from the backup each time."
+            ) from exc
+        restarted = running if restart else []
+        warnings = _start_again(services, restarted, progress)
+    progress(f"Restored backup {backup_id}")
+    return RestoreResult(
+        backup_id=backup_id,
+        path=set_dir,
+        restarted=tuple(restarted),
+        evidence={"files": len(part.get("paths") or [])},
         warnings=warnings,
     )
 

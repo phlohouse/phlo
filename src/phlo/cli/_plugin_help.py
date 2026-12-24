@@ -56,10 +56,12 @@ _HELP = {
         "materialize": "Materialize Dagster assets via the configured container backend.",
     },
     "phlo_airflow.cli_plugin:AirflowCliPlugin": {
+        "backfill": "Build assets for every day in a range, oldest first.",
         "materialize": "Materialize assets by running their Airflow DAGs.",
         "status": "Show the latest Airflow run of each phlo asset.",
     },
     "phlo_dbos.cli_plugin:DbosCliPlugin": {
+        "backfill": "Build assets for every day in a range, oldest first.",
         "materialize": "Materialize assets in this process, with DBOS checkpoints.",
         "status": "Show the latest run of each asset and what is unfinished.",
         "worker": "Run the project's schedules, watches, alerts and retention.",

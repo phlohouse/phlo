@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import dlt
@@ -11,6 +12,7 @@ import pyarrow as pa
 import pytest
 from pandera.pandas import DataFrameModel
 from phlo.config.env import use_project_root
+from phlo.config.project_secrets import read_project_secrets
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_iceberg.resource import IcebergResource
@@ -174,6 +176,18 @@ def test_missing_key_error_says_how_to_create_it(tmp_path):
     text = " ".join([str(raised.value), *map(str, raised.value.suggestions)])
     assert "phlo services start" in text
     assert "phlo secrets set" in text
+
+
+def test_a_project_without_containers_makes_its_key_once(tmp_path):
+    (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+
+    with ThreadPoolExecutor(4) as pool:
+        keys = set(pool.map(resolve_pii_key, [tmp_path] * 4))
+
+    (key,) = keys
+    assert len(key) == 64
+    assert read_project_secrets(tmp_path / ".phlo")[PII_KEY_NAME] == key.decode()
+    assert resolve_pii_key(tmp_path) == key
 
 
 def test_policy_validation():

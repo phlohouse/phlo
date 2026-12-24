@@ -7,7 +7,9 @@ launch again, which the database ignores: every slot and change runs once.
 
 A schedule or watch whose previous launch has not ended starts nothing new.
 Its cursor stays, so once that launch ends the newest slot (or the source's
-newest change) runs, and slots missed meanwhile are not piled up.
+newest change) runs, and slots missed meanwhile are not piled up. The days that
+those slots would have loaded are: a run first loads the days missed within
+``schedules.catch_up_days``, oldest first.
 """
 
 from __future__ import annotations
@@ -25,12 +27,21 @@ from zoneinfo import ZoneInfo
 from phlo.backup import cron
 from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.specs import AssetSpec
-from phlo.config.project import project_timezone
+from phlo.config.project import load_schedules_config, project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_schedules import missed_partition_keys
 from phlo.orchestrators.asset_selection import resolve_selection
 from phlo.orchestrators.partition_windows import scheduled_partition_key
-from phlo.orchestrators.platform_jobs import enforce_retention, freshness_events
+from phlo.orchestrators.platform_jobs import (
+    HEARTBEAT_SECONDS,
+    enforce_retention,
+    freshness_events,
+    heartbeat_enabled,
+    send_heartbeat,
+    tidy_cron,
+    tidy_tables,
+)
 
 from phlo_dbos import reporting, wap
 from phlo_dbos.locks import Locks
@@ -89,6 +100,11 @@ class Schedules:
     _retention: bool = False
     _wap: bool = False
     _next_publish: float = 0.0
+    _heartbeat: bool = False
+    _next_heartbeat: float = 0.0
+    _tidy: str | None = None
+    # When this worker began, so runs that were due before get their time from here.
+    _awake_since: datetime = field(default_factory=lambda: datetime.now(UTC))
     # Whose clock the crons go by.
     _zone: ZoneInfo = field(default_factory=project_timezone)
 
@@ -121,6 +137,8 @@ class Schedules:
         self._alerts = alerts_enabled()
         self._retention = bool(collect_policies())
         self._wap = wap.enabled()
+        self._heartbeat = heartbeat_enabled()
+        self._tidy = tidy_cron()
 
     def describe(self) -> list[str]:
         """What will run, one line each, for the worker's log."""
@@ -136,6 +154,10 @@ class Schedules:
             lines.append("alerts: every minute")
         if self._retention:
             lines.append(f"retention: {RETENTION_CRON} ({self._zone.key})")
+        if self._tidy:
+            lines.append(f"tidying tables: {self._tidy} ({self._zone.key})")
+        if self._heartbeat:
+            lines.append(f"heartbeat: every {HEARTBEAT_SECONDS / 60:g} minutes")
         if self._wap:
             lines.append(f"publishing staged runs: every {PUBLISH_SECONDS:g} seconds")
         return lines
@@ -164,6 +186,13 @@ class Schedules:
             slot = self._due_slot("retention", cron.parse(RETENTION_CRON), moment)
             if slot is not None and self._start_job("retention", enforce_retention):
                 self.store.set_cursor("retention", slot)
+        if self._tidy:
+            slot = self._due_slot("tidy", cron.parse(self._tidy), moment)
+            if slot is not None and self._start_job("tidying", tidy_tables):
+                self.store.set_cursor("tidy", slot)
+        if self._heartbeat and time.monotonic() >= self._next_heartbeat:
+            self._next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS
+            self._start_job("heartbeat", send_heartbeat)
         if self._wap:
             self._tick_wap(moment)
 
@@ -218,21 +247,70 @@ class Schedules:
         if slot is None or self.store.unfinished(source):
             return
         at = datetime.fromisoformat(slot).replace(tzinfo=UTC)
-        launch_id = _launch_id(self.store.schema, source, slot)
+        newest = self._newest_day(keys, at)
+        caught_up = f"caught_up:{source}"
+        # Once for each new day: a day that keeps failing is tried again daily,
+        # not at every run of a schedule that runs every hour.
+        look_back = newest is not None and self.store.cursor(caught_up) != newest
+        missed = self._missed(schedule, keys, at) if look_back else {}
+        tags = {
+            "phlo/trigger": "schedule",
+            "phlo/schedule_name": schedule_job(text),
+            "phlo/scheduled_for": at.isoformat(),
+        }
+        if self._wap:
+            # A staged launch is published whole, so a missed day that fails
+            # must not hold back the others. Launches of one table wait in line.
+            for day, late in missed.items():
+                self._launch(
+                    _launch_id(self.store.schema, source, slot, day),
+                    late,
+                    at,
+                    origin="schedule",
+                    source=source,
+                    job=schedule_job(text),
+                    tags=tags,
+                    partition=day,
+                )
+            missed = {}
         self._launch(
-            launch_id,
+            _launch_id(self.store.schema, source, slot),
             keys,
             at,
             origin="schedule",
             source=source,
             job=schedule_job(text),
-            tags={
-                "phlo/trigger": "schedule",
-                "phlo/schedule_name": schedule_job(text),
-                "phlo/scheduled_for": at.isoformat(),
-            },
+            tags=tags,
+            missed=missed,
         )
+        if look_back:
+            self.store.set_cursor(caught_up, newest)
         self.store.set_cursor(source, slot)
+
+    def _newest_day(self, keys: list[str], slot: datetime) -> str | None:
+        """The newest day that a run at ``slot`` builds, or None when it builds no days."""
+        days = (scheduled_partition_key(self.project.assets[key].partitions, slot) for key in keys)
+        return max((day for day in days if day), default=None)
+
+    def _missed(
+        self, schedule: cron.CronSchedule, keys: list[str], slot: datetime
+    ) -> dict[str, list[str]]:
+        """The earlier days this schedule should have loaded, oldest first, and for which assets."""
+        days = load_schedules_config().catch_up_days
+        if not days:
+            return {}
+        loaded: dict[str, set[str]] = {}
+        for load in self.store.loads():
+            if load["partition_key"]:
+                loaded.setdefault(load["asset"], set()).add(load["partition_key"])
+        missed: dict[str, list[str]] = {}
+        for key in keys:
+            partitions = self.project.assets[key].partitions
+            for day in missed_partition_keys(
+                partitions, schedule, slot, self._zone, loaded.get(key, ()), days
+            ):
+                missed.setdefault(day, []).append(key)
+        return dict(sorted(missed.items()))
 
     def _launch(
         self,
@@ -244,14 +322,24 @@ class Schedules:
         source: str,
         job: str,
         tags: dict[str, str],
+        partition: str | None = None,
+        missed: dict[str, list[str]] | None = None,
     ) -> None:
         def partition_for(spec: AssetSpec) -> str | None:
-            return scheduled_partition_key(spec.partitions, moment) if spec.partitions else None
+            if spec.partitions is None:
+                return None
+            return partition or scheduled_partition_key(spec.partitions, moment)
 
         ordered = resolve_selection(",".join(keys), list(self.project.assets.values()))
-        plan = plan_tick(launch_id, self.project, ordered, partition_for, job=job, tags=tags)
+        plan = plan_tick(
+            launch_id, self.project, ordered, partition_for, job=job, tags=tags, missed=missed
+        )
         if self.store.add_launch(launch_id, plan, origin=origin, source=source):
-            self.say(f"{job}: starting {', '.join(ordered)}")
+            self.say(
+                f"{job}: starting {', '.join(ordered)}" + (f" [{partition}]" if partition else "")
+            )
+            for day, late in (missed or {}).items():
+                self.say(f"{job}: first {day}, which was missed: {', '.join(late)}")
 
     # Watches
 
@@ -345,7 +433,16 @@ class Schedules:
             return None if moment is None else datetime.fromtimestamp(moment, UTC)
 
         stale_events, stale = freshness_events(
-            self.project.assets.values(), datetime.now(UTC), last
+            self.project.assets.values(),
+            datetime.now(UTC),
+            last,
+            awake_since=self._awake_since,
+            stopped={
+                key
+                for text, (_schedule, keys) in self._crons.items()
+                if self.store.cursor(stopped_cursor(schedule_job(text)))
+                for key in keys
+            },
         )
         # One alert per stale spell, not one a minute.
         already = set(self.store.cursor("alert_stale") or [])
