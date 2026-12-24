@@ -42,6 +42,7 @@ from phlo.config.project import (
 )
 from phlo.config.project_file import (
     FileChange,
+    ProjectFileError,
     project_file_names,
     read_project_document,
     write_changes,
@@ -182,7 +183,8 @@ class StackMove:
             record.copied = sorted({*record.copied, *self._copied(record)})
             self._save(record)
             self.progress("That failed. Putting the project back as it was")
-            self._back(record)
+            # Refused because someone edited the settings: nothing was written, and that edit stays.
+            self._back(record, settings=not isinstance(exc, ProjectFileError))
             if not isinstance(exc, Exception):
                 raise
             raise StackMoveError(
@@ -331,10 +333,10 @@ class StackMove:
     def _saved_history(self) -> dict[str, Any]:
         return json.loads((history_dir(self.root) / "loads.json").read_text(encoding="utf-8"))
 
-    def _back(self, record: MoveRecord) -> None:
+    def _back(self, record: MoveRecord, *, settings: bool = True) -> None:
         self._stop()
         kept = self._folder(record) / "files"
-        for name in (*project_file_names(kept), *_FILES):
+        for name in (*(project_file_names(kept) if settings else ()), *_FILES):
             if (kept / name).is_file():
                 (self.root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(kept / name, self.root / name)

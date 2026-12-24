@@ -249,3 +249,31 @@ def test_compose_includes_override_layer(monkeypatch, tmp_path, project):
     assert str(override) in compose_files
     assert str(project / ".phlo" / "docker-compose.yml") in compose_files
     assert str(env_file) in env_files
+
+
+def test_the_access_rules_are_checked_where_they_are_written(project, monkeypatch):
+    from click.testing import CliRunner
+
+    from phlo.cli.commands.authz import authz_group
+
+    nightly_evidence.write_rbac_config(project)
+    asked: list[tuple[str, ...]] = []
+    verified: list[list[str]] = []
+    monkeypatch.setattr(nightly_evidence, "phlo", lambda *words, cwd: asked.append(words) or "")
+    monkeypatch.setattr(nightly_evidence, "compose", lambda *_args: "")
+    monkeypatch.setattr(nightly_evidence, "read_env_layers", lambda _folder: {})
+    monkeypatch.setattr(nightly_evidence, "wait_http", lambda _url: None)
+    monkeypatch.setattr(
+        nightly_evidence.subprocess,
+        "run",
+        lambda words, **_options: (
+            verified.append(words) or nightly_evidence.subprocess.CompletedProcess(words, 0, "", "")
+        ),
+    )
+
+    nightly_evidence.sync_and_verify(project)
+
+    checked = CliRunner().invoke(authz_group, list(asked[0][1:]))
+    assert checked.exit_code == 0, checked.output
+    paths = {tuple(words)[tuple(words).index("--path") + 1] for words in (*asked, *verified)}
+    assert paths == {str(project)}

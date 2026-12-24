@@ -54,8 +54,9 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
+from phlo.cli.settings_files import write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
-from phlo.config.project_file import changed_names, write_changes
+from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.runs.recorder import Asked
@@ -322,7 +323,11 @@ def _add_services(
     }
     before.keep_generated(phlo_dir, stack)
     # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
-    write_changes(Path.cwd(), change.settings)
+    try:
+        write_settings(Path.cwd(), change.settings)
+    except click.ClickException:
+        before.put_back(settings=False)
+        raise
     clear_config_cache()
     logger.info(
         "services_add_config_updated", service_count=len(names), profile_count=len(asked.profiles)

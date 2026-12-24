@@ -44,12 +44,14 @@ class ProjectBefore:
     # Content and mode of each file; None for one that was not there.
     files: dict[Path, tuple[bytes, int] | None] = field(default_factory=dict)
     packages: frozenset[str] = frozenset()
+    settings: frozenset[Path] = frozenset()
 
     @classmethod
     def of(cls, root: Path) -> ProjectBefore:
         """Keep the files that say what the project is, and which packages it has."""
-        before = cls(packages=frozenset(installed_packages()))
-        before.keep(root / name for name in (*project_file_names(root), *_PROJECT_FILES))
+        settings = frozenset(root / name for name in project_file_names(root))
+        before = cls(packages=frozenset(installed_packages()), settings=settings)
+        before.keep([*settings, *(root / name for name in _PROJECT_FILES)])
         return before
 
     def keep(self, paths: Iterable[Path]) -> None:
@@ -90,9 +92,15 @@ class ProjectBefore:
         for directory in planned.directories:
             self.keep(path for path in (phlo_dir / directory).rglob("*") if path.is_file())
 
-    def put_back(self) -> None:
-        """Write every file as it was, and take out the packages that came since."""
+    def put_back(self, *, settings: bool = True) -> None:
+        """Write every file as it was, and take out the packages that came since.
+
+        Without ``settings``, the settings files stay as they are now, for when someone else
+        edited them.
+        """
         for path, kept in self.files.items():
+            if path in self.settings and not settings:
+                continue
             if kept is None:
                 path.unlink(missing_ok=True)
                 continue

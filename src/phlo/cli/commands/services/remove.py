@@ -43,8 +43,9 @@ from phlo.cli.output import (
     report,
     user_error,
 )
+from phlo.cli.settings_files import stop_if_edited, write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
-from phlo.config.project_file import write_changes, write_project_document
+from phlo.config.project_file import write_project_document
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.runs.recorder import Asked
@@ -152,6 +153,7 @@ def remove_cmd(
         abort=True,
     )
 
+    stop_if_edited(Path.cwd(), change.settings)
     stopped = False
     with progress_on_stderr(output_json):
         if not keep_running:
@@ -159,7 +161,7 @@ def remove_cmd(
             # such as a setup job that is done.
             stopped = _stop(phlo_dir, project_name, stops, [*leaving, *helpers])
         # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
-        write_changes(Path.cwd(), change.settings)
+        write_settings(Path.cwd(), change.settings)
         clear_config_cache()
         write_stack(stack, changed, phlo_dir)
         if not keep_running:

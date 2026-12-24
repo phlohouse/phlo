@@ -436,3 +436,11 @@ def test_a_failed_move_of_a_split_project_puts_every_file_back(root: Path) -> No
     with pytest.raises(StackMoveError):
         mover.move(_record(root), edit, replace=False, local=False)
     assert {name: (root / name).read_text() for name in files} == files
+
+
+def test_a_move_keeps_what_someone_wrote_in_the_settings_during_it(root: Path) -> None:
+    commands = RecordedCommands(root)
+    (root / "phlo.yaml").write_text("edited")
+    with pytest.raises(StackMoveError, match="was edited in the meantime"):
+        _move(root, commands)
+    assert _files(root) == {**OLD_FILES, "phlo.yaml": "edited"}

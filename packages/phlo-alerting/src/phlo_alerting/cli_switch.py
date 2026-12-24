@@ -25,8 +25,9 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.apply import apply_setting
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_option, prompt_value, report, user_error
+from phlo.cli.settings_files import write_settings
 from phlo.config.project import clear_config_cache, load_project_model
-from phlo.config.project_file import read_project_files, write_changes
+from phlo.config.project_file import read_project_files
 from phlo.config.project_secrets import read_project_secrets, update_project_secrets
 from phlo.logging import get_logger
 
@@ -54,16 +55,17 @@ def _change(root: Path, setting: str | None, url: str | None) -> list[str]:
     before = read_project_files(root)
     after = before.holding(_with(before.document, setting))
     secret = read_project_secrets(phlo_dir).get(ALERTS_SECRET)
+    # First, because it refuses when someone edited the settings, and then nothing has changed.
+    write_settings(root, before.changes_to(after))
     try:
-        update_project_secrets(phlo_dir, {ALERTS_SECRET: url})
-        write_changes(root, before.changes_to(after))
         clear_config_cache()
+        update_project_secrets(phlo_dir, {ALERTS_SECRET: url})
         return apply_setting(root, after.document, setting="alerts")
     except BaseException:
         click.echo("That did not work. Putting everything back as it was...", err=True)
-        write_changes(root, after.changes_to(before))
-        clear_config_cache()
         update_project_secrets(phlo_dir, {ALERTS_SECRET: secret})
+        write_settings(root, after.changes_to(before))
+        clear_config_cache()
         try:
             apply_setting(root, before.document, setting="alerts")
         except click.ClickException:

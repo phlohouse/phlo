@@ -41,11 +41,11 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
+from phlo.cli.settings_files import write_settings
 from phlo.config.project_file import (
     FileChange,
     changed_names,
     read_project_files,
-    write_changes,
 )
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import NativeProcessManager
@@ -157,7 +157,7 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
         "started": False,
     }
     settings = _settings(with_added(project_settings(Path.cwd()), names))
-    write_changes(Path.cwd(), settings)
+    write_settings(Path.cwd(), settings)
     clear_config_cache()
     click.echo(f"Updated: {changed_names(settings)}")
     try:
@@ -291,7 +291,7 @@ def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
     if not keep_running:
         stop(going)
-    write_changes(Path.cwd(), _settings(_without(going)))
+    write_settings(Path.cwd(), _settings(_without(going)))
     clear_config_cache()
     return going
 

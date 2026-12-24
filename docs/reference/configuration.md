@@ -35,7 +35,7 @@ alerts:
   events: [run_failed, check_failed]
 ```
 
-- Paths are inside the project and start at `phlo.yaml`. `*` and `?` stand for any part of a name, and `**/` for any folders.
+- Paths are inside the project and start at the folder of `phlo.yaml`. A link that leads out of the project is an error. `*` and `?` stand for any part of a name, and `**/` for any folders.
 - **A setting can be in one file only.** Phlo stops and names both files if it finds one twice. Parts of a block, such as two entries of `services`, can be in different files.
 - An entry that finds no file is an error, so a wrong name does not go unnoticed.
 - Only `phlo.yaml` can include files, and `format_version` stays there.

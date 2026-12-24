@@ -20,8 +20,9 @@ from phlo.cli.commands.services.change_plan import changed_services, is_job
 from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.utils import PlannedStack, plan_stack, write_stack
 from phlo.cli.output import user_error
+from phlo.cli.settings_files import write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
-from phlo.config.project_file import FileChange, read_project_files, write_changes
+from phlo.config.project_file import FileChange, read_project_files
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.setting_card import SettingCard
@@ -148,8 +149,9 @@ def apply(root: Path, change: SettingChange, *, report: Report) -> None:
     else:
         services = _processes(root) if runs_without_containers(root) else None
     broken = services.wait_healthy(change.restarts, 0) if services and change.restarts else []
+    # Outside of what is put back: refused, it wrote nothing, and someone's edit has to stay.
+    write_settings(root, change.files)
     try:
-        write_changes(root, change.files)
         clear_config_cache()
         if change.stack is not None:
             write_stack(change.stack, copy.deepcopy(change.config), phlo_dir)

@@ -7,6 +7,7 @@ command sees only a part of a split project (:mod:`phlo.config.split_files` has 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -178,20 +179,33 @@ def settings_or_empty(root: Path) -> dict[str, Any]:
         return {}
 
 
-def write_changes(root: Path, changes: Iterable[FileChange]) -> None:
-    """Write what :meth:`ProjectFiles.changed` worked out.
-
-    Nothing is written when someone edited one of the files in the meantime.
-    """
-    changes = list(changes)
+def refuse_edited_meanwhile(root: Path, changes: Iterable[FileChange]) -> None:
+    """Raise ProjectFileError when a file is no longer as it was when the change was made."""
     for change in changes:
         path = root / change.path
         if (path.read_text(encoding="utf-8") if path.is_file() else "") != change.before:
             raise ProjectFileError(
                 f"{change.path} was edited in the meantime, so nothing was changed; try again"
             )
-    for change in changes:
-        (root / change.path).write_text(change.after, encoding="utf-8")
+
+
+def write_changes(root: Path, changes: Iterable[FileChange]) -> None:
+    """Write what :meth:`ProjectFiles.changed` worked out: all of the files or none.
+
+    Raises ProjectFileError when someone edited one of the files in the meantime.
+    """
+    changes = list(changes)
+    refuse_edited_meanwhile(root, changes)
+    try:
+        for change in changes:
+            (root / change.path).write_text(change.after, encoding="utf-8")
+    except OSError:
+        for change in changes:
+            # A file that cannot be written was not changed either.
+            with suppress(OSError):
+                if (root / change.path).is_file():
+                    (root / change.path).write_text(change.before, encoding="utf-8")
+        raise
 
 
 def write_project_document(root: Path, updated: Mapping[str, Any]) -> list[FileChange]:

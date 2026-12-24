@@ -380,3 +380,20 @@ def test_a_setting_in_two_files_is_refused_with_both_named(project: Path) -> Non
     refused = _run("list")
     assert refused.exit_code != 0
     assert "name is set in both phlo.yaml and more.yaml" in refused.output
+
+
+def test_an_edit_in_the_meantime_is_reported_and_stays(
+    project: Path, containers: Containers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    apply = setting_change.apply
+
+    def edited_first(root: Path, *args: Any, **options: Any) -> None:
+        (root / "phlo.yaml").write_text("name: edited\n")
+        apply(root, *args, **options)
+
+    monkeypatch.setattr(setting_change, "apply", edited_first)
+    result = _run("set", "env.ENGINE_RUNS=8")
+    assert result.exit_code == 1
+    assert "phlo.yaml was edited in the meantime" in result.output
+    assert _saved(project) == {"name": "edited"}
+    assert containers.asked == []

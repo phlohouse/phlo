@@ -62,7 +62,7 @@ class Folder:
     def find(self, pattern: str) -> list[str]:
         """The files that match, sorted."""
         if not re.search(r"[*?]", pattern):
-            return [pattern] if (self.root / pattern).is_file() else []
+            return [self._inside(pattern)] if (self.root / pattern).is_file() else []
         # Only the folder before the first wildcard can hold a match.
         start = re.split(r"[*?]", pattern)[0].rpartition("/")[0]
         found = []
@@ -72,8 +72,18 @@ class Folder:
                 depth = len(Path(folder).relative_to(self.root).parts)
                 if depth >= deepest:
                     below.clear()
-            found += [(Path(folder) / name).relative_to(self.root).as_posix() for name in files]
-        return matching(found, pattern)
+            here = Path(folder).relative_to(self.root)
+            for name in below:
+                if (self.root / here / name).is_symlink():
+                    self._inside((here / name).as_posix())
+            found += [(here / name).as_posix() for name in files]
+        return [self._inside(name) for name in matching(found, pattern)]
+
+    def _inside(self, name: str) -> str:
+        """``name``, unless a link on the way leads out of the folder."""
+        if not (self.root / name).resolve().is_relative_to(self.root.resolve()):
+            raise SplitError(f"{name} is a link that leads out of this project")
+        return name
 
     def read(self, name: str) -> str:
         """The text of one file."""

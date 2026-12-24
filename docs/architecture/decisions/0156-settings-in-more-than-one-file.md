@@ -18,7 +18,7 @@ Roles and their rules were in `.phlo/authorization/`, next to generated files th
 1. **Both files can include others, by one set of rules.** `include` is a list of files or patterns at the top of the main file. Every file has the same keys as the main one, and together they are one document. A single file keeps working.
 2. **A setting is in one file only.** The same setting in two files is an error that names both. An order in which one file wins would let a second file weaken a contract without anyone seeing it.
 3. **What grows with every table or person has a folder that is always read.** Those are `contracts/` for contracts, and `access/` for roles (`roles.yaml`), what they may do (`policies.yaml`) and who sees which data (`tables/`). Lists of `access_policies` from several files are joined, because each entry is a rule of its own. Other settings are short, so `include` is enough for them.
-4. **An entry that finds no file is an error, and so is a path outside the project.** Only the main file can include.
+4. **An entry that finds no file is an error, and so is a path outside the project,** also when a link leads there. Only the main file can include.
 5. **A command changes a setting in the file that has it.** One module reads and writes all of them, `phlo.config.project_file`. It keeps comments, compares the result with what was asked, and refuses when a file was edited since it was read.
 6. **The transform engine follows the same rules for `phlo.toml` by itself**, so its own commands need no help from Phlo.
 

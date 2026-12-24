@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import click
 import pytest
@@ -340,3 +341,45 @@ def test_services_come_and_go_in_the_file_that_lists_them(project: Path) -> None
     assert result.exit_code == 0, result.output
     assert "charts" not in yaml.safe_load(listed.read_text())["services"]["enabled"]
     assert (project / "phlo.yaml").read_text() == "name: shop\ninclude: [services.yaml]\n"
+
+
+def _edited_after_planning(
+    module: ModuleType, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan = module.plan_change
+
+    def planned(*args: Any, **options: Any) -> Any:
+        result = plan(*args, **options)
+        (project / "phlo.yaml").write_text("name: edited\n")
+        return result
+
+    monkeypatch.setattr(module, "plan_change", planned)
+
+
+def test_an_edit_in_the_meantime_stops_the_change_before_it_does_anything(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "phlo.yaml").write_text("services:\n  enabled: [charts]\n")
+    gone: list[object] = []
+    monkeypatch.setattr(remove_module, "running_services", lambda *_args: ["charts"])
+    monkeypatch.setattr(remove_module, "remove_containers", lambda *given: gone.append(given))
+    _edited_after_planning(remove_module, project, monkeypatch)
+
+    result = CliRunner().invoke(remove_module.remove_cmd, ["charts", "--yes"])
+
+    assert result.exit_code == 1
+    assert "phlo.yaml was edited in the meantime" in result.output
+    assert gone == [] and (project / "phlo.yaml").read_text() == "name: edited\n"
+
+
+def test_an_edit_in_the_meantime_stays_when_adding_is_undone(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "phlo.yaml").write_text("name: shop\n")
+    _edited_after_planning(add_module, project, monkeypatch)
+
+    result = CliRunner().invoke(add_module.add_cmd, ["charts", "--no-start"])
+
+    assert result.exit_code == 1
+    assert "phlo.yaml was edited in the meantime" in result.output
+    assert (project / "phlo.yaml").read_text() == "name: edited\n"

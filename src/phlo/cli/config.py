@@ -16,7 +16,8 @@ from rich.table import Table
 
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_envelope, json_option, user_error
-from phlo.config.project_file import read_project_document, read_project_files, write_changes
+from phlo.cli.settings_files import write_settings
+from phlo.config.project_file import read_project_document, read_project_files
 from phlo.config_schema import InfrastructureConfig, ProjectConfig
 from phlo.infrastructure.config import (
     ProjectConfigError,
@@ -259,7 +260,7 @@ def upgrade(force: bool, plan_only: bool, output_json: bool):
         error_console.print(f"[red]Upgrade validation failed; phlo.yaml unchanged: {exc}[/red]")
         sys.exit(1)
     changes = files.changes_to(after)
-    write_changes(config_path.parent, changes)
+    write_settings(config_path.parent, changes)
 
     if output_json:
         clear_config_cache()

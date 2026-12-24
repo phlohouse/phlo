@@ -249,3 +249,60 @@ def test_a_wrong_setting_is_reported_with_its_file(tmp_path: Path) -> None:
         load_project_model(tmp_path)
     assert "wap" in str(refused.value) and "wap (in" not in str(refused.value)
     assert "changes.revue (in more.yaml)" in str(refused.value)
+
+
+@pytest.mark.parametrize(
+    ("link", "listed"),
+    [
+        ("more.yaml", "include: [more.yaml]\n"),
+        ("config/more.yaml", "include: ['config/*.yaml']\n"),
+        ("config", "include: ['config/*.yaml']\n"),
+        ("config/deep", "include: ['config/**/*.yaml']\n"),
+        ("access/tables/more.yaml", ""),
+        ("access/tables", ""),
+    ],
+)
+def test_a_link_out_of_the_project_is_refused(tmp_path: Path, link: str, listed: str) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "more.yaml").write_text("access_policies: []\n")
+    root = tmp_path / "shop"
+    (root / link).parent.mkdir(parents=True)
+    (root / "phlo.yaml").write_text(listed)
+    target = outside / "more.yaml" if link.endswith(".yaml") else outside
+    (root / link).symlink_to(target)
+
+    with pytest.raises(ProjectFileError, match="leads out of this project"):
+        read_project_files(root)
+
+
+def test_a_link_inside_the_project_is_followed(tmp_path: Path) -> None:
+    (tmp_path / "shared").mkdir()
+    (tmp_path / "shared" / "names.yaml").write_text("name: shop\n")
+    (tmp_path / "config").symlink_to("shared")
+    (tmp_path / "phlo.yaml").write_text("include: ['config/*.yaml']\n")
+
+    write_changes(tmp_path, read_project_files(tmp_path).changed({"name": "store"}))
+
+    assert (tmp_path / "shared" / "names.yaml").read_text() == "name: store\n"
+
+
+def test_a_file_that_cannot_be_written_leaves_the_others_as_they_were(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninclude: [more.yaml]\n")
+    (tmp_path / "more.yaml").write_text("alerts: {a: 1}\n")
+    changes = read_project_files(tmp_path).changed({"name": "store", "alerts": {"a": 2}})
+    write = Path.write_text
+
+    def full(path: Path, text: str, **options: str) -> int:
+        if "a: 2" in text:
+            raise OSError("no space left")
+        return write(path, text, **options)
+
+    monkeypatch.setattr(Path, "write_text", full)
+    with pytest.raises(OSError, match="no space left"):
+        write_changes(tmp_path, changes)
+
+    assert (tmp_path / "phlo.yaml").read_text().startswith("name: shop\n")
+    assert (tmp_path / "more.yaml").read_text() == "alerts: {a: 1}\n"
