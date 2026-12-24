@@ -171,7 +171,7 @@ The answer has the rows, and also the SQL that was used:
 ]
 ```
 
-Your numbers are a little different, because in chapter 3 the shop also traded on your own yesterday.
+Your numbers are a little different. In chapter 3 you also made and loaded the orders of your own yesterday, and those are not the same as ours.
 
 `sandbox` is the name that Phlo gives to a project with one environment. The numbers are text, so that no program rounds them on the way. If the rule for revenue changes, you change `semantic/shop.yml`, and the dashboard is right without anyone touching it.
 

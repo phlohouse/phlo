@@ -6,14 +6,14 @@ Your tables are right, but they only change when you type a command. In this cha
 
 A daily load has to know which day to load. The answer is always *yesterday*. Today is not over, and if you load it at 06:00 you get a quarter of a day that looks like a very bad one.
 
-So when you do not name a day, Phlo takes the last complete one. Days are counted in UTC, so that no day has 23 or 25 hours when the clocks change. Try it. Let the shop trade yesterday, the real one, and build everything:
+So when you do not name a day, Phlo takes the last complete one. Days are counted in UTC, so that no day has 23 or 25 hours when the clocks change. Try it. First let `shop.py` make up the orders of yesterday, the day before today on your own calendar. Then load that day and build everything:
 
 ```bash
 uv run python shop.py trade yesterday
 uv run phlo materialize --select "*"
 ```
 
-The first line of the output names the day, such as `Run 49f52e9b for 2026-12-22: 10 assets`. That is the whole daily job. Now let something else type it.
+The first line that Phlo prints names the day, such as `Run 49f52e9b for 2026-12-22: 10 assets`. That is the whole daily job. Now let something else type it.
 
 ## 2. Say when
 
@@ -55,6 +55,7 @@ If you do not want to wait until 06:00, change all of them to a few minutes from
 A few things are good to know:
 
 - **It has to be running.** If the worker was off for three days, it makes up for that with one run when it comes back. That run loads yesterday. Load the days between yourself, with `--partition-range`.
+- **`shop.py` does not run by itself.** A real shop has new orders each day. This one has them only when you run `uv run python shop.py trade yesterday`. If you leave the worker on overnight, run that after midnight UTC and before the load at 06:00. Otherwise `dlt_payments` fails, because there is no payment file for that day.
 - **Stopping it is safe.** Press Ctrl-C. A run that was busy continues when you start the worker again.
 - **Nothing runs twice at once.** If you type a command while the worker is busy with the same table, yours waits.
 

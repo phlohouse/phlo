@@ -17,7 +17,7 @@ The shop sells teapots, tea and notebooks to twelve customers. Its data is in tw
 
 The owner wants to know what the shop earns, per day, per product category and per city. That sounds like one query. On the way you meet the things that make it a job: orders that are sent back days later, customers who move, files that do not arrive, and numbers that do not agree.
 
-The shop is a small Python script, so you can let it trade for a day, a week or a month whenever you like. It always makes up the same orders for the same dates, so your numbers will match the ones on these pages.
+The shop is not real. A small Python script, `shop.py`, takes its place. It comes with the project you create in chapter 1. You tell it which days to make up, and it writes the orders and payments of those days. The same dates always give the same orders, so your numbers will match the ones on these pages.
 
 ## The chapters
 

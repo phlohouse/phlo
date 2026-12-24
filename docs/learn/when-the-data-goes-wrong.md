@@ -2,7 +2,7 @@
 
 Until now the shop behaved. Real sources do not: rows make no sense, files are late, and people change things without telling you. In this chapter you break the shop in five ways, find out what happened each time, and repair it. One of the five needs nothing from you, and another is a mistake in your own code that has been there since chapter 1.
 
-The `trouble` command of `shop.py` causes each problem. You load the day yourself, so that you do not have to wait until tomorrow morning. If Observatory is running, leave it on.
+You cause the first four problems with `shop.py`, the script that makes up the shop's data. `trade` makes a day of orders, as before. `trouble` then damages that day in one way. You load the day yourself, so that you do not have to wait until tomorrow morning. If Observatory is running, leave it on.
 
 ## 1. A row that makes no sense, and a file that is not there
 
@@ -88,7 +88,7 @@ The line `Effect` answers the question you should always ask: was half of it sav
 
 It is tempting to leave out rows with a bad quantity, or to turn -1 into 1. Do neither. You do not know what the clerk meant, and a load that quietly drops rows hides the next problem as well. The shop has to correct its own row, and the payment company has to send its file. So write to them.
 
-They answer:
+Here, `shop.py` does what they would do. It corrects the quantity and delivers the missing file:
 
 ```bash
 uv run python shop.py repair
