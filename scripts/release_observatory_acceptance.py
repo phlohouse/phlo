@@ -955,11 +955,10 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             visited.append(route or "home")
         # The packaged UI initiates asynchronous branch detail requests. Require
         # their visible result, then advance both its links and the API cursor.
-        _browser(session, "wait", '[aria-label="Commit history"]')
-        _browser(session, "wait", "--text", "Ahead: 0")
+        _browser(session, "wait", '[aria-label="What changed"]')
         _browser(session, "screenshot", str(artifacts / "branches.png"))
         visible_hashes: set[str] = set()
-        commit_rows = '[aria-label="Commit history"] [data-row]'
+        commit_rows = '[aria-label="What changed"] [data-row]'
         for page in range(3):
             _browser(session, "wait", commit_rows)
             current = _browser(
@@ -979,7 +978,7 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
                     "link",
                     "click",
                     "--name",
-                    "Next history page",
+                    "Older",
                     "--exact",
                 )
                 # Wait for the asynchronous detail replacement, not just URL navigation.

@@ -155,6 +155,13 @@ def test_quick_run_takes_the_nearest_tests_and_leaves_the_rest_to_ci(tmp_path) -
         "tests/test_patches.py",
         "tests/test_script.py",
     ]
+    # A changed test runs with the others of its package, as it does at night.
+    together = check_changed.nearest_tests({"packages/phlo-x/tests/test_scan.py"}, tmp_path)
+    assert together == [
+        "packages/phlo-x/tests/test_manifest.py",
+        "packages/phlo-x/tests/test_scan.py",
+        "tests/test_guard.py",
+    ]
     # Without a change that a test names, the repository scans still run.
     assert check_changed.nearest_tests(set(), tmp_path) == ["tests/test_guard.py"]
 
