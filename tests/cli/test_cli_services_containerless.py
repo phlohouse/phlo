@@ -21,6 +21,7 @@ import yaml
 from click.testing import CliRunner, Result
 from phlo_testing.live import free_port
 
+from phlo.capabilities.registry import clear_capabilities
 from phlo.cli.commands.services import containerless, processes, project_before
 from phlo.cli.main import cli
 from phlo.config.project import clear_config_cache, runs_without_containers
@@ -112,6 +113,7 @@ def project(
     for process in started:  # A command leaves its processes behind; this one outlives them.
         process.wait(10)
     clear_config_cache()
+    clear_capabilities("event_source")  # They are DBOS's: the next test finds its own.
 
 
 def _phlo(*args: str) -> Result:
