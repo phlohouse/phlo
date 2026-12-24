@@ -135,4 +135,7 @@ def test_the_nightly_backup_deletes_the_ones_that_are_too_old(project: Path) -> 
     second = run_job(project, services=_Services(project))
 
     assert second["status"] == "success"
-    assert second["prune"]["local"]["deleted"] == [first["backup_id"]]
+    # Both may be made in the same second, and then either is the newest.
+    [deleted] = second["prune"]["local"]["deleted"]
+    [kept] = [path.name for path in (project / ".phlo" / "backups").glob("*Z-*")]
+    assert {deleted, kept} == {first["backup_id"], second["backup_id"]}
