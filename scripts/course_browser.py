@@ -29,7 +29,7 @@ NOT_IN_THE_SHOP = re.compile(r"\b(Trino|Nessie|Dagster|MinIO|Docker)\b", re.IGNO
 NAMES_EVERY_TOOL = {"/tools", "/connect"}
 
 # What the page shows now. An alert is how Observatory says that something went wrong, and
-# "Check again" is on what it could not read. A request that failed is one the page made.
+# the button to check again is on what it could not read. A request that failed is one the page made.
 LOOK = r"""(() => {
   const seen = (e) => e.checkVisibility() && e.textContent.trim() !== '';
   // A page that could not load at all has no main part, only what went wrong.
@@ -43,9 +43,9 @@ LOOK = r"""(() => {
       || !!main.querySelector('[aria-busy=true], [data-slot=skeleton]')
       || /(^|\n)(Loading|Reading|Looking (at|for))\b[^\n]*(\n|$)/.test(text),
     alerts: here('[role=alert]').map((e) => e.innerText.trim()),
-    unread: here('button').filter((e) => e.innerText.trim() === 'Check again')
+    unread: here('[data-check=check-again]')
       .map((e) => e.parentElement.innerText.trim()),
-    missing: here('h1').some((e) => e.textContent.trim() === 'Nothing here'),
+    problem: !!document.querySelector('[data-check="page-problem"]'),
     failed: performance.getEntriesByType('resource')
       .filter((e) => e.responseStatus >= 400)
       .map((e) => `${e.responseStatus} from ${new URL(e.name).pathname}`),
@@ -112,8 +112,8 @@ class Browser:
         self.do("errors", "--clear")  # A page counts only what broke since the last one.
         if page.get("stuck"):
             wrong.append(f"was not ready after {WAIT_SECONDS} seconds: {page['text'][:300]!r}")
-        if page["missing"]:
-            wrong.append("does not exist")
+        if page["problem"]:
+            wrong.append("could not be shown")
         if urlsplit(page["address"]).path not in NAMES_EVERY_TOOL:
             names = sorted({name.capitalize() for name in NOT_IN_THE_SHOP.findall(page["text"])})
             wrong += [f"names {name}, which the shop does not have" for name in names]
@@ -154,8 +154,8 @@ class Browser:
         """Press Run on the Query page with the query that it offers, and get rows back."""
         self.do("open", f"{self.base}/query")
         self.settled()
-        self.do("find", "role", "button", "click", "--name", "Run", "--exact")
-        rows = "document.querySelectorAll('table[aria-label=\"Query results\"] tbody tr').length"
+        self.do("click", '[data-check="query-run"]')
+        rows = "document.querySelectorAll('[data-check=\"query-results\"] tbody tr').length"
         until = time.monotonic() + WAIT_SECONDS
         while not (answered := self.ask(rows)) and time.monotonic() < until:
             if self.settled()["alerts"]:

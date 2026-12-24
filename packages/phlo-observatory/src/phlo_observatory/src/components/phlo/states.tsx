@@ -106,7 +106,7 @@ export function NotFound() {
   })
   const content = (
     <div className="flex flex-1 items-center justify-center p-8">
-      <Heading level={1} className="sr-only">
+      <Heading level={1} className="sr-only" data-check="page-problem">
         Nothing here
       </Heading>
       <EmptyState
@@ -139,6 +139,7 @@ export function PanelUnavailable({
       </div>
       <p className="m-0 whitespace-pre-wrap">{message}</p>
       <Button
+        data-check="check-again"
         variant="outline"
         size="sm"
         disabled={retrying}
@@ -163,7 +164,10 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   const [role, setRole] = React.useState<string | null>(null)
   React.useEffect(() => setRole(keptRole()), [])
   return (
-    <div className="flex flex-1 items-center justify-center p-8">
+    <div
+      className="flex flex-1 items-center justify-center p-8"
+      data-check="page-problem"
+    >
       <div className="flex max-w-md flex-col gap-3 rounded-xl border border-bad-line bg-bad-wash p-5 text-bad-ink">
         <Said tone="bad" as="div">
           <div className="flex items-center gap-2 font-medium">

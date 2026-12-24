@@ -112,22 +112,25 @@ def test_initialize_runs_real_cli_and_persists_onboarding_and_upgrade_contract(
 
 
 @pytest.mark.parametrize(
-    ("title", "text"),
+    "state",
     [
-        ("Couldn't load this page", "Sign in to access Phlo."),
-        ("Home", "Couldn't load this page"),
-        ("Home", "Sign in to access Phlo."),
+        {"path": "/", "problem": True, "text": "Couldn't load this page"},
+        {"path": "/join", "problem": False, "text": "Join the lakehouse"},
+        {"path": "/", "problem": False, "text": "Sign in to access Phlo."},
+        {"path": "/", "problem": False, "text": " "},
+        {"path": "/", "problem": False, "text": None},
+        {},
     ],
 )
 def test_browser_rejects_packaged_error_and_sign_in_pages(
-    config, observatory, monkeypatch, tmp_path, title, text
+    config, observatory, monkeypatch, tmp_path, state
 ):
     """A rendered heading is not proof of a usable route or actual sign-in."""
     monkeypatch.setattr(observatory.golden, "service_url", lambda *args: "http://synthetic.invalid")
     monkeypatch.setattr(
         observatory,
         "_browser",
-        lambda session, *args: {"result": {"title": title, "text": text}},
+        lambda session, *args: {"result": state},
     )
     with pytest.raises(observatory.golden.CandidateError, match="route failed"):
         observatory.browser_journey(

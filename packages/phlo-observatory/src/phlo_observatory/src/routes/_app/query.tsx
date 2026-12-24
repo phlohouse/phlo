@@ -75,7 +75,7 @@ function QueryPage() {
       loaded.readiness.capabilities
     return (
       <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-3 lg:p-4">
-        <Heading level={1} size="page">
+        <Heading level={1} size="page" data-check="page-problem">
           Queries can’t run here yet
         </Heading>
         <Said tone="info">
