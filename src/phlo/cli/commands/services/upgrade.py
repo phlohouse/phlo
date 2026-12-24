@@ -122,13 +122,19 @@ def _development_activation(
     # Only a previous reviewed activation can be repeated. Existing OIDC or
     # hand-written roles are never adopted or converted to development auth.
     if config.get("authentication"):
+        written = [_access_name(root, name) for name in names]
         if config["authentication"] not in (_DEV_AUTHENTICATION, _LOCAL_AUTHENTICATION) or any(
-            name not in owned or file_digest(root, name) != owned[name] for name in names
+            name not in owned or file_digest(root, name) != owned[name] for name in written
         ):
             raise ValueError("Existing or edited authentication requires manual review")
         if auth and is_no_auth(config):
             return _replace_development_identity(root, config)
-        return {name: (checked_path(root, name).read_bytes(), 0o600) for name in names}
+        return {
+            name: (checked_path(root, now).read_bytes(), 0o600)
+            for name, now in zip(names, written, strict=True)
+        }
+    if any(_access_name(root, name) != name for name in names):
+        raise ValueError("Existing files in .phlo/authorization/ will not be overwritten")
     return {
         path.relative_to(root).as_posix(): (content.encode(), 0o600)
         for path, content in _configure_observatory_dev(
@@ -166,7 +172,7 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
     api_environment["PHLO_AUTHENTICATION_PROVIDER"] = "jwt"
     for name in LOCAL_SIGN_IN_SERVICES:
         services.setdefault(name, {})["enabled"] = True
-    roles_path = checked_path(root, ROLES_FILE)
+    roles_path = checked_path(root, _access_name(root, ROLES_FILE))
     roles = load_yaml(roles_path.read_text(encoding="utf-8")) or {}
     users = (roles.get("subjects") or {}).get("users") or {}
     if set(users) != {"dev_user"}:
@@ -180,7 +186,7 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
             for name, text in read_project_files(root).holding(updated).texts.items()
         },
         ROLES_FILE: (dump_yaml(roles, sort_keys=True).encode(), 0o600),
-        policies: (checked_path(root, policies).read_bytes(), 0o600),
+        policies: (checked_path(root, _access_name(root, policies)).read_bytes(), 0o600),
     }
 
 
@@ -354,14 +360,24 @@ def _candidate(
     return files, companions, order, migrations, images, frozenset(additive)
 
 
+def _access_name(root: Path, name: str) -> str:
+    """Where a settings file is now: roles and rules can still be where 0.21 and older had them."""
+    old = f".phlo/authorization/{Path(name).name}"
+    if (
+        name in (ROLES_FILE, POLICIES_FILE)
+        and not checked_path(root, name).is_file()
+        and checked_path(root, old).is_file()
+    ):
+        return old
+    return name
+
+
 def _moved_access(root: Path) -> dict[str, tuple[bytes, int]]:
     """Roles and their rules, which releases up to 0.21 kept in .phlo, where git ignores them."""
     moved = {}
     for name in (ROLES_FILE, POLICIES_FILE):
-        old = checked_path(root, f".phlo/authorization/{Path(name).name}")
-        if old.is_file():
-            path = checked_path(root, name)
-            path = path if path.is_file() else old
+        if checked_path(root, f".phlo/authorization/{Path(name).name}").is_file():
+            path = checked_path(root, _access_name(root, name))
             moved[name] = (path.read_bytes(), path.stat().st_mode & 0o777)
     return moved
 
