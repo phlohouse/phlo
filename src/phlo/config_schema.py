@@ -922,12 +922,59 @@ class ExportDestinationConfig(BaseModel):
         return dict(self.model_extra or {})
 
 
-class ExportsConfig(BaseModel):
-    """Opt-in delivery of ``@phlo.export`` sets to named destinations.
+class TableExportConfig(BaseModel):
+    """One table to write to a file, and send to named destinations."""
 
-    Each export names the destinations it delivers to with
-    ``@phlo.export(deliver_to=[...])``; the connection details live here, so
-    the same code delivers to each client's own place in each environment.
+    model_config = ConfigDict(extra="forbid")
+
+    table: Annotated[str, StringConstraints(pattern=r"^[^\s./]+(\.[^\s./]+){1,2}$")] = Field(
+        description="The table to read, as `schema.table`."
+    )
+    columns: list[Annotated[str, StringConstraints(min_length=1)]] = Field(
+        default_factory=list, description="The columns to write, in order. Absent means all."
+    )
+    to: list[Annotated[str, StringConstraints(pattern=_DESTINATION_NAME)]] = Field(
+        default_factory=list,
+        description="Names under `exports.destinations` to send it to. One name needs no list.",
+    )
+    file: Annotated[str, StringConstraints(pattern=r"^[^\s/\\]+\.(csv|parquet)$")] | None = Field(
+        default=None,
+        description=(
+            "The file's name, ending in `.csv` or `.parquet`. Absent means the table's name, as "
+            "CSV, or as Parquet when it only goes to databases, which keeps the column types."
+        ),
+    )
+    cron: str | None = Field(
+        default=None,
+        description='When to run, if not on `schedules.cron`. `"never"` means only by hand.',
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def shorthand(cls, value: Any) -> Any:
+        """Accept ``<name>: <table>`` for ``<name>: {table: <table>}``."""
+        return {"table": value} if isinstance(value, str) else value
+
+    @field_validator("to", mode="before")
+    @classmethod
+    def one_name(cls, value: Any) -> Any:
+        """Accept a single destination name for ``to``."""
+        return [value] if isinstance(value, str) else value
+
+    @field_validator("cron")
+    @classmethod
+    def valid_cron(cls, value: str | None) -> str | None:
+        """Refuse a schedule that no orchestrator would run."""
+        return value if value == "never" else _cron_expression(value)
+
+
+class ExportsConfig(BaseModel):
+    """Files that leave the stack: tables to export, and the places to send them.
+
+    ``tables`` exports a table without code. An export with its own code is an
+    ``@phlo.export``. Both name the destinations they deliver to, and the
+    connection details live here, so the same project delivers to each client's
+    own place in each environment.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -935,6 +982,9 @@ class ExportsConfig(BaseModel):
     destinations: dict[
         Annotated[str, StringConstraints(pattern=_DESTINATION_NAME)], ExportDestinationConfig
     ] = Field(default_factory=dict, description="Destination name -> where and how to deliver.")
+    tables: dict[
+        Annotated[str, StringConstraints(pattern=_DESTINATION_NAME)], TableExportConfig
+    ] = Field(default_factory=dict, description="Export name -> the table to write to a file.")
 
 
 _CONNECTION_NAME = r"^[a-z][a-z0-9_]{0,62}$"

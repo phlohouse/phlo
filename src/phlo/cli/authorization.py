@@ -223,6 +223,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "services.reset": "infrastructure.reset",
     "services.exec": "infrastructure.exec",
     "services.restart": "infrastructure.restart",
+    "services.boot": "infrastructure.configure",
     "plugin.create": "plugin.create",
     "plugin.install": "plugin.install",
     "plugin.update": "plugin.update",

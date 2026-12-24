@@ -157,6 +157,11 @@ def _discover_capabilities(authentication: bool) -> None:
         )
     }
 
+    from phlo.table_exports import register_table_exports
+
+    # Last: a file's format follows the destinations installed.
+    register_table_exports(_default_project_root())
+
     logger.info(
         "capability_discovery_completed",
         asset_provider_count=provider_counts["asset_provider"],

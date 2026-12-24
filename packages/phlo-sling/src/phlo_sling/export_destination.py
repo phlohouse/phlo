@@ -54,6 +54,8 @@ def _parse(url: str) -> tuple[str, str]:
 class ConnectionTableDestination:
     """Loads CSV and Parquet outputs into tables of a ``connections:`` database through Sling."""
 
+    loads_tables = True
+
     def match(self, url: str) -> int:
         """Claim ``connection://`` URLs."""
         return 10 if urlsplit(url).scheme == SCHEME else 0

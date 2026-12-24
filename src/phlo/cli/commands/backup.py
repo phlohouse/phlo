@@ -783,7 +783,9 @@ def restore_cmd(
         return
     if kept:
         click.echo(f"What was there before is in backup {kept}.")
-    matches = "every file is back" if services is not None else "row counts and content digests match"
+    matches = (
+        "every file is back" if services is not None else "row counts and content digests match"
+    )
     click.echo(f"Restored backup {result.backup_id}; {matches}.")
     if not result.restarted:
         click.echo("Services are stopped. Start them with: phlo services start")
