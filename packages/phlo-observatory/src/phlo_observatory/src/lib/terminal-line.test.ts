@@ -82,7 +82,11 @@ describe('the line to a terminal', () => {
   it('tries again when the line is down, and says why a terminal ended', async () => {
     answers = [
       () => Promise.reject(new TypeError('fetch failed')),
-      () => new Response('', { status: 502 }),
+      () =>
+        new Response('<p>Bad gateway</p>', {
+          status: 502,
+          headers: { 'content-type': 'text/html' },
+        }),
       says('hello', 0),
       ended('Terminals were turned off.'),
     ]
@@ -151,6 +155,28 @@ describe('the line to a terminal', () => {
     await vi.waitFor(() => expect(heard).toHaveLength(2))
     expect(typed).toEqual([{ typed: 'ls' }, { typed: 'ls' }])
     expect(heard).toEqual(['down Only admins open terminals.', 'up'])
+  })
+
+  it('types what it kept when the line comes up during the last try', async () => {
+    let comeUp: (answer: Response) => void = () => undefined
+    answers = [
+      () => new Promise<Response>((resolve) => (comeUp = resolve)),
+      () => new Promise<Response>(() => undefined),
+    ]
+    const down = () => new Response(null, { status: 502 })
+    typing = [
+      down,
+      down,
+      down,
+      down,
+      async () => {
+        comeUp(says('hello', 0)())
+        await vi.waitFor(() => expect(heard).toContain('old hello'))
+        return down()
+      },
+    ]
+    line().type('ls')
+    await vi.waitFor(() => expect(typed).toHaveLength(6))
   })
 
   it('types one request at a time, in order, with the newest size', async () => {

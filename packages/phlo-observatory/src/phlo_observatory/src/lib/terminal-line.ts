@@ -16,7 +16,8 @@ const AT_ONCE = 32 * 1024
 const isSignedOut = (answer: Response) =>
   answer.status === 401 ||
   answer.type === 'opaqueredirect' ||
-  Boolean(answer.headers.get('content-type')?.startsWith('text/html'))
+  (answer.status < 500 &&
+    Boolean(answer.headers.get('content-type')?.startsWith('text/html')))
 
 async function refusal(answer: Response) {
   if (isSignedOut(answer))
@@ -81,6 +82,8 @@ export class TerminalLine {
   private typed = ''
   private size: Size | undefined
   private sending = false
+  // How often in a row typing failed. The line coming up again starts it anew.
+  private misses = 0
 
   constructor(
     private readonly id: string,
@@ -122,6 +125,7 @@ export class TerminalLine {
           return this.hears.ended(await refusal(answer))
         failures = 0
         this.hears.up()
+        this.misses = 0
         void this.send()
         await this.hear(answer, answer.body)
       } catch (error) {
@@ -160,9 +164,9 @@ export class TerminalLine {
   private async send() {
     if (this.sending) return
     this.sending = true
-    let failures = 0
+    this.misses = 0
     let refused = false
-    while ((this.typed || this.size) && !this.over && failures < 5) {
+    while ((this.typed || this.size) && !this.over && this.misses < 5) {
       const typed = this.typed.slice(0, AT_ONCE)
       const size = this.size
       try {
@@ -172,15 +176,15 @@ export class TerminalLine {
         })
         this.typed = this.typed.slice(typed.length)
         if (this.size === size) this.size = undefined
-        failures = 0
+        this.misses = 0
         if (refused) this.hears.up()
         refused = false
       } catch (error) {
         if (this.over) return
-        failures += 1
+        this.misses += 1
         refused = error instanceof Refused
         if (refused) this.isDown(error)
-        await pause(300 * failures)
+        await pause(300 * this.misses)
       }
     }
     this.sending = false
