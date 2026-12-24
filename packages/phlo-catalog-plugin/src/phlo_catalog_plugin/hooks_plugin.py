@@ -210,6 +210,16 @@ def _observe_table_columns(
         return []
 
 
+def _tables_read(metadata: Any, upstream: str, downstream: str) -> list[str]:
+    """Return the tables ``downstream`` read from what ``upstream`` wrote, when the event says.
+
+    One load can write several tables, so the asset alone does not name the table.
+    """
+    readers = metadata.get("tables_read") if isinstance(metadata, dict) else None
+    tables = (readers or {}).get(downstream, {}).get(upstream)
+    return [str(table) for table in tables or ()]
+
+
 def _relations(container: Any) -> dict[str, str]:
     """Return the asset-key -> ``schema.table`` map an event may carry."""
     raw = container.get("relations") if isinstance(container, dict) else None
@@ -452,8 +462,10 @@ def _lineage_events(event: LineageEvent, ctx: _Translation) -> list[dict[str, An
     out = []
     relations = _relations(event.metadata)
     edges = [
-        (relations.get(str(up), str(up)), relations.get(str(down), str(down)))
+        (table, relations.get(str(down), str(down)))
         for up, down in event.edges
+        for table in _tables_read(event.metadata, str(up), str(down))
+        or [relations.get(str(up), str(up))]
     ]
     upstreams: OrderedDict[str, list[str]] = OrderedDict()
     for upstream, downstream, external in _collapse_content_addressed(edges):

@@ -754,3 +754,26 @@ def test_events_the_catalogue_ignores_never_resolve_a_client(monkeypatch) -> Non
         QualityResultEvent(event_type="quality.result", asset_key="a", check_name="c", passed=True)
     )
     assert resolved == [True]
+
+
+def test_lineage_names_the_table_each_model_read_from_a_load_of_several():
+    event = LineageEvent(
+        event_type="lineage.edges",
+        edges=[("fivetran_crm", "accounts"), ("fivetran_crm", "deals")],
+        metadata={
+            "relations": {"accounts": "gold.accounts", "deals": "gold.deals"},
+            "tables_read": {
+                "accounts": {"fivetran_crm": ["crm.account"]},
+                "deals": {"fivetran_crm": ["crm.deal", "crm.owner"]},
+            },
+        },
+    )
+
+    replaced = {
+        item["data"]["downstream_urn"].rsplit(":", 1)[-1]: [
+            upstream["urn"].rsplit(":", 1)[-1] for upstream in item["data"]["upstreams"]
+        ]
+        for item in translate_hook_event(event, project="shop")
+    }
+
+    assert replaced == {"gold.accounts": ["crm.account"], "gold.deals": ["crm.deal", "crm.owner"]}

@@ -121,6 +121,7 @@ def test_loads_that_declare_the_table_become_dependencies_and_lineage(
 
     lineage = [event for event in emitted if isinstance(event, LineageEvent)]
     assert lineage[0].edges == [("any_load", "stg_orders")]
+    assert lineage[0].metadata["tables_read"] == {"stg_orders": {"any_load": ["raw.orders"]}}
 
 
 def test_failed_run_reports_failure_and_no_lineage(

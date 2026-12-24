@@ -10,4 +10,5 @@
 
 ### Fixed
 
+- phlo-catalog-plugin: lineage names the tables a model read when one load writes several, and for Phlo Transform models too.
 - phlo-sling: a replication declares the table it writes, so checks on that table run with it.
