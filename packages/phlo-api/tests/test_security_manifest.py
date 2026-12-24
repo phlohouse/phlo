@@ -791,3 +791,43 @@ def test_the_local_development_admin_can_open_every_page():
     ]
     assert reads
     assert [spec.operation_name for spec in reads if not covered(spec)] == []
+
+
+def _allowed(role: str, spec: OperationSpec) -> bool:
+    from phlo.rbac.starting_rules import starting_rules
+
+    resource = "|".join(f"{key}=x" for key in spec.resource_keys) or "project"
+    return any(
+        fnmatchcase(spec.action, rule["action"])
+        and rule["resource"]["type"] in ("*", spec.resource_type)
+        and fnmatchcase(resource, rule["resource"]["id_pattern"])
+        for rule in starting_rules(["x"])
+        if rule["principal"]["roles"] == [role]
+    )
+
+
+def test_a_viewer_changes_nothing_and_no_role_but_admin_reaches_the_host():
+    """What phlo lets the other roles do from the start, against every route there is."""
+    protected = [
+        spec for spec in HTTP_ROUTE_DECLARATIONS if not spec.public and not spec.any_signed_in
+    ]
+    assert {
+        spec.operation_name
+        for spec in protected
+        if not spec.action.endswith(".read") and _allowed("viewer", spec)
+    } == set()
+    for role in ("viewer", "analyst", "developer", "operator"):
+        may = {spec.action for spec in protected if _allowed(role, spec)}
+        assert not may & {"admin.manage", "settings.manage", "service.manage"}, role
+    assert {spec.action for spec in protected if _allowed("operator", spec)} >= {
+        "asset.manage",
+        "run.manage",
+    }
+    # The same action on the project puts changes live and deletes tables.
+    whole = [
+        spec
+        for spec in protected
+        if (spec.action, spec.resource_type) == ("asset.manage", "project")
+    ]
+    assert whole
+    assert not any(_allowed("operator", spec) for spec in whole)

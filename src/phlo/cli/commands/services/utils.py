@@ -56,6 +56,7 @@ from phlo.plugins.compose.service_files import ServiceFilePlan, prepare_service_
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.rbac.starting_rules import starting_rules
 from phlo.security.access_policy import AccessPolicies, unlisted_query_readers
 from phlo.utils import dedupe_preserve_order
 from phlo.yaml_reader import load_yaml
@@ -1424,10 +1425,26 @@ def dev_access_policies(
             added.extend(new)
             if announce:
                 click.echo(f"Granted dev_user {label} in the configured environments.")
+    if "phlo-api" in names:
+        others = starting_rules(environments, policies, _defined_roles(path.parent))
+        added.extend(others)
+        if others and announce:
+            click.echo(
+                "Wrote what viewers, analysts, developers and operators may do. "
+                "Nobody has one of these roles until you give it to them."
+            )
     if not added:
         return None
     data["policies"] = [*policies, *added]
     return _append_policies(current, data, added)
+
+
+def _defined_roles(authorization: Path) -> list[str]:
+    """The roles that the project's roles.yaml lists, which are the user's own."""
+    path = authorization / "roles.yaml"
+    data = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else None
+    roles = data.get("roles") if isinstance(data, dict) else None
+    return [str(role) for role in roles] if isinstance(roles, dict) else []
 
 
 def _append_policies(current: str, data: dict, added: list[dict]) -> str:

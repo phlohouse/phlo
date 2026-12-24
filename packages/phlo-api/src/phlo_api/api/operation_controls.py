@@ -237,9 +237,11 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
     if principal is not None:
         scopes = _principal_scopes(principal.claims, principal.attributes, principal.groups)
         if required_scope not in scopes and "admin" not in scopes:
-            # Roles granted in the project's authorization (``phlo authz``)
-            # count too: an identity provider need not issue groups.
-            scopes |= _assigned_roles(request)
+            limits = _principal_scopes(principal.claims, principal.attributes, ())
+            if limits.isdisjoint(_SCOPES):
+                # Roles granted in the project's authorization (``phlo authz``)
+                # count too: an identity provider need not issue groups.
+                scopes |= _role_scopes(request)
         if required_scope in scopes or "admin" in scopes:
             return {"subject": principal.subject, "scopes": sorted(scopes)}
         raise HTTPException(
@@ -866,17 +868,29 @@ def idempotency_key_target(idempotency_key: str, operation: str) -> str | None:
         conn.close()
 
 
-def _assigned_roles(request: Request) -> set[str]:
-    """Return the caller's roles from the project's role assignments, or none."""
-    from phlo_api.api.authorization import resolve_request_principal
+# A token that names one of these may do no more than it says, whoever it stands for.
+_ORDINARY_SCOPES = frozenset({"lakehouse:read", "lakehouse:operate", "project:write"})
+_SCOPES = _ORDINARY_SCOPES | {"admin"}
+
+
+def _role_scopes(request: Request) -> set[str]:
+    """Return what the caller's roles in this project count for, or nothing.
+
+    A route also asks the project's rules. They say precisely what a role may do,
+    so with rules in force a role is not held back by a scope that no sign-in
+    service gives. Only the admin role counts as the ``admin`` scope.
+    """
+    from phlo_api.api.authorization import get_authorization_backend, resolve_request_principal
 
     try:
         principal = resolve_request_principal(request, require_auth=True)
+        ruled = get_authorization_backend() is not None
     # reason: an unresolved role store grants nothing, whatever the failure.
     except Exception:  # noqa: BLE001
         logger.warning("scope_role_resolution_failed", exc_info=True)
         return set()
-    return set(principal.roles) if principal is not None else set()
+    roles = set(principal.roles) if principal is not None else set()
+    return roles | _ORDINARY_SCOPES if roles and ruled else roles
 
 
 def _principal_scopes(claims: dict[str, Any], attributes: dict[str, Any], groups: Any) -> set[str]:

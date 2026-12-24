@@ -129,30 +129,51 @@ def test_require_scope_accepts_token_with_scope(monkeypatch: pytest.MonkeyPatch,
 
 
 @pytest.mark.parametrize(
-    ("roles", "allowed"), [(("admin",), True), (("viewer",), False), ((), False)]
+    ("roles", "ruled", "claims", "asked", "allowed"),
+    [
+        (("admin",), False, {}, "lakehouse:read", True),
+        (("viewer",), True, {}, "lakehouse:read", True),
+        # The rules say which of the things an operator may run.
+        (("operator",), True, {"scope": "openid email"}, "lakehouse:operate", True),
+        # Without rules nothing else would hold a viewer back.
+        (("viewer",), False, {}, "lakehouse:read", False),
+        (("developer",), True, {}, "admin", False),
+        ((), True, {}, "lakehouse:read", False),
+        # A token that says how far it goes goes no further.
+        (("admin",), True, {"scope": "lakehouse:read"}, "lakehouse:operate", False),
+    ],
 )
-def test_project_role_assignments_satisfy_scopes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path, roles: tuple[str, ...], allowed: bool
+def test_what_the_roles_of_the_project_count_for(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+    roles: tuple[str, ...],
+    ruled: bool,
+    claims: dict[str, str],
+    asked: str,
+    allowed: bool,
 ) -> None:
-    """A caller the project assigns the admin role passes scope checks without IdP groups."""
+    """A role needs no groups from the sign-in service, and the project's rules decide the rest."""
     from phlo.capabilities.interfaces import AuthPrincipal, Principal
 
     import phlo_api.api.authorization as authorization
     import phlo_api.api.operation_controls as controls
 
     _apply_env(monkeypatch, tmp_path, environment="development", authorization_mode="required")
-    signed_in = AuthPrincipal(subject="local-admin", principal_type="user", groups=())
+    signed_in = AuthPrincipal(subject="somebody", principal_type="user", groups=(), claims=claims)
     monkeypatch.setattr(controls, "get_request_principal", lambda _request: signed_in)
+    monkeypatch.setattr(
+        authorization, "get_authorization_backend", lambda: object() if ruled else None
+    )
     monkeypatch.setattr(
         authorization,
         "resolve_request_principal",
         lambda _request, require_auth=False: Principal(
-            subject="local-admin", principal_type="user", roles=roles
+            subject="somebody", principal_type="user", roles=roles
         ),
     )
     if allowed:
-        assert require_scope(_anonymous_request(), "lakehouse:read")["subject"] == "local-admin"
+        assert require_scope(_anonymous_request(), asked)["subject"] == "somebody"
     else:
         with pytest.raises(HTTPException) as raised:
-            require_scope(_anonymous_request(), "lakehouse:read")
+            require_scope(_anonymous_request(), asked)
         assert raised.value.status_code == 403

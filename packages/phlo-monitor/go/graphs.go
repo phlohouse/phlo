@@ -77,6 +77,10 @@ func (m *model) drawTiles(c *canvas, x, y, w, row int) {
 			c.text(tx, y, tileNames[i], fg(p.metric[i].mix(p.bg, 0.3)))
 		case i == runsTile:
 			m.drawRunsTile(c, tx, y, tw, row)
+		case m.svc != nil && m.svc.Available && !m.svc.counts(i):
+			if row == 1 {
+				c.text(tx, y, "not counted", fg(p.faint), tw)
+			}
 		case m.svc == nil || !m.svc.Available:
 			if row == 1 {
 				c.text(tx, y, "·", fg(p.faint))

@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
+import { AdminsOnly } from '@/components/host/admins-only'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
 import { ExtensionSettingsPanels } from '@/components/phlo/extension-slots'
@@ -88,6 +89,17 @@ function useLeaveGuard(active: boolean) {
 }
 
 function SettingsPage() {
+  const { app } = Route.useLoaderData()
+  return app.state === 'available' && !app.data ? (
+    <AdminsOnly page="Settings" title="Only admins see the settings">
+      Ask one of them if something should work differently.
+    </AdminsOnly>
+  ) : (
+    <AllSettings />
+  )
+}
+
+function AllSettings() {
   const { look } = Route.useLoaderData()
   const { env } = Route.useSearch()
   const router = useRouter()
@@ -269,7 +281,7 @@ function useRows() {
   const pages = shell.extensions.filter(hasPage).map(withTitle)
   const rows = rowsOf(
     look?.result?.settings ?? [],
-    app.state === 'available' ? app.data.settings : null,
+    app.state === 'available' ? (app.data?.settings ?? null) : null,
     pages,
     look?.result?.branches,
   )
@@ -309,6 +321,7 @@ function useSave({
   /** What this app would keep, or why it cannot. */
   const next = () => {
     if (loaded.state !== 'available') throw new Error(loaded.error)
+    if (!loaded.data) throw new Error('Only admins change the settings.')
     const settings = settingsSchema.safeParse(
       withDraft(loaded.data.settings, pages, draft),
     )
@@ -326,7 +339,7 @@ function useSave({
     setDraft(valuesOf(own, draft))
     setBusy(true)
     try {
-      if (own.length && loaded.state === 'available')
+      if (own.length && loaded.state === 'available' && loaded.data)
         await saveSettings({
           data: {
             expectedVersion: loaded.data.version,

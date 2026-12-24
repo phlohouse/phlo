@@ -34,8 +34,15 @@ describe('what a role allows', () => {
   it('reads a star as every way to do it', () => {
     expect(can(rule({ action: '*.read' }))).toEqual([
       ['See the tables, runs and logs', null],
+      ['Read what the services print', null],
       ['Read the audit log', null],
     ])
+  })
+
+  it('leaves out what no environment has when a rule is for one', () => {
+    expect(
+      can(rule({ action: '*.read', resource_id_pattern: 'env=dev|*' })),
+    ).toEqual([['See the tables, runs and logs', 'in dev']])
   })
 
   it('says where it holds when that is not everywhere', () => {
@@ -57,7 +64,7 @@ describe('what a role allows', () => {
     expect(
       can(rule({ action: 'admin.manage', resource_type: 'host' })),
     ).toHaveLength(1)
-    expect(can(rule({ action: '*' }))).toHaveLength(11)
+    expect(can(rule({ action: '*' }))).toHaveLength(13)
   })
 
   it('counts nothing that a rule refuses', () => {

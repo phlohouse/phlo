@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -53,15 +54,23 @@ func (s *service) metrics() metrics {
 	return metrics{s.CPU, s.Memory, s.NetIn + s.NetOut, s.DiskRead + s.DiskWrite}
 }
 
+// counts says whether there are numbers for a metric at all.
+func (s *services) counts(k int) bool {
+	return !(k == mNet && slices.Contains(s.NotCounted, "network") ||
+		k == mDisk && slices.Contains(s.NotCounted, "disk"))
+}
+
 // trouble says whether the service needs looking at.
 func (s *service) trouble() bool { return s.Status == "down" || s.Status == "unhealthy" }
 
 type services struct {
-	Available bool      `json:"available"`
-	Note      string    `json:"note"`
-	CPUs      int       `json:"cpus"`
-	Memory    float64   `json:"memory"`
-	Rows      []service `json:"rows"`
+	Available bool    `json:"available"`
+	Note      string  `json:"note"`
+	CPUs      int     `json:"cpus"`
+	Memory    float64 `json:"memory"`
+	// What nobody counts here: "network", "disk".
+	NotCounted []string  `json:"not_counted"`
+	Rows       []service `json:"rows"`
 }
 
 type fact struct {

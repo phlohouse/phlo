@@ -119,10 +119,10 @@ def test_a_process_and_its_children_count_as_one_service(tmp_path: Path) -> None
         (tmp_path / ".phlo" / "native-processes.json").write_text(
             json.dumps({"api": {"pid": process.pid, "started_at": 1_700_000_000.0}})
         )
-        processors = usage._Processors()
-        [first] = usage._processes(tmp_path, processors)
+        processors = usage.Processors()
+        [first] = usage.service_usage(tmp_path, processors, usage.list_processes())
         time.sleep(1.5)
-        [service] = usage._processes(tmp_path, processors)
+        [service] = usage.service_usage(tmp_path, processors, usage.list_processes())
     finally:
         os.killpg(process.pid, signal.SIGKILL)
         process.wait()
@@ -131,7 +131,7 @@ def test_a_process_and_its_children_count_as_one_service(tmp_path: Path) -> None
     assert service.cpu_percent and 1 < service.cpu_percent < 250
     assert service.running and service.since == datetime.fromtimestamp(1_700_000_000, UTC)
     assert service.memory_bytes and service.memory_bytes > 1024 * 1024
-    [gone] = usage._processes(tmp_path, processors)
+    [gone] = usage.service_usage(tmp_path, processors, usage.list_processes())
     assert (gone.running, gone.since, gone.memory_bytes) == (False, None, None)
     assert gone.cpu_percent is None
 

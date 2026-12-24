@@ -337,8 +337,11 @@ def _recorded_service_snapshots(target: EnvironmentTarget) -> dict[str, ServiceS
 
     The API's container cannot ask the container runtime. The recorder can, and
     keeps what it saw in the project. Only an environment bound to that stack has
-    such a record here: another one, or one that names no stack, is not known.
+    such a record here: another one, or one that names no stack, is not known. In
+    a stack without containers a record is from before the project moved.
     """
+    if runs_without_containers(project_root()):
+        return {}
     root = journal.journal_root(project_root())
     recorded = recorder.recorded_services(root) if root is not None else None
     if recorded is None:
