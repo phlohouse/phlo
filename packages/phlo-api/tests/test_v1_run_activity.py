@@ -230,6 +230,20 @@ def test_what_is_no_longer_in_the_project_is_not_held_up(lakehouse) -> None:
     assert _get(http, "runs/s0/story")["tables"][0]["in_project"] is True
 
 
+def test_a_deleted_table_is_known_from_what_its_run_recorded(lakehouse) -> None:
+    http, house = lakehouse
+    # A job's run can name no table, and its table may have worked before it was deleted.
+    house.ran("job", "renamed", 30, failed=DOWN.format("0"), assets=())
+    house.ran("bad", "dropped", 30, failed=DOWN.format("1"))
+    house.ran("good", "dropped", 20)
+
+    [reason] = _get(http, "run-activity")["reasons"]
+
+    assert (reason["stopped_count"], reason["recovered_count"], reason["gone_count"]) == (0, 0, 2)
+    assert reason["jobs"] == []
+    assert _get(http, "runs/job/story")["tables"][0]["in_project"] is False
+
+
 def test_what_may_only_be_new_still_counts_as_held_up(lakehouse, monkeypatch) -> None:
     http, house = lakehouse
     house.ran("new", "just_added", 1, failed=DOWN.format("0"))

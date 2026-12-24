@@ -440,13 +440,13 @@ async def inventory(
 def is_gone(tables: Mapping[str, Table], run: Run, asset: str) -> bool:
     """Whether a run was for something that is no longer in the project.
 
-    A step that builds nothing has a name that was never in the list. What is newer than
-    the list can be is not in it yet. With no list at all, the project did not load.
+    ``asset`` is one that the run was asked for or recorded, so it was in the project then.
+    What is newer than the list can be is not in it yet. With no list at all, the project
+    did not load.
     """
     return (
         bool(tables)
         and asset not in tables
-        and any("/".join(path) == asset for path in run.selected_assets)
         and datetime.now(UTC) - run.created_at > timedelta(seconds=_INVENTORY_KEPT)
     )
 
@@ -593,8 +593,7 @@ def _leave_out_gone(scene: Scene) -> None:
     for asset, stop in list(scene.stops.items()):
         if is_gone(scene.tables, stop.seen.run, asset):
             del scene.stops[asset]
-            if stop.state != "recovered":
-                scene.gone[stop.reason.id] += 1
+            scene.gone[stop.reason.id] += 1
 
 
 async def read_scene(

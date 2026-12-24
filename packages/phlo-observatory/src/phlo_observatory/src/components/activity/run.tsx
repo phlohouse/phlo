@@ -429,8 +429,9 @@ function Fixes({ env, story }: { env: Env; story: RunStory }) {
                   env={env}
                   kind={reason?.kind}
                   asset={
-                    story.tables.find((table) => table.state === 'failed')
-                      ?.asset_id
+                    story.tables.find(
+                      (table) => table.state === 'failed' && table.in_project,
+                    )?.asset_id
                   }
                 />
               </div>
