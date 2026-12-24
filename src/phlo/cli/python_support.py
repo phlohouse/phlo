@@ -1,9 +1,11 @@
 """Python versions a phlo project can run on.
 
-phlo's own packages stay open-ended (``>=3.12``) so resolvers never backtrack
-to old releases. A generated project is an application, so it names the
-versions every default dependency installs on from wheels; uv then picks a
-supported interpreter by itself when the machine's default is newer.
+A generated project is an application, so it names the versions every default
+dependency installs on from wheels; uv then picks a supported interpreter by
+itself when the machine's default is newer. phlo itself names the same range,
+which does the same for ``uvx --from "phlo @ git+..."``. For a phlo from PyPI, uv
+ignores the upper end, so the commands in the docs name a Python
+(``uvx --python 3.14``). The other phlo packages stay open-ended (``>=3.12``).
 
 Python 3.15 is not supported yet: pyiceberg, lz4 and clickhouse-driver publish
 no 3.15 wheels (they need a C compiler to build), and the orjson releases below

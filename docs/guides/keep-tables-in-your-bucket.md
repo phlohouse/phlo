@@ -15,7 +15,7 @@ Decide before you load data. [You cannot easily change it later](#change-buckets
 ## 1. Create the project
 
 ```bash
-uvx --from "phlo[defaults]" phlo init my-lake --object-store s3://acme-lake/phlo --region eu-west-2
+uvx --python 3.14 --from "phlo[defaults]" phlo init my-lake --object-store s3://acme-lake/phlo --region eu-west-2
 cd my-lake
 uv sync
 uv run phlo secrets set S3_ACCESS_KEY_ID
@@ -77,7 +77,7 @@ Phlo's containers must be able to reach the address, so do not use `localhost`. 
 ## Google Cloud Storage
 
 ```bash
-uvx --from "phlo[defaults]" phlo init my-lake --object-store gs://acme-lake/phlo
+uvx --python 3.14 --from "phlo[defaults]" phlo init my-lake --object-store gs://acme-lake/phlo
 cd my-lake
 uv sync
 jq -c . service-account-key.json | uv run phlo secrets set GCS_SERVICE_ACCOUNT_KEY --stdin
@@ -111,7 +111,7 @@ What differs from S3:
 ## Azure Storage
 
 ```bash
-uvx --from "phlo[defaults]" phlo init my-lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
+uvx --python 3.14 --from "phlo[defaults]" phlo init my-lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
 cd my-lake
 uv sync
 az storage account keys list --account-name acmedata --query '[0].value' -o tsv \

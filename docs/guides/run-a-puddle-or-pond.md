@@ -11,7 +11,7 @@ Both keep tables in DuckLake: the rows are Parquet files, and a small database, 
 1. Create the project and install its packages:
 
    ```bash
-   uvx --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
+   uvx --python 3.14 --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
    cd notes
    uv sync
    ```
@@ -71,7 +71,7 @@ Observatory keeps its own records, such as incidents and settings, in `.phlo/pos
 1. Start Docker, then create the project:
 
    ```bash
-   uvx --from "phlo[defaults]" phlo init shop --stack pond --template csv-batch
+   uvx --python 3.14 --from "phlo[defaults]" phlo init shop --stack pond --template csv-batch
    cd shop
    uv sync
    ```

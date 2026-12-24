@@ -6,9 +6,8 @@ same instructions and compares the outcome with the finished example.
 
 from __future__ import annotations
 
-import ast
+import importlib.util
 import json
-import re
 import runpy
 import shutil
 import subprocess
@@ -23,54 +22,19 @@ ROOT = Path(__file__).resolve().parents[2]
 COURSE = ROOT / "docs" / "learn"
 EXAMPLE = ROOT / "examples" / "online-shop"
 SHOP = ROOT / "src" / "phlo" / "cli" / "templates" / "online_shop" / "shop.py"
-# "Create `a.py`:", "Add to `a.py`:", "Change `name` in `a.py` to:", "Replace the top of
-# `a.py` with:", "Add to each load in `a.py`:" and, for a command that does it, "It adds to
-# `a.py`:", then a code block.
-STEP = re.compile(
-    r"(?P<verb>Create|Add to each load in|Add to|It adds to|Change|Replace the top of)"
-    r"(?: `(?P<name>\w+)` in)? `(?P<path>[\w./-]+)`(?: to| with)?:\n\n"
-    r"```\w+\n(?P<code>.*?)\n```",
-    re.DOTALL,
-)
-
-
-def _replace_definition(source: str, name: str, code: str) -> str:
-    """Put ``code`` in the place of the function or class called ``name``."""
-    found = [node for node in ast.parse(source).body if getattr(node, "name", None) == name]
-    assert len(found) == 1, f"the course changes {name}, which it has not created"
-    node = found[0]
-    first = min([node.lineno, *(item.lineno for item in node.decorator_list)])
-    lines = source.splitlines()
-    return "\n".join([*lines[: first - 1], code, *lines[node.end_lineno :]])
-
-
-def _replace_top(source: str, code: str) -> str:
-    """Put ``code`` in the place of everything above the first class."""
-    return code + "\n\n\n" + source[source.index("class ") :]
-
-
-def apply_step(step: re.Match[str], source: str | None) -> str:
-    """Return a file after doing what one step of the course says."""
-    code = step["code"]
-    if step["verb"] == "Create":
-        assert source is None, f"the course creates {step['path']} twice"
-        return code + "\n"
-    if step["verb"] in {"Add to", "It adds to"}:
-        return f"{source.rstrip()}\n\n\n{code}\n" if source else code + "\n"
-    assert source is not None, f"the course changes {step['path']} before it creates it"
-    if step["verb"] == "Replace the top of":
-        return _replace_top(source, code)
-    if step["verb"] == "Add to each load in":
-        return re.sub(r"^\)\ndef ", f"    {code}\n)\ndef ", source, flags=re.MULTILINE)
-    return _replace_definition(source, step["name"], code) if step["name"] else code + "\n"
+_SPEC = importlib.util.spec_from_file_location("run_course", ROOT / "scripts" / "run_course.py")
+assert _SPEC and _SPEC.loader
+run_course = importlib.util.module_from_spec(_SPEC)
+sys.modules["run_course"] = run_course  # Its dataclass looks itself up there.
+_SPEC.loader.exec_module(run_course)
 
 
 def _follow_the_course() -> dict[str, str]:
     """Return the project's files after doing what each chapter says."""
     files: dict[str, str] = {}
     for page in json.loads((COURSE / "meta.json").read_text(encoding="utf-8"))["pages"]:
-        for step in STEP.finditer((COURSE / f"{page}.md").read_text(encoding="utf-8")):
-            files[step["path"]] = apply_step(step, files.get(step["path"]))
+        for step in run_course.STEP.finditer((COURSE / f"{page}.md").read_text(encoding="utf-8")):
+            files[step["path"]] = run_course.apply_step(step, files.get(step["path"]))
     return files
 
 
@@ -128,3 +92,25 @@ def test_shop_and_phlo_mean_the_same_yesterday(
     monkeypatch.chdir(tmp_path)
     yesterday = runpy.run_path(str(program))["_day"]("yesterday")
     assert yesterday.isoformat() == last_daily_partition_key()
+
+
+def test_the_course_run_finds_every_instruction_it_carries_out() -> None:
+    """A page that is worded differently must not silently drop a step from the run."""
+    pages = "".join(path.read_text(encoding="utf-8") for path in COURSE.glob("*.md"))
+    for words in (
+        *run_course.IN_WORDS,
+        *run_course.SPECIAL,
+        *run_course.ON_OWN_COMPUTER,
+        *run_course.NOT_ON_ONE_MACHINE,
+        *run_course.OWN_NUMBERS,
+    ):
+        assert words in pages, words
+
+
+def test_the_course_run_compares_output_like_a_person() -> None:
+    shown = "Run 3b2b72fd: 3 assets\n  dim_a, dim_b: done\nrows  5"
+    assert not run_course.not_shown(shown, "Run 1c2d3e4f: 3 assets\n  dim_b, dim_a: done\nrows\t5")
+    assert run_course.not_shown(shown, "Run 1c2d3e4f: 3 assets\n  dim_a, dim_b: done\nrows 6") == [
+        "rows  5"
+    ]
+    assert not run_course.not_shown("rows  5", "rows 6", roughly=True)

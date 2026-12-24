@@ -55,8 +55,10 @@ jobs queue. Two rules keep that wait short:
   (`scripts/select_optional_lanes.py`). **Live packages** runs the packages whose
   live test changed, four at a time, or all of them when the shared harness
   changes. **WAP matrix** runs Dagster, and Airflow when `phlo-airflow` changes.
-  Nightly runs every live package and the whole WAP matrix, TLS included. Neither
-  lane is part of `pr / required`. To run one in full for a branch, start its
+  **Course** does the course on phlohouse.com from an empty folder, as a reader
+  does, when its pages or what a GitHub install builds change
+  (`scripts/run_course.py`). Nightly runs the course, every live package and the
+  whole WAP matrix, TLS included. No optional lane is part of `pr / required`. To run one in full for a branch, start its
   workflow by hand.
 
 Image build caches are written on `main` only: by Nightly, and by image
@@ -105,7 +107,7 @@ environments.
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
 | Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk and container policy run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
-| Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
+| Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability, the course and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
 | Release Rehearsal | On the ReleaseX PR, release-machinery PRs and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
 | Release | On the ReleaseX merge commit: the release-mode dependency assessment, the same build and smoke, then publish the tested bytes. |
 
@@ -302,8 +304,8 @@ comment on, one issue per workflow (`ci: nightly is failing`,
 next green scheduled run, or a green manual run on `main`, closes the issue
 with a link to that run; nobody closes it by hand.
 
-**macOS** (`macos.yml`) runs once a day, apart from Nightly: the workspace tests
-and a puddle without containers on Apple Silicon, and a lake and a pond through
+**macOS** (`macos.yml`) runs once a day, apart from Nightly: the workspace tests,
+a puddle without containers and the course on Apple Silicon, and a lake and a pond through
 Colima on Intel. GitHub often has no Mac free and cancels a job after 15 minutes
 of waiting, so **macOS, ask again** (`macos-ask-again.yml`) asks for those jobs
 again each hour. Only a real failure opens an issue
