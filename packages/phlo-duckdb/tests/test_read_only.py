@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import dataclasses
+from collections.abc import Iterator
 
 import pytest
 from phlo.capabilities.interfaces import EngineAttachment
@@ -14,6 +17,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 
+from phlo_duckdb import read_only
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
 
 QUERY = DuckDBReadOnlyQuery()
@@ -158,3 +162,37 @@ def test_explain_stays_read_only(attachment: EngineAttachment) -> None:
         asyncio.run(
             QUERY.explain("SELECT * FROM read_csv('/etc/passwd')", scope="lake", budget=_budget())
         )
+
+
+def _run(sql: str = "SELECT 1 AS one") -> list[dict]:
+    return asyncio.run(QUERY.run(sql, scope="lake", limit=1, budget=_budget()))["rows"]
+
+
+def test_a_store_prepares_itself_and_gives_a_turn_before_it_is_attached(
+    attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order: list[str] = []
+
+    @contextlib.contextmanager
+    def turn() -> Iterator[None]:
+        order.append("turn")
+        yield
+        order.append("over")
+
+    store = dataclasses.replace(attachment, prepare=lambda: order.append("prepare"), turn=turn)
+    monkeypatch.setattr(read_only, "table_store_attachment", lambda **_: store)
+    assert _run() == [{"one": 1}]
+    assert order == ["prepare", "turn", "over"]
+
+
+def test_the_reason_a_lake_does_not_open_is_shown_without_its_password(
+    attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken() -> None:
+        raise OSError("cannot reach postgresql://me:hunter2@db/lake")
+
+    store = dataclasses.replace(attachment, prepare=broken)
+    monkeypatch.setattr(read_only, "table_store_attachment", lambda **_: store)
+    with pytest.raises(ReadOnlyQueryUnavailable, match="cannot reach") as refused:
+        _run()
+    assert "hunter2" not in str(refused.value)
