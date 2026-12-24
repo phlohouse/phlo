@@ -17,6 +17,18 @@ companion_of:
 
 image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
 
+# What people can choose about it in phlo.yaml.
+settings:
+  - key: trino.guardrails.preview.query_max_run_time
+    title: Stop a question after
+    does: A slow question can hold up everyone else's.
+    group: ask
+    default: 20s
+    choices:
+      - {value: 20s, label: 20 seconds}
+      - {value: 1m, label: 1 minute}
+      - {value: 2m, label: 2 minutes}
+
 requires:
   - object_store
 

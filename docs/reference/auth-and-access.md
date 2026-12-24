@@ -152,7 +152,7 @@ The same keys can stand under `services.phlo-api.authorization`, which wins. `PH
 
 ### Give people roles from Observatory
 
-**Lakehouse**, **People and access** shows who can get in and what each role allows, and changes roles without editing files. It needs the shared PostgreSQL storage, and an administrator who signed in with a second factor a short while ago. The roles are `admin`, `operator`, `developer`, `analyst`, `viewer` and `service`. Their names alone allow nothing: your rules say what each may do. A rule can name one of them without `roles.yaml` listing it.
+**Lakehouse**, **People and access** shows who can get in and what each role allows, and changes roles without editing files. It needs the shared PostgreSQL storage and an administrator. The roles are `admin`, `operator`, `developer`, `analyst`, `viewer` and `service`. Their names alone allow nothing: your rules say what each may do. A rule can name one of them without `roles.yaml` listing it.
 
 To let someone new in, choose **Invite someone**. Phlo gives you a link to send them. It works once, for a week, and only for someone who signs in with that email address. A newer invitation for the same address replaces the older one. To let a program in, choose **Let a program in**, and give it the token. You can take that token back on the same page.
 
@@ -221,6 +221,23 @@ api:
 The API then records every refusal and every change in the `compliance_audit_log` table in PostgreSQL. Each record is signed, so that a later edit shows. Looking at data is not recorded. A change that cannot be recorded does not happen: the API answers `503` with `audit_unavailable`.
 
 Read the log in Observatory, or from `GET /api/v1/admin/audit`.
+
+## Ask for a second sign-in step
+
+```yaml
+api:
+  second_factor: true
+```
+
+Off by default. When it is on, these changes need someone who signed in with a second factor, such as a code from their phone, in the last five minutes:
+
+- inviting someone, changing a role, and making or stopping a token for a program
+- merging a branch, tagging a release, and closing an incident
+- putting a table back to an earlier snapshot, and loading one again in full
+
+Your sign-in service has to report the second factor to Phlo in the token's `amr` and `auth_time`. Phlo's own local sign-in has no second factor, so do not turn this on with it. `regulated: true` always turns it on.
+
+A token made for a program can never make these changes, whatever you choose.
 
 ## Regulated mode
 

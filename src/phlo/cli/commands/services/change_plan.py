@@ -171,7 +171,7 @@ def _parts(services: Mapping[str, ServiceDefinition], names: Iterable[str]) -> l
     ]
 
 
-def _changed_services(before: PlannedStack, after: PlannedStack) -> set[str]:
+def changed_services(before: PlannedStack, after: PlannedStack) -> set[str]:
     """Services whose containers Compose makes again, going from one stack to the other."""
     was, will = before.rendered(), after.rendered()
     env_was, env_will = (
@@ -209,7 +209,7 @@ def plan_change(
     before = plan_stack(discovery, copy.deepcopy(config), phlo_dir)
     rendered = after.rendered()
     new = needed_by(rendered, starting, besides=running)
-    restarts = (_changed_services(before, after) & running) - new - stopping
+    restarts = (changed_services(before, after) & running) - new - stopping
     packages = list(packages)
     if packages:
         restarts |= {

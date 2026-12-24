@@ -14,6 +14,7 @@ from collections.abc import Iterable, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
+from time import monotonic, sleep
 from uuid import uuid4
 
 import click
@@ -50,6 +51,9 @@ logger = get_logger(__name__)
 
 _STARTUP_SECONDS = 120
 _COMMAND_SECONDS = 600
+# How long a service that answers nowhere has to stay up before it counts as started.
+_WATCH_SECONDS = 5
+_LAST_LINES = 10
 
 
 def _install(names: Iterable[str]) -> list[str]:
@@ -357,8 +361,26 @@ class ProcessStack:
             raise RotationError(exc.format_message()) from exc
 
     def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]:
-        """The services that are not running: a start already waits until each one answers."""
-        return sorted(set(services) - set(self.running_services()))
+        """The services that are not running.
+
+        A start already waits until each one with an address answers. One without, such as a
+        worker, can still stop while it reads its settings, so it is watched for some seconds.
+        """
+        known = ServiceDiscovery().discover()
+        silent = {name for name in services if not known[name].dev.get("health_check")}
+        until = monotonic() + min(timeout, _WATCH_SECONDS)
+        while True:
+            stopped = set(services) - set(self.running_services())
+            if not silent - stopped or monotonic() >= until:
+                return sorted(stopped)
+            sleep(0.25)
+
+    def last_words(self, service: str) -> list[str]:
+        """The last lines a service wrote."""
+        path = self.root / ".phlo" / "native-logs" / f"{service}.log"
+        if not path.is_file():
+            return []
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()[-_LAST_LINES:]
 
     def exec_input(
         self, service: str, argv: Sequence[str], *, input: str | None, user: str | None = None

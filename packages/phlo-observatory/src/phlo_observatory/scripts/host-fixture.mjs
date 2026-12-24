@@ -165,7 +165,50 @@ export function hostAnswers() {
     blockers: [],
     unfinished: [],
   }
+  const onOff = [
+    { value: false, label: 'Off' },
+    { value: true, label: 'On' },
+  ]
+  const setting = (name, title, group, more = {}) => ({
+    name,
+    title,
+    does: '',
+    group,
+    value: false,
+    default: false,
+    choices: onOff,
+    needs: null,
+    ready: true,
+    ...more,
+  })
+  const settings = [
+    setting('wap.enabled', 'Check new data before anyone sees it', 'runs', {
+      does: 'Loads go to a private copy first, and go live when their checks pass.',
+    }),
+    setting('wap.require_approval', 'Ask a person first', 'runs', {
+      does: 'Every load waits until someone approves it.',
+      needs: 'wap.enabled',
+      ready: false,
+    }),
+    setting('trino.audit_log', 'Keep a record of every question', 'ask', {
+      choices: [
+        { value: false, label: 'No' },
+        { value: { retention_days: 90 }, label: 'For 90 days' },
+        { value: true, label: 'For good' },
+      ],
+    }),
+  ]
   const looks = {
+    'settings.look': () => ({ settings, branches: true }),
+    'settings.set.look': () => ({
+      restarts: ['dagster', 'phlo-api'],
+      starts: [],
+      stops: [],
+      file: {
+        before: 'name: shop\n',
+        after: 'name: shop\nwap:\n  enabled: true\n',
+      },
+    }),
     'secrets.look': () => secrets,
     'moves.look': () => moves,
     'backups.look': () => backups,
@@ -181,6 +224,13 @@ export function hostAnswers() {
     'tools.remove.look': () => change({ stops: [service('superset')] }),
   }
   const does = {
+    'settings.set': ({ changes }) => {
+      for (const change of changes) {
+        const [name, value] = change.split(/=(.*)/s)
+        const one = settings.find((known) => known.name === name)
+        one.value = value ? JSON.parse(value) : one.default
+      }
+    },
     'secrets.swap': ({ names }) =>
       secrets.secrets
         .filter(({ name }) => names.includes(name))

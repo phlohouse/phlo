@@ -349,4 +349,6 @@ def test_a_rule_may_be_about_a_built_in_role_that_roles_yaml_does_not_name() -> 
         ).validate()
 
     assert problems("viewer") == []
+    roles = RolesConfig.from_dict({"roles": {"admin": {"inherits": ["operator"]}}, "subjects": {}})
+    assert roles.expand_role_hierarchy("admin") == ("admin", "operator")
     assert problems("steward") == ["Policy p references unknown role: steward"]

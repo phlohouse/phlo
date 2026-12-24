@@ -19,6 +19,9 @@ storage:
 run_coordinator:
   module: phlo_dagster.daemon_identity
   class: PhloQueuedRunCoordinator
+  config:
+    max_concurrent_runs:
+      env: PHLO_DAGSTER_MAX_RUNS
 
 run_launcher:
   module: phlo_dagster.run_worker_health

@@ -139,6 +139,19 @@ class ASecretValue(ASecret):
     value: Annotated[SecretStr, Field(min_length=1, max_length=20_000)]
 
 
+class SettingChanges(_Details):
+    """New settings, each written as ``phlo settings set`` takes it."""
+
+    changes: list[
+        Annotated[
+            str,
+            StringConstraints(
+                pattern=r"^[a-z][A-Za-z0-9_.-]{0,127}=[^\x00-\x1f]*$", max_length=1000
+            ),
+        ]
+    ] = Field(min_length=1, max_length=100)
+
+
 @dataclass(frozen=True, slots=True)
 class Command:
     """What to run after ``phlo``. A secret goes in on standard input, never as an argument."""
@@ -410,6 +423,30 @@ KINDS: dict[str, HostJobKind] = {
             title="Encrypt the passwords",
             details=Nothing,
             command=lambda _details: Command(["secrets", "encrypt", "--json"]),
+        ),
+        HostJobKind(
+            name="settings.look",
+            title="Look at the settings",
+            details=Nothing,
+            command=lambda _details: Command(["settings", "list", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="settings.set.look",
+            title="Look at what new settings change",
+            details=SettingChanges,
+            command=lambda details: Command(
+                ["settings", "set", *details.changes, "--check", "--json"]
+            ),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="settings.set",
+            title="Change settings",
+            details=SettingChanges,
+            command=lambda details: Command(["settings", "set", *details.changes, "--json"]),
         ),
         HostJobKind(
             name="upgrades.look",

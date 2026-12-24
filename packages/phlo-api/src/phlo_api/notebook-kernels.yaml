@@ -13,6 +13,18 @@ tool:
     add_as: notebooks
     opens: "/notebooks"
 
+# What people can choose about it in phlo.yaml.
+settings:
+    - key: notebooks.kernel_network
+      title: What notebooks can reach
+      does: Notebooks can run any Python, so this starts closed.
+      group: ask
+      default: sealed
+      choices:
+          - {value: sealed, label: Nothing}
+          - {value: lakehouse, label: This lakehouse}
+          - {value: open, label: The internet too}
+
 depends_on:
     - phlo-notebook-kernels-token-setup
 

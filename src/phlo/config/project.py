@@ -366,6 +366,20 @@ def get_api_audit_config(project_root: Path | None = None) -> bool:
     return bool(project.api is not None and project.api.audit)
 
 
+def get_second_factor_config(project_root: Path | None = None) -> bool:
+    """Return whether phlo.yaml asks for a second sign-in factor for the most careful changes.
+
+    Expected shape:
+
+        api:
+          second_factor: true
+    """
+    if project_root is None:
+        project_root = _default_project_root()
+    project = load_project_model(project_root)
+    return bool(project.api is not None and project.api.second_factor)
+
+
 def get_authentication_provider_config(project_root: Path | None = None) -> str | None:
     """Return the configured authentication provider name from phlo.yaml.
 

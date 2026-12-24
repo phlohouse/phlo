@@ -115,6 +115,34 @@ compose:
   volumes:
     - ../:/app
 
+# What people can choose about it in phlo.yaml.
+settings:
+  - key: env.PHLO_DBOS_MAX_LAUNCHES
+    title: How many runs go at once
+    does: Raise it if runs wait. Each one needs memory.
+    group: runs
+    default: 4
+    at_least: 1
+    read_by: [dbos-worker]
+    choices:
+      - {value: 1, label: "1"}
+      - {value: 2, label: "2"}
+      - {value: 4, label: "4"}
+      - {value: 8, label: "8"}
+      - {value: 16, label: "16"}
+  - key: env.PHLO_DBOS_MAX_CONCURRENCY
+    title: How many tables one run builds at once
+    group: runs
+    default: 8
+    at_least: 1
+    read_by: [dbos-worker]
+    choices:
+      - {value: 1, label: "1"}
+      - {value: 4, label: "4"}
+      - {value: 8, label: "8"}
+      - {value: 16, label: "16"}
+      - {value: 32, label: "32"}
+
 env_vars:
   DBOS_TRINO_PASSWORD:
     description: Password of the DBOS worker's Trino identity (used once query_auth is on in phlo.yaml)

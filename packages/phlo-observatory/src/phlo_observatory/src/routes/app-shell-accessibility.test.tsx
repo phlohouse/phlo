@@ -76,14 +76,16 @@ describe('the AppLayout shell', () => {
     expect(
       screen.getByRole('navigation', { name: 'Mobile navigation' }),
     ).toBeTruthy()
-    for (const name of ['Primary navigation', 'Mobile navigation']) {
+    // The menu shows the pages of Runs here, so its number is on the page it is about.
+    for (const [name, counted] of [
+      ['Primary navigation', /^All runs.*2 problems/],
+      ['Mobile navigation', /^Runs.*2 problems/],
+    ] as const) {
       const navigation = within(screen.getByRole('navigation', { name }))
       for (const area of ['Home', 'Data', 'Build', 'Lakehouse'])
         expect(navigation.getByRole('link', { name: area })).toBeTruthy()
       expect(
-        navigation
-          .getByRole('link', { name: /^Runs.*2 problems/ })
-          .getAttribute('href'),
+        navigation.getByRole('link', { name: counted }).getAttribute('href'),
       ).toBe('/runs')
     }
     const main = screen.getByRole('main')

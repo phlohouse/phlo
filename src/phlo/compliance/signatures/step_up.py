@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from phlo.security.mode import needs_second_factor
+
 if TYPE_CHECKING:
     from phlo.capabilities.interfaces import AuthenticatedSession
 
@@ -112,3 +114,29 @@ class RecentMfaClaimsChallenge(StepUpAuthChallenge):
             return StepUpResult(False, "none", "MFA authentication is stale")
 
         return StepUpResult(True, "mfa")
+
+
+class SignedInPersonChallenge(StepUpAuthChallenge):
+    """Accept any signed-in person, for a project that does not ask for a second factor.
+
+    A recent second factor is written down when there is one. A token of a program is refused.
+    """
+
+    def challenge(self, session: AuthenticatedSession) -> StepUpResult:
+        """Say how sure the sign-in is of who this is."""
+        if session.principal.principal_type != "user":
+            return StepUpResult(False, "none", "Only a person can do this")
+        recent = RecentMfaClaimsChallenge().challenge(session)
+        return recent if recent.success else StepUpResult(True, "session")
+
+
+def project_challenge() -> StepUpAuthChallenge:
+    """Return what this project asks of someone before the most careful changes."""
+    return RecentMfaClaimsChallenge() if needs_second_factor() else SignedInPersonChallenge()
+
+
+def what_signing_needs() -> str:
+    """Tell someone whose sign-in is not enough what to do about it."""
+    if needs_second_factor():
+        return "To sign, you need to have signed in with a second factor in the last 5 minutes."
+    return "Only a person can sign, not a program."

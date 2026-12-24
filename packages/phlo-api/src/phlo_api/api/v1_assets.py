@@ -1634,7 +1634,7 @@ async def v1_table_rollback(
 ) -> dict[str, Any]:
     """Put a table back to an earlier snapshot."""
     from phlo.capabilities import StaleTableRevision
-    from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
+    from phlo.compliance.signatures.step_up import project_challenge
 
     from phlo_api.api.authentication import authenticate_request
     from phlo_api.api.operation_controls import (
@@ -1655,8 +1655,9 @@ async def v1_table_rollback(
     authentication = authenticate_request(request)
     if not authentication.authenticated or authentication.session is None:
         raise HTTPException(status_code=401, detail="Verified authentication session is required.")
-    if not RecentMfaClaimsChallenge().challenge(authentication.session).success:
-        raise HTTPException(status_code=403, detail="Recent verified MFA is required for rollback.")
+    proof = project_challenge().challenge(authentication.session)
+    if not proof.success:
+        raise HTTPException(status_code=403, detail=f"{proof.message}.")
     auth = require_scope(request, "lakehouse:operate")
     enforce_rate_limit(auth["subject"], "snapshot_rollback")
     intent = payload.model_dump(exclude={"idempotency_key"})
@@ -3048,20 +3049,18 @@ async def _materialization_plan(
     }
 
 
-def _require_full_refresh_mfa(request: Request) -> None:
+def _require_proof_for_full_refresh(request: Request) -> None:
     from phlo.capabilities import AuthenticatedSession
-    from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
+    from phlo.compliance.signatures.step_up import project_challenge
 
     from phlo_api.api.authentication import authenticate_request
 
     auth = authenticate_request(request)
-    if (
-        not isinstance(auth.session, AuthenticatedSession)
-        or not RecentMfaClaimsChallenge().challenge(auth.session).success
-    ):
-        raise HTTPException(
-            status_code=403, detail="Recent verified human MFA is required for full refresh."
-        )
+    if not isinstance(auth.session, AuthenticatedSession):
+        raise HTTPException(status_code=403, detail="Verified authentication session is required.")
+    proof = project_challenge().challenge(auth.session)
+    if not proof.success:
+        raise HTTPException(status_code=403, detail=f"{proof.message}.")
 
 
 async def _launch_plan_runs(
@@ -3178,7 +3177,7 @@ async def v1_asset_materialize(
     if payload.mode is not None and not payload.dry_run and not payload.confirmed:
         raise HTTPException(status_code=422, detail="Confirm the materialization before executing.")
     if payload.mode == "full" and not payload.dry_run:
-        _require_full_refresh_mfa(request)
+        _require_proof_for_full_refresh(request)
     principal = get_request_principal(request)
     tags = {
         "environment": env,

@@ -201,9 +201,12 @@ function normalizeRoles(roles: Array<AdminRole>) {
 
 function adminError(error: unknown): never {
   const status = error instanceof PhloApiError ? error.status : undefined
+  const message = error instanceof Error ? error.message : ''
   if (status === 403)
     throw new Error(
-      'This needs an admin who signed in with a second factor in the last five minutes. Sign in again with one, then try it again.',
+      message.includes('MFA')
+        ? 'This lakehouse asks for a sign-in with a second factor from the last five minutes. Sign in again with one, then try it again.'
+        : 'This needs an admin, and your role is another one.',
     )
   if (status === 401)
     throw new Error('You were signed out. Sign in again, then try it again.')

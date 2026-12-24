@@ -25,6 +25,28 @@ upgrade:
       WHERE table_schema <> 'information_schema' ORDER BY 1
     count: SELECT count(*) FROM iceberg.{table}
 
+# What people can choose about it in phlo.yaml.
+settings:
+  - key: trino.guardrails.query_max_run_time
+    title: Stop a pipeline's query after
+    does: Pick longer than your slowest load takes. Queries from other programs stop then too.
+    group: runs
+    default: null
+    choices:
+      - {value: null, label: Never}
+      - {value: 30m, label: 30 minutes}
+      - {value: 2h, label: 2 hours}
+      - {value: 6h, label: 6 hours}
+  - key: trino.audit_log
+    title: Keep a record of every question
+    does: Who asked what, and which tables it read.
+    group: ask
+    default: false
+    choices:
+      - {value: false, label: "No"}
+      - {value: {retention_days: 90}, label: For 90 days}
+      - {value: true, label: For good}
+
 requires:
   - object_store
 

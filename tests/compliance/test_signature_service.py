@@ -23,6 +23,7 @@ from phlo.compliance.signatures.step_up import (
     RecentMfaClaimsChallenge,
     SessionConfirmChallenge,
     StepUpAuthChallenge,
+    project_challenge,
 )
 from phlo.identity.authority import IdentityAuthority
 from phlo.plugins.observatory_settings import InMemorySettingsService
@@ -374,6 +375,57 @@ class TestRecentMfaClaimsChallenge:
     def test_requires_positive_maximum_age(self) -> None:
         with pytest.raises(ValueError, match="must be positive"):
             RecentMfaClaimsChallenge(max_age_seconds=0)
+
+    @pytest.mark.parametrize(
+        ("asks", "provider", "principal_type", "claims", "assurance"),
+        [
+            (False, "static", "user", {}, "session"),
+            (False, "static", "service", {}, "none"),
+            (True, "static", "user", {}, "none"),
+        ],
+    )
+    def test_a_project_chooses_whether_a_sign_in_is_enough(
+        self, monkeypatch, asks, provider, principal_type, claims, assurance
+    ) -> None:
+        """Without the setting any signed-in person will do, and a program never does."""
+        monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: asks)
+        session = self._session(provider=provider, principal_type=principal_type, claims=claims)
+        assert project_challenge().challenge(session).assurance_level == assurance
+
+    def test_a_recent_second_factor_is_written_down_when_nobody_asked(self, monkeypatch) -> None:
+        """The record says how sure the sign-in was, not how sure it had to be."""
+        from datetime import UTC, datetime
+
+        monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: False)
+        claims = {"auth_time": datetime.now(UTC).timestamp() - 30, "amr": ["mfa"]}
+        challenge = project_challenge().challenge(self._session(claims=claims))
+        assert challenge.assurance_level == "mfa"
+
+    @pytest.mark.parametrize(
+        ("setting", "asks"),
+        [
+            ("", False),
+            ("api: {second_factor: true}\n", True),
+            ("regulated: true\n", True),
+            ("regulated: true\napi: {second_factor: false}\n", True),
+        ],
+    )
+    def test_regulated_mode_always_asks_for_it(
+        self, tmp_path, monkeypatch, setting: str, asks: bool
+    ) -> None:
+        """Turning the setting off does not weaken a regulated project."""
+        from phlo.config.project import clear_config_cache
+        from phlo.security.mode import needs_second_factor
+
+        monkeypatch.delenv("PHLO_REGULATED", raising=False)
+        (tmp_path / "phlo.yaml").write_text(f"name: shop\n{setting}")
+        monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+        monkeypatch.chdir(tmp_path)
+        clear_config_cache()
+        try:
+            assert needs_second_factor() is asks
+        finally:
+            clear_config_cache()
 
 
 class TestSignatureMeaning:

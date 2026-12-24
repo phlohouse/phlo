@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.capabilities.interfaces import AuthenticatedSession
-from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
+from phlo.compliance.signatures.step_up import project_challenge, what_signing_needs
 
 from phlo_api.api.authentication import authenticate_request
 from phlo_api.api.operation_controls import require_scope
@@ -174,15 +174,12 @@ def _csv_prerequisites(
         _require_load_runtime()
 
 
-def _require_second_factor(request: Request) -> None:
+def _require_signing(request: Request) -> None:
     session = authenticate_request(request).session
-    if (
-        not isinstance(session, AuthenticatedSession)
-        or not RecentMfaClaimsChallenge().challenge(session).success
-    ):
-        raise UnprocessableInputError(
-            "To sign, you need to have signed in with a second factor in the last 5 minutes."
-        )
+    if not isinstance(session, AuthenticatedSession):
+        raise UnprocessableInputError("To sign, you need to sign in first.")
+    if not project_challenge().challenge(session).success:
+        raise UnprocessableInputError(what_signing_needs())
 
 
 def _local_prerequisites(
@@ -196,7 +193,7 @@ def _local_prerequisites(
     if operation in _QUERY:
         _workspace(request, env)
     if operation == "v1_signature_create":
-        _require_second_factor(request)
+        _require_signing(request)
     if operation == "v1_staging_promote":
         require_scope(request, "project:write")
     if operation in _JOBS | _BRANCHES | _WAP | (_STAGING - {"v1_staging_promote"}):

@@ -189,6 +189,7 @@ def plan_rotation(
             continue
         rotations = [(service, rotation) for service, rotation in owners if rotation]
         appliers = tuple((s, r.apply) for s, r in rotations if r.apply)
+        verifiers = tuple((s, r.verify) for s, r in rotations if r.verify)
         stopped = sorted({service for service, _ in appliers if service not in running})
         if stopped:
             plans.append(
@@ -202,7 +203,18 @@ def plan_rotation(
                 )
             )
             continue
-        verifiers = tuple((s, r.verify) for s, r in rotations if r.verify)
+        if silent := sorted({service for service, _ in verifiers if service not in running}):
+            plans.append(
+                SecretPlan(
+                    name,
+                    service_names,
+                    "refuse",
+                    f"{', '.join(silent)} is not running, so nobody can check the new value there; "
+                    "start it with `phlo services start`, then rotate",
+                    waits_for=tuple(silent),
+                )
+            )
+            continue
         failing = sorted({service for service, _ in (*appliers, *verifiers)} & set(broken))
         if failing:
             plans.append(
