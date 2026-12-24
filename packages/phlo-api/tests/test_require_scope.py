@@ -141,8 +141,10 @@ def test_require_scope_accepts_token_with_scope(monkeypatch: pytest.MonkeyPatch,
         ((), True, {}, "lakehouse:read", False),
         # A token that says how far it goes goes no further.
         (("admin",), True, {"scope": "lakehouse:read"}, "lakehouse:operate", False),
+        (("admin",), True, {"scope": "lakehouse:read"}, "lakehouse:read", True),
     ],
 )
+@pytest.mark.parametrize("groups", [False, True], ids=["roles", "groups"])
 def test_what_the_roles_of_the_project_count_for(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
@@ -151,6 +153,7 @@ def test_what_the_roles_of_the_project_count_for(
     claims: dict[str, str],
     asked: str,
     allowed: bool,
+    groups: bool,
 ) -> None:
     """A role needs no groups from the sign-in service, and the project's rules decide the rest."""
     from phlo.capabilities.interfaces import AuthPrincipal, Principal
@@ -159,7 +162,9 @@ def test_what_the_roles_of_the_project_count_for(
     import phlo_api.api.operation_controls as controls
 
     _apply_env(monkeypatch, tmp_path, environment="development", authorization_mode="required")
-    signed_in = AuthPrincipal(subject="somebody", principal_type="user", groups=(), claims=claims)
+    signed_in = AuthPrincipal(
+        subject="somebody", principal_type="user", groups=groups and roles, claims=claims
+    )
     monkeypatch.setattr(controls, "get_request_principal", lambda _request: signed_in)
     monkeypatch.setattr(
         authorization, "get_authorization_backend", lambda: object() if ruled else None
