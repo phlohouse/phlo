@@ -4,6 +4,8 @@
 
 **Accepted**
 
+Amended (2026-12-24): discovery is now in `src/phlo/plugins/discovery/`, and `src/phlo/discovery/` no longer exists.
+
 ## Context
 
 Phlo already supports a unified plugin system with entry-point discovery, a registry,

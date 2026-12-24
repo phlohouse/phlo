@@ -6,6 +6,8 @@ Date: 2025-12-19
 
 Accepted
 
+Amended (2026-12-24): the example project described here was removed. The two checks are still part of `phlo_pandera`, in `reconciliation.py`, and are used through `@phlo.quality.pandera`.
+
 ## Beads
 
 - `phlo-2md`: Docs/examples: Add phlo_quality reconciliation checks (GitHub)

@@ -4,6 +4,8 @@
 
 **Accepted** - Implementation in progress
 
+Amended (2026-12-24): this is in place, with one difference. Observatory and `phlo-api` are packages of their own that `phlo[defaults]` installs. `pip install phlo` alone does not bring them.
+
 ## Context
 
 The current Phlo architecture has Observatory as an optional plugin package (`phlo-observatory`), installed separately via `pip install phlo-observatory`. This creates several issues:

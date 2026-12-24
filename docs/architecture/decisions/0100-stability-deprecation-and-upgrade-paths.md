@@ -4,6 +4,8 @@
 
 Accepted (2026-12-08).
 
+Amended (2026-12-24): the unversioned routes in decision 4 were removed in `0.20.0` and not in `0.21.0`. Before 1.0 there are no users besides the maintainer, so a covered name may be removed without a deprecation first. The register records each of those with `without_deprecation` and the decision.
+
 - Decision owner: iamgp (maintainer decision of 2026-12-08 to close the v1 stability gaps, recorded here as the ADR 0053 decision 6 exception for the new `/api/v1` resources)
 - Builds on ADR 0053 (what 1.0 promises), ADR 0065 (deprecations name a removal release) and ADR 0070 (in-place upgrade).
 

@@ -4,6 +4,8 @@
 
 **Accepted (back-filled 2026-10-30)**
 
+Amended (2026-12-24): decisions 1, 2 and 4 have changed. Python 3.12, 3.13 and 3.14 are supported ([#1227](https://github.com/phlohouse/phlo/pull/1227), [#1646](https://github.com/phlohouse/phlo/pull/1646)). macOS, arm64 Linux and Podman have scheduled CI lanes ([#1418](https://github.com/phlohouse/phlo/pull/1418), [#1709](https://github.com/phlohouse/phlo/pull/1709)). A project can run without containers ([ADR 0140](0140-puddle-pond-and-lake.md), [ADR 0141](0141-services-without-containers.md)). The support manifest has the current claims.
+
 - Original decision: December 2025 (generated Compose), July 2026 (support
   claims), September 2026 (Python 3.12 minimum)
 - Evidence: [#52](https://github.com/phlohouse/phlo/pull/52) (2025-12-13,
