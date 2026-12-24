@@ -42,7 +42,7 @@ RESTART_READINESS_TIMEOUT_SECONDS = 180
 
 
 def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[str] | None:
-    """Restart what runs as processes. ``None`` when there are containers to restart."""
+    """Restart all that is asked for as processes. ``None`` when there are containers too."""
     if runs_without_containers(Path.cwd()):
         from phlo.cli.commands.services import containerless
 
@@ -50,7 +50,7 @@ def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[
         processes.stop(names)
         containerless.start(names)
         return names
-    if any(refused.values()) or not _only_processes(names):
+    if (any(refused.values()) and not names) or not _only_processes(names):
         return None
     names = names or processes.running(Path.cwd())
     processes.restart(names)
@@ -63,6 +63,15 @@ def _only_processes(names: list[str]) -> bool:
     if not here or names:
         return bool(here) and here.issuperset(names)
     return not running_services(Path.cwd() / ".phlo", get_project_name())
+
+
+def _processes_among(names: list[str]) -> list[str]:
+    """Those of ``names``, or of all services, that ``phlo services start --native`` runs."""
+    return [name for name in processes.running(Path.cwd()) if not names or name in names]
+
+
+def _without(names: list[str], native: list[str]) -> list[str]:
+    return [name for name in names if name not in native]
 
 
 @click.command("restart", help="Restart Phlo infrastructure services.")
@@ -156,11 +165,15 @@ def restart_cmd(
     compose_file = phlo_dir / "docker-compose.yml"
     enabled_names = load_enabled_service_names(Path.cwd())
     targets = services_list or default_compose_service_names(compose_file, enabled_names)
+    asked = services_list
+    native = _processes_among(services_list)
+    targets = _without(targets, native)
+    services_list = _without(services_list, native)
     if not services_list:
         profile = default_compose_profiles(compose_file, enabled_names)
 
-    if services_list:
-        click.echo(f"Restarting services: {', '.join(services_list)}...")
+    if asked:
+        click.echo(f"Restarting services: {', '.join(asked)}...")
     else:
         click.echo(f"Restarting {project_name} infrastructure...")
 
@@ -217,7 +230,9 @@ def restart_cmd(
     if build:
         cmd.append("--build")
 
-    if services_list or profile:
+    # Nor may a container start for a service that is a process, by itself or for another.
+    cmd.extend(["--no-deps"] if native else [])
+    if services_list or profile or native:
         # An active profile must not start the rest of its services.
         cmd.extend(targets)
     logger.info(
@@ -240,6 +255,7 @@ def restart_cmd(
             service_names=targets,
             timeout_seconds=RESTART_READINESS_TIMEOUT_SECONDS,
         )
+        processes.restart(native)
         logger.info(
             "services_restart_succeeded",
             project_name=project_name,
@@ -249,12 +265,12 @@ def restart_cmd(
         )
         if not output_json:
             click.echo("")
-        if services_list:
+        if asked:
             report(
-                f"Restarted services: {', '.join(services_list)}",
+                f"Restarted services: {', '.join(asked)}",
                 output_json=output_json,
                 project=project_name,
-                restarted=services_list,
+                restarted=asked,
             )
         else:
             report(

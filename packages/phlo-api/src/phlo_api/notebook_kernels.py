@@ -227,7 +227,7 @@ def __phlo_share(name, limit):
                 scale = max(0, *(-item.as_tuple().exponent for item in exact), 0)
                 whole = max(item.adjusted() + 1 for item in exact)
                 if scale <= 38 and max(whole, 1) + scale <= 38:
-                    return f"decimal(38,{scale})", lambda item: format(item, "f")
+                    return f"decimal(38,{scale})", lambda item: format(__dec.Decimal(item), "f")
             return "varchar", str
         if every(__dt.datetime):
             if len({item.tzinfo is None for item in there}) > 1:

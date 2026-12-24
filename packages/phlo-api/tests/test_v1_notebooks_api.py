@@ -424,7 +424,7 @@ def test_a_data_frame_is_shared_as_text_with_a_type_for_each_column(library, cap
             "day": [dt.date(2026, 1, 2), None],
             "at": [noon, noon],
             "zoned": [noon.replace(tzinfo=dt.UTC)] * 2,
-            "cost": [Decimal("1.50"), Decimal("-20")],
+            "cost": [Decimal("1.50"), -20],
             "tags": [["a"], ["b"]],
             "none": [None, None],
         }
@@ -449,6 +449,7 @@ def test_a_data_frame_is_shared_as_text_with_a_type_for_each_column(library, cap
         *("1", "0.5", "it's \\ \n é", "true", "2026-01-02", at, f"{at}+00:00", "1.50", '["a"]')
     ]
     assert second[:5] == [None, "Infinity", None, "false", None]
+    assert second[7] == "-20"
 
 
 def test_what_cannot_be_shared_says_why(capsys):
