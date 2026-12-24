@@ -1,27 +1,36 @@
 """DuckLake as a ``phlo connect`` endpoint: the catalogue DuckDB attaches.
 
-A DuckLake is files (a catalogue database and Parquet data), so a tool on a
-machine that can read them attaches the lake directly. Access is whatever the
-file system allows; the recipes attach it read-only. Data in an S3 bucket is
-read with the project's keys, which the recipe names but never prints.
+A DuckLake is a catalogue database and Parquet files, so a tool that can read
+them opens the lake with a DuckDB of its own. Access is whatever the files, the
+bucket's keys and the database allow; the recipes open it read-only. Data in an
+S3 bucket is read with the project's keys, which the recipe names but never
+prints.
 """
 
 from __future__ import annotations
 
 import re
+import sqlite3
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, cast
 from urllib.parse import quote
 
+import duckdb
 from phlo.config.env import use_project_root
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint, secret_ref
 
 from phlo_ducklake.settings import DuckLakeSettings
 
 _FILES = (
-    "Access to a DuckLake is access to its files: anyone who can read them can read every "
-    "table, and READ_ONLY is the tool's own promise."
+    "Tools open the lake's files themselves, so phlo's roles, hidden columns and row rules do "
+    "not apply to them: whoever can read the files can read every table. That they only read "
+    "is the tool's own promise."
 )
+_SAME_COMPUTER = (
+    "This lake is files in the project's folder, so a tool must run on the same computer."
+)
+_NOT_YET = "The lake has no tables yet. Load something first: its catalogue appears then."
 _SINGLE = "A duckdb catalogue file opens in one process at a time: stop the stack's writers first."
 _PASSWORD = re.compile(r"(password=|://[^/@:]+:)('[^']*'|[^\s@]+)", re.IGNORECASE)
 
@@ -76,6 +85,27 @@ def _project_database(context: ConnectContext) -> str:
     return f"postgresql://{user}:{secret_ref('POSTGRES_PASSWORD')}@{host}:{port}/{database}"
 
 
+def _connection_name(context: ConnectContext) -> str:
+    """The name DuckDB tools save this lake under, one per project."""
+    name = re.sub(r"\W+", "_", str(context.config.get("name") or "lake"), flags=re.ASCII)
+    return f"phlo_{name.strip('_').lower() or 'lake'}"
+
+
+def _recorded_data_path(catalogue: Path) -> str | None:
+    """Where a SQLite catalogue says the files are, or None when it does not say."""
+    try:
+        connection = sqlite3.connect(f"{catalogue.absolute().as_uri()}?mode=ro", uri=True)
+        try:
+            row = connection.execute(
+                "SELECT value FROM ducklake_metadata WHERE key = 'data_path'"
+            ).fetchone()
+        finally:
+            connection.close()
+    except sqlite3.Error:
+        return None
+    return str(row[0]) if row else None
+
+
 class DuckLakeConnectEndpoint:
     """Describe the project's DuckLake for tools outside the stack."""
 
@@ -88,13 +118,28 @@ class DuckLakeConnectEndpoint:
             or settings.ducklake_s3_secret_access_key.get_secret_value()
         )
         warnings = [_FILES]
+        hints: list[str] = []
+        catalog_file = ""
         if settings.in_project_database:
             backend, location = "postgres", _project_database(context)
             warnings.append(_DATABASE_USER)
         else:
             backend, location = settings.catalog()
             if backend in {"sqlite", "duckdb"}:
-                location = context.display_path(location)
+                catalogue = Path(location)
+                location = catalog_file = context.display_path(location)
+                if not catalogue.is_file():
+                    hints.append(_NOT_YET)
+                elif (
+                    backend == "sqlite"
+                    and (recorded := _recorded_data_path(catalogue))
+                    and recorded.rstrip("/") != settings.data_path().rstrip("/")
+                ):
+                    warnings.append(
+                        f"The lake's files moved: its catalogue still names {recorded}. DuckDB, "
+                        "Python and Tableau find them here, but tools that take only an address "
+                        "(Power BI, Metabase, DBeaver, JDBC) look there."
+                    )
             else:
                 location = _PASSWORD.sub(r"\1***", location)
             if backend == "duckdb":
@@ -105,13 +150,20 @@ class DuckLakeConnectEndpoint:
             "data_path": data_path,
             "catalog_name": settings.ducklake_catalog_name,
             "backend": backend,
+            "connection_name": _connection_name(context),
+            # An older DuckDB refuses the catalogue that this one writes.
+            "duckdb_version": ".".join(duckdb.__version__.split(".")[:2]),
         }
+        if catalog_file:
+            properties["catalog_file"] = catalog_file
         if metadata_schema := settings.metadata_schema():
             properties["metadata_schema"] = metadata_schema
         if "://" not in data_path:
             data_path = context.display_path(data_path.rstrip("/")) + "/"
             properties["data_path"] = data_path
-        else:
+        if catalog_file or "://" not in data_path:
+            warnings.insert(0, _SAME_COMPUTER)
+        if "://" in data_path:
             for key, value in settings.s3_addressing().items():
                 properties[f"s3_{key}"] = str(value).lower() if isinstance(value, bool) else value
             if settings.ducklake_s3_credential_chain:
@@ -120,7 +172,7 @@ class DuckLakeConnectEndpoint:
                 properties["storage_address"] = "stack"
                 credential = ConnectCredential(
                     sign_in="access_key",
-                    access="read",
+                    access="write",
                     user=access.access_key,
                     secret=access.secret_name,
                 )
@@ -130,7 +182,7 @@ class DuckLakeConnectEndpoint:
                 properties["s3_key_id_secret"] = f"{prefix}ACCESS_KEY_ID"
                 credential = ConnectCredential(
                     sign_in="access_key",
-                    access="read",
+                    access="write",
                     user=context.env.get("DUCKLAKE_S3_ACCESS_KEY_ID")
                     or context.env.get("S3_ACCESS_KEY_ID"),
                     secret=secret,
@@ -143,4 +195,5 @@ class DuckLakeConnectEndpoint:
             credential=credential,
             properties=properties,
             warnings=tuple(warnings),
+            hints=tuple(hints),
         )

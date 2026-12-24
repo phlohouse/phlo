@@ -3,9 +3,9 @@
 The same plan as ``phlo connect``: the endpoints the project's packages publish
 and, for each known tool, the values and steps to connect it. Secret values
 never leave the API: a recipe names the project secret that holds a password
-or key (``<NAME>``), and the CLI fills it in on request. Paths are relative to
-the project folder, because the API cannot see where the project is on the
-reader's machine.
+or key (``<NAME>``), and the CLI fills it in on request. When the API runs in a
+container, paths are relative to the project folder, because the API cannot see
+where the project is on the reader's machine.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Literal
 
 from fastapi import APIRouter, Request
+from phlo.config.network import inside_container
 from phlo.connect import ClientEntry, ConnectEndpoint, connect_plan, fill_secrets
 
 from phlo_api.api.operation_controls import project_root
@@ -68,6 +69,7 @@ class ConnectClientView(WireModel):
     docs_url: str | None = None
     recipe: ClientRecipeView | None = None
     unavailable: str | None = None
+    advice: str | None = None
 
 
 class ConnectPlanView(WireModel):
@@ -104,8 +106,6 @@ def _endpoint(endpoint: ConnectEndpoint) -> ConnectEndpointView:
 
 
 def _client(entry: ClientEntry) -> ConnectClientView:
-    from phlo.connect import fill_secrets
-
     client = entry.client
     recipe = None
     if entry.recipe is not None:
@@ -126,10 +126,11 @@ def _client(entry: ClientEntry) -> ConnectClientView:
         title=client.title,
         category=client.category,
         protocols=list(client.protocols),
-        description=client.description,
-        docs_url=client.docs_url,
+        description=entry.description,
+        docs_url=entry.docs_url,
         recipe=recipe,
         unavailable=entry.unavailable,
+        advice=entry.advice,
     )
 
 
@@ -137,7 +138,7 @@ def _client(entry: ClientEntry) -> ConnectClientView:
 async def v1_connect_plan(request: Request, env: Environment) -> ConnectPlanView:
     """The project's endpoints for outside tools, and each tool's way in (no secrets)."""
     _target(request, env)
-    plan = connect_plan(project_root(), show_paths_relative=True)
+    plan = connect_plan(project_root(), show_paths_relative=inside_container())
     return ConnectPlanView(
         env=env,
         endpoints=[_endpoint(endpoint) for endpoint in plan.endpoints],

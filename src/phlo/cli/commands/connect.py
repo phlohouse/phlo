@@ -58,9 +58,10 @@ def entry_dict(entry: ClientEntry, secrets: dict[str, str] | None = None) -> dic
         "title": client.title,
         "category": client.category,
         "protocols": list(client.protocols),
-        "description": client.description,
-        "docs_url": client.docs_url,
+        "description": entry.description,
+        "docs_url": entry.docs_url,
         "unavailable": entry.unavailable,
+        "advice": entry.advice,
         "recipe": None,
     }
     if entry.recipe is not None:
@@ -140,8 +141,8 @@ def _print_recipe(plan: ConnectPlan, entry: ClientEntry, secrets: dict[str, str]
     endpoint = plan.endpoint(recipe.endpoint)
     title = f"{entry.client.title}, through {endpoint.title if endpoint else recipe.endpoint}"
     click.echo(title)
-    if entry.client.description:
-        click.echo(entry.client.description)
+    if entry.description:
+        click.echo(entry.description)
     if recipe.fields:
         click.echo("")
         width = max(len(item.label) for item in recipe.fields)
@@ -166,9 +167,9 @@ def _print_recipe(plan: ConnectPlan, entry: ClientEntry, secrets: dict[str, str]
         click.echo("")
         for note in notes:
             click.echo(f"- {note}")
-    if entry.client.docs_url:
+    if entry.docs_url:
         click.echo("")
-        click.echo(f"Docs: {entry.client.docs_url}")
+        click.echo(f"Docs: {entry.docs_url}")
 
 
 def _read_secrets(names: list[str]) -> dict[str, str]:
@@ -418,7 +419,8 @@ def connect_cmd(
         return
     if entry.recipe is None:
         _fail(
-            f"{entry.client.title} cannot connect to this stack: {entry.unavailable}.",
+            f"{entry.client.title} cannot connect to this stack: {entry.unavailable}."
+            + (f" {entry.advice}" if entry.advice else ""),
             output_json,
             "unavailable",
         )

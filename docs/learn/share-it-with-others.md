@@ -171,6 +171,8 @@ Your colleague with SQL can read the tables directly, with DuckDB. This prints w
 uv run phlo connect duckdb
 ```
 
+If they would rather use Power BI, Tableau, Metabase or DBeaver, `uv run phlo connect` lists them all, and `uv run phlo connect metabase` prints the steps for one.
+
 Know what you give away. A puddle is a folder, and someone who can read that folder can read *every* table in it. So this is for a colleague who may see everything, on the same machine. For anyone else, use the file or the API.
 
 ## 6. Think about what you do not share
@@ -218,7 +220,7 @@ You do not have to keep this change. The finished example in the repository has 
 | You want to | You need |
 | --- | --- |
 | Let people sign in, each with their own rights | A pond or a lake. See [Secure the stack](../guides/secure-the-stack.md) |
-| Connect Power BI, Tableau or Metabase to the tables | A lake, which has a SQL server for them. See [Connect tools](../guides/connect-tools.md) |
+| Connect a chart tool that runs on another machine, or Looker | A lake, which has a SQL server for them. See [Connect tools](../guides/connect-tools.md) |
 | Let somebody approve the new numbers before others see them | A lake. See [Write, audit, publish](../concepts/write-audit-publish.md) |
 
 `phlo migrate stack` moves this project there, with its tables. The models, the contract, the export and the metrics come along unchanged.

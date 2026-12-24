@@ -5,6 +5,7 @@
 Accepted (2026-12-12).
 
 - Decision owner: Phlo project maintainers
+- Amended by [ADR 0184](0184-tools-connect-through-what-the-stack-has.md): a tool can have several ways to connect, and packages add ways to tools that phlo knows.
 - Builds on [ADR 0116](0116-opt-in-query-engine-sign-in.md) (opt-in query engine sign-in) and [ADR 0080](0080-internal-tls.md) (internal TLS).
 
 ## Context

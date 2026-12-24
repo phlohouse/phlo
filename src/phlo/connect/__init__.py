@@ -16,6 +16,7 @@ from __future__ import annotations
 from phlo.connect.context import ConnectContext, load_context, reader_requested
 from phlo.connect.model import (
     ClientRecipe,
+    ClientRoute,
     ConnectClient,
     ConnectCredential,
     ConnectEndpoint,
@@ -44,6 +45,7 @@ __all__ = [
     "READER_USER",
     "ClientEntry",
     "ClientRecipe",
+    "ClientRoute",
     "ConnectClient",
     "ConnectContext",
     "ConnectCredential",

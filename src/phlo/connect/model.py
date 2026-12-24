@@ -7,10 +7,11 @@ The package that brings the service registers a :class:`ConnectEndpointProvider`
 endpoint is there, where it is, and what signing in to it gives.
 
 A *client* is a tool people point at an endpoint: a BI tool, a SQL client, an
-engine. A :class:`ConnectClient` names the endpoint protocols it can use, in the
-order it prefers them, and turns an endpoint into a :class:`ClientRecipe`: the
-values to type into the tool, the steps, and a snippet. Core ships recipes for
-common tools; a package adds one with capability ``connect_client``.
+engine. A :class:`ConnectClient` has a :class:`ClientRoute` for each endpoint
+protocol it can use, in the order it prefers them, which turns an endpoint into a
+:class:`ClientRecipe`: the values to type into the tool, the steps, and a snippet.
+Core ships recipes for common tools; a package adds a tool, or another way for
+one of these to connect, with capability ``connect_client``.
 
 Secret values never appear in an endpoint or a recipe. A field or snippet
 names the project secret that holds the value, and only the CLI, on request,
@@ -141,19 +142,42 @@ class RecipeUnavailable(Exception):
     """The tool cannot use this endpoint in this project; the message says why."""
 
 
+Render = Callable[[ConnectEndpoint, Mapping[str, ConnectEndpoint]], ClientRecipe]
+
+
 @dataclass(frozen=True, slots=True)
-class ConnectClient:
-    """A tool and how it connects to each protocol it supports.
+class ClientRoute:
+    """One way a tool connects: how to over one protocol.
 
     ``render`` gets the chosen endpoint and every endpoint of the project by
     protocol (an Iceberg catalogue recipe also needs the object store), and
-    returns the recipe or raises :class:`RecipeUnavailable`.
+    returns the recipe or raises :class:`RecipeUnavailable`. ``description``
+    and ``docs_url`` replace the tool's own for this way.
+    """
+
+    render: Render
+    description: str = ""
+    docs_url: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectClient:
+    """A tool, and how it connects over each protocol it supports, best first.
+
+    ``limits`` says what keeps the tool from a stack that has none of them, and
+    ``instead`` what else gets the data to it.
     """
 
     name: str
     title: str
     category: ClientCategory
-    protocols: tuple[str, ...]
-    render: Callable[[ConnectEndpoint, Mapping[str, ConnectEndpoint]], ClientRecipe]
+    routes: Mapping[str, ClientRoute]
     description: str = ""
     docs_url: str | None = None
+    limits: str = ""
+    instead: str = ""
+
+    @property
+    def protocols(self) -> tuple[str, ...]:
+        """The protocols the tool can use, in the order it prefers them."""
+        return tuple(self.routes)

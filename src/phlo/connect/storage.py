@@ -48,3 +48,8 @@ def object_store_endpoint(
         ca_file=context.ca_file,
         warnings=(_KEYS,),
     )
+
+
+def storage_host(storage: ConnectEndpoint) -> str:
+    """The store's address without its scheme, as DuckDB and Snowflake want it."""
+    return storage.url.split("://", 1)[-1].rstrip("/")

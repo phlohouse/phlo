@@ -46,6 +46,7 @@ const plan: ConnectPlan = {
       description: 'Reports and dashboards.',
       docs_url: 'https://example.com/powerbi',
       unavailable: null,
+      advice: null,
       recipe: {
         endpoint: 'trino',
         steps: ['Install the driver.', 'Choose Get Data > Starburst.'],
@@ -67,6 +68,7 @@ const plan: ConnectPlan = {
       description: 'Read tables from DuckDB.',
       docs_url: null,
       unavailable: 'this stack has no Iceberg REST catalogue',
+      advice: 'Move to a lake stack.',
       recipe: null,
     },
   ],
@@ -131,5 +133,6 @@ describe('ConnectView', () => {
         'DuckDB can’t connect to this stack: this stack has no Iceberg REST catalogue.',
       ),
     ).toBeTruthy()
+    expect(screen.getByText('Move to a lake stack.')).toBeTruthy()
   })
 })

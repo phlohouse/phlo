@@ -41,6 +41,7 @@ const clientSchema = z.object({
   docs_url: z.string().nullable(),
   recipe: recipeSchema.nullable(),
   unavailable: z.string().nullable(),
+  advice: z.string().nullable(),
 })
 const planSchema = z.object({
   env: environmentSchema,

@@ -42,7 +42,10 @@ def client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         yield test_client
 
 
-def test_plan_lists_the_reader_and_recipes_without_secrets(client: TestClient) -> None:
+def test_plan_lists_the_reader_and_recipes_without_secrets(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(v1_connect, "inside_container", lambda: True)
     response = client.get("/api/v1/connect", params={"env": "prod"})
     assert response.status_code == 200, response.text
     assert "never-sent" not in response.text
@@ -56,12 +59,21 @@ def test_plan_lists_the_reader_and_recipes_without_secrets(client: TestClient) -
         "user": "phlo-reader",
         "secret": "TRINO_READER_PASSWORD",
     }
-    # The API cannot see where the project is on the reader's machine.
+    # An API in a container cannot see where the project is on the reader's machine.
     assert trino["ca_file"] == ".phlo/certs/ca.crt"
     power_bi = next(item for item in body["clients"] if item["name"] == "powerbi")
     fields = {field["label"]: field["value"] for field in power_bi["recipe"]["fields"]}
     assert fields["Password"] == "<TRINO_READER_PASSWORD>"
     assert power_bi["recipe"]["secrets"] == ["TRINO_READER_PASSWORD"]
+
+
+def test_an_api_on_the_readers_machine_gives_full_paths(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(v1_connect, "inside_container", lambda: False)
+    body = client.get("/api/v1/connect", params={"env": "prod"}).json()
+    trino = next(item for item in body["endpoints"] if item["protocol"] == "trino")
+    assert trino["ca_file"] == str(tmp_path.resolve() / ".phlo/certs/ca.crt")
 
 
 def test_only_the_env_selector_is_accepted(client: TestClient) -> None:

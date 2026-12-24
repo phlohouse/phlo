@@ -194,6 +194,7 @@ function ToolDetail({
           <Said tone="warn">
             {client.title} can’t connect to this stack: {client.unavailable}.
           </Said>
+          {client.advice ? <Said>{client.advice}</Said> : null}
         </ListPad>
       )}
     </>
