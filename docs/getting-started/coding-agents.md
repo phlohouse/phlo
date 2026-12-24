@@ -28,7 +28,7 @@ uv run phlo doctor --json
 uv run phlo materialize dlt_events --partition 2025-01-15 --dry-run
 ```
 
-`--json` prints one machine-readable result, and `--dry-run` previews a command without running it. The [CLI reference](../reference/cli.md) lists which commands support each.
+`--json` prints one machine-readable result, and `--dry-run` previews a command without running it. The [CLI reference](../reference/cli.md) lists which commands support each, and [Use Phlo in scripts](../guides/use-phlo-in-scripts.md) says what the result holds.
 
 ## Let the agent query the data
 

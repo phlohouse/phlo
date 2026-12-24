@@ -1,0 +1,68 @@
+# Pages of Observatory
+
+What each page of Observatory is for, in the order of the menu. To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
+
+Your role decides what you can do on a page. [The roles to start with](auth-and-access.md#the-roles-to-start-with) lists them. A page whose part is not installed says what is missing.
+
+## Home
+
+What needs someone now: each problem once, with how many tables it stops. Below it is what will run in the next hour. **Ask a question** opens Query, and **Add data** makes a table from a file.
+
+[Monitor and debug](../guides/monitor-and-debug.md#7-look-in-the-browser) says how to go from a problem to its cause.
+
+## Data
+
+| Page | What you do there |
+| --- | --- |
+| **Tables** | Find a table, look at its rows, columns, checks and history, and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
+| **Sources** | See where data comes from. Add a source, or [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table) |
+| **Data products** | [Group tables](../guides/govern-a-dataset.md#group-tables-into-a-data-product) that belong together, with an owner and a purpose |
+| **Metrics** | Pick a number such as revenue, and what to split it by. [Define metrics](../guides/define-metrics.md) |
+| **Map** | See what a table is built from and what is built from it |
+| **Connect** | Get the steps for Power BI, Tableau, DBeaver and [other tools](../guides/connect-tools.md) |
+
+## Build
+
+| Page | What you do there |
+| --- | --- |
+| **Query** | Ask questions in SQL, and [change tables](../guides/change-tables-with-sql.md), roles and settings |
+| **Notebooks** | Use SQL and Python side by side. You [add them first](../guides/use-notebooks.md) |
+| **Models** | [Change a SQL model](../guides/change-a-model.md), try it on a private copy and put it live |
+| **Changes** | See changes to models that are not live yet. Review one, or undo one that went live |
+| **Branches** | Make a [branch](../guides/manage-catalog-branches-and-migrations.md) of all tables, compare it and merge it. **Checked first** has the runs that wait for [approval](write-audit-publish.md). Only a lake has branches |
+| **Terminal** | Type commands on the lakehouse's computer. It is off until you [turn it on](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
+
+**Staging** opens from Branches. It [brings tested code to production](staging-promotions.md), for teams that keep two copies of a project.
+
+## Runs
+
+| Page | What you do there |
+| --- | --- |
+| **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause |
+| **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
+| **Jobs and schedules** | See what starts by itself and when. Start a job now, or pause its schedule. **Timeline** shows which jobs ran, or failed, at the same time |
+| **Logs** | Read what every run and service printed, with the unusual lines first |
+
+**Run report** shows the [evidence](../guides/collect-evidence.md) that Phlo kept about one run. Open it from the page of the run.
+
+## Lakehouse
+
+These pages are mostly for administrators.
+
+| Page | What you do there |
+| --- | --- |
+| **Services** | See whether each program runs and how much memory it uses, and [restart one](../guides/monitor-and-debug.md#restart-a-service-from-the-browser) |
+| **Tools** | [Add or remove a tool](../guides/add-a-tool.md) such as Superset |
+| **Upgrades** | [Move to a newer Phlo](../guides/upgrade-phlo.md), or to [another stack](../guides/move-between-stacks.md), and go back |
+| **Backups** | [Make a backup](../guides/back-up-and-restore.md), check it, put it back, or make one every day |
+| **Storage** | See what takes up space, and [tidy tables](../guides/maintain-a-table.md) |
+| **People and access** | [Give people roles](auth-and-access.md#change-who-may-do-what), make roles, and make tokens for programs. Pick a person to see what they can do |
+| **Passwords and keys** | See how old each password is and what reads it, and [change it](../guides/manage-secrets.md) |
+| **Audit log** | See who changed what, and save the list as a CSV file. It is empty until you [turn it on](auth-and-access.md#record-who-did-what) |
+| **Settings** | Change the settings that people change most. See [Configuration](configuration.md#change-a-setting) |
+
+## On every page
+
+- `Ctrl+K` (`⌘K` on a Mac) goes to a table, a page or an action.
+- Your name, at the bottom of the menu, has your role. If you have several, [work in one of them](auth-and-access.md#work-in-one-role) there.
+- The menu at the top changes the [environment](../guides/set-up-observatory-locally.md#show-more-than-one-environment), if your project has more than one.

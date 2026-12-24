@@ -46,6 +46,8 @@ The role decides. At the start, administrators and developers can change every t
 GRANT WRITE ON SCHEMA scratch TO ROLE analyst;
 ```
 
+If you have several roles, `USE ROLE analyst;` works with only that one. An administrator can use it to try what a role may do. `USE ROLE ALL;` goes back. See [Work in one role](../reference/auth-and-access.md#work-in-one-role).
+
 [Change who may do what](../reference/auth-and-access.md#change-who-may-do-what) lists all of these statements. Without sign-in, everyone can change every table.
 
 Nobody can change a table this way if it needs [approval](../reference/python-api.md) before it is published. And if [some of its columns or rows are hidden](../reference/access-policies.md) from you, you cannot change it, because a change could show what is hidden.

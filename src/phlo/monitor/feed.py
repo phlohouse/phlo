@@ -625,9 +625,9 @@ def _asset(asset: Mapping[str, Any], readers: Mapping[str, list[str]]) -> dict[s
             facts.append({"label": label, "value": str(asset[name])})
     deps = ["/".join(dep) for dep in asset.get("dependencies") or []]
     if deps:
-        facts.append({"label": "reads", "value": "\n".join(deps)})
+        facts.append({"label": "reads", "value": ", ".join(deps)})
     if readers.get(key):
-        facts.append({"label": "read by", "value": "\n".join(readers[key])})
+        facts.append({"label": "read by", "value": ", ".join(readers[key])})
     reason = asset.get("freshness_reason")
     return {
         "id": key,

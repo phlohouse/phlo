@@ -26,6 +26,16 @@ ALTER LAKEHOUSE UNSET timezone;
 
 Write text between single quotes, and `TRUE` or `FALSE` for a switch. It needs the helper on the lakehouse's computer, which starts with the services.
 
+These say how much runs at once:
+
+| Setting | Default | On |
+| --- | --- | --- |
+| `env.PHLO_DAGSTER_MAX_RUNS` | `10` runs | Dagster |
+| `env.PHLO_DBOS_MAX_LAUNCHES` | `4` runs | DBOS |
+| `env.PHLO_DBOS_MAX_CONCURRENCY` | `8` tables in one run | DBOS |
+
+Raise them if runs wait. Each run needs memory.
+
 ## Split phlo.yaml
 
 One file is enough for most projects. When it gets long, `phlo.yaml` can include others:
