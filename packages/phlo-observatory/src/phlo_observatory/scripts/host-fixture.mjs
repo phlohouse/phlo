@@ -22,10 +22,13 @@ const plan = () => ({
     { name: 'postgres', before: 'postgres:18.4', after: 'postgres:19.0' },
   ],
   reloaded: [{ name: 'postgres', from: 18, to: 19 }],
-  settings: {
-    before: 'name: shop\nservices: [superset]\n',
-    after: 'name: shop\nservices:\n  superset: {enabled: true}\n',
-  },
+  settings: [
+    {
+      path: 'phlo.yaml',
+      before: 'name: shop\nservices: [superset]\n',
+      after: 'name: shop\nservices:\n  superset: {enabled: true}\n',
+    },
+  ],
   files: [{ path: '.phlo/docker-compose.yml', state: 'update' }],
   records: ['api.schema'],
   services: ['postgres', 'warehouse'],
@@ -75,10 +78,13 @@ const change = (more) => ({
   passwords: [],
   needs: [],
   taken_ports: [],
-  settings: {
-    before: 'services:\n  enabled: []\n',
-    after: 'services:\n  enabled: [superset]\n',
-  },
+  settings: [
+    {
+      path: 'config/services.yaml',
+      before: 'services:\n  enabled: []\n',
+      after: 'services:\n  enabled: [superset]\n',
+    },
+  ],
   complete: true,
   ...more,
 })
@@ -260,10 +266,19 @@ export function hostAnswers() {
       restarts: ['dagster', 'phlo-api'],
       starts: [],
       stops: [],
-      file: {
-        before: 'name: shop\n',
-        after: 'name: shop\nwap:\n  enabled: true\n',
-      },
+      files: [
+        {
+          path: 'phlo.yaml',
+          before: 'name: shop\ninclude:\n  - config/*.yaml\n',
+          after:
+            'name: shop\ninclude:\n  - config/*.yaml\nwap:\n  enabled: true\n',
+        },
+        {
+          path: 'config/alerts.yaml',
+          before: 'alerts:\n  enabled: false\n',
+          after: 'alerts:\n  enabled: true\n',
+        },
+      ],
     }),
     'secrets.look': () => secrets,
     'moves.look': () => moves,

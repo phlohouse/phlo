@@ -25,6 +25,7 @@ from threading import Lock
 from phlo.capabilities import RuntimeContext, routing_from_context
 from phlo.capabilities.interfaces import EngineSession
 from phlo.capabilities.refs import is_try_ref
+from phlo.config.workspace_files import workspace_file_names
 from phlo.exceptions import PhloConfigError
 
 from phlo_transform.settings import TransformSettings
@@ -103,6 +104,11 @@ def _copy_inputs(source: Path, target: Path) -> None:
             if path.suffix.lower() in suffixes and path.is_file():
                 (target / relative).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, target / relative / name)
+    # An included settings file can also be in a folder that is skipped above.
+    for name in workspace_file_names(source):
+        if (source / name).is_file() and not (target / name).exists():
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source / name, target / name)
 
 
 def _in_postgres(location: str) -> bool:

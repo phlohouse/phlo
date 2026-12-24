@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -269,7 +270,8 @@ def test_moving_back_brings_new_loads_to_the_orchestrator_on_this_machine(root: 
     _move(root, RecordedCommands(root), local=True)
     back = RecordedCommands(root, up=True)
     record = new_record(root, source="big", target="small", stores=("lake", "files"))
-    StackMove(root, back, exec_service="runner").move(record, EDIT, replace=True, local=False)
+    edit = replace(EDIT, settings=[FileChange("phlo.yaml", "new", "old")])
+    StackMove(root, back, exec_service="runner").move(record, edit, replace=True, local=False)
     assert [step.split(" [")[0] for step in back.steps[-3:]] == [
         START,
         "migrate history save",

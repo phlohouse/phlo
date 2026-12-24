@@ -53,7 +53,9 @@ def test_every_declared_enforcer_validates(monkeypatch: pytest.MonkeyPatch) -> N
             raise ValueError("access_policies.0.row_filter: engine says no")
 
     _no_enforcers(monkeypatch, [SimpleNamespace(name="engine", provider=Enforcer())])
-    with pytest.raises(ValueError, match="engine says no"):
+    with pytest.raises(
+        ValueError, match=r"access_policies\.0\.row_filter \(sales\.customers\): engine says no"
+    ):
         check_access_policies({"access_policies": [POLICY]})
     assert seen == ["sales.customers"]
 
@@ -71,7 +73,7 @@ def test_every_declared_enforcer_validates(monkeypatch: pytest.MonkeyPatch) -> N
         ({"access_policies": [{**POLICY, "extra": 1}]}, "access_policies.0.extra"),
         (
             {"access_policies": [POLICY, {**POLICY, "users": ["analyst", "b"]}]},
-            "access_policies.1: user 'analyst' is already restricted",
+            r"access_policies.1 \(sales.customers\): user 'analyst' is already restricted",
         ),
     ],
 )

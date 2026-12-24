@@ -16,6 +16,7 @@ from phlo.config.project_file import (
     read_project_document,
     read_project_files,
     settings_or_empty,
+    write_changes,
     write_project_document,
 )
 
@@ -226,3 +227,15 @@ def test_changes_say_what_each_file_was(project: Path) -> None:
     assert read_project_files(project).changed(document) == [
         FileChange("phlo.yaml", MAIN, MAIN.replace("name: shop", "name: store"))
     ]
+
+
+def test_an_edit_made_in_the_meantime_is_not_written_over(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninclude: [more.yaml]\n")
+    (tmp_path / "more.yaml").write_text("alerts: {a: 1}\n")
+    changes = read_project_files(tmp_path).changed({"name": "store", "alerts": {"a": 2}})
+    (tmp_path / "more.yaml").write_text("alerts: {a: 3}\n")
+
+    with pytest.raises(ProjectFileError, match=r"more\.yaml was edited"):
+        write_changes(tmp_path, changes)
+
+    assert (tmp_path / "phlo.yaml").read_text().startswith("name: shop\n")

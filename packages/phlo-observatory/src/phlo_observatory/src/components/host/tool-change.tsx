@@ -1,8 +1,7 @@
 /** What adding or removing a tool changes, and what it leaves alone. */
 import { Bullets } from '@/components/host/change-dialog'
+import { FileChanges } from '@/components/host/file-changes'
 import { PointList } from '@/components/host/points'
-import { TextDiff } from '@/components/phlo/text-diff'
-import { Fold } from '@/components/ui/fold'
 import { Notice } from '@/components/ui/notice'
 import { Block, BlockPair } from '@/components/ui/split'
 import { obstacle, points } from '@/lib/tools'
@@ -48,15 +47,10 @@ export function ToolChanges({
               phlo knows the rest once the package is in the project.
             </p>
           )}
-          {settings ? (
-            <Fold title="phlo.yaml, the project’s settings">
-              <TextDiff
-                path="phlo.yaml"
-                before={settings.before}
-                content={settings.after}
-              />
-            </Fold>
-          ) : null}
+          <FileChanges
+            files={settings}
+            title={(files) => `The project’s settings, in ${files}`}
+          />
         </div>
       </Block>
       <BlockPair>

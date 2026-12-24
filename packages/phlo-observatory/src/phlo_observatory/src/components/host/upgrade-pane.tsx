@@ -1,8 +1,8 @@
 /** An upgrade beside the list: the one that can start now, or how a past one went. */
 import { ByAdmins } from '@/components/host/ask-block'
 import { Bullets } from '@/components/host/change-dialog'
+import { FileChanges } from '@/components/host/file-changes'
 import { PointList } from '@/components/host/points'
-import { TextDiff } from '@/components/phlo/text-diff'
 import { Button } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
 import { Fold } from '@/components/ui/fold'
@@ -184,15 +184,10 @@ function Changes({ plan }: { plan: UpgradePlan }) {
         <Fold title={`${counted(packages.length, 'package')} of phlo`}>
           <Moves label="Packages" moves={packages} />
         </Fold>
-        {settings ? (
-          <Fold title="phlo.yaml is written in a newer format">
-            <TextDiff
-              path="phlo.yaml"
-              before={settings.before}
-              content={settings.after}
-            />
-          </Fold>
-        ) : null}
+        <FileChanges
+          files={settings}
+          title={(changed) => `A newer format for the settings in ${changed}`}
+        />
         {files.length ? (
           <Fold
             title={`${counted(files.length, 'file')} that phlo makes for the services`}

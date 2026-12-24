@@ -800,7 +800,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Path to .phlo directory containing RBAC config.",
+          "help": "The project whose access/ folder has the roles and policies (default: this folder).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -887,7 +887,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Path to .phlo directory containing RBAC config.",
+          "help": "The project whose access/ folder has the roles and policies (default: this folder).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -964,7 +964,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Path to .phlo directory containing RBAC config.",
+          "help": "The project whose access/ folder has the roles and policies (default: this folder).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -1057,7 +1057,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Path to .phlo directory containing RBAC config.",
+          "help": "The project whose access/ folder has the roles and policies (default: this folder).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -1102,7 +1102,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Path to .phlo directory containing RBAC config.",
+          "help": "The project whose access/ folder has the roles and policies (default: this folder).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

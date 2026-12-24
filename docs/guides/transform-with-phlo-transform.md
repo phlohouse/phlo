@@ -113,6 +113,35 @@ Each model then waits for the tables it reads, and is not built if one of them f
 
 The name on the left is a model, such as `analytics.orders`, or a pattern, such as `gold.*`. If several lines fit a model, the last one counts. Phlo refuses a line that fits no model.
 
+## Promise the columns of a table
+
+When others use a table, write down its columns. Phlo then refuses to build a model that no longer has them. This is a *contract*. Put it in a file in `contracts/`, such as `contracts/orders.toml`:
+
+```toml
+# Used by finance. Ask them before you change this.
+[model."analytics.orders"]
+contract = { enforced = true }
+
+[model."analytics.orders".columns]
+customer_id = { type = "bigint" }
+order_count = { type = "bigint" }
+```
+
+Phlo reads every `.toml` file in `contracts/`. How you divide them is up to you. A contract in `phlo.toml` works too, but one model can have its contract in one place only.
+
+## Split phlo.toml
+
+`phlo.toml` can include other files. The list goes above the first `[section]`:
+
+```toml
+include = ["config/*.toml"]
+
+[transform]
+default_materialization = "table"
+```
+
+Each file has the same sections as `phlo.toml`. The rules are those of [`phlo.yaml`](../reference/configuration.md#split-phloyaml): paths stay inside the folder of `phlo.toml`, a setting can be in one file only, and an entry that finds no file is an error.
+
 ## Build one day at a time
 
 To rebuild one day of a large table instead of all of it, put this line at the top of the model, with the name of its date column:

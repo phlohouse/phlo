@@ -157,13 +157,13 @@ describe('the list of settings', () => {
 
   it('says what restarts', () => {
     const nothing = { starts: [], restarts: [], stops: [] }
-    const file = { before: '', after: '' }
-    expect(whatRestarts({ ...nothing, file })).toEqual(['Nothing restarts.'])
+    const files = [{ path: 'phlo.yaml', before: '', after: '' }]
+    expect(whatRestarts({ ...nothing, files })).toEqual(['Nothing restarts.'])
     const said = whatRestarts({
       starts: ['trino-audit'],
       restarts: ['phlo-api', 'dagster'],
       stops: [],
-      file,
+      files,
     }).join(' ')
     expect(said).toContain('trino-audit starts.')
     expect(said).toContain('phlo-api and dagster restart.')

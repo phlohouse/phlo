@@ -104,6 +104,11 @@ class SplitFormat:
             found.update(names)
         return sorted(found - {self.main})
 
+    def reads(self, main_document: Mapping[str, Any], name: str) -> bool:
+        """Whether a file called ``name`` is one of the others, also when it is not there yet."""
+        patterns = [*self.always, *self._included(main_document)]
+        return any(matching([name], pattern) for pattern in patterns)
+
     def _included(self, document: Mapping[str, Any]) -> list[str]:
         listed = document.get(INCLUDE)
         if listed is None:

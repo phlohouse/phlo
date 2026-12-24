@@ -10,7 +10,8 @@ The finished project of the course [Build a lakehouse for a shop](../../docs/lea
 | `tests/payments_match_orders.sql` | The check that the payments agree with the orders |
 | `semantic/shop.yml` | What revenue means |
 | `backup.sh` | The nightly backup on a server |
-| `phlo.toml` | Which load writes which table, when the models are built, and what is promised about `daily_sales` |
+| `phlo.toml` | When the models are built |
+| `contracts/daily_sales.toml` | What is promised about `daily_sales` |
 
 The shop itself, `shop.py`, comes with the project template `online-shop`. To run all this without following the course, make a project from the template and copy these files over it:
 

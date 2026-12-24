@@ -200,7 +200,17 @@ class _Committed:
 
 
 def write_changes(root: Path, changes: Iterable[FileChange]) -> None:
-    """Write what :meth:`ProjectFiles.changed` worked out."""
+    """Write what :meth:`ProjectFiles.changed` worked out.
+
+    Nothing is written when someone edited one of the files in the meantime.
+    """
+    changes = list(changes)
+    for change in changes:
+        path = root / change.path
+        if (path.read_text(encoding="utf-8") if path.is_file() else "") != change.before:
+            raise ProjectFileError(
+                f"{change.path} was edited in the meantime, so nothing was changed; try again"
+            )
     for change in changes:
         (root / change.path).write_text(change.after, encoding="utf-8")
 
@@ -228,6 +238,15 @@ def project_file_names(root: Path) -> list[str]:
     except (OSError, ValueError, yaml.YAMLError):
         others = []
     return [PROJECT_FILE, *others]
+
+
+def is_project_file(root: Path, name: str) -> bool:
+    """Whether a file called ``name`` is, or would be, read as the project's settings."""
+    try:
+        text = (root / PROJECT_FILE).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        text = ""
+    return name == PROJECT_FILE or _FORMAT.reads(_document(PROJECT_FILE, text), name)
 
 
 @lru_cache(maxsize=16)

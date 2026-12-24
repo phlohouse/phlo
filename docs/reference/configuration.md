@@ -14,7 +14,34 @@ uv run phlo settings set wap.enabled=true --check
 uv run phlo settings set wap.enabled=true
 ```
 
-`--check` says what would restart. Without it, Phlo writes `phlo.yaml`, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
+`--check` says what would restart. Without it, Phlo writes the new value, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
+
+## Split phlo.yaml
+
+One file is enough for most projects. When it gets long, `phlo.yaml` can include others:
+
+```yaml
+name: shop
+include:
+  - config/alerts.yaml
+  - config/services/*.yaml
+```
+
+Each file has the same keys as `phlo.yaml`, with nothing around them. This is `config/alerts.yaml`:
+
+```yaml
+alerts:
+  enabled: true
+```
+
+- Paths are inside the project and start at `phlo.yaml`. `*` and `?` stand for any part of a name, and `**/` for any folders.
+- **A setting can be in one file only.** Phlo stops and names both files if it finds one twice. Parts of a block, such as two entries of `services`, can be in different files.
+- An entry that finds no file is an error, so a wrong name does not go unnoticed.
+- Only `phlo.yaml` can include files, and `format_version` stays there.
+
+`phlo settings set`, `phlo services add` and Observatory change a setting in the file that has it. New settings go to the file with the block they belong to, or else to `phlo.yaml`.
+
+Files in `access/tables/` need no `include`. They hold only the rules about [who sees what](access-policies.md). `phlo.toml` can be split in the same way: see [Transform with Phlo Transform](../guides/transform-with-phlo-transform.md#split-phlotoml).
 
 ## Find the key you need
 

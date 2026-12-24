@@ -6,15 +6,3 @@ default_materialization = "table"
 
 [phlo_transform.schedules]
 "*" = "0 6 * * *"
-
-
-# Used by finance (a file each morning). Ask them before you change this.
-[model."gold.daily_sales"]
-contract = { enforced = true }
-
-[model."gold.daily_sales".columns]
-sold_on = { type = "date" }
-city = { type = "varchar" }
-category = { type = "varchar" }
-orders = { type = "bigint" }
-revenue = { type = "decimal" }

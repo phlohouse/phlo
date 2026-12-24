@@ -463,7 +463,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--path` `DIRECTORY` | Path to .phlo directory containing RBAC config. |  |
+| `--path` `DIRECTORY` | The project whose access/ folder has the roles and policies (default: this folder). |  |
 | `--backend` `TEXT` | Specific backends to plan for (default: all). Repeatable. |  |
 | `--environment` `TEXT` | Environment name (development, staging, production). | `development` |
 | `--json` | Return a structured result. |  |
@@ -488,7 +488,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `REVERT_IDS` | Required. |  |
-| `--path` `DIRECTORY` | Path to .phlo directory containing RBAC config. |  |
+| `--path` `DIRECTORY` | The project whose access/ folder has the roles and policies (default: this folder). |  |
 | `--backend` `TEXT` | Specific backends to revert (default: all). Repeatable. |  |
 | `--environment` `TEXT` | Environment name (development, staging, production). | `development` |
 | `--json` | Return a structured result. |  |
@@ -512,7 +512,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--path` `DIRECTORY` | Path to .phlo directory containing RBAC config. |  |
+| `--path` `DIRECTORY` | The project whose access/ folder has the roles and policies (default: this folder). |  |
 | `--backend` `TEXT` | Specific backends to sync (default: all). Repeatable. |  |
 | `--environment` `TEXT` | Environment name (development, staging, production). | `development` |
 | `--dry-run` | Plan changes without applying them. |  |
@@ -541,7 +541,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--path` `DIRECTORY` | Path to .phlo directory containing RBAC config. |  |
+| `--path` `DIRECTORY` | The project whose access/ folder has the roles and policies (default: this folder). |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo authz verify`
@@ -563,7 +563,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--path` `DIRECTORY` | Path to .phlo directory containing RBAC config. |  |
+| `--path` `DIRECTORY` | The project whose access/ folder has the roles and policies (default: this folder). |  |
 | `--backend` `TEXT` | Specific backends to verify (default: all). Repeatable. |  |
 | `--environment` `TEXT` | Environment name (development, staging, production). | `development` |
 | `--json` | Return a structured result. |  |

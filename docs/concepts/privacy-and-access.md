@@ -60,7 +60,7 @@ def customers(partition_date: str): ...
 
 `hash` needs a secret key. `phlo services init` makes one. On a puddle, [set it yourself](../guides/control-how-rows-are-written.md#hide-personal-data-before-it-is-stored).
 
-When someone reads, in `phlo.yaml`:
+When someone reads, in a file such as `access/tables/customers.yaml`:
 
 ```yaml
 access_policies:

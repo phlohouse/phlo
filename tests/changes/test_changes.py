@@ -75,6 +75,17 @@ def test_a_change_can_only_write_the_models_text_files(root: Path, path: str) ->
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_a_change_cannot_write_settings_that_phlo_yaml_includes(root: Path) -> None:
+    folder = Path(MODEL).parent.as_posix()
+    (root / "phlo.yaml").write_text(f"name: shop\ninclude: [{folder}/shop*.yaml]\n")
+    (root / folder / "shop.yaml").write_text("wap: {enabled: true}\n")
+    # Also one that is not there yet, since the pattern would bring it in.
+    for name in ("shop.yaml", "shop_hooks.yaml"):
+        with pytest.raises(PhloConfigError, match="cannot write"):
+            model_files.checked_path(root, f"{folder}/{name}")
+    assert model_files.checked_path(root, f"{folder}/orders.yaml")
+
+
 def test_a_link_cannot_lead_a_change_out_of_the_models(root: Path) -> None:
     (root / "secret").mkdir()
     models = root / "workflows/transforms/dbt/models"
