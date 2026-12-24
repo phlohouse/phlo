@@ -9,10 +9,15 @@ from __future__ import annotations
 import ast
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
+
+from phlo.orchestrators.partition_keys import last_daily_partition_key
 
 ROOT = Path(__file__).resolve().parents[2]
 COURSE = ROOT / "docs" / "learn"
@@ -101,10 +106,24 @@ def test_shop_trades_and_breaks_the_same_way_every_time(tmp_path: Path) -> None:
     first_file = (tmp_path / "source" / "payments" / "2025-03-03.csv").read_text(encoding="utf-8")
     first_rows = "\n".join(first_file.splitlines()[:4])
     assert first_rows in (COURSE / "load-the-shop.md").read_text(encoding="utf-8")
-    shop("trade", "2025-03-10", "2025-03-20")
+    second_week = shop("trade", "2025-03-10", "2025-03-16")
+    assert second_week in (COURSE / "turn-it-into-answers.md").read_text(encoding="utf-8")
+    shop("trade", "2025-03-17", "2025-03-20")
     assert "7501-1" in shop("trouble", "bad-item", "2025-03-17")
     shop("trouble", "missing-payments", "2025-03-17")
     assert shop("repair") == "Repaired 1 items, and 1 payment files arrived.\n"
     shop("trouble", "sent-twice", "2025-03-18")
     assert "order 7799 arrived" in shop("trouble", "late-order", "2025-03-19")
     assert "channel" in shop("trouble", "new-column", "2025-03-20")
+
+
+@pytest.mark.parametrize("zone", ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
+def test_shop_and_phlo_mean_the_same_yesterday(
+    zone: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # These two are 25 hours apart, so at any moment at least one is not on UTC's day.
+    (tmp_path / "phlo.yaml").write_text(f"name: shop\ntimezone: {zone}\n", encoding="utf-8")
+    program = shutil.copy(SHOP, tmp_path)
+    monkeypatch.chdir(tmp_path)
+    yesterday = runpy.run_path(str(program))["_day"]("yesterday")
+    assert yesterday.isoformat() == last_daily_partition_key()

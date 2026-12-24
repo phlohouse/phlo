@@ -49,7 +49,7 @@ A partition is one slice of a table's data. In Phlo it is usually one day. When 
 uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-Without `--partition`, Phlo uses yesterday. Today is not over, so its data would be incomplete. That is why asking for today is refused. A day starts at midnight in the project's [time zone](#time-zone).
+Without `--partition`, Phlo uses yesterday. A day starts at midnight in the project's [time zone](#time-zone). Today is not over, so its data would be incomplete. That is why asking for today is refused.
 
 For several days, give a list or a range. They run one after another:
 

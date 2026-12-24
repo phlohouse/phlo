@@ -163,7 +163,8 @@ def test_quick_run_covers_a_frontend_change() -> None:
     paths = {"packages/phlo-observatory/src/phlo_observatory/src/routes/index.tsx"}
     commands = check_changed.quick_commands(select_ci.select(paths), paths)
     assert ["make", "lint-ts", "format-ts", "typecheck-ts"] in commands
-    assert ["npm", "--prefix", check_changed.OBSERVATORY, "run", "test"] in commands
+    for task in ("knip", "test"):
+        assert ["npm", "--prefix", check_changed.OBSERVATORY, "run", task] in commands
 
 
 def test_dry_run_does_not_execute_and_failures_stop(monkeypatch) -> None:
