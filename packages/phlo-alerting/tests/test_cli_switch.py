@@ -107,3 +107,30 @@ def test_an_address_written_by_hand_stays(root, applied, monkeypatch):
     assert _on(monkeypatch).exit_code != 0
     assert "example.org/mine" in file.read_text()
     assert applied == []
+
+
+@pytest.mark.parametrize("edited_while", ["before", "applying"])
+def test_an_edit_in_the_meantime_stays_and_the_address_is_as_it_was(
+    root, applied, monkeypatch, edited_while
+):
+    edit = "# mine\nname: edited\n"
+    if edited_while == "before":
+        read = switch.read_project_files
+
+        def read_then_edited(project):
+            files = read(project)
+            (root / "phlo.yaml").write_text(edit)
+            return files
+
+        monkeypatch.setattr(switch, "read_project_files", read_then_edited)
+    else:
+
+        def apply(project, config, *, setting):
+            (root / "phlo.yaml").write_text(edit)
+            raise click.ClickException("dagster did not become healthy")
+
+        monkeypatch.setattr(switch, "apply_setting", apply)
+    result = _on(monkeypatch)
+    assert result.exit_code == 1
+    assert "was edited in the meantime" in result.output
+    assert _state(root) == (edit, None)

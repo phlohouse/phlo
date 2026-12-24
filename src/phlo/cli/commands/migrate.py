@@ -15,7 +15,7 @@ import sys
 from dataclasses import asdict
 from difflib import unified_diff
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from rich.console import Console
@@ -29,6 +29,9 @@ from phlo.migrations.executor import (
     read_migration_history,
 )
 from phlo.migrations.parser import MigrationSpecError, load_migration_spec
+
+if TYPE_CHECKING:
+    from phlo.config.migrations import ConfigMigration
 
 console = Console()
 
@@ -395,14 +398,14 @@ def config_cmd(write: bool, output_json: bool, expect_sha256: str | None) -> Non
     and nothing is written.
     """
     from phlo.config.migrations import ConfigFormatError, plan_config_migration
+    from phlo.config.project_file import ProjectFileError, changed_names, read_project_files
 
     path = Path.cwd() / "phlo.yaml"
     if not path.is_file():
         raise click.ClickException("No phlo.yaml here; run this from the project directory.")
-    text = path.read_text(encoding="utf-8")
     try:
-        migration = plan_config_migration(text)
-    except ConfigFormatError as exc:
+        migration = plan_config_migration(read_project_files(path.parent).texts)
+    except (ConfigFormatError, ProjectFileError) as exc:
         raise click.ClickException(str(exc)) from exc
     payload = migration.to_dict()
     if migration.blockers:
@@ -418,7 +421,7 @@ def config_cmd(write: bool, output_json: bool, expect_sha256: str | None) -> Non
                 "phlo.yaml changed since the upgrade was planned; nothing was written. "
                 "Plan the upgrade again."
             )
-        payload["backup"] = _write_config(path, migration)
+        payload["backups"] = _write_config(path.parent, migration)
         payload["state"] = "migrated"
     if output_json:
         click.echo(json.dumps(payload, indent=2, sort_keys=True))
@@ -432,30 +435,36 @@ def config_cmd(write: bool, output_json: bool, expect_sha256: str | None) -> Non
             click.echo("  no setting changes; only format_version is added")
         click.echo(migration.diff(), nl=False)
         if write:
-            click.echo(f"Rewrote phlo.yaml; the previous file is {payload['backup']}.")
+            click.echo(f"Rewrote {changed_names(migration.changes)}.")
+            click.echo(f"As it was before: {', '.join(payload['backups'])}")
         else:
             click.echo("Nothing was changed. Apply with: phlo migrate config --write")
     if migration.pending and not write:
         sys.exit(1)
 
 
-def _write_config(path: Path, migration) -> str:
-    """Keep the old file, then replace phlo.yaml in one rename."""
+def _write_config(root: Path, migration: ConfigMigration) -> list[str]:
+    """Keep the old files, then replace each one in one rename."""
     import os
     from datetime import UTC, datetime
 
-    backups = path.parent / ".phlo" / "config-backups"
-    backups.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    backup = backups / f"phlo.yaml.format-{migration.from_version}.{stamp}"
-    mode = path.stat().st_mode & 0o777
-    backup.write_text(migration.text, encoding="utf-8")
-    backup.chmod(mode)
-    staged = path.with_name(f".phlo.yaml.{os.getpid()}.tmp")
-    staged.write_text(migration.new_text, encoding="utf-8")
-    staged.chmod(mode)
-    staged.replace(path)
-    return backup.relative_to(path.parent).as_posix()
+    kept = root / ".phlo" / "config-backups"
+    backups = []
+    for change in migration.changes:
+        backup = kept / f"{change.path}.format-{migration.from_version}.{stamp}"
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        backup.write_text(change.before, encoding="utf-8")
+        backup.chmod((root / change.path).stat().st_mode & 0o777)
+        backups.append(backup.relative_to(root).as_posix())
+    # Settings first and phlo.yaml with its format number last, so that a stop halfway shows.
+    for change in reversed(migration.changes):
+        path = root / change.path
+        staged = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        staged.write_text(change.after, encoding="utf-8")
+        staged.chmod(path.stat().st_mode & 0o777)
+        staged.replace(path)
+    return backups
 
 
 @migrate_group.command("tables")

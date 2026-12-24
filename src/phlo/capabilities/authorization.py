@@ -256,7 +256,7 @@ def register_default_capability_providers(*, rbac: Any = None) -> None:
     from phlo.rbac.config import RBACConfigLoader
     from phlo.security.mode import is_regulated
 
-    loader = RBACConfigLoader(_default_project_root() / ".phlo")
+    loader = RBACConfigLoader(_default_project_root())
     try:
         if rbac is None:
             rbac = loader.load()

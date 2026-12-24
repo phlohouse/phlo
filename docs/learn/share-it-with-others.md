@@ -48,7 +48,7 @@ One row is one day, one city and one category. Behind it you can still change ev
 
 ## 2. Promise its columns
 
-Others now depend on five columns. Write them down, so that Phlo can hold you to it. Start with who uses them. Add to `phlo.toml`:
+Others now depend on five columns. Write them down, so that Phlo can hold you to it. Start with who uses them. Create `contracts/gold.daily_sales.toml`:
 
 ```toml
 # Used by finance (a file each morning). Ask them before you change this.
@@ -60,7 +60,7 @@ Phlo can fill in the rest, because it knows the table:
 uv run phlo transform contract daily_sales
 ```
 
-It adds to `phlo.toml`:
+It adds to `contracts/gold.daily_sales.toml`:
 
 ```toml
 [model."gold.daily_sales".contract]
@@ -74,7 +74,7 @@ orders = { type = "bigint" }
 revenue = { type = "decimal" }
 ```
 
-A promise like this is called a **contract**. The comment above it matters as much as the rest. When you want to change something in a year, it says whom to ask.
+A promise like this is called a **contract**. Phlo reads every file in `contracts/`, so each promise can have a file of its own. The comment above it matters as much as the rest. When you want to change something in a year, it says whom to ask.
 
 Now break the promise on purpose. In `daily_sales.sql`, change `c.city,` to `c.city as town,`, and change `city` to `town` in the first line. Then build it:
 
@@ -182,7 +182,7 @@ Know what you give away. A puddle is a folder, and someone who can read that fol
 Two things to check before you share any table:
 
 - **Can a row still be about one person?** More than a third of the rows in `daily_sales` are about a single order. Somebody who knows that Ann was the only one in Glasgow to buy paper on Monday now knows what she paid. For finance that is fine, since they send the bills. For a public dashboard you would show weeks instead of days.
-- **Does a column have to be hidden from some people?** You can say so once in `phlo.yaml`, under `access_policies`. The export above respects it. An export that you write in Python does so only when it asks for its columns with `context.select`. [Export and send files](../guides/export-files.md#why-use-contextselect) explains the difference.
+- **Does a column have to be hidden from some people?** You can say so once, in a file in `access/tables/`. [Limit who sees what](../reference/access-policies.md) shows how. The export above respects it. An export that you write in Python does so only when it asks for its columns with `context.select`. [Export and send files](../guides/export-files.md#why-use-contextselect) explains the difference.
 
 [Privacy and access](../concepts/privacy-and-access.md) goes deeper into both.
 
@@ -207,7 +207,7 @@ Do it in three steps, with time between them:
 
     A new column, and no number that differs. Add it to the contract as well, and put it live. The file for finance has every column of the table, so it gets this one too.
 
-2. **Tell everyone, with a date.** "From 1 May the column `category` is gone. Please use `product_group`, it is already there." The comment in `phlo.toml` says who everyone is.
+2. **Tell everyone, with a date.** "From 1 May the column `category` is gone. Please use `product_group`, it is already there." The comment in the contract says who everyone is.
 
 3. **Remove the old one on that date,** from the contract and the query, in one commit. If you forget the contract, Phlo refuses to build.
 

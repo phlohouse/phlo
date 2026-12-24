@@ -1,8 +1,23 @@
 # Limit who sees what
 
-`access_policies` in `phlo.yaml` hides columns, rows or whole tables from some of the people who run queries. Without it, everyone who can run a query can read every table.
+`access_policies` hides columns, rows or whole tables from some of the people who run queries. Without it, everyone who can run a query can read every table.
 
 [Secure the stack](../guides/secure-the-stack.md#limit-who-sees-which-data) shows how to set it up. This page lists every key and says exactly where the rules apply.
+
+## Where the rules go
+
+Put them in files in `access/tables/`, for example one for each table. Phlo reads every `.yaml` and `.yml` file there, also in folders below it. Each file starts with the key:
+
+```yaml
+# access/tables/customers.yaml
+access_policies:
+  - table: sales.customers
+    users: [analyst]
+    column_masks:
+      email: "'***'"
+```
+
+For a few rules you can also use the same key in `phlo.yaml`. Phlo puts all of them together. An error names a rule by its place in the whole list and by its table.
 
 ## Hide columns and rows
 

@@ -1,6 +1,6 @@
 """Engine-agnostic data access policies: column masks and row filters.
 
-``phlo.yaml`` declares them under the top-level ``access_policies`` key, per
+The project's settings declare them under the top-level ``access_policies`` key, per
 table, scoped to users. Nothing here names a query engine. Whichever installed
 component declares the ``access_policy_enforcer`` capability turns the policies
 into its own configuration; when none is installed, a configured policy is an
@@ -303,6 +303,19 @@ def select_for_everyone(
     return f"SELECT {', '.join(selected)} FROM {source}{where}"
 
 
+def with_tables(message: str, project_config: Mapping[str, Any]) -> str:
+    """Name the table behind each entry's number, since entries can be in several files."""
+    entries = project_config.get(KEY)
+
+    def named(match: re.Match[str]) -> str:
+        index = int(match[1])
+        entry = entries[index] if isinstance(entries, list) and index < len(entries) else None
+        table = entry.get("table") if isinstance(entry, Mapping) else None
+        return f"{match[0]} ({table})" if isinstance(table, str) else match[0]
+
+    return re.sub(rf"{KEY}\.(\d+)(?:\.\w+)*", named, message)
+
+
 def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies | None:
     """Return the validated policies, ``None`` when ``phlo.yaml`` has none.
 
@@ -325,7 +338,7 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
     split = {kind: [raw[i] for i in indexes] for kind, indexes in positions.items()}
 
     def where(loc: tuple[Any, ...]) -> str:
-        # Name the entry by its position in phlo.yaml, not in the split lists.
+        # Name the entry by its position among all, not in the split lists.
         if len(loc) >= 2 and loc[0] in positions and isinstance(loc[1], int):
             return ".".join(str(part) for part in (positions[loc[0]][loc[1]], *loc[2:]))
         return ".".join(str(part) for part in loc[1:])
@@ -338,7 +351,7 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
             f"{KEY}.{where(tuple(error['loc']))}: {error['msg'].removeprefix('Value error, ')}"
             for error in exc.errors()
         )
-        raise ValueError(details) from None
+        raise ValueError(with_tables(details, project_config)) from None
     except ValueError as exc:
         index, _, rest = str(exc).partition(":")
         if index.isdigit():

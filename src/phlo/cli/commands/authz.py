@@ -64,7 +64,7 @@ authz_group.add_command(identity_group)
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @json_option
 def validate(path, output_json):
@@ -80,7 +80,7 @@ def validate(path, output_json):
     Exit code 0 means validation passed. Non-zero means errors were found.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     is_valid, errors = loader.validate()
 
     if output_json:
@@ -102,7 +102,7 @@ def validate(path, output_json):
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",
@@ -124,7 +124,7 @@ def plan(path, backend, environment, output_json):
     Exit code 0 means planning succeeded. Non-zero means errors occurred.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None
@@ -184,7 +184,7 @@ def plan(path, backend, environment, output_json):
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",
@@ -214,7 +214,7 @@ def sync(path, backend, environment, dry_run, output_json):
     Exit code 0 means sync succeeded. Non-zero means failures occurred.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None
@@ -300,7 +300,7 @@ def _verify_result(results: dict) -> dict:
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",
@@ -322,7 +322,7 @@ def verify(path, backend, environment, output_json):
     Exit code 0 means backends are in sync. Non-zero means drift detected.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None
@@ -381,7 +381,7 @@ def verify(path, backend, environment, output_json):
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",
@@ -404,7 +404,7 @@ def revert(path, revert_ids, backend, environment, output_json):
     Exit code 0 means revert succeeded. Non-zero means failures occurred.
     """
 
-    loader = RBACConfigLoader(base_path=path)
+    loader = RBACConfigLoader(path)
     controller = SyncController(loader=loader)
 
     backends = list(backend) if backend else None

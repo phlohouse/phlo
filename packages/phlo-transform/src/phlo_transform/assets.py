@@ -58,7 +58,12 @@ from phlo_transform.private_runs import (
     state_environment,
 )
 from phlo_transform.settings import TransformSettings, get_settings
-from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, load_workspace
+from phlo_transform.workspace import (
+    TransformWorkspace,
+    WorkspaceModel,
+    load_workspace,
+    reported_errors,
+)
 
 logger = get_logger(__name__)
 
@@ -378,11 +383,7 @@ def _failure_detail(payload: dict[str, Any]) -> str:
 
 def _workspace_errors(payload: dict[str, Any]) -> PhloConfigError:
     """The engine's refusal to run a workspace it cannot compile, which may be any model's fault."""
-    found = [
-        f"{item.get('path') or 'workspace'}: {item.get('message')}"
-        for item in payload.get("diagnostics") or ()
-        if isinstance(item, dict) and item.get("severity") == "error"
-    ]
+    found = reported_errors(payload)
     return PhloConfigError(
         message="Nothing was built, because the transform workspace has errors: "
         + ("; ".join(found[:5]) or "the engine did not name them"),

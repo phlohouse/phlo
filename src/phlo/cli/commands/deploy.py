@@ -100,12 +100,11 @@ class _Processes:
 
     def of_version(self, commit: str) -> set[str]:
         """The services its ``phlo.yaml`` enables."""
+        from phlo.config.committed_project import read_committed_document
         from phlo.config.project import get_enabled_disabled_service_names
-        from phlo.runs.code_version import git
-        from phlo.yaml_reader import load_yaml
 
-        text = git(self._root, "show", f"{commit}:phlo.yaml")
-        return set(get_enabled_disabled_service_names(load_yaml(text or "") or {})[0])
+        settings = read_committed_document(self._root, commit)
+        return set(get_enabled_disabled_service_names(settings)[0])
 
 
 def _to_stderr(work: Any) -> None:
@@ -206,15 +205,16 @@ class _Containers:
 
     def of_version(self, commit: str) -> set[str]:
         """Those in its committed Compose file without a profile, or enabled in ``phlo.yaml``."""
+        from phlo.config.committed_project import read_committed_document
         from phlo.config.project import get_enabled_disabled_service_names
         from phlo.runs.code_version import git
         from phlo.yaml_reader import load_yaml
 
-        def committed(path: str) -> dict[str, Any]:
-            return load_yaml(git(self._root, "show", f"{commit}:{path}") or "") or {}
-
-        services = committed(".phlo/docker-compose.yml").get("services") or {}
-        enabled, disabled = get_enabled_disabled_service_names(committed("phlo.yaml"))
+        compose = git(self._root, "show", f"{commit}:.phlo/docker-compose.yml")
+        services = (load_yaml(compose or "") or {}).get("services") or {}
+        enabled, disabled = get_enabled_disabled_service_names(
+            read_committed_document(self._root, commit)
+        )
         return {
             name
             for name, service in services.items()

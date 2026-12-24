@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services import setting_change
+from phlo.cli.commands.services.utils import project_settings
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
 from phlo.config.project import runs_without_containers
@@ -97,13 +98,13 @@ def set_settings(changes: tuple[str, ...], check_only: bool, output_json: bool) 
             _describe(change)
         return
     with progress_on_stderr(output_json):
-        if change.before != change.after:
+        if change.files:
             setting_change.apply(root, change, report=click.echo)
     if output_json:
         echo_json(change.to_dict())
     else:
-        click.echo("Nothing changed." if change.before == change.after else "The settings changed.")
-        if change.before != change.after and is_on(change.config, "terminal.enabled"):
+        click.echo("The settings changed." if change.files else "Nothing changed.")
+        if change.files and is_on(change.config, "terminal.enabled"):
             click.echo(
                 "Administrators can open a shell on this computer from Observatory. "
                 "Without sign-in, that is everyone who can open Observatory."
@@ -112,16 +113,9 @@ def set_settings(changes: tuple[str, ...], check_only: bool, output_json: bool) 
 
 def _project() -> tuple[Path, dict[str, Any]]:
     root = Path.cwd()
-    file = root / "phlo.yaml"
-    if not file.is_file():
+    if not (root / "phlo.yaml").is_file():
         raise user_error("there is no phlo project here", missing="phlo.yaml", run="phlo init")
-    try:
-        config = load_yaml(file.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError as exc:
-        raise user_error("invalid phlo.yaml", details={"Error": str(exc)}) from exc
-    if not isinstance(config, dict):
-        raise user_error("invalid phlo.yaml", details=["The top level is not a mapping."])
-    return root, config
+    return root, project_settings(root)
 
 
 def _services(root: Path) -> list[ServiceDefinition]:
@@ -243,7 +237,7 @@ def _refuse_from_a_page(differ: Iterable[SettingCard], changed: dict[str, Any]) 
 
 
 def _describe(change: setting_change.SettingChange) -> None:
-    if change.before == change.after:
+    if not change.files:
         click.echo("Nothing would change.")
         return
     for verb, names in (

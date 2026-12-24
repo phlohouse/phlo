@@ -27,6 +27,7 @@ A workspace is a directory with `phlo.toml`:
 ```text
 workflows/transforms/native/
   phlo.toml
+  contracts/orders.toml
   transforms/stg_orders.sql
   transforms/orders.sql
   tests/generated/...
@@ -41,6 +42,9 @@ default_materialization = "table"
 [phlo_transform.schedules]
 "*" = "0 6 * * *"
 ```
+
+Every `.toml` file below `contracts/` is read with `phlo.toml`, which can also `include`
+other files.
 
 A model runs after every asset that declares it writes a table the model reads.
 For a table whose writer cannot declare that, such as an asset defined straight

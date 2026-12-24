@@ -387,7 +387,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
     active = yaml.safe_load(config_file.read_text())
     assert active["environments"] == config["environments"]
     assert active["authentication"] == {"provider": "jwt"}
-    policy = tmp_path / ".phlo/authorization/policies.yaml"
+    policy = tmp_path / "access/policies.yaml"
     policy.write_text(policy.read_text() + "\n# reviewed separately\n")
     result = runner.invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
     assert result.exit_code != 0 and "manual review" in result.output
@@ -587,14 +587,15 @@ def test_upgrade_leaves_an_operators_own_sign_in_alone(tmp_path, monkeypatch):
     assert all(change.path != "phlo.yaml" for change in plan.files)
 
 
-def test_upgrade_leaves_hand_written_authorization_alone(tmp_path, monkeypatch):
+@pytest.mark.parametrize("folder", ["access", ".phlo/authorization"])
+def test_upgrade_leaves_hand_written_authorization_alone(tmp_path, monkeypatch, folder):
     """Verify existing roles stop the automatic sign-in instead of failing the upgrade."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
         "phlo.cli.commands.services.init._wants_local_observatory", lambda *_args: False
     )
     assert CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"]).exit_code == 0
-    roles = tmp_path / ".phlo/authorization/roles.yaml"
+    roles = tmp_path / folder / "roles.yaml"
     roles.parent.mkdir(parents=True, exist_ok=True)
     roles.write_text("roles:\n  analyst: {}\n")
     plan = _review(tmp_path)
@@ -642,7 +643,10 @@ def test_retained_storage_entrypoint_still_loads_secret_env() -> None:
     assert yaml.safe_dump(first, sort_keys=False) == yaml.safe_dump(second, sort_keys=False)
 
 
-def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(tmp_path, monkeypatch):
+@pytest.mark.parametrize("folder", ["access", ".phlo/authorization"])
+def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(
+    tmp_path, monkeypatch, folder
+):
     """Verify --auth moves the generated dev_user identity to the local account, keeping its rights."""
     from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, local_subject
 
@@ -662,7 +666,8 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(tmp_path,
     }
     config["services"]["observatory"] = {"enabled": True}
     config_file.write_text(yaml.safe_dump(config))
-    authorization = tmp_path / ".phlo/authorization"
+    # Releases up to 0.21 had them in .phlo.
+    authorization = tmp_path / folder
     authorization.mkdir(parents=True, exist_ok=True)
     (authorization / "roles.yaml").write_text(
         yaml.safe_dump({"subjects": {"users": {"dev_user": ["admin"]}}})
@@ -673,14 +678,16 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(tmp_path,
     owned = [
         *json.loads(baseline.read_text())["files"],
         "phlo.yaml",
-        ".phlo/authorization/roles.yaml",
-        ".phlo/authorization/policies.yaml",
+        f"{folder}/roles.yaml",
+        f"{folder}/policies.yaml",
     ]
     baseline.write_text(generation_baseline(tmp_path, sorted(set(owned))))
 
     # Without --auth the stack keeps running without sign-in.
-    plan = _review(tmp_path)
-    assert all(change.path != "phlo.yaml" or change.state == "unchanged" for change in plan.files)
+    for options in ([], ["--observatory-dev"]):
+        states = {change.path: change.state for change in _review(tmp_path, *options).files}
+        assert states["phlo.yaml"] == "unchanged"
+        assert states["access/roles.yaml"] == ("unchanged" if folder == "access" else "create")
     plan = _review(tmp_path, "--auth")
     assert next(change for change in plan.files if change.path == "phlo.yaml").state == "replace"
     result = _apply(tmp_path, plan, "--auth")
@@ -692,9 +699,9 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(tmp_path,
     assert "PHLO_AUTH_DEV_MODE" not in api_environment
     assert api_environment["PHLO_AUTHENTICATION_PROVIDER"] == "jwt"
     assert all(active["services"][name]["enabled"] for name in LOCAL_SIGN_IN_SERVICES)
-    roles = yaml.safe_load((authorization / "roles.yaml").read_text())
+    roles = yaml.safe_load((tmp_path / "access" / "roles.yaml").read_text())
     assert roles["subjects"]["users"] == {local_subject(): ["admin"]}
-    assert (authorization / "policies.yaml").read_text() == policies
+    assert (tmp_path / "access" / "policies.yaml").read_text() == policies
     compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
     assert set(LOCAL_SIGN_IN_SERVICES) <= set(compose["services"])
     # The UIs are published by the gateway only.
@@ -874,3 +881,43 @@ def test_upgrade_adds_new_services_to_older_host_overrides(tmp_path, monkeypatch
     services = yaml.safe_load(host.read_text())["services"]
     assert services["dagster-code"] == expected
     assert services["dagster"]["environment"]["PERSONAL"] == "kept"
+
+
+def test_roles_and_rules_of_an_older_release_move_to_access(tmp_path, monkeypatch):
+    """Releases up to 0.21 kept them in .phlo, where nothing reads them any more."""
+    root = _init(tmp_path, monkeypatch)
+    old = root / ".phlo" / "authorization"
+    shutil.rmtree(root / "access")
+    old.mkdir()
+    rules = {"roles.yaml": "roles:\n  analyst: {}\n", "policies.yaml": "policies: []\n"}
+    for name, text in rules.items():
+        (old / name).write_text(text)
+
+    plan = _review(root)
+
+    states = {change.path: change.state for change in plan.files}
+    assert (states["access/roles.yaml"], states["access/policies.yaml"]) == ("create", "create")
+    for _again in range(2):
+        result = _apply(root, plan)
+        assert result.exit_code == 0, result.output
+    assert {name: (root / "access" / name).read_text() for name in rules} == rules
+
+    # From then on the new files are the project's own.
+    (root / "access" / "roles.yaml").write_text("roles:\n  steward: {}\n")
+    again = {change.path: change.state for change in _review(root).files}
+    assert again["access/roles.yaml"] == "unchanged"
+
+
+def test_signing_in_is_set_up_in_the_files_that_have_the_settings(tmp_path, monkeypatch):
+    root = _init(tmp_path, monkeypatch, "--no-observatory-dev", "--profile", "api")
+    config = yaml.safe_load((root / "phlo.yaml").read_text())
+    services = config.pop("services")
+    (root / "phlo.yaml").write_text(yaml.safe_dump({**config, "include": ["more.yaml"]}))
+    (root / "more.yaml").write_text("# Ours\n" + yaml.safe_dump({"services": services}))
+
+    result = _apply(root, _review(root, "--observatory-dev"), "--observatory-dev")
+
+    assert result.exit_code == 0, result.output
+    more = (root / "more.yaml").read_text()
+    assert more.startswith("# Ours\n") and "PHLO_AUTH_DEV_MODE" in more
+    assert "authentication" in yaml.safe_load((root / "phlo.yaml").read_text())

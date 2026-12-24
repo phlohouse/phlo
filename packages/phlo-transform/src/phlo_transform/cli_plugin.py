@@ -34,14 +34,15 @@ from phlo_transform.binary import (
     run_cli,
 )
 from phlo_transform.contract import (
-    add_to_workspace,
+    add_contract,
+    contract_file,
     contract_text,
     existing_columns,
     model_columns,
 )
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.translate import translate_dbt_project
-from phlo_transform.workspace import WORKSPACE_MARKER, TransformWorkspace, load_workspace
+from phlo_transform.workspace import TransformWorkspace, load_workspace
 
 
 def _project_root() -> Path:
@@ -289,7 +290,7 @@ def explain_cmd(model: str, as_json: bool) -> None:
 @click.option("--dry-run", is_flag=True, help="Print the contract without writing it.")
 @json_option
 def contract_cmd(output_json: bool, model: str, dry_run: bool) -> None:
-    """Promise a model's columns: write them, with their types, into phlo.toml.
+    """Promise a model's columns: write them, with their types, into contracts/MODEL.toml.
 
     After that, a change that drops or renames one of them, or gives it another
     type, builds nothing.
@@ -313,7 +314,7 @@ def contract_cmd(output_json: bool, model: str, dry_run: bool) -> None:
                 f"Columns that it leaves out: {', '.join(missing)}"
                 if missing
                 else "It lists every column",
-                f"To write it again, take its lines out of {WORKSPACE_MARKER} first",
+                f"To write it again, take its lines out of {contract_file(workspace.root, found.name)} first",
             ],
         )
     if not columns:
@@ -322,7 +323,7 @@ def contract_cmd(output_json: bool, model: str, dry_run: bool) -> None:
             run=f"phlo materialize {found.leaf_name}",
         )
     text = contract_text(found.name, columns)
-    path = None if dry_run else add_to_workspace(workspace.root, text)
+    path = None if dry_run else add_contract(workspace.root, found.name, text)
     if output_json:
         echo_json({"model": found.name, "columns": columns, "written": str(path) if path else None})
         return
@@ -330,7 +331,7 @@ def contract_cmd(output_json: bool, model: str, dry_run: bool) -> None:
     if untyped := [name for name, kind in columns.items() if kind is None]:
         click.echo(f"No type is known for: {', '.join(untyped)}. Only the name is promised.")
     if path:
-        click.echo(f"Added to {path}")
+        click.echo(f"Written to {path}")
 
 
 @transform_group.command("lineage")

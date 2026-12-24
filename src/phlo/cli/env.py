@@ -13,6 +13,7 @@ import click
 import yaml
 
 from phlo.cli.output import echo_json, json_option
+from phlo.config.project_file import read_project_document
 from phlo.config.project_secrets import read_project_secrets
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.logging import get_logger
@@ -22,7 +23,6 @@ from phlo.plugins.discovery.services import (
     ServiceDiscovery,
     disabled_with_dependents,
 )
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -122,8 +122,7 @@ def _load_project_config() -> dict[str, Any]:
     if not config_path.exists():
         return {}
     try:
-        with config_path.open() as f:
-            return load_yaml(f) or {}
+        return read_project_document(config_path.parent)
     except (OSError, yaml.YAMLError):
         logger.warning("env_export_config_load_failed", path=str(config_path), exc_info=True)
         raise click.ClickException(f"Failed to read {config_path}.") from None

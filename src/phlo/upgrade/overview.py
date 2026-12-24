@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,7 +23,6 @@ from phlo.upgrade.engine import (
 
 _LOOKED = "looked.json"
 _SHOWN = 20
-_HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? ")
 # An upgrade in one of these states changed the lakehouse, so it can be undone.
 _CAN_GO_BACK = frozenset({"applied", "failed", "interrupted", "rollback_failed"})
 
@@ -100,7 +98,7 @@ def _what_changes(plan: UpgradePlan) -> dict[str, Any]:
             if before != after
         ],
         "reloaded": [{"name": name, **majors} for name, majors in plan.major_changes.items()],
-        "settings": _settings(plan),
+        "settings": plan.config.get("changes", []),
         "files": [
             {"path": change["path"], "state": change["state"]} for change in plan.stack_changes
         ],
@@ -108,30 +106,6 @@ def _what_changes(plan: UpgradePlan) -> dict[str, Any]:
         "services": plan.running_services,
         "blockers": plan.blockers,
     }
-
-
-def _settings(plan: UpgradePlan) -> dict[str, Any] | None:
-    """phlo.yaml as it is, and as the upgrade writes it."""
-    if not plan.config:
-        return None
-    before = (Path(plan.project_root) / "phlo.yaml").read_text(encoding="utf-8")
-    return {"before": before, "after": _with_diff(before, plan.config["diff"])}
-
-
-def _with_diff(text: str, diff: str) -> str:
-    """``text`` with a unified diff made from it put in."""
-    lines, done, result = text.splitlines(), 0, []
-    for line in diff.splitlines():
-        if hunk := _HUNK.match(line):
-            start = int(hunk[1]) - (hunk[2] != "0")
-            result += lines[done:start]
-            done = start
-        elif not line.startswith(("--- ", "+++ ", "\\")):
-            if line[:1] != "-":
-                result.append(line[1:])
-            if line[:1] != "+":
-                done += 1
-    return "\n".join([*result, *lines[done:]]) + "\n"
 
 
 def _not_answering(plan: UpgradePlan, stack: Stack | None) -> list[str]:

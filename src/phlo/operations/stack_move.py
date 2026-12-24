@@ -34,10 +34,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from phlo.config.layout import POLICIES_FILE, ROLES_FILE
 from phlo.config.project import (
     clear_config_cache,
     get_enabled_disabled_service_names,
     runs_without_containers,
+)
+from phlo.config.project_file import (
+    FileChange,
+    ProjectFileError,
+    project_file_names,
+    read_project_document,
+    write_changes,
 )
 from phlo.operations.run_history import history_dir
 from phlo.yaml_reader import load_yaml
@@ -50,13 +58,12 @@ _MOVES = Path(".phlo") / "state" / "stack-moves"
 _COMPOSE = ".phlo/docker-compose.yml"
 _SERVICE_ENV = ".phlo/overrides/.env"
 # A project's first `phlo services init` sets up its API and web UI in phlo.yaml and
-# the two authorization files together, and leaves both out when it finds only these.
+# the two access files together, and leaves both out when it finds only these.
 _FILES = (
     "pyproject.toml",
     "uv.lock",
-    "phlo.yaml",
-    ".phlo/authorization/roles.yaml",
-    ".phlo/authorization/policies.yaml",
+    ROLES_FILE,
+    POLICIES_FILE,
     _SERVICE_ENV,
 )
 _PAGES = "observatory"
@@ -94,7 +101,7 @@ class Commands(Protocol):
 class StackEdit:
     """The new contents of the project's files."""
 
-    phlo_yaml: str
+    settings: list[FileChange]
     pyproject: str
 
 
@@ -176,7 +183,8 @@ class StackMove:
             record.copied = sorted({*record.copied, *self._copied(record)})
             self._save(record)
             self.progress("That failed. Putting the project back as it was")
-            self._back(record)
+            # Refused because someone edited the settings: nothing was written, and that edit stays.
+            self._back(record, settings=not isinstance(exc, ProjectFileError))
             if not isinstance(exc, Exception):
                 raise
             raise StackMoveError(
@@ -205,7 +213,7 @@ class StackMove:
         self._run_part(record, beside, "stack-export", [] if record.local else ["--history"])
         self._stop()
         self.progress(f"Installing the {record.target} packages")
-        self._write("phlo.yaml", edit.phlo_yaml)
+        write_changes(self.root, edit.settings)
         self._write("pyproject.toml", edit.pyproject)
         self.commands.sync(frozen=False)
         checked = json.loads(self.commands.phlo("migrate", "stack-check", "--json"))["data"]
@@ -325,10 +333,10 @@ class StackMove:
     def _saved_history(self) -> dict[str, Any]:
         return json.loads((history_dir(self.root) / "loads.json").read_text(encoding="utf-8"))
 
-    def _back(self, record: MoveRecord) -> None:
+    def _back(self, record: MoveRecord, *, settings: bool = True) -> None:
         self._stop()
         kept = self._folder(record) / "files"
-        for name in _FILES:
+        for name in (*(project_file_names(kept) if settings else ()), *_FILES):
             if (kept / name).is_file():
                 (self.root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(kept / name, self.root / name)
@@ -355,7 +363,7 @@ class StackMove:
     def _keep_files(self, record: MoveRecord) -> None:
         kept = self._folder(record) / "files"
         kept.mkdir(parents=True, mode=0o700)
-        for name in _FILES:
+        for name in (*project_file_names(self.root), *_FILES):
             if (self.root / name).is_file():
                 (kept / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(self.root / name, kept / name)
@@ -437,7 +445,7 @@ class ProjectCommands:
 
     def build(self) -> None:
         """Build the images made from the project's packages; published ones are pulled."""
-        config = load_yaml((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+        config = read_project_document(self.root)
         started, _off = get_enabled_disabled_service_names(config)
         own = [
             name

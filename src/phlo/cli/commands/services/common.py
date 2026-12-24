@@ -18,6 +18,7 @@ import yaml
 
 from phlo.cli.infrastructure.command import run_command
 from phlo.config.project import get_enabled_disabled_service_names
+from phlo.config.project_file import read_project_document
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.yaml_reader import load_yaml
@@ -181,7 +182,7 @@ def load_service_state_names(project_root: Path) -> tuple[set[str], set[str]]:
         return set(), set()
 
     try:
-        config = load_yaml(config_file.read_text()) or {}
+        config = read_project_document(project_root)
     except (OSError, yaml.YAMLError):
         logger.warning(
             "services_start_config_read_failed",
@@ -190,7 +191,5 @@ def load_service_state_names(project_root: Path) -> tuple[set[str], set[str]]:
         )
         return set(), set()
 
-    enabled_names, disabled_names = get_enabled_disabled_service_names(
-        config if isinstance(config, dict) else {}
-    )
+    enabled_names, disabled_names = get_enabled_disabled_service_names(config)
     return enabled_names - disabled_names, disabled_names

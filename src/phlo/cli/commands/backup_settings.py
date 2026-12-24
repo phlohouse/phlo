@@ -6,21 +6,21 @@ from pathlib import Path
 from typing import Any
 
 import click
+import yaml
 
 from phlo.config.project import clear_config_cache
-from phlo.config.yaml_blocks import render_changes
+from phlo.config.project_file import read_project_document, write_project_document
 
 
 def set_backup_setting(key: str, value: Any) -> None:
     """Set (or with None remove) ``backup.<key>`` in phlo.yaml, validating the result."""
     from phlo.config_schema import BackupConfig
-    from phlo.yaml_reader import load_yaml
 
-    path = Path.cwd() / "phlo.yaml"
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    config = load_yaml(text) or {}
-    if not isinstance(config, dict):
-        raise click.ClickException("phlo.yaml is not a mapping")
+    root = Path.cwd()
+    try:
+        config = read_project_document(root)
+    except (OSError, yaml.YAMLError) as exc:
+        raise click.ClickException(f"phlo.yaml cannot be read: {exc}") from exc
     block = dict(config.get("backup") or {})
     if value is None:
         block.pop(key, None)
@@ -30,5 +30,5 @@ def set_backup_setting(key: str, value: Any) -> None:
     changed = {**config, "backup": block}
     if not block:
         del changed["backup"]
-    path.write_text(render_changes(text, changed), encoding="utf-8")
+    write_project_document(root, changed)
     clear_config_cache()

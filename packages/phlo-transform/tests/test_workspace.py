@@ -151,7 +151,22 @@ def test_load_workspace_without_binary_returns_none(
     )
 
 
-def test_list_failure_reports_engine_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+PROBLEM = {"severity": "error", "path": "contracts/a.toml", "message": "set twice"}
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        ((None, {"returncode": 2, "stderr": "WORKSPACE_ERROR: bad"}), "WORKSPACE_ERROR: bad"),
+        (({"diagnostics": [PROBLEM]}, {"returncode": 1}), "contracts/a.toml: set twice"),
+    ],
+)
+def test_list_failure_reports_engine_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    answer: tuple[dict | None, dict],
+    reason: str,
+) -> None:
     root = tmp_path / "workflows" / "transforms"
     root.mkdir(parents=True)
     (root / "phlo.toml").write_text("[transform]\n")
@@ -161,10 +176,10 @@ def test_list_failure_reports_engine_error(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(
         workspace_module,
         "run_json",
-        lambda *args, **kwargs: (None, _invocation(returncode=2, stderr="WORKSPACE_ERROR: bad")),
+        lambda *args, **kwargs: (answer[0], _invocation(**answer[1])),
     )
 
-    with pytest.raises(PhloCapabilitySetupError, match="could not list the workspace"):
+    with pytest.raises(PhloCapabilitySetupError, match=f"could not list the workspace: {reason}"):
         load_workspace(tmp_path, TransformSettings(_project_root=tmp_path))
 
 

@@ -22,28 +22,6 @@ _MISSING = object()
 _KEY = re.compile(r"""^(?P<indent>[ ]*)(?P<key>"[^"]*"|'[^']*'|[^\s#'"][^:#]*?)[ ]*:(?:[ ]|$)""")
 
 
-def replace_top_level_block(text: str, key: str, value: dict[str, Any] | None) -> str:
-    """Replace (or append, or with an empty value remove) one top-level YAML block.
-
-    Only that block's lines change, so the rest of the file keeps its comments.
-    """
-    lines = text.splitlines()
-    start = next((i for i, line in enumerate(lines) if line.startswith(f"{key}:")), None)
-    rendered = dump_yaml({key: value}).rstrip("\n").splitlines() if value else []
-    if start is None:
-        if not rendered:
-            return text
-        return f"{text.rstrip()}\n\n" + "\n".join(rendered) + "\n"
-    end = start + 1
-    while end < len(lines) and (not lines[end].strip() or lines[end][:1] in (" ", "\t")):
-        end += 1
-    # Leave trailing blank lines to the next block.
-    while end > start + 1 and not lines[end - 1].strip():
-        end -= 1
-    merged = [*lines[:start], *rendered, *lines[end:]]
-    return "\n".join(merged).rstrip("\n") + "\n"
-
-
 def render_changes(text: str, updated: Mapping[str, Any]) -> str:
     """Return ``text`` (a phlo.yaml) changed to hold ``updated``, keeping its comments.
 
@@ -67,7 +45,7 @@ def render_changes(text: str, updated: Mapping[str, Any]) -> str:
         return _dump(updated)
     result = "\n".join(edited).rstrip("\n") + "\n"
     try:
-        if load_yaml(result) == dict(updated):
+        if (load_yaml(result) or {}) == dict(updated):
             return result
     except yaml.YAMLError:
         pass

@@ -58,9 +58,7 @@ class ProjectConfigSettingsSource(EnvSettingsSource):
     """
 
     def _load_env_vars(self) -> Mapping[str, str | None]:
-        return _settings_values(
-            self, parse_project_config_env(resolve_project_root() / "phlo.yaml")
-        )
+        return _settings_values(self, parse_project_config_env(resolve_project_root()))
 
 
 def _settings_values(source: EnvSettingsSource, values: Mapping[str, str]) -> dict[str, str | None]:

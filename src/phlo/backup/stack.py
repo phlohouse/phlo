@@ -14,13 +14,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
 
+from phlo.config.project_file import read_project_document
 from phlo.infrastructure.container_backend import (
     ContainerBackend,
     select_container_backend,
     wait_for_healthy_services,
 )
 from phlo.infrastructure.utils import stack_name
-from phlo.yaml_reader import load_yaml
 
 POSTGRES_SERVICE = "postgres"
 _ALL_PROFILES = ("*",)
@@ -62,23 +62,19 @@ class StackModel:
     volumes: dict[str, str]
 
 
+def _settings(project_dir: Path) -> dict[str, Any]:
+    if not (project_dir / "phlo.yaml").is_file():
+        return {}
+    return read_project_document(project_dir)
+
+
 def project_name(project_dir: Path) -> str:
     """The name the project's stack and its backups carry."""
-    config_path = project_dir / "phlo.yaml"
-    name: Any = None
-    if config_path.is_file():
-        loaded = load_yaml(config_path.read_text(encoding="utf-8")) or {}
-        if isinstance(loaded, dict):
-            name = loaded.get("name")
-    return stack_name(name, project_dir)
+    return stack_name(_settings(project_dir).get("name"), project_dir)
 
 
 def _read_backend_name(project_dir: Path) -> str | None:
-    config_path = project_dir / "phlo.yaml"
-    if not config_path.is_file():
-        return None
-    loaded = load_yaml(config_path.read_text(encoding="utf-8")) or {}
-    infrastructure = loaded.get("infrastructure") if isinstance(loaded, dict) else None
+    infrastructure = _settings(project_dir).get("infrastructure")
     if isinstance(infrastructure, dict):
         value = infrastructure.get("container_backend")
         return str(value) if value else None

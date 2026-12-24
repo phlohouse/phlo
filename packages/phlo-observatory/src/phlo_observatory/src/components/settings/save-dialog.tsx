@@ -1,8 +1,7 @@
 /** Says what new settings do to the services, and saves them. */
 import * as React from 'react'
 import { HostChangeDialog } from '@/components/host/change-dialog'
-import { TextDiff } from '@/components/phlo/text-diff'
-import { Fold } from '@/components/ui/fold'
+import { FileChanges } from '@/components/host/file-changes'
 import { Notice, Said } from '@/components/ui/notice'
 import { getSettingsChange } from '@/lib/data/api/project-settings'
 import {
@@ -97,13 +96,10 @@ export function SaveDialog({
             {error}
           </Notice>
         ) : change ? (
-          <Fold title="The lines that change in phlo.yaml">
-            <TextDiff
-              path="phlo.yaml"
-              before={change.file.before}
-              content={change.file.after}
-            />
-          </Fold>
+          <FileChanges
+            files={change.files}
+            title={(files) => `The lines that change in ${files}`}
+          />
         ) : helperRuns ? (
           <Said>Looking at what restarts.</Said>
         ) : null

@@ -8,6 +8,14 @@ import {
   phloApi,
 } from './client'
 
+/** One of the project's settings files, which can be split into several. */
+export const fileChangeSchema = z.object({
+  path: z.string(),
+  before: z.string(),
+  after: z.string(),
+})
+export type FileChange = z.infer<typeof fileChangeSchema>
+
 export const jobSchema = z.object({
   id: z.string(),
   kind: z.string(),

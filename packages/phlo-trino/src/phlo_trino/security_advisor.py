@@ -71,7 +71,7 @@ def _authentication_check(context: AdvisorContext) -> AdvisorCheck:
         context.severity_for_gap(),
         "Trino accepts queries without authentication: a client can name any user.",
         "Run `phlo services init --query-auth` so Trino accepts only the stack's identities, "
-        "each with its own password. access_policies in phlo.yaml restrict what each named "
+        "each with its own password. access_policies restrict what each named "
         "user sees, but cannot stop a client naming another user.",
         source=_SOURCE,
     )

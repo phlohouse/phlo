@@ -191,7 +191,7 @@ Phlo data workflows for {project_name}.
 │   ├── schemas/       # Pandera validation schemas
 │   └── transforms/dbt/ # dbt transformation models when enabled
 ├── plugins/           # Project-local plugin modules
-├── contracts/         # Contract snapshots and migration inputs
+├── contracts/         # Promises about tables that others use
 └── tests/             # Workflow tests
 ```
 

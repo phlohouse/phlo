@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from phlo.capabilities.interfaces import CodeDeployOrchestrator
+from phlo.config.committed_project import committed_file_names
+from phlo.config.layout import ACCESS
 from phlo.deploy import hold as holds
 from phlo.deploy.answers import last_json
 from phlo.logging import get_logger
@@ -127,11 +129,16 @@ class Plan:
     changed: tuple[tuple[str, str], ...]  # (what git calls the change, path)
     packages: bool = False  # whether it needs other Python packages
     back: bool = False
+    # phlo.yaml and the files it includes, before and after.
+    settings_files: frozenset[str] = frozenset(("phlo.yaml",))
 
     @property
     def settings(self) -> bool:
         """Whether services may have other settings, or be other services."""
-        return any(path == "phlo.yaml" or path.startswith(".phlo/") for _, path in self.changed)
+        return any(
+            path in self.settings_files or path.startswith((".phlo/", f"{ACCESS}/"))
+            for _, path in self.changed
+        )
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for ``--json``."""
@@ -614,7 +621,17 @@ def _plan(deployment: Deployment, target: LiveVersion, *, back: bool) -> Plan | 
     deployment.report(f"Checking {target.label} in a separate copy")
     packages = _wanted_packages(root, old.commit) != _wanted_packages(root, target.commit)
     assets = _check(deployment, target, packages=packages)
-    return Plan(target, old, assets=assets, changed=changed, packages=packages, back=back)
+    return Plan(
+        target,
+        old,
+        assets=assets,
+        changed=changed,
+        packages=packages,
+        back=back,
+        settings_files=frozenset(
+            name for version in (old, target) for name in committed_file_names(root, version.commit)
+        ),
+    )
 
 
 # --------------------------------------------------------------------------- put live

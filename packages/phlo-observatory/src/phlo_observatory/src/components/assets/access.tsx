@@ -183,10 +183,10 @@ function summary(data: TableAccess, policy: Policy | null) {
   if (data.status === 'open' && data.allow_listed_denied.length)
     return 'Whoever can read it sees every column and every row. The people listed here cannot read it at all.'
   if (data.status === 'open')
-    return `Everyone sees every column and every row. To hide some of it, add an entry for ${data.table_name} under access_policies in phlo.yaml.`
+    return `Everyone sees every column and every row. To hide some of it, add an entry for ${data.table_name} under access_policies, in a file in access/tables or in phlo.yaml.`
   if (data.status === 'not_configured')
-    return `Everyone sees every column and every row. To hide some of it, add access_policies to phlo.yaml with an entry for ${data.table_name}.`
-  return 'The rules in phlo.yaml can’t be applied as they are written, so phlo can’t say who sees what.'
+    return `Everyone sees every column and every row. To hide some of it, add an entry for ${data.table_name} under access_policies, in a file in access/tables or in phlo.yaml.`
+  return 'The rules under access_policies can’t be applied as they are written, so phlo can’t say who sees what.'
 }
 
 function AccessSummary({

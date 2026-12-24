@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from phlo.config.project_file import FileChange
 from phlo.operations.run_history import history_dir
 from phlo.operations.stack_move import (
     MoveRecord,
@@ -23,7 +25,7 @@ from phlo.operations.stack_move import (
 )
 from phlo.upgrade.engine import CommandResult
 
-EDIT = StackEdit(phlo_yaml="new", pyproject="new packages")
+EDIT = StackEdit(settings=[FileChange("phlo.yaml", "old", "new")], pyproject="new packages")
 START = "services start --ready-timeout 300"
 OLD_FILES = {"phlo.yaml": "old", "pyproject.toml": "old packages", "uv.lock": "old lock"}
 
@@ -241,7 +243,7 @@ def test_one_reason_is_said_once_for_all_its_tables(root: Path) -> None:
 def test_a_failed_move_leaves_no_authorization_of_the_new_stack(
     root: Path, before: str | None
 ) -> None:
-    roles = root / ".phlo" / "authorization" / "roles.yaml"
+    roles = root / "access" / "roles.yaml"
     roles.parent.mkdir(parents=True)
     if before:
         roles.write_text(before)
@@ -268,7 +270,8 @@ def test_moving_back_brings_new_loads_to_the_orchestrator_on_this_machine(root: 
     _move(root, RecordedCommands(root), local=True)
     back = RecordedCommands(root, up=True)
     record = new_record(root, source="big", target="small", stores=("lake", "files"))
-    StackMove(root, back, exec_service="runner").move(record, EDIT, replace=True, local=False)
+    edit = replace(EDIT, settings=[FileChange("phlo.yaml", "new", "old")])
+    StackMove(root, back, exec_service="runner").move(record, edit, replace=True, local=False)
     assert [step.split(" [")[0] for step in back.steps[-3:]] == [
         START,
         "migrate history save",
@@ -417,3 +420,27 @@ def test_only_images_with_the_projects_packages_are_built(
     with pytest.raises(StackMoveError, match="no space left"):
         commands.build()
     assert built == ["worker", "api"]
+
+
+def test_a_failed_move_of_a_split_project_puts_every_file_back(root: Path) -> None:
+    files = {"phlo.yaml": "include: [conf/*.yaml]\n", "conf/env.yaml": "env: {A: 1}\n"}
+    (root / "conf").mkdir()
+    for name, text in files.items():
+        (root / name).write_text(text)
+    edit = StackEdit(
+        settings=[FileChange("conf/env.yaml", files["conf/env.yaml"], "env: {A: 2}\n")],
+        pyproject="new packages",
+    )
+    commands = RecordedCommands(root, fail_at=START, times=2)
+    mover = StackMove(root, commands, exec_service=None)
+    with pytest.raises(StackMoveError):
+        mover.move(_record(root), edit, replace=False, local=False)
+    assert {name: (root / name).read_text() for name in files} == files
+
+
+def test_a_move_keeps_what_someone_wrote_in_the_settings_during_it(root: Path) -> None:
+    commands = RecordedCommands(root)
+    (root / "phlo.yaml").write_text("edited")
+    with pytest.raises(StackMoveError, match="was edited in the meantime"):
+        _move(root, commands)
+    assert _files(root) == {**OLD_FILES, "phlo.yaml": "edited"}

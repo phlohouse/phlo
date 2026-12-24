@@ -103,16 +103,14 @@ def _phlo_yaml(phlo_dir: Path) -> Path:
 def _read_phlo_yaml(phlo_dir: Path) -> dict[str, Any]:
     import yaml
 
-    from phlo.yaml_reader import load_yaml
+    from phlo.config.project_file import read_project_document
 
-    path = _phlo_yaml(phlo_dir)
-    if not path.is_file():
+    if not _phlo_yaml(phlo_dir).is_file():
         return {}
     try:
-        loaded = load_yaml(path.read_text(encoding="utf-8")) or {}
+        return read_project_document(phlo_dir.parent)
     except (OSError, yaml.YAMLError) as exc:
         raise ProjectSecretsError(f"phlo.yaml cannot be read: {exc}") from exc
-    return loaded if isinstance(loaded, dict) else {}
 
 
 def provider_settings(phlo_dir: Path) -> tuple[str, dict[str, Any]] | None:
@@ -741,13 +739,15 @@ def _local_values(phlo_dir: Path) -> dict[str, str] | None:
 
 
 def _write_secrets_block(phlo_dir: Path, block: Mapping[str, Any] | None) -> None:
-    from phlo.config.yaml_blocks import replace_top_level_block
+    from phlo.config.project_file import write_project_document
 
     path = _phlo_yaml(phlo_dir)
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    updated = replace_top_level_block(text, "secrets", dict(block) if block else None)
-    if updated != text:
-        path.write_text(updated, encoding="utf-8")
+    if not path.is_file():
+        path.touch()
+    updated = {k: v for k, v in _read_phlo_yaml(phlo_dir).items() if k != "secrets"}
+    if block:
+        updated["secrets"] = dict(block)
+    write_project_document(phlo_dir.parent, updated)
 
 
 def move_to_provider(phlo_dir: Path, name: str, settings: Mapping[str, Any]) -> SecretsProvider:

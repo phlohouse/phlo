@@ -256,7 +256,7 @@ class DuckDBReadOnlyQuery:
         except ValueError as exc:
             ready.set()
             raise ReadOnlyQueryUnavailable(
-                f"access_policies in phlo.yaml are invalid, so nothing is served: {exc}"
+                f"access_policies are invalid, so nothing is served: {exc}"
             ) from exc
         with contextlib.ExitStack() as opened:
             try:

@@ -165,7 +165,7 @@ def load_context(
 
     root = Path(project_root).resolve()
     config = load_project_config(root) if (root / "phlo.yaml").is_file() else {}
-    values: dict[str, str] = parse_project_config_env(root / "phlo.yaml")
+    values: dict[str, str] = parse_project_config_env(root)
     phlo_dir = root / ".phlo"
     # The non-secret layers, in precedence order; .phlo/secrets/.env is left out.
     for path in (phlo_dir / ".env", phlo_dir / "overrides" / ".env"):

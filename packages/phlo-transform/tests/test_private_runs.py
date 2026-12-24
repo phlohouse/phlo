@@ -246,3 +246,18 @@ def test_the_engine_is_run_in_the_copy_with_its_memory(
     assert copy_environment[private_runs.STATE_VARIABLE].startswith(str(on_copy))
     assert live == workspace.root
     assert private_runs.STATE_VARIABLE not in live_environment
+
+
+def test_a_private_run_has_every_settings_file(workspace: TransformWorkspace) -> None:
+    files = {
+        "phlo.toml": 'include = ["target/settings.toml"]\n',
+        "target/settings.toml": '[transform]\ndefault_schema = "shop"\n',
+        "contracts/orders.toml": "[model.orders.contract]\nenforced = true\n",
+    }
+    for name, text in files.items():
+        (workspace.root / name).parent.mkdir(exist_ok=True)
+        (workspace.root / name).write_text(text, encoding="utf-8")
+
+    copy = private_runs.isolated_workspace(workspace, REF, workspace.models, TransformSettings())
+
+    assert {name: (copy.root / name).read_text() for name in files} == files

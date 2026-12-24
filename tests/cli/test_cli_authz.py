@@ -90,7 +90,7 @@ class _FakeController:
 def _patch(monkeypatch, *, loader=None, controller=None):
     _loader = loader or _FakeLoader()
     _ctrl = controller or _FakeController()
-    monkeypatch.setattr(authz_mod, "RBACConfigLoader", lambda **_kw: _loader)
+    monkeypatch.setattr(authz_mod, "RBACConfigLoader", lambda _root: _loader)
     monkeypatch.setattr(authz_mod, "SyncController", lambda **_kw: _ctrl)
     return _loader, _ctrl
 
@@ -114,7 +114,7 @@ def test_validate_fails(runner, monkeypatch, tmp_path):
 
 
 def test_validate_rejects_deny_rules(runner, tmp_path):
-    auth_dir = tmp_path / "authorization"
+    auth_dir = tmp_path / "access"
     auth_dir.mkdir()
     (auth_dir / "roles.yaml").write_text(
         yaml.safe_dump(

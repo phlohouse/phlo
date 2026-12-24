@@ -129,11 +129,15 @@ def test_what_cannot_be_moved_is_said_plainly(
     assert fake.calls == []
 
 
+@pytest.mark.parametrize("split", [False, True])
 def test_write_audit_publish_stops_a_move_to_a_stack_without_branches(
-    project: Path, fake: FakeMove, monkeypatch: pytest.MonkeyPatch
+    project: Path, fake: FakeMove, monkeypatch: pytest.MonkeyPatch, split: bool
 ) -> None:
     (project / "pyproject.toml").write_text(PYPROJECT.format(extras="lake"))
-    (project / "phlo.yaml").write_text("name: shop\nwap:\n  enabled: true\n")
+    wap = "wap:\n  enabled: true\n"
+    (project / "phlo.yaml").write_text("name: shop\n" + ("include: [wap.yaml]\n" if split else wap))
+    if split:
+        (project / "wap.yaml").write_text(wap)
     result = _run("puddle", "--yes")
     assert result.exit_code != 0
     assert "write-audit-publish" in result.output

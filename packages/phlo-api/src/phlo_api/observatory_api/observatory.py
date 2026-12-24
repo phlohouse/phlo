@@ -987,9 +987,7 @@ def _refuse_unmasked_preview(table: ObservatoryTable, provider: Any) -> None:
     try:
         policies = parse_access_policies(load_project_config())
     except ValueError as exc:
-        raise HTTPException(
-            status_code=503, detail="access_policies in phlo.yaml are invalid."
-        ) from exc
+        raise HTTPException(status_code=503, detail="access_policies are invalid.") from exc
     schema = table.metadata.get("schema") or table.schema_name or table.namespace
     name = table.metadata.get("table_name") or table.metadata.get("table") or table.name
     catalog = table.metadata.get("catalog")

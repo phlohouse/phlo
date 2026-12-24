@@ -20,12 +20,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from phlo.config.project_file import settings_or_empty
 from phlo.hostjobs import store
 from phlo.hostjobs.shared_folder import held_folder, read_file
-from phlo.yaml_reader import load_yaml
 
 ASKED = store.REQUESTS / "terminals"
 SAID = store.RECORDS / "terminals"
@@ -93,11 +92,7 @@ class Words:
 
 def are_on(root: Path) -> bool:
     """Whether phlo.yaml lets pages open a terminal. Only exactly ``true`` does."""
-    try:
-        config = load_yaml((root / "phlo.yaml").read_text("utf-8"))
-    except (OSError, ValueError, yaml.YAMLError):
-        return False
-    block = config.get("terminal") if isinstance(config, dict) else None
+    block = settings_or_empty(root).get("terminal")
     return isinstance(block, dict) and block.get("enabled") is True
 
 

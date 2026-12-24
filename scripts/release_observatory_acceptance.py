@@ -369,7 +369,7 @@ document['environments'][binding['env']]['preview']={
     'catalog':'acceptance_preview','catalog_file':str(catalog.relative_to(root)),
     'password_file':'.phlo/acceptance-private/password'}
 path.write_text(yaml.safe_dump(document))
-policy=root/'.phlo/authorization/policies.yaml'; document=yaml.safe_load(policy.read_text())
+policy=root/'access/policies.yaml'; document=yaml.safe_load(policy.read_text())
 document['policies'].append({'policy_id':'acceptance-query','effect':'allow',
     'principal':{'roles':['admin']},'action':'dataset.query',
     'resource':{'type':'project','id_pattern':'env='+binding['env']}})

@@ -26,6 +26,7 @@ from phlo.cli.templates.stacks import (
     switch_config,
     switch_extras,
 )
+from phlo.config.yaml_blocks import render_changes
 from phlo.config_schema import ProjectConfig
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -304,25 +305,27 @@ def test_switching_providers_keeps_comments_and_other_choices() -> None:
         "# keep me\n"
         "schedules: {}\n"
     )
-    moved = switch_config(text, small, big, "airflow")
-    assert "# ours" in moved and "# keep me" in moved
-    assert yaml.safe_load(moved)["capabilities"]["defaults"] == {
+    config = yaml.safe_load(text)
+    moved = switch_config(config, small, big, "airflow")
+    written = render_changes(text, moved)
+    assert "# ours" in written and "# keep me" in written
+    assert moved["capabilities"]["defaults"] == {
         **big.capabilities,
         "orchestrator": "airflow",
     }
-    assert yaml.safe_load(switch_config(moved, big, small, "airflow")) == yaml.safe_load(text)
+    assert switch_config(moved, big, small, "airflow") == config
 
 
 def test_switching_a_project_that_chose_no_providers_selects_the_new_ones() -> None:
     small, big = STACKS["puddle"], STACKS["lake"]
-    moved = switch_config("name: shop\n", big, small, "dagster")
-    assert yaml.safe_load(moved)["capabilities"]["defaults"] == small.capabilities
+    moved = switch_config({"name": "shop"}, big, small, "dagster")
+    assert moved["capabilities"]["defaults"] == small.capabilities
 
 
 def test_switching_refuses_a_provider_of_another_stack() -> None:
-    text = "capabilities:\n  defaults:\n    table_store: delta\n"
+    config = {"capabilities": {"defaults": {"table_store": "delta"}}}
     with pytest.raises(ValueError, match="table_store: delta"):
-        switch_config(text, STACKS["lake"], STACKS["puddle"], "dagster")
+        switch_config(config, STACKS["lake"], STACKS["puddle"], "dagster")
 
 
 def _config(root: Path, stack: str) -> tuple[str, dict[str, object]]:
@@ -352,30 +355,29 @@ def test_a_puddle_whose_orchestrator_needs_containers_uses_them(tmp_path: Path) 
 def test_a_moved_project_is_set_up_like_a_new_one(tmp_path: Path, source: str, target: str) -> None:
     text, _before = _config(tmp_path, source)
     _text, wanted = _config(tmp_path, target)
-    switched = switch_config(text, STACKS[source], STACKS[target], "dbos")
-    moved = yaml.safe_load(switched)
+    moved = switch_config(yaml.safe_load(text), STACKS[source], STACKS[target], "dbos")
     assert {key: moved.get(key) for key in wanted} == wanted
-    assert "# Secrets belong in the project's secrets" in switched
+    assert "# Secrets belong in the project's secrets" in render_changes(text, moved)
 
 
 def test_switching_keeps_settings_and_services_the_stack_does_not_decide() -> None:
-    text = (
+    config = yaml.safe_load(
         "env:\n  DUCKLAKE_CATALOG: postgres\n  PHLO_API_PORT: 4001\n"
         "services:\n  enabled: [seaweedfs, hasura]\n"
         "  dbos-worker:\n    enabled: true\n    environment: {A: b}\n"
     )
     pond, puddle, lake = STACKS["pond"], STACKS["puddle"], STACKS["lake"]
-    moved = yaml.safe_load(switch_config(text, pond, puddle, "dbos"))
+    moved = switch_config(config, pond, puddle, "dbos")
     assert moved["env"] == {"PHLO_API_PORT": 4001}
     assert moved["services"] == {
         "enabled": ["hasura"],
         "dbos-worker": {"environment": {"A": "b"}},
     }
-    moved = yaml.safe_load(switch_config(text, pond, lake, "dbos"))
+    moved = switch_config(config, pond, lake, "dbos")
     assert moved["services"]["dbos-worker"] == {"enabled": True, "environment": {"A": "b"}}
 
 
 def test_switching_refuses_a_catalogue_of_the_projects_own() -> None:
-    text = "env:\n  DUCKLAKE_CATALOG: postgresql://elsewhere/lake\n"
+    config = {"env": {"DUCKLAKE_CATALOG": "postgresql://elsewhere/lake"}}
     with pytest.raises(ValueError, match="DUCKLAKE_CATALOG"):
-        switch_config(text, STACKS["puddle"], STACKS["pond"], "dbos")
+        switch_config(config, STACKS["puddle"], STACKS["pond"], "dbos")

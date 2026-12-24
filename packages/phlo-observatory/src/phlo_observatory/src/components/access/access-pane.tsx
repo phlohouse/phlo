@@ -145,7 +145,7 @@ function Roles({
       ) : (
         <p className="m-0 text-text-2">
           {known
-            ? 'Nothing yet: no rule in .phlo/authorization/policies.yaml is about their role.'
+            ? 'Nothing yet: no rule in access/policies.yaml is about their role.'
             : 'Something other than phlo decides that here, and does not say how.'}
         </p>
       )}
@@ -263,7 +263,7 @@ function Rules({ role }: { role: AdminRoleView }) {
   return (
     <ListPad>
       <p className="m-0 mb-1 text-[13px] text-text-2">
-        The rules are in .phlo/authorization/policies.yaml. Change them there.
+        The rules are in access/policies.yaml. Change them there.
       </p>
       {role.policies.length ? (
         <Fold title={counted(role.policies.length, 'rule')}>

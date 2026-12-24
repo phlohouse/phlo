@@ -35,6 +35,7 @@ from phlo.config.project import (
     get_environment_targets,
     load_project_model,
 )
+from phlo.config.project_file import settings_or_empty
 from phlo.config.project_secrets import project_env_layers
 from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_SERVICES,
@@ -267,7 +268,7 @@ def _observatory_dev_preflight(
             "(add --auth for sign-in).",
         }
     )
-    loader = RBACConfigLoader(phlo_dir)
+    loader = RBACConfigLoader(phlo_dir.parent)
     for name, load in (("roles", loader.load_roles), ("policies", loader.load_policies)):
         try:
             loaded = load()
@@ -278,7 +279,7 @@ def _observatory_dev_preflight(
             {
                 "reason_code": f"authorization_{name}_missing",
                 "passed": valid,
-                "message": f"Provide valid .phlo/authorization/{name}.yaml.",
+                "message": f"Provide valid access/{name}.yaml.",
             }
         )
     try:
@@ -544,11 +545,7 @@ def published_service_url(services: dict, service: str, port: int) -> tuple[str,
 
 
 def _project_document(project_root: Path) -> dict:
-    try:
-        document = load_yaml((project_root / "phlo.yaml").read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return {}
-    return document if isinstance(document, dict) else {}
+    return settings_or_empty(project_root)
 
 
 def _uses_local_sign_in_gateway(compose: dict) -> bool:

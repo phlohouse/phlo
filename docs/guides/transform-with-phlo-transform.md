@@ -128,7 +128,34 @@ A contract lists the columns that a model must have, with their types. If a chan
 uv run phlo transform contract analytics.orders
 ```
 
-It goes at the end of `phlo.toml`. `--dry-run` only shows it. Read it, and take out the columns that you do not want to promise. If the model already has a contract, the command changes nothing and names the columns that the contract leaves out. [Schema changes and contracts](../concepts/schema-changes-and-contracts.md) says when this is worth it.
+It goes into `contracts/analytics.orders.toml`:
+
+```toml
+[model."analytics.orders".contract]
+enforced = true
+
+[model."analytics.orders".columns]
+customer_id = { type = "bigint" }
+order_count = { type = "bigint" }
+revenue = { type = "decimal" }
+```
+
+`--dry-run` only shows it. Read it, and take out the columns that you do not want to promise. If the model already has a contract, the command changes nothing and names the columns that the contract leaves out. [Schema changes and contracts](../concepts/schema-changes-and-contracts.md) says when this is worth it.
+
+Phlo reads every `.toml` file in `contracts/`, so you can also divide them in another way. A contract in `phlo.toml` works too, but one model can have its contract in one place only.
+
+## Split phlo.toml
+
+`phlo.toml` can include other files. The list goes above the first `[section]`:
+
+```toml
+include = ["config/*.toml"]
+
+[transform]
+default_materialization = "table"
+```
+
+Each file has the same sections as `phlo.toml`. The rules are those of [`phlo.yaml`](../reference/configuration.md#split-phloyaml): paths stay inside the folder of `phlo.toml`, a setting can be in one file only, and an entry that finds no file is an error.
 
 ## Build one day at a time
 

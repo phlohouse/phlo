@@ -252,9 +252,7 @@ def test_report_policy_fixture_relies_on_the_service_token_scope(
 
     release_golden_path.write_report_policy_fixture(config)
 
-    policy = (config.project_dir / ".phlo" / "authorization" / "policies.yaml").read_text(
-        encoding="utf-8"
-    )
+    policy = (config.project_dir / "access" / "policies.yaml").read_text(encoding="utf-8")
     assert "qa001_role: report_reader" in policy
     assert "authentication_source: service_token" in policy
     assert policy.count("action: run.read") == 2
@@ -1691,7 +1689,7 @@ def test_quality_gate_fixture_escapes_windows_directive_paths(tmp_path, monkeypa
 def test_operations_policy_grants_the_operator_service_account(tmp_path: Path) -> None:
     config = _config(tmp_path)
     config.compose_file.parent.mkdir(parents=True, exist_ok=True)
-    authorization_dir = config.project_dir / ".phlo" / "authorization"
+    authorization_dir = config.project_dir / "access"
     authorization_dir.mkdir(parents=True)
     (authorization_dir / "policies.yaml").write_text("policies: []\n", encoding="utf-8")
 

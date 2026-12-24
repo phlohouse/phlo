@@ -266,7 +266,7 @@ def edit_generated_file(lane: Lane) -> Path | None:
         return None
     # A service file `services init --force` regenerates; the authorization
     # files and the Compose file are not service files.
-    skipped = (".phlo/authorization/", ".phlo/overrides/", ".phlo/docker-compose.yml")
+    skipped = ("access/", ".phlo/overrides/", ".phlo/docker-compose.yml")
     for relative in sorted(files):
         path = lane.project / relative
         if relative.startswith(skipped) or not relative.startswith(".phlo/"):
@@ -281,7 +281,7 @@ def edit_generated_file(lane: Lane) -> Path | None:
 
 def edit_policies(lane: Lane) -> Path | None:
     """Write a note into the authorization policies, which are the user's to edit."""
-    path = lane.phlo_dir / "authorization" / "policies.yaml"
+    path = lane.project / "access" / "policies.yaml"
     if not path.is_file():
         return None
     path.write_text(f"{POLICY_NOTE}\n{path.read_text(encoding='utf-8')}", encoding="utf-8")

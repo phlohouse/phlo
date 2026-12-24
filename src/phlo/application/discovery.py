@@ -52,22 +52,25 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
     and the project's configuration files, so discovery is repeated only when
     one of those changed (or someone changed the capability registry since).
     """
+    from phlo.config.layout import POLICIES_FILE, ROLES_FILE
     from phlo.config.project import _default_project_root
+    from phlo.config.project_file import project_file_stamps
 
     root = _default_project_root()
     stamps = []
-    for path in (root / "phlo.yaml", root / ".env", root / ".phlo" / ".env", root / ".phlo"):
+    for path in (
+        root / ".env",
+        root / ".phlo" / ".env",
+        root / ".phlo",
+        root / ROLES_FILE,
+        root / POLICIES_FILE,
+    ):
         try:
             stat = path.stat()
         except OSError:
             stamps.append(None)
         else:
             stamps.append((stat.st_mtime_ns, stat.st_size))
-    rbac = root / ".phlo" / "authorization"
-    if rbac.is_dir():
-        stamps.extend(
-            (str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(rbac.rglob("*"))
-        )
     environment = hashlib.sha256(
         "\0".join(f"{k}={v}" for k, v in sorted(os.environ.items())).encode()
     ).hexdigest()
@@ -76,6 +79,7 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
         str(Path(root).resolve()),
         get_global_registry().version,
         environment,
+        project_file_stamps(root),
         tuple(stamps),
     )
 
@@ -131,7 +135,7 @@ def _discover_capabilities(authentication: bool) -> None:
     from phlo.rbac.config import RBACConfigLoader
 
     try:
-        canonical_rbac = RBACConfigLoader(_default_project_root() / ".phlo").load()
+        canonical_rbac = RBACConfigLoader(_default_project_root()).load()
     except (FileNotFoundError, ValueError):
         canonical_rbac = None
     register_default_authorization_providers(rbac=canonical_rbac)

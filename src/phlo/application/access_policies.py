@@ -20,6 +20,7 @@ from phlo.security.access_policy import (
     AppliesTo,
     parse_access_policies,
     policy_for_table,
+    with_tables,
 )
 
 QUERY_ENGINE = "query_engine"
@@ -77,7 +78,10 @@ def check_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
         # Masks are written in the selected engine's dialect; another installed
         # engine nobody queries need not parse them.
         if engine is None or spec.name == engine:
-            spec.provider.validate(policies)
+            try:
+                spec.provider.validate(policies)
+            except ValueError as exc:
+                raise ValueError(with_tables(str(exc), project_config)) from None
     return policies
 
 

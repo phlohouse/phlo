@@ -34,10 +34,16 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.output import echo_json, json_option
-from phlo.config.layout import SHARED_LAYOUT_MARKER, project_env_paths
+from phlo.config.layout import POLICIES_FILE, ROLES_FILE, SHARED_LAYOUT_MARKER, project_env_paths
 from phlo.config.project import as_current_format, read_older_format_in_memory
+from phlo.config.project_file import (
+    ProjectFileError,
+    ProjectFiles,
+    project_file_names,
+    read_project_document,
+    read_project_files,
+)
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
-from phlo.config.yaml_blocks import render_changes
 from phlo.infrastructure.container_backend import (
     project_compose_paths,
     project_container_host_identity,
@@ -102,6 +108,7 @@ def _development_activation(
         )
     from phlo.cli.commands.services.init import (
         _configure_observatory_dev,
+        sign_in_files,
         warn_observatory_dev_outside_development,
     )
 
@@ -111,17 +118,23 @@ def _development_activation(
     baseline_path = checked_path(root, f".phlo/{BASELINE}")
     recorded = json.loads(baseline_path.read_text()) if baseline_path.exists() else {}
     owned = recorded.get("files", {})
-    names = ("phlo.yaml", ".phlo/authorization/roles.yaml", ".phlo/authorization/policies.yaml")
+    names = sign_in_files(root)
     # Only a previous reviewed activation can be repeated. Existing OIDC or
     # hand-written roles are never adopted or converted to development auth.
     if config.get("authentication"):
+        written = [_access_name(root, name) for name in names]
         if config["authentication"] not in (_DEV_AUTHENTICATION, _LOCAL_AUTHENTICATION) or any(
-            name not in owned or file_digest(root, name) != owned[name] for name in names
+            name not in owned or file_digest(root, name) != owned[name] for name in written
         ):
             raise ValueError("Existing or edited authentication requires manual review")
         if auth and is_no_auth(config):
             return _replace_development_identity(root, config)
-        return {name: (checked_path(root, name).read_bytes(), 0o600) for name in names}
+        return {
+            name: (checked_path(root, now).read_bytes(), 0o600)
+            for name, now in zip(names, written, strict=True)
+        }
+    if any(_access_name(root, name) != name for name in names):
+        raise ValueError("Existing files in .phlo/authorization/ will not be overwritten")
     return {
         path.relative_to(root).as_posix(): (content.encode(), 0o600)
         for path, content in _configure_observatory_dev(
@@ -159,23 +172,21 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
     api_environment["PHLO_AUTHENTICATION_PROVIDER"] = "jwt"
     for name in LOCAL_SIGN_IN_SERVICES:
         services.setdefault(name, {})["enabled"] = True
-    roles_path = checked_path(root, ".phlo/authorization/roles.yaml")
+    roles_path = checked_path(root, _access_name(root, ROLES_FILE))
     roles = load_yaml(roles_path.read_text(encoding="utf-8")) or {}
     users = (roles.get("subjects") or {}).get("users") or {}
     if set(users) != {"dev_user"}:
         raise ValueError("Edited development roles require manual review")
     roles["subjects"]["users"] = {local_subject(): users["dev_user"]}
-    policies = ".phlo/authorization/policies.yaml"
+    policies = POLICIES_FILE
     return {
         # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
-        "phlo.yaml": (
-            render_changes(
-                checked_path(root, "phlo.yaml").read_text(encoding="utf-8"), updated
-            ).encode(),
-            0o600,
-        ),
-        ".phlo/authorization/roles.yaml": (dump_yaml(roles, sort_keys=True).encode(), 0o600),
-        policies: (checked_path(root, policies).read_bytes(), 0o600),
+        **{
+            name: (text.encode(), 0o600)
+            for name, text in read_project_files(root).holding(updated).texts.items()
+        },
+        ROLES_FILE: (dump_yaml(roles, sort_keys=True).encode(), 0o600),
+        policies: (checked_path(root, _access_name(root, policies)).read_bytes(), 0o600),
     }
 
 
@@ -202,7 +213,12 @@ def _activated_config(config: dict, activation: dict[str, tuple[bytes, int]]) ->
     """Return phlo.yaml as the reviewed activation leaves it, to generate that stack."""
     if "phlo.yaml" not in activation:
         return config
-    return load_yaml(activation["phlo.yaml"][0]) or {}
+    texts = {
+        name: content.decode()
+        for name, (content, _mode) in activation.items()
+        if name not in (ROLES_FILE, POLICIES_FILE)
+    }
+    return ProjectFiles.parse(texts).document
 
 
 def _candidate_service_names(old: dict, overrides: dict, *, activated: bool) -> list[str]:
@@ -235,9 +251,9 @@ def _candidate(
     auth: bool = False,
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
     state = root / ".phlo"
-    config = as_current_format(
-        load_yaml(checked_path(root, "phlo.yaml").read_text(encoding="utf-8")) or {}
-    )
+    for name in project_file_names(root):
+        checked_path(root, name)
+    config = as_current_format(read_project_document(root))
     old = load_yaml(checked_path(root, ".phlo/docker-compose.yml").read_text(encoding="utf-8"))
     if not isinstance(old, dict) or not isinstance(old.get("services"), dict):
         raise ValueError("Existing Compose must contain services")
@@ -316,7 +332,8 @@ def _candidate(
     )
     marker = checked_path(root, ".phlo/.gitignore")
     shared = marker.exists() and SHARED_LAYOUT_MARKER in marker.read_text(encoding="utf-8")
-    files: dict[str, tuple[bytes, int]] = dict(activation)
+    moved = _moved_access(root)
+    files: dict[str, tuple[bytes, int]] = {**moved, **activation}
     host_overrides: set[str] = set()
     if shared and not production:
         rendered, host = split_host_compose(rendered)
@@ -333,7 +350,7 @@ def _candidate(
             content if content is not None else source.read_bytes(),
             mode,
         )
-    additive = _derived_files(state, config, services, files) | host_overrides
+    additive = _derived_files(state, config, services, files) | host_overrides | moved.keys()
     companions = tuple(name for name in rendered["services"] if name not in old["services"])
     order = tuple(service.name for service in discovery.resolve_dependencies(services))
     images = {
@@ -341,6 +358,28 @@ def _candidate(
         for name, config in rendered["services"].items()
     }
     return files, companions, order, migrations, images, frozenset(additive)
+
+
+def _access_name(root: Path, name: str) -> str:
+    """Where a settings file is now: roles and rules can still be where 0.21 and older had them."""
+    old = f".phlo/authorization/{Path(name).name}"
+    if (
+        name in (ROLES_FILE, POLICIES_FILE)
+        and not checked_path(root, name).is_file()
+        and checked_path(root, old).is_file()
+    ):
+        return old
+    return name
+
+
+def _moved_access(root: Path) -> dict[str, tuple[bytes, int]]:
+    """Roles and their rules, which releases up to 0.21 kept in .phlo, where git ignores them."""
+    moved = {}
+    for name in (ROLES_FILE, POLICIES_FILE):
+        if checked_path(root, f".phlo/authorization/{Path(name).name}").is_file():
+            path = checked_path(root, _access_name(root, name))
+            moved[name] = (path.read_bytes(), path.stat().st_mode & 0o777)
+    return moved
 
 
 def _derived_values(
@@ -433,10 +472,10 @@ def _derived_files(
     Returns the paths whose new content only adds to the operator's file.
     """
     additive: set[str] = set()
-    policies_name = ".phlo/authorization/policies.yaml"
+    policies_name = POLICIES_FILE
     activated = files.get(policies_name)
     policies = dev_access_policies(
-        state,
+        state.parent,
         services,
         config.get("environments") or {},
         announce=False,
@@ -672,18 +711,14 @@ def build_plan(
         )
     if activated:
         baseline.update(
-            {
-                name: file_digest(root, name)
-                for name in files
-                if not name.startswith(".phlo/") or name.startswith(".phlo/authorization/")
-            }
+            {name: file_digest(root, name) for name in files if not name.startswith(".phlo/")}
         )
     baseline = apply_rewrites(root, baseline)
     # Additive merges keep every operator value, so the current file is their base.
     baseline.update({name: file_digest(root, name) for name in additive})
-    inputs = ["phlo.yaml", f".phlo/{BASELINE}", f".phlo/{REWRITES}"]
+    inputs = [*project_file_names(root), f".phlo/{BASELINE}", f".phlo/{REWRITES}"]
     if activated:
-        inputs.extend((".phlo/authorization/roles.yaml", ".phlo/authorization/policies.yaml"))
+        inputs.extend((ROLES_FILE, POLICIES_FILE))
     inputs.extend(path.relative_to(root).as_posix() for path in project_env_paths(root / ".phlo"))
     inputs.append(encrypted_secrets_path(root / ".phlo").relative_to(root).as_posix())
     inputs.append(".phlo/.gitignore")
@@ -1090,6 +1125,8 @@ def upgrade_cmd(
             raise click.ClickException(
                 "Invalid upgrade plan; inspect the private plan file"
             ) from exc
+        except ProjectFileError as exc:
+            raise click.ClickException(str(exc)) from exc
         except yaml.YAMLError as exc:
             raise click.ClickException("Invalid YAML input; no upgrade files were applied") from exc
         except (ValueError, OSError, RuntimeError) as exc:
