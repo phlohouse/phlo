@@ -11,7 +11,7 @@ Before you start, [check that Phlo runs](install.md) and that Docker is running.
 Create a project from the `csv-batch` template, then install its packages:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init my-lakehouse --template csv-batch
+uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse --template csv-batch
 cd my-lakehouse
 uv sync
 ```

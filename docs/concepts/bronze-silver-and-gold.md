@@ -77,7 +77,7 @@ workflows/transforms/dbt/models/
 A new project can start with an example of each stage:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init shop --template dbt-medallion
+uvx --python 3.14 --from "phlo[defaults]" phlo init shop --template dbt-medallion
 ```
 
 In Observatory, the **Map** page shows which table each one is built from.

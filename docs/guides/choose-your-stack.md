@@ -17,7 +17,7 @@ If you are not sure, start with a puddle. [One command](move-between-stacks.md) 
 Name the stack when you create the project. Without `--stack`, you get a lake:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init shop --stack pond
+uvx --python 3.14 --from "phlo[defaults]" phlo init shop --stack pond
 ```
 
 This is what each one contains:
@@ -46,8 +46,8 @@ You can change two of these parts when you create the project, on any stack:
 A template gives the new project some example code. List the templates, then name one:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init --list-templates
-uvx --from "phlo[defaults]" phlo init demo --template csv-batch
+uvx --python 3.14 --from "phlo[defaults]" phlo init --list-templates
+uvx --python 3.14 --from "phlo[defaults]" phlo init demo --template csv-batch
 ```
 
 The template `online-shop` is the project of the [course](../learn/index.md).

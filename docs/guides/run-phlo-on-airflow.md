@@ -7,7 +7,7 @@ This is a preview. See [Limits](#limits).
 ## Start a project on Airflow
 
 ```bash
-uvx --from "phlo[defaults]" phlo init shop --orchestrator airflow
+uvx --python 3.14 --from "phlo[defaults]" phlo init shop --orchestrator airflow
 cd shop
 uv sync
 uv run phlo services init

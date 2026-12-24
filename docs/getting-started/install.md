@@ -17,17 +17,17 @@ Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run
 There is nothing to install by hand. `uvx` downloads Phlo and runs it:
 
 ```bash
-uvx --from "phlo[defaults]" phlo --version
+uvx --python 3.14 --from "phlo[defaults]" phlo --version
 ```
 
-The first run takes a minute or two while it downloads. Phlo supports Python 3.12 to 3.14. If your default Python is newer and the command fails, add `--python 3.14` after `uvx`.
+The first run takes a minute or two while it downloads. Phlo supports Python 3.12 to 3.14. `--python 3.14` chooses one of these, because uv may otherwise use a newer Python that some of the packages do not support yet. If you do not have Python 3.14, uv downloads it.
 
 ## How you run Phlo from here
 
 You use `uvx` once, to create a project. The project then has its own copy of Phlo, and you run every other command from the project directory with `uv run`:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init my-lakehouse
+uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse
 cd my-lakehouse
 uv sync
 uv run phlo --help
@@ -56,12 +56,12 @@ These docs describe the newest version of Phlo. Some of it is not in a release y
 To use the newest version, let uv take Phlo from GitHub. Put the extras you need between the brackets, here the ones for a puddle:
 
 ```bash
-uvx --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle
+uvx --python 3.14 --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle
 cd shop
 uv sync
 ```
 
-A project that you create this way gets Phlo from GitHub too, and `uv.lock` holds the exact version. To move to a later one, run `uv lock --upgrade-package phlo` and `uv sync`.
+A project that you create this way gets Phlo from GitHub too, and `uv.lock` holds the exact version. To move to a later one, run `uv lock --upgrade` and `uv sync`. Naming only `phlo` with `--upgrade-package` does nothing, because its other packages stay at the version in `uv.lock`.
 
 Use a release for anything that matters. The version on GitHub changes several times a day.
 

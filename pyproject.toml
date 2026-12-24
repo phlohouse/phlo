@@ -122,7 +122,9 @@ description = "Lakehouse platform"
 license = "AGPL-3.0-or-later"
 name = "phlo"
 readme = "README.md"
-requires-python = ">=3.12"
+# The upper end makes `uvx --from "phlo @ git+..."` pick a supported Python when the
+# machine's own is newer. Keep it equal to PROJECT_REQUIRES_PYTHON.
+requires-python = ">=3.12,<3.15"
 version = "0.20.0"
 
 [project.entry-points."phlo.metadata_schema"]

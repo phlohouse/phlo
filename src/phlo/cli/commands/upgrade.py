@@ -62,7 +62,10 @@ def _relaunch(packages: dict[str, str]) -> None:
             "the isolated upgrade environment does not match the target release",
             hint="check that uv can install the target phlo packages",
         )
-    argv = ["uv", "tool", "run", "--from", f"phlo[defaults]=={packages['phlo']}"]
+    # uv's own choice can be a Python too new for phlo's dependencies. This one runs phlo.
+    python = f"{sys.version_info.major}.{sys.version_info.minor}"
+    argv = ["uv", "tool", "run", "--python", python]
+    argv += ["--from", f"phlo[defaults]=={packages['phlo']}"]
     for name, version in sorted(packages.items()):
         if name != "phlo":
             argv += ["--with", f"{name}=={version}"]

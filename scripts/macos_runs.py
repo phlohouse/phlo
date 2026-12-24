@@ -27,7 +27,8 @@ def github(*args: str) -> Any:
 
 def outcome(jobs: list[dict[str, Any]]) -> tuple[str, list[str]]:
     """Return green, red or none, and the jobs that no runner picked up."""
-    mac = [job for job in jobs if job["name"].startswith(PREFIX)]
+    # A run by hand can leave jobs out.
+    mac = [job for job in jobs if job["name"].startswith(PREFIX) and job["conclusion"] != "skipped"]
     bad = [job for job in mac if job["conclusion"] != "success"]
     missing = [
         job["name"] for job in bad if job["conclusion"] == "cancelled" and not job["runner_name"]

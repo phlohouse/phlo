@@ -25,7 +25,7 @@ This changes nothing. It lists the packages, files and services that will change
 If your version of Phlo is too old to have this command, use the newest one:
 
 ```bash
-uvx --from 'phlo[defaults]' phlo upgrade plan
+uvx --python 3.14 --from 'phlo[defaults]' phlo upgrade plan
 ```
 
 If the plan says it is blocked, it also says why and what to do. The usual reasons:
