@@ -43,7 +43,7 @@ def test_only_a_run_that_lacks_nothing_but_a_mac_is_asked_for_again(
             return {}
         if "/jobs?" in args[0]:
             return {"jobs": jobs}
-        assert "macos.yml/runs?branch=main" in args[0]
+        assert "macos.yml/runs?event=schedule" in args[0]
         return {"workflow_runs": [{"id": 7, "status": status, "html_url": "https://run/7"}]}
 
     monkeypatch.setattr(macos_runs, "github", github)
@@ -61,3 +61,10 @@ def test_the_workflow_names_its_mac_jobs_as_the_script_expects() -> None:
     jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].values()
     named = {job["name"] for job in jobs if job["name"].startswith(macos_runs.PREFIX)}
     assert named == {job["name"] for job in jobs if job["runs-on"].startswith("macos")} != set()
+
+
+def test_only_the_schedule_starts_a_mac() -> None:
+    for name in (macos_runs.WORKFLOW, "macos-ask-again.yml"):
+        workflow = yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text("utf-8"))
+        # YAML reads the key `on` as true.
+        assert set(workflow[True]) == {"schedule"}, name

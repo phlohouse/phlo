@@ -309,7 +309,8 @@ a puddle without containers and the course on Apple Silicon, and a lake and a po
 Colima on Intel. GitHub often has no Mac free and cancels a job after 15 minutes
 of waiting, so **macOS, ask again** (`macos-ask-again.yml`) asks for those jobs
 again each hour. Only a real failure opens an issue
-(`ci: daily macOS run is failing`).
+(`ci: daily macOS run is failing`). Only the schedule can start it, and
+no pull request, Nightly or release check uses a Mac.
 
 ### Release
 
