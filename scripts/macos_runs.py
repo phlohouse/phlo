@@ -2,7 +2,8 @@
 """Tell a macOS run that GitHub had no Mac for apart from one that failed, and ask again.
 
 GitHub cancels a job that waits 15 minutes for a hosted macOS runner. ``rerun`` asks
-again for those jobs of the latest run on main, and leaves a run with a failure alone.
+again for those jobs of the latest runs on main, back to one of all jobs, and leaves a
+run with a failure alone.
 ``outcome`` prints what a run says about phlo: green, red, or none while jobs are missing.
 """
 
@@ -38,6 +39,10 @@ def outcome(jobs: list[dict[str, Any]]) -> tuple[str, list[str]]:
     return ("none" if missing else "green"), missing
 
 
+def _left_out(job: dict[str, Any]) -> bool:
+    return job["name"].startswith(PREFIX) and job["conclusion"] == "skipped"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["outcome", "rerun"])
@@ -48,17 +53,21 @@ def main() -> None:
     if args.command == "outcome":
         print(outcome(github(f"{api}/runs/{args.run}/jobs?per_page=100")["jobs"])[0])
         return
-    runs = github(f"{api}/workflows/{WORKFLOW}/runs?branch=main&per_page=1")["workflow_runs"]
-    if not runs or runs[0]["status"] != "completed":
-        print("No finished macOS run on main.")
-        return
-    run = runs[0]
-    state, missing = outcome(github(f"{api}/runs/{run['id']}/jobs?per_page=100")["jobs"])
-    if state != "none":
-        print(f"Nothing to ask for again: {run['html_url']} is {state}.")
-        return
-    print(f"No Mac was free for {', '.join(missing)} in {run['html_url']}. Asking again.")
-    github("-X", "POST", f"{api}/runs/{run['id']}/rerun-failed-jobs")
+    runs = github(f"{api}/workflows/{WORKFLOW}/runs?branch=main&per_page=10")["workflow_runs"]
+    for run in runs:
+        if run["status"] != "completed":
+            print(f"Not finished yet: {run['html_url']}.")
+            return
+        jobs = github(f"{api}/runs/{run['id']}/jobs?per_page=100")["jobs"]
+        state, missing = outcome(jobs)
+        if state == "none":
+            print(f"No Mac was free for {', '.join(missing)} in {run['html_url']}. Asking again.")
+            github("-X", "POST", f"{api}/runs/{run['id']}/rerun-failed-jobs")
+        else:
+            print(f"Nothing to ask for again: {run['html_url']} is {state}.")
+        # A run by hand of some jobs must not hide the last run of all of them.
+        if not any(_left_out(job) for job in jobs):
+            return
 
 
 if __name__ == "__main__":

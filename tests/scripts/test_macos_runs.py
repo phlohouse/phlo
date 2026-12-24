@@ -56,6 +56,29 @@ def test_only_a_run_that_lacks_nothing_but_a_mac_is_asked_for_again(
     assert posts == (again if outcome == "none" and status == "completed" else [])
 
 
+def test_a_run_of_some_jobs_does_not_hide_the_last_run_of_all(monkeypatch) -> None:
+    left_out = {"name": "macos / tests", "conclusion": "skipped", "runner_name": ""}
+    jobs = {3: [MISSING, left_out], 2: [PASSED, MISSING], 1: [PASSED, MISSING]}
+    posts = []
+
+    def github(*args):
+        if args[0] == "-X":
+            posts.append(args[2])
+            return {}
+        if "/jobs?" in args[0]:
+            return {"jobs": jobs[int(args[0].split("/runs/")[1].split("/")[0])]}
+        return {
+            "workflow_runs": [
+                {"id": run, "status": "completed", "html_url": f"https://run/{run}"} for run in jobs
+            ]
+        }
+
+    monkeypatch.setattr(macos_runs, "github", github)
+    monkeypatch.setattr(sys, "argv", ["macos", "rerun", "--repository", "o/r"])
+    macos_runs.main()
+    assert posts == [f"repos/o/r/actions/runs/{run}/rerun-failed-jobs" for run in (3, 2)]
+
+
 def test_the_workflow_names_its_mac_jobs_as_the_script_expects() -> None:
     path = ROOT / ".github" / "workflows" / macos_runs.WORKFLOW
     jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].values()
