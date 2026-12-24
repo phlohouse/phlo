@@ -160,7 +160,7 @@ def going_with(
     return dependents, helpers
 
 
-def _is_job(rendered: Mapping[str, Any]) -> bool:
+def is_job(rendered: Mapping[str, Any]) -> bool:
     """Whether a service only runs once, to prepare something for another."""
     return str(rendered.get("restart")) == "no"
 
@@ -216,8 +216,8 @@ def plan_change(
             name for name in running if host_identity_home(rendered.get(name)) is not None
         } - stopping
     change = ServiceChange(
-        starts=_parts(services, (name for name in new if not _is_job(rendered[name]))),
-        prepares=_parts(services, (name for name in new if _is_job(rendered[name]))),
+        starts=_parts(services, (name for name in new if not is_job(rendered[name]))),
+        prepares=_parts(services, (name for name in new if is_job(rendered[name]))),
         stops=_parts(services, stopping & running),
         restarts=_parts(services, restarts),
         packages=packages,
