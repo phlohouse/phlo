@@ -34,3 +34,7 @@ Roles and their rules were in `.phlo/authorization/`, next to generated files th
 - **Later files win over earlier ones.** Rejected: which value counts would depend on file names.
 - **A folder such as `phlo.d/` that is always read.** Rejected: it adds a place to look in every project, while `include` says in the main file what else there is.
 - **Merge every list.** Rejected: for most lists, such as the services that are on, two halves in two files are a mistake.
+
+## Related
+
+- [ADR 0173](0173-shared-project-files-and-typed-settings.md) says which project files are shared and which are private. This changes one part of it: roles and their rules are no longer in `.phlo/`.
