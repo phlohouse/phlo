@@ -127,7 +127,7 @@ def quick_commands(selection: dict[str, object], paths: set[str]) -> list[list[s
             checks.append(EXAMPLE_LOCKS)
     if selection["frontend"]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
-        checks.append(["npm", "--prefix", OBSERVATORY, "run", "test"])
+        checks.extend(["npm", "--prefix", OBSERVATORY, "run", task] for task in ("knip", "test"))
     if selection["docs"]:
         checks.append(["python3", "scripts/check_markdown_links.py"])
         checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])
