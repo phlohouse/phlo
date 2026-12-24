@@ -793,7 +793,7 @@ export function startApiFixture({
       recovered_count: 0,
       retrying_count: 0,
       never_loaded_count: 0,
-      teams: [{ team: 'warehouse', count: 2 }],
+      teams: [{ team: 'warehouse', count: 2, files: 0 }],
       affected: ['bronze/orders', 'bronze/refunds'],
       jobs: [],
     }
@@ -842,6 +842,7 @@ export function startApiFixture({
       duration_seconds: 31,
       tables: ['bronze/orders'],
       table_count: 1,
+      file_count: 0,
       teams: ['warehouse'],
       partition: null,
       reason_id: reason.id,
@@ -973,6 +974,7 @@ export function startApiFixture({
         next_at: null,
         tables: ['bronze/orders', 'bronze/refunds'].map((asset_id) => ({
           asset_id,
+          kind: 'table',
           team: 'warehouse',
           state: 'failed',
           run_id: 'run-orders',
@@ -984,6 +986,7 @@ export function startApiFixture({
         })),
         retry_run_ids: ['run-orders'],
         downstream_count: 0,
+        downstream_files: 0,
       },
       '/api/v1/runs/run-orders/story': {
         env,
@@ -994,6 +997,7 @@ export function startApiFixture({
         tables: [
           {
             asset_id: 'bronze/orders',
+            kind: 'table',
             team: 'warehouse',
             state: 'failed',
             duration_seconds: 31,

@@ -7,7 +7,7 @@ import { tableName } from './words'
 
 const recentSchema = z.array(
   z.object({
-    kind: z.enum(['table', 'notebook', 'job']),
+    kind: z.enum(['table', 'file', 'notebook', 'job']),
     id: z.string(),
     label: z.string(),
   }),
@@ -15,6 +15,8 @@ const recentSchema = z.array(
 export type Recent = z.infer<typeof recentSchema>[number]
 
 const kept = 4
+/** Tables and exported files have the same kind of page. */
+const pageOf = ({ kind }: Recent) => (kind === 'file' ? 'table' : kind)
 const keyFor = (env: string) => `phlo:recent:${env}`
 const parse = (stored: unknown) => recentSchema.safeParse(stored).data ?? []
 
@@ -41,6 +43,15 @@ export function recentOf(
   return null
 }
 
+const exportPageSchema = z.object({
+  asset: z.object({ id: z.string(), exported: z.object({}) }),
+})
+/** The exported file that is open. Its address is like that of a table. */
+const exportedFile = (pages: Array<{ loaderData?: unknown }>) =>
+  pages
+    .map(({ loaderData }) => exportPageSchema.safeParse(loaderData).data)
+    .find(Boolean)?.asset.id
+
 const readRecent = (env: string) =>
   parse(JSON.parse(window.localStorage.getItem(keyFor(env)) ?? '[]'))
 
@@ -49,26 +60,30 @@ export const forgetRecent = (env: string, table: string) =>
   remember(
     keyFor(env),
     readRecent(env).filter(
-      (item) => item.kind !== 'table' || item.id !== table,
+      (item) => pageOf(item) !== 'table' || item.id !== table,
     ),
   )
 
 export function useRecent(env: string) {
   const items = useRemembered(keyFor(env), parse)
   const location = useRouterState({ select: (state) => state.location })
+  const file = useRouterState({
+    select: ({ matches }) => exportedFile(matches),
+  })
   React.useEffect(() => {
-    const opened = recentOf(location.pathname, location.search)
-    if (!opened) return
+    const page = recentOf(location.pathname, location.search)
+    if (!page) return
+    const opened: Recent = page.id === file ? { ...page, kind: 'file' } : page
     const before = readRecent(env)
     remember(
       keyFor(env),
       [
         opened,
         ...before.filter(
-          (item) => item.kind !== opened.kind || item.id !== opened.id,
+          (item) => pageOf(item) !== pageOf(opened) || item.id !== opened.id,
         ),
       ].slice(0, kept),
     )
-  }, [env, location])
+  }, [env, file, location])
   return items
 }

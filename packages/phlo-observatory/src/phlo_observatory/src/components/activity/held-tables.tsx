@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { moment } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { number, tableName, teamName } from '@/lib/words'
-import { LayerSwatch } from '@/components/phlo/status'
+import { KindMark } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import { DataTable, rowLinkClass } from '@/components/ui/table'
 import type { Column } from '@/components/ui/table'
@@ -14,11 +14,15 @@ import type { Env } from '@/lib/data/types'
 type HeldTable = ReasonDetail['tables'][number]
 
 const showsFrom = (table: HeldTable, zone: string, now: string) => {
-  if (table.state === 'recovered') return 'Loaded since'
-  if (table.state === 'retrying') return 'Loading now'
+  const file = table.kind === 'file'
+  if (table.state === 'recovered')
+    return file ? 'Written since' : 'Loaded since'
+  if (table.state === 'retrying') return file ? 'Being written' : 'Loading now'
   return table.last_worked_at
     ? moment(table.last_worked_at, zone, now)
-    : 'Never loaded'
+    : file
+      ? 'Never written'
+      : 'Never loaded'
 }
 
 export function HeldTables({
@@ -43,7 +47,7 @@ export function HeldTables({
       title: (table) => table.asset_id,
       cell: (table) => (
         <span className="flex min-w-0 items-center gap-2">
-          {table.layer ? <LayerSwatch layer={table.layer} /> : null}
+          <KindMark kind={table.kind} layer={table.layer} />
           <Link
             to="/assets/$assetId"
             params={{ assetId: table.asset_id }}
@@ -60,7 +64,7 @@ export function HeldTables({
       head: 'Team',
       width: '90px',
       title: (table) => table.team,
-      cell: (table) => teamName(table.team),
+      cell: (table) => (table.kind === 'file' ? '' : teamName(table.team)),
     },
     {
       key: 'from',
@@ -76,7 +80,7 @@ export function HeldTables({
       width: '72px',
       kind: 'number',
       phone: 'hide',
-      cell: (table) => number(table.uses),
+      cell: (table) => (table.kind === 'file' ? '' : number(table.uses)),
     },
   ]
   if (tables.some(({ description }) => description))
@@ -90,7 +94,7 @@ export function HeldTables({
     })
   return (
     <DataTable
-      label="Tables it holds up"
+      label="What it holds up"
       frameless
       stacks
       rows={all ? tables : tables.slice(0, first)}

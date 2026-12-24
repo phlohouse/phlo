@@ -20,6 +20,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import json
+import re
 import shutil
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
@@ -235,6 +236,25 @@ def _hold_for_publication(
     return record
 
 
+def held_export(record: str, project_root: Path) -> dict[str, Any] | None:
+    """Read what happened to a set that waited for its write-audit-publish run.
+
+    ``record`` is the ``phlo/export_held_until_published`` value. The run may have
+    written it where the project has another path, so the file is looked up in
+    ``project_root``. None when there is no readable record.
+    """
+    path = Path(record)
+    if not re.fullmatch(r"[0-9a-f]{64}", path.parent.name):
+        return None
+    try:
+        found = json.loads(
+            (project_root / _WAP_EXPORTS / path.parent.name / path.name).read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, dict) else None
+
+
 def release_wap_exports(logical_run_id: str, project_root: Path | None = None) -> dict[str, Any]:
     """Make a published WAP run's export sets current and deliver them.
 
@@ -268,15 +288,29 @@ def release_wap_exports(logical_run_id: str, project_root: Path | None = None) -
         _make_current(root, manifest_path)
         names = tuple(record.get("deliver_to") or ())
         if names:
-            from phlo.export_delivery import ExportDeliveryFailed, build_delivery, deliver
+            from phlo.export_delivery import (
+                ExportDeliveryFailed,
+                ExportsConfigError,
+                build_delivery,
+                deliver,
+            )
 
             try:
                 record["deliveries"] = deliver(
                     build_delivery(_read_manifest(manifest_path), manifest_path),
                     _resolve_delivery_targets(names),
                 )
-            except ExportDeliveryFailed as exc:
-                record["deliveries"] = exc.results
+            except (ExportDeliveryFailed, ExportsConfigError) as exc:
+                # A destination that phlo.yaml no longer describes fails before anything is
+                # sent. It must not stop the other sets of the run.
+                record["deliveries"] = (
+                    exc.results
+                    if isinstance(exc, ExportDeliveryFailed)
+                    else [
+                        {"destination": target, "status": "failed", "error": str(exc)}
+                        for target in names
+                    ]
+                )
                 outcome[name] = f"delivery failed: {exc}"
                 logger.warning("wap_export_delivery_failed", export=name, error=str(exc))
                 record_path.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")

@@ -44,6 +44,8 @@ ReasonKind = Literal[
 TableState = Literal["failed", "held", "retrying", "recovered"]
 TableStanding = Literal["stopped", "late", "never_loaded", "up_to_date"]
 Layer = Literal["bronze", "silver", "gold"]
+# A table in the lakehouse, or files that an export writes and sends out of it.
+AssetKind = Literal["table", "file"]
 
 STATES: Mapping[str, RunState] = {
     "SUCCESS": "worked",
@@ -72,6 +74,7 @@ class ReasonTable(WireModel):
     """One table a reason stopped, with the run that shows its latest try."""
 
     asset_id: str
+    kind: AssetKind
     team: str
     state: TableState
     run_id: str
@@ -94,6 +97,8 @@ class ReasonJob(WireModel):
 class TeamCount(WireModel):
     team: str
     count: int = Field(ge=0)
+    # Those of them that are exported files, and not tables.
+    files: int = Field(ge=0)
 
 
 class ActivityBucket(WireModel):
@@ -145,6 +150,8 @@ class ReasonDetail(FailureReason):
     retry_run_ids: list[str]
     # Tables built from the stopped ones, which still show their last good data.
     downstream_count: int = Field(ge=0)
+    # Exported files made from them, which still hold the last good data.
+    downstream_files: int = Field(ge=0)
 
 
 class TableLoad(WireModel):
@@ -167,6 +174,8 @@ class ActivityRun(WireModel):
     duration_seconds: float | None = Field(ge=0)
     tables: list[str]
     table_count: int = Field(ge=0)
+    # Those of them that are exported files, and not tables.
+    file_count: int = Field(ge=0)
     teams: list[str]
     partition: str | None
     reason_id: str | None = None
@@ -178,7 +187,7 @@ class ActivityRun(WireModel):
 
 @dataclass(slots=True)
 class Table:
-    """One table of the environment, for counting, finding and mapping."""
+    """One table or export of the environment, for counting, finding and mapping."""
 
     team: str
     owned: bool
@@ -193,6 +202,7 @@ class Table:
     updated_at: datetime | None = None
     columns: tuple[str, ...] = ()
     reports: tuple[str, ...] = ()
+    kind: AssetKind = "table"
 
 
 @dataclass(slots=True)
@@ -247,6 +257,18 @@ class Scene:
     def team(self, asset: str) -> str:
         known = self.tables.get(asset)
         return known.team if known is not None else NO_TEAM
+
+    def kind(self, asset: str) -> AssetKind:
+        known = self.tables.get(asset)
+        return known.kind if known is not None else "table"
+
+    def files(self, assets: Iterable[str]) -> int:
+        """How many of these are exported files."""
+        return count_files(self.tables, assets)
+
+    def only_tables(self) -> dict[str, Table]:
+        """What the environment holds, without the files that leave it."""
+        return {asset: table for asset, table in self.tables.items() if table.kind == "table"}
 
     def never_loaded(self, asset: str) -> bool:
         table = self.tables.get(asset)
@@ -388,6 +410,7 @@ async def _read_inventory(
             updated_at=asset.last_materialization_at or asset.freshness_observed_at,
             columns=columns[asset.id],
             reports=tuple(asset.reports),
+            kind="file" if asset.exported is not None else "table",
         )
         for asset in sorted(assets, key=lambda asset: asset.id)
         if not asset.is_source
@@ -397,7 +420,7 @@ async def _read_inventory(
 async def inventory(
     request: Request, env: Environment, target: EnvironmentTarget, allowed: frozenset[str]
 ) -> dict[str, Table]:
-    """The environment's tables.
+    """The environment's tables, and the files it exports.
 
     Listing hundreds of tables takes the orchestrator seconds. A list a few
     minutes old still says which team a table belongs to, so it is used while
@@ -627,10 +650,16 @@ def downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
 # -- summaries ---------------------------------------------------------------------------------
 
 
-def team_counts(teams: Iterable[str]) -> list[TeamCount]:
+def count_files(tables: Mapping[str, Table], assets: Iterable[str]) -> int:
+    return sum(asset in tables and tables[asset].kind == "file" for asset in assets)
+
+
+def team_counts(scene: Scene, assets: set[str]) -> list[TeamCount]:
+    counts = Counter(scene.team(asset) for asset in assets)
+    files = Counter(scene.team(asset) for asset in assets if scene.kind(asset) == "file")
     return [
-        TeamCount(team=team, count=count)
-        for team, count in sorted(Counter(teams).items(), key=lambda item: (-item[1], item[0]))
+        TeamCount(team=team, count=count, files=files[team])
+        for team, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
     ]
 
 
@@ -690,7 +719,7 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     recovered_count=len(stopped) - len(standing),
                     retrying_count=sum(stopped[asset].state == "retrying" for asset in standing),
                     never_loaded_count=sum(scene.never_loaded(asset) for asset in standing),
-                    teams=team_counts(scene.team(asset) for asset in set(affected)),
+                    teams=team_counts(scene, set(affected)),
                     affected=sorted(set(affected))[:LISTED_TABLES],
                     jobs=[
                         ReasonJob(job_id=job, state=stop.state, run_id=stop.seen.run.run_id)

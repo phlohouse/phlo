@@ -224,6 +224,9 @@ function PickedTable({
   onCentre: (asset: string) => void
 }) {
   const id = table.asset_id
+  const updated = table.state
+    ? updatedWords({ ...table, state: table.state }, zone, now)
+    : ''
   return (
     <>
       <PickHeader
@@ -244,7 +247,11 @@ function PickedTable({
                 to="/assets/$assetId"
                 params={{ assetId: id }}
                 search={{ env, dialog: 'materialize' }}
-                title="Run it and what it feeds"
+                title={
+                  table.kind === 'file'
+                    ? 'Write it again'
+                    : 'Run it and what it feeds'
+                }
                 className={buttonVariants({ variant: 'outline' })}
               >
                 <PlayIcon /> Run
@@ -271,14 +278,21 @@ function PickedTable({
           {table.state ? (
             <Facts
               keyWidth={72}
-              items={[
-                [
-                  'Updated',
-                  updatedWords({ ...table, state: table.state }, zone, now),
-                ],
-                ['Team', teamName(table.team)],
-                ['Used', <>{counted(table.uses, 'time')} in the last 7 days</>],
-              ]}
+              items={
+                table.kind === 'file'
+                  ? [
+                      ['What', 'A file that is written from the tables'],
+                      ['Written', updated],
+                    ]
+                  : [
+                      ['Updated', updated],
+                      ['Team', teamName(table.team)],
+                      [
+                        'Used',
+                        <>{counted(table.uses, 'time')} in the last 7 days</>,
+                      ],
+                    ]
+              }
             />
           ) : null}
         </Block>
@@ -326,16 +340,22 @@ function PickedGroup({
 function IfItBroke({ map }: { map: TableMap }) {
   const name = tableName(map.centre.asset_id)
   const first = map.first_to_notice
+  const files = map.files
+    ? `${counted(map.files, 'exported file')} would ${first ? 'also ' : ''}not be written.`
+    : ''
   return (
     <Block title={`If ${name} broke`}>
       <Said>
-        {first
-          ? `${map.teams.length === 1 ? `${teamName(map.teams[0] ?? '')} would` : `${number(map.teams.length)} teams would`} see old numbers. ${
-              first.uses
-                ? `The first to notice would be ${teamName(first.team)}, in ${tableName(first.asset_id)}.`
-                : ''
-            }`
-          : 'Nothing else would go stale, because nothing is built from it.'}
+        {map.centre.kind === 'file'
+          ? 'Whoever uses the file would keep the last one.'
+          : first
+            ? `${map.teams.length === 1 ? `${teamName(map.teams[0] ?? '')} would` : `${number(map.teams.length)} teams would`} see old numbers. ${
+                first.uses
+                  ? `The first to notice would be ${teamName(first.team)}, in ${tableName(first.asset_id)}.`
+                  : ''
+              } ${files}`
+            : files ||
+              'Nothing else would go stale, because nothing is built from it.'}
       </Said>
     </Block>
   )

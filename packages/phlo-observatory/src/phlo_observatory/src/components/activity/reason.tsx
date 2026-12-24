@@ -1,11 +1,26 @@
 /** Says in words why loads failed. */
 import { standingJobs } from '@/lib/reasons'
 import { formatJobLabel } from '@/lib/utils'
-import { are, counted, listed, tableName, teamName } from '@/lib/words'
+import {
+  are,
+  counted,
+  listed,
+  tableName,
+  tablesAndFiles,
+  teamName,
+} from '@/lib/words'
 import type { FailureReason } from '@/lib/data/api/activity'
 
+/** How many exported files a reason stops. */
+export const filesIn = ({ teams }: Pick<FailureReason, 'teams'>) =>
+  teams.reduce((sum, { files }) => sum + files, 0)
+
 /** "38 tables in 3 teams", or the names when there are few. */
-export function stoppedTables(reason: FailureReason, stopped: number) {
+export function stoppedTables(
+  reason: FailureReason,
+  stopped: number,
+  files = filesIn(reason),
+) {
   if (stopped <= 3 && reason.affected.length >= stopped)
     return listed(reason.affected.slice(0, stopped).map(tableName))
   const teams = reason.teams
@@ -15,7 +30,7 @@ export function stoppedTables(reason: FailureReason, stopped: number) {
       : teams[0]
         ? ` in ${teamName(teams[0].team)}`
         : ''
-  return `${counted(stopped, 'table')}${where}`
+  return `${tablesAndFiles(stopped, files)}${where}`
 }
 
 const why: Record<FailureReason['kind'], string> = {
@@ -36,6 +51,10 @@ export function stillShown(
   stopped = reason.stopped_count,
 ) {
   const never = reason.never_loaded_count
+  if (stopped && filesIn(reason) >= reason.stopped_count)
+    return never >= reason.stopped_count
+      ? `${stopped === 1 ? 'It has' : 'They have'} never been written`
+      : 'What was written before stays as it is'
   if (never >= reason.stopped_count)
     return stopped === 1 ? 'It has never loaded' : 'They have never loaded'
   if (never && stopped > 1)
@@ -74,7 +93,7 @@ export function reasonStory(
 
 function tableStory(reason: FailureReason, stopped: number) {
   if (reason.retrying_count === reason.stopped_count)
-    return `${stoppedTables(reason, stopped)} ${are(stopped)} being loaded again now.`
+    return `${stoppedTables(reason, stopped)} ${are(stopped)} being ${filesIn(reason) >= reason.stopped_count ? 'written' : 'loaded'} again now.`
   const said =
     stopped === 1
       ? why[reason.kind]
@@ -82,5 +101,9 @@ function tableStory(reason: FailureReason, stopped: number) {
           .replace(/^read /, 'reads ')
           .replace('loading them', 'loading it')
       : why[reason.kind]
-  return `${stoppedTables(reason, stopped)} ${said} ${stillShown(reason, stopped)}.`
+  const words =
+    filesIn(reason) >= reason.stopped_count
+      ? said.replace('loaded', 'written').replace('loading', 'writing')
+      : said
+  return `${stoppedTables(reason, stopped)} ${words} ${stillShown(reason, stopped)}.`
 }

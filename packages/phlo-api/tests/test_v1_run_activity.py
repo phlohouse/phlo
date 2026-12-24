@@ -189,8 +189,8 @@ def test_one_source_that_is_down_is_one_reason(lakehouse) -> None:
         ("The column clicks is missing", 1, 1),
     ]
     assert found["reasons"][0]["teams"] == [
-        {"team": "shop", "count": 3},
-        {"team": "finance", "count": 1},
+        {"team": "shop", "count": 3, "files": 0},
+        {"team": "finance", "count": 1, "files": 0},
     ]
     assert found["tables"]["stopped"] == 5
     assert found["complete"] is True

@@ -4,7 +4,10 @@ import { Skeleton } from '@/components/ui/separator'
 import type * as React from 'react'
 import type { Read } from '@/lib/use-read'
 
-/** An answer once it is there, and until then a few grey lines, or why there is none. */
+/**
+ * An answer once it is there, and until then a few grey lines, or why there is none.
+ * The course's browser check calls a page with `data-check="unread"` on it broken.
+ */
 export function Ready<T>({
   read,
   lines = 3,
@@ -15,7 +18,7 @@ export function Ready<T>({
   children: (value: T) => React.ReactNode
 }) {
   if (read.value !== null) return children(read.value)
-  if (read.error) return <Said>{read.error}</Said>
+  if (read.error) return <Said data-check="unread">{read.error}</Said>
   if (!read.pending) return null
   return (
     <div

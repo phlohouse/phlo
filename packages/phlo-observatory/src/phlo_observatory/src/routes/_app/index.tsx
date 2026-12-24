@@ -428,14 +428,16 @@ function Home({
 type LineProps = { picked: boolean; onPick: () => void }
 
 function ProblemLine({
-  problem: { reason, stopped, jobs },
+  problem: { reason, stopped, files, jobs },
   activity,
   zone,
   ...line
 }: LineProps & { problem: Problem; activity: Activity; zone: string }) {
   const now = activity.observed_at
   const what = [
-    stopped ? `${stoppedTables(reason, stopped)} ${are(stopped)} behind` : '',
+    stopped
+      ? `${stoppedTables(reason, stopped, files)} ${are(stopped)} behind`
+      : '',
     jobs.length ? `${counted(jobs.length, 'job')} stopped` : '',
   ].filter(Boolean)
   return (
@@ -720,7 +722,7 @@ function ComingUp({
               >
                 {count > 1 ? (
                   <span className="mr-2 font-sans text-[13px]">
-                    {counted(count, 'load')}
+                    {counted(count, 'update')}
                   </span>
                 ) : null}
                 <span className={cn(count > 1 && 'text-muted-foreground')}>

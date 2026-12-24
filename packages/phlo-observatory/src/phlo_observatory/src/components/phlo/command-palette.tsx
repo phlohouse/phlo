@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router'
 import {
   CornerDownLeftIcon,
   DatabaseIcon,
+  FileOutputIcon,
   FileWarningIcon,
   GitBranchIcon,
   PlusIcon,
@@ -26,7 +27,8 @@ import type { Env } from '@/lib/data/types'
 
 type Cmd = {
   id: string
-  group: 'Tables' | 'Jobs' | 'Incidents' | 'Actions' | 'Pages'
+  group:
+    'Tables' | 'Exported files' | 'Jobs' | 'Incidents' | 'Actions' | 'Pages'
   label: string
   mono?: boolean
   hint?: string
@@ -176,14 +178,21 @@ function CommandPalette({
       .then(([tables, pipelines, incidents]) => {
         if (stopped) return
         const commands: Array<Cmd> = [
-          ...tables.map((table): Cmd => ({
+          ...[
+            ...tables.filter(({ kind }) => kind === 'table'),
+            ...tables.filter(({ kind }) => kind === 'file'),
+          ].map((table): Cmd => ({
             id: `table:${table.asset_id}`,
-            group: 'Tables',
+            group: table.kind === 'file' ? 'Exported files' : 'Tables',
             label: table.asset_id,
             mono: true,
             icon: (
               <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
-                <DatabaseIcon className="size-3.5" />
+                {table.kind === 'file' ? (
+                  <FileOutputIcon className="size-3.5" />
+                ) : (
+                  <DatabaseIcon className="size-3.5" />
+                )}
               </span>
             ),
             run: (nav) =>

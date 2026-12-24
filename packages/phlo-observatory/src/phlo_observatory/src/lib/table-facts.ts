@@ -391,8 +391,8 @@ export function happenings(about: TableAbout, versions: AssetSnapshots | null) {
       at: run.at,
       words:
         run.state === 'failed'
-          ? (run.reason ?? 'The load failed')
-          : runWords[run.state],
+          ? (run.reason ?? 'It failed')
+          : (about.table.kind === 'file' ? fileWords : runWords)[run.state],
       failed: run.state === 'failed',
       run: run.run_id,
       partition: run.partition,
@@ -408,6 +408,12 @@ const runWords = {
   worked: 'Loaded',
   running: 'Loading now',
   waiting: 'Waiting to load',
+  cancelled: 'Cancelled',
+}
+const fileWords: typeof runWords = {
+  worked: 'Written',
+  running: 'Being written now',
+  waiting: 'Waiting to be written',
   cancelled: 'Cancelled',
 }
 

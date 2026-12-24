@@ -20,7 +20,7 @@ import { clock, moment } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { counted, number, tableName } from '@/lib/words'
-import { Dot, LayerSwatch } from '@/components/phlo/status'
+import { Dot, KindMark } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import { ColumnBars, Marks, PLACES } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
@@ -71,13 +71,13 @@ export function LoadMarks({
   zone,
   now,
 }: {
-  table: Pick<ListedTable, 'loads' | 'asset_id'>
+  table: Pick<ListedTable, 'loads' | 'asset_id' | 'kind'>
   zone: string
   now: string
 }) {
   return (
     <Marks
-      label={`Last loads of ${tableName(table.asset_id)}: ${loadsWords(table.loads, zone, now)}`}
+      label={`Last loads of ${tableName(table.asset_id)}: ${loadsWords(table.loads, zone, now, table.kind)}`}
       marks={loadMarks(table.loads, zone, now)}
     />
   )
@@ -228,7 +228,7 @@ export function NearLines({
         return (
           <Line
             key={table.asset_id}
-            mark={table.layer ? <LayerSwatch layer={table.layer} /> : null}
+            mark={<KindMark kind={table.kind} layer={table.layer} />}
             aside={
               <span className={cn(behind(table) && 'text-bad-text')}>
                 {table.state

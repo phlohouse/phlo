@@ -133,7 +133,11 @@ export function PanelUnavailable({
   const router = useRouter()
   const [retrying, setRetrying] = React.useState(false)
   return (
-    <Notice tone="warn" className="grid justify-items-start gap-1.5 py-3">
+    <Notice
+      tone="warn"
+      data-check="unread"
+      className="grid justify-items-start gap-1.5 py-3"
+    >
       <div className="font-medium first-letter:uppercase">
         {title} {status}
       </div>

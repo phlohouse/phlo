@@ -29,7 +29,8 @@ NOT_IN_THE_SHOP = re.compile(r"\b(Trino|Nessie|Dagster|MinIO|Docker)\b", re.IGNO
 NAMES_EVERY_TOOL = {"/tools", "/connect"}
 
 # What the page shows now. An alert is how Observatory says that something went wrong, and
-# the button to check again is on what it could not read. A request that failed is one the page made.
+# "unread" is on what it could not read, which can come with a button to check again. A request
+# that failed is one the page made.
 LOOK = r"""(() => {
   const seen = (e) => e.checkVisibility() && e.textContent.trim() !== '';
   // A page that could not load at all has no main part, only what went wrong.
@@ -43,8 +44,11 @@ LOOK = r"""(() => {
       || !!main.querySelector('[aria-busy=true], [data-slot=skeleton]')
       || /(^|\n)(Loading|Reading|Looking (at|for))\b[^\n]*(\n|$)/.test(text),
     alerts: here('[role=alert]').map((e) => e.innerText.trim()),
-    unread: here('[data-check=check-again]')
-      .map((e) => e.parentElement.innerText.trim()),
+    unread: [...new Set([
+      ...here('[data-check=unread]'),
+      ...here('[data-check=check-again]')
+        .map((e) => e.closest('[data-check=unread]') ?? e.parentElement),
+    ])].map((e) => e.innerText.trim()),
     problem: !!document.querySelector('[data-check="page-problem"]'),
     failed: performance.getEntriesByType('resource')
       .filter((e) => e.responseStatus >= 400)
@@ -63,6 +67,7 @@ class Browser:
     screenshots: Path
     problems: list[str] = dataclasses.field(default_factory=list)
     used: list[str] = dataclasses.field(default_factory=list)
+    exported_file: str | None = None
 
     def do(self, *arguments: str) -> dict:
         """One action in the window."""
@@ -140,15 +145,17 @@ class Browser:
             done.add(address)
             waiting += self.open(address)["menu"]
 
-    def first_of(self, listing: str, prefix: str) -> None:
-        """Open the first thing in a list, when there is one."""
+    def first_of(self, listing: str, prefix: str) -> str | None:
+        """Open the first thing in a list, when there is one, and say which."""
         self.do("open", f"{self.base}{listing}")
         self.settled()
         found = self.ask(
             f"document.querySelector('main a[href^={json.dumps(prefix)}]')?.pathname ?? null"
         )
-        if found:
-            self.open(str(found))
+        if not found:
+            return None
+        self.open(str(found))
+        return str(found)
 
     def ask_a_question(self) -> None:
         """Press Run on the Query page with the query that it offers, and get rows back."""
@@ -173,6 +180,7 @@ class Browser:
             self.do("set", "viewport", "1440", "900")
             self.every_page()
             self.first_of("/assets", "/assets/")
+            self.exported_file = self.first_of("/assets?kind=file", "/assets/")
             self.first_of("/runs", "/runs/")
             self.ask_a_question()
         finally:

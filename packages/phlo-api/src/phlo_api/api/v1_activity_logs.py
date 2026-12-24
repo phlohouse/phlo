@@ -64,6 +64,8 @@ class UnusualEntry(WireModel):
     # What a failure stopped: a few of the tables, and how many there are.
     tables: list[str] = Field(default_factory=list)
     table_count: int = Field(default=0, ge=0)
+    # Those of them that are exported files, and not tables.
+    file_count: int = Field(default=0, ge=0)
     teams: list[str]
 
 
@@ -190,6 +192,7 @@ def _unusual(scene: Scene, view: now.View | None) -> list[UnusualEntry]:
             reason_id=reason.id,
             tables=reason.affected,
             table_count=sum(item.count for item in reason.teams),
+            file_count=sum(item.files for item in reason.teams),
             teams=[item.team for item in reason.teams],
         )
         for reason, _ in failure_reasons(scene)

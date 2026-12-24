@@ -3,6 +3,7 @@ import * as React from 'react'
 import {
   CircleCheckIcon,
   ClockIcon,
+  FileOutputIcon,
   GitMergeIcon,
   Grid2X2Icon,
   TrendingUpIcon,
@@ -11,10 +12,12 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
+import type { AssetKind } from '@/lib/data/api/tables'
 import type {
   DayCode,
   IncidentKind,
   IncidentStatus,
+  Layer,
   LayerOrCatalog,
   RunCode,
   Severity,
@@ -203,6 +206,29 @@ const layerSwatch: Record<LayerOrCatalog, string> = {
   silver: 'bg-silver',
   gold: 'bg-gold',
   catalog: 'bg-branch',
+}
+
+/** What stands before a name: the layer of a table, or that it is an exported file. */
+export function KindMark({
+  kind,
+  layer,
+  size = 'sm',
+}: {
+  kind: AssetKind
+  layer: Layer | null
+  size?: 'sm' | 'lg'
+}) {
+  if (kind === 'file')
+    return (
+      <FileOutputIcon
+        aria-label="Exported file"
+        className={cn(
+          'shrink-0 text-muted-foreground',
+          size === 'sm' ? 'size-3' : 'size-3.5',
+        )}
+      />
+    )
+  return layer ? <LayerSwatch layer={layer} size={size} /> : null
 }
 
 export function LayerSwatch({

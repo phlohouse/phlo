@@ -124,6 +124,7 @@ const story = (env) => ({
     duration_seconds: 4,
     tables: [assetId],
     table_count: 1,
+    file_count: 0,
     teams: ['sales'],
     partition: null,
     reason_id: null,

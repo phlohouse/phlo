@@ -46,7 +46,7 @@ function Option({
         {tableName(table.asset_id)}
       </span>
       <span className="shrink-0 text-[12.5px] text-muted-foreground">
-        {teamName(table.team)}
+        {table.kind === 'file' ? 'Exported file' : teamName(table.team)}
       </span>
     </Button>
   )

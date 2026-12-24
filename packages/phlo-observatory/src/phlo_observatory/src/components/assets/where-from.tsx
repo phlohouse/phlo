@@ -2,6 +2,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Heading } from '@/components/ui/heading'
 import { useTimeZone } from '@/lib/time'
+import { exportWords } from '@/lib/exported'
 import { are, counted } from '@/lib/words'
 import { MapDrawing } from '@/components/tables/map'
 import type { ApiAssetDetail } from '@/lib/data/api/assets'
@@ -29,14 +30,18 @@ export function WhereFromTab({
   return (
     <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
       <p className="m-0 text-[13px] text-text-2">
-        {map.built_from.length
-          ? ''
-          : asset.source_name
-            ? `It is loaded straight from its source, ${asset.source_name}. `
-            : 'It isn’t built from another table. '}
+        {asset.exported
+          ? `${exportWords(asset.exported)} `
+          : map.built_from.length
+            ? ''
+            : asset.source_name
+              ? `It is loaded straight from its source, ${asset.source_name}. `
+              : 'It isn’t built from another table. '}
         {map.depends
           ? `${counted(map.depends, 'thing')} ${are(map.depends, 'depends', 'depend')} on it.`
-          : 'Nothing depends on it yet.'}{' '}
+          : asset.exported
+            ? ''
+            : 'Nothing depends on it yet.'}{' '}
         <Link to="/map" search={{ env, table: asset.id }}>
           Open the map
         </Link>

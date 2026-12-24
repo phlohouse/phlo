@@ -4,6 +4,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   DatabaseIcon,
+  FileOutputIcon,
   NotebookIcon,
   SearchIcon,
   WorkflowIcon,
@@ -248,6 +249,7 @@ function Area({
 
 const recentIcon = {
   table: DatabaseIcon,
+  file: FileOutputIcon,
   notebook: NotebookIcon,
   job: WorkflowIcon,
 }
@@ -262,7 +264,7 @@ function RecentLink({ item, env }: { item: Recent; env: Env }) {
       </span>
     </>
   )
-  if (item.kind === 'table')
+  if (item.kind === 'table' || item.kind === 'file')
     return (
       <Link
         to="/assets/$assetId"

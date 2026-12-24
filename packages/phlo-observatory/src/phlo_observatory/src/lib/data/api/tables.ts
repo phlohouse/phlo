@@ -28,8 +28,13 @@ export const tableStandingSchema = z.enum([
   'never_loaded',
 ])
 
+/** A table in the lakehouse, or a file that is sent out of it. */
+const assetKindSchema = z.enum(['table', 'file'])
+export type AssetKind = z.infer<typeof assetKindSchema>
+
 const listedTableSchema = z.object({
   asset_id: z.string(),
+  kind: assetKindSchema,
   relation: z.string().nullable(),
   team: z.string(),
   owned: z.boolean(),
@@ -56,6 +61,8 @@ export const tablePageSchema = z.object({
   total: count,
   attention: count,
   never_loaded: count,
+  /** Exported files, which none of the other numbers count. */
+  files: count,
   teams: z.array(
     z.object({ team: z.string(), tables: count, attention: count }),
   ),
@@ -79,6 +86,7 @@ const tableListsSchema = z.object({
 
 const mapTableSchema = z.object({
   asset_id: z.string(),
+  kind: assetKindSchema,
   inside: z.boolean(),
   team: z.string(),
   description: z.string().nullable(),
@@ -89,7 +97,7 @@ const mapTableSchema = z.object({
 })
 const mapGroupSchema = z.object({
   id: z.string(),
-  kind: z.enum(['more', 'team', 'teams', 'reports']),
+  kind: z.enum(['more', 'team', 'teams', 'files', 'reports']),
   team: z.string().nullable(),
   count,
   names: z.array(z.string()),
@@ -109,6 +117,8 @@ export const tableMapSchema = z.object({
   further: mapColumnSchema,
   edges: z.array(z.object({ source: z.string(), target: z.string() })),
   depends: count,
+  /** How many exported files are made from the centre. */
+  files: count,
   teams: z.array(z.string()),
   first_to_notice: mapTableSchema.nullable(),
 })
@@ -150,6 +160,8 @@ export type MapGroup = z.infer<typeof mapGroupSchema>
 const tablesFilter = z.object({
   env: environmentSchema,
   q: z.string().max(200).optional(),
+  /** Without it, both tables and exported files are found. */
+  kind: assetKindSchema.optional(),
   team: z.string().optional(),
   state: tableStandingSchema.optional(),
   layer: layerNameSchema.optional(),
@@ -196,25 +208,33 @@ export const readTableMap = (request: z.infer<typeof tableMapRequest>) =>
     timeoutMs: 30_000,
   })
 
-/** Every table there is, for choosing from. */
+/** Every table there is, for choosing from, and every exported file as well when asked to. */
 export async function readAllTables(
   env: string,
   sort: 'name' | 'used' = 'name',
+  kind: AssetKind | null = 'table',
 ) {
   const limit = 1000
   const found: Array<ListedTable> = []
   for (;;) {
-    const page = await readTables({ env, sort, limit, offset: found.length })
+    const page = await readTables({
+      env,
+      sort,
+      kind: kind ?? undefined,
+      limit,
+      offset: found.length,
+    })
     found.push(...page.items)
     if (!page.items.length || found.length >= page.matched) return found
   }
 }
 
+/** Everything that has a page of its own: tables, and exported files. */
 export const getAllTables = createServerFn({ method: 'GET' })
   .validator(
     z.object({ env: environmentSchema, sort: z.enum(['name', 'used']) }),
   )
-  .handler(({ data }) => readAllTables(data.env, data.sort))
+  .handler(({ data }) => readAllTables(data.env, data.sort, null))
 
 export const getTables = createServerFn({ method: 'GET' })
   .validator(tablesFilter)

@@ -5,7 +5,7 @@ import { edgePath, layoutMap, mapColumns, nodeHeight } from '@/lib/map-layout'
 import { updatedWords } from '@/lib/table-words'
 import { cn } from '@/lib/utils'
 import { counted, number, tableName, teamName } from '@/lib/words'
-import { LayerSwatch } from '@/components/phlo/status'
+import { KindMark } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import type { MapNode, Placed } from '@/lib/map-layout'
 import type { MapGroup, MapTable, TableMap } from '@/lib/data/api/tables'
@@ -13,6 +13,7 @@ import type { MapGroup, MapTable, TableMap } from '@/lib/data/api/tables'
 export function groupName(group: MapGroup) {
   if (group.kind === 'team') return teamName(group.team ?? 'No team')
   if (group.kind === 'teams') return 'Other teams'
+  if (group.kind === 'files') return 'Exported files'
   if (group.kind === 'reports') return 'Reports'
   return `${number(group.count)} more`
 }
@@ -20,13 +21,15 @@ export function groupName(group: MapGroup) {
 const groupWords = (group: MapGroup) =>
   group.kind === 'more'
     ? 'Used less often'
-    : group.kind === 'reports'
+    : group.kind === 'reports' || group.kind === 'files'
       ? `${number(group.count)} of them`
       : counted(group.count, 'table')
 
 /** How a table on the map is doing, or how much it is used when that is well. */
 function tableWords(table: MapTable, zone: string, now: string) {
   if (!table.state) return 'From outside'
+  if (table.kind === 'file')
+    return `File, ${updatedWords({ ...table, state: table.state }, zone, now)}`
   if (table.state !== 'up_to_date' || !table.uses)
     return `${teamName(table.team)}, ${updatedWords({ ...table, state: table.state }, zone, now)}`
   return `Used ${counted(table.uses, 'time')}`
@@ -42,8 +45,8 @@ function NodeLabel({ node }: { node: MapNode }) {
     )
   return (
     <>
-      {node.table.layer ? (
-        <LayerSwatch layer={node.table.layer} size="lg" />
+      {node.table.layer || node.table.kind === 'file' ? (
+        <KindMark kind={node.table.kind} layer={node.table.layer} size="lg" />
       ) : node.table.inside ? null : (
         <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
       )}

@@ -55,6 +55,35 @@ def test_a_broken_page_is_a_problem(
     assert len(problems) == 1 and said in problems[0]
 
 
+def test_a_part_that_could_not_be_read_is_looked_for() -> None:
+    """An error in one part of a page has no alert, only this mark or a button."""
+    ui = ROOT / "packages/phlo-observatory/src/phlo_observatory/src/components"
+    assert "[data-check=unread]" in course_browser.LOOK
+    assert "[data-check=check-again]" in course_browser.LOOK
+    for part in ("ui/ready.tsx", "phlo/states.tsx"):
+        assert 'data-check="unread"' in (ui / part).read_text(encoding="utf-8")
+
+
+def test_the_page_of_an_exported_file_is_opened(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    browser = course_browser.Browser("http://localhost:3001", tmp_path)
+    monkeypatch.setattr(browser, "do", lambda *_: {})
+    monkeypatch.setattr(browser, "settled", lambda: FINE)
+    monkeypatch.setattr(browser, "every_page", lambda: None)
+    monkeypatch.setattr(browser, "ask_a_question", lambda: None)
+    monkeypatch.setattr(browser, "open", lambda address: opened.append(address))
+    opened: list[str] = []
+
+    monkeypatch.setattr(browser, "ask", lambda _: "/assets/daily_sales_file")
+    browser.use()
+    assert browser.exported_file == "/assets/daily_sales_file" and browser.exported_file in opened
+
+    monkeypatch.setattr(browser, "ask", lambda _: None)
+    browser.use()
+    assert browser.exported_file is None
+
+
 def test_what_broke_in_the_page_is_a_problem(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

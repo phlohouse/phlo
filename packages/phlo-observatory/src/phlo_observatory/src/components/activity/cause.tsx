@@ -7,12 +7,19 @@ import { isRetrying, isStanding } from '@/lib/reasons'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { formatJobLabel } from '@/lib/utils'
-import { are, counted, number, tableName, teamName } from '@/lib/words'
+import {
+  are,
+  counted,
+  number,
+  tableName,
+  tablesAndFiles,
+  teamName,
+} from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
 import { FewLines } from '@/components/activity/few-lines'
 import { HeldTables } from '@/components/activity/held-tables'
 import { Owner } from '@/components/activity/owner'
-import { reasonStory } from '@/components/activity/reason'
+import { filesIn, reasonStory } from '@/components/activity/reason'
 import {
   RetryButtons,
   RetryProgress,
@@ -140,11 +147,7 @@ export function CauseView({
       />
       {reason.tables.length ? (
         <Block
-          title={
-            waiting.length
-              ? 'Tables it holds up'
-              : 'Tables that have loaded since'
-          }
+          title={waiting.length ? 'What it holds up' : 'What has worked since'}
           flush
           aside={`${number(waiting.length || reason.tables.length)}, most used first`}
         >
@@ -161,6 +164,14 @@ export function CauseView({
               {are(reason.downstream_count)} built from these, and{' '}
               {are(reason.downstream_count, 'shows', 'show')} numbers from
               before this happened.
+            </Said>
+          ) : null}
+          {reason.downstream_files ? (
+            <Said className="px-3 py-1.5">
+              {counted(reason.downstream_files, 'exported file')}{' '}
+              {are(reason.downstream_files)} made from these, and{' '}
+              {are(reason.downstream_files, 'was', 'were')} last written before
+              this happened.
             </Said>
           ) : null}
         </Block>
@@ -191,13 +202,22 @@ function topFacts(
   now: string,
 ): Array<Fact> {
   const { stopped_count: stopped, recovered_count: loaded, teams } = reason
+  const files = filesIn(reason)
   const [team, ...others] = teams
   return [
     !reason.tables.length
       ? ['Jobs', number(reason.jobs.length)]
       : stopped
-        ? ['Tables behind', number(stopped)]
-        : ['Loaded since', counted(loaded, 'table')],
+        ? files
+          ? ['Behind', tablesAndFiles(stopped, files)]
+          : ['Tables behind', number(stopped)]
+        : [
+            'Worked since',
+            tablesAndFiles(
+              loaded,
+              reason.tables.filter(({ kind }) => kind === 'file').length,
+            ),
+          ],
     ['Runs failed', number(reason.run_count)],
     [
       'Teams',

@@ -21,6 +21,7 @@ from pydantic import AwareDatetime, Field, ValidationError, field_validator
 from phlo_api import activity, engine_columns, lookup
 from phlo_api.activity import (
     LOADS_HOURS,
+    AssetKind,
     Layer,
     RunState,
     Scene,
@@ -64,6 +65,7 @@ STANDINGS: Mapping[Standing, frozenset[TableStanding]] = {
 
 class ListedTable(WireModel):
     asset_id: str
+    kind: AssetKind
     # The table's name in the lakehouse, as ``schema.table``.
     relation: str | None
     team: str
@@ -132,6 +134,8 @@ class TablePage(WireModel):
     total: int = Field(ge=0)
     attention: int = Field(ge=0)
     never_loaded: int = Field(ge=0)
+    # How many exports there are, which none of the other numbers count.
+    files: int = Field(ge=0)
     teams: list[TeamOfTables]
     layers: list[LayerOfTables]
     # What was asked for.
@@ -145,6 +149,7 @@ class TablePage(WireModel):
 
 class MapTable(WireModel):
     asset_id: str
+    kind: AssetKind
     # False for a file or system outside the lakehouse.
     inside: bool
     team: str
@@ -156,10 +161,10 @@ class MapTable(WireModel):
 
 
 class MapGroup(WireModel):
-    """Tables, or reports, that are shown as one because there are many."""
+    """Tables, exported files or reports that are shown as one because there are many."""
 
     id: str
-    kind: Literal["more", "team", "teams", "reports"]
+    kind: Literal["more", "team", "teams", "files", "reports"]
     team: str | None = None
     count: int = Field(ge=1)
     # The most used first, up to a limit.
@@ -190,6 +195,8 @@ class TableMap(WireModel):
     edges: list[MapEdge]
     # Everything built from the centre, however far on, with declared reports.
     depends: int = Field(ge=0)
+    # How many exported files are made from it, however far on.
+    files: int = Field(ge=0)
     # Teams that would see old numbers if the centre broke, and the table most looked at.
     teams: list[str]
     first_to_notice: MapTable | None
@@ -247,6 +254,7 @@ def _listed(
     table = scene.tables[asset]
     return ListedTable(
         asset_id=asset,
+        kind=table.kind,
         relation=table.relation,
         team=table.team,
         owned=table.owned,
@@ -280,7 +288,7 @@ def _order(
 
 def _teams(scene: Scene) -> list[TeamOfTables]:
     counts: dict[str, Counter[str]] = defaultdict(Counter)
-    for asset, table in scene.tables.items():
+    for asset, table in scene.only_tables().items():
         counts[table.team][scene.standing(asset)] += 1
     return [
         TeamOfTables(
@@ -309,6 +317,7 @@ async def v1_tables(
     request: Request,
     env: Environment = Query(),
     q: Annotated[str, Query(max_length=200)] = "",
+    kind: AssetKind | None = None,
     team: Annotated[str | None, Query(max_length=512)] = None,
     state: Standing | None = None,
     layer: Layer | None = None,
@@ -317,8 +326,13 @@ async def v1_tables(
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     limit: Annotated[int, Query(ge=1, le=1000)] = 25,
 ) -> TablePage:
-    """Search every table by name, column and description, and narrow them by team and state."""
-    allowed = frozenset({"env", "q", "team", "state", "layer", "list", "sort", "offset", "limit"})
+    """Search every table by name, column and description, and narrow them by team and state.
+
+    Exported files are found as well, unless ``kind`` asks for tables only.
+    """
+    allowed = frozenset(
+        {"env", "q", "kind", "team", "state", "layer", "list", "sort", "offset", "limit"}
+    )
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, _HOURS, allowed)
     uses, loads = await asyncio.gather(lookup.uses(scene.tables, env, target), latest_loads(target))
@@ -334,7 +348,8 @@ async def v1_tables(
     found: dict[str, str | None] = {}
     for asset, table in scene.tables.items():
         if (
-            (team is not None and table.team != team)
+            (kind is not None and table.kind != kind)
+            or (team is not None and table.team != team)
             or (layer is not None and table.layer != layer)
             or (state is not None and scene.standing(asset) not in STANDINGS[state])
             or (kept is not None and asset not in kept)
@@ -344,18 +359,19 @@ async def v1_tables(
         if match is not None:
             found[asset] = match.column
     ordered = sorted(found, key=_order(scene, uses, sort, words[0] if words else ""))
-    teams = _teams(scene)
+    teams, only_tables = _teams(scene), scene.only_tables()
     return TablePage(
         env=env,
         observed_at=scene.observed_at,
-        total=len(scene.tables),
+        total=len(only_tables),
         attention=sum(row.attention for row in teams),
-        never_loaded=sum(scene.standing(asset) == "never_loaded" for asset in scene.tables),
+        never_loaded=sum(scene.standing(asset) == "never_loaded" for asset in only_tables),
+        files=len(scene.tables) - len(only_tables),
         teams=teams,
         layers=[
             LayerOfTables(layer=name, tables=count)
             for name, count in Counter(
-                table.layer for table in scene.tables.values() if table.layer
+                table.layer for table in only_tables.values() if table.layer
             ).items()
         ],
         matched=len(ordered),
@@ -467,6 +483,7 @@ class _Atlas:
         table: Table | None = self.tables.get(asset)
         return MapTable(
             asset_id=asset,
+            kind=self.scene.kind(asset),
             inside=table is not None,
             team=self.scene.team(asset),
             description=table.description if table else None,
@@ -500,8 +517,11 @@ def _places(columns: Iterable[MapColumn]) -> dict[str, str]:
 
 def _by_team(atlas: _Atlas, assets: Iterable[str], reports: list[str]) -> MapColumn:
     teams: dict[str, list[str]] = defaultdict(list)
-    for asset in atlas.ordered(assets):
-        teams[atlas.scene.team(asset)].append(asset)
+    ordered_assets = atlas.ordered(assets)
+    files = [asset for asset in ordered_assets if atlas.scene.kind(asset) == "file"]
+    for asset in ordered_assets:
+        if asset not in files:
+            teams[atlas.scene.team(asset)].append(asset)
     ordered = sorted(teams.items(), key=lambda item: (-len(item[1]), item[0]))
     first = ordered if len(ordered) <= _SHOWN_TEAMS + 1 else ordered[:_SHOWN_TEAMS]
     groups = [
@@ -512,6 +532,8 @@ def _by_team(atlas: _Atlas, assets: Iterable[str], reports: list[str]) -> MapCol
         groups.append(
             MapGroup(id="teams", kind="teams", count=len(rest), names=atlas.ordered(rest))
         )
+    if files:
+        groups.append(MapGroup(id="files", kind="files", count=len(files), names=files))
     if reports:
         groups.append(MapGroup(id="reports", kind="reports", count=len(reports), names=reports))
     return MapColumn(tables=[], groups=groups)
@@ -581,11 +603,11 @@ async def v1_table_map(
     names = sorted({name for declared in reports.values() for name in declared})
     further = _by_team(atlas, everything - direct, names)
     places = {centre: centre} | _places([*built_from, using, further])
-    noticed = atlas.ordered(everything)
+    noticed = [asset for asset in atlas.ordered(everything) if scene.kind(asset) == "table"]
     return TableMap(
         env=env,
         observed_at=scene.observed_at,
-        total=len(scene.tables),
+        total=len(scene.only_tables()),
         centre=atlas.table(centre),
         built_from=[_shortened(column) for column in built_from],
         more_back=any(parent not in seen for asset in level for parent in atlas.built_from(asset)),
@@ -593,7 +615,8 @@ async def v1_table_map(
         further=_shortened(further),
         edges=_edges(atlas, places, reports),
         depends=len(everything) + len(names),
-        teams=sorted({scene.team(asset) for asset in everything}),
+        files=scene.files(everything),
+        teams=sorted({scene.team(asset) for asset in everything if scene.kind(asset) == "table"}),
         first_to_notice=atlas.table(noticed[0]) if noticed else None,
     )
 

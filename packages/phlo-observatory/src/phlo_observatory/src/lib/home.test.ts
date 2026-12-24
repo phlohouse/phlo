@@ -59,6 +59,41 @@ describe('home', () => {
     expect(homeTitle(after, 0)).toBe('Everything is working')
   })
 
+  it('names exported files apart from tables', () => {
+    const late = reason({
+      stopped_count: 2,
+      teams: [{ team: 'shop', count: 2, files: 1 }],
+      affected: ['gold.daily_sales', 'daily_sales_file'],
+    })
+    const base = activity()
+    const view = homeView(
+      activity({
+        reasons: [late],
+        tables: {
+          ...base.tables,
+          teams: [
+            { team: 'shop', tables: 9, stopped: 1, late: 0, never_loaded: 0 },
+          ],
+        },
+      }),
+      null,
+    )
+    expect(homeTitle(view, 0)).toBe(
+      '1 problem is holding up 1 of 9 tables and 1 exported file',
+    )
+  })
+
+  it('says what a problem that only stops a file means for that file', () => {
+    const failed = reason({
+      stopped_count: 1,
+      teams: [{ team: 'shop', count: 1, files: 1 }],
+      affected: ['daily_sales_file'],
+    })
+    expect(reasonStory(failed)).toBe(
+      'daily_sales_file could not be written without it. What was written before stays as it is.',
+    )
+  })
+
   it('does not say all is well while a service is down', () => {
     const view = homeView(activity(quiet), null)
     expect(homeTitle(view, 0)).toBe('Everything is working')
