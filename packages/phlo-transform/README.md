@@ -41,7 +41,7 @@ default_materialization = "table"
 [phlo_transform.sources]
 "raw.orders" = "sling_orders"
 
-# Optional: rebuild models on a schedule (UTC), by name or pattern.
+# Optional: rebuild models on a schedule, by name or pattern.
 [phlo_transform.schedules]
 "*" = "0 6 * * *"
 ```

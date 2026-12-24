@@ -48,9 +48,10 @@ Used by ``decorator.py`` (via ``@phlo_pandera``) and by the quality checks in
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 from phlo.helpers.lineage import PHLO_PARTITION_COLUMN
+from phlo.helpers.partitions import today
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,7 +173,7 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
     if scope.rolling_window_days is None:
         return sql
 
-    cutoff = datetime.now(UTC).date() - timedelta(days=scope.rolling_window_days)
+    cutoff = today() - timedelta(days=scope.rolling_window_days)
     literal = _date_literal(cutoff.isoformat(), scope.partition_column)
     return _append_where(sql, f"{scope.partition_column} >= {literal}")
 

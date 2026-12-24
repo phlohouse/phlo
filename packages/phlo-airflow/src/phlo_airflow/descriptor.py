@@ -20,6 +20,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
+from phlo.orchestrators.partition_keys import partition_timezone
 from phlo.orchestrators.results import json_safe
 
 from phlo_airflow import naming
@@ -67,7 +68,7 @@ def asset_descriptor(
                     "start_date": partitions.start_date.isoformat()
                     if partitions.start_date
                     else None,
-                    "timezone": partitions.timezone,
+                    "timezone": partition_timezone(partitions).key,
                 }
                 if partitions is not None
                 else None

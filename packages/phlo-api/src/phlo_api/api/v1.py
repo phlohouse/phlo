@@ -26,6 +26,7 @@ from phlo.config.project import (
     get_environment_targets,
     get_project_name_from_config,
     load_project_model,
+    project_timezone,
     runs_without_containers,
 )
 from phlo.hostjobs.usage import service_processes
@@ -572,7 +573,12 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
     if not any(item["env"] == source for item in items):
         source = None
     return EnvironmentsResponse.model_validate(
-        {"items": items, "default_environment": default, "promotion_source_environment": source}
+        {
+            "items": items,
+            "default_environment": default,
+            "promotion_source_environment": source,
+            "timezone": project_timezone().key,
+        }
     )
 
 

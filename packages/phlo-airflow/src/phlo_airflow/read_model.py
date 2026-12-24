@@ -55,6 +55,7 @@ from phlo.capabilities.orchestrator_reads import (
 )
 from phlo.config.env import project_env_value
 from phlo.config.network import resolve_url
+from phlo.config.project import project_timezone
 from phlo.orchestrators.read_model_support import (
     asset_key,
     daily_partition_keys,
@@ -828,6 +829,7 @@ def _schedule(dag: Mapping[str, Any]) -> OrchestratorSchedule:
         job_id=dag_id,
         running=not bool(dag.get("is_paused")),
         cron=summary if isinstance(summary, str) else None,
+        timezone=project_timezone().key,
     )
 
 

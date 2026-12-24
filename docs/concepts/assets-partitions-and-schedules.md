@@ -49,7 +49,7 @@ A partition is one slice of a table's data. In Phlo it is usually one day. When 
 uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-Without `--partition`, Phlo uses yesterday (in UTC). Today is not over, so its data would be incomplete. That is why asking for today is refused.
+Without `--partition`, Phlo uses yesterday. Today is not over, so its data would be incomplete. That is why asking for today is refused. A day starts at midnight in the project's [time zone](#time-zone).
 
 For several days, give a list or a range. They run one after another:
 
@@ -91,13 +91,33 @@ To run an asset at set times, add `cron` to it:
 )
 ```
 
-This runs every day at 06:00 UTC. The five fields are minute, hour, day of the month, month and day of the week. [crontab.guru](https://crontab.guru) explains any combination.
+This runs every day at 06:00. The five fields are minute, hour, day of the month, month and day of the week. [crontab.guru](https://crontab.guru) explains any combination.
 
 A schedule builds the assets that have it, and nothing after them. Give your SQL models the same `cron` and they are rebuilt once the tables they read are loaded: see [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule).
 
 Restart Dagster's code after you change it: `uv run phlo services restart --service dagster-code`. The computer and the services must be running at that time.
 
 To pause the scheduled runs, or start them again, open the job's page in Observatory. It lists the assets and their times.
+
+## Time zone
+
+Days and schedules are in UTC until you choose a time zone in `phlo.yaml`:
+
+```yaml
+timezone: Europe/London
+```
+
+Now a day of data starts at midnight in London, and `cron="0 6 * * *"` runs at 06:00 there, in summer and in winter. This goes for every load, model and notebook in the project.
+
+Twice a year the clocks change. Phlo then does this:
+
+- The day has 23 or 25 hours, and Phlo loads all of it.
+- A run at a time that the clock skips, such as 01:30, starts right after the change.
+- A run at a time that comes twice happens once, the second time. A schedule for every hour keeps running every hour.
+
+The names are those of the [time zone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), such as `America/New_York`. After you change the time zone, restart the services: `uv run phlo settings set timezone=Europe/London` does both.
+
+**If you already have data by day**, the names of the days stay the same, and what is loaded stays as it is. Only days that you load from then on start at the new midnight. The hours between the old midnight and the new one can be missing after the last day you loaded, so load that day once more.
 
 ## Sensors
 

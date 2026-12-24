@@ -211,6 +211,7 @@ class DbosReadModel:
                     job_id=job_id(job["name"]),
                     running=not store.cursor(stopped_cursor(job["name"])),
                     cron=job["cron"],
+                    timezone=job["timezone"],
                 )
                 for job in self._described(store)["jobs"]
             ]
@@ -230,6 +231,7 @@ class DbosReadModel:
                         job_id=schedule_id,
                         running=running,
                         cron=job["cron"],
+                        timezone=job["timezone"],
                     )
             raise OrchestratorActionRefused(f"The project has no schedule {name!r}.")
 
@@ -529,7 +531,7 @@ def _run(
 
 def _job_description(job: Mapping[str, Any]) -> str:
     if job["cron"]:
-        return f"Builds {', '.join(job['assets'])} at {job['cron']} (UTC)"
+        return f"Builds {', '.join(job['assets'])} at {job['cron']} ({job['timezone']})"
     return f"Builds {', '.join(job['assets'])} when a source changes"
 
 

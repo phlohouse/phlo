@@ -58,6 +58,7 @@ vi.mock('@tanstack/react-router', async (original) => ({
   createFileRoute: () => (options: object) => ({
     options,
     useLoaderData: () => state.data,
+    useRouteContext: () => ({ projectZone: 'Asia/Tokyo' }),
   }),
   getRouteApi: () => ({
     useLoaderData: () => ({ me: { subject: 'sam' }, workspaceFeatures: null }),
@@ -335,6 +336,11 @@ describe('Keeping it up to date', () => {
   it('turns on the time that was chosen', async () => {
     const { container } = open(Keep, { page: page(fileTable()) })
     expect(await axe(container)).toHaveProperty('violations', [])
+    // Tokyo is nine hours ahead of the reader.
+    await choose('Look for new files', 'Every morning at 07:00')
+    expect(
+      screen.getByText('That is Asia/Tokyo time. Where you are it is 22:00.'),
+    ).toBeTruthy()
     await choose('Look for new files', 'Every hour')
     await userEvent.click(button('Turn it on'))
     expect(api.saveFileTableSchedule).toHaveBeenCalledWith({

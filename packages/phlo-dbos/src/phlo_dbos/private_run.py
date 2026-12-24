@@ -96,16 +96,18 @@ def next_scheduled_run(
 ) -> datetime | None:
     """When a schedule nobody stopped next builds one of ``keys``; None when none does."""
     from phlo.backup import cron
+    from phlo.config.project import project_timezone
 
     from phlo_dbos import engine
     from phlo_dbos.schedules import schedule_job, stopped_cursor
 
+    zone = project_timezone()
     due: dict[str, datetime] = {}
     for key in keys:
         run = project.assets[key].run
         if run is not None and run.cron:
             schedule = cron.parse(run.cron)
-            due[schedule.expression] = schedule.next_after(now.replace(tzinfo=None))
+            due[schedule.expression] = schedule.next_instant(now, zone)
     if not due:
         return None
     store = engine.open_store(settings)
@@ -117,7 +119,7 @@ def next_scheduled_run(
         ]
     finally:
         store.close()
-    return min(running).replace(tzinfo=UTC) if running else None
+    return min(running, default=None)
 
 
 def _execute(request: Mapping[str, Any]) -> dict[str, Any]:

@@ -149,6 +149,7 @@ class PartitionSpec:
 
     kind: str
     start_date: date | None = None
+    # None is the project's time zone, which every orchestrator adapter fills in.
     timezone: str | None = None
 
 

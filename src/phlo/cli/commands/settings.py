@@ -170,9 +170,8 @@ def _described(card: SettingCard, config: dict[str, Any]) -> dict[str, Any]:
 
 
 def _label(item: dict[str, Any]) -> str:
-    return next(
-        choice["label"] for choice in item["choices"] if same(choice["value"], item["value"])
-    )
+    labels = (choice["label"] for choice in item["choices"] if same(choice["value"], item["value"]))
+    return next(labels, _written(item["value"]))
 
 
 def _written(value: Any) -> str:

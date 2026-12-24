@@ -48,6 +48,24 @@ def test_a_new_schedule_starts_at_its_next_slot(shop, asset):
     assert len(_launches(shop)) == 1
 
 
+def test_a_schedule_and_its_day_go_by_the_projects_time_zone(shop, asset, tmp_path, monkeypatch):
+    (tmp_path / "phlo.yaml").write_text("timezone: America/New_York\n")
+    monkeypatch.chdir(tmp_path)
+    shop.add(asset("a", cron="0 6 * * *", partitions=PartitionSpec(kind="daily")))
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
+    assert schedules.describe()[0].startswith("schedule 0 6 * * * (America/New_York), next ")
+    assert schedules.jobs()[0]["timezone"] == "America/New_York"
+    # The clocks go forward on 8 March 2026: 06:00 moves from 11:00 to 10:00 UTC.
+    schedules.tick(datetime(2026, 3, 6, 12, tzinfo=UTC))
+    for day, before, slot in ((7, (10, 59), 11), (8, (9, 59), 10)):
+        schedules.tick(datetime(2026, 3, day, *before, tzinfo=UTC))
+        assert _launches(shop) == []
+        schedules.tick(datetime(2026, 3, day, slot, tzinfo=UTC))
+        [launch] = _launches(shop)
+        assert launch["plan"]["runs"][0]["units"][0]["partition"] == f"2026-03-0{day - 1}"
+        shop.store.finish_launch(launch["launch_id"], "success")
+
+
 def test_missed_slots_become_one_run_once_the_last_one_ended(shop, asset):
     shop.add(asset("a", cron="0 * * * *"))
     schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)

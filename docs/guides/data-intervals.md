@@ -126,7 +126,7 @@ You rarely need this. The lookback only makes a run read a few rows it already h
 
 - **It only works with the default way of writing rows**, which updates a row that has the same id. `merge_strategy="append"` and `"history"` are refused.
 - **Return one dlt resource**, not a list or a source with several resources.
-- **Days follow a time zone.** The default is Europe/London, so a day in spring can have 23 hours and one in autumn 25. The interval you receive is always in UTC.
+- **Days follow the project's time zone.** That is UTC until you [choose another](../concepts/assets-partitions-and-schedules.md#time-zone). With one that changes its clocks, a day in spring has 23 hours and one in autumn 25. The interval you receive is always in UTC.
 - **A failed run is safe to repeat.** No position is stored between runs, so nothing can be skipped: the interval comes from the partition each time.
 - **The interval does not decide how the table is stored.** Use `partition_spec` for that. See [Control how rows are written](control-how-rows-are-written.md).
 

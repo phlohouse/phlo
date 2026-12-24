@@ -6,7 +6,7 @@ Your tables are right, but they only change when you type a command. In this cha
 
 A daily load has to know which day to load. The answer is always *yesterday*. Today is not over, and if you load it at 06:00 you get a quarter of a day that looks like a very bad one.
 
-So when you do not name a day, Phlo takes the last complete one. Days are counted in UTC, so that no day has 23 or 25 hours when the clocks change. Try it. First let `shop.py` make up the orders of yesterday, the day before today on your own calendar. Then load that day and build everything:
+So when you do not name a day, Phlo takes the last complete one. Days are counted in UTC until you [choose a time zone](../concepts/assets-partitions-and-schedules.md#time-zone). Try it. First let `shop.py` make up the orders of yesterday. Then load that day and build everything:
 
 ```bash
 uv run python shop.py trade yesterday
@@ -48,7 +48,7 @@ uv run phlo worker
          dlt_order_items, dlt_payments, dim_customers, dim_products, fct_sales, order_items, orders
 ```
 
-Check two things: the time, which is in UTC, and that all ten assets are in the list. An asset that is not there will never run by itself.
+Check two things: the time, which is in UTC here, and that all ten assets are in the list. An asset that is not there will never run by itself.
 
 If you do not want to wait until 06:00, change all of them to a few minutes from now, such as `"20 15 * * *"` for 15:20 UTC. The worker notices the change by itself. Watch it run, then change them back.
 

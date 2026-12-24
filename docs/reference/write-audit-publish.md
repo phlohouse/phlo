@@ -56,7 +56,7 @@ uv run phlo materialize --select "group:orders" --partition 2026-12-15 --wait --
 
 - Assets with the same `cron` are built in one run and published together. Those with partitions build the latest one. If their partitions are of different kinds, there is one run for each kind.
 - A `watch` starts one run for each change, with the asset and its `with_assets`.
-- A `cron` is read in UTC.
+- A `cron` goes by the project's [`timezone`](configuration.md#project).
 - An asset with `isolated_write` cannot be started by a schedule. Use `phlo materialize`.
 
 If a schedule fires twice for the same moment, the data is still built once.

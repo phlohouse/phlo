@@ -197,6 +197,7 @@ def test_identity_and_environment_scoped_services(client):
     assert environments.json() == {
         "default_environment": "prod",
         "promotion_source_environment": "staging",
+        "timezone": "UTC",
         "items": [
             {"env": "prod", "status": "available"},
             {"env": "staging", "status": "available"},
@@ -373,6 +374,7 @@ def test_missing_sources_do_not_report_healthy_or_empty(client):
     assert response.json() == {
         "default_environment": "prod",
         "promotion_source_environment": "staging",
+        "timezone": "UTC",
         "items": [
             {"env": "prod", "status": "unavailable"},
             {"env": "staging", "status": "unavailable"},
@@ -424,6 +426,7 @@ def test_single_configured_environment_keeps_unavailable_default_and_denies_unkn
         "items": [{"env": "sandbox", "status": "unavailable"}],
         "default_environment": "sandbox",
         "promotion_source_environment": None,
+        "timezone": "UTC",
     }
     assert set(http.get("/api/v1/me").json()["permissions"]) == {"sandbox"}
     assert http.get("/api/v1/services?env=prod").status_code == 422

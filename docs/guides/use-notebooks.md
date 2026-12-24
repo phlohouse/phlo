@@ -167,7 +167,8 @@ Point installs at your own index with `PHLO_NOTEBOOK_PACKAGE_INDEX`, or pass an
 
 ## Schedules
 
-A schedule runs a notebook unattended as the person who set it. The schedule is
+A schedule runs a notebook unattended as the person who set it, at a time in the
+project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone). The schedule is
 signed over the notebook path, the schedule and the notebook's code. If anyone
 else edits a scheduled notebook, the schedule pauses until its owner saves the
 notebook or sets the schedule again. A schedule also pauses if its owner loses

@@ -34,7 +34,7 @@ import urllib.parse
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -44,6 +44,7 @@ from dagster import DagsterRunStatus
 from dagster._core.storage.tags import PARTITION_NAME_TAG
 from dagster_graphql.client.client import DagsterGraphQLClient
 from phlo.config.layout import env_defaults_path
+from phlo.config.project import project_timezone
 from phlo.config.project_secrets import project_env_layers
 from phlo.config.secrets import require_secret
 
@@ -516,7 +517,8 @@ class BundledStackHarness:
 
     def default_partition_date(self) -> str:
         """Return yesterday's date as an ISO string, the default partition for materializations."""
-        return (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
+        zone = project_timezone(self.project_dir)
+        return (datetime.now(zone).date() - timedelta(days=1)).isoformat()
 
     @contextlib.contextmanager
     def _temporary_env(self, updates: Mapping[str, str | None]) -> Any:

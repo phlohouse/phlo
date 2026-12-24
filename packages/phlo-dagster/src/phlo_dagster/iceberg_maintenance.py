@@ -14,6 +14,7 @@ from phlo.capabilities import (
     MaintenanceRetentionStore,
     resolve_capability,
 )
+from phlo.config.project import project_timezone
 from phlo.logging import get_logger
 from phlo.operations.journal import (
     OperationJournal,
@@ -546,7 +547,7 @@ iceberg_maintenance_schedule = dg.ScheduleDefinition(
     job=iceberg_maintenance_job,
     cron_schedule="0 2 * * *",
     default_status=dg.DefaultScheduleStatus.STOPPED,
-    execution_timezone="UTC",
+    execution_timezone=project_timezone().key,
 )
 
 

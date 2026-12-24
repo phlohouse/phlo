@@ -34,7 +34,7 @@ Now the shop starts to pack orders on the same day, and the packers need a list.
 
 Phlo is made for batch and micro-batch.
 
-**Batch** is the default. With `cron="0 6 * * *"`, a load runs every day at 06:00 UTC and fetches the day before, which is complete by then. That slice is called a [partition](assets-partitions-and-schedules.md).
+**Batch** is the default. With `cron="0 6 * * *"`, a load runs every day at 06:00 and fetches the day before, which is complete by then. That slice is called a [partition](assets-partitions-and-schedules.md).
 
 **Micro-batch** is a load without days that asks for what is new since last time:
 

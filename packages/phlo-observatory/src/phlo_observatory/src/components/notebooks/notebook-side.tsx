@@ -184,6 +184,7 @@ function Schedule({
   dirty,
   onRun,
   onChange,
+  projectZone,
 }: {
   schedule: NotebookSchedule | null
   runs: NotebookRuns | null
@@ -192,6 +193,8 @@ function Schedule({
   dirty: boolean
   onRun: () => void
   onChange: () => void
+  /** The project's time zone, whose clock the schedule goes by. */
+  projectZone: string
 }) {
   const zone = useTimeZone()
   const items = runs?.items ?? []
@@ -201,7 +204,7 @@ function Schedule({
       ? 'Paused, because the notebook changed. Set the time again to go on.'
       : !schedule.enabled
         ? 'Paused.'
-        : `${describeCron(schedule.cron)}, UTC.`
+        : `${describeCron(schedule.cron)}, ${projectZone} time.`
   return (
     <Part title="Run it by itself">
       <Said>{said}</Said>

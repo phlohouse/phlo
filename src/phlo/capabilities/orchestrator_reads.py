@@ -208,6 +208,8 @@ class OrchestratorSchedule:
     job_id: str
     running: bool
     cron: str | None = None
+    # Whose clock the cron goes by; None when the orchestrator does not say.
+    timezone: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

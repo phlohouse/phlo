@@ -6,7 +6,7 @@ of data assets for incremental processing and backfills.
 
 Partition Types:
     - daily_partition: Daily date-based partitioning starting from 2025-01-01
-      using Europe/London timezone for business-day alignment.
+      in the project's time zone (``timezone`` in ``phlo.yaml``, else UTC).
 
 Usage:
     Partitions are typically referenced in asset specs and applied to
@@ -29,11 +29,12 @@ Example:
 from __future__ import annotations
 
 from dagster import DailyPartitionsDefinition
+from phlo.config.project import project_timezone
 
-from phlo_dagster.partition_keys import DAILY_START_DATE, DAILY_TIMEZONE
+from phlo_dagster.partition_keys import DAILY_START_DATE
 
 # Default daily partitioning for ingestion/materialization assets.
 daily_partition = DailyPartitionsDefinition(
     start_date=DAILY_START_DATE,
-    timezone=DAILY_TIMEZONE,
+    timezone=project_timezone().key,
 )

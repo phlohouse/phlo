@@ -39,6 +39,7 @@ class SettingCard:
     group: SettingGroup
     # What phlo does when the file says nothing.
     default: Any
+    # Without any, someone types the answer.
     choices: tuple[SettingChoice, ...]
     # One sentence, where the title is not enough.
     does: str = ""

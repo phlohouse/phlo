@@ -159,7 +159,7 @@ models:
         cron: "0 6 * * *"
 ```
 
-Each model then waits for the tables it reads, and is not built if one of them failed. Times are in UTC. To give one folder or one model another time, put the `+meta` lines under its folder, or `meta` in the model's own `config()`.
+Each model then waits for the tables it reads, and is not built if one of them failed. Times are in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone), which is UTC until you choose one. To give one folder or one model another time, put the `+meta` lines under its folder, or `meta` in the model's own `config()`.
 
 ## Related
 

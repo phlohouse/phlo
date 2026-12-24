@@ -1098,6 +1098,8 @@ class ProjectConfig(BaseModel):
 
     model_config = ConfigDict(extra="allow")
     name: str | None = None
+    # Whose midnight starts a day, and whose clock schedules go by.
+    timezone: str = "UTC"
     infrastructure: InfrastructureConfig = Field(default_factory=InfrastructureConfig)
     services: ProjectServices = Field(default_factory=ProjectServices)
     capabilities: CapabilityDefaultsConfig = Field(default_factory=CapabilityDefaultsConfig)
@@ -1174,6 +1176,14 @@ class ProjectConfig(BaseModel):
             if source == target or not {source, target} <= self.environments.keys():
                 raise ValueError("promotion requires two distinct configured environments")
         return self
+
+    @field_validator("timezone")
+    @classmethod
+    def known_timezone(cls, value: str) -> str:
+        """Refuse a name that not every machine and container would find."""
+        from phlo.timezones import check_timezone
+
+        return check_timezone(value)
 
     @field_validator("connections")
     @classmethod

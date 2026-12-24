@@ -61,6 +61,8 @@ class EnvironmentsResponse(WireModel):
     items: list[EnvironmentAvailability]
     default_environment: Environment | None = None
     promotion_source_environment: Environment | None = None
+    # Whose clock schedules go by, and whose midnight starts a day.
+    timezone: str
 
 
 class ServiceSnapshot(WireModel):

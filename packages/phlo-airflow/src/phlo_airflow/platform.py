@@ -108,11 +108,11 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
     import functools
 
     from airflow.providers.standard.operators.python import PythonOperator
-    from airflow.sdk import CronTriggerTimetable
     from phlo.alerts import alerts_enabled
     from phlo.retention import collect_policies
 
     from phlo_airflow import wap
+    from phlo_airflow.dags import cron_timetable
 
     dags: list[Any] = []
     if alerts_enabled():
@@ -130,7 +130,7 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
     if collect_policies():
         dag = _platform_dag(
             RETENTION_DAG,
-            CronTriggerTimetable(RETENTION_CRON, timezone="UTC"),
+            cron_timetable(RETENTION_CRON),
             "Deletes rows past each table's retention window.",
         )
         PythonOperator(task_id="enforce_retention", python_callable=enforce_retention, dag=dag)

@@ -128,7 +128,7 @@ const app: Array<AppSetting> = [
     does: 'Runs that read it do not start until it is fresh again.',
   }),
   plain('tables', 'compactNightly', 'Join small files every night', {
-    does: 'At 02:00 UTC, for tables with 200 small files or more. They read faster then.',
+    does: 'At 02:00, for tables with 200 small files or more. They read faster then.',
   }),
   plain('tables', 'fileSize', 'Join them into files of', {
     unit: 'MB',
@@ -141,7 +141,7 @@ const app: Array<AppSetting> = [
   }),
   plain('tables', 'keepTagged', 'Keep versions that have a release tag'),
   plain('tables', 'orphan', 'Look for files no table uses', {
-    does: 'Such as Sundays 03:00, in UTC.',
+    does: 'Such as Sundays 03:00.',
     placeholder: 'Never',
   }),
   plain('changes', 'protectMain', 'Nobody writes straight to main'),
@@ -152,7 +152,7 @@ const app: Array<AppSetting> = [
   plain('changes', 'signTags', 'Sign release tags'),
   plain('alerts', 'chat', 'Chat channel', { placeholder: '#data-platform' }),
   plain('alerts', 'digest', 'Send a summary by email', {
-    does: 'Such as Daily at 08:00, in UTC.',
+    does: 'Such as Daily at 08:00.',
     placeholder: 'Never',
   }),
   plain('alerts', 'notifyOwners', 'Tell the owner of a table that fails'),
@@ -192,8 +192,9 @@ export function rowsOf(
   branches = true,
 ): Array<Row> {
   const rows = project.map(
-    ({ name, default: start, needs, ready, ...setting }): Row => ({
+    ({ name, default: start, needs, ready, choices, ...setting }): Row => ({
       ...setting,
+      choices: choices.length ? choices : null,
       id: name,
       start,
       needs: needs ? { id: needs, on: ready } : null,

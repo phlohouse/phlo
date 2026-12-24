@@ -19,8 +19,10 @@ import argparse
 import csv
 import random
 import sqlite3
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
+
+from phlo.config.project import project_timezone
 
 SOURCE = Path(__file__).resolve().parent / "source"
 
@@ -228,9 +230,9 @@ def _return_some(database: sqlite3.Connection, day: date, chance: random.Random)
 
 
 def _day(text: str) -> date:
-    """Read a day from the command line. Phlo's days are in UTC, so yesterday is too."""
+    """Read a day from the command line. Yesterday is the day that Phlo loads by itself."""
     if text == "yesterday":
-        return datetime.now(UTC).date() - timedelta(days=1)
+        return datetime.now(project_timezone(SOURCE.parent)).date() - timedelta(days=1)
     return date.fromisoformat(text)
 
 

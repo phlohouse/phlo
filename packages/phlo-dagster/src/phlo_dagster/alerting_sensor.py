@@ -176,7 +176,7 @@ def email_digest_sensor(context):
         filters=RunsFilter(
             statuses=[DagsterRunStatus.FAILURE],
             tags={"phlo/ref": ref},
-            updated_after=slot - timedelta(days=1),
+            updated_after=(slot - timedelta(days=1)).astimezone(UTC),
         )
     )
     items = []

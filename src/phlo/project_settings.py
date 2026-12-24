@@ -34,6 +34,18 @@ _ALERT_TITLES: dict[AlertEventKind, tuple[str, str]] = {
 
 _PROJECT = (
     SettingCard(
+        key="timezone",
+        title="Time zone of days and schedules",
+        does=(
+            "A day's data starts at midnight there, and a schedule for 06:00 runs at 06:00 there. "
+            "Such as Europe/London."
+        ),
+        group="runs",
+        default="UTC",
+        choices=(),
+        read_by=(ORCHESTRATOR, "phlo-api"),
+    ),
+    SettingCard(
         key="wap.enabled",
         title="Check new data before anyone sees it",
         does="Loads go to a private copy first, and go live when their checks pass.",
@@ -274,4 +286,4 @@ def _put(config: dict[str, Any], key: str, value: Any) -> None:
 
 def answered(card: SettingCard, value: Any) -> bool:
     """Whether the value is one of the answers, and not something written by hand."""
-    return has_value(card.choices, value)
+    return not card.choices or has_value(card.choices, value)

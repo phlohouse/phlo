@@ -16,7 +16,7 @@ import {
   waitWords,
   waits,
 } from '@/lib/file-tables'
-import { clock, moment, useTimeZone } from '@/lib/time'
+import { atHour, clock, moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, sentence } from '@/lib/words'
 import { PageTitle, Panel } from '@/components/activity/panel'
@@ -238,14 +238,13 @@ function Expected({
   )
 }
 
-/** The hour of a schedule for the reader: schedules run by UTC. */
-function local(cron: string, zone: string) {
+/** The hour of a schedule for the reader: schedules go by the project's time zone. */
+function local(cron: string, zone: string, projectZone: string) {
   const hour = /^0 (\d+) /.exec(cron)?.[1]
   if (!hour) return null
-  const at = new Date()
-  at.setUTCHours(Number(hour), 0, 0, 0)
-  const here = clock(at.getTime(), zone)
-  return here === clock(at.getTime(), 'UTC') ? null : here
+  const at = atHour(Number(hour), projectZone)
+  const here = clock(at, zone)
+  return here === clock(at, projectZone) ? null : here
 }
 
 function Folder({
@@ -257,6 +256,7 @@ function Folder({
 }) {
   const router = useRouter()
   const zone = useTimeZone()
+  const { projectZone } = Route.useRouteContext()
   const [schedule, setSchedule] = React.useState(
     file.schedule ?? schedules[0]?.value ?? '',
   )
@@ -277,7 +277,7 @@ function Folder({
       setBusy(false)
     }
   }
-  const here = local(schedule, zone)
+  const here = local(schedule, zone, projectZone)
   const isOn = file.schedule !== null
   const changed = file.schedule !== schedule
   const known = schedules.some((item) => item.value === schedule)
@@ -300,7 +300,11 @@ function Folder({
           ]}
         />
       </Labelled>
-      {here ? <Quiet>That is UTC. Where you are it is {here}.</Quiet> : null}
+      {here ? (
+        <Quiet>
+          That is {projectZone} time. Where you are it is {here}.
+        </Quiet>
+      ) : null}
       {isOn && !changed ? (
         <>
           <Said tone="info">

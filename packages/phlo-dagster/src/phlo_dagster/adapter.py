@@ -78,6 +78,7 @@ from phlo.capabilities.specs import (
     RunGroupResult,
     RunGroupSpec,
 )
+from phlo.config.project import project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
@@ -91,6 +92,7 @@ from phlo.orchestrators.execution import (
     verify_isolated_write,
     verify_private_run,
 )
+from phlo.orchestrators.partition_keys import DAILY_START_DATE, partition_timezone
 from phlo.orchestrators.wap.launch import bind_wap_audit
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo.runs.capture import capture_user_output, describe_error
@@ -645,19 +647,10 @@ def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
     """Translate partition and execution policies before constructing the asset."""
     partitions_def = None
     if spec.partitions and spec.partitions.kind == "daily":
-        from phlo_dagster.partitions import daily_partition
-
-        partitions_def = (
-            dg.DailyPartitionsDefinition(
-                start_date=(
-                    spec.partitions.start_date.isoformat()
-                    if spec.partitions.start_date
-                    else "2025-01-01"
-                ),
-                timezone=spec.partitions.timezone or daily_partition.timezone,
-            )
-            if spec.partitions.start_date or spec.partitions.timezone
-            else daily_partition
+        start = spec.partitions.start_date
+        partitions_def = dg.DailyPartitionsDefinition(
+            start_date=start.isoformat() if start else DAILY_START_DATE,
+            timezone=partition_timezone(spec.partitions).key,
         )
 
     op_tags: dict[str, str] = {}
@@ -678,7 +671,9 @@ def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
         # Under WAP the cron belongs to the asset's WAP schedule: any automation
         # sensor (the project's included) would start runs no launch prepared.
         if not load_wap_config().enabled:
-            automation_condition = dg.AutomationCondition.on_cron(spec.run.cron)
+            automation_condition = dg.AutomationCondition.on_cron(
+                spec.run.cron, cron_timezone=project_timezone().key
+            )
 
     freshness_policy = None
     if spec.run and spec.run.freshness_hours:

@@ -14,6 +14,7 @@ from datetime import date
 from typing import Any
 
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PartitionSpec
+from phlo.orchestrators.partition_keys import partition_timezone
 from phlo.orchestrators.results import json_safe
 
 from phlo_dbos.project import Project
@@ -21,7 +22,7 @@ from phlo_dbos.schedules import Schedules
 from phlo_dbos.store import Store
 
 CURSOR = "project"
-VERSION = 1
+VERSION = 2
 
 
 def _asset(project: Project, spec: AssetSpec, runnable: set[str]) -> dict[str, Any]:
@@ -48,7 +49,7 @@ def _asset(project: Project, spec: AssetSpec, runnable: set[str]) -> dict[str, A
         "partitions": {
             "kind": partitions.kind,
             "start_date": partitions.start_date.isoformat() if partitions.start_date else None,
-            "timezone": partitions.timezone,
+            "timezone": partition_timezone(partitions).key,
         }
         if partitions is not None
         else None,

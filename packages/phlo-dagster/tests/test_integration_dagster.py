@@ -21,7 +21,7 @@ def test_phlo_dagster_partitions():
     from phlo_dagster.partitions import daily_partition
 
     assert daily_partition is not None
-    assert daily_partition.timezone == "Europe/London"
+    assert daily_partition.timezone == "UTC"
 
     # Verify partitions are generated correctly
     partitions = list(daily_partition.get_partition_keys())

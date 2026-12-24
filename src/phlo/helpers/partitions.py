@@ -32,9 +32,22 @@ class PartitionScope:
         )
 
 
-def partition_key_today(*, timezone: str = "UTC") -> str:
-    """Return today's daily partition key in the requested timezone."""
-    return datetime.now(ZoneInfo(timezone)).date().isoformat()
+def _zone(timezone: str | None) -> ZoneInfo:
+    if timezone is not None:
+        return ZoneInfo(timezone)
+    from phlo.config.project import project_timezone
+
+    return project_timezone()
+
+
+def today(timezone: str | None = None) -> date:
+    """Return today's date in the requested timezone, or the project's."""
+    return datetime.now(_zone(timezone)).date()
+
+
+def partition_key_today(*, timezone: str | None = None) -> str:
+    """Return today's daily partition key in the requested timezone, or the project's."""
+    return today(timezone).isoformat()
 
 
 def parse_partition_key(partition_key: str) -> date:
@@ -71,15 +84,18 @@ def rolling_partition_range(
     *,
     days: int,
     end: str | date | None = None,
-    timezone: str = "UTC",
+    timezone: str | None = None,
 ) -> list[str]:
-    """Return a trailing daily partition range ending at end or today."""
+    """Return a trailing daily partition range ending at end or today.
+
+    Today is that of ``timezone``, or of the project's time zone.
+    """
     end_date = (
         date.fromisoformat(end)
         if isinstance(end, str)
         else end
         if end is not None
-        else datetime.now(ZoneInfo(timezone)).date()
+        else today(timezone)
     )
     start_date = end_date - timedelta(days=max(days - 1, 0))
     return partition_range(start_date, end_date)
@@ -121,10 +137,13 @@ def expected_partitions(
     }
 
 
-def timestamp_partition_key(value: datetime | None = None, *, timezone: str = "UTC") -> str:
-    """Return a daily partition key for a timestamp."""
+def timestamp_partition_key(value: datetime | None = None, *, timezone: str | None = None) -> str:
+    """Return the daily partition key of a timestamp in ``timezone``, or the project's.
+
+    A timestamp without a time zone counts as UTC.
+    """
     if value is None:
         value = datetime.now(UTC)
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
-    return value.astimezone(ZoneInfo(timezone)).date().isoformat()
+    return value.astimezone(_zone(timezone)).date().isoformat()
