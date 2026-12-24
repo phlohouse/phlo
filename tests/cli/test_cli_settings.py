@@ -342,3 +342,41 @@ def test_the_settings_of_every_package_have_an_answer_phlo_accepts() -> None:
             assert value_of(changed, card) == (
                 card.default if choice.value is None else choice.value
             )
+
+
+def test_a_setting_is_changed_in_the_file_that_has_it(
+    project: Path, containers: Containers
+) -> None:
+    (project / "phlo.yaml").write_text("# Ours\nname: shop\ninclude: [config/*.yaml]\n")
+    (project / "config").mkdir()
+    env = project / "config" / "env.yaml"
+    env.write_text("# How hard it works\nenv:\n  ENGINE_RUNS: 2 # few\n")
+    main = (project / "phlo.yaml").read_text()
+
+    change = _answer("set", "env.ENGINE_RUNS=8")
+
+    assert [file["path"] for file in change["files"]] == ["config/env.yaml"]
+    assert containers.asked == [("recreate", ["engine"])]
+    assert (project / "phlo.yaml").read_text() == main
+    assert env.read_text().startswith("# How hard it works\nenv:\n  ENGINE_RUNS: 8")
+
+
+def test_a_split_setting_that_does_not_work_is_put_back(
+    project: Path, containers: Containers
+) -> None:
+    (project / "phlo.yaml").write_text("name: shop\ninclude: [env.yaml]\n")
+    (project / "env.yaml").write_text("env:\n  ENGINE_RUNS: 2\n")
+    before = {name: (project / name).read_text() for name in ("phlo.yaml", "env.yaml")}
+    containers.sick = {"engine"}
+
+    assert _run("set", "env.ENGINE_RUNS=many").exit_code != 0
+
+    assert {name: (project / name).read_text() for name in before} == before
+
+
+def test_a_setting_in_two_files_is_refused_with_both_named(project: Path) -> None:
+    (project / "phlo.yaml").write_text("name: shop\ninclude: [more.yaml]\n")
+    (project / "more.yaml").write_text("name: other\n")
+    refused = _run("list")
+    assert refused.exit_code != 0
+    assert "name is set in both phlo.yaml and more.yaml" in refused.output

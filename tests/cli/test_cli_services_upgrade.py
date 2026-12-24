@@ -874,3 +874,43 @@ def test_upgrade_adds_new_services_to_older_host_overrides(tmp_path, monkeypatch
     services = yaml.safe_load(host.read_text())["services"]
     assert services["dagster-code"] == expected
     assert services["dagster"]["environment"]["PERSONAL"] == "kept"
+
+
+def test_roles_and_rules_of_an_older_release_move_to_access(tmp_path, monkeypatch):
+    """Releases up to 0.21 kept them in .phlo, where nothing reads them any more."""
+    root = _init(tmp_path, monkeypatch)
+    old = root / ".phlo" / "authorization"
+    shutil.rmtree(root / "access")
+    old.mkdir()
+    rules = {"roles.yaml": "roles:\n  analyst: {}\n", "policies.yaml": "policies: []\n"}
+    for name, text in rules.items():
+        (old / name).write_text(text)
+
+    plan = _review(root)
+
+    states = {change.path: change.state for change in plan.files}
+    assert (states["access/roles.yaml"], states["access/policies.yaml"]) == ("create", "create")
+    for _again in range(2):
+        result = _apply(root, plan)
+        assert result.exit_code == 0, result.output
+    assert {name: (root / "access" / name).read_text() for name in rules} == rules
+
+    # From then on the new files are the project's own.
+    (root / "access" / "roles.yaml").write_text("roles:\n  steward: {}\n")
+    again = {change.path: change.state for change in _review(root).files}
+    assert again["access/roles.yaml"] == "unchanged"
+
+
+def test_signing_in_is_set_up_in_the_files_that_have_the_settings(tmp_path, monkeypatch):
+    root = _init(tmp_path, monkeypatch, "--no-observatory-dev", "--profile", "api")
+    config = yaml.safe_load((root / "phlo.yaml").read_text())
+    services = config.pop("services")
+    (root / "phlo.yaml").write_text(yaml.safe_dump({**config, "include": ["more.yaml"]}))
+    (root / "more.yaml").write_text("# Ours\n" + yaml.safe_dump({"services": services}))
+
+    result = _apply(root, _review(root, "--observatory-dev"), "--observatory-dev")
+
+    assert result.exit_code == 0, result.output
+    more = (root / "more.yaml").read_text()
+    assert more.startswith("# Ours\n") and "PHLO_AUTH_DEV_MODE" in more
+    assert "authentication" in yaml.safe_load((root / "phlo.yaml").read_text())

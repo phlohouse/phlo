@@ -323,3 +323,20 @@ def test_files_and_packages_are_put_back(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert settings.read_text() == "before" and settings.stat().st_mode & 0o777 == 0o640
     assert not lock.exists() and not roles.exists() and taken_out == ["phlo-charts"]
+
+
+def test_services_come_and_go_in_the_file_that_lists_them(project: Path) -> None:
+    (project / "phlo.yaml").write_text("name: shop\ninclude: [services.yaml]\n")
+    listed = project / "services.yaml"
+    listed.write_text("# What runs\nservices:\n  enabled: []\n")
+
+    result = CliRunner().invoke(add_module.add_cmd, ["charts", "--no-start"])
+
+    assert result.exit_code == 0, result.output
+    assert "Updated: services.yaml" in result.output
+    assert listed.read_text().startswith("# What runs\n")
+    assert yaml.safe_load(listed.read_text())["services"]["enabled"] == ["charts"]
+    result = CliRunner().invoke(remove_module.remove_cmd, ["charts", "--yes", "--keep-running"])
+    assert result.exit_code == 0, result.output
+    assert "charts" not in yaml.safe_load(listed.read_text())["services"]["enabled"]
+    assert (project / "phlo.yaml").read_text() == "name: shop\ninclude: [services.yaml]\n"

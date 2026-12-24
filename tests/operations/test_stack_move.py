@@ -418,3 +418,19 @@ def test_only_images_with_the_projects_packages_are_built(
     with pytest.raises(StackMoveError, match="no space left"):
         commands.build()
     assert built == ["worker", "api"]
+
+
+def test_a_failed_move_of_a_split_project_puts_every_file_back(root: Path) -> None:
+    files = {"phlo.yaml": "include: [conf/*.yaml]\n", "conf/env.yaml": "env: {A: 1}\n"}
+    (root / "conf").mkdir()
+    for name, text in files.items():
+        (root / name).write_text(text)
+    edit = StackEdit(
+        settings=[FileChange("conf/env.yaml", files["conf/env.yaml"], "env: {A: 2}\n")],
+        pyproject="new packages",
+    )
+    commands = RecordedCommands(root, fail_at=START, times=2)
+    mover = StackMove(root, commands, exec_service=None)
+    with pytest.raises(StackMoveError):
+        mover.move(_record(root), edit, replace=False, local=False)
+    assert {name: (root / name).read_text() for name in files} == files

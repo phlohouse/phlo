@@ -64,7 +64,7 @@ authz_group.add_command(identity_group)
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @json_option
 def validate(path, output_json):
@@ -102,7 +102,7 @@ def validate(path, output_json):
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",
@@ -184,7 +184,7 @@ def plan(path, backend, environment, output_json):
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",
@@ -300,7 +300,7 @@ def _verify_result(results: dict) -> dict:
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",
@@ -381,7 +381,7 @@ def verify(path, backend, environment, output_json):
     "--path",
     type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
     default=None,
-    help="Path to .phlo directory containing RBAC config.",
+    help="The project whose access/ folder has the roles and policies (default: this folder).",
 )
 @click.option(
     "--backend",

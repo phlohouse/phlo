@@ -125,7 +125,7 @@ class TestConfigEndpoint:
             response = authenticated_client("admin").get("/api/v1/config")
 
         assert response.status_code == 500
-        assert response.json()["error"]["message"] == "phlo.yaml must contain a mapping"
+        assert response.json()["error"]["message"] == "Failed to read phlo.yaml"
 
 
 # =============================================================================

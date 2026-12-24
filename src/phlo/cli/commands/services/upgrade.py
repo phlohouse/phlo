@@ -37,6 +37,7 @@ from phlo.cli.output import echo_json, json_option
 from phlo.config.layout import POLICIES_FILE, ROLES_FILE, SHARED_LAYOUT_MARKER, project_env_paths
 from phlo.config.project import as_current_format, read_older_format_in_memory
 from phlo.config.project_file import (
+    ProjectFileError,
     ProjectFiles,
     project_file_names,
     read_project_document,
@@ -1108,6 +1109,8 @@ def upgrade_cmd(
             raise click.ClickException(
                 "Invalid upgrade plan; inspect the private plan file"
             ) from exc
+        except ProjectFileError as exc:
+            raise click.ClickException(str(exc)) from exc
         except yaml.YAMLError as exc:
             raise click.ClickException("Invalid YAML input; no upgrade files were applied") from exc
         except (ValueError, OSError, RuntimeError) as exc:
