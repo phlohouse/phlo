@@ -25,6 +25,8 @@ from phlo.cli.output import user_error
 
 from phlo_monitor.screen import ScreenMissing, binary_path
 
+_OUTPUT_LINES = 300
+
 
 @refuses_json("it is a live screen")
 @click.command("monitor")
@@ -92,6 +94,7 @@ def _screen_binary() -> Path:
 
 def _feed(root: Path, *, env: str | None, api_url: str | None, backend_name: str | None) -> None:
     from phlo.config.env import resolve_project_root
+    from phlo.config.project import runs_without_containers
     from phlo.monitor.feed import MonitorSources, main
     from phlo.monitor.runs import RunsSource
 
@@ -99,7 +102,10 @@ def _feed(root: Path, *, env: str | None, api_url: str | None, backend_name: str
     sources = MonitorSources(
         project=project_root.name, services=None, runs=RunsSource(root), api=None, env=env
     )
-    _attach_services(sources, backend_name)
+    if runs_without_containers(project_root):
+        _attach_processes(sources, project_root)
+    else:
+        _attach_services(sources, backend_name)
     sources.env = _attach_api(
         sources, project_root, env=env, api_url=api_url, backend_name=backend_name
     )
@@ -110,6 +116,24 @@ def _feed(root: Path, *, env: str | None, api_url: str | None, backend_name: str
             sources.api.close()
         if sources.services is not None:
             sources.services.close()
+
+
+def _attach_processes(sources, project_root: Path) -> None:
+    """Read the services of a stack without containers."""
+    from phlo.infrastructure.utils import get_project_name
+    from phlo.monitor.processes import ProcessRuntime
+    from phlo.monitor.services import ServiceMonitor
+
+    runtime = ProcessRuntime(project_root)
+    sources.project = get_project_name()
+    sources.services = ServiceMonitor(runtime, sources.project, capacity=_capacity(runtime))
+    sources.restart = _restart
+    sources.service_output = lambda service: runtime.last_output(service, _OUTPUT_LINES)
+
+
+def _restart(service: str, *options: str) -> subprocess.CompletedProcess[str]:
+    command = [sys.executable, "-m", "phlo", "services", "restart", "--service", service]
+    return subprocess.run([*command, *options], capture_output=True, text=True, check=False)
 
 
 def _attach_services(sources, backend_name: str | None) -> None:
@@ -135,26 +159,13 @@ def _attach_services(sources, backend_name: str | None) -> None:
         capacity=_capacity(backend),
         usage_stream=_usage_stream(backend),
     )
-    sources.restart = lambda service: subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "phlo",
-            "services",
-            "restart",
-            "--service",
-            service,
-            *(["--backend", backend_name] if backend_name else []),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    options = ["--backend", backend_name] if backend_name else []
+    sources.restart = lambda service: _restart(service, *options)
 
     def output(container: str) -> list[str]:
         now = datetime.now(UTC)
         lines = backend.container_output(
-            container, since=now - timedelta(hours=24), until=now, limit=300
+            container, since=now - timedelta(hours=24), until=now, limit=_OUTPUT_LINES
         )
         return [f"{line.at[11:19]}  {line.text}" for line in lines]
 

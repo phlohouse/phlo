@@ -49,17 +49,18 @@ class ContainerUsageSample:
     """One container's use of the machine at one moment.
 
     ``cpu_percent`` is a share of one core (200 means two cores busy).
-    The network and disk figures are totals since the container started.
+    The network and disk figures are totals since the container started, and
+    None where the runtime does not count them.
     """
 
     container: str
     cpu_percent: float
     memory_bytes: int
     memory_limit_bytes: int | None
-    net_rx_bytes: int
-    net_tx_bytes: int
-    disk_read_bytes: int
-    disk_write_bytes: int
+    net_rx_bytes: int | None
+    net_tx_bytes: int | None
+    disk_read_bytes: int | None
+    disk_write_bytes: int | None
 
 
 @runtime_checkable

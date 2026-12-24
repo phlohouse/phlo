@@ -243,13 +243,18 @@ def resolve_target(
     """Where to read phlo-api for this project.
 
     ``api_url`` wins when given; otherwise the port the stack publishes for
-    phlo-api. Raises :class:`ApiError` when the stack has no phlo-api.
+    phlo-api, or the port phlo-api has on this computer in a stack without
+    containers. Raises :class:`ApiError` when the stack has no phlo-api.
     """
-    from phlo.config.project import get_default_environment
+    from phlo.config.project import get_default_environment, runs_without_containers
+    from phlo.infrastructure.sign_in import project_env_values
 
     environment = env or get_default_environment(project_root)
     if api_url:
         return ApiTarget(url=api_url.rstrip("/"), env=environment)
+    if runs_without_containers(project_root):
+        port = project_env_values(project_root).get("PHLO_API_PORT") or 4000
+        return ApiTarget(url=f"http://127.0.0.1:{port}", env=environment)
     import click
 
     from phlo.cli.commands.services.preflight import published_service_url

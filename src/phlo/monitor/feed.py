@@ -164,6 +164,7 @@ class Feed:
                 "note": snapshot.note,
                 "cpus": capacity.cpus if capacity else 0,
                 "memory": capacity.memory_bytes if capacity else 0,
+                "not_counted": list(snapshot.not_counted),
                 "rows": [_service(row, snapshot.at) for row in snapshot.rows],
             },
         )

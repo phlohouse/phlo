@@ -848,7 +848,12 @@ func (m *model) drawPanel(c *canvas, r rect) {
 			facts = append(facts, fact{"health", s.Health})
 		}
 		if s.HasUsage {
-			facts = append(facts, fact{"net", rate(s.NetIn+s.NetOut) + "/s"}, fact{"disk", rate(s.DiskRead+s.DiskWrite) + "/s"})
+			if m.svc.counts(mNet) {
+				facts = append(facts, fact{"net", rate(s.NetIn+s.NetOut) + "/s"})
+			}
+			if m.svc.counts(mDisk) {
+				facts = append(facts, fact{"disk", rate(s.DiskRead+s.DiskWrite) + "/s"})
+			}
 		}
 		body = m.panelLines("output " + s.Container)
 		// CPU and memory over the last minutes, side by side, above the
