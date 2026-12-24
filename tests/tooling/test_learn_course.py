@@ -9,10 +9,13 @@ from __future__ import annotations
 import ast
 import json
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from phlo.orchestrators.partition_keys import DAILY_TIMEZONE
 
 ROOT = Path(__file__).resolve().parents[2]
 COURSE = ROOT / "docs" / "learn"
@@ -110,3 +113,7 @@ def test_shop_trades_and_breaks_the_same_way_every_time(tmp_path: Path) -> None:
     shop("trouble", "sent-twice", "2025-03-18")
     assert "order 7799 arrived" in shop("trouble", "late-order", "2025-03-19")
     assert "channel" in shop("trouble", "new-column", "2025-03-20")
+
+
+def test_shop_and_phlo_mean_the_same_yesterday() -> None:
+    assert runpy.run_path(str(SHOP))["PHLO_DAYS"].key == DAILY_TIMEZONE

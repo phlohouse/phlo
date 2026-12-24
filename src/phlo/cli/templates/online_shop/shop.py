@@ -19,10 +19,13 @@ import argparse
 import csv
 import random
 import sqlite3
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 SOURCE = Path(__file__).resolve().parent / "source"
+# Phlo starts a day at midnight in this time zone.
+PHLO_DAYS = ZoneInfo("Europe/London")
 
 TABLES = """
 create table customers (
@@ -228,9 +231,9 @@ def _return_some(database: sqlite3.Connection, day: date, chance: random.Random)
 
 
 def _day(text: str) -> date:
-    """Read a day from the command line. Phlo's days are in UTC, so yesterday is too."""
+    """Read a day from the command line. Yesterday is the day that Phlo loads by default."""
     if text == "yesterday":
-        return datetime.now(UTC).date() - timedelta(days=1)
+        return datetime.now(PHLO_DAYS).date() - timedelta(days=1)
     return date.fromisoformat(text)
 
 
