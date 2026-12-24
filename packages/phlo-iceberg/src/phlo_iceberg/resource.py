@@ -52,7 +52,7 @@ import hashlib
 import json
 import re
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -73,6 +73,7 @@ from phlo.capabilities import (
 from phlo.capabilities.history import HistoryPolicy, HistoryWriteError
 from phlo.capabilities.interfaces import (
     EngineAttachment,
+    LakeSize,
     MaintenanceExecutor,
     TableExport,
     TableStateObservation,
@@ -1616,6 +1617,22 @@ class IcebergResource:
             dry_run=dry_run,
             ref=override_ref or self.ref,
         )
+
+    def lake_size(
+        self, *, older_than_hours: int, table_names: Collection[str] | None = None
+    ) -> LakeSize:
+        """Say what the tables take up in storage (table size capability)."""
+        from phlo_iceberg import sizes
+
+        return sizes.lake_size(
+            self, ref=self.ref, older_than_hours=older_than_hours, table_names=table_names
+        )
+
+    def join_small_files(self, *, table_name: str) -> None:
+        """Join the table's small files through the maintenance executor."""
+        from phlo_iceberg import sizes
+
+        sizes.join_small_files(self, table_name=table_name, ref=self.ref)
 
     def compact(
         self,

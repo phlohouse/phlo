@@ -87,6 +87,60 @@ class TableRemovalStore(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class TableSize:
+    """What one table takes up in storage.
+
+    ``bytes`` and ``files`` are the data as it is now. ``old_bytes`` is data that
+    only earlier versions of the table use, and ``freeable_bytes`` the most that
+    goes when versions older than the time someone asked about are deleted. ``notes_bytes`` is what the
+    table format wrote about the table. None means that the store cannot say.
+    """
+
+    table: str
+    bytes: int
+    files: int
+    old_bytes: int | None = None
+    old_files: int | None = None
+    freeable_bytes: int | None = None
+    notes_bytes: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LakeSize:
+    """What the tables take up, and what is in storage beside them.
+
+    ``loose_bytes`` belongs to no table that is there now: removed tables,
+    branches, and what a cut-off write left behind. ``one_history`` says that
+    the store keeps one history for all tables, so deleting the old versions of
+    one deletes those of every table.
+    """
+
+    tables: tuple[TableSize, ...]
+    loose_bytes: int | None = None
+    loose_files: int | None = None
+    one_history: bool = False
+    problems: tuple[str, ...] = ()
+
+
+@runtime_checkable
+class TableSizeStore(Protocol):
+    """Optional table-store capability to say what tables take up, and join small files."""
+
+    def lake_size(
+        self, *, older_than_hours: int, table_names: Collection[str] | None = None
+    ) -> LakeSize:
+        """Measure every table, or only ``table_names``; a table that is not there is left out."""
+        ...
+
+    def join_small_files(self, *, table_name: str) -> None:
+        """Rewrite the table's small files as larger ones; its rows stay the same.
+
+        Raises when the store refused or failed, with a message for a person.
+        """
+        ...
+
+
 @runtime_checkable
 class DefinitionsReloader(Protocol):
     """Optional orchestrator capability to pick up changed workflow files when asked.
@@ -567,8 +621,8 @@ class RetentionTableStore(Protocol):
 
         Returns ``status`` (``planned``, ``succeeded``, ``noop`` or ``blocked``),
         ``snapshots_expired`` (planned when ``dry_run``), optionally
-        ``files_removed`` (storage no live state reaches any more, planned when
-        ``dry_run``) and a ``detail`` message.
+        ``files_removed`` and ``bytes_removed`` (storage no live state reaches
+        any more, planned when ``dry_run``) and a ``detail`` message.
         """
         ...
 

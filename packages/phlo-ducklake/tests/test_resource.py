@@ -18,6 +18,7 @@ from phlo.capabilities.interfaces import (
     SchemaPolicyTableStore,
     TableRemovalStore,
     TableSchemaObserver,
+    TableSizeStore,
     TableStateObserver,
 )
 from phlo.exceptions import PhloConfigError
@@ -421,3 +422,34 @@ def test_snapshots_of_a_table_are_told_apart_from_its_neighbours(store: DuckLake
         assert observed.revision == str(wanted[0])
         assert len(store.list_snapshots(table_name=f"raw.{name}", limit=1)) == 1
     assert [len(expected[name]) for name in ("t0", "t1", "t11")] == [1, 2, 2]
+
+
+def test_the_size_of_tables_and_what_their_old_versions_take(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    assert isinstance(store, TableSizeStore)
+    rows = pa.table({"id": list(range(5000))})
+    path = tmp_path / "rows.parquet"
+    pq.write_table(rows, path)
+    for name in ("raw.orders", "raw.stock"):
+        store.ensure_table(table_name=name, schema=rows.schema)
+    for _ in range(3):
+        store.append_parquet(table_name="raw.orders", data_path=str(path))
+    for _ in range(2):
+        store.overwrite_parquet(table_name="raw.stock", data_path=str(path))
+
+    size = store.lake_size(older_than_hours=1)
+    orders, stock = size.tables
+    assert (orders.table, orders.files, orders.old_bytes) == ("raw.orders", 3, 0)
+    assert (stock.files, stock.old_bytes, stock.freeable_bytes) == (1, stock.bytes, 0)
+    assert size.one_history is True
+
+    store.join_small_files(table_name="raw.orders")
+    store.expire_history(table_name="raw.stock", older_than_hours=0, dry_run=False)
+    [orders] = store.lake_size(older_than_hours=0, table_names=["raw.orders"]).tables
+    assert (orders.files, orders.old_bytes) == (1, 0)
+
+    store.drop_table(table_name="raw.stock")
+    left = store.lake_size(older_than_hours=0)
+    assert [table.table for table in left.tables] == ["raw.orders"]
+    assert left.loose_bytes and left.loose_files == 1

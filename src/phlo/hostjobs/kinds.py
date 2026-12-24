@@ -152,6 +152,17 @@ class SettingChanges(_Details):
     ] = Field(min_length=1, max_length=100)
 
 
+# A table as the catalog names it: its schema, a dot and its own name.
+_TABLE = Annotated[str, StringConstraints(pattern=r"^[^\s\x00-\x1f-][^\x00-\x1f]{0,254}$")]
+
+
+class TablesToTidy(_Details):
+    """Tables to tidy, and how old a version must be to go."""
+
+    tables: list[_TABLE] = Field(min_length=1, max_length=500)
+    keep_days: int = Field(ge=1, le=3650)
+
+
 @dataclass(frozen=True, slots=True)
 class Command:
     """What to run after ``phlo``. A secret goes in on standard input, never as an argument."""
@@ -203,6 +214,11 @@ def _move(details: AMove) -> Command:
         *(["--ignore-sql"] if details.ignore_sql else []),
     ]
     return Command(["migrate", "stack", details.to, *accepted, "--yes", "--json"])
+
+
+def _tidy(details: TablesToTidy) -> Command:
+    keep = ["--keep-days", str(details.keep_days)]
+    return Command(["storage", "tidy", *details.tables, *keep, "--json"])
 
 
 KINDS: dict[str, HostJobKind] = {
@@ -358,6 +374,21 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(
                 ["services", "remove", details.name, "--yes", "--json"]
             ),
+        ),
+        HostJobKind(
+            name="storage.look",
+            title="Look at what takes up space",
+            details=Nothing,
+            command=lambda _details: Command(["storage", "show", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="storage.tidy",
+            title="Tidy tables",
+            details=TablesToTidy,
+            # It deletes files that a backup may be copying.
+            command=_tidy,
         ),
         HostJobKind(
             name="moves.look",

@@ -194,6 +194,8 @@ A table store says which [load options](load-options.md) it can do:
 | `rejected_rows` | | `ArrowSchemaTableStore` |
 | `retention` | `CapabilitySupport.supports_row_delete`, `supports_snapshot_expiry` | `RetentionTableStore` |
 
+A table store that implements `TableSizeStore` is also on Observatory's Storage page and in [`phlo storage`](../guides/maintain-a-table.md): `lake_size` says what every table takes up, and `join_small_files` joins the files of one.
+
 ### Run people's queries safely
 
 Observatory's Query page and notebooks run SQL that people type. The engine needs a separate path that can only read. Return a `ReadOnlyQuerySpec` with the same name as your query engine. The provider has three methods:

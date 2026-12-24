@@ -204,7 +204,7 @@ function adminError(error: unknown): never {
   const message = error instanceof Error ? error.message : ''
   if (status === 403)
     throw new Error(
-      message.includes('MFA')
+      message.includes('second factor')
         ? 'This lakehouse asks for a sign-in with a second factor from the last five minutes. Sign in again with one, then try it again.'
         : 'This needs an admin, and your role is another one.',
     )
