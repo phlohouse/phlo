@@ -80,17 +80,23 @@ function GoesTo({ exported }: Pick<Props, 'exported'>) {
       {places.length ? (
         <Facts
           keyWidth={128}
-          items={places.map(({ name, location }) => [
+          items={places.map(({ name, location, error }) => [
             <Mono key="name">{name}</Mono>,
             location ? (
               <Mono key="location" className="break-all">
                 {placeWords(location)}
               </Mono>
+            ) : error ? (
+              <span key="error" className="text-bad-text break-words">
+                {error}
+              </span>
             ) : (
               <span key="none" className="text-text-3">
                 {state === 'never'
                   ? 'Nothing was sent there yet'
-                  : 'phlo.yaml has the address'}
+                  : state === 'written'
+                    ? 'It was not sent there'
+                    : 'phlo.yaml has the address'}
               </span>
             ),
           ])}
@@ -121,6 +127,26 @@ function Files({ exported: { files } }: Pick<Props, 'exported'>) {
         </Line>
       ))}
     </Lines>
+  )
+}
+
+/** There is a finished file that can be sent, whether or not the last one arrived. */
+const resends = new Set<Exported['state']>(['delivered', 'written', 'failed'])
+
+/** The command that sends the last one, once there is one and a place for it. */
+function SendAgain({ asset, exported }: Pick<Props, 'asset' | 'exported'>) {
+  if (!exported.goes_to.length || !resends.has(exported.state)) return null
+  const arrived = exported.state === 'delivered'
+  return (
+    <Block title={arrived ? 'Send the last one again' : 'Send the last one'}>
+      <CommandLine command={`phlo exports deliver ${asset.id}`} />
+      {arrived ? null : (
+        <Said>
+          The terminal says how that went. This page goes on showing what the
+          last run did.
+        </Said>
+      )}
+    </Block>
   )
 }
 
@@ -186,8 +212,8 @@ export function ExportedOverview({
             {stop.title}
           </Link>
         </p>
-      ) : fact.tone === 'warn' ? (
-        <Said tone="warn" className="border-b border-line px-3 py-1.5">
+      ) : fact.tone === 'warn' || fact.tone === 'bad' ? (
+        <Said tone={fact.tone} className="border-b border-line px-3 py-1.5">
           {fact.more}.
         </Said>
       ) : null}
@@ -208,11 +234,7 @@ export function ExportedOverview({
           <Said>{loadsWords(about.table.loads, zone, now, 'file')}</Said>
         </div>
       </Block>
-      {places.length && exported.state === 'delivered' ? (
-        <Block title="Send the last one again">
-          <CommandLine command={`phlo exports deliver ${asset.id}`} />
-        </Block>
-      ) : null}
+      <SendAgain asset={asset} exported={exported} />
     </>
   )
 }

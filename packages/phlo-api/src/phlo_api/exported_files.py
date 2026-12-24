@@ -24,9 +24,11 @@ MANIFEST = "phlo/export_manifest"
 DELIVERIES = "phlo/export_deliveries"
 HELD = "phlo/export_held_until_published"
 
-# never: it has not been written yet. written: it is kept in the project and goes nowhere else.
+# never: it has not been written yet. written: it is in the project, and was not sent to every
+# place that it goes to now, if there is any. delivered: each of those places took it.
 # waiting: it is written, and goes out once the data of its run is approved.
-ExportState = Literal["never", "written", "delivered", "waiting", "unknown"]
+# failed: the data of its run was published, and a place did not take the file.
+ExportState = Literal["never", "written", "delivered", "waiting", "failed", "unknown"]
 
 
 class ExportedFile(WireModel):
@@ -49,6 +51,8 @@ class ExportGoesTo(WireModel):
     # Which kind of destination took it, and where it put it. Not known before the first time.
     kind: str | None = None
     location: str | None = None
+    # Why it did not take the last one.
+    error: str | None = None
 
 
 class Exported(WireModel):
@@ -118,6 +122,14 @@ def _made_from(
     ]
 
 
+def _sent(names: Sequence[str], took: Mapping[str, Mapping[str, Any]]) -> ExportState:
+    """What the records of the last delivery say about the places that it goes to now."""
+    came_to = {took.get(name, {}).get("status") for name in names}
+    if "failed" in came_to:
+        return "failed"
+    return "delivered" if came_to == {"delivered"} else "written"
+
+
 def read_export(
     declared: Mapping[str, Any],
     wrote: Mapping[str, Any] | None,
@@ -133,7 +145,7 @@ def read_export(
     if not isinstance(outputs, dict) or any(not isinstance(path, str) for path in outputs.values()):
         raise BadGatewayError(f"Asset has invalid {OUTPUTS} metadata.")
     names = _strings(declared.get(DELIVER_TO), DELIVER_TO)
-    state: ExportState = "delivered" if names else "written"
+    state: ExportState | None = None
     deliveries: list[Mapping[str, Any]] = []
     if wrote is None:
         state = "never"
@@ -142,16 +154,17 @@ def read_export(
         record = held_export(held, root)
         if record is None:
             state = "unknown"
-        elif not record.get("released"):
-            state = "waiting"
         else:
+            # A delivery that failed is on record too, and leaves the set unreleased.
             deliveries = _records(record.get("deliveries"), DELIVERIES)
+            if not record.get("released") and not deliveries:
+                state = "waiting"
     else:
         deliveries = _records(wrote.get(DELIVERIES), DELIVERIES)
     sizes = _sizes(wrote.get(MANIFEST)) if wrote is not None else {}
     took = {str(item.get("destination")): item for item in deliveries}
     return Exported(
-        state=state,
+        state=state or _sent(names, took),
         files=[
             ExportedFile(name=name, path=path, size_bytes=sizes.get(name))
             for name, path in outputs.items()
@@ -162,6 +175,7 @@ def read_export(
                 name=name,
                 kind=_text(took.get(name, {}).get("kind")),
                 location=_text(took.get(name, {}).get("location")),
+                error=_text(took.get(name, {}).get("error")),
             )
             for name in names
         ],

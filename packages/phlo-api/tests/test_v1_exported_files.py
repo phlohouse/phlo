@@ -104,6 +104,7 @@ def test_an_export_says_what_it_writes_from_what_and_where_it_went(house) -> Non
                 "name": "finance_folder",
                 "kind": "local",
                 "location": "file:///tmp/finance/sales_file",
+                "error": None,
             }
         ],
         "kept_in": ".phlo/exports/sales_file",
@@ -195,6 +196,17 @@ def test_an_export_without_a_destination_is_only_written(tmp_path) -> None:
     assert (found.state, found.goes_to) == ("written", [])
 
 
+def test_a_destination_that_took_nothing_is_not_said_to_have_it(tmp_path) -> None:
+    # finance_folder was named after the last time that the file was written.
+    assert _read(_wrote(), tmp_path).state == "written"
+
+    sent = _wrote(**{"phlo/export_deliveries": [SENT]})
+    both = {"phlo/export_deliver_to": ["finance_folder", "partner"]}
+    found = _read(sent, tmp_path, **both)
+    assert found.state == "written"
+    assert [to.location for to in found.goes_to] == ["file:///tmp/finance/sales_file", None]
+
+
 def test_an_export_of_a_checked_run_waits_until_the_run_is_published(tmp_path) -> None:
     # The run wrote its record where the project has another path.
     wrote = _wrote(**{"phlo/export_held_until_published": f"/opt/dagster/app/{HELD}"})
@@ -209,6 +221,18 @@ def test_an_export_of_a_checked_run_waits_until_the_run_is_published(tmp_path) -
     found = _read(wrote, tmp_path)
     assert found.state == "delivered"
     assert found.goes_to[0].location == "file:///tmp/finance/sales_file"
+
+
+def test_an_export_of_a_published_run_that_did_not_go_out_does_not_wait(tmp_path) -> None:
+    wrote = _wrote(**{"phlo/export_held_until_published": f"/opt/dagster/app/{HELD}"})
+    record = tmp_path / HELD
+    record.parent.mkdir(parents=True)
+    failed = {"destination": "finance_folder", "status": "failed", "error": "disk is full"}
+    record.write_text(json.dumps({"name": "sales_file", "deliveries": [failed]}))
+
+    found = _read(wrote, tmp_path)
+
+    assert (found.state, found.goes_to[0].error) == ("failed", "disk is full")
 
 
 def test_a_record_outside_the_project_is_not_read(tmp_path) -> None:

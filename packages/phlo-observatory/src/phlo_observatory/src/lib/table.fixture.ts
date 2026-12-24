@@ -104,6 +104,7 @@ export const exported = (more: Partial<Exported> = {}): Exported => ({
       name: 'finance_folder',
       kind: 'folder',
       location: 'file:///srv/finance/daily_sales_file',
+      error: null,
     },
   ],
   kept_in: 'exports/daily_sales_file',

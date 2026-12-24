@@ -67,6 +67,31 @@ describe('the page of an exported file', () => {
     expect(screen.getByRole('link', { name: stop.title })).toBeTruthy()
   })
 
+  it('says that a published one did not go out, and why', () => {
+    const [place] = exported().goes_to
+    open({
+      state: 'failed',
+      goes_to: [{ ...place, location: null, error: 'the disk is full' }],
+    })
+    expect(screen.getByText('No, sending it failed')).toBeTruthy()
+    expect(screen.getByText('the disk is full')).toBeTruthy()
+    expect(screen.queryByText(/Waiting/)).toBeNull()
+    expect(screen.getByText('Send the last one')).toBeTruthy()
+  })
+
+  it('does not say Sent for a destination that was named afterwards', () => {
+    const [place] = exported().goes_to
+    open({ state: 'written', goes_to: [{ ...place, location: null }] })
+    expect(screen.getByText('Not sent yet')).toBeTruthy()
+    expect(screen.getByText(/not sent to finance_folder/)).toBeTruthy()
+    expect(screen.queryByText(/^Sent/)).toBeNull()
+    cleanup()
+    const added = { ...place, name: 'partner', location: null }
+    open({ state: 'written', goes_to: [place, added] })
+    expect(screen.getByText('Not everywhere yet')).toBeTruthy()
+    expect(screen.getByText(/not sent to partner\./)).toBeTruthy()
+  })
+
   it('says how to send one that stays in the project', () => {
     open({ state: 'written', goes_to: [] })
     expect(screen.getByText('Stays in the project')).toBeTruthy()

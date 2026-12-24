@@ -39,11 +39,28 @@ const written = {
 
 /** What the last one that was written came to. */
 function outcome(
-  state: Exported['state'],
+  exported: Exported,
   at: string,
   next: string | null,
   { did, does, again }: typeof sent,
 ): Fact {
+  const { state } = exported
+  const missed = exported.goes_to.filter(({ location }) => !location)
+  if (state === 'failed')
+    return {
+      tone: 'bad',
+      words: 'No, sending it failed',
+      more: `Written ${at}, and its data is published`,
+    }
+  if (state === 'written' && goesOut(exported))
+    return {
+      tone: 'warn',
+      words:
+        missed.length < exported.goes_to.length
+          ? 'Not everywhere yet'
+          : 'Not sent yet',
+      more: `Written ${at}, and not sent to ${listed(missed.map(({ name }) => name))}. ${next ? `It ${again} ${next}` : `No schedule ${does} it`}`,
+    }
   if (state === 'waiting')
     return {
       tone: 'warn',
@@ -81,7 +98,7 @@ export function arrival(
       ? { tone: 'warn', words: `It’s being ${words.doing} again`, more }
       : { tone: 'bad', words: 'No, the last time failed', more }
   }
-  if (at) return outcome(exported.state, at, next, words)
+  if (at) return outcome(exported, at, next, words)
   return {
     tone: 'neutral',
     words: never,

@@ -493,6 +493,25 @@ def test_an_export_in_a_wap_run_is_held_until_the_run_is_published(project):
     assert len(destination.deliveries) == 1
 
 
+def test_a_held_export_whose_destination_is_gone_says_so(project):
+    from phlo.config.project import clear_config_cache
+    from phlo.exports import held_export, release_wap_exports
+
+    configure(project, {"acme": "mem://acme"})
+    install(("mem", RecordingDestination("mem")))
+    declare(project, [], ["acme"])
+    record = execute_in_wap_run().metadata["phlo/export_held_until_published"]
+    configure(project, {"other": "mem://other"})
+    clear_config_cache()
+
+    outcome = release_wap_exports("cron-abc", project)
+
+    assert outcome["survey"].startswith("delivery failed")
+    [result] = held_export(record, project)["deliveries"]
+    assert (result["destination"], result["status"]) == ("acme", "failed")
+    assert "acme" in result["error"]
+
+
 def test_a_held_export_whose_delivery_fails_is_retried_on_the_next_release(project):
     from phlo.exports import release_wap_exports
 

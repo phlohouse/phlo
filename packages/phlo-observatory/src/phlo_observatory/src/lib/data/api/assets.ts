@@ -32,7 +32,14 @@ const transformSchema = z.object({
 
 /** What an export says about the files it writes. */
 const exportedSchema = z.object({
-  state: z.enum(['never', 'written', 'delivered', 'waiting', 'unknown']),
+  state: z.enum([
+    'never',
+    'written',
+    'delivered',
+    'waiting',
+    'failed',
+    'unknown',
+  ]),
   files: z.array(
     z.object({
       name: z.string(),
@@ -51,6 +58,7 @@ const exportedSchema = z.object({
       name: z.string(),
       kind: z.string().nullable(),
       location: z.string().nullable(),
+      error: z.string().nullable(),
     }),
   ),
   kept_in: z.string().nullable(),
