@@ -131,7 +131,7 @@ def next_scheduled_run(repository: Any, keys: set[Any], now: datetime) -> dateti
 def _execute(request: Mapping[str, Any]) -> dict[str, Any]:
     from dagster import DagsterInstance
 
-    from phlo_dagster.adapter import asset_key_from_string
+    from phlo_dagster.asset_keys import asset_key_from_string
     from phlo_dagster.framework import definitions
     from phlo_dagster.partition_keys import last_daily_partition_key
     from phlo_dagster.run_end import note_run_end

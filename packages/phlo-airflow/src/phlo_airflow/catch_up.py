@@ -13,7 +13,7 @@ today's batch, which waits in line behind it.
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -24,6 +24,7 @@ from phlo.orchestrators.asset_schedules import missed_partition_keys
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 from phlo_airflow import alerting, descriptor, naming
+from phlo_airflow.timetables import run_moment
 
 logger = get_logger(__name__)
 
@@ -33,6 +34,9 @@ DONE_TASK = "caught_up"
 _CAUGHT_UP_PREFIX = "phlo_caught_up__"
 # Enough of an asset's first events to know from which day on it was loaded.
 _FIRST_EVENTS = 25
+
+Plan = Callable[[Sequence[str], Sequence[AssetSpec], dict[str, str], Sequence[str]], list[Any]]
+Trigger = Callable[[str, Any, datetime], dict[str, Any]]
 
 
 def _loaded_days(events: Any, since: datetime) -> set[str]:
@@ -59,18 +63,16 @@ def missed_runs(
     assets: Sequence[AssetSpec],
     dag_ids: Mapping[str, str],
     *,
-    wap: bool,
+    plan: Plan,
+    trigger: Trigger,
     **context: Any,
 ) -> list[dict[str, Any]]:
     """One DAG run to trigger for each day and DAG that has no load, oldest day first."""
     from airflow.sdk import Asset, Variable
     from phlo.config.project import load_schedules_config, project_timezone
 
-    from phlo_airflow.runs import plan_runs
-    from phlo_airflow.wap_schedules import _moment
-
     days = load_schedules_config().catch_up_days
-    slot = _moment(context)
+    slot = run_moment(context)
     by_key = {spec.key: spec for spec in assets}
     newest = max(
         (day for key in keys if (day := scheduled_partition_key(by_key[key].partitions, slot))),
@@ -97,16 +99,17 @@ def missed_runs(
     runs = [
         run
         for day, late in sorted(missed.items())
-        for run in plan_runs(late, list(assets), dict(dag_ids), [day])
+        for run in plan(late, list(assets), dict(dag_ids), [day])
     ]
     if runs:
         logger.info("airflow_missed_days_found", cron=cron, days=sorted(missed))
-    triggers = [_request(cron, run, slot) if wap else _trigger(run, slot) for run in runs]
+    triggers = [trigger(cron, run, slot) for run in runs]
     Variable.set(remembered, newest)
     return triggers
 
 
-def _trigger(run: Any, slot: datetime) -> dict[str, Any]:
+def trigger_missed_day(_cron: str, run: Any, slot: datetime) -> dict[str, Any]:
+    """The run of the asset's own DAG that loads the day."""
     return {
         "trigger_dag_id": run.dag_id,
         "trigger_run_id": f"missed__{run.partition}__{slot.isoformat()}",
@@ -118,33 +121,6 @@ def _trigger(run: Any, slot: datetime) -> dict[str, Any]:
     }
 
 
-def _request(cron: str, run: Any, slot: datetime) -> dict[str, Any]:
-    """Queue a staged launch of the day, and return the run that starts it."""
-    from phlo.orchestrators.wap.serial import project_launch_queue, request_launch
-
-    from phlo_airflow.wap_schedules import (
-        REQUESTS_DAG_ID,
-        SCHEDULE_NAME_TAG,
-        request_dag_run_id,
-    )
-
-    name = naming.wap_cron_dag_id(cron)
-    queued = request_launch(
-        project_launch_queue(),
-        assets=run.assets,
-        requested_by=name,
-        request_id=f"{slot.isoformat()}:{run.dag_id}:{run.partition}",
-        partition_key=run.partition,
-        partitioned_keys=run.assets,
-        tags={SCHEDULE_NAME_TAG: name},
-    )
-    return {
-        "trigger_dag_id": REQUESTS_DAG_ID,
-        "trigger_run_id": request_dag_run_id(queued.logical_run_id),
-        "conf": {"logical_run_id": queued.logical_run_id},
-    }
-
-
 def add_tasks(
     dag: Any,
     cron: str,
@@ -152,9 +128,15 @@ def add_tasks(
     assets: Sequence[AssetSpec],
     dag_ids: Mapping[str, str],
     *,
-    wap: bool,
+    plan: Plan,
+    trigger: Trigger = trigger_missed_day,
+    wait: bool = True,
 ) -> Any:
-    """Add the tasks to a cron DAG; returns the one its runs follow, or None without daily assets."""
+    """Add the tasks to a cron DAG; returns the one its runs follow, or None without daily assets.
+
+    ``plan`` says which DAG runs build which assets for a day, and ``trigger``
+    how one of them is started.
+    """
     from airflow.providers.standard.operators.empty import EmptyOperator
     from airflow.providers.standard.operators.python import PythonOperator
     from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
@@ -171,7 +153,9 @@ def add_tasks(
         return None
     find = PythonOperator(
         task_id=FIND_TASK,
-        python_callable=functools.partial(missed_runs, cron, daily, assets, dag_ids, wap=wap),
+        python_callable=functools.partial(
+            missed_runs, cron, daily, assets, dag_ids, plan=plan, trigger=trigger
+        ),
         # What lets the task read the assets' history.
         inlets=[Asset(name=key, uri=naming.asset_uri(key), group="phlo") for key in daily],
         on_failure_callback=alerting.task_failed,
@@ -179,7 +163,7 @@ def add_tasks(
     )
     load = TriggerDagRunOperator.partial(
         task_id=LOAD_TASK,
-        wait_for_completion=not wap,
+        wait_for_completion=wait,
         poke_interval=10,
         # A day that fails again is tried tomorrow, and must not hold today back.
         allowed_states=["success", "failed"],

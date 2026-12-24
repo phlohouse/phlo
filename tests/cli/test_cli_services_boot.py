@@ -37,7 +37,9 @@ def crontab(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 
 def _project(root: Path, monkeypatch: pytest.MonkeyPatch, backend: str) -> None:
     (root / "phlo.yaml").write_text(
-        f"name: shop\ninfrastructure:\n  container_backend: {backend}\n", encoding="utf-8"
+        "name: shop\nservices: {enabled: [observatory]}\n"
+        f"infrastructure:\n  container_backend: {backend}\n",
+        encoding="utf-8",
     )
     monkeypatch.chdir(root)
     clear_config_cache()
@@ -62,6 +64,22 @@ def test_the_host_starts_the_services_and_stops_doing_so(
     assert schedule.installed(tmp_path).entry == backup  # each job keeps its own line
     assert _run("disable")["removed"] is True
     assert crontab["text"].splitlines() == ["0 1 * * * something else", backup]
+
+
+def test_a_project_without_services_is_told_to_add_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, crontab: dict[str, str]
+) -> None:
+    _project(tmp_path, monkeypatch, "none")
+    (tmp_path / "phlo.yaml").write_text(
+        "name: shop\ninfrastructure: {container_backend: none}\n", encoding="utf-8"
+    )
+    clear_config_cache()
+
+    result = CliRunner().invoke(boot_group, ["enable"])
+
+    assert result.exit_code != 0
+    assert "phlo services add observatory" in result.output
+    assert crontab["text"] == "0 1 * * * something else\n"
 
 
 def test_containers_start_again_without_it(

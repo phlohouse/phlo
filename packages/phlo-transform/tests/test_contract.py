@@ -73,6 +73,16 @@ def test_it_adds_the_columns_and_keeps_the_rest(shop):
     assert "No type is known for: tags" in result.output
 
 
+def test_a_comment_at_the_end_stays_above_the_contract(shop):
+    path = shop.root / "phlo.toml"
+    path.write_text(BEFORE + "\n# For finance.\n", encoding="utf-8")
+
+    assert run("daily_sales").exit_code == 0
+
+    added = path.read_text(encoding="utf-8").removeprefix(BEFORE)
+    assert added.startswith('\n# For finance.\n[model."gold.daily_sales".contract]\n')
+
+
 def test_a_dry_run_writes_nothing(shop):
     result = run("gold.daily_sales", "--dry-run")
 

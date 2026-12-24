@@ -81,9 +81,4 @@ To add a feature to Phlo itself, [write a plugin](write-a-plugin.md).
 
 Many guides use a table called `raw.events`. A function called `csv_events` loads it, and Phlo calls that load `dlt_events`. Put your own names in their place. If you would like to run an example exactly as it is written, [this page](../getting-started/first-pipeline.md) makes that table.
 
-The commands are for a [lake](choose-your-stack.md#pick-a-stack), the default stack. On a puddle or a pond, two of them differ:
-
-| On a lake | On a puddle or a pond |
-| --- | --- |
-| `phlo services restart --service dagster-code`, after you change code | Leave it out. `phlo materialize` reads your files each time. |
-| `phlo trino query "SELECT ..."` | `phlo query "SELECT ..."`, and leave `iceberg.` out of table names |
+The commands are for a [lake](choose-your-stack.md#pick-a-stack), the default stack. On a puddle or a pond, write `phlo query "SELECT ..."` in place of `phlo trino query "SELECT ..."`, and leave `iceberg.` out of table names.

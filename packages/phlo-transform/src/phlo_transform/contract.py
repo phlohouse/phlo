@@ -107,10 +107,15 @@ def contract_text(model: str, columns: Mapping[str, str | None]) -> str:
 
 
 def add_to_workspace(root: Path, text: str) -> Path:
-    """Add ``text`` at the end of ``phlo.toml``, and leave the rest as it stands."""
+    """Add ``text`` at the end of ``phlo.toml``, and leave the rest as it stands.
+
+    A comment on the last line stays right above it: that is where people write who
+    the contract is for.
+    """
     path = root / WORKSPACE_MARKER
-    before = path.read_text(encoding="utf-8")
-    after = f"{before.rstrip()}\n\n{text}" if before.strip() else text
+    before = path.read_text(encoding="utf-8").rstrip()
+    gap = "\n" if before.rpartition("\n")[2].startswith("#") else "\n\n"
+    after = f"{before}{gap}{text}" if before else text
     tomllib.loads(after)
     path.write_text(after, encoding="utf-8")
     return path

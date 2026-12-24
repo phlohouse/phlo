@@ -4,12 +4,14 @@ Make a copy of everything in your lakehouse, and put it back if something goes w
 
 You need no setup for the first four steps. The sections after them are extras: copies on another machine, a nightly schedule, and going back to an exact minute.
 
-You can also do all of this from Observatory, on **Lakehouse**, then **Backups**: make a backup, check it, go back to it, back up every day, and send copies to a bucket. Only administrators see that page, and each step shows the command that does the same. The page needs a lakehouse in containers. A [puddle](run-a-puddle-or-pond.md) has no backup command: stop it and copy its folder.
+You can also do all of this from Observatory, on **Lakehouse**, then **Backups**: make a backup, check it, go back to it, back up every day, and send copies to a bucket. Only administrators see that page, and each step shows the command that does the same.
+
+A [puddle](run-a-puddle-or-pond.md) has everything on this page except [backups without a pause](#keep-the-stack-running) and [going back to an exact minute](#recover-to-a-point-in-time).
 
 ## Before you start
 
 - Run the commands in your project's folder.
-- Docker (or Podman) must be running. The stack itself can be running or stopped.
+- Docker (or Podman) must be running, unless your project is a puddle. The stack itself can be running or stopped.
 - If your tables are in your own cloud bucket, the backup does not contain their files. Turn on versioning in the bucket itself. See [Keep tables in your own bucket](keep-tables-in-your-bucket.md).
 - The services stop while the backup runs and start again afterwards. If you cannot have that, see [Keep the stack running](#keep-the-stack-running).
 
@@ -125,7 +127,7 @@ uv run phlo backup schedule status                 # next run, last run, any pro
 uv run phlo backup schedule disable
 ```
 
-The computer must be on and Docker running at that time. The scheduled backup also uploads to your bucket and deletes old backups, if you have set those up.
+The computer must be on at that time, and Docker running if you use it. The scheduled backup also uploads to your bucket and deletes old backups, if you have set those up.
 
 To see whether it worked, use `uv run phlo backup schedule status`, or read `.phlo/logs/backup-schedule.log`. With [alerts](send-alerts.md) on, you get a message when one fails.
 

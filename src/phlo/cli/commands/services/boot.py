@@ -14,7 +14,7 @@ import click
 from phlo.backup.schedule import AT_BOOT, HostJob, Installed, ScheduleError
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_option, report
+from phlo.cli.output import json_option, report, user_error
 
 START_AT_BOOT = HostJob(
     "start-at-boot", ("services", "start"), Path(".phlo/logs/start-at-boot.log")
@@ -50,10 +50,15 @@ def enable(output_json: bool) -> None:
         phlo services boot enable
     """
     from phlo.backup import schedule
+    from phlo.cli.commands.services.common import load_enabled_service_names
 
     if _in_containers():
         report(_CONTAINERS, enabled=True, by="containers", output_json=output_json)
         return
+    if not load_enabled_service_names(Path.cwd()):
+        raise user_error(
+            "this project has no services to start", run="phlo services add observatory"
+        )
     try:
         entry = schedule.install(Path.cwd(), AT_BOOT, job=START_AT_BOOT)
     except (ScheduleError, OSError) as exc:

@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from graphlib import TopologicalSorter
 from typing import Any
 
@@ -50,19 +50,12 @@ from phlo_airflow import (
     run_end,
     wap_schedules,
 )
+from phlo_airflow.runs import plan_runs
+from phlo_airflow.timetables import START_DATE, cron_timetable
 
 logger = get_logger(__name__)
 
-START_DATE = datetime(2025, 1, 1, tzinfo=UTC)
 DEFAULT_RETRY_DELAY_SECONDS = 30
-
-
-def cron_timetable(cron: str) -> Any:
-    """A cron as Airflow runs it, on the clock of the project's time zone."""
-    from airflow.sdk import CronTriggerTimetable
-    from phlo.config.project import project_timezone
-
-    return CronTriggerTimetable(cron, timezone=project_timezone().key)
 
 
 def _schedule(spec: AssetSpec, *, started_elsewhere: bool) -> Any:
@@ -313,7 +306,7 @@ def _cron_dag(
         description=f"Runs {', '.join(sorted(keys))} on {cron} ({project_timezone().key}), in order.",
         tags=["schedule"],
     )
-    caught_up = catch_up.add_tasks(dag, cron, keys, assets, dag_ids, wap=False)
+    caught_up = catch_up.add_tasks(dag, cron, keys, assets, dag_ids, plan=plan_runs)
     started: dict[str, Any] = {}
     for key in resolve_selection(",".join(keys), assets):
         started[key] = TriggerDagRunOperator(
@@ -350,7 +343,17 @@ def _wap_cron_dags(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> list[
                 keys=keys,
                 assets=assets,
                 dag_ids=dag_ids,
-                upstream=catch_up.add_tasks(dag, cron, keys, assets, dag_ids, wap=True),
+                upstream=catch_up.add_tasks(
+                    dag,
+                    cron,
+                    keys,
+                    assets,
+                    dag_ids,
+                    plan=plan_runs,
+                    trigger=wap_schedules.request_missed_day,
+                    # Each launch waits in line, and today's batch behind them.
+                    wait=False,
+                ),
             )
         )
     return dags

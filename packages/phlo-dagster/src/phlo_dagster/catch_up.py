@@ -40,7 +40,7 @@ def missed_days(
     instance: dg.DagsterInstance, cron: str, specs: Sequence[AssetSpec], slot: datetime
 ) -> dict[str, list[AssetSpec]]:
     """The days before the one of ``slot`` that have no load, oldest first, and of which assets."""
-    from phlo_dagster.adapter import asset_key_from_string
+    from phlo_dagster.asset_keys import asset_key_from_string
     from phlo_dagster.load_history import loaded_partitions
 
     days = load_schedules_config().catch_up_days
@@ -90,7 +90,7 @@ def _advance(
     now: datetime,
 ) -> tuple[dict[str, Any], dg.RunRequest | None]:
     """One look at one cron: its next state, and the run to start now."""
-    from phlo_dagster.adapter import asset_key_from_string
+    from phlo_dagster.asset_keys import asset_key_from_string
 
     if state.get("running"):
         runs = context.instance.get_runs(filters=dg.RunsFilter(tags={_RUN_TAG: state["running"]}))
@@ -125,7 +125,7 @@ def build_catch_up_sensor(
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> dg.SensorDefinition | None:
     """The sensor for the crons with daily assets; None when there are none, or it is turned off."""
-    from phlo_dagster.adapter import asset_key_from_string
+    from phlo_dagster.asset_keys import asset_key_from_string
 
     daily = {
         cron: list(specs)

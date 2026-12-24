@@ -125,7 +125,7 @@ def clean_wap_refs() -> dict[str, str | None]:
 def _platform_dag(dag_id: str, schedule: Any, description: str) -> Any:
     from airflow.sdk import DAG
 
-    from phlo_airflow.dags import START_DATE
+    from phlo_airflow.timetables import START_DATE
 
     return DAG(
         dag_id,
@@ -149,7 +149,7 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
     from phlo.retention import collect_policies
 
     from phlo_airflow import wap
-    from phlo_airflow.dags import cron_timetable
+    from phlo_airflow.timetables import cron_timetable
 
     dags: list[Any] = []
     if alerts_enabled():

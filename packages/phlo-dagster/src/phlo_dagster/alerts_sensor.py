@@ -144,7 +144,7 @@ def _late_assets(
     Dagster keeps a freshness policy's state to itself: it is not a check, so
     no check event reports it.
     """
-    from phlo_dagster.adapter import asset_key_from_string
+    from phlo_dagster.asset_keys import asset_key_from_string
     from phlo_dagster.load_history import newest_visible_writes
 
     assets = [

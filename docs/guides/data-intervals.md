@@ -73,7 +73,6 @@ Against a real source, put both times in the request: `?updated_from=...&updated
 ## 3. Run two days
 
 ```bash
-uv run phlo services restart --service dagster-code
 uv run phlo materialize dlt_orders --partition 2025-01-14
 uv run phlo materialize dlt_orders --partition 2025-01-15
 ```

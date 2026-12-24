@@ -10,6 +10,7 @@ from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec
 
 from phlo_airflow import catch_up, descriptor, naming, wap_schedules
 from phlo_airflow.dags import build_dags
+from phlo_airflow.runs import plan_runs
 
 CRON = "0 6 * * *"
 TICK = datetime(2026, 3, 10, 6, tzinfo=UTC)
@@ -84,7 +85,13 @@ def _missed(*days: str, wap: bool = False):
 
     context["inlet_events"] = ByAsset()
     return catch_up.missed_runs(
-        CRON, ["orders"], ASSETS, {"orders": "phlo_orders"}, wap=wap, **context
+        CRON,
+        ["orders"],
+        ASSETS,
+        {"orders": "phlo_orders"},
+        plan=plan_runs,
+        trigger=wap_schedules.request_missed_day if wap else catch_up.trigger_missed_day,
+        **context,
     )
 
 

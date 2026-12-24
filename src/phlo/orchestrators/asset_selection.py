@@ -70,7 +70,8 @@ def resolve_selection(selection: str, assets: Sequence[AssetSpec]) -> list[str]:
         chosen |= matched
     # Order by every path between chosen assets, not only direct edges: in
     # ``a,c`` where c reads b and b reads a, a still goes first.
-    graph = {key: (reachable({key}, upstream) - {key}) & chosen for key in chosen}
+    # Sets have no fixed order, so sorting keeps the plan the same in every process.
+    graph = {key: sorted((reachable({key}, upstream) - {key}) & chosen) for key in sorted(chosen)}
     return list(TopologicalSorter(graph).static_order())
 
 

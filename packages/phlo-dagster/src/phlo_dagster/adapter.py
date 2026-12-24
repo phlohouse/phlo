@@ -98,19 +98,13 @@ from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
+from phlo_dagster.asset_keys import asset_key_from_string
 from phlo_dagster.private_run import ASSET_ERRORS_METADATA, run_privately
 
 logger = get_logger(__name__)
 
 # Runs the on_cron automation conditions of assets that declare a cron.
 CRON_SENSOR_NAME = "phlo_cron_automation_sensor"
-
-
-def asset_key_from_string(key: str) -> dg.AssetKey:
-    """Convert a dotted asset key string into a Dagster asset key."""
-    if "." in key:
-        return dg.AssetKey(key.split("."))
-    return dg.AssetKey([key])
 
 
 def _metadata_value(value: Any) -> dg.MetadataValue:

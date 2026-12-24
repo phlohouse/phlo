@@ -72,14 +72,24 @@ A backfill loads many past days, for example when you add a new source or fix a 
 uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-31
 ```
 
-- `--parallel 4` loads four days at once. Make sure the source can take it.
-- `--delay` waits between days.
 - `--resume` carries on where an interrupted backfill stopped.
 - `--select "group:orders"` loads several assets for each day.
+- With Dagster, `--parallel 4` loads four days at once. Make sure the source can take it. `--delay` waits between days.
+
+You do not need it after a short outage: a [scheduled run](#schedules) also loads the days that were missed.
 
 ## Schedules
 
-To run an asset at set times, add `cron` to it:
+To run everything once a day, set the time in `phlo.yaml`:
+
+```yaml
+schedules:
+  cron: 0 6 * * *
+```
+
+Every load, model and export now runs at 06:00, each after the tables that it reads. If one fails, what comes after it is not built. The five fields are minute, hour, day of the month, month and day of the week. [crontab.guru](https://crontab.guru) explains any combination.
+
+To give one asset another time, add `cron` to it. `cron="never"` keeps it out of the schedule:
 
 ```python
 @phlo.ingest.dlt(
@@ -87,15 +97,13 @@ To run an asset at set times, add `cron` to it:
     unique_key="event_id",
     validation_schema=EventsSchema,
     group="csv",
-    cron="0 6 * * *",
+    cron="0 */6 * * *",
 )
 ```
 
-This runs every day at 06:00. The five fields are minute, hour, day of the month, month and day of the week. [crontab.guru](https://crontab.guru) explains any combination.
+Without a schedule in `phlo.yaml`, only the assets that have a `cron` run by themselves, and nothing after them. For SQL models, see [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule).
 
-A schedule builds the assets that have it, and nothing after them. Give your SQL models the same `cron` and they are rebuilt once the tables they read are loaded: see [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule).
-
-Restart Dagster's code after you change it: `uv run phlo services restart --service dagster-code`. The computer and the services must be running at that time.
+`phlo materialize` always uses your files as they are now. Dagster's schedules use them after `uv run phlo services restart --service dagster-code`. The computer and the services must be running when a schedule is due. If they were not, the next run also loads the days that were missed, up to [seven days back](../reference/configuration.md#schedules).
 
 To pause the scheduled runs, or start them again, open the job's page in Observatory. It lists the assets and their times.
 

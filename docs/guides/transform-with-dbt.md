@@ -114,7 +114,7 @@ models:
 
 ## 5. Load the model into Dagster
 
-`phlo dbt compile` checks that dbt can read your files and works out how the models depend on each other. Restarting `dagster-code` then loads the result:
+`phlo dbt compile` checks that dbt can read your files and works out how the models depend on each other. `phlo materialize` uses the result by itself. To see the models on Dagster's own pages too, and to use them in schedules, restart `dagster-code`:
 
 ```bash
 uv run phlo dbt compile
@@ -146,7 +146,15 @@ You should see the rows of `events` with three columns. In Dagster, the run is g
 
 ## 8. Rebuild it every day
 
-A `cron` on a load runs that load only. To rebuild your models after it, give them the same `cron`, in `dbt_project.yml`:
+The simplest is one time for the whole project. Then every load and model runs at that time, in the right order:
+
+```yaml
+# phlo.yaml
+schedules:
+  cron: 0 6 * * *
+```
+
+A `cron` on a load runs that load only. To rebuild your models after such a load, or at a time of their own, give them a `cron` in `dbt_project.yml`:
 
 ```yaml
 models:

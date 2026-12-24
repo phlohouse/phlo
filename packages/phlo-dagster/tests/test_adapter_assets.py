@@ -813,7 +813,10 @@ def test_a_wap_cron_runs_unpartitioned_and_partitioned_assets_as_one_run(
     assert len(by_cron["0 3 * * *"]) == 3
 
     tick = datetime(2026, 12, 17, 2, 0, tzinfo=UTC)
-    with dg.build_schedule_context(scheduled_execution_time=tick) as context:
+    with (
+        dg.instance_for_test() as instance,
+        dg.build_schedule_context(instance=instance, scheduled_execution_time=tick) as context,
+    ):
         by_cron["0 2 * * *"][0].evaluate_tick(context)
     assert launches == [
         (

@@ -61,6 +61,7 @@ from phlo.cli.infrastructure.container_backend import (
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, service_unavailable_error, user_error
 from phlo.cli.starts_runs import starts_runs
+from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
@@ -86,6 +87,7 @@ from phlo_dagster.cli_materialize import wait_for_dagster_runtime
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import find_materialization_run, get_run_status, wait_for_dagster_http
+from phlo_dagster.reload_code import load_changed_code
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
 from phlo_dagster.wap_launch import submit_wap_launch
@@ -314,6 +316,7 @@ def backfill(
         # Same warming-webserver race as a single-partition WAP launch: wait
         # once before the first partition instead of failing it as ambiguous.
         asyncio.run(wait_for_dagster_http(dagster_url))
+        load_changed_code(resolve_project_root())
         discover_capabilities()
         try:
             _run_wap_backfill(

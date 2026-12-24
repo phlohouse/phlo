@@ -29,7 +29,6 @@ class Payment(pa.DataFrameModel):
     validation_schema=Payment,
     group="shop",
     owner="Finance",
-    cron="0 6 * * *",
 )
 def payments(partition_date: str):
     """The payment company's file for one day."""
@@ -51,8 +50,6 @@ class Order(pa.DataFrameModel):
     validation_schema=Order,
     group="shop",
     owner="Sales",
-    cron="0 6 * * *",
-    freshness_hours=(26, 48),
     on_schema_change="evolve",
 )
 def orders(partition_date: str):
@@ -77,7 +74,6 @@ class Customer(pa.DataFrameModel):
     owner="Sales",
     partitioned=False,
     pii={"email": "hash"},
-    cron="0 6 * * *",
 )
 def customers():
     """Every version of every customer that a load has seen."""
@@ -99,7 +95,6 @@ class Product(pa.DataFrameModel):
     group="shop",
     owner="Sales",
     partitioned=False,
-    cron="0 6 * * *",
 )
 def products():
     """Everything the shop sells."""
@@ -120,7 +115,6 @@ class OrderItem(pa.DataFrameModel):
     validation_schema=OrderItem,
     group="shop",
     owner="Sales",
-    cron="0 6 * * *",
 )
 def order_items(partition_date: str):
     """What was in the orders that were placed or changed on one day."""

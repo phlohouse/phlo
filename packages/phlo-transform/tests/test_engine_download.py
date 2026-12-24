@@ -95,7 +95,8 @@ def test_each_machine_gets_its_own_engine(
 
     assert target.read_bytes() == contents
     assert target.stat().st_mode & 0o111
-    assert [path.name for path in target.parent.iterdir()] == ["engine"]
+    # Nothing half-written is left; the tag keeps the folder out of backups.
+    assert {path.name for path in target.parent.iterdir()} == {"engine", "CACHEDIR.TAG"}
 
 
 def _linux(monkeypatch: pytest.MonkeyPatch) -> None:
