@@ -1,7 +1,8 @@
-"""The words that browser scripts wait for are still on Observatory's pages.
+"""Browser scripts find things by fixed names, which are still on Observatory's pages.
 
-The scripts themselves need built images and run at night, so without this a page that
-is worded differently breaks them after it has merged.
+The scripts themselves need built images and run after a merge, so without this a page
+that loses a name breaks them there. They never look for what a page says, so that new
+wording cannot break them at all.
 """
 
 import re
@@ -11,62 +12,52 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGES = ROOT / "packages/phlo-observatory/src/phlo_observatory/src"
-SCRIPTS = [
-    path for path in sorted((ROOT / "scripts").glob("*.py")) if "agent-browser" in path.read_text()
-]
+SCRIPTS = {
+    path.name: path.read_text(encoding="utf-8")
+    for path in sorted((ROOT / "scripts").glob("*.py"))
+    if "agent-browser" in path.read_text(encoding="utf-8")
+}
+# In a selector, or given to the helper that builds one.
+NAMES = re.compile(r"""data-check=\\?"([a-z-]+)|_check\(["']([a-z-]+)""")
 # An accessible name or title in a selector, and the text or name of a step.
 WORDS = re.compile(r"""(?:aria-label|title)\^?=\\?"([^"\\]+)|"--(?:text|name)",\s*"([^"]+)\"""")
 
 
-# Where each one is shown. Common words such as "Run" are on many pages, so finding one
-# anywhere would not say that the page the script opens still has it.
-SHOWN_BY = {
-    "Home": "components/phlo/nav-items.tsx",
-    "Older": "routes/_app/branches.tsx",
-    "How it ended": "routes/_app/reports.tsx",
-    "Stops at": "components/query/answer.tsx",
-    "Query results": "components/query/result-views.tsx",
-    "Run": "components/query/query-header.tsx",
-    "The report could not be read": "routes/_app/reports.tsx",
-    "What changed": "routes/_app/branches.tsx",
-}
+def names_looked_for(source: str) -> set[str]:
+    return {one or other for one, other in NAMES.findall(source)}
 
 
 def words_waited_for(source: str) -> set[str]:
-    """Return them without a value that the page fills in, as in ``Outcome: success``."""
-    return {(one or other).partition(": ")[0] for one, other in WORDS.findall(source)}
+    return {one or other for one, other in WORDS.findall(source)}
 
 
-def shows(word: str, page: str) -> bool:
-    """Return whether a page has a word as text or as a quoted value, not in a comment."""
-    text = re.compile(rf"""(?:['"`>]|^)\s*{re.escape(word)}(?!\w)""", re.MULTILINE)
-    return bool(
-        text.search(re.sub(r"/\*.*?\*/|^\s*//[^\n]*", "", page, flags=re.DOTALL | re.MULTILINE))
-    )
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_every_name_a_script_looks_for_is_on_a_page(script: str) -> None:
+    pages = [path for path in PAGES.rglob("*.tsx") if ".test." not in path.name]
+    shown = {
+        name
+        for path in pages
+        for name in re.findall(r'\s(?:data-)?check="([a-z-]+)"', path.read_text(encoding="utf-8"))
+    }
+    assert names_looked_for(SCRIPTS[script])
+    assert names_looked_for(SCRIPTS[script]) <= shown
 
 
-def test_every_word_has_its_page() -> None:
-    waited_for = set().union(*(words_waited_for(path.read_text()) for path in SCRIPTS))
-    assert waited_for == set(SHOWN_BY)
+@pytest.mark.parametrize("script", SCRIPTS)
+def test_no_script_waits_for_what_a_page_says(script: str) -> None:
+    assert not words_waited_for(SCRIPTS[script]), "give the element a data-check name instead"
 
 
-@pytest.mark.parametrize("word", SHOWN_BY)
-def test_the_page_shows_the_word_that_scripts_wait_for(word: str) -> None:
-    page = (PAGES / SHOWN_BY[word]).read_text(encoding="utf-8")
-    assert shows(word, page), f"{SHOWN_BY[word]} does not show {word!r}, which a script waits for"
-
-
-def test_a_comment_or_a_longer_word_is_not_shown() -> None:
-    assert shows("Older", "<Link>\n  Older\n</Link>")
-    assert shows("Older", "// The link\n<b>Older</b>")
-    assert not shows("Older", "// Older\n/* Older */ const label = 'Olders'")
-
-
-def test_words_are_found_in_every_kind_of_step() -> None:
+def test_names_and_words_are_found_in_every_kind_of_step() -> None:
     source = """
+        _browser(session, "wait", '[data-check="rows"] tr')
+        "document.querySelector('[data-check=\\"engine\\"]')"
+        _browser(session, "click", _check("older"))
+        f"document.querySelector('{_check('outcome')}')"
         _browser(session, "wait", '[aria-label="Rows"] tr')
         "document.querySelector('[title^=\\"Stops at\\"]')"
         _browser(session, "wait", "--text", "Outcome: success")
         _browser(session, "find", "role", "link", "click", "--name", "Older", "--exact")
     """
-    assert words_waited_for(source) == {"Rows", "Stops at", "Outcome", "Older"}
+    assert names_looked_for(source) == {"rows", "engine", "older", "outcome"}
+    assert words_waited_for(source) == {"Rows", "Stops at", "Outcome: success", "Older"}

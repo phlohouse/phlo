@@ -41,22 +41,22 @@ SECRET_ENV_EXEC = (
     "phlo-secret-env",
 )
 
-ROUTES = {
-    "": "Home",
-    "assets": "Tables",
-    "map": "Map",
-    "incidents": "Incidents",
-    "runs": "Runs",
-    "logs": "Logs",
-    "services": "Services",
-    "upgrades": "Upgrades",
-    "backups": "Backups",
-    "pipelines": "Jobs and schedules",
-    "query": "Query",
-    "models": "Models",
-    "changes": "Changes",
-    "branches": "Branches",
-}
+ROUTES = (
+    "",
+    "assets",
+    "map",
+    "incidents",
+    "runs",
+    "logs",
+    "services",
+    "upgrades",
+    "backups",
+    "pipelines",
+    "query",
+    "models",
+    "changes",
+    "branches",
+)
 SEED_COMMITS = 251
 ROWS = [
     {"id": 7, "label": "retained", "active": True},
@@ -891,6 +891,14 @@ def _browser(session: str, *args: str) -> dict:
     return envelope.get("data", {})
 
 
+def _check(name: str) -> str:
+    """Select an element by the name Observatory gives it for checks.
+
+    What a page says and how it is laid out change often, and must not break a check.
+    """
+    return f'[data-check="{name}"]'
+
+
 def browser_sign_in(config: golden.RunConfig, session: str, base: str) -> None:
     """Sign in on the local sign-in page the gateway sends the browser to."""
     if "config" not in _SIGN_IN:
@@ -926,39 +934,45 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
         _browser(session, "open", f"{base}/?env={env}")
         _browser(session, "set", "viewport", "1280", "800", "2")
         browser_sign_in(config, session, base)
-        for route, title in ROUTES.items():
+        for route in ROUTES:
             detail = (
                 "&" + urllib.parse.urlencode({"branch": binding["nessie_ref"]})
                 if route == "branches"
                 else ""
             )
             _browser(session, "open", f"{base}/{route}?env={env}{detail}")
-            _browser(session, "wait", "h1")
+            _browser(session, "wait", f"h1, {_check('page-problem')}")
             state = _browser(
                 session,
                 "eval",
-                "({title:document.querySelector('h1')?.textContent, text:document.querySelector('main')?.textContent})",
+                "({path:location.pathname, text:document.querySelector('main')?.textContent, "
+                f"problem:!!document.querySelector('{_check('page-problem')}')}})",
             ).get("result", {})
             _browser(session, "screenshot", str(artifacts / f"{route or 'home'}.png"))
-            if state.get("title", "").strip() != title or any(
-                message in state.get("text", "").lower()
-                for message in (
-                    "internal server error",
-                    "something went wrong",
-                    "unauthorized",
-                    "failed to load",
-                    "couldn't load this page",
-                    "sign in to access phlo",
+            # A page that sends the browser elsewhere did not open either.
+            if (
+                state.get("path") != f"/{route}"
+                or state.get("problem") is not False
+                or not (text := (state.get("text") or "").strip().lower())
+                or any(
+                    message in text
+                    for message in (
+                        "internal server error",
+                        "something went wrong",
+                        "unauthorized",
+                        "failed to load",
+                        "sign in to access phlo",
+                    )
                 )
             ):
                 raise golden.CandidateError(f"Packaged Observatory route failed: /{route}")
             visited.append(route or "home")
         # The packaged UI initiates asynchronous branch detail requests. Require
         # their visible result, then advance both its links and the API cursor.
-        _browser(session, "wait", '[aria-label="What changed"]')
+        _browser(session, "wait", _check("branch-commits"))
         _browser(session, "screenshot", str(artifacts / "branches.png"))
         visible_hashes: set[str] = set()
-        commit_rows = '[aria-label="What changed"] [data-row]'
+        commit_rows = f"{_check('branch-commits')} [data-row]"
         for page in range(3):
             _browser(session, "wait", commit_rows)
             current = _browser(
@@ -971,16 +985,7 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             visible_hashes.update(current)
             _browser(session, "screenshot", str(artifacts / f"branch-history-{page + 1}.png"))
             if page < 2:
-                _browser(
-                    session,
-                    "find",
-                    "role",
-                    "link",
-                    "click",
-                    "--name",
-                    "Older",
-                    "--exact",
-                )
+                _browser(session, "click", _check("older-commits"))
                 # Wait for the asynchronous detail replacement, not just URL navigation.
                 _browser(
                     session,
@@ -999,21 +1004,25 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             {"project": report["project"], "run": report["run"], "attempt": 1}
         )
         _browser(session, "open", f"{base}/reports?env={env}&{query}")
-        _browser(session, "wait", "--text", "How it ended: success")
+        _browser(session, "wait", _check("report-outcome"))
         shown = _browser(
             session,
             "eval",
-            "({title:document.querySelector('h1')?.textContent, text:document.querySelector('main')?.textContent})",
+            f"({{name:document.querySelector('{_check('report-name')}')?.textContent, "
+            f"outcome:document.querySelector('{_check('report-outcome')}')?.textContent}})",
         ).get("result", {})
         _browser(session, "screenshot", str(artifacts / "reports.png"))
-        heading = f"{report['project']} / {report['run']} / try 1"
-        if shown.get("title", "").strip() != "Run report" or heading not in shown.get("text", ""):
+        if (
+            shown.get("outcome") != "success"
+            or report["project"] not in (shown.get("name") or "")
+            or report["run"] not in (shown.get("name") or "")
+        ):
             raise golden.CandidateError("Packaged Observatory /reports did not show the run report")
         missing = urllib.parse.urlencode(
             {"project": report["project"], "run": report["run"] + "-missing", "attempt": 1}
         )
         _browser(session, "open", f"{base}/reports?env={env}&{missing}")
-        _browser(session, "wait", "--text", "The report could not be read")
+        _browser(session, "wait", _check("report-unavailable"))
         _browser(session, "screenshot", str(artifacts / "reports-unavailable.png"))
         visited.append("reports")
         api = golden.service_url(config, "phlo-api", 4000)
@@ -1030,22 +1039,18 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             ".cm-content",
             "SELECT id, label, active FROM release_acceptance.typed ORDER BY id",
         )
-        _browser(session, "find", "role", "button", "click", "--name", "Run", "--exact")
-        _browser(session, "wait", 'table[aria-label="Query results"] tbody')
+        _browser(session, "click", _check("query-run"))
+        _browser(session, "wait", f"{_check('query-results')} tbody")
         table = _browser(
             session,
             "eval",
-            "(() => { const t=document.querySelector('table[aria-label=\"Query results\"]'); "
-            "return {headers:[...t.querySelectorAll('thead th')].map(c=>[c.textContent.trim(),c.title]),"
+            f"(() => {{ const t=document.querySelector('{_check('query-results')}'); "
+            # The first column numbers the rows.
+            "return {headers:[...t.querySelectorAll('thead th')].slice(1).map(c=>c.textContent.trim()),"
             "rows:[...t.querySelectorAll('tbody tr')].map(r=>[...r.querySelectorAll('td')].map(c=>c.textContent.trim()))}; })()",
         ).get("result", {})
         if table != {
-            "headers": [
-                ["Row", ""],
-                ["id", "Whole number (bigint)"],
-                ["label", "Text (varchar)"],
-                ["active", "Yes or no (boolean)"],
-            ],
+            "headers": ["id", "label", "active"],
             "rows": [["1", "7", "retained", "true"], ["2", "19", "synthetic", "false"]],
         }:
             raise golden.CandidateError("Packaged query results do not display the seeded rows")

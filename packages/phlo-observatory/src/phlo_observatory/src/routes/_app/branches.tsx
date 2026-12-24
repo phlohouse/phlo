@@ -304,6 +304,7 @@ function BranchEvidence({
       <Block title="What changed" flush>
         <DataTable
           label="What changed"
+          check="branch-commits"
           frameless
           rows={commits.items}
           rowKey={(commit) => commit.hash}
@@ -330,6 +331,7 @@ function BranchEvidence({
                   branch: selected.name,
                   after: commits.next_cursor,
                 }}
+                data-check="older-commits"
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
                 Older

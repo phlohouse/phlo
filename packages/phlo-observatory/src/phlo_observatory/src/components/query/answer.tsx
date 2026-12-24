@@ -114,7 +114,7 @@ export function AnswerBar({
             : `Only reads, and stops at ${number(queryRows)} rows`
         }
       >
-        {engine}
+        <span data-check="query-engine">{engine}</span>
         <span className="hidden @3xl:inline">
           {canWrite ? '' : ', only reads'}, stops at {number(queryRows)} rows
         </span>

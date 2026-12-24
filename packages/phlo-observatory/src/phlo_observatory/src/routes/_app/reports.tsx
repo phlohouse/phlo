@@ -97,18 +97,22 @@ function ReportsPage() {
           <Said>Fill in the three names above to open a report.</Said>
         ) : null}
         {data.kind === 'unavailable' ? (
-          <Said tone="bad">The report could not be read. {data.message}</Said>
+          <Said tone="bad" data-check="report-unavailable">
+            The report could not be read. {data.message}
+          </Said>
         ) : null}
         {data.kind === 'report' ? (
           <>
-            <Heading level={2} size="page">
+            <Heading level={2} size="page" data-check="report-name">
               {data.report.project_id} / {data.report.run_id} / try{' '}
               {data.report.attempt}
             </Heading>
             <p>
               How it ended:{' '}
-              {data.report.terminal_outcome?.status ?? 'not known'}. What was
-              kept:{' '}
+              <span data-check="report-outcome">
+                {data.report.terminal_outcome?.status ?? 'not known'}
+              </span>
+              . What was kept:{' '}
               {data.report.lifecycle.run?.evidence_completeness ?? 'not known'}.
             </p>
             {data.report.gaps.length ? (

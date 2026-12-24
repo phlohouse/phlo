@@ -23,7 +23,7 @@ FINE = {
     "text": "Query",
     "alerts": [],
     "unread": [],
-    "missing": False,
+    "problem": False,
     "failed": [],
 }
 
@@ -43,7 +43,7 @@ def _judged(
         ({"alerts": ["Couldn't load this page"]}, "Couldn't load this page"),
         ({"unread": ["The DuckDB lake could not be opened."]}, "could not be opened"),
         ({"failed": ["500 from /_build/query.js"]}, "got 500 from /_build/query.js"),
-        ({"missing": True}, "does not exist"),
+        ({"problem": True}, "could not be shown"),
         ({"stuck": True}, "was not ready"),
         ({"text": "This stack has no Trino SQL endpoint"}, "names Trino"),
     ],

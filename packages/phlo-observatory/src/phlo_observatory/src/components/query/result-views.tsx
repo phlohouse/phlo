@@ -30,6 +30,7 @@ export function ResultsGrid({
   return (
     <DataTable
       label="Query results"
+      check="query-results"
       fills
       rows={result.rows}
       isSelected={(row) => at.get(row) === picked}
