@@ -108,7 +108,11 @@ export function AnswerBar({
       ) : null}
       <span
         className="ml-auto hidden text-muted-foreground sm:inline"
-        title={`${canWrite ? 'Stops' : 'Only reads, and stops'} at ${number(queryRows)} rows`}
+        title={
+          canWrite
+            ? `Stops at ${number(queryRows)} rows`
+            : `Only reads, and stops at ${number(queryRows)} rows`
+        }
       >
         {engine}
         <span className="hidden @3xl:inline">
