@@ -218,12 +218,13 @@ def _load_capability_registry_uncached() -> Any | None:
     """Load the core capability registry if available."""
     try:
         from phlo.application.discovery import discover_capabilities
-        from phlo.capabilities import clear_all_capabilities, get_capability_registry
+        from phlo.capabilities import get_capability_registry
 
-        clear_all_capabilities()
-        _import_project_workflows(_project_root())
-        discover_capabilities()
-        return get_capability_registry()
+        registry = get_capability_registry()
+        with registry.rebuilding():
+            _import_project_workflows(_project_root())
+            discover_capabilities()
+        return registry
     except Exception:
         return None
 

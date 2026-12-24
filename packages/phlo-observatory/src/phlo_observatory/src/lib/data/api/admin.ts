@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { PhloApiError, phloApi } from './client'
+import { forAdmins } from './host'
 
 export const adminRoleSchema = z.enum([
   'admin',
@@ -245,24 +246,28 @@ export type AdminAccess = {
   serviceAccounts: Array<AdminServiceAccount>
   roleCatalog: AdminRoleCatalog
 }
-export const getAdminIdentity = createServerFn({ method: 'GET' }).handler(
-  async (): Promise<AdminAccess> => {
-    const roleCatalog = await phloApi('api/v1/admin/roles', roleCatalogSchema)
-    // Without them everything comes from roles.yaml.
-    if (roleCatalog.changes === 'not_kept')
-      return { members: [], invitations: [], serviceAccounts: [], roleCatalog }
-    const [members, invitations, serviceAccounts] = await Promise.all([
-      phloApi('api/v1/admin/members', page(memberSchema)),
-      phloApi('api/v1/admin/invitations', page(invitationSchema)),
-      phloApi('api/v1/admin/service-accounts', page(serviceAccountSchema)),
-    ])
-    return {
-      members: members.items,
-      invitations: invitations.items,
-      serviceAccounts: serviceAccounts.items,
-      roleCatalog,
-    }
-  },
+
+async function readAccess(): Promise<AdminAccess> {
+  const roleCatalog = await phloApi('api/v1/admin/roles', roleCatalogSchema)
+  // Without them everything comes from roles.yaml.
+  if (roleCatalog.changes === 'not_kept')
+    return { members: [], invitations: [], serviceAccounts: [], roleCatalog }
+  const [members, invitations, serviceAccounts] = await Promise.all([
+    phloApi('api/v1/admin/members', page(memberSchema)),
+    phloApi('api/v1/admin/invitations', page(invitationSchema)),
+    phloApi('api/v1/admin/service-accounts', page(serviceAccountSchema)),
+  ])
+  return {
+    members: members.items,
+    invitations: invitations.items,
+    serviceAccounts: serviceAccounts.items,
+    roleCatalog,
+  }
+}
+
+/** Null for someone who may not see who has access. */
+export const getAdminIdentity = createServerFn({ method: 'GET' }).handler(() =>
+  forAdmins(readAccess()),
 )
 
 const roleChangeInput = actionInput.extend({
@@ -443,18 +448,21 @@ function auditQuery(data: z.infer<typeof auditFilters>) {
   return query
 }
 
+async function readAuditLog(data: z.infer<typeof auditFilters>) {
+  const query = auditQuery(data)
+  query.set('limit', '500')
+  const [records, verification, signatures] = await Promise.all([
+    phloApi(`api/v1/admin/audit/records?${query}`, auditPageSchema),
+    phloApi('api/v1/admin/audit/verify?surface=phlo-api', verificationSchema),
+    phloApi('api/v1/signatures', page(signatureSchema)),
+  ])
+  return { ...records, verification, signatures: signatures.items }
+}
+
+/** Null for someone who may not read it. */
 export const getAuditLog = createServerFn({ method: 'GET' })
   .validator(auditFilters)
-  .handler(async ({ data }) => {
-    const query = auditQuery(data)
-    query.set('limit', '500')
-    const [records, verification, signatures] = await Promise.all([
-      phloApi(`api/v1/admin/audit/records?${query}`, auditPageSchema),
-      phloApi('api/v1/admin/audit/verify?surface=phlo-api', verificationSchema),
-      phloApi('api/v1/signatures', page(signatureSchema)),
-    ])
-    return { ...records, verification, signatures: signatures.items }
-  })
+  .handler(({ data }) => forAdmins(readAuditLog(data)))
 
 export const exportAuditLog = createServerFn({ method: 'GET' })
   .validator(auditFilters)

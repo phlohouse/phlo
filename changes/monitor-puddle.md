@@ -1,2 +1,2 @@
 ### Fixed
-- phlo-monitor: `phlo monitor` shows the services, assets and pipelines of a stack without containers
+- phlo-monitor: `phlo monitor` shows and restarts the services of a stack without containers

@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { phloApi } from './client'
+import { forAdmins } from './host'
 
 const settingValueSchema = z.union([
   z.string(),
@@ -239,11 +240,16 @@ function settingsError(error: unknown): never {
   throw error
 }
 
+/** Null for someone who may not see them. */
 export const getSettings = createServerFn({ method: 'GET' }).handler(
   async () => {
     try {
-      const result = await phloApi('api/v1/admin/settings', adminSettingsSchema)
-      return { version: result.version, settings: decode(result.values) }
+      const result = await forAdmins(
+        phloApi('api/v1/admin/settings', adminSettingsSchema),
+      )
+      return (
+        result && { version: result.version, settings: decode(result.values) }
+      )
     } catch (error) {
       return settingsError(error)
     }

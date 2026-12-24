@@ -249,7 +249,7 @@ def _check_backend_coverage() -> ValidationResult:
             action_supported = False
             for compiler_class in COMPILER_REGISTRY.values():
                 compiler = compiler_class(backend=None)
-                applicability = compiler.policy_applicability(policy.action, policy.resource_type)
+                applicability = compiler.applicability_of(policy)
                 if applicability != "unsupported":
                     action_supported = True
                     break

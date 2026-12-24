@@ -70,6 +70,11 @@ class CompilerContext:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+# How the API names what a route is for, such as `env=sandbox|table_name=silver.orders`.
+# No table, bucket or branch is called that, so these policies grant nothing elsewhere.
+_API_RESOURCE = re.compile(r"[a-z_]+=")
+
+
 class GovernanceCompiler(ABC):
     """Abstract base class for governance backend compilers.
 
@@ -93,6 +98,13 @@ class GovernanceCompiler(ABC):
     def policy_applicability(self, action: str, resource_type: str) -> str:
         """Return whether this backend can compile a policy pair."""
         return "backend" if self.supports_action(action) else "unsupported"
+
+    def applicability_of(self, policy: PolicyRule) -> str:
+        """Return who enforces a policy. One that names what an API route is for is the API's."""
+        pattern = policy.resource_id_pattern
+        if _API_RESOURCE.match(pattern) or (policy.resource_type, pattern) == ("project",) * 2:
+            return "surface"
+        return self.policy_applicability(policy.action, policy.resource_type)
 
     @abstractmethod
     def compile(
@@ -382,7 +394,7 @@ class TrinoCompiler(GovernanceCompiler):
         artifacts: list[BackendArtifact] = []
 
         for policy in rbac.policies.policies:
-            applicability = self.policy_applicability(policy.action, policy.resource_type)
+            applicability = self.applicability_of(policy)
             if applicability == "surface":
                 continue
             if applicability == "unsupported":

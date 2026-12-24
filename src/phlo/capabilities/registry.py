@@ -12,7 +12,11 @@ phlo-api consumers.
 from __future__ import annotations
 
 import builtins
+import itertools
 import threading
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -501,23 +505,59 @@ def assets_read_through(table: str, otherwise: str | None = None) -> list[str]:
     return _GLOBAL_REGISTRY.table_writers().read_keys(table, otherwise)
 
 
+@dataclass(slots=True)
+class _Specs:
+    """The specs of every family, and a number that no other state of any registry has."""
+
+    families: dict[str, CapabilityFamily[Any, Any]] = field(
+        default_factory=lambda: {
+            name: definition.family() for name, definition in CAPABILITY_FAMILIES.items()
+        }
+    )
+    revision: int = 0
+
+
+_revisions = itertools.count(1)
+
+
 @dataclass
 class CapabilityRegistry:
     """Thread-safe in-memory registry for capability specifications."""
 
-    _families: dict[str, CapabilityFamily[Any, Any]] = field(init=False, repr=False)
+    _live: _Specs = field(default_factory=_Specs, init=False, repr=False)
+    # What the code inside ``rebuilding`` reads and writes in place of the live specs.
+    _draft: ContextVar[_Specs | None] = field(
+        default_factory=lambda: ContextVar("capability_registry_draft", default=None),
+        init=False,
+        repr=False,
+    )
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
-    _revision: int = field(default=0, init=False, repr=False)
+
+    @property
+    def _specs(self) -> _Specs:
+        return self._draft.get() or self._live
 
     @property
     def revision(self) -> int:
         """Return a counter that changes whenever any family's specs change."""
-        return self._revision
+        return self._specs.revision
 
-    def __post_init__(self) -> None:
-        self._families = {
-            name: definition.family() for name, definition in CAPABILITY_FAMILIES.items()
-        }
+    @contextmanager
+    def rebuilding(self) -> Generator[None]:
+        """Start from an empty registry in this context, and put it in place at the end.
+
+        Everyone else keeps reading the old specs until then, and for good when
+        this fails: a server must not lose its sign-in rules while it reads a
+        project's workflows again.
+        """
+        draft = _Specs(revision=next(_revisions))
+        token = self._draft.set(draft)
+        try:
+            yield
+        finally:
+            self._draft.reset(token)
+        with self._lock:
+            self._live = draft
 
     def register(self, family: str, spec: Any) -> None:
         """Register or replace a capability spec in a canonical family."""
@@ -528,14 +568,15 @@ class CapabilityRegistry:
                 f"got {type(spec).__name__}."
             )
         with self._lock:
-            self._families[family].register(spec)
-            self._revision += 1
+            specs = self._specs
+            specs.families[family].register(spec)
+            specs.revision = next(_revisions)
 
     def list(self, family: str) -> builtins.list[Any]:
         """Return a snapshot list of registered specs for one family."""
         capability_family(family)
         with self._lock:
-            specs = self._families[family].list()
+            specs = self._specs.families[family].list()
         if family == "asset":
             writers = _TableWriters(specs)
             return [_bind_reads(spec, writers) for spec in specs]
@@ -547,21 +588,23 @@ class CapabilityRegistry:
     def table_writers(self) -> _TableWriters:
         """Return which registered asset writes which table."""
         with self._lock:
-            return _TableWriters(self._families["asset"].list())
+            return _TableWriters(self._specs.families["asset"].list())
 
     def clear(self, family: str) -> None:
         """Remove all registered specs for one capability family."""
         capability_family(family)
         with self._lock:
-            self._families[family].clear()
-            self._revision += 1
+            specs = self._specs
+            specs.families[family].clear()
+            specs.revision = next(_revisions)
 
     def clear_all(self) -> None:
         """Remove all specs from every capability family."""
         with self._lock:
-            for family_name in CAPABILITY_FAMILIES:
-                self._families[family_name].clear()
-            self._revision += 1
+            specs = self._specs
+            for family in specs.families.values():
+                family.clear()
+            specs.revision = next(_revisions)
 
 
 _GLOBAL_REGISTRY = CapabilityRegistry()

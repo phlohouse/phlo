@@ -12,6 +12,8 @@ const jobs: ReadonlyArray<{
   actions: ReadonlyArray<string>
   /** Only when the rule is about one of these. */
   about?: ReadonlyArray<string>
+  /** It is not kept per environment, so a rule for one environment does not give it. */
+  whole?: true
 }> = [
   {
     what: 'See the tables, runs and logs',
@@ -22,7 +24,11 @@ const jobs: ReadonlyArray<{
     what: 'Run pipelines, and stop them',
     actions: ['run.execute', 'asset.execute', 'run.manage'],
   },
-  { what: 'Change data', actions: ['dataset.write', 'object.write'] },
+  {
+    what: 'Save queries, bring files and suggest changes',
+    actions: ['object.write'],
+  },
+  { what: 'Change data', actions: ['dataset.write'] },
   {
     what: 'Approve and publish tables',
     actions: ['dataset.publish', 'asset.approve'],
@@ -32,17 +38,33 @@ const jobs: ReadonlyArray<{
     actions: ['data_catalog.edit', 'asset.manage'],
   },
   { what: 'Make and merge branches', actions: ['catalog.manage'] },
-  { what: 'Read the audit log', actions: ['audit.read'] },
-  { what: 'Change the settings', actions: ['settings.manage'] },
+  {
+    what: 'Read what the services print',
+    actions: ['audit.read'],
+    whole: true,
+  },
+  {
+    what: 'Read the audit log',
+    actions: ['admin.read'],
+    about: ['admin'],
+    whole: true,
+  },
+  {
+    what: 'Change the settings',
+    actions: ['settings.manage'],
+    whole: true,
+  },
   {
     what: 'Decide who has access',
     actions: ['admin.manage'],
     about: ['admin', 'member'],
+    whole: true,
   },
   {
     what: 'Look after backups, tools and passwords',
     actions: ['admin.manage'],
     about: ['host'],
+    whole: true,
   },
 ]
 
@@ -85,12 +107,13 @@ export type Ability = {
 export function abilities(
   role: Pick<AdminRoleView, 'policies'>,
 ): Array<Ability> {
-  return jobs.map(({ what, actions, about }) => {
+  return jobs.map(({ what, actions, about, whole }) => {
     const rules = role.policies.filter(
       (policy) =>
         policy.effect === 'allow' &&
         actions.some((action) => covers(policy.action, action)) &&
-        (!about || about.some((type) => covers(policy.resource_type, type))),
+        (!about || about.some((type) => covers(policy.resource_type, type))) &&
+        !(whole && whereOf(policy).startsWith('in ')),
     )
     const where = [...new Set(rules.map(whereOf))]
     const named = where.filter((one) => one.startsWith('in ')).sort()

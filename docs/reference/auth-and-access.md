@@ -118,7 +118,7 @@ policies:
       id_pattern: sales.*
 ```
 
-Everything that no rule allows is refused. Rules can only allow: `effect: deny` is not accepted.
+A pattern such as `env=sandbox` or `env=sandbox|*` is about Observatory and the API, and `phlo authz sync` passes it by. Everything that no rule allows is refused. Rules can only allow: `effect: deny` is not accepted.
 
 | Command | What it does |
 | --- | --- |
@@ -152,7 +152,21 @@ The same keys can stand under `services.phlo-api.authorization`, which wins. `PH
 
 ### Give people roles from Observatory
 
-**Lakehouse**, **People and access** shows who can get in and what each role allows, and changes roles without editing files. It needs the shared PostgreSQL storage and an administrator. The roles are `admin`, `operator`, `developer`, `analyst`, `viewer` and `service`. Their names alone allow nothing: your rules say what each may do. A rule can name one of them without `roles.yaml` listing it.
+**Lakehouse**, **People and access** shows who can get in and what each role allows, and changes roles without editing files. It needs the shared PostgreSQL storage and an administrator. The roles are `admin`, `operator`, `developer`, `analyst`, `viewer` and `service`.
+
+In a lakehouse whose `policies.yaml` Phlo wrote, the first five start with these rules. Nobody but you has one of them until you give it, or until someone signs in who is in the group `viewers`, `analysts`, `developers` or `operators` of your sign-in service.
+
+| Role | Sees tables, runs and logs | Also |
+| --- | --- | --- |
+| `viewer` | Yes, but not the rows of a table | |
+| `analyst` | Yes | Asks questions of the data, saves queries, brings files, suggests changes to models |
+| `operator` | Yes, but not the rows of a table | Runs pipelines and stops them, reads all that the services print |
+| `developer` | Yes | All of the above, and changes data, models, notebooks and branches |
+| `admin` | Yes | Everything, also who has access, the settings, passwords, backups and tools |
+
+`service` is for programs and starts with nothing: write rules for it, or give a program one of the other roles.
+
+The rules are yours to change. Phlo adds them once and does not put back what you remove. If you remove all of them, or want a role without any, list the role under `roles:` in `roles.yaml`, and Phlo leaves it alone. A project from before these rules gets them with `uv run phlo services init --force`. If you wrote `policies.yaml` yourself, Phlo adds nothing, and a role allows only what your rules say. A rule can name one of these roles without `roles.yaml` listing it.
 
 To let someone new in, choose **Invite someone**. Phlo gives you a link to send them. It works once, for a week, and only for someone who signs in with that email address. A newer invitation for the same address replaces the older one. To let a program in, choose **Let a program in**, and give it the token. You can take that token back on the same page.
 
@@ -208,6 +222,8 @@ A *scope* says how much the token may do. Give the least that works:
 | `lakehouse:operate` | Running things: loads, retries, backfills, schedules, branches, approvals. |
 | `project:write` | Changing the project's files: new workflows and models. |
 | `admin` | All of the above. |
+
+A sign-in token that names one of these scopes can do no more than it says, also when the person has a role that allows more. Without such a scope, the person's roles and your rules decide.
 
 Changes are limited in how often they can happen, and are recorded in `.phlo/audit/operations.jsonl`. A program that sends the same `Idempotency-Key` twice does the work only once.
 

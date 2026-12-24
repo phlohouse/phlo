@@ -164,7 +164,7 @@ class PostgresCompiler(GovernanceCompiler):
         return artifacts
 
     def _compile_policy(self, policy: PolicyRule) -> list[BackendArtifact]:
-        applicability = self.policy_applicability(policy.action, policy.resource_type)
+        applicability = self.applicability_of(policy)
         if applicability == "surface":
             return []
         if applicability == "unsupported":
@@ -527,7 +527,7 @@ class MinioCompiler(GovernanceCompiler):
         """Compile canonical RBAC into MinIO policy documents."""
         artifacts: list[BackendArtifact] = []
         for policy in rbac.policies.policies:
-            applicability = self.policy_applicability(policy.action, policy.resource_type)
+            applicability = self.applicability_of(policy)
             if applicability == "surface":
                 continue
             if applicability == "unsupported":
@@ -737,7 +737,7 @@ class NessieCompiler(GovernanceCompiler):
         """Compile canonical RBAC into Nessie rule artifacts."""
         artifacts: list[BackendArtifact] = []
         for policy in rbac.policies.policies:
-            applicability = self.policy_applicability(policy.action, policy.resource_type)
+            applicability = self.applicability_of(policy)
             if applicability == "surface":
                 continue
             if applicability == "unsupported":

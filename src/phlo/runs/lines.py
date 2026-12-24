@@ -70,6 +70,9 @@ def _level(node: Node) -> Level:
         return _LEVELS.get(node.label, "info")
     if node.failed:
         return "error"
+    if node.kind == "check" and node.attributes.get("passed"):
+        # Its severity says how bad it would be if it failed.
+        return "info"
     return _LEVELS.get(node.severity, "info")
 
 
