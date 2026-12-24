@@ -36,6 +36,15 @@ class ReadOnlyQueryInvalid(ValueError):
     """The submitted SQL is not one read-only query for the selected scope."""
 
 
+def unreadable_sql(error: Exception) -> str:
+    """Say where a parser stopped, from the places it puts on its error (``errors``)."""
+    places = getattr(error, "errors", None) or [{}]
+    near, line = places[0].get("highlight"), places[0].get("line")
+    if near and line:
+        return f"This SQL is not complete or has a mistake near {near!r}, on line {line}."
+    return "This SQL is not complete or has a mistake. A quote or a bracket may still be open."
+
+
 @dataclass(frozen=True)
 class ReadOnlyQueryBudget:
     """Row, size and time limits for one read-only query."""

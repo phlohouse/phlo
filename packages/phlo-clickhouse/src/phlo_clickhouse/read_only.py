@@ -19,10 +19,11 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryLimitExceeded,
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
+    unreadable_sql,
 )
 from phlo.config.project import get_default_environment_ref
 from sqlglot import exp, parse
-from sqlglot.errors import ParseError
+from sqlglot.errors import SqlglotError
 
 from phlo_clickhouse.resource import ClickHouseResource
 from phlo_clickhouse.settings import get_settings
@@ -62,8 +63,8 @@ class ClickHouseReadOnlyQuery:
             raise ReadOnlyQueryInvalid("Query must be non-empty and at most 64 KiB.")
         try:
             statements = [s for s in parse(sql, read="clickhouse") if s is not None]
-        except ParseError as exc:
-            raise ReadOnlyQueryInvalid("SQL could not be parsed.") from exc
+        except SqlglotError as exc:
+            raise ReadOnlyQueryInvalid(unreadable_sql(exc)) from exc
         if len(statements) != 1 or not isinstance(statements[0], exp.Query):
             raise ReadOnlyQueryInvalid("Only one read-only SQL query is allowed.")
         statement = statements[0]

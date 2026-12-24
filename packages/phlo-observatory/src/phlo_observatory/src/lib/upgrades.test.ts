@@ -77,6 +77,7 @@ it('says whether there is a newer phlo', () => {
   const none = {
     release: '0.20.0',
     not_possible: null,
+    by_hand: [],
     looked: null,
     plan: null,
     upgrades: [],

@@ -32,17 +32,19 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
     TableDescription,
+    unreadable_sql,
 )
 from phlo.config.project import get_default_environment_ref
 from phlo.exceptions import redact_sensitive_text
 from sqlglot import exp, parse
-from sqlglot.errors import ParseError
+from sqlglot.errors import SqlglotError
 
 from phlo_duckdb import access_policies
 from phlo_duckdb.access_policies import AccessPolicyViolation, LakeLayout, apply_access_policies
 from phlo_duckdb.engine import (
-    open_connection,
+    open_store,
     quote_literal,
+    start_duckdb,
     table_store_attachment,
     take_turn,
 )
@@ -86,8 +88,8 @@ class DuckDBReadOnlyQuery:
             raise ReadOnlyQueryInvalid("Query must be non-empty and at most 64 KiB.")
         try:
             statements = [s for s in parse(sql, read="duckdb") if s is not None]
-        except ParseError as exc:
-            raise ReadOnlyQueryInvalid("SQL could not be parsed.") from exc
+        except SqlglotError as exc:
+            raise ReadOnlyQueryInvalid(unreadable_sql(exc)) from exc
         if len(statements) != 1 or not isinstance(statements[0], exp.Query):
             raise ReadOnlyQueryInvalid("Only one read-only SQL query is allowed.")
         statement = statements[0]
@@ -261,14 +263,19 @@ class DuckDBReadOnlyQuery:
         with contextlib.ExitStack() as opened:
             try:
                 attachment = table_store_attachment(read_only=True)
-                opened.enter_context(take_turn(attachment))
-                conn = open_connection(attachment)
+                # Before the turn: the first start downloads the extensions.
+                conn = start_duckdb(attachment)
+                try:
+                    opened.enter_context(take_turn(attachment))
+                finally:
+                    # Closed before the turn is over, or without one.
+                    opened.callback(conn.close)
+                open_store(conn, attachment)
             except Exception as exc:
                 ready.set()
                 raise ReadOnlyQueryUnavailable(
                     f"The DuckDB lake could not be opened. {redact_sensitive_text(str(exc))}"
                 ) from exc
-            opened.callback(conn.close)
             holder["conn"] = conn
             ready.set()
             if attachment.locations:

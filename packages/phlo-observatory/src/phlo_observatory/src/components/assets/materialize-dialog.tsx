@@ -27,6 +27,7 @@ import { FactGrid } from '@/components/ui/facts'
 import { number } from '@/lib/words'
 import { Mono } from '@/components/phlo/status'
 import { Said } from '@/components/ui/notice'
+import { formatJobLabel } from '@/lib/utils'
 import type { BranchRef } from '@/lib/data/api/branches'
 import type {
   MaterializationEstimate,
@@ -361,7 +362,7 @@ function LoadingFields({
         <Field>
           <FieldLabel htmlFor="mz-job">How to run it</FieldLabel>
           {op.locked ? (
-            <Mono>{op.job || 'The table by itself'}</Mono>
+            <Mono>{howItRuns(op.job)}</Mono>
           ) : (
             <Select
               id="mz-job"
@@ -369,7 +370,10 @@ function LoadingFields({
               onValueChange={op.setJob}
               options={[
                 { value: '', label: 'The table by itself' },
-                ...namedJobs.map((name) => ({ value: name, label: name })),
+                ...namedJobs.map((name) => ({
+                  value: name,
+                  label: formatJobLabel(name),
+                })),
               ]}
             />
           )}
@@ -413,7 +417,7 @@ function LoadingFields({
               <OptionCard
                 value="full"
                 title="Everything again"
-                hint="Builds a dbt table from the start, on a branch. You need to have signed in with a second step in the last five minutes."
+                hint={`Builds the whole table from the start${op.noBranches ? '' : ', on a branch. You need to have signed in with a second step in the last five minutes'}.`}
               />
             ) : null}
           </RadioGroup>
@@ -518,6 +522,9 @@ function WriteTargetField({ operation: op }: { operation: Materialization }) {
   )
 }
 
+const howItRuns = (job: string | null) =>
+  job ? formatJobLabel(job) : 'The table by itself'
+
 function EstimatePanel({ operation: op }: { operation: Materialization }) {
   const pending =
     op.estimate.kind === 'pending' && op.estimate.intent === op.intent
@@ -558,9 +565,9 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
             </Mono>
           </span>
           <span>
-            {op.ready.job_selection === 'automatic'
-              ? 'The table by itself'
-              : op.ready.job_name}{' '}
+            {howItRuns(
+              op.ready.job_selection === 'automatic' ? null : op.ready.job_name,
+            )}{' '}
             · its code as of{' '}
             <Mono>{op.ready.job_snapshot_id?.slice(0, 12)}</Mono>
           </span>
@@ -705,7 +712,7 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
             </DialogTitle>
             <DialogDescription>
               <Mono className="text-foreground">{assetId}</Mono> · via{' '}
-              <Mono>{op.job || 'The table by itself'}</Mono> · {env}
+              <Mono>{howItRuns(op.job)}</Mono> · {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>

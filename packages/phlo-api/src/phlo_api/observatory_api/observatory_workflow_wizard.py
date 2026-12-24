@@ -38,7 +38,7 @@ from phlo.logging import get_logger
 from pydantic import BaseModel, Field
 
 from phlo_api.api.operation_controls import operation_exclusion
-from phlo_api.errors import UnsupportedCapabilityError
+from phlo_api.errors import BackendUnavailableError, UnsupportedCapabilityError
 from phlo_api.settings import get_process_settings
 
 logger = get_logger(__name__)
@@ -246,9 +246,23 @@ def source_kind_for_flow(flow: str) -> dict[str, Any] | None:
     )
 
 
-def file_upload_source_kind() -> dict[str, Any] | None:
-    """Return the source kind that loads reviewed file uploads on a branch of their own."""
-    return source_kind_for_flow("file-upload")
+def file_upload_source_kind() -> dict[str, Any]:
+    """Return the source kind that loads reviewed file uploads, or say why there is none."""
+    kind = source_kind_for_flow("file-upload")
+    if kind is not None:
+        return kind
+    if any(
+        (contribution.get("metadata") or {}).get("browser_flow") == "file-upload"
+        for contribution in list_workflow_wizard_contributions()
+    ):
+        raise BackendUnavailableError(
+            "This project's tables have no branches, so an upload can't wait on one for review. "
+            "Make a table from the file instead."
+        )
+    raise BackendUnavailableError(
+        "No installed ingestion package can load CSV uploads. "
+        "Install one that offers an upload source."
+    )
 
 
 def list_source_kinds() -> list[dict[str, Any]]:
@@ -259,6 +273,8 @@ def list_source_kinds() -> list[dict[str, Any]]:
     authoring provider declares it, so every listed kind can be created.
     """
 
+    from phlo_api.api.v1_branch_workflows import tables_have_branches
+
     providers = _authoring_providers_by_contribution()
     kinds: list[dict[str, Any]] = []
     for contribution in list_workflow_wizard_contributions():
@@ -267,6 +283,8 @@ def list_source_kinds() -> list[dict[str, Any]]:
         metadata = contribution.get("metadata") or {}
         flow = str(metadata.get("browser_flow") or "fields")
         if flow not in SOURCE_KIND_FLOWS:
+            continue
+        if metadata.get("needs_branches") and not tables_have_branches():
             continue
         provider = providers.get(str(contribution["id"]))
         if flow == "fields":

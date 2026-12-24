@@ -75,6 +75,30 @@ describe('query result builder', () => {
     expect(numericResultColumns(mixed)).toEqual([])
   })
 
+  it('reads exact numbers that arrive as text, and leaves other text alone', () => {
+    const sales: QueryResult = {
+      columns: [
+        { name: 'code', type: 'VARCHAR' },
+        { name: 'amount', type: 'DECIMAL(38,2)' },
+      ],
+      rows: [
+        { code: '10', amount: '12.50' },
+        { code: '10', amount: '7.50' },
+        { code: '20', amount: null },
+      ],
+      has_more: false,
+    }
+    expect(numericResultColumns(sales).map(({ name }) => name)).toEqual([
+      'amount',
+    ])
+    expect(
+      aggregateQueryResult(sales, 'code', 'amount', '', 'sum').rows,
+    ).toEqual([
+      { label: '10', series0: 20 },
+      { label: '20', series0: null },
+    ])
+  })
+
   it('uses internal series keys for user-controlled group names', () => {
     const unusual = {
       ...result,

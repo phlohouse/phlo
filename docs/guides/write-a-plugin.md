@@ -245,6 +245,18 @@ again with `old` and `new` swapped to undo a failed rotation, so it must work
 in both directions, and return early when the credential already has `new`
 (the step that failed may or may not have changed it). A generated secret without `rotate` is not rotated.
 
+If a credential is used only with another service, name that service in
+`only_with`. The Passwords page then shows the credential only in projects that
+have that service:
+
+```yaml
+env_vars:
+  MYDB_TRINO_PASSWORD:
+    secret: true
+    only_with: trino
+    rotate: restart
+```
+
 ### Limit the memory
 
 Say how much memory each container may use, so that it cannot take everything.
@@ -351,6 +363,17 @@ AssetSpec(
 ```
 
 Only declare `phlo/full_refresh` when your run honours it.
+
+## Offer a source in Observatory
+
+Return a `WorkflowWizardContribution` with `stage="source"` from
+`get_workflow_wizard_contributions()`, and Observatory's Sources page offers it
+under **Add a source**. Its `metadata` says how it works:
+
+| Key | Meaning |
+|---|---|
+| `browser_flow` | `fields` (a form, the default), `csv-table` (a table made from a file) or `file-upload` (a file that someone reviews on a branch) |
+| `needs_branches` | `True` if it writes to a branch. Observatory then offers it only where the tables have branches, so not on a puddle or a pond |
 
 ## Related
 

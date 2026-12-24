@@ -254,6 +254,9 @@ const logsSchema = z.object({
       count,
       run_id: z.string().nullable(),
       reason_id: z.string().nullable(),
+      // What a failure stopped: a few of the tables, and how many there are.
+      tables: z.array(z.string()),
+      table_count: count,
       teams: z.array(z.string()),
     }),
   ),

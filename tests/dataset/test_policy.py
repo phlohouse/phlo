@@ -57,7 +57,7 @@ class TestEvaluator:
             MissingEvidence(
                 kind="run_evidence",
                 control=None,
-                message="Required evidence of kind 'run_evidence' is missing for t.",
+                message="t has no run evidence yet.",
             ),
         )
 

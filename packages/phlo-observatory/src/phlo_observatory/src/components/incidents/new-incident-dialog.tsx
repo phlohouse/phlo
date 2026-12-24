@@ -15,17 +15,10 @@ import { Field, FieldLabel, Label } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
 import { severitySchema } from '@/lib/data/api/incidents'
+import { counted } from '@/lib/words'
+import { incidentKinds } from '@/components/incidents/list'
 import { Said } from '@/components/ui/notice'
 import type { z } from 'zod'
-
-const kinds = [
-  'freshness',
-  'schema',
-  'audit',
-  'data_quality',
-  'catalog',
-  'performance',
-]
 
 export interface NewIncidentValues {
   title: string
@@ -65,6 +58,8 @@ export function NewIncidentDialog({
   const [description, setDescription] = React.useState('')
   const [notifyQa, setNotifyQa] = React.useState(false)
   const [pauseDownstream, setPauseDownstream] = React.useState(false)
+  const complete =
+    title.trim() !== '' && tokens.length > 0 && description.trim() !== ''
   const addAsset = () => {
     const value = assetDraft.trim()
     if (value && !tokens.includes(value))
@@ -113,9 +108,9 @@ export function NewIncidentDialog({
                 value={kind}
                 onValueChange={(value) => setKind(String(value))}
               >
-                {kinds.map((value) => (
+                {Object.entries(incidentKinds).map(([value, label]) => (
                   <ChoiceItem key={value} value={value}>
-                    {value.replaceAll('_', ' ')}
+                    {label}
                   </ChoiceItem>
                 ))}
               </RadioGroup>
@@ -142,7 +137,7 @@ export function NewIncidentDialog({
                   ))}
                 </RadioGroup>
                 <span className="text-[12.5px] text-muted-foreground">
-                  Recorded for triage and notification routing.
+                  How soon someone has to look at it.
                 </span>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -163,7 +158,7 @@ export function NewIncidentDialog({
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="incident-asset">Affected assets</Label>
+              <Label htmlFor="incident-asset">Tables it affects</Label>
               <div className="flex flex-wrap items-center gap-1.5">
                 {tokens.map((asset) => (
                   <span
@@ -209,7 +204,7 @@ export function NewIncidentDialog({
               </div>
               <span className="text-[12.5px] text-muted-foreground">
                 {tokens.length
-                  ? `${tokens.length} affected assets`
+                  ? counted(tokens.length, 'table')
                   : 'Add the tables this affects. Press Enter to add.'}
               </span>
             </div>
@@ -220,7 +215,7 @@ export function NewIncidentDialog({
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Describe the observed evidence"
+                placeholder="What you saw, and where"
               />
             </Field>
             <div className="flex flex-col gap-2.5">
@@ -228,7 +223,7 @@ export function NewIncidentDialog({
                 checked={notifyQa}
                 onCheckedChange={(checked) => setNotifyQa(checked === true)}
               >
-                Notify QA, using the configured QA alert destination
+                Tell QA, where alerts for QA are set up to go
               </CheckLine>
               <CheckLine
                 checked={pauseDownstream}
@@ -236,18 +231,19 @@ export function NewIncidentDialog({
                   setPauseDownstream(checked === true)
                 }
               >
-                Pause downstream gold model schedules
+                Pause the schedules of gold tables built from these
               </CheckLine>
               <span className="text-xs text-muted-foreground">
-                Requires configured providers and permission. Delivery failures
-                remain visible on the incident.
+                If one of these does not work, the incident says so.
               </span>
             </div>
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <span className="hidden text-[13px] text-muted-foreground sm:inline">
-              Creates persisted incident evidence
+              {complete
+                ? 'It is kept, also after it is resolved'
+                : 'Needs a title, a table and what’s wrong'}
             </span>
             <Button
               type="button"
@@ -258,13 +254,7 @@ export function NewIncidentDialog({
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="lg"
-              disabled={
-                busy || !title.trim() || !tokens.length || !description.trim()
-              }
-            >
+            <Button type="submit" size="lg" disabled={busy || !complete}>
               {busy ? 'Creating…' : 'Create incident'}
             </Button>
           </DialogFooter>

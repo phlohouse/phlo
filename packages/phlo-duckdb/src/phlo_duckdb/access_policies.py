@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import sqlglot
+from phlo.capabilities.read_only_query import unreadable_sql
 from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
@@ -330,7 +331,7 @@ def apply_access_policies(sql: str, policies: AccessPolicies | None, layout: Lak
     try:
         statements = [s for s in sqlglot.parse(sql, read=DIALECT) if s is not None]
     except SqlglotError as exc:
-        raise AccessPolicyViolation("SQL could not be parsed.") from exc
+        raise AccessPolicyViolation(unreadable_sql(exc)) from exc
     if len(statements) != 1:
         raise AccessPolicyViolation("Only one query can be read with access policies.")
     statement, applied = _rewrite(statements[0], policies, layout, layout.current_schema, 0)

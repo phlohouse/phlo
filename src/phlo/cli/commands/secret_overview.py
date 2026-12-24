@@ -6,9 +6,9 @@ Says everything about a secret except its value.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -19,6 +19,9 @@ from phlo.config.project import runs_without_containers
 from phlo.config.secret_ages import secret_ages
 from phlo.logging import get_logger
 from phlo.secret_readers import SecretReaders, readers_of_containers, readers_of_processes
+
+if TYPE_CHECKING:
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 logger = get_logger(__name__)
 
@@ -54,13 +57,13 @@ def overview(root: Path) -> dict[str, Any]:
     found: dict[str, Any] = {"kept": kept, "secrets": [], "blockers": [], "unfinished": []}
     if not kept["readable"]:
         return found
-    plan, readers, described = _looked_at(root)
+    plan, readers, described, idle = _looked_at(root)
     ages = secret_ages(phlo_dir)
     plans = {item.name: item for item in plan.secrets}
     values = {
         name: value
         for name, value in sorted(store.read_project_secrets(phlo_dir).items())
-        if not name.startswith(store.ROTATION_PREVIOUS_PREFIX)
+        if not name.startswith(store.ROTATION_PREVIOUS_PREFIX) and name not in idle
     }
     found["secrets"] = [
         {
@@ -103,7 +106,9 @@ def _from_you(name: str, readers: SecretReaders) -> dict[str, Any]:
     } | ({"description": _BACKUP_KEY} if backups else {})
 
 
-def _looked_at(root: Path) -> tuple[rotation.RotationPlan, SecretReaders, dict[str, str]]:
+def _looked_at(
+    root: Path,
+) -> tuple[rotation.RotationPlan, SecretReaders, dict[str, str], frozenset[str]]:
     if runs_without_containers(root):
         from phlo.cli.commands.services.containerless import ProcessStack, rotated_services
 
@@ -120,7 +125,19 @@ def _looked_at(root: Path) -> tuple[rotation.RotationPlan, SecretReaders, dict[s
             logger.warning("secrets_containers_not_inspected", exc_info=True)
             plan = rotation.plan_rotation(root, services=services, running=())
         readers = readers_of_containers(root, services)
-    return plan, readers, _descriptions()
+    return plan, readers, _descriptions(), _idle(services)
+
+
+def _idle(services: Iterable[ServiceDefinition]) -> frozenset[str]:
+    """Secrets that are only for use with a service this project does not run."""
+    services = list(services)
+    names = {service.name for service in services}
+    return frozenset(
+        name
+        for service in services
+        for name, config in (service.env_vars or {}).items()
+        if isinstance(config, Mapping) and config.get("only_with", service.name) not in names
+    )
 
 
 def _descriptions() -> dict[str, str]:

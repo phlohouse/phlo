@@ -278,14 +278,23 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
     )
 
 
+_ASKED_IN = {
+    "v1_job_launch": "someone in Observatory",
+    "materialize_asset": "someone in Observatory",
+    "retry_failed_run": "someone who tried it again",
+    "v1_branch_check": "a check of a branch",
+}
+
+
 def _launched_by(run: Run) -> str | None:
     """What started a run, when the orchestrator recorded it."""
     tags = run.tags
-    schedule = tags.get("dagster/schedule_name") or tags.get("dagster/sensor_name")
-    if schedule:
-        return f"schedule {schedule}"
+    for kind in ("schedule", "sensor"):
+        name = tags.get(f"phlo/{kind}_name") or tags.get(f"dagster/{kind}_name")
+        if name:
+            return f"{kind} {name}"
     operation = tags.get("phlo/operation")
-    return operation.replace("_", " ") if operation else None
+    return _ASKED_IN.get(operation, operation.replace("_", " ")) if operation else None
 
 
 @router.get("/runs/{run_id}/lines", response_model=RunLines)

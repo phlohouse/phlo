@@ -19,6 +19,7 @@ from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
 from phlo.config.project import runs_without_containers
 from phlo.config_schema import ProjectConfig
+from phlo.exceptions import PhloConfigError
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.setting_card import SettingCard, same
 from phlo.project_settings import answered, is_on, settings_of, value_of, with_values
@@ -60,7 +61,13 @@ def list_settings(output_json: bool) -> None:
     root, config = _project()
     found = [_described(card, config) for card in _cards(root, config)]
     if output_json:
-        echo_json({"settings": found, "branches": _catalog_has_branches()})
+        echo_json(
+            {
+                "settings": found,
+                "branches": _catalog_has_branches(),
+                "looks_after_tables": _orchestrator_looks_after_tables(),
+            }
+        )
         return
     group = ""
     for item in sorted(found, key=lambda item: list(_GROUPS).index(item["group"])):
@@ -144,6 +151,15 @@ def _catalog_has_branches() -> bool:
     from phlo.wap_offer import catalog_branches
 
     return bool(catalog_branches())
+
+
+def _orchestrator_looks_after_tables() -> bool:
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    try:
+        return get_active_orchestrator().looks_after_tables()
+    except PhloConfigError:  # None is installed, so none does.
+        return False
 
 
 def _described(card: SettingCard, config: dict[str, Any]) -> dict[str, Any]:

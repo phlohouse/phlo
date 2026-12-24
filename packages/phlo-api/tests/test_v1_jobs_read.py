@@ -244,6 +244,7 @@ def test_run_trigger_tags_do_not_expose_arbitrary_definition_values(api):
             {"key": "phlo/project_id", "value": "project-alpha"},
             {"key": "phlo/run_id", "value": "logical-run"},
             {"key": "phlo/attempt", "value": "3"},
+            {"key": "phlo/schedule_name", "value": "0 6 * * *"},
             {"key": "private-config", "value": "not-for-the-run-view"},
         ]
     )
@@ -253,6 +254,7 @@ def test_run_trigger_tags_do_not_expose_arbitrary_definition_values(api):
         "phlo/project_id": "project-alpha",
         "phlo/run_id": "logical-run",
         "phlo/attempt": "3",
+        "phlo/schedule_name": "0 6 * * *",
     }
 
 

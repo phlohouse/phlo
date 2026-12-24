@@ -1,6 +1,7 @@
 /** What runs are called and how they are doing, and reading more of them as someone asks. */
 import * as React from 'react'
 import { getActivityRuns } from '@/lib/data/api/activity'
+import { formatJobLabel } from '@/lib/utils'
 import { errorWords, listed, tableName } from '@/lib/words'
 import { Badge } from '@/components/ui/badge'
 import type { MarkTone } from '@/components/ui/marks'
@@ -40,7 +41,7 @@ export function runName(run: {
 }) {
   return run.tables.length
     ? listed(run.tables.map(tableName), run.table_count)
-    : run.job_id
+    : formatJobLabel(run.job_id)
 }
 
 type RunsQuery = Parameters<typeof getActivityRuns>[0]['data']

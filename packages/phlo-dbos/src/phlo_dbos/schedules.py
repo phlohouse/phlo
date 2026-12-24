@@ -255,7 +255,7 @@ class Schedules:
         missed = self._missed(schedule, keys, at) if look_back else {}
         tags = {
             "phlo/trigger": "schedule",
-            "phlo/schedule_name": schedule_job(text),
+            "phlo/schedule_name": text,
             "phlo/scheduled_for": at.isoformat(),
         }
         if self._wap:

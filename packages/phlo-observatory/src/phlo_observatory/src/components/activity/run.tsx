@@ -9,6 +9,7 @@ import { fixesFor } from '@/lib/fixes'
 import { loadsWords } from '@/lib/marks'
 import { clock, moment, span, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
+import { describeCron } from '@/lib/notebook'
 import { formatJobLabel } from '@/lib/utils'
 import {
   counted,
@@ -90,8 +91,7 @@ const isOver = ({ state }: RunStory['run']) =>
 const onlyTable = ({ run, tables }: RunStory) =>
   run.table_count === 1 ? tables[0] : undefined
 
-export const runTitle = ({ run }: RunStory) =>
-  runName({ ...run, job_id: formatJobLabel(run.job_id) })
+export const runTitle = ({ run }: RunStory) => runName(run)
 
 export function RunView({
   page: { env, story, maintenance },
@@ -271,6 +271,13 @@ function failedSummary({ run, tables, reason }: RunStory) {
     .join(' ')
 }
 
+// A schedule that phlo made is called by its cron expression.
+function askedBy(by: string | null): string {
+  if (!by) return ''
+  const cron = /^schedule (.+)$/.exec(by)?.[1]
+  return cron ? `, by the schedule “${describeCron(cron)}”` : `, by ${by}`
+}
+
 function topFacts(story: RunStory, zone: string): Array<Fact> {
   const { run } = story
   const now = run.ended_at ?? run.created_at
@@ -278,7 +285,7 @@ function topFacts(story: RunStory, zone: string): Array<Fact> {
   return [
     [
       'Asked for',
-      `${moment(run.created_at, zone, now)}${story.launched_by ? `, by ${story.launched_by}` : ''}`,
+      `${moment(run.created_at, zone, now)}${askedBy(story.launched_by)}`,
     ],
     [
       'Took',
@@ -594,7 +601,7 @@ function Settings({ env, story }: { env: Env; story: RunStory }) {
         params={{ jobName: run.job_id }}
         search={{ env }}
       >
-        {run.job_id}
+        {formatJobLabel(run.job_id)}
       </Link>,
     ])
   if (run.partition) items.push(['For', run.partition])

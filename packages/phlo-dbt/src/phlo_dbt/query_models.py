@@ -23,6 +23,7 @@ from phlo.capabilities.model_promotion import (
     ModelPromotionInvalid,
     PromotedFile,
 )
+from phlo.capabilities.read_only_query import unreadable_sql
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
@@ -61,12 +62,12 @@ def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
 def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     """Rewrite table references for dbt and return the model body."""
     from sqlglot import exp, parse_one
-    from sqlglot.errors import ParseError
+    from sqlglot.errors import SqlglotError
 
     try:
         statement = parse_one(sql, read=dialect)
-    except ParseError as exc:
-        raise ModelPromotionInvalid("The cell's SQL could not be parsed.") from exc
+    except SqlglotError as exc:
+        raise ModelPromotionInvalid(unreadable_sql(exc)) from exc
     if not isinstance(statement, exp.Query):
         raise ModelPromotionInvalid("Only a read-only query can become a model.")
     models, sources = _models(project), _sources(project)

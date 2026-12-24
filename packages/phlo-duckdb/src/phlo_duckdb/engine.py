@@ -292,11 +292,13 @@ def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment
         conn.execute(f"USE {alias}.{quote_identifier(chosen)}")
 
 
-def _start(attachment: EngineAttachment, extension_directory: str) -> duckdb.DuckDBPyConnection:
+def start_duckdb(
+    attachment: EngineAttachment, extension_directory: str | None = None
+) -> duckdb.DuckDBPyConnection:
     """Return an in-memory DuckDB with the attachment's extensions loaded, and nothing attached."""
     settings = get_settings()
     config: dict[str, Any] = {
-        "extension_directory": extension_directory,
+        "extension_directory": extension_directory or settings.extension_directory(),
         "TimeZone": "UTC",
         # A person's own saved secrets are not for phlo's queries.
         "allow_persistent_secrets": False,
@@ -336,14 +338,19 @@ def take_turn(attachment: EngineAttachment) -> AbstractContextManager[None]:
     return attachment.turn() if attachment.turn else nullcontext()
 
 
+def open_store(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
+    """Attach the store to a DuckDB that ``start_duckdb`` gave, and select it."""
+    _attach_store(conn, attachment)
+    use_attachment(conn, attachment)
+
+
 def open_connection(
     attachment: EngineAttachment, *, extension_directory: str | None = None
 ) -> duckdb.DuckDBPyConnection:
     """Return an in-memory connection with ``attachment`` attached and selected."""
-    conn = _start(attachment, extension_directory or get_settings().extension_directory())
+    conn = start_duckdb(attachment, extension_directory)
     try:
-        _attach_store(conn, attachment)
-        use_attachment(conn, attachment)
+        open_store(conn, attachment)
     except Exception:
         conn.close()
         raise
@@ -446,7 +453,7 @@ class DuckDBEngine:
         try:
             root = idle.pop()
         except IndexError:
-            root = _start(attachment, directory)
+            root = start_duckdb(attachment, directory)
         keep = False
         try:
             with take_turn(attachment):

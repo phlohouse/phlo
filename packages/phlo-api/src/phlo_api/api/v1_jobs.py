@@ -570,6 +570,8 @@ def _run(row: Any, location: str, ref: str) -> Run | None:
                 "phlo/project_id",
                 "phlo/run_id",
                 "phlo/attempt",
+                "phlo/schedule_name",
+                "phlo/sensor_name",
             }
         },
         logs_url=f"/api/v1/runs/{run_id}/logs",

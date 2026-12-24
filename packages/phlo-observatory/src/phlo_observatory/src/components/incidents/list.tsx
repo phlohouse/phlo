@@ -33,6 +33,15 @@ type Part = keyof typeof parts
 const partNames: Array<Part> = ['severity', 'layer', 'kind', 'owner']
 export type Filters = { q?: string } & Partial<Record<Part, string>>
 
+export const incidentKinds: Record<string, string> = {
+  freshness: 'Old data',
+  schema: 'Changed columns',
+  data_quality: 'Wrong data',
+  performance: 'Slow',
+  catalog: 'Tables cannot be opened',
+  audit: 'Something for the record',
+}
+
 export const incidentWords = (value: string) =>
   sentence(value.replaceAll('_', ' '))
 
@@ -82,7 +91,10 @@ export function IncidentFilters({
               { value: '', label: every },
               ...values.map((value) => ({
                 value,
-                label: part === 'owner' ? value : incidentWords(value),
+                label:
+                  part === 'owner'
+                    ? value
+                    : (incidentKinds[value] ?? incidentWords(value)),
               })),
             ]}
           />
@@ -256,8 +268,8 @@ export function IncidentPane({
       </Block>
       <Block title="About it">
         <Said>
-          {incidentWords(incident.kind)}. Changed last{' '}
-          {dayAndClock(incident.updated_at, zone)}. Its number is{' '}
+          {incidentKinds[incident.kind] ?? incidentWords(incident.kind)}.
+          Changed last {dayAndClock(incident.updated_at, zone)}. Its number is{' '}
           <span className="font-mono text-[12px]">
             #{shortIncidentId(incident.id)}
           </span>

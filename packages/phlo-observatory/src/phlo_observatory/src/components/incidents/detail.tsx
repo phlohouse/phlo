@@ -7,6 +7,7 @@ import { FollowUps } from '@/components/incidents/follow-ups'
 import { IncidentHistory } from '@/components/incidents/history'
 import {
   NOBODY,
+  incidentKinds,
   incidentStates,
   incidentWords,
 } from '@/components/incidents/list'
@@ -22,6 +23,7 @@ import { Said } from '@/components/ui/notice'
 import { SidePanel, SideSection } from '@/components/ui/side'
 import { Line, Lines } from '@/components/ui/split'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { formatJobLabel } from '@/lib/utils'
 import { incidentOperationKey, updateIncident } from '@/lib/data/api/incidents'
 import { incidentEvidenceValue } from './evidence'
 import type {
@@ -248,7 +250,7 @@ function whereFrom(timeline: Detail['timeline'], env: string): Array<Fact> {
               search={{ env }}
               className="block truncate font-mono text-[12.5px]"
             >
-              {job}
+              {formatJobLabel(job)}
             </Link>,
           ] as const,
         ]
@@ -293,7 +295,10 @@ function About({
             asset?.downstream?.map(({ id }) => id) ?? [],
           ),
           ...whereFrom(timeline, env),
-          ['Kind', incidentWords(incident.kind)],
+          [
+            'Kind',
+            incidentKinds[incident.kind] ?? incidentWords(incident.kind),
+          ],
           ['Changed', dayAndClock(incident.updated_at, zone)],
         ]}
       />

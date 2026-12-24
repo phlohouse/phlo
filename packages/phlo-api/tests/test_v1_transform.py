@@ -279,5 +279,5 @@ def test_transform_endpoint_explains_an_inactive_provider(
     assert response.status_code == 200, response.text
     payload = response.json()
     assert payload["status"] == "unavailable"
-    assert "phlo transform status" in payload["reason"]
+    assert "restart its services" in payload["reason"]
     assert payload["models"] == []

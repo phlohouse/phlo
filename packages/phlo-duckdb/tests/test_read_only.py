@@ -52,7 +52,7 @@ def test_secrets_a_person_saved_for_duckdb_stay_out(
         theirs.execute("CREATE PERSISTENT SECRET mine (TYPE s3, KEY_ID 'k', SECRET 's')")
     with duckdb.connect() as anyone:
         assert anyone.execute("SELECT count(*) FROM duckdb_secrets()").fetchall() == [(1,)]
-    with contextlib.closing(engine._start(attachment, folder)) as conn:
+    with contextlib.closing(engine.start_duckdb(attachment, folder)) as conn:
         assert conn.execute("SELECT count(*) FROM duckdb_secrets()").fetchall() == [(0,)]
 
 

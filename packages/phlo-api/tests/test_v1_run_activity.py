@@ -16,7 +16,7 @@ from phlo.capabilities.orchestrator_reads import OrchestratorAsset, Orchestrator
 from phlo.runs import journal
 
 from phlo_api import activity
-from phlo_api.api import v1_activity, v1_activity_logs, v1_jobs
+from phlo_api.api import v1_activity, v1_activity_logs, v1_jobs, v1_run_story
 from phlo_api.kept import Kept
 from phlo_api.run_history import RunHistory
 
@@ -296,6 +296,20 @@ def test_a_run_tells_its_story_and_its_lines(lakehouse) -> None:
     assert _get(http, "runs/s0/lines?q=asking")["matching"] == 1
 
 
+@pytest.mark.parametrize(
+    ("tags", "by"),
+    [
+        ({"phlo/schedule_name": "0 6 * * *"}, "schedule 0 6 * * *"),
+        ({"dagster/schedule_name": "daily"}, "schedule daily"),
+        ({"phlo/sensor_name": "orders"}, "sensor orders"),
+        ({"phlo/operation": "v1_job_launch"}, "someone in Observatory"),
+        ({}, None),
+    ],
+)
+def test_a_run_says_what_started_it(tags, by) -> None:
+    assert v1_run_story._launched_by(SimpleNamespace(tags=tags)) == by
+
+
 def test_a_line_keeps_its_number_when_debug_lines_are_shown(lakehouse) -> None:
     http, house = lakehouse
     house.ran("w0", "shop_0", 30)
@@ -440,6 +454,7 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
         "shop-db did not answer",
         3,
     )
+    assert (found["unusual"][0]["table_count"], len(found["unusual"][0]["tables"])) == (3, 3)
     assert _get(http, "run-activity/logs?hours=6&team=finance")["entries"] == []
 
 

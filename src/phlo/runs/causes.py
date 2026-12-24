@@ -92,6 +92,8 @@ _AROUND_CHECK = re.compile(
     r"^(?:\w+ )*(?:contract |schema )?validation failed:\s*|\s*\(not retried:[^)]*\)|\s+\(\d+\)(?=\s|$)",
     re.IGNORECASE,
 )
+# Why phlo did not try again, which a run says after what went wrong.
+_NOT_RETRIED = re.compile(r"\s*\(not retried:[^)]*\)")
 _CHECKS = re.compile(r"schema|validat|contract|check|expectation|quality", re.IGNORECASE)
 
 
@@ -206,7 +208,11 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
     said = f"{error_type} {message}"
     kind: ReasonKind = "error"
     subject: str | None = None
-    title = _sentence(message) or error_type or "The run failed without an error"
+    title = (
+        _sentence(_NOT_RETRIED.sub("", _first_line(message)))
+        or error_type
+        or "The run failed without an error"
+    )
     if error_type in {"OutOfMemory", "ContainerStopped"}:
         kind, key = "stopped", normal.reduce(message)[0]
     elif error_type == "CsvTableError" and (row := _ROW.match(message.strip())):

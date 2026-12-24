@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from phlo.backup.stack import StackError, require_containers
+from phlo.backup.stack import StackError
+from phlo.config.project import runs_without_containers
 from phlo.upgrade.engine import (
     UPGRADES_DIR,
     Stack,
@@ -22,6 +23,12 @@ from phlo.upgrade.engine import (
 )
 
 _LOOKED = "looked.json"
+_WITHOUT_CONTAINERS = (
+    "uv run phlo services stop",
+    "uv lock --upgrade",
+    "uv sync",
+    "uv run phlo services start",
+)
 _SHOWN = 20
 # An upgrade in one of these states changed the lakehouse, so it can be undone.
 _CAN_GO_BACK = frozenset({"applied", "failed", "interrupted", "rollback_failed"})
@@ -39,17 +46,24 @@ def overview(project_dir: Path, stack: Stack | None = None) -> dict[str, Any]:
     """Everything someone needs to know before they upgrade, or go back. Asks nobody outside."""
     root = Path(project_dir).resolve()
     release, not_possible = None, None
-    try:
-        require_containers(root)
-        release = locked_release(root)
-    except (StackError, UpgradeError) as exc:
-        said = (str(exc), getattr(exc, "hint", None))
-        not_possible = " ".join(_sentence(part) for part in said if part)
+    without_containers = runs_without_containers(root)
+    if without_containers:
+        not_possible = (
+            "It runs without containers, so an upgrade is new packages and a restart. "
+            "Run these in the project's folder."
+        )
+    else:
+        try:
+            release = locked_release(root)
+        except UpgradeError as exc:
+            said = (str(exc), getattr(exc, "hint", None))
+            not_possible = " ".join(_sentence(part) for part in said if part)
     history = upgrade_history(root)
     plan = None if not_possible else _open_plan(root, history)
     return {
         "release": release,
         "not_possible": not_possible,
+        "by_hand": list(_WITHOUT_CONTAINERS) if without_containers else [],
         "looked": _looked(root),
         "plan": {**_what_changes(plan), "not_answering": _not_answering(plan, stack)}
         if plan

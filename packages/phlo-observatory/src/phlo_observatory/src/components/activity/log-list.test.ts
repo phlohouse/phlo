@@ -11,6 +11,8 @@ const item = (subject: string, text: string) => ({
   count: 1,
   run_id: 'r1',
   reason_id: null,
+  tables: [] as Array<string>,
+  table_count: 0,
   teams: [],
 })
 const rows = (...unusual: Array<ReturnType<typeof item>>) =>
@@ -27,6 +29,20 @@ describe('unusual lines', () => {
       from: 'orders',
       text: 'No rows: 0',
     })
+  })
+
+  it('names the table that a failure stopped, and keeps every word for the pane', () => {
+    const failed = item('No such file: source/3.csv', 'IOError: No such file')
+    expect(
+      rows({ ...failed, tables: ['raw/orders'], table_count: 1 })[0],
+    ).toMatchObject({
+      from: 'orders',
+      text: 'No such file: source/3.csv',
+      full: 'IOError: No such file',
+    })
+    expect(
+      rows({ ...failed, tables: ['a', 'b'], table_count: 9 })[0]?.from,
+    ).toBe('9 tables')
   })
 
   it('keeps two rows with the same words apart', () => {

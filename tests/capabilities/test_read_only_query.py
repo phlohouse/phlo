@@ -54,3 +54,18 @@ def test_an_engine_without_a_path_is_refused_not_replaced(registry):
 def test_no_engine_selected_is_refused(registry):
     with pytest.raises(ReadOnlyQueryUnavailable, match="No query engine"):
         resolve_read_only_query()
+
+
+@pytest.mark.parametrize(
+    ("sql", "says"),
+    [("select * form gold.x", "near 'gold', on line 1"), ("select 'abc", "may still be open")],
+)
+def test_sql_that_cannot_be_read_says_where(sql: str, says: str) -> None:
+    from sqlglot import parse
+    from sqlglot.errors import SqlglotError
+
+    from phlo.capabilities.read_only_query import unreadable_sql
+
+    with pytest.raises(SqlglotError) as refused:
+        parse(sql, read="duckdb")
+    assert says in unreadable_sql(refused.value)

@@ -129,7 +129,9 @@ function Header({
             >
               {old.length
                 ? `Swap the ${counted(old.length, 'old one')}`
-                : `Swap all ${secrets.length} of phlo’s`}
+                : secrets.length === 1
+                  ? 'Swap phlo’s'
+                  : `Swap all ${secrets.length} of phlo’s`}
             </Button>
           ) : null}
           <Button disabled={!helperRuns} onClick={() => onAsk({ what: 'add' })}>

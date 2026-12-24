@@ -924,29 +924,36 @@ def _declared_asset_policy(
     return layer, float(seconds) if seconds is not None else None
 
 
+def _wrote_on_ref(event: Any, location: str, ref: str) -> bool:
+    """Whether a successful run of this environment recorded the write."""
+    run = event.get("runOrError") if isinstance(event, dict) else None
+    origin = run.get("repositoryOrigin") if isinstance(run, dict) else None
+    return (
+        isinstance(run, dict)
+        and run.get("__typename") == "Run"
+        and run.get("status") == "SUCCESS"
+        and isinstance(event.get("runId"), str)
+        and bool(event["runId"])
+        and run.get("runId") == event["runId"]
+        and isinstance(origin, dict)
+        and origin.get("repositoryLocationName") == location
+        and _run_on_ref(run, ref)
+    )
+
+
 def _scoped_materialization(node: dict[str, Any], ref: str) -> dict[str, Any] | None:
-    """Find the newest verified event within the bounded recent event window."""
+    """Find the newest verified write of the whole table in the recent event window."""
     location = _repository_location(node)
     materials = node.get("assetMaterializations")
     if not isinstance(materials, list):
         raise BadGatewayError("Dagster returned invalid asset evidence.")
+    if node.get("isPartitioned") is not False:
+        return None
     for event in materials:
-        run = event.get("runOrError") if isinstance(event, dict) else None
-        origin = run.get("repositoryOrigin") if isinstance(run, dict) else None
         if (
-            node.get("isPartitioned") is False
-            and isinstance(event, dict)
+            _wrote_on_ref(event, location, ref)
             and "partition" in event
             and event["partition"] is None
-            and isinstance(run, dict)
-            and run.get("__typename") == "Run"
-            and run.get("status") == "SUCCESS"
-            and isinstance(event.get("runId"), str)
-            and event["runId"]
-            and run.get("runId") == event["runId"]
-            and isinstance(origin, dict)
-            and origin.get("repositoryLocationName") == location
-            and _run_on_ref(run, ref)
         ):
             return event
     return None
@@ -1301,20 +1308,13 @@ def _table_stats_reason(metadata: dict[str, Any]) -> str | None:
 
 
 def _asset_write_counts(node: dict[str, Any], ref: str) -> list[AssetWriteCount]:
+    location = _repository_location(node)
     counts = []
     for event in node.get("assetMaterializations") or []:
-        if _scoped_materialization({**node, "assetMaterializations": [event]}, ref) is None:
+        if not _wrote_on_ref(event, location, ref):
             continue
-        run = event.get("runOrError") if isinstance(event, dict) else None
-        job_id = None
-        if (
-            isinstance(run, dict)
-            and run.get("__typename") == "Run"
-            and run.get("runId") == event.get("runId")
-            and isinstance(run.get("pipelineName"), str)
-            and run["pipelineName"].strip()
-        ):
-            job_id = run["pipelineName"]
+        job = event["runOrError"].get("pipelineName")
+        job_id = job if isinstance(job, str) and job.strip() else None
         entries = event.get("metadataEntries") or []
         metrics = {}
         for label in ("rows_inserted", "rows_deleted"):
@@ -3561,8 +3561,7 @@ async def v1_transform(request: Request, env: Environment = Query()) -> Transfor
             env=env,
             status="unavailable",
             reason=(
-                "No transformation assets are registered in this environment's code location. "
-                "Run `phlo transform status`, select a provider, and restart the orchestrator."
+                "If the project does have models, restart its services so that phlo finds them."
             ),
         )
     workspace = next(iter(workspaces)) if len(workspaces) == 1 else ", ".join(sorted(workspaces))
@@ -3584,14 +3583,13 @@ async def v1_assets(
     request: Request, env: Environment = Query(), limit: Limit = 100, cursor: str | None = None
 ) -> AssetPage:
     """List the assets: tables, files and models that Phlo builds."""
+    assets = await _assets(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
+    return await _described_page(request, env, _page(env, "assets", assets, limit, cursor))
+
+
+async def _described_page(request: Request, env: Environment, page: AssetPage) -> AssetPage:
+    """Add each table's size and freshness to a page of assets."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
-    page = _page(
-        env,
-        "assets",
-        await _assets(request, env, allowed_query=frozenset({"env", "limit", "cursor"})),
-        limit,
-        cursor,
-    )
     page = await _asset_page_with_table_stats(page, target.nessie_ref)
     try:
         policies, defaults = _freshness_policy_inputs(request, env)
@@ -4487,13 +4485,8 @@ async def v1_sources(
 ) -> AssetPage:
     """List the assets that bring data in."""
     assets = await _assets(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
-    return _page(
-        env,
-        "sources",
-        [asset for asset in assets if asset.is_source or asset.is_ingestion],
-        limit,
-        cursor,
-    )
+    sources = [asset for asset in assets if asset.is_source or asset.is_ingestion]
+    return await _described_page(request, env, _page(env, "sources", sources, limit, cursor))
 
 
 def _freshness_policy_inputs(

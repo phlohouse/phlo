@@ -89,7 +89,7 @@ def default_project_policy() -> DatasetPolicy:
                 evidence_kind=EVIDENCE_KIND_DECLARATIONS,
                 condition=EvidenceCondition(field="declared", operator="true"),
                 severity="blocker",
-                message="The table must carry @phlo.contract, @phlo.publish, and @phlo.access.",
+                message="It needs @phlo.contract, @phlo.publish and @phlo.access in the project.",
                 applies_to=_TRANSITION_BLOCKING_ACTIONS,
             ),
             PolicyRule(
@@ -97,7 +97,7 @@ def default_project_policy() -> DatasetPolicy:
                 evidence_kind=EVIDENCE_KIND_OWNERSHIP,
                 condition=EvidenceCondition(field="owner", operator="ne", value=None),
                 severity="blocker",
-                message="Dataset has no recorded owner.",
+                message="It has no owner.",
                 applies_to=_TRANSITION_BLOCKING_ACTIONS,
             ),
             PolicyRule(
@@ -105,7 +105,7 @@ def default_project_policy() -> DatasetPolicy:
                 evidence_kind=EVIDENCE_KIND_CLASSIFICATION,
                 condition=EvidenceCondition(field="declared", operator="true"),
                 severity="blocker",
-                message="Dataset has no declared classification.",
+                message="Nothing says how sensitive its data is.",
                 applies_to=_TRANSITION_BLOCKING_ACTIONS,
             ),
             PolicyRule(
@@ -113,7 +113,7 @@ def default_project_policy() -> DatasetPolicy:
                 evidence_kind=EVIDENCE_KIND_QUALITY,
                 condition=EvidenceCondition(field="passed", operator="true"),
                 severity="blocker",
-                message="Blocking quality checks must pass before the transition.",
+                message="Every check that can stop a load has to pass first.",
                 applies_to=_TRANSITION_BLOCKING_ACTIONS,
             ),
         ),

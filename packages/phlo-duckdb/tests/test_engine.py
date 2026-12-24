@@ -400,14 +400,14 @@ def test_a_store_that_does_not_answer_does_not_show_its_password() -> None:
 def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     """Start with no idle DuckDB and record each one that is started."""
     created: list[str] = []
-    real = engine._start
+    real = engine.start_duckdb
 
     def start(attachment: EngineAttachment, directory: str) -> duckdb.DuckDBPyConnection:
         created.append(directory)
         return real(attachment, directory)
 
     monkeypatch.setattr(engine, "_idle", {})
-    monkeypatch.setattr(engine, "_start", start)
+    monkeypatch.setattr(engine, "start_duckdb", start)
     yield created
     for idle in engine._idle.values():
         for conn in idle:

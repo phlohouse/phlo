@@ -5,7 +5,7 @@ import { getActivityLogs } from '@/lib/data/api/activity'
 import { logBars, logTicks } from '@/lib/marks'
 import { useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, listed, number, teamName } from '@/lib/words'
+import { counted, listed, number, sentence, teamName } from '@/lib/words'
 import {
   LogPane,
   LogRows,
@@ -95,7 +95,11 @@ function LogsPage() {
       <PageHeader
         crumbs={[{ label: 'Runs', to: '/runs' }]}
         title="Logs"
-        meta={`${counted(logs.lines, 'line')} ${words[range]}`}
+        meta={
+          everything
+            ? `${counted(logs.lines, 'line')} ${words[range]}`
+            : sentence(words[range])
+        }
         views={
           <Segmented
             aria-label="Which lines to show"

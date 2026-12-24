@@ -216,7 +216,7 @@ def evaluate_policy(
                 MissingEvidence(
                     kind=kind,
                     control=None,
-                    message=f"Required evidence of kind {kind!r} is missing for {dataset_id}.",
+                    message=f"{dataset_id} has no {kind.replace('_', ' ')} yet.",
                     blocks=True,
                 )
             )

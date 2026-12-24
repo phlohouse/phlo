@@ -157,13 +157,9 @@ def _remembered[T](compute: Callable[[], T]) -> Callable[[], T]:
 def _csv_prerequisites(
     request: Request,
     operation: str,
-    upload_kind: Callable[[], dict[str, Any] | None] | None = None,
+    upload_kind: Callable[[], dict[str, Any]] | None = None,
 ) -> None:
-    if (upload_kind or file_upload_source_kind)() is None:
-        raise BackendUnavailableError(
-            "No installed ingestion package can load CSV uploads. "
-            "Install one that offers an upload source."
-        )
+    (upload_kind or file_upload_source_kind)()
     if operation != "v1_csv_candidate_preview":
         require_scope(request, "project:write")
     if operation in {"v1_csv_destination", "v1_csv_candidate_plan", "v1_csv_candidate_load"}:
@@ -187,7 +183,7 @@ def _local_prerequisites(
     env: Environment,
     target: EnvironmentTarget,
     operation: str,
-    upload_kind: Callable[[], dict[str, Any] | None] | None = None,
+    upload_kind: Callable[[], dict[str, Any]] | None = None,
 ) -> None:
     _lifecycle_prerequisites(request, operation)
     if operation in _QUERY:

@@ -2,7 +2,13 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { runStateSchema } from './activity'
-import { environmentSchema, optionalRead, phloApi, query } from './client'
+import {
+  PhloApiError,
+  environmentSchema,
+  optionalRead,
+  phloApi,
+  query,
+} from './client'
 
 const count = z.number().int().nonnegative()
 export const layerNameSchema = z.enum(['bronze', 'silver', 'gold'])
@@ -231,6 +237,19 @@ export const getTableLists = createServerFn({ method: 'GET' })
 export const getTableMap = createServerFn({ method: 'GET' })
   .validator(tableMapRequest)
   .handler(({ data }) => readTableMap(data))
+
+/** The map to open with. Null while there are no tables to draw. */
+export const getMapPage = createServerFn({ method: 'GET' })
+  .validator(tableMapRequest)
+  .handler(async ({ data }) => {
+    try {
+      return await readTableMap(data)
+    } catch (error) {
+      if (!data.table && error instanceof PhloApiError && error.status === 404)
+        return null
+      throw error
+    }
+  })
 
 /** Make a list, or change the one with this id. */
 export const saveTableList = createServerFn({ method: 'POST' })

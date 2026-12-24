@@ -45,6 +45,8 @@ const lookedAt = lookSchema(
     settings: z.array(settingSchema),
     // Without them there is one live copy of the tables, and nothing to merge.
     branches: z.boolean(),
+    // Whether anything acts on the settings for late tables and tidying.
+    looks_after_tables: z.boolean().default(false),
   }),
 )
 const changeLookedAt = lookSchema(changeSchema)

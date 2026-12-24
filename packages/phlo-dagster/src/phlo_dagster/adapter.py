@@ -355,6 +355,10 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         """The workspace's code location (``phlo_dagster.framework.definitions``)."""
         return "phlo_dagster.framework.definitions"
 
+    def looks_after_tables(self) -> bool:
+        """Its sensors do: for incidents, maintenance and alerts."""
+        return True
+
     def get_orchestrator_launchers(self) -> list[OrchestratorLauncherSpec]:
         """Expose Dagster as the ``orchestrator_launcher`` capability."""
         from phlo_dagster.launcher import get_orchestrator_launchers
