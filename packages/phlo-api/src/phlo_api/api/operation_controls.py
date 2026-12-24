@@ -235,10 +235,12 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
 
     principal = get_request_principal(request)
     if principal is not None:
-        scopes = _principal_scopes(principal.claims, principal.attributes, principal.groups)
-        if required_scope not in scopes and "admin" not in scopes:
-            limits = _principal_scopes(principal.claims, principal.attributes, ())
-            if limits.isdisjoint(_SCOPES):
+        # A token that names a scope of Phlo goes no further, whatever the person's groups
+        # and roles allow.
+        scopes = _principal_scopes(principal.claims, principal.attributes, ())
+        if scopes.isdisjoint(_SCOPES):
+            scopes = _principal_scopes(principal.claims, principal.attributes, principal.groups)
+            if required_scope not in scopes and "admin" not in scopes:
                 # Roles granted in the project's authorization (``phlo authz``)
                 # count too: an identity provider need not issue groups.
                 scopes |= _role_scopes(request)

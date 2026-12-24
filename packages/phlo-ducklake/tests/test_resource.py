@@ -10,6 +10,7 @@ import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from phlo.capabilities import TableStoreSpec, register_capability
 from phlo.capabilities.interfaces import (
     ArrowSchemaTableStore,
     ColumnBoundTableStore,
@@ -21,7 +22,9 @@ from phlo.capabilities.interfaces import (
     TableSizeStore,
     TableStateObserver,
 )
+from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import PhloConfigError
+from phlo.storage.lake import tidy_report
 
 from phlo_ducklake import resource as resource_module
 from phlo_ducklake.connection import lake_attachment, quote_literal
@@ -448,6 +451,15 @@ def test_the_size_of_tables_and_what_their_old_versions_take(
     store.expire_history(table_name="raw.stock", older_than_hours=0, dry_run=False)
     [orders] = store.lake_size(older_than_hours=0, table_names=["raw.orders"]).tables
     assert (orders.files, orders.old_bytes) == (1, 0)
+
+    registry = get_capability_registry()
+    registry.clear("table_store")
+    register_capability("table_store", TableStoreSpec(name="shelf", provider=store))
+    try:
+        [found] = tidy_report(["orders"], keep_days=7, check=True)["tables"]
+    finally:
+        registry.clear("table_store")
+    assert (found["table"], found["status"]) == ("raw.orders", "planned")
 
     store.drop_table(table_name="raw.stock")
     left = store.lake_size(older_than_hours=0)

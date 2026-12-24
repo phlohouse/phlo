@@ -194,7 +194,7 @@ A table store says which [load options](load-options.md) it can do:
 | `rejected_rows` | | `ArrowSchemaTableStore` |
 | `retention` | `CapabilitySupport.supports_row_delete`, `supports_snapshot_expiry` | `RetentionTableStore` |
 
-A table store that implements `TableSizeStore` is also on Observatory's Storage page and in [`phlo storage`](../guides/maintain-a-table.md): `lake_size` says what every table takes up, and `join_small_files` joins the files of one.
+A table store that implements `TableSizeStore` is also on Observatory's Storage page and in [`phlo storage`](../guides/maintain-a-table.md): `list_table_names` names every table, `lake_size` says what they take up, and `join_small_files` joins the files of one.
 
 ### Run people's queries safely
 

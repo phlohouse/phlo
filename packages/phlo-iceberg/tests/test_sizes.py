@@ -10,8 +10,16 @@ from urllib.parse import urlsplit
 
 import pyarrow as pa
 import pytest
-from phlo.capabilities import InventoryObject, ObjectInventory, TableSizeStore
+from phlo.capabilities import (
+    InventoryObject,
+    ObjectInventory,
+    TableSizeStore,
+    TableStoreSpec,
+    register_capability,
+)
+from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import PhloConfigError
+from phlo.storage.lake import tidy_report
 from pyiceberg.catalog.sql import SqlCatalog
 
 from phlo_iceberg import sizes
@@ -125,3 +133,16 @@ def test_a_refused_join_is_an_error_with_its_reason(monkeypatch: pytest.MonkeyPa
     with pytest.raises(RuntimeError, match="it changed"):
         sizes.join_small_files(SimpleNamespace(compact=compact), table_name="raw.a", ref="main")
     assert asked["executor"] == "engine on main"
+
+
+def test_tidying_finds_a_table_named_without_its_schema(warehouse: Any) -> None:
+    orders = warehouse.catalog.create_table("raw.orders", schema=ROWS.schema)
+    orders.append(ROWS)
+    registry = get_capability_registry()
+    registry.clear("table_store")
+    register_capability("table_store", TableStoreSpec(name="shelf", provider=IcebergResource()))
+    try:
+        [found] = tidy_report(["orders"], keep_days=7, check=True)["tables"]
+    finally:
+        registry.clear("table_store")
+    assert (found["table"], found["status"]) == ("raw.orders", "planned")

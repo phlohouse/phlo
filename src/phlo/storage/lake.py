@@ -87,11 +87,13 @@ def tidy_report(names: Sequence[str], *, keep_days: int, check: bool) -> dict[st
     """Join the tables' small files and delete their versions older than ``keep_days``.
 
     One table that fails is reported and does not stop the others. With
-    ``check``, nothing changes. Raises LookupError for a table that is not there.
+    ``check``, nothing changes. Raises LookupError for a table that is not there,
+    or for a name without its schema that more than one table has.
     """
     store = table_store()
+    names = _meant(names, store.list_table_names())
     before = _sizes(store, names, keep_days)
-    if missing := sorted(name for name in set(names) if not _is_among(name, before)):
+    if missing := sorted(set(names) - set(before)):
         raise LookupError(f"There is no table called {', '.join(missing)}")
     done = [_tidy(store, before[name], keep_days=keep_days, check=check) for name in before]
     if not check:
@@ -102,11 +104,27 @@ def tidy_report(names: Sequence[str], *, keep_days: int, check: bool) -> dict[st
     return {"keep_days": keep_days, "check": check, "tables": [asdict(one) for one in done]}
 
 
-def _is_among(name: str, tables: Collection[str]) -> bool:
-    """Whether one of ``tables`` is meant. A name may leave its schema out, or name its catalogue."""
-    return any(
-        f".{table}".endswith(f".{name}") or f".{name}".endswith(f".{table}") for table in tables
-    )
+def _meant(names: Sequence[str], tables: Collection[str]) -> list[str]:
+    """The full names of the tables meant. A name may leave its schema out, or add its catalogue."""
+    meant: dict[str, None] = {}
+    missing: set[str] = set()
+    for name in names:
+        found = (
+            [table for table in tables if table == name]
+            or [table for table in tables if name.endswith(f".{table}")]
+            or [table for table in tables if table.endswith(f".{name}")]
+        )
+        if len(found) > 1:
+            raise LookupError(
+                f"{name} could be {' or '.join(sorted(found))}. Name it with its schema"
+            )
+        if found:
+            meant[found[0]] = None
+        else:
+            missing.add(name)
+    if missing:
+        raise LookupError(f"There is no table called {', '.join(sorted(missing))}")
+    return list(meant)
 
 
 def _sizes(store: TableSizeStore, names: Sequence[str], keep_days: int) -> dict[str, TableSize]:

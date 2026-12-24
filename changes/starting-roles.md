@@ -8,3 +8,6 @@
 - phlo-api: requests no longer fail now and then while the API reads the project's workflows again
 - phlo-api: a project that moved off containers no longer lists the ones it had
 - phlo-observatory: pages for administrators say so to everyone else, and no longer show an error
+- phlo-api: a token that names a scope is held to it also when its owner is in a group called `admin`
+- phlo-api: the rules alone say who sees values from files that become a table, and no scope is needed for it
+- phlo: an environment that you closed to the starting roles stays closed

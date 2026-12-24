@@ -13,6 +13,8 @@ from typing import Any
 from phlo.rbac.models import BuiltInRole
 
 _ANYWHERE = "everywhere"
+# How the ids begin of the rules that phlo writes, those of the first administrator included.
+_WRITTEN_BY_PHLO = ("starting-", "observatory-dev-")
 
 # An action, the kind of thing it is for, and which of those. No environment has these.
 _Rule = tuple[str, str, tuple[str, ...]]
@@ -84,18 +86,20 @@ def starting_rules(
     ids = [str(policy.get("policy_id")) for policy in existing]
     taken = {*defined_roles, *(role for policy in existing for role in _roles_of(policy))}
     environments = list(environments)
+    started = any(_is_ours(policy_id, role) for policy_id in ids for role in STARTING_ROLES)
+    # An environment is not new once any rule that phlo wrote names it, also where somebody
+    # removed what these roles could do there.
     seen = {
         _pattern_of(policy)
-        for role in STARTING_ROLES
         for policy in existing
-        if _is_ours(str(policy.get("policy_id")), role)
+        if str(policy.get("policy_id")).startswith(_WRITTEN_BY_PHLO)
     }
     unseen = [one for one in environments if seen.isdisjoint(_in_environment(one))]
     added: list[dict[str, Any]] = []
     for role in STARTING_ROLES:
         if any(_is_ours(policy_id, role) for policy_id in ids):
             new = unseen
-        elif seen or role in taken:
+        elif started or role in taken:
             continue
         else:
             new = environments
