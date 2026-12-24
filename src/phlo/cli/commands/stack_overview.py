@@ -9,10 +9,10 @@ from typing import Any
 import click
 
 from phlo.cli.templates.stacks import STACKS, ProjectStack, runs_here
+from phlo.config.project_file import read_project_document
 from phlo.infrastructure.container_backend import select_container_backend
 from phlo.operations.stack_checks import sql_problems
 from phlo.operations.stack_move import MoveRecord, StackMoveError, moves, require_uv_project
-from phlo.yaml_reader import load_yaml
 
 _SHOWN = 20
 
@@ -28,8 +28,7 @@ def overview(root: Path) -> dict[str, Any]:
         require_uv_project(root)
     except StackMoveError as exc:
         not_possible = _sentences(exc)
-    settings = root / "phlo.yaml"
-    config = (load_yaml(settings.read_text(encoding="utf-8")) if settings.is_file() else None) or {}
+    config = read_project_document(root) if (root / "phlo.yaml").is_file() else {}
     orchestrator = get_active_orchestrator().metadata.name
     done = moves(root)
     undoable = move_to_undo(done)

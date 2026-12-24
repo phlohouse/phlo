@@ -8,9 +8,9 @@ The finished project of the course [Build a lakehouse for a shop](../../docs/lea
 | `transforms/` | The silver and gold tables |
 | `tests/payments_match_orders.sql` | The check that the payments agree with the orders |
 | `semantic/shop.yml` | What revenue means |
-| `phlo.toml` | What is promised about `daily_sales` |
+| `contracts/gold.daily_sales.toml` | What is promised about `daily_sales` |
 
-`phlo.yaml` is not here, because `phlo init` writes it. The course adds to it when everything runs, and the file that finance gets each morning.
+`phlo.yaml` and `phlo.toml` are not here, because `phlo init` writes them. The course adds to `phlo.yaml` when everything runs, and the file that finance gets each morning.
 
 The shop itself, `shop.py`, comes with the project template `online-shop`. To run all this without following the course, make a project from the template and copy these files over it:
 

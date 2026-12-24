@@ -14,6 +14,7 @@ from security_test_support import authenticated_client
 from phlo_api.api import v1_action_availability as availability
 from phlo_api.api import v1_branch_workflows, v1_query
 from phlo_api.main import app
+from phlo_api.observatory_api import observatory_workflow_wizard
 from phlo_api.trino_read_only import TrinoReadOnlyQuery
 
 
@@ -233,7 +234,7 @@ def test_csv_actions_need_an_installed_upload_source_not_a_named_package(configu
     client = authenticated_client("operator")
     assert client.get(path).json()["actions"]["v1_csv_upload"]["allowed"] is True
 
-    monkeypatch.setattr(availability, "file_upload_source_kind", lambda: None)
+    monkeypatch.setattr(observatory_workflow_wizard, "list_workflow_wizard_contributions", list)
     action = client.get(path).json()["actions"]["v1_csv_upload"]
 
     assert action["allowed"] is False

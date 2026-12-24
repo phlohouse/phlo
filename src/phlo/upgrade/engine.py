@@ -41,6 +41,12 @@ import click
 from packaging.version import InvalidVersion, Version
 
 from phlo.config.project import read_older_format_in_memory
+from phlo.config.project_file import (
+    ProjectFileError,
+    project_file_names,
+    read_project_document,
+    read_project_files,
+)
 from phlo.metadata_schema.ledger import overall_state
 from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
@@ -59,7 +65,6 @@ from phlo.yaml_reader import load_yaml
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
 LOCK_NAME = "running.lock"
-INPUT_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
 PROJECT_FILES = ("pyproject.toml", "uv.lock")
 STACK_RECORDS = (".phlo/upgrade-baseline.json", ".phlo/upgrade-rewrites.json")
 # What `phlo services start` says when it waited for a service in vain.
@@ -452,7 +457,7 @@ def _require_driver(ctx: UpgradeContext, target: Mapping[str, str]) -> None:
 
 
 def _input_digests(root: Path) -> dict[str, str | None]:
-    return {name: _sha256(root / name) for name in INPUT_FILES}
+    return {name: _sha256(root / name) for name in (*PROJECT_FILES, *project_file_names(root))}
 
 
 def has_changed_since(root: Path, plan: UpgradePlan) -> bool:
@@ -501,8 +506,9 @@ def _render_previous_generated(ctx: UpgradeContext, root: Path, directory: Path)
     for seed in RENDER_SEEDS:
         render = directory / f"render-{seed}"
         render.mkdir(mode=0o700)
-        for name in ("phlo.yaml", *PROJECT_FILES):
+        for name in (*project_file_names(root), *PROJECT_FILES):
             if (root / name).exists():
+                (render / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(root / name, render / name)
         (render / "seed.env").write_text(f"PYTHONHASHSEED={seed}\n", encoding="utf-8")
         _checked_in(
@@ -579,8 +585,10 @@ def _merge_renders(root: Path, renders: list[Path], directory: Path) -> None:
         target = directory / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source / name, target)
-    if (renders[0] / "phlo.yaml").is_file():
-        shutil.copy2(renders[0] / "phlo.yaml", directory / "phlo.yaml")
+    for name in project_file_names(renders[0]):
+        if (renders[0] / name).is_file():
+            (directory / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(renders[0] / name, directory / name)
 
 
 def _checked_in(ctx: UpgradeContext, argv: Sequence[str], cwd: Path, what: str):
@@ -735,12 +743,11 @@ def _plan_config(ctx: UpgradeContext, root: Path) -> tuple[dict[str, Any], list[
     """The phlo.yaml rewrite this (target) release needs, reviewed in memory."""
     from phlo.config.migrations import ConfigFormatError, plan_config_migration
 
-    path = root / "phlo.yaml"
-    if not path.is_file():
+    if not (root / "phlo.yaml").is_file():
         return {}, []
     try:
-        migration = plan_config_migration(path.read_text(encoding="utf-8"))
-    except ConfigFormatError as exc:
+        migration = plan_config_migration(read_project_files(root).texts)
+    except (ConfigFormatError, ProjectFileError) as exc:
         return {}, [f"phlo.yaml: {exc}"]
     if migration.blockers:
         return {}, [f"phlo.yaml: {blocker}" for blocker in migration.blockers]
@@ -751,9 +758,8 @@ def _plan_config(ctx: UpgradeContext, root: Path) -> tuple[dict[str, Any], list[
         f"to {migration.to_version}"
     )
     payload = migration.to_dict()
-    return {
-        key: payload[key] for key in ("from_version", "to_version", "steps", "diff", "new_sha256")
-    }, []
+    kept = ("from_version", "to_version", "steps", "diff", "changes", "new_sha256")
+    return {key: payload[key] for key in kept}, []
 
 
 def _major_changes(
@@ -1007,7 +1013,7 @@ def _snapshot(run: _Run) -> None:
         shutil.rmtree(snapshot)
     paths = [
         *PROJECT_FILES,
-        "phlo.yaml",
+        *project_file_names(root),
         *STACK_RECORDS,
         *(c["path"] for c in run.plan.stack_changes),
     ]
@@ -1544,7 +1550,7 @@ class ComposeStack:
     def _project_name(self) -> str:
         from phlo.infrastructure.utils import stack_name
 
-        config = load_yaml((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+        config = read_project_document(self.root)
         return stack_name(config.get("name"), self.root)
 
     def _containers(self):

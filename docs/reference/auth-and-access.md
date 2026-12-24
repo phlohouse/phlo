@@ -101,8 +101,8 @@ Two files say who may do what:
 
 | File | Contents |
 | --- | --- |
-| `.phlo/authorization/roles.yaml` | The roles, and who has each one. |
-| `.phlo/authorization/policies.yaml` | What each role may do. |
+| `access/roles.yaml` | The roles, and who has each one. |
+| `access/policies.yaml` | What each role may do. |
 
 A rule names an action, such as `dataset.query`, and what it applies to. `*` stands for anything:
 

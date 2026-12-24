@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { phloApi } from './client'
-import { forAdmins, inEnv, lookSchema } from './host'
+import { fileChangeSchema, forAdmins, inEnv, lookSchema } from './host'
 
 export const groups = [
   'runs',
@@ -36,7 +36,7 @@ const changeSchema = z.object({
   restarts: z.array(z.string()),
   starts: z.array(z.string()),
   stops: z.array(z.string()),
-  file: z.object({ before: z.string(), after: z.string() }),
+  files: z.array(fileChangeSchema),
 })
 export type SettingsChange = z.infer<typeof changeSchema>
 

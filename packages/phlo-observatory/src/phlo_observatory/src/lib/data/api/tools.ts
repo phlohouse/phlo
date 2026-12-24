@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { phloApi } from './client'
-import { forAdmins, inEnv, lookSchema } from './host'
+import { fileChangeSchema, forAdmins, inEnv, lookSchema } from './host'
 
 const toolSchema = z.object({
   name: z.string(),
@@ -41,7 +41,7 @@ const changeSchema = z.object({
     }),
   ),
   taken_ports: z.array(z.object({ service: z.string(), port: z.number() })),
-  settings: z.object({ before: z.string(), after: z.string() }).nullable(),
+  settings: z.array(fileChangeSchema),
   // False when a package has to be in the project before the rest can be known.
   complete: z.boolean(),
 })

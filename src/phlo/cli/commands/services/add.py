@@ -47,13 +47,16 @@ from phlo.cli.commands.services.utils import (
     _run_service_hooks,
     get_phlo_dir,
     get_profile_service_names,
+    project_settings,
     write_stack,
 )
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
+from phlo.cli.settings_files import write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
+from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.runs.recorder import Asked
@@ -64,29 +67,6 @@ logger = get_logger(__name__)
 # A tool's first start can take minutes: Superset, say, sets up its database first.
 _READY_SECONDS = 300
 _LOOK_SECONDS = 30
-
-
-def _load_project_config(config_file: Path) -> dict:
-    """Load project config, ensuring a mapping root."""
-    if config_file.exists():
-        try:
-            with config_file.open() as handle:
-                config = load_yaml(handle) or {}
-        except yaml.YAMLError as exc:
-            raise user_error(
-                "invalid phlo.yaml",
-                details={"File": config_file, "Error": exc},
-            ) from exc
-        if not isinstance(config, dict):
-            logger.error("services_add_invalid_config_mapping", config_file=str(config_file))
-            raise user_error(
-                "invalid phlo.yaml",
-                details={"File": config_file, "Error": "top-level value must be a mapping"},
-            )
-        return config
-
-    logger.error("services_add_missing_config", config_file=str(config_file))
-    raise click.ClickException("phlo.yaml not found.")
 
 
 class NotStarted(Exception):
@@ -256,7 +236,10 @@ def _require_project() -> tuple[Path, dict]:
             run="phlo services init",
             reason_code="project_not_initialised",
         )
-    return phlo_dir, _load_project_config(Path.cwd() / PHLO_CONFIG_FILE)
+    if not (Path.cwd() / PHLO_CONFIG_FILE).exists():
+        logger.error("services_add_missing_config", project=str(Path.cwd()))
+        raise click.ClickException("phlo.yaml not found.")
+    return phlo_dir, project_settings(Path.cwd())
 
 
 def _unknown(names: list[str]) -> list[str]:
@@ -351,13 +334,16 @@ def _add_services(
     }
     before.keep_generated(phlo_dir, stack)
     # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
-    if change.settings:
-        (Path.cwd() / PHLO_CONFIG_FILE).write_text(change.settings["after"], encoding="utf-8")
+    try:
+        write_settings(Path.cwd(), change.settings)
+    except click.ClickException:
+        before.put_back(settings=False)
+        raise
     clear_config_cache()
     logger.info(
         "services_add_config_updated", service_count=len(names), profile_count=len(asked.profiles)
     )
-    click.echo(f"Updated: {PHLO_CONFIG_FILE}")
+    click.echo(f"Updated: {changed_names(change.settings)}")
     write_stack(stack, changed, phlo_dir)
 
     all_services = discovery.discover()

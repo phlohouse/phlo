@@ -593,13 +593,13 @@ def test_project_queries_share_one_validated_parse(tmp_path: Path, monkeypatch) 
         },
     )
     reads = []
-    original = project.load_yaml
+    original = project.read_project_document
 
-    def read(stream):
-        reads.append(stream.name)
-        return original(stream)
+    def read(root):
+        reads.append(root)
+        return original(root)
 
-    monkeypatch.setattr(project, "load_yaml", read)
+    monkeypatch.setattr(project, "read_project_document", read)
     model = load_project_model(tmp_path)
     assert isinstance(model.services.overrides["api"], InstalledServiceOverride)
     assert isinstance(model.services.overrides["worker"], InlineServiceOverride)

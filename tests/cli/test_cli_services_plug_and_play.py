@@ -172,7 +172,7 @@ def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
 
     It is the admin of its own lakehouse: the host's short list, people, programs and settings.
     """
-    path = tmp_path / "authorization" / "policies.yaml"
+    path = tmp_path / "access" / "policies.yaml"
     path.parent.mkdir(parents=True)
     path.write_text(
         yaml.safe_dump({"policies": [{"policy_id": "observatory-dev-discovery"}]}),
@@ -191,7 +191,7 @@ def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
 
 def test_dev_identity_can_write_source_workflows_into_its_project(tmp_path: Path) -> None:
     """The Sources page writes reviewed workflow files; only the project resource opens."""
-    path = tmp_path / "authorization" / "policies.yaml"
+    path = tmp_path / "access" / "policies.yaml"
     path.parent.mkdir(parents=True)
     path.write_text(
         yaml.safe_dump({"policies": [{"policy_id": "observatory-dev-discovery"}]}),
@@ -346,10 +346,8 @@ def test_automatic_sign_in_reports_instead_of_failing(
 
 
 @pytest.mark.parametrize("backend", ["default", "opa"])
-def test_clone_gets_back_the_local_access_that_git_does_not_keep(
-    tmp_path: Path, backend: str
-) -> None:
-    """Verify a clone, which has only phlo.yaml, does not refuse everybody."""
+def test_local_access_that_is_gone_is_written_again(tmp_path: Path, backend: str) -> None:
+    """Verify a copy that has only phlo.yaml does not refuse everybody."""
     config = {
         "authentication": init_module.NO_AUTH_AUTHENTICATION,
         "api": {"authorization": {"backend": backend, "mode": "required"}},
@@ -358,17 +356,22 @@ def test_clone_gets_back_the_local_access_that_git_does_not_keep(
 
     def apply() -> None:
         init_module._apply_observatory_dev(
-            config, "demo", tmp_path, tmp_path / "phlo.yaml", explicit=False, automatic=False
+            config,
+            "demo",
+            tmp_path / ".phlo",
+            tmp_path / "phlo.yaml",
+            explicit=False,
+            automatic=False,
         )
 
     apply()
-    policies = tmp_path / "authorization" / "policies.yaml"
+    policies = tmp_path / "access" / "policies.yaml"
     if backend != "default":  # Rules somebody else keeps are theirs to bring.
         assert not policies.exists()
         return
     ids = {item["policy_id"] for item in yaml.safe_load(policies.read_text())["policies"]}
     assert {"observatory-dev-discovery", "observatory-dev-read-sandbox-0"} <= ids
-    roles = yaml.safe_load((tmp_path / "authorization" / "roles.yaml").read_text())
+    roles = yaml.safe_load((tmp_path / "access" / "roles.yaml").read_text())
     assert roles["subjects"]["users"] == {init_module.NO_AUTH_USER: ["admin"]}
 
     policies.write_text("policies: []\n")
@@ -378,11 +381,10 @@ def test_clone_gets_back_the_local_access_that_git_does_not_keep(
 
 def test_sign_in_setup_keeps_phlo_yaml_comments(tmp_path: Path) -> None:
     """Verify new sections are appended and the operator's comments survive."""
-    config_file = tmp_path / "phlo.yaml"
-    config_file.write_text("# my notes\nname: demo\n", encoding="utf-8")
+    (tmp_path / "phlo.yaml").write_text("# my notes\nname: demo\n", encoding="utf-8")
     original = {"name": "demo"}
     config = {"name": "demo", "environments": {"sandbox": {"nessie_ref": "main"}}}
-    text = init_module._render_project_config(config_file, original, config)
+    text = init_module._render_project_config(tmp_path, original, config)["phlo.yaml"]
     assert text.startswith("# my notes\nname: demo\n")
     assert yaml.safe_load(text) == config
 

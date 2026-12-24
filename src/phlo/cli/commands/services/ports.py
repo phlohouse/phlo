@@ -28,12 +28,12 @@ from phlo.cli.infrastructure.container_backend import select_project_container_b
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, missing_phlo_project_error
 from phlo.config.project import runs_without_containers
+from phlo.config.project_file import read_project_document
 from phlo.config.project_secrets import project_env_layers
 from phlo.config.tls import tls_enabled
 from phlo.logging import get_logger
 from phlo.plugins.discovery._service_definition import ServicePort, ServicePortRangeError
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -596,8 +596,7 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
     existing_config: dict = {}
     if config_file.exists():
         try:
-            with config_file.open() as f:
-                existing_config = load_yaml(f) or {}
+            existing_config = read_project_document(config_file.parent)
         except (OSError, yaml.YAMLError) as exc:
             logger.error("config_read_failed", exc_info=True)
             raise click.ClickException(f"Failed to read {config_file}.") from exc

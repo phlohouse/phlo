@@ -8,6 +8,11 @@ format_version: 2
 name: {name}
 description: "{description}"
 
+# This file can include others, such as one for alerts:
+#
+# include:
+#   - config/*.yaml
+
 # Configure infrastructure overrides as needed. For example:
 #
 # infrastructure:

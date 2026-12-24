@@ -406,7 +406,7 @@ class TestAuthorizationWrappers:
         from phlo.cli.authorization_wrappers import require_mutation_authorization
         from phlo.security.enforcement import EnforcementContext
 
-        auth_dir = tmp_path / ".phlo" / "authorization"
+        auth_dir = tmp_path / "access"
         auth_dir.mkdir(parents=True)
         (auth_dir / "roles.yaml").write_text(
             """

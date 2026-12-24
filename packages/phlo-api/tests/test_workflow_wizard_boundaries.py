@@ -6,6 +6,7 @@ import pytest
 from fastapi import HTTPException
 from phlo.capabilities import WorkflowFilePreview
 
+from phlo_api.errors import BackendUnavailableError
 from phlo_api.observatory_api import observatory_workflow_wizard as wizard
 
 
@@ -218,14 +219,16 @@ def test_a_kind_that_loads_onto_a_branch_needs_tables_with_branches(monkeypatch,
     monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
     assert [kind["id"] for kind in wizard.list_source_kinds()] == (["review"] if branches else [])
     if not branches:
-        assert "have no branches" in wizard.why_no_file_upload()
+        with pytest.raises(BackendUnavailableError, match="have no branches"):
+            wizard.file_upload_source_kind()
 
 
 def test_source_kinds_are_empty_without_ingestion_packages(monkeypatch):
     monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", list)
     monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
     assert wizard.list_source_kinds() == []
-    assert "No installed ingestion package" in wizard.why_no_file_upload()
+    with pytest.raises(BackendUnavailableError, match="No installed ingestion package"):
+        wizard.file_upload_source_kind()
 
 
 def test_authoring_providers_map_every_declared_contribution(monkeypatch):
@@ -256,8 +259,6 @@ def test_authoring_providers_map_every_declared_contribution(monkeypatch):
 
 
 def test_file_upload_source_is_any_package_with_an_upload_flow_and_writer(monkeypatch) -> None:
-    from phlo_api.observatory_api import observatory_workflow_wizard as wizard
-
     kinds = [
         {"id": "x.fields", "flow": "fields", "provider": "x"},
         {"id": "y.upload", "flow": "file-upload", "provider": None},
@@ -267,7 +268,8 @@ def test_file_upload_source_is_any_package_with_an_upload_flow_and_writer(monkey
     assert wizard.file_upload_source_kind() == kinds[2]
 
     monkeypatch.setattr(wizard, "list_source_kinds", lambda: kinds[:2])
-    assert wizard.file_upload_source_kind() is None
+    with pytest.raises(BackendUnavailableError):
+        wizard.file_upload_source_kind()
 
 
 def test_render_dbt_helpers_reject_sql_injection() -> None:

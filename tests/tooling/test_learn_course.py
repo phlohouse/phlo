@@ -45,10 +45,6 @@ def _lines(text: str) -> list[str]:
 def test_course_builds_the_finished_example() -> None:
     files = _follow_the_course()
     assert len(files) >= 8, f"only found steps for {sorted(files)}"
-    # `phlo init` writes the first lines of phlo.toml, and the course adds to them.
-    settings = _lines((EXAMPLE / "phlo.toml").read_text(encoding="utf-8"))
-    added = _lines(files.pop("phlo.toml"))
-    assert settings[-len(added) :] == added
     for path, content in files.items():
         assert _lines(content) == _lines((EXAMPLE / path).read_text(encoding="utf-8")), path
 

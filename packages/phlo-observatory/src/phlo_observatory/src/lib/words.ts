@@ -23,6 +23,10 @@ export function listed(names: Array<string>, total = names.length) {
     : (shown[0] ?? '')
 }
 
+/** Which of the project's settings files, in a few words. */
+export const settingsFiles = (paths: Array<string>) =>
+  paths.length > 2 ? counted(paths.length, 'file') : listed(paths)
+
 /** The words with a capital first letter. */
 export const sentence = (words: string) =>
   words.charAt(0).toUpperCase() + words.slice(1)

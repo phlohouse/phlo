@@ -231,8 +231,8 @@ def init_project(scratch: Path) -> Path:
 
 
 def write_rbac_config(project: Path) -> Path:
-    """Write the canonical roles and policies fixture under .phlo."""
-    auth_dir = project / ".phlo" / "authorization"
+    """Write the canonical roles and policies fixture."""
+    auth_dir = project / "access"
     auth_dir.mkdir(parents=True, exist_ok=True)
     (auth_dir / "roles.yaml").write_text(ROLES_YAML, encoding="utf-8")
     (auth_dir / "policies.yaml").write_text(POLICIES_YAML, encoding="utf-8")
@@ -419,8 +419,8 @@ def sync_and_verify(project: Path) -> dict[str, Any]:
     """
     phlo_dir = project / ".phlo"
     backend_args = [arg for name in GOVERNED_BACKENDS for arg in ("--backend", name)]
-    phlo("authz", "validate", "--path", str(phlo_dir), cwd=project)
-    sync_out = phlo("authz", "sync", "--path", str(phlo_dir), *backend_args, cwd=project)
+    phlo("authz", "validate", "--path", str(project), cwd=project)
+    sync_out = phlo("authz", "sync", "--path", str(project), *backend_args, cwd=project)
     # Nessie loads rendered rules only at boot; a restart applies them.
     compose(project, "restart", "nessie")
     env_values = read_env_layers(phlo_dir)
@@ -429,7 +429,7 @@ def sync_and_verify(project: Path) -> dict[str, Any]:
     merged_env = dict(os.environ)
     merged_env.update(read_env_layers(phlo_dir))
     verify = subprocess.run(
-        [_phlo_bin(), "authz", "verify", "--path", str(phlo_dir), *backend_args],
+        [_phlo_bin(), "authz", "verify", "--path", str(project), *backend_args],
         cwd=project,
         env=merged_env,
         capture_output=True,

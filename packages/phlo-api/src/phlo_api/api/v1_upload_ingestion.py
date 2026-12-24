@@ -43,10 +43,7 @@ from phlo_api.observatory_api.dagster import (
     resolve_dagster_url,
 )
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
-from phlo_api.observatory_api.observatory_workflow_wizard import (
-    file_upload_source_kind,
-    why_no_file_upload,
-)
+from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -355,7 +352,7 @@ async def v1_csv_destination(
             if receipt.status != "preparing":
                 return receipt
         else:
-            asset_id = f"{_upload_source()['provider']}_upload_{upload_id}"
+            asset_id = f"{file_upload_source_kind()['provider']}_upload_{upload_id}"
             if any(asset.id == asset_id for asset in await v1_assets._assets(request, env)):
                 raise ConflictError(
                     "Destination asset identity already exists. Choose a new table."
@@ -415,7 +412,7 @@ async def v1_csv_destination(
             "table": receipt.table,
             "record_key": record_key,
         }
-        source = _upload_source()
+        source = file_upload_source_kind()
         # Existing receipts keep their legacy identity and immutable contract bytes.
         if receipt.asset_id != f"{source['provider']}_{receipt.table}":
             manifest["asset_id"] = receipt.asset_id
@@ -862,11 +859,3 @@ async def v1_csv_candidate_handoff(
                 evidence=review["evidence"],
             ),
         }
-
-
-def _upload_source() -> dict[str, Any]:
-    """Return the installed source kind that writes reviewed CSV uploads."""
-    kind = file_upload_source_kind()
-    if kind is None:
-        raise BackendUnavailableError(why_no_file_upload())
-    return kind

@@ -12,6 +12,7 @@ from phlo_transform import cli_plugin, contract
 from phlo_transform.contract import contract_type
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
 
+CONTRACT = "contracts/gold.daily_sales.toml"
 BEFORE = '# Ours.\n[transform]\ndefault_materialization = "table"\n'
 
 
@@ -63,8 +64,8 @@ def test_it_adds_the_columns_and_keeps_the_rest(shop):
     result = run("daily_sales")
 
     assert result.exit_code == 0, result.output
-    text = (shop.root / "phlo.toml").read_text(encoding="utf-8")
-    assert text.startswith(BEFORE)
+    assert (shop.root / "phlo.toml").read_text(encoding="utf-8") == BEFORE
+    text = (shop.root / CONTRACT).read_text(encoding="utf-8")
     assert tomllib.loads(text)["model"]["gold.daily_sales"] == {
         "contract": {"enforced": True},
         "columns": {"sold_on": {"type": "date"}, "city": {"type": "varchar"}, "tags": {}},
@@ -74,31 +75,36 @@ def test_it_adds_the_columns_and_keeps_the_rest(shop):
 
 
 def test_a_comment_at_the_end_stays_above_the_contract(shop):
-    path = shop.root / "phlo.toml"
-    path.write_text(BEFORE + "\n# For finance.\n", encoding="utf-8")
+    path = shop.root / CONTRACT
+    path.parent.mkdir()
+    path.write_text("# For finance.\n", encoding="utf-8")
 
     assert run("daily_sales").exit_code == 0
 
-    added = path.read_text(encoding="utf-8").removeprefix(BEFORE)
-    assert added.startswith('\n# For finance.\n[model."gold.daily_sales".contract]\n')
+    added = path.read_text(encoding="utf-8")
+    assert added.startswith('# For finance.\n[model."gold.daily_sales".contract]\n')
 
 
 def test_a_dry_run_writes_nothing(shop):
     result = run("gold.daily_sales", "--dry-run")
 
     assert 'city = { type = "varchar" }' in result.output
-    assert (shop.root / "phlo.toml").read_text(encoding="utf-8") == BEFORE
+    assert not (shop.root / CONTRACT).exists()
 
 
-def test_a_contract_that_is_there_is_left_alone(shop):
-    path = shop.root / "phlo.toml"
-    mine = BEFORE + '[model."gold.daily_sales".columns]\nsold_on = { type = "date" }\n'
+@pytest.mark.parametrize("file", ["phlo.toml", "contracts/sales/mine.toml"])
+def test_a_contract_that_is_there_is_left_alone(shop, file):
+    path = shop.root / file
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mine = '[model."gold.daily_sales".columns]\nsold_on = { type = "date" }\n'
     path.write_text(mine, encoding="utf-8")
 
     result = run("gold.daily_sales")
 
     assert result.exit_code != 0
     assert "Columns that it leaves out: city, tags" in result.output
+    assert f"take its lines out of {file} first" in result.output
+    assert not (shop.root / CONTRACT).exists()
     assert path.read_text(encoding="utf-8") == mine
 
 

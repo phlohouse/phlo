@@ -32,6 +32,12 @@ import yaml
 from phlo.cli.python_support import NEWEST_SUPPORTED, OLDEST_SUPPORTED, supported_range
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.process import get_process_settings
+from phlo.config.project_file import (
+    ProjectFileError,
+    read_project_document,
+    read_project_files,
+    settings_or_empty,
+)
 from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
@@ -139,17 +145,7 @@ def _configured_container_backend() -> str:
     if configured and configured.strip():
         return configured.strip().lower()
 
-    project_file = Path.cwd() / "phlo.yaml"
-    if not project_file.exists():
-        return "docker"
-
-    try:
-        loaded = load_yaml(project_file.read_text()) or {}
-    except (OSError, yaml.YAMLError):
-        return "docker"
-    if not isinstance(loaded, dict):
-        return "docker"
-    infrastructure = loaded.get("infrastructure")
+    infrastructure = settings_or_empty(Path.cwd()).get("infrastructure")
     if not isinstance(infrastructure, dict):
         return "docker"
     configured = infrastructure.get("container_backend")
@@ -423,22 +419,26 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
         ]
 
     try:
-        loaded = load_yaml(project_file.read_text()) or {}
-        status = DiagnosticStatus.OK if isinstance(loaded, dict) else DiagnosticStatus.FAIL
+        files = read_project_files(Path.cwd())
         results.append(
             DiagnosticResult(
                 "project.config",
                 "Project",
-                status,
-                "phlo.yaml parsed"
-                if status == DiagnosticStatus.OK
-                else "phlo.yaml must contain a mapping",
-                None
-                if status == DiagnosticStatus.OK
-                else "Fix phlo.yaml so the top level is a YAML mapping.",
+                DiagnosticStatus.OK,
+                f"{', '.join(files.texts)} parsed",
             )
         )
-    except (OSError, yaml.YAMLError) as exc:
+    except ProjectFileError as exc:
+        results.append(
+            DiagnosticResult(
+                "project.config",
+                "Project",
+                DiagnosticStatus.FAIL,
+                f"The project's settings cannot be read: {exc}",
+                "Fix the file it names, then rerun phlo doctor.",
+            )
+        )
+    except OSError as exc:
         results.append(
             DiagnosticResult(
                 "project.config",
@@ -782,8 +782,7 @@ def _collect_port_mappings() -> list[PortMapping]:
     if not phlo_dir.exists():
         return []
     config_file = Path.cwd() / "phlo.yaml"
-    config = load_yaml(config_file.read_text()) if config_file.exists() else {}
-    config = config if isinstance(config, dict) else {}
+    config = read_project_document(config_file.parent) if config_file.exists() else {}
     env = ports_module._load_environment(phlo_dir, config)
     services = _get_service_discovery_class()().discover()
     running = ports_module._get_running_container_ports(_project_name())

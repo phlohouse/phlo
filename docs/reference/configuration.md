@@ -14,7 +14,35 @@ uv run phlo settings set wap.enabled=true --check
 uv run phlo settings set wap.enabled=true
 ```
 
-`--check` says what would restart. Without it, Phlo writes `phlo.yaml`, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
+`--check` says what would restart. Without it, Phlo writes the new value, keeps your comments, and restarts only the services that need it. If one does not start, the old settings come back. `phlo settings set wap.enabled=` goes back to the default.
+
+## Split phlo.yaml
+
+One file is enough for most projects. When it gets long, `phlo.yaml` can include others:
+
+```yaml
+name: shop
+include:
+  - config/alerts.yaml
+  - config/services/*.yaml
+```
+
+Each file has the same keys as `phlo.yaml`, with nothing around them. This is `config/alerts.yaml`:
+
+```yaml
+alerts:
+  to: ${SLACK_WEBHOOK_URL}
+  events: [run_failed, check_failed]
+```
+
+- Paths are inside the project and start at the folder of `phlo.yaml`. A link that leads out of the project is an error. `*` and `?` stand for any part of a name, and `**/` for any folders.
+- **A setting can be in one file only.** Phlo stops and names both files if it finds one twice. Parts of a block, such as two entries of `services`, can be in different files.
+- An entry that finds no file is an error, so a wrong name does not go unnoticed.
+- Only `phlo.yaml` can include files, and `format_version` stays there.
+
+`phlo settings set`, `phlo services add` and Observatory change a setting in the file that has it. New settings go to the file with the block they belong to, or else to `phlo.yaml`.
+
+Files in `access/tables/` need no `include`. They hold only the rules about [who sees what](access-policies.md). `phlo.toml` can be split in the same way: see [Transform with Phlo Transform](../guides/transform-with-phlo-transform.md#split-phlotoml).
 
 ## Find the key you need
 
@@ -368,7 +396,7 @@ retention:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `authorization.backend` | none | What decides who may do what. `default` reads the roles and rules in `.phlo/authorization/`. |
+| `authorization.backend` | none | What decides who may do what. `default` reads the roles and rules in `access/`. |
 | `authorization.mode` | `optional`, or `required` in production | With `required`, the API answers nobody until a backend is set. |
 | `audit` | `false` | Records every refusal and every change in a log that shows tampering. |
 | `second_factor` | `false` | Asks for a second sign-in step before someone gives access, merges a branch, goes back to an older table or loads one in full. It needs a sign-in service that asks for a code. Regulated mode always asks. |

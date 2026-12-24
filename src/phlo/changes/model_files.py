@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 
 from phlo.capabilities.model_promotion import TRANSFORMATION_PROVIDER_GROUP
 from phlo.changes.records import MAX_FILE_BYTES
+from phlo.config.project_file import is_project_file
 from phlo.exceptions import PhloConfigError
 from phlo.installed_packages import entry_points
 from phlo.logging import get_logger
@@ -52,6 +53,8 @@ def checked_path(root: Path, path: str) -> Path:
     if linked or not any(parent.is_relative_to(folder) for folder in folders):
         shown = ", ".join(str(folder.relative_to(root.resolve())) for folder in folders)
         raise _refused(path, f"Models are in {shown}" if shown else "This project has no models")
+    if is_project_file(root, path):
+        raise _refused(path, "phlo.yaml includes it, and settings are not models")
     return target
 
 

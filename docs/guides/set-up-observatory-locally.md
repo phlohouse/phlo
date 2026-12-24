@@ -102,7 +102,7 @@ By default there is no sign-in. Only programs on your own machine can reach Obse
 
 It cannot change settings or other people's access.
 
-The rules are in `.phlo/authorization/roles.yaml` and `policies.yaml`. Phlo writes these files once and does not overwrite your changes.
+The rules are in `access/roles.yaml` and `policies.yaml`. Phlo writes these files once and does not overwrite your changes.
 
 If you open Observatory to other machines with `--publish-all-interfaces`, anyone who can reach it is signed in as `dev_user`. Turn on sign-in first.
 
@@ -171,7 +171,7 @@ environments:
 
 Each environment needs its own value for all three. Names use lower case letters, digits, `_` and `-`.
 
-Then run `phlo services init` again, restart the services, and add the new name to `.phlo/authorization/policies.yaml` wherever `env=sandbox` appears. Without that, nobody can open it.
+Then run `phlo services init` again, restart the services, and add the new name to `access/policies.yaml` wherever `env=sandbox` appears. Without that, nobody can open it.
 
 If you copy finished tables from one environment to another, say which way they go:
 

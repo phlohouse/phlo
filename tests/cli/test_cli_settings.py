@@ -178,7 +178,7 @@ def test_a_time_zone_is_typed_and_checked(project: Path) -> None:
     change = _answer("set", "timezone=Europe/London", "--check")
     # The engine of this project is no orchestrator.
     assert change["restarts"] == ["phlo-api"]
-    assert "timezone: Europe/London" in change["file"]["after"]
+    assert "timezone: Europe/London" in change["files"][0]["after"]
     refused = _run("set", "timezone=Europe/Lodnon")
     assert refused.exit_code != 0
     assert "did you mean Europe/London" in refused.output
@@ -190,7 +190,7 @@ def test_a_check_says_what_restarts_and_changes_nothing(
     before = _files(project)
     change = _answer("set", "env.ENGINE_RUNS=8", "--check")
     assert (change["restarts"], change["starts"], change["stops"]) == (["engine"], [], [])
-    assert change["file"]["after"].startswith("# Ours\n")
+    assert change["files"][0]["after"].startswith("# Ours\n")
     # Read from phlo.yaml when it starts, and nothing phlo generates says so.
     assert _answer("set", "api.audit=true", "--check")["restarts"] == ["phlo-api"]
     assert _answer("set", "changes.commit=true", "--check")["restarts"] == []
@@ -354,3 +354,58 @@ def test_the_settings_of_every_package_have_an_answer_phlo_accepts() -> None:
             assert value_of(changed, card) == (
                 card.default if choice.value is None else choice.value
             )
+
+
+def test_a_setting_is_changed_in_the_file_that_has_it(
+    project: Path, containers: Containers
+) -> None:
+    (project / "phlo.yaml").write_text("# Ours\nname: shop\ninclude: [config/*.yaml]\n")
+    (project / "config").mkdir()
+    env = project / "config" / "env.yaml"
+    env.write_text("# How hard it works\nenv:\n  ENGINE_RUNS: 2 # few\n")
+    main = (project / "phlo.yaml").read_text()
+
+    change = _answer("set", "env.ENGINE_RUNS=8")
+
+    assert [file["path"] for file in change["files"]] == ["config/env.yaml"]
+    assert containers.asked == [("recreate", ["engine"])]
+    assert (project / "phlo.yaml").read_text() == main
+    assert env.read_text().startswith("# How hard it works\nenv:\n  ENGINE_RUNS: 8")
+
+
+def test_a_split_setting_that_does_not_work_is_put_back(
+    project: Path, containers: Containers
+) -> None:
+    (project / "phlo.yaml").write_text("name: shop\ninclude: [env.yaml]\n")
+    (project / "env.yaml").write_text("env:\n  ENGINE_RUNS: 2\n")
+    before = {name: (project / name).read_text() for name in ("phlo.yaml", "env.yaml")}
+    containers.sick = {"engine"}
+
+    assert _run("set", "env.ENGINE_RUNS=many").exit_code != 0
+
+    assert {name: (project / name).read_text() for name in before} == before
+
+
+def test_a_setting_in_two_files_is_refused_with_both_named(project: Path) -> None:
+    (project / "phlo.yaml").write_text("name: shop\ninclude: [more.yaml]\n")
+    (project / "more.yaml").write_text("name: other\n")
+    refused = _run("list")
+    assert refused.exit_code != 0
+    assert "name is set in both phlo.yaml and more.yaml" in refused.output
+
+
+def test_an_edit_in_the_meantime_is_reported_and_stays(
+    project: Path, containers: Containers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    apply = setting_change.apply
+
+    def edited_first(root: Path, *args: Any, **options: Any) -> None:
+        (root / "phlo.yaml").write_text("name: edited\n")
+        apply(root, *args, **options)
+
+    monkeypatch.setattr(setting_change, "apply", edited_first)
+    result = _run("set", "env.ENGINE_RUNS=8")
+    assert result.exit_code == 1
+    assert "phlo.yaml was edited in the meantime" in result.output
+    assert _saved(project) == {"name": "edited"}
+    assert containers.asked == []

@@ -503,7 +503,7 @@ def test_reader_on_and_off_edit_only_the_connect_block(
     )
     applied: list[bool] = []
     monkeypatch.setattr(
-        connect_cli, "_apply_reader", lambda config, **_: applied.append(config["connect"])
+        connect_cli, "_apply_reader", lambda config, **_: applied.append(config.get("connect", {}))
     )
     assert _run("--reader", "on").exit_code == 0
     text = (project / "phlo.yaml").read_text()
@@ -533,7 +533,7 @@ def test_catalog_on_and_off_record_the_setting_and_apply_it(
     monkeypatch.setattr(
         connect_cli,
         "_apply_catalog",
-        lambda config, *, enable, **_: applied.append((dict(config["connect"]), enable)),
+        lambda config, *, enable, **_: applied.append((config.get("connect", {}), enable)),
     )
     result = _run("--catalog", "on")
     assert result.exit_code == 0, result.output

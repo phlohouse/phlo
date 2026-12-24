@@ -441,7 +441,7 @@ def release_golden_path_wap_check(context) -> dg.AssetCheckResult:
 
 def write_report_policy_fixture(config: RunConfig) -> None:
     """Allow the scoped report reader through the policy boundary."""
-    authorization_dir = config.project_dir / ".phlo" / "authorization"
+    authorization_dir = config.project_dir / "access"
     authorization_dir.mkdir(parents=True, exist_ok=True)
     (authorization_dir / "policies.yaml").write_text(
         """version: 1
@@ -1736,7 +1736,7 @@ def release_golden_path_wap_check(context) -> dg.AssetCheckResult:
 
 def write_operations_policy(config: RunConfig) -> None:
     """Grant the run's service principal the operations and lakehouse backup actions."""
-    authorization_dir = config.project_dir / ".phlo" / "authorization"
+    authorization_dir = config.project_dir / "access"
     roles_path = authorization_dir / "roles.yaml"
     if not roles_path.exists():
         roles_path.write_text(

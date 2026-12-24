@@ -185,7 +185,7 @@ def prepare(config: golden.RunConfig, binary: Path, digest: str) -> tuple[str, s
             f'    "phlo-pandera",\n    "phlo-transform @ file:///opt/phlo-wheelhouse/{wheel.name}",',
         )
     )
-    policy = root / ".phlo/authorization"
+    policy = root / "access"
     policy.mkdir(exist_ok=True)
     (policy / "roles.yaml").write_text(
         yaml.safe_dump(

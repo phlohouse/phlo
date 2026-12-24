@@ -28,7 +28,7 @@ const plan: UpgradePlan = {
     { name: 'cache', before: null, after: 'localhost:5000/cache:7@sha256:ab' },
   ],
   reloaded: [{ name: 'postgres', from: 18, to: 19 }],
-  settings: null,
+  settings: [],
   files: [],
   records: [],
   services: [],

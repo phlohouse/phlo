@@ -1954,9 +1954,9 @@ def test_observatory_dev_generates_loopback_scoped_read_contract(tmp_path, monke
         # Only the sign-in gateway publishes the UI and the API.
         assert "ports" not in compose["services"][service]
     assert all(port.startswith("127.0.0.1:") for port in compose["services"]["gateway"]["ports"])
-    roles = yaml.safe_load((tmp_path / ".phlo/authorization/roles.yaml").read_text())
+    roles = yaml.safe_load((tmp_path / "access/roles.yaml").read_text())
     assert roles["subjects"]["users"] == {local_subject(): ["admin"]}
-    policy = yaml.safe_load((tmp_path / ".phlo/authorization/policies.yaml").read_text())
+    policy = yaml.safe_load((tmp_path / "access/policies.yaml").read_text())
     backend = DefaultAuthorizationPolicyBackend(policies=policy["policies"])
     actor = Principal(subject=local_subject(), principal_type="user", roles=("admin",))
     from phlo.capabilities import DecisionContext
@@ -2018,7 +2018,7 @@ def test_the_local_stack_has_no_sign_in_unless_asked(tmp_path, monkeypatch, flag
     for service in ("phlo-api", "observatory"):
         ports = compose["services"][service]["ports"]
         assert ports and all(str(port).startswith("127.0.0.1:") for port in ports)
-    roles = yaml.safe_load((tmp_path / ".phlo/authorization/roles.yaml").read_text())
+    roles = yaml.safe_load((tmp_path / "access/roles.yaml").read_text())
     assert roles["subjects"]["users"] == {"dev_user": ["admin"]}
     assert StaticAuthenticationProvider  # the API's no-login provider still exists
     checked = CliRunner().invoke(preflight_cmd, ["--observatory-dev", "--json"])
@@ -2295,7 +2295,7 @@ def test_adding_sign_in_later_drops_the_no_login_user(tmp_path, monkeypatch):
     for key in ("authentication", "api"):
         config.pop(key)
     (tmp_path / "phlo.yaml").write_text(yaml.safe_dump(config))
-    for path in (tmp_path / ".phlo/authorization").iterdir():
+    for path in (tmp_path / "access").iterdir():
         path.unlink()
 
     result = CliRunner().invoke(init_cmd, ["--no-dev", "--force", "--auth"])

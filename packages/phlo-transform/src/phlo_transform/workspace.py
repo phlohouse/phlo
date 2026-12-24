@@ -9,13 +9,13 @@ the asset provider never parses SQL itself.
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
 from phlo.capabilities.registry import assets_read_through
+from phlo.config.workspace_files import read_workspace_document
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 from phlo.workflow_validation import cron_problems
@@ -214,11 +214,14 @@ def load_source_assets(root: Path) -> dict[str, str]:
 def _provider_table(root: Path, name: str) -> dict[str, Any]:
     """Return ``[phlo_transform.<name>]`` from ``phlo.toml``, which the engine ignores."""
 
-    path = root / WORKSPACE_MARKER
     try:
-        payload = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError):
-        logger.warning("phlo_transform_workspace_config_unreadable", path=str(path))
+        payload = read_workspace_document(root)
+    except (OSError, ValueError) as exc:
+        logger.warning(
+            "phlo_transform_workspace_config_unreadable",
+            path=str(root / WORKSPACE_MARKER),
+            error=str(exc),
+        )
         return {}
     section = payload.get("phlo_transform")
     table = section.get(name) if isinstance(section, dict) else None
@@ -307,6 +310,15 @@ def _parse_tests(payload: dict) -> tuple[WorkspaceTest, ...]:
     return tuple(tests)
 
 
+def reported_errors(payload: dict[str, Any]) -> list[str]:
+    """What the engine found wrong with a workspace, each with its file or model."""
+    return [
+        f"{item.get('path') or 'workspace'}: {item.get('message')}"
+        for item in payload.get("diagnostics") or ()
+        if isinstance(item, dict) and item.get("severity") == "error"
+    ]
+
+
 def load_workspace(
     project_root: Path,
     settings: TransformSettings,
@@ -330,7 +342,9 @@ def load_workspace(
         return None
     payload, invocation = run_json(binary, ["list"], settings=settings, root=root)
     if payload is None or not invocation.ok:
-        detail = (invocation.stderr or invocation.stdout).strip().splitlines()
+        detail = ["; ".join(reported_errors(payload or {})[:5])]
+        if not detail[0]:
+            detail = (invocation.stderr or invocation.stdout).strip().splitlines()
         raise PhloCapabilitySetupError(
             capability="transform",
             required=True,

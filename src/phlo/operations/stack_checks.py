@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from phlo.yaml_reader import load_yaml
+from phlo.config.project_file import read_project_document
 
 # Folders whose SQL is generated or belongs to somebody else.
 _SKIPPED = frozenset({"target", "dbt_packages", "logs", "node_modules", "site-packages"})
@@ -52,7 +52,7 @@ def sql_problems(root: Path, *, read: str, write: str) -> list[SqlProblem]:
 def _policy_sql(root: Path) -> Iterator[tuple[str, str]]:
     from phlo.security.access_policy import parse_access_policies
 
-    config = load_yaml((root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+    config = read_project_document(root)
     policies = parse_access_policies(config)
     for policy in policies.tables if policies is not None else ():
         for column, mask in policy.column_masks.items():

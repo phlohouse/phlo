@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { phloApi } from './client'
-import { forAdmins, inEnv, lookSchema } from './host'
+import { fileChangeSchema, forAdmins, inEnv, lookSchema } from './host'
 
 const moveSchema = z.object({
   name: z.string(),
@@ -22,7 +22,7 @@ const planSchema = z.object({
   reloaded: z.array(
     z.object({ name: z.string(), from: z.number(), to: z.number() }),
   ),
-  settings: z.object({ before: z.string(), after: z.string() }).nullable(),
+  settings: z.array(fileChangeSchema),
   files: z.array(z.object({ path: z.string(), state: z.string() })),
   records: z.array(z.string()),
   services: z.array(z.string()),

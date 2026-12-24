@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from phlo.yaml_reader import load_yaml
+from phlo.config.project_file import read_project_document
 
 from phlo_ducklake.connect import _uses_ducklake
 from phlo_ducklake.settings import get_settings
@@ -33,12 +33,11 @@ def _inside(path: str, root: Path) -> str | None:
 def state_paths(project_root: Path) -> tuple[str, ...]:
     """Return the project-relative catalogue and data paths of a project's DuckLake."""
     root = project_root.resolve()
-    config_path = root / "phlo.yaml"
     try:
-        config = load_yaml(config_path.read_text(encoding="utf-8")) or {}
+        config = read_project_document(root)
     except FileNotFoundError:
         return ()
-    if not isinstance(config, dict) or not _uses_ducklake(config):
+    if not _uses_ducklake(config):
         return ()
     settings = get_settings(root)
     found: list[str] = []

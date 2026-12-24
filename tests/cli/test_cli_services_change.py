@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from typing import Any
 
 import click
 import pytest
@@ -92,8 +93,9 @@ def test_a_check_says_what_adding_changes_and_changes_nothing(project: Path) -> 
     assert _names(change["prepares"]) == ["charts-setup"]
     assert change["stops"] == change["packages"] == change["taken_ports"] == []
     assert change["passwords"] == ["CHARTS_PASSWORD"]
-    assert "charts" in change["settings"]["after"]
-    assert change["settings"]["after"].startswith("# Ours\n")
+    [settings] = change["settings"]
+    assert settings["path"] == "phlo.yaml" and "charts" in settings["after"]
+    assert settings["after"].startswith("# Ours\n")
     assert _files(project) == before
 
 
@@ -314,7 +316,7 @@ def test_files_and_packages_are_put_back(tmp_path: Path, monkeypatch: pytest.Mon
 
     settings.unlink()
     lock.write_text("new")
-    roles = tmp_path / ".phlo" / "authorization" / "roles.yaml"
+    roles = tmp_path / "access" / "roles.yaml"
     roles.parent.mkdir(parents=True)
     roles.write_text("new")
     present["phlo-charts"] = "1"
@@ -322,3 +324,62 @@ def test_files_and_packages_are_put_back(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert settings.read_text() == "before" and settings.stat().st_mode & 0o777 == 0o640
     assert not lock.exists() and not roles.exists() and taken_out == ["phlo-charts"]
+
+
+def test_services_come_and_go_in_the_file_that_lists_them(project: Path) -> None:
+    (project / "phlo.yaml").write_text("name: shop\ninclude: [services.yaml]\n")
+    listed = project / "services.yaml"
+    listed.write_text("# What runs\nservices:\n  enabled: []\n")
+
+    result = CliRunner().invoke(add_module.add_cmd, ["charts", "--no-start"])
+
+    assert result.exit_code == 0, result.output
+    assert "Updated: services.yaml" in result.output
+    assert listed.read_text().startswith("# What runs\n")
+    assert yaml.safe_load(listed.read_text())["services"]["enabled"] == ["charts"]
+    result = CliRunner().invoke(remove_module.remove_cmd, ["charts", "--yes", "--keep-running"])
+    assert result.exit_code == 0, result.output
+    assert "charts" not in yaml.safe_load(listed.read_text())["services"]["enabled"]
+    assert (project / "phlo.yaml").read_text() == "name: shop\ninclude: [services.yaml]\n"
+
+
+def _edited_after_planning(
+    module: ModuleType, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    plan = module.plan_change
+
+    def planned(*args: Any, **options: Any) -> Any:
+        result = plan(*args, **options)
+        (project / "phlo.yaml").write_text("name: edited\n")
+        return result
+
+    monkeypatch.setattr(module, "plan_change", planned)
+
+
+def test_an_edit_in_the_meantime_stops_the_change_before_it_does_anything(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "phlo.yaml").write_text("services:\n  enabled: [charts]\n")
+    gone: list[object] = []
+    monkeypatch.setattr(remove_module, "running_services", lambda *_args: ["charts"])
+    monkeypatch.setattr(remove_module, "remove_containers", lambda *given: gone.append(given))
+    _edited_after_planning(remove_module, project, monkeypatch)
+
+    result = CliRunner().invoke(remove_module.remove_cmd, ["charts", "--yes"])
+
+    assert result.exit_code == 1
+    assert "phlo.yaml was edited in the meantime" in result.output
+    assert gone == [] and (project / "phlo.yaml").read_text() == "name: edited\n"
+
+
+def test_an_edit_in_the_meantime_stays_when_adding_is_undone(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "phlo.yaml").write_text("name: shop\n")
+    _edited_after_planning(add_module, project, monkeypatch)
+
+    result = CliRunner().invoke(add_module.add_cmd, ["charts", "--no-start"])
+
+    assert result.exit_code == 1
+    assert "phlo.yaml was edited in the meantime" in result.output
+    assert (project / "phlo.yaml").read_text() == "name: edited\n"

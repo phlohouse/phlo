@@ -1,9 +1,3 @@
-# Phlo Transform workspace. SQL models live in transforms/ or
-# workflows/NAME/transforms/; each file is one model named after its path.
-[transform]
-default_materialization = "table"
-
-
 # Used by finance (a file each morning). Ask them before you change this.
 [model."gold.daily_sales".contract]
 enforced = true

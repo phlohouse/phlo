@@ -28,9 +28,9 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.apply import bring_up, regenerate, stack
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
+from phlo.config.project_file import changed_names, read_project_document, write_project_document
 from phlo.connect.model import ConnectEndpoint, fill_secrets
 from phlo.connect.plan import ClientEntry, ConnectPlan, connect_plan
-from phlo.yaml_reader import load_yaml
 
 _CATEGORY_TITLES = {"bi": "BI tools", "sql": "SQL clients", "engine": "Engines"}
 _SIGN_IN = {
@@ -189,7 +189,7 @@ def _set_switch(setting: str, state: str, output_json: bool, restart: bool) -> N
     config_file = Path.cwd() / "phlo.yaml"
     if not config_file.is_file():
         _fail("No phlo.yaml here: run phlo connect in a phlo project.", output_json, "no_project")
-    config = load_yaml(config_file.read_text(encoding="utf-8")) or {}
+    config = read_project_document(config_file.parent)
     enable = state == "on"
     if setting == "reader" and enable and not project_query_auth_enabled(config):
         _fail(
@@ -215,18 +215,17 @@ def _set_switch(setting: str, state: str, output_json: bool, restart: bool) -> N
         if output_json:
             click.echo(json_envelope(data={setting: enable}))
         return
-    from phlo.config.yaml_blocks import replace_top_level_block
-
     if enable:
         block[setting] = True
     else:
         block.pop(setting, None)
-    config["connect"] = block
-    # Only the connect block changes, so the rest of phlo.yaml keeps its comments.
-    text = replace_top_level_block(config_file.read_text(encoding="utf-8"), "connect", block)
-    config_file.write_text(text, encoding="utf-8")
+    if block:
+        config["connect"] = block
+    else:
+        config.pop("connect", None)
+    changes = write_project_document(config_file.parent, config)
     if not output_json:
-        click.echo(f"Updated phlo.yaml: connect.{setting}: {str(enable).lower()}")
+        click.echo(f"Updated {changed_names(changes)}: connect.{setting}: {str(enable).lower()}")
     if setting == "reader":
         _apply_reader(config, restart=restart, output_json=output_json)
     else:

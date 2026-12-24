@@ -8,13 +8,14 @@ What each file in a Phlo project is for, which ones you edit, and which template
 
 | File or folder | What it is for |
 | --- | --- |
-| `phlo.yaml` | The project's name and its [configuration](configuration.md) |
+| `phlo.yaml` | The project's name and its [configuration](configuration.md). It can [include other files](configuration.md#split-phloyaml). |
 | `pyproject.toml` | The Python packages that the project uses, and the settings of its tests |
 | `workflows/ingestion/` | Your loads, written in Python |
 | `workflows/schemas/` | The columns and rules that rows must keep to |
 | `workflows/transforms/dbt/` | dbt models, if you use dbt |
 | `transforms/` and `phlo.toml` | SQL models and their settings, if you use Phlo Transform |
-| `contracts/` | Promises about tables that other people use |
+| `contracts/` | Promises about tables that other people use. With Phlo Transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
+| `access/` | Who may do what (`roles.yaml` and `policies.yaml`), once permissions are on, and [who sees which data](access-policies.md) (`tables/`) |
 | `data/` | Small files that the project reads, such as a sample CSV |
 | `plugins/` | Packages of your own that add to Phlo |
 | `tests/` | The project's tests |
@@ -36,7 +37,6 @@ Phlo finds every Python file below `workflows/`. You do not need to list them an
 | `secrets/.env` | The passwords. **Never put this in Git.** |
 | `secrets.sops.env` | The passwords, encrypted, once you run `phlo secrets encrypt`. This one goes in Git. See [Manage secrets](../guides/manage-secrets.md). |
 | `overrides/` | Your additions to the generated files. Phlo keeps them. |
-| `authorization/` | Who may do what, once permissions are on |
 | `trino/`, `dagster/`, `minio/` and others | The files of each service |
 | `volumes/`, `state/`, `logs/`, `audit/` | Data and records that services write while they run |
 

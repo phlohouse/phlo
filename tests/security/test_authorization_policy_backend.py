@@ -172,7 +172,7 @@ def test_auth_principal_uses_canonical_subject_assignments_and_inheritance() -> 
 
 
 def test_default_provider_loads_project_policies(monkeypatch, tmp_path: Path) -> None:
-    policy_dir = tmp_path / ".phlo" / "authorization"
+    policy_dir = tmp_path / "access"
     policy_dir.mkdir(parents=True)
     (policy_dir / "policies.yaml").write_text(
         """

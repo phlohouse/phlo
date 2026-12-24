@@ -17,9 +17,9 @@ from phlo.cli.infrastructure.container_backend import select_project_container_b
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.project import runs_without_containers
+from phlo.config.project_file import read_project_document
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -159,13 +159,7 @@ def _load_service_config(config_file: Path) -> tuple[dict, dict]:
     if not config_file.exists():
         return {}, {}
     try:
-        with config_file.open() as config_stream:
-            existing_config = load_yaml(config_stream) or {}
-        if not isinstance(existing_config, dict):
-            raise user_error(
-                f"{config_file} must contain a top-level mapping.",
-                reason_code="invalid_project_config",
-            )
+        existing_config = read_project_document(config_file.parent)
     except (OSError, yaml.YAMLError) as exc:
         logger.error(
             "services_list_config_read_failed",

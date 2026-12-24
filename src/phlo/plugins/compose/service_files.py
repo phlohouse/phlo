@@ -17,6 +17,7 @@ from typing import Any
 import yaml
 from pydantic import TypeAdapter, ValidationError
 
+from phlo.config.project_file import settings_or_empty
 from phlo.config_schema import ServiceFileOverride
 from phlo.logging import get_logger
 from phlo.plugins.base.image_build import ImageBuildContribution
@@ -302,11 +303,7 @@ def _apply_image_contributions(
 
 
 def _project_config(root: Path) -> dict[str, Any]:
-    try:
-        loaded = load_yaml((root / "phlo.yaml").read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return {}
-    return loaded if isinstance(loaded, dict) else {}
+    return settings_or_empty(root)
 
 
 def _apply_generated(

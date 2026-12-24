@@ -883,6 +883,7 @@ def main():
     """Main entry point for CLI."""
     from phlo.cli.launcher_link import stop_with_launcher
     from phlo.config.project import ProjectConfigError
+    from phlo.config.project_file import ProjectFileError
     from phlo.config.project_secrets import ProjectSecretsError
     from phlo.exceptions import PhloError
 
@@ -890,7 +891,7 @@ def main():
     stop_with_launcher()
     try:
         cli()
-    except (ProjectConfigError, ProjectSecretsError) as exc:
+    except (ProjectConfigError, ProjectFileError, ProjectSecretsError) as exc:
         # Raised below a command (for example while Compose is prepared) when
         # phlo.yaml or the project's secrets cannot be read; say why instead of
         # a traceback.

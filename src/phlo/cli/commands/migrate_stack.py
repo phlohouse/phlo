@@ -16,6 +16,7 @@ from phlo.cli.templates.stacks import (
     switch_extras,
 )
 from phlo.config.env import resolve_project_root
+from phlo.config.project_file import read_project_files
 from phlo.operations.stack_checks import sql_problems
 from phlo.operations.stack_move import (
     MoveRecord,
@@ -60,10 +61,9 @@ def stack_edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackE
     from phlo.orchestrators.selection import get_active_orchestrator
     from phlo.project_settings import is_on
     from phlo.wap_offer import stack_branches
-    from phlo.yaml_reader import load_yaml
 
-    config_text = (root / "phlo.yaml").read_text(encoding="utf-8")
-    if is_on(load_yaml(config_text) or {}, "wap.enabled") and not stack_branches(target):
+    files = read_project_files(root)
+    if is_on(files.document, "wap.enabled") and not stack_branches(target):
         raise StackMoveError(
             message=(
                 "This project uses write-audit-publish, which needs a catalogue with branches. "
@@ -73,15 +73,12 @@ def stack_edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackE
         )
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
     try:
-        phlo_yaml = switch_config(
-            config_text,
-            source,
-            target,
-            get_active_orchestrator().metadata.name,
+        settings = files.changed(
+            switch_config(files.document, source, target, get_active_orchestrator().metadata.name)
         )
     except ValueError as exc:
         raise StackMoveError(message=str(exc)) from exc
-    return StackEdit(phlo_yaml=phlo_yaml, pyproject=switch_extras(pyproject, source, target))
+    return StackEdit(settings=settings, pyproject=switch_extras(pyproject, source, target))
 
 
 def _exec_service() -> str | None:

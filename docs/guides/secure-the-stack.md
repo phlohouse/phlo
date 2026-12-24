@@ -176,7 +176,7 @@ Certificates last 825 days, and `phlo doctor --security` warns you 30 days befor
 
 ## Limit who sees which data
 
-Everyone who can query sees every table, column and row. To hide some, add rules to `phlo.yaml`. This one shows `analyst` only the rows for the EU, with `***` in place of each email address:
+Everyone who can query sees every table, column and row. To hide some, add rules in `access/tables/`, for example in a file for each table. This one shows `analyst` only the rows for the EU, with `***` in place of each email address:
 
 ```yaml
 access_policies:
@@ -204,8 +204,8 @@ To check the result, open a table in Observatory and choose **Who can see it**. 
 
 These rules cover actions in Observatory and the API, such as starting a load or approving data. They are in two files:
 
-- `.phlo/authorization/roles.yaml` says who has which role.
-- `.phlo/authorization/policies.yaml` says what each role may do.
+- `access/roles.yaml` says who has which role.
+- `access/policies.yaml` says what each role may do.
 
 After you change them, check them and see what would change:
 

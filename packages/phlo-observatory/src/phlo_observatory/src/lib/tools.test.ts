@@ -28,7 +28,7 @@ const change = (more: Partial<ToolChange> = {}): ToolChange => ({
   passwords: [],
   needs: [],
   taken_ports: [],
-  settings: null,
+  settings: [],
   complete: true,
   ...more,
 })

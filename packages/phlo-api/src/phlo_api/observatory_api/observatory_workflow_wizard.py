@@ -38,7 +38,7 @@ from phlo.logging import get_logger
 from pydantic import BaseModel, Field
 
 from phlo_api.api.operation_controls import operation_exclusion
-from phlo_api.errors import UnsupportedCapabilityError
+from phlo_api.errors import BackendUnavailableError, UnsupportedCapabilityError
 from phlo_api.settings import get_process_settings
 
 logger = get_logger(__name__)
@@ -246,22 +246,20 @@ def source_kind_for_flow(flow: str) -> dict[str, Any] | None:
     )
 
 
-def file_upload_source_kind() -> dict[str, Any] | None:
-    """Return the source kind that loads reviewed file uploads on a branch of their own."""
-    return source_kind_for_flow("file-upload")
-
-
-def why_no_file_upload() -> str:
-    """Say what is missing when no source kind loads reviewed file uploads."""
+def file_upload_source_kind() -> dict[str, Any]:
+    """Return the source kind that loads reviewed file uploads, or say why there is none."""
+    kind = source_kind_for_flow("file-upload")
+    if kind is not None:
+        return kind
     if any(
         (contribution.get("metadata") or {}).get("browser_flow") == "file-upload"
         for contribution in list_workflow_wizard_contributions()
     ):
-        return (
+        raise BackendUnavailableError(
             "This project's tables have no branches, so an upload can't wait on one for review. "
             "Make a table from the file instead."
         )
-    return (
+    raise BackendUnavailableError(
         "No installed ingestion package can load CSV uploads. "
         "Install one that offers an upload source."
     )

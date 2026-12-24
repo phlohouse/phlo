@@ -25,10 +25,7 @@ from phlo_api.api.v1_jobs import _require_single_replica_actions
 from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
-from phlo_api.observatory_api.observatory_workflow_wizard import (
-    file_upload_source_kind,
-    why_no_file_upload,
-)
+from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
@@ -160,10 +157,9 @@ def _remembered[T](compute: Callable[[], T]) -> Callable[[], T]:
 def _csv_prerequisites(
     request: Request,
     operation: str,
-    upload_kind: Callable[[], dict[str, Any] | None] | None = None,
+    upload_kind: Callable[[], dict[str, Any]] | None = None,
 ) -> None:
-    if (upload_kind or file_upload_source_kind)() is None:
-        raise BackendUnavailableError(why_no_file_upload())
+    (upload_kind or file_upload_source_kind)()
     if operation != "v1_csv_candidate_preview":
         require_scope(request, "project:write")
     if operation in {"v1_csv_destination", "v1_csv_candidate_plan", "v1_csv_candidate_load"}:
@@ -187,7 +183,7 @@ def _local_prerequisites(
     env: Environment,
     target: EnvironmentTarget,
     operation: str,
-    upload_kind: Callable[[], dict[str, Any] | None] | None = None,
+    upload_kind: Callable[[], dict[str, Any]] | None = None,
 ) -> None:
     _lifecycle_prerequisites(request, operation)
     if operation in _QUERY:

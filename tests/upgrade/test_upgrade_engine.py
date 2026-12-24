@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import difflib
 import io
 import json
 import subprocess
@@ -13,6 +12,7 @@ import pytest
 
 from phlo.config.migrations import plan_config_migration
 from phlo.config.project import load_project_model
+from phlo.config.project_file import read_project_files, write_changes
 from phlo.operations.generated_stack import GeneratedStackPlan, digest
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.process_lock import hold_lock, lock_is_free
@@ -36,7 +36,7 @@ from phlo.upgrade.migrations import (
     discover_adoptions,
     discover_migrations,
 )
-from phlo.upgrade.overview import _past, _with_diff, note_newest, overview
+from phlo.upgrade.overview import _past, note_newest, overview
 
 OLD = {"phlo": "0.19.0", "phlo-dagster": "0.19.0"}
 ADOPTIONS = (
@@ -145,9 +145,9 @@ class FakeWorld:
             self.stack.running = set(self.stack.running_before)
         elif key == "migrate config":
             # What the project's `phlo migrate config --write --expect-sha256` does.
-            migration = plan_config_migration((self.root / "phlo.yaml").read_text())
+            migration = plan_config_migration(read_project_files(self.root).texts)
             assert migration.new_sha256 == argv[argv.index("--expect-sha256") + 1]
-            (self.root / "phlo.yaml").write_text(migration.new_text)
+            write_changes(self.root, migration.changes)
         elif key == "services upgrade --apply":
             (self.root / ".phlo" / "docker-compose.yml").write_text(COMPOSE_NEW)
             receipts = self.root / ".phlo" / "upgrade-backups" / argv[argv.index("--confirm") + 1]
@@ -1466,14 +1466,6 @@ def test_the_overview_says_how_an_upgrade_went(ctx, project, world, stack) -> No
 def test_the_overview_says_why_a_project_cannot_be_upgraded(project, stack) -> None:
     (project / "uv.lock").unlink()
     assert "uv sync" in _overview(project, stack)["not_possible"]
-
-
-def test_the_overview_shows_the_settings_file_as_it_will_be() -> None:
-    before = "".join(f"line: {number}\n" for number in range(30))
-    after = "new: 1\n" + before.replace("line: 3\n", "").replace("line: 20\n", "twenty: 20\n")
-    diff = "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), "a", "b"))
-    assert _with_diff(before, diff) == after
-    assert _with_diff(before, "") == before
 
 
 def test_a_failed_image_build_says_what_the_failed_step_said():

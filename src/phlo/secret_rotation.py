@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from phlo.config import project_secrets as store
+from phlo.config.project_file import read_project_document
 from phlo.config.secret_ages import secret_ages, set_secret_ages
 from phlo.plugins.discovery._service_definition import SecretRotation
 from phlo.runs.recorder import Asked
@@ -121,13 +122,10 @@ def installed_services(root: Path) -> list[Any]:
     services = [known[name] for name in sorted(names) if name in known]
     from phlo.plugins.compose.query_auth import declare_project_user_secrets
 
-    config_file = root / "phlo.yaml"
-    config = load_yaml(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
+    config = read_project_document(root) if (root / "phlo.yaml").is_file() else {}
     try:
         # Project query users' passwords rotate with the engines that check them.
-        services = declare_project_user_secrets(
-            services, config if isinstance(config, dict) else {}
-        )
+        services = declare_project_user_secrets(services, config)
     except ValueError as exc:
         raise RotationError(str(exc)) from exc
     return discovery.resolve_dependencies(services)
