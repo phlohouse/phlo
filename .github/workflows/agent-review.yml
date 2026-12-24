@@ -119,6 +119,13 @@ jobs:
           export OPENCODE_CONFIG_CONTENT
           timeout 25m opencode run \
             "Load the phlo-reviewing-github-events skill and follow it. The event context is in .artifacts/agent/context.md. Write .artifacts/agent/comment.md, and .artifacts/agent/result.json only if the skill calls for it."
+          # The model sometimes ends its turn after reading, without an error.
+          for _ in 1 2; do
+            if [ -s .artifacts/agent/comment.md ]; then break; fi
+            echo "::notice::The agent stopped before it wrote its comment. Asking it to finish."
+            timeout 10m opencode run --continue \
+              "You stopped before the work was done. Finish it now and write .artifacts/agent/comment.md."
+          done
 
       - name: Mint the phlo-agent token
         id: app
