@@ -31,7 +31,8 @@ Each file has the same keys as `phlo.yaml`, with nothing around them. This is `c
 
 ```yaml
 alerts:
-  enabled: true
+  to: ${SLACK_WEBHOOK_URL}
+  events: [run_failed, check_failed]
 ```
 
 - Paths are inside the project and start at `phlo.yaml`. `*` and `?` stand for any part of a name, and `**/` for any folders.

@@ -1,6 +1,6 @@
 """Engine-agnostic data access policies: column masks and row filters.
 
-``phlo.yaml`` declares them under the top-level ``access_policies`` key, per
+The project's settings declare them under the top-level ``access_policies`` key, per
 table, scoped to users. Nothing here names a query engine. Whichever installed
 component declares the ``access_policy_enforcer`` capability turns the policies
 into its own configuration; when none is installed, a configured policy is an
@@ -355,8 +355,7 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
     except ValueError as exc:
         index, _, rest = str(exc).partition(":")
         if index.isdigit():
-            message = f"{KEY}.{positions['tables'][int(index)]}:{rest}"
-            raise ValueError(with_tables(message, project_config)) from None
+            raise ValueError(f"{KEY}.{positions['tables'][int(index)]}:{rest}") from None
         raise ValueError(f"{KEY}.{exc}") from None
     return policies
 

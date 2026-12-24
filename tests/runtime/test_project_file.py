@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from phlo.config.project import ProjectConfigError, load_project_model
 from phlo.config.project_file import (
     FileChange,
     ProjectFileError,
@@ -239,3 +240,12 @@ def test_an_edit_made_in_the_meantime_is_not_written_over(tmp_path: Path) -> Non
         write_changes(tmp_path, changes)
 
     assert (tmp_path / "phlo.yaml").read_text().startswith("name: shop\n")
+
+
+def test_a_wrong_setting_is_reported_with_its_file(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("wap: 3\ninclude: [more.yaml]\n")
+    (tmp_path / "more.yaml").write_text("changes: {revue: optional}\n")
+    with pytest.raises(ProjectConfigError) as refused:
+        load_project_model(tmp_path)
+    assert "wap" in str(refused.value) and "wap (in" not in str(refused.value)
+    assert "changes.revue (in more.yaml)" in str(refused.value)

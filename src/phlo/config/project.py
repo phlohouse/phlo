@@ -16,7 +16,12 @@ from pydantic import TypeAdapter, ValidationError
 from phlo.config.cache import project_root_cached
 from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings
-from phlo.config.project_file import read_project_document, settings_or_empty
+from phlo.config.project_file import (
+    PROJECT_FILE,
+    read_project_document,
+    read_project_files,
+    settings_or_empty,
+)
 from phlo.config_schema import (
     ApiAuthorizationConfig,
     BackupConfig,
@@ -152,8 +157,14 @@ def load_project_model(project_root: Path) -> ProjectConfig:
     try:
         validated = ProjectConfig.model_validate(project_config)
     except ValidationError as exc:
+        files = read_project_files(project_root)
+
+        def described(loc: tuple[Any, ...]) -> str:
+            file = files.file_of(loc)
+            return ".".join(map(str, loc)) + ("" if file == PROJECT_FILE else f" (in {file})")
+
         fields = ", ".join(
-            ".".join(map(str, error["loc"])) or error["msg"] for error in exc.errors()
+            described(error["loc"]) if error["loc"] else error["msg"] for error in exc.errors()
         )
         raise ProjectConfigError(f"Invalid phlo.yaml fields: {fields}") from exc
 

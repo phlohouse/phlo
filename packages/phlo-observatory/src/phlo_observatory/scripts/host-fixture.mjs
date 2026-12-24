@@ -275,8 +275,8 @@ export function hostAnswers() {
         },
         {
           path: 'config/alerts.yaml',
-          before: 'alerts:\n  enabled: false\n',
-          after: 'alerts:\n  enabled: true\n',
+          before: 'alerts:\n  events: [run_failed]\n',
+          after: 'alerts:\n  events: [run_failed, check_failed]\n',
         },
       ],
     }),

@@ -6,7 +6,7 @@ command sees only a part of a split project (:mod:`phlo.config.split_files` has 
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -75,6 +75,18 @@ class ProjectFiles:
             return merge(self.documents, _FORMAT.joined)
         except SplitError as exc:
             raise ProjectFileError(str(exc)) from exc
+
+    def file_of(self, path: Sequence[Any]) -> str:
+        """The file that has the setting at ``path``, or the most of the way to it."""
+
+        def depth(document: Any) -> int:
+            for index, key in enumerate(path):
+                if not isinstance(document, Mapping) or key not in document:
+                    return index
+                document = document[key]
+            return len(path)
+
+        return max(self.documents, key=lambda name: depth(self.documents[name]))
 
     def holding(self, updated: Mapping[str, Any]) -> ProjectFiles:
         """These files changed to hold ``updated``, each setting in the file that has it.

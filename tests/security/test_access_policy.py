@@ -73,7 +73,7 @@ def test_every_declared_enforcer_validates(monkeypatch: pytest.MonkeyPatch) -> N
         ({"access_policies": [{**POLICY, "extra": 1}]}, "access_policies.0.extra"),
         (
             {"access_policies": [POLICY, {**POLICY, "users": ["analyst", "b"]}]},
-            r"access_policies.1 \(sales.customers\): user 'analyst' is already restricted",
+            "access_policies.1: user 'analyst' is already restricted",
         ),
     ],
 )
