@@ -32,7 +32,9 @@ export type Typist = (text: string) => void
 type Told = {
   /** Gives what types here, and null when the screen goes. */
   onReady: (typist: Typist | null) => void
-  onUp: (up: boolean) => void
+  onUp: () => void
+  /** The line is down, with a reason where one was given. */
+  onDown: (reason: string | null) => void
   onEnded: (reason: string | null) => void
 }
 
@@ -69,7 +71,8 @@ async function put(
       replays = false
     },
     gap: () => screen.reset(),
-    up: (up) => told.current.onUp(up),
+    up: () => told.current.onUp(),
+    down: (reason) => told.current.onDown(reason),
     ended: (reason) => told.current.onEnded(reason),
   })
   screen.onData((text) => {

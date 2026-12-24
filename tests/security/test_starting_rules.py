@@ -46,6 +46,25 @@ def test_what_somebody_removed_does_not_come_back() -> None:
     assert starting_rules(["sandbox"], fewer) == []
 
 
+def test_an_environment_that_somebody_closed_to_the_roles_stays_closed(tmp_path: Path) -> None:
+    for path, content in _local_access_files(tmp_path, "somebody", ["sandbox", "live"]).items():
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    written = tmp_path / "authorization" / "policies.yaml"
+    first = yaml.safe_load(dev_access_policies(tmp_path, [API], ["sandbox", "live"]) or "")
+    first["policies"] = [
+        policy
+        for policy in first["policies"]
+        if not (policy["policy_id"].startswith("starting-") and "-in-live-" in policy["policy_id"])
+    ]
+    written.write_text(yaml.safe_dump(first), encoding="utf-8")
+    assert dev_access_policies(tmp_path, [API], ["sandbox", "live"]) is None
+    third = yaml.safe_load(dev_access_policies(tmp_path, [API], ["sandbox", "live", "new"]) or "")
+    added = [policy["policy_id"] for policy in third["policies"][len(first["policies"]) :]]
+    assert any(name.startswith("starting-viewer-in-new-") for name in added)
+    assert not any("-in-live-" in name for name in added)
+
+
 def test_a_new_environment_opens_to_the_roles_that_still_have_rules() -> None:
     rules = starting_rules(["sandbox"])
     fewer = [rule for rule in rules if rule["principal"]["roles"] != ["analyst"]]

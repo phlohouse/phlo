@@ -45,6 +45,13 @@ def test_a_stats_line_becomes_a_sample() -> None:
     assert (sample.disk_read_bytes, sample.disk_write_bytes) == (3_000_000, 4_000_000)
 
 
+def test_what_the_runtime_does_not_count_is_not_zero() -> None:
+    sample = parse_usage_line("abc\ttrino\t1%\t1MB / 4MB\t-- / --\t0B / 0B")
+    assert sample is not None
+    assert (sample.net_rx_bytes, sample.net_tx_bytes) == (None, None)
+    assert (sample.disk_read_bytes, sample.disk_write_bytes) == (0, 0)
+
+
 @pytest.mark.parametrize(
     "line",
     [

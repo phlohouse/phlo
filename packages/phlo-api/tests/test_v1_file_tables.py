@@ -325,6 +325,18 @@ def test_someone_who_may_only_look_sees_no_rows(lake, monkeypatch):
     assert viewer.delete(_url()).status_code == 403
 
 
+@pytest.mark.parametrize("may_query", [True, False])
+def test_the_rules_say_who_sees_rows_and_no_scope_is_asked_for(monkeypatch, may_query):
+    asked = []
+    monkeypatch.setattr(file_tables, "get_authorization_backend", object)
+    monkeypatch.setattr(
+        file_tables, "is_allowed", lambda _request, *what: asked.append(what) or may_query
+    )
+    monkeypatch.setattr(file_tables, "require_scope", lambda *_: pytest.fail("asked for a scope"))
+    assert file_tables._may_read_rows(SimpleNamespace(), "sandbox") is may_query
+    assert asked == [("sandbox", "dataset.query", "project")]
+
+
 def test_the_next_page_waits_until_the_orchestrator_noticed(monkeypatch):
     listed = [[SimpleNamespace(key=("dlt_orders",))], [SimpleNamespace(key=("dlt_other",))]]
     model = SimpleNamespace(list_assets=AsyncMock(side_effect=listed))

@@ -335,13 +335,13 @@ def _suggested(idea: CheckIdea) -> SuggestedCheck:
 
 def _may_read_rows(request: Request, env: Environment) -> bool:
     """Whether someone may see what is in the files: those who may ask questions of the data."""
+    if get_authorization_backend() is not None:
+        return is_allowed(request, env, "dataset.query", "project")
     try:
         require_scope(request, "project:write")
     except HTTPException:
         return False
-    return get_authorization_backend() is None or is_allowed(
-        request, env, "dataset.query", "project"
-    )
+    return True
 
 
 def _column(column: CsvColumn, contents: CsvContents, *, may_read: bool) -> FileTableColumn:

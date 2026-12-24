@@ -131,10 +131,10 @@ def parse_usage_line(line: str) -> ContainerUsageSample | None:
         cpu_percent=cpu_percent,
         memory_bytes=used,
         memory_limit_bytes=limit or None,
-        net_rx_bytes=received or 0,
-        net_tx_bytes=sent or 0,
-        disk_read_bytes=read or 0,
-        disk_write_bytes=written or 0,
+        net_rx_bytes=received,
+        net_tx_bytes=sent,
+        disk_read_bytes=read,
+        disk_write_bytes=written,
     )
 
 
