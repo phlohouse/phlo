@@ -40,7 +40,7 @@ from typing import Any, Protocol
 import click
 from packaging.version import InvalidVersion, Version
 
-from phlo.config.project import read_older_format_in_memory
+from phlo.config.project import read_older_format_in_memory, runs_without_containers
 from phlo.config.project_file import (
     ProjectFileError,
     project_file_names,
@@ -431,6 +431,11 @@ def _version(value: str) -> Version:
 
 
 def _require_project(root: Path) -> None:
+    if runs_without_containers(root):
+        raise UpgradeError(
+            "this project runs without containers, so it needs no plan",
+            hint="run `uv lock --upgrade`, `uv sync` and `phlo services start`",
+        )
     missing = [
         name
         for name in ("phlo.yaml", "pyproject.toml", "uv.lock", ".phlo/docker-compose.yml")

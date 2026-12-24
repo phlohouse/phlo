@@ -28,6 +28,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, user_error
+from phlo.config.layout import ACCESS, OLD_ACCESS, access_files_to_move
 from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_default_environment,
@@ -751,6 +752,16 @@ def wait_for_dashboard(
                             "The Query page and notebook SQL cells read through the read-only trino-preview service."
                         )
                     return
+            except click.ClickException as exc:
+                if not access_files_to_move(phlo_dir.parent):
+                    raise
+                raise user_error(
+                    f"Who may do what is still in {OLD_ACCESS}/, and Phlo now reads it from "
+                    f"{ACCESS}/, so it lets nobody in.",
+                    details=["`phlo services upgrade` shows a plan that moves it, to apply."],
+                    run="phlo services upgrade --output upgrade-plan.json",
+                    reason_code="access_files_not_moved",
+                ) from exc
             except (httpx.HTTPError, ValueError, KeyError, TypeError, RuntimeError):
                 pass
             sleep(2)

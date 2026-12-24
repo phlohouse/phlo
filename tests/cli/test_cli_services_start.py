@@ -2359,6 +2359,27 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     assert {path: path.read_bytes() for path in paths} == before
 
 
+def test_a_refusal_names_the_upgrade_that_moves_the_roles(tmp_path, monkeypatch) -> None:
+    """Nobody has rights while the roles are where Phlo no longer looks."""
+    from phlo.cli.commands.services import preflight
+
+    def refused(*_args, **_options):
+        raise click.ClickException("Local authentication or authorization failed.")
+
+    monkeypatch.setattr(preflight, "_observe_local_dashboard", refused)
+    (tmp_path / "phlo.yaml").write_text("format_version: 2\nname: demo\n")
+    old = tmp_path / ".phlo" / "authorization"
+    old.mkdir(parents=True)
+    arguments = (tmp_path / ".phlo", "sandbox", "http://api", "http://ui")
+
+    with pytest.raises(click.ClickException, match="authorization failed"):
+        preflight.wait_for_dashboard(*arguments)
+
+    (old / "roles.yaml").write_text("roles: {admin: {}}\n")
+    with pytest.raises(click.ClickException, match="phlo services upgrade --output"):
+        preflight.wait_for_dashboard(*arguments)
+
+
 def test_settings_an_upgrade_bakes_into_compose_count_as_set(tmp_path, monkeypatch) -> None:
     """Verify start accepts required settings an upgrade wrote as Compose defaults."""
     from phlo.cli.commands.services import required_env

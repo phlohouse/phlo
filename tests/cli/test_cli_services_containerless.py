@@ -201,6 +201,43 @@ def test_a_clone_starts_from_what_git_keeps(project: Path) -> None:
     assert _running() == {"store", "screen", "runner"}
 
 
+def test_a_start_after_an_update_puts_roles_where_phlo_now_reads_them(project: Path) -> None:
+    """A shop from before `access/` let nobody into Observatory once its packages were updated."""
+    assert _phlo("services", "add", "store").exit_code == 0
+    old = project / ".phlo" / "authorization"
+    old.mkdir()
+    (old / "roles.yaml").write_text("roles: {admin: {}}\n")
+    (old / "policies.yaml").write_text("policies: []\n")
+
+    started = _phlo("services", "start")
+
+    assert started.exit_code == 0, started.output
+    assert "Moved who may do what from .phlo/authorization/ to access/" in started.output
+    assert (project / "access" / "roles.yaml").read_text() == "roles: {admin: {}}\n"
+    assert (project / "access" / "policies.yaml").read_text() == "policies: []\n"
+    assert not list(old.iterdir())
+
+    # Roles that are already there are never replaced.
+    (old / "roles.yaml").write_text("roles: {old: {}}\n")
+    again = _phlo("services", "start")
+    assert "Moved" not in again.output
+    assert (project / "access" / "roles.yaml").read_text() == "roles: {admin: {}}\n"
+
+
+@pytest.mark.parametrize("command", [("services", "upgrade"), ("upgrade", "plan")])
+def test_upgrading_generated_files_says_that_there_are_none(
+    project: Path, command: tuple[str, ...]
+) -> None:
+    (project / ".phlo").mkdir()
+
+    result = _phlo(*command)
+
+    assert result.exit_code != 0
+    assert "runs without containers" in result.output
+    assert "phlo services start" in result.output
+    assert "services init" not in result.output
+
+
 def _json(*args: str) -> list[dict]:
     return json.loads(_phlo(*args, "--json").stdout)["data"]
 
