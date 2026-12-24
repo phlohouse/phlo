@@ -114,3 +114,15 @@ def test_tidying_goes_to_the_container_with_what_was_asked(monkeypatch: pytest.M
     )
     assert (result.exit_code, result.output) == (0, "raw.orders: 24 files, now 1\n")
     assert ran[0][2:] == ["tidy", "raw.orders", "--local", "--keep-days", "30", "--check"]
+
+
+def test_a_stack_without_containers_works_in_this_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: an orchestrator's usual service name sent the command to a container."""
+    from phlo.cli.commands.in_service import orchestrator_command
+
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+    monkeypatch.chdir(tmp_path)
+    assert orchestrator_command(["phlo", "storage", "show"]) is None

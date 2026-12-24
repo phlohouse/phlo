@@ -31,7 +31,9 @@ import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
 import { Route as AppStatesRouteImport } from './routes/_app/states'
 import { Route as AppStorageRouteImport } from './routes/_app/storage'
+import { Route as AppTerminalRouteImport } from './routes/_app/terminal'
 import { Route as AppToolsRouteImport } from './routes/_app/tools'
+import { Route as IoTerminalsRouteImport } from './routes/io.terminals'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
 import { Route as AppChangesIndexRouteImport } from './routes/_app/changes/index'
@@ -51,6 +53,7 @@ import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/ind
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppUpgradesIndexRouteImport } from './routes/_app/upgrades/index'
 import { Route as AppUpgradesMoveRouteImport } from './routes/_app/upgrades/move'
+import { Route as IoTerminalsIdRouteImport } from './routes/io.terminals.$id'
 import { Route as AppFileTablesTableIndexRouteImport } from './routes/_app/file-tables/$table.index'
 import { Route as AppFileTablesTableAskRouteImport } from './routes/_app/file-tables/$table.ask'
 import { Route as AppFileTablesTableChecksRouteImport } from './routes/_app/file-tables/$table.checks'
@@ -167,10 +170,20 @@ const AppStorageRoute = AppStorageRouteImport.update({
   path: '/storage',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTerminalRoute = AppTerminalRouteImport.update({
+  id: '/terminal',
+  path: '/terminal',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppToolsRoute = AppToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
   getParentRoute: () => AppRoute,
+} as any)
+const IoTerminalsRoute = IoTerminalsRouteImport.update({
+  id: '/io/terminals',
+  path: '/io/terminals',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
   id: '/assets/',
@@ -268,6 +281,11 @@ const AppUpgradesMoveRoute = AppUpgradesMoveRouteImport.update({
   path: '/upgrades/move',
   getParentRoute: () => AppRoute,
 } as any)
+const IoTerminalsIdRoute = IoTerminalsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => IoTerminalsRoute,
+} as any)
 const AppFileTablesTableIndexRoute = AppFileTablesTableIndexRouteImport.update({
   id: '/file-tables/$table/',
   path: '/file-tables/$table/',
@@ -322,7 +340,9 @@ export interface FileRoutesByFullPath {
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
   '/storage': typeof AppStorageRoute
+  '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
+  '/io/terminals': typeof IoTerminalsRouteWithChildren
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
@@ -334,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
+  '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/changes/': typeof AppChangesIndexRoute
   '/data-products/': typeof AppDataProductsIndexRoute
@@ -370,7 +391,9 @@ export interface FileRoutesByTo {
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
   '/storage': typeof AppStorageRoute
+  '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
+  '/io/terminals': typeof IoTerminalsRouteWithChildren
   '/': typeof AppIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -383,6 +406,7 @@ export interface FileRoutesByTo {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
+  '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/assets': typeof AppAssetsIndexRoute
   '/changes': typeof AppChangesIndexRoute
   '/data-products': typeof AppDataProductsIndexRoute
@@ -421,7 +445,9 @@ export interface FileRoutesById {
   '/_app/staging': typeof AppStagingRoute
   '/_app/states': typeof AppStatesRoute
   '/_app/storage': typeof AppStorageRoute
+  '/_app/terminal': typeof AppTerminalRoute
   '/_app/tools': typeof AppToolsRoute
+  '/io/terminals': typeof IoTerminalsRouteWithChildren
   '/_app/': typeof AppIndexRoute
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/_app/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -434,6 +460,7 @@ export interface FileRoutesById {
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
+  '/io/terminals/$id': typeof IoTerminalsIdRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/changes/': typeof AppChangesIndexRoute
   '/_app/data-products/': typeof AppDataProductsIndexRoute
@@ -473,7 +500,9 @@ export interface FileRouteTypes {
     | '/staging'
     | '/states'
     | '/storage'
+    | '/terminal'
     | '/tools'
+    | '/io/terminals'
     | '/assets/$assetId'
     | '/changes/$changeId'
     | '/data-products/$productId'
@@ -485,6 +514,7 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/settings/audit-log'
     | '/upgrades/move'
+    | '/io/terminals/$id'
     | '/assets/'
     | '/changes/'
     | '/data-products/'
@@ -521,7 +551,9 @@ export interface FileRouteTypes {
     | '/staging'
     | '/states'
     | '/storage'
+    | '/terminal'
     | '/tools'
+    | '/io/terminals'
     | '/'
     | '/assets/$assetId'
     | '/changes/$changeId'
@@ -534,6 +566,7 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/settings/audit-log'
     | '/upgrades/move'
+    | '/io/terminals/$id'
     | '/assets'
     | '/changes'
     | '/data-products'
@@ -571,7 +604,9 @@ export interface FileRouteTypes {
     | '/_app/staging'
     | '/_app/states'
     | '/_app/storage'
+    | '/_app/terminal'
     | '/_app/tools'
+    | '/io/terminals'
     | '/_app/'
     | '/_app/assets/$assetId'
     | '/_app/changes/$changeId'
@@ -584,6 +619,7 @@ export interface FileRouteTypes {
     | '/_app/runs/$runId'
     | '/_app/settings/audit-log'
     | '/_app/upgrades/move'
+    | '/io/terminals/$id'
     | '/_app/assets/'
     | '/_app/changes/'
     | '/_app/data-products/'
@@ -604,6 +640,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   HealthzRoute: typeof HealthzRoute
   JoinRoute: typeof JoinRoute
+  IoTerminalsRoute: typeof IoTerminalsRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -762,12 +799,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStorageRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/terminal': {
+      id: '/_app/terminal'
+      path: '/terminal'
+      fullPath: '/terminal'
+      preLoaderRoute: typeof AppTerminalRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tools': {
       id: '/_app/tools'
       path: '/tools'
       fullPath: '/tools'
       preLoaderRoute: typeof AppToolsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/io/terminals': {
+      id: '/io/terminals'
+      path: '/io/terminals'
+      fullPath: '/io/terminals'
+      preLoaderRoute: typeof IoTerminalsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/assets/': {
       id: '/_app/assets/'
@@ -902,6 +953,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUpgradesMoveRouteImport
       parentRoute: typeof AppRoute
     }
+    '/io/terminals/$id': {
+      id: '/io/terminals/$id'
+      path: '/$id'
+      fullPath: '/io/terminals/$id'
+      preLoaderRoute: typeof IoTerminalsIdRouteImport
+      parentRoute: typeof IoTerminalsRoute
+    }
     '/_app/file-tables/$table/': {
       id: '/_app/file-tables/$table/'
       path: '/file-tables/$table'
@@ -966,6 +1024,7 @@ interface AppRouteChildren {
   AppStagingRoute: typeof AppStagingRoute
   AppStatesRoute: typeof AppStatesRoute
   AppStorageRoute: typeof AppStorageRoute
+  AppTerminalRoute: typeof AppTerminalRoute
   AppToolsRoute: typeof AppToolsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
@@ -1014,6 +1073,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppStagingRoute: AppStagingRoute,
   AppStatesRoute: AppStatesRoute,
   AppStorageRoute: AppStorageRoute,
+  AppTerminalRoute: AppTerminalRoute,
   AppToolsRoute: AppToolsRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
@@ -1045,10 +1105,23 @@ const AppRouteChildren: AppRouteChildren = {
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface IoTerminalsRouteChildren {
+  IoTerminalsIdRoute: typeof IoTerminalsIdRoute
+}
+
+const IoTerminalsRouteChildren: IoTerminalsRouteChildren = {
+  IoTerminalsIdRoute: IoTerminalsIdRoute,
+}
+
+const IoTerminalsRouteWithChildren = IoTerminalsRoute._addFileChildren(
+  IoTerminalsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   HealthzRoute: HealthzRoute,
   JoinRoute: JoinRoute,
+  IoTerminalsRoute: IoTerminalsRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

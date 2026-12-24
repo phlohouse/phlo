@@ -41,6 +41,7 @@ uv run phlo settings set wap.enabled=true
 | Decide who may use the API and Observatory | [`authentication`](#authentication), [`api`](#api) | [Sign-in and permissions](auth-and-access.md) |
 | Stop long queries, or record every query | `trino` | [Trino limits and query log](trino-settings.md) |
 | Let notebooks reach the network | [`notebooks`](#notebooks) | [Use notebooks](../guides/use-notebooks.md) |
+| Open a terminal from Observatory | [`terminal`](#terminal) | [Monitor and debug](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
 | Give your own workflows settings | [`settings`, `workflows`](#settings-and-workflows) | |
 | Name several environments, such as staging and production | [`environments`](#environments) | |
 
@@ -337,6 +338,12 @@ retention:
 | `authorization.mode` | `optional`, or `required` in production | With `required`, the API answers nobody until a backend is set. |
 | `audit` | `false` | Records every refusal and every change in a log that shows tampering. |
 | `second_factor` | `false` | Asks for a second sign-in step before someone gives access, merges a branch, goes back to an older table or loads one in full. It needs a sign-in service that asks for a code. Regulated mode always asks. |
+
+### `terminal`
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | Lets administrators open a shell on this computer from Observatory. It is the shell of the person who started Phlo. Observatory can turn it off but not on: use `uv run phlo settings set terminal.enabled=true`. It needs macOS or Linux, and the helper. |
 
 ### `tls`
 

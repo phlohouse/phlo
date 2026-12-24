@@ -25,6 +25,7 @@ export type NavPage = {
     | '/models'
     | '/changes'
     | '/branches'
+    | '/terminal'
     | '/runs'
     | '/incidents'
     | '/pipelines'
@@ -88,6 +89,7 @@ const areas: Array<NavArea> = [
       { label: 'Models', to: '/models', feature: 'transform' },
       { label: 'Changes', to: '/changes', feature: 'transform' },
       { label: 'Branches', to: '/branches', covers: ['/staging'] },
+      { label: 'Terminal', to: '/terminal' },
     ],
   },
   {

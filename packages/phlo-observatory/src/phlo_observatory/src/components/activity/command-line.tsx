@@ -1,6 +1,7 @@
 /** A command to run in a terminal, or anything else to take along, with a button that copies it. */
 import * as React from 'react'
-import { CheckIcon, CopyIcon } from 'lucide-react'
+import { CheckIcon, CopyIcon, SquareTerminalIcon } from 'lucide-react'
+import { useTerminals } from '@/components/terminal/terminals'
 import { Button } from '@/components/ui/button'
 
 export function CommandLine({
@@ -14,6 +15,12 @@ export function CommandLine({
   what?: string
 }) {
   const [copied, setCopied] = React.useState(false)
+  const terminals = useTerminals()
+  // A line break would run it, and running it is up to them.
+  const canType =
+    Boolean(prompt) &&
+    Boolean(terminals?.access?.on && terminals.access.helper_running) &&
+    !command.includes('\n')
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-sunken py-1.5 pr-1.5 pl-3 font-mono text-[12px]">
       {prompt ? (
@@ -24,6 +31,20 @@ export function CommandLine({
       <code className="min-w-0 flex-1 leading-normal [overflow-wrap:anywhere]">
         {command}
       </code>
+      {canType ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Type it in the terminal"
+          title="Type it in the terminal. You press Enter."
+          onClick={() => {
+            terminals?.setDocked(true)
+            terminals?.typeIn(command)
+          }}
+        >
+          <SquareTerminalIcon className="size-3.5" />
+        </Button>
+      ) : null}
       <Button
         variant="ghost"
         size="icon-sm"

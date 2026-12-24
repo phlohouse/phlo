@@ -297,7 +297,8 @@ def test_a_dry_run_never_executes(catalog) -> None:
         "status": "planned",
         "snapshots_expired": 2,
         "files_removed": 0,
-        "bytes_removed": 0,
+        # Their files count as in use while the snapshots are there.
+        "bytes_removed": None,
         "detail": None,
     }
     assert all(call["dry_run"] for call in stub.calls)

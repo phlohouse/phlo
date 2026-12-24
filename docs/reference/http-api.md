@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (291)
+## Endpoints (296)
 
 ### action-availability
 
@@ -264,6 +264,16 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/host-services` | How each service is and what it uses, now and over the last 24 hours. |
+
+### host-terminals
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/host-terminals` | Whether someone can open a terminal, and which they have open. |
+| `POST /api/v1/host-terminals` | Open a terminal: a shell of the person who started phlo. |
+| `DELETE /api/v1/host-terminals/{terminal_id}` | Close a terminal, and end what runs in it. |
+| `POST /api/v1/host-terminals/{terminal_id}/input` | Type in a terminal, or tell it how large it is now. |
+| `GET /api/v1/host-terminals/{terminal_id}/output` | What the shell says from `start` on, as it says it. |
 
 ### incident-policies
 

@@ -324,6 +324,43 @@ function timedOut(timeoutMs: number, method: string) {
     : `${waited} It may still be working, so reload the page to see the result before you try again.`
 }
 
+/** Who asks: what the browser sent, or what the sign-in in front of Observatory adds. */
+function bearerOf(
+  header: (
+    name: 'authorization' | 'x-auth-request-access-token',
+  ) => string | null | undefined,
+) {
+  const authorization = header('authorization')
+  if (authorization?.startsWith('Bearer ')) return authorization
+  const accessToken = header('x-auth-request-access-token')
+  return accessToken ? `Bearer ${accessToken}` : undefined
+}
+
+/** Passes a request on to the API, and its answer back as it comes. */
+export const passToApi = createServerOnlyFn(
+  async (request: Request, path: string, extra: Record<string, string>) => {
+    const baseUrl = process.env.PHLO_API_URL
+    if (!baseUrl)
+      return new Response('Phlo API is not configured.', { status: 503 })
+    const headers = new Headers(extra)
+    const bearer = bearerOf((name) => request.headers.get(name))
+    if (bearer) headers.set('authorization', bearer)
+    const body = request.method === 'POST' ? await request.text() : undefined
+    if (body !== undefined) headers.set('content-type', 'application/json')
+    try {
+      return await fetch(new URL(path, `${baseUrl.replace(/\/$/, '')}/`), {
+        method: request.method,
+        headers,
+        body,
+        cache: 'no-store',
+        signal: request.signal,
+      })
+    } catch {
+      return new Response('Phlo API is unreachable.', { status: 502 })
+    }
+  },
+)
+
 export const phloApi = createServerOnlyFn(
   async <T>(
     path: string,
@@ -351,13 +388,7 @@ export const phloApi = createServerOnlyFn(
       options.method,
     )
     const headers = new Headers(options.headers)
-    const authorization = getRequestHeader('authorization')
-    const accessToken = getRequestHeader('x-auth-request-access-token')
-    const bearer = authorization?.startsWith('Bearer ')
-      ? authorization
-      : accessToken
-        ? `Bearer ${accessToken}`
-        : undefined
+    const bearer = bearerOf(getRequestHeader)
     if (bearer) headers.set('authorization', bearer)
     if (options.body !== undefined)
       headers.set('content-type', 'application/json')

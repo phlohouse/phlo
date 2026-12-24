@@ -486,6 +486,13 @@ def resolve_run(root: Path, reference: str) -> RunSummary | None:
     return exact[0] if exact else None
 
 
+def none_like(reference: str) -> str | None:
+    """What it means that ``last`` or ``last-failed`` finds no run; None for any other name."""
+    if reference in {"last", "latest"}:
+        return "no run is recorded yet"
+    return "no recorded run has failed" if reference in {"last-failed", "failed"} else None
+
+
 def follow(
     root: Path,
     *,

@@ -211,6 +211,7 @@ export function hostAnswers() {
     choices: onOff,
     needs: null,
     ready: true,
+    command: null,
     ...more,
   })
   const settings = [
@@ -229,6 +230,15 @@ export function hostAnswers() {
         { value: true, label: 'For good' },
       ],
     }),
+    setting(
+      'terminal.enabled',
+      'Let administrators open a terminal',
+      'security',
+      {
+        does: 'A shell of the person who started phlo, on the Terminal page.',
+        command: 'phlo settings set terminal.enabled=true',
+      },
+    ),
   ]
   const lake = {
     problem: null,

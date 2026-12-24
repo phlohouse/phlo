@@ -3,6 +3,22 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import ts from 'typescript'
 
+const provider =
+  /^(fs|http|https|net|tls|child_process|pg|postgres|mysql|better-sqlite3|sqlite3|@aws-sdk|@dagster|trino|nessie|minio)(\/|$)/
+
+/** The browser may load a package late, and may ask Observatory's own addresses in /io. */
+function isOfTheBrowser(node, name, tree) {
+  const [first] = node.arguments ?? []
+  if (!first) return false
+  if (name === 'fetch') return /^[`'"]\/io\//.test(first.getText(tree))
+  return (
+    name === 'import' &&
+    ts.isStringLiteral(first) &&
+    !provider.test(first.text) &&
+    !first.text.startsWith('node:')
+  )
+}
+
 export function checkSource(source, filename) {
   const tree = ts.createSourceFile(
     filename,
@@ -16,13 +32,7 @@ export function checkSource(source, filename) {
   function visit(node) {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       const name = node.moduleSpecifier?.text
-      if (
-        name &&
-        (name.startsWith('node:') ||
-          /^(fs|http|https|net|tls|child_process|pg|postgres|mysql|better-sqlite3|sqlite3|@aws-sdk|@dagster|trino|nessie|minio)(\/|$)/.test(
-            name,
-          ))
-      ) {
+      if (name && (name.startsWith('node:') || provider.test(name))) {
         errors.push(`Provider/database access is prohibited: ${name}`)
       }
       if (
@@ -45,8 +55,9 @@ export function checkSource(source, filename) {
     if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
       const name = node.expression.getText(tree)
       if (
-        /\b(require|import)$/.test(name) ||
-        (/\b(fetch|XMLHttpRequest|WebSocket)$/.test(name) && !transport)
+        (adapter || !isOfTheBrowser(node, name, tree)) &&
+        (/\b(require|import)$/.test(name) ||
+          (/\b(fetch|XMLHttpRequest|WebSocket)$/.test(name) && !transport))
       )
         errors.push(
           `Only the authenticated API transport may perform I/O: ${name}`,

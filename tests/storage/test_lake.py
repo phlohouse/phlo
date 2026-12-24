@@ -28,7 +28,7 @@ class Store:
         wanted = [
             table
             for name, table in self.tables.items()
-            if table_names is None or name in table_names
+            if table_names is None or any(name.endswith(asked) for asked in table_names)
         ]
         return LakeSize(tables=tuple(wanted), loose_bytes=5, loose_files=1)
 
@@ -127,3 +127,12 @@ def test_a_table_that_is_not_there_is_refused_before_anything_changes() -> None:
     with pytest.raises(LookupError, match="raw.gone"):
         tidy_report(["raw.orders", "raw.gone"], keep_days=7, check=False)
     assert store.joined == []
+
+
+def test_a_table_may_be_named_without_its_schema() -> None:
+    store = ForgettingStore(ORDERS)
+    _use(store)
+    [done] = tidy_report(["orders"], keep_days=7, check=False)["tables"]
+    assert (done["table"], store.joined) == ("raw.orders", ["raw.orders"])
+    with pytest.raises(LookupError, match="ders"):
+        tidy_report(["ders"], keep_days=7, check=True)
