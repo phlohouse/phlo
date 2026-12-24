@@ -6,7 +6,7 @@ Every step goes through what the project's table store says it can do
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -91,7 +91,7 @@ def tidy_report(names: Sequence[str], *, keep_days: int, check: bool) -> dict[st
     """
     store = table_store()
     before = _sizes(store, names, keep_days)
-    if missing := sorted(set(names) - set(before)):
+    if missing := sorted(name for name in set(names) if not _is_among(name, before)):
         raise LookupError(f"There is no table called {', '.join(missing)}")
     done = [_tidy(store, before[name], keep_days=keep_days, check=check) for name in before]
     if not check:
@@ -100,6 +100,13 @@ def tidy_report(names: Sequence[str], *, keep_days: int, check: bool) -> dict[st
             if (now := after.get(one.table)) is not None:
                 one.files_after, one.bytes_after = now.files, _all_bytes(now)
     return {"keep_days": keep_days, "check": check, "tables": [asdict(one) for one in done]}
+
+
+def _is_among(name: str, tables: Collection[str]) -> bool:
+    """Whether one of ``tables`` is meant. A name may leave its schema out, or name its catalogue."""
+    return any(
+        f".{table}".endswith(f".{name}") or f".{name}".endswith(f".{table}") for table in tables
+    )
 
 
 def _sizes(store: TableSizeStore, names: Sequence[str], keep_days: int) -> dict[str, TableSize]:

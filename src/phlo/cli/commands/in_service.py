@@ -16,9 +16,12 @@ def orchestrator_command(child: Sequence[str]) -> list[str] | None:
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
+    from phlo.config.project import runs_without_containers
     from phlo.orchestrators.selection import get_active_orchestrator
     from phlo.plugins.compose.secret_env import with_secret_env
 
+    if runs_without_containers():
+        return None
     try:
         phlo_dir = ensure_phlo_dir()
     except (SystemExit, click.ClickException):

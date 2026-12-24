@@ -114,11 +114,14 @@ def expire_history(
     status = next(
         (s for s in ("failed", "blocked", "succeeded", "planned") if s in statuses), "noop"
     )
+    # The files of snapshots that are still there count as in use, so before the
+    # snapshots go, nobody can tell from this plan what goes with them.
+    unknown = dry_run and snapshots["snapshots_expired"]
     return {
         "status": status,
         "snapshots_expired": snapshots["snapshots_expired"],
         "files_removed": files["files_removed"],
-        "bytes_removed": files.get("bytes_removed"),
+        "bytes_removed": None if unknown else files.get("bytes_removed"),
         "detail": "; ".join(d for d in (snapshots.get("detail"), files.get("detail")) if d) or None,
     }
 
