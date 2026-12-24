@@ -81,8 +81,17 @@ def test_availability_distinguishes_read_query_and_write_policy(
     assert "test-secret" not in response.text
 
 
-def test_signing_says_what_a_person_without_a_second_factor_needs(configured, monkeypatch):
-    person = AuthPrincipal(subject="maya", principal_type="user")
+@pytest.mark.parametrize(
+    ("asks", "who", "allowed", "says"),
+    [
+        (True, "user", False, "second factor"),
+        (False, "user", True, None),
+        (False, "service", False, "Only a person"),
+    ],
+)
+def test_signing_says_what_someone_needs(configured, monkeypatch, asks, who, allowed, says):
+    monkeypatch.setattr("phlo.compliance.signatures.step_up.needs_second_factor", lambda: asks)
+    person = AuthPrincipal(subject="maya", principal_type=who)
     session = AuthenticatedSession(
         principal=person, auth_method="bearer_token", provider_name="jwt"
     )
@@ -93,8 +102,8 @@ def test_signing_says_what_a_person_without_a_second_factor_needs(configured, mo
     )
     response = authenticated_client("admin").get("/api/v1/action-availability?env=prod")
     signing = response.json()["actions"]["v1_signature_create"]
-    assert signing["allowed"] is False
-    assert "second factor" in signing["reason"]
+    assert signing["allowed"] is allowed
+    assert says is None or says in signing["reason"]
 
 
 def test_staging_actions_follow_the_role(configured):

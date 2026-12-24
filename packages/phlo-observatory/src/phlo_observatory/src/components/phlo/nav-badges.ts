@@ -22,7 +22,11 @@ export function navBadges(
   const failing = activity ? standingReasons(activity).length : 0
   const down = services ? servicesDown(services).length : 0
   return {
-    runs: { count: failing, says: counted(failing, 'problem') },
-    lakehouse: { count: down, says: `${counted(down, 'service')} down` },
+    runs: { count: failing, says: counted(failing, 'problem'), page: '/runs' },
+    lakehouse: {
+      count: down,
+      says: `${counted(down, 'service')} down`,
+      page: '/services',
+    },
   }
 }

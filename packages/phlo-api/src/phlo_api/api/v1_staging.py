@@ -307,7 +307,7 @@ async def _signed_release_tag(prod: Path, state: dict[str, Any], signature_id: s
     except HTTPException as exc:
         raise HTTPException(
             503,
-            "Signed release evidence could not be created and verified. Check Git signing identity, key availability and verification trust, then obtain a new MFA approval before retrying; no code was advanced.",
+            "Signed release evidence could not be created and verified. Check Git signing identity, key availability and verification trust, then obtain a new approval before retrying; no code was advanced.",
         ) from exc
     if target.strip() != state["staging_git_revision"]:
         raise HTTPException(409, "Signed release tag does not identify the approved code revision.")

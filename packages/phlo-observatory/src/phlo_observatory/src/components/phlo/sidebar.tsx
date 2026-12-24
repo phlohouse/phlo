@@ -131,10 +131,9 @@ export function QuickActionsButton() {
   )
 }
 
-/** What needs someone's attention in an area, and how many. */
-export type NavBadges = Partial<
-  Record<NavAreaId, { count: number; says: string }>
->
+/** What needs someone's attention in an area, how many, and the page that shows it. */
+export type NavBadge = { count: number; says: string; page: NavPage['to'] }
+export type NavBadges = Partial<Record<NavAreaId, NavBadge>>
 
 /** Where someone is in the menu. */
 export function useCurrentPage(menu: Array<NavArea>) {
@@ -168,9 +167,12 @@ export function NavPageLink({
   )
 }
 
-export function CountBadge({ count, says }: { count: number; says: string }) {
+function CountBadge({ count, says }: NavBadge) {
   return (
-    <span className="ml-auto rounded-[5px] bg-bad px-1.5 py-px text-xs text-white">
+    <span
+      title={says}
+      className="ml-auto rounded-[5px] bg-bad px-1.5 py-px text-xs text-white"
+    >
       <span aria-hidden>{count}</span>
       <span className="sr-only">{says}</span>
     </span>
@@ -192,12 +194,16 @@ function Area({
   area: NavArea
   env: Env
   current: ReturnType<typeof useCurrentPage>
-  badge?: { count: number; says: string }
+  badge?: NavBadge
 }) {
   const first = area.pages[0]
   if (!first) return null
   const here = current?.area === area.id
   const alone = area.pages.length === 1
+  const needed = badge && badge.count > 0 ? badge : undefined
+  // With the pages in sight, the number sits beside the one it is about.
+  const beside =
+    here && !alone && area.pages.some((page) => page.to === needed?.page)
   return (
     <li>
       <NavPageLink
@@ -212,7 +218,7 @@ function Area({
       >
         <area.Icon className="size-4 shrink-0" strokeWidth={1.7} />
         {area.label}
-        {badge && badge.count > 0 ? <CountBadge {...badge} /> : null}
+        {needed && !beside ? <CountBadge {...needed} /> : null}
       </NavPageLink>
       {here && !alone ? (
         <ul className="my-1 ml-[17px] flex list-none flex-col gap-0.5 border-l border-border p-0 pl-2">
@@ -227,6 +233,7 @@ function Area({
                   className={cn(subCls, on && onCls)}
                 >
                   <span className="min-w-0 truncate">{page.label}</span>
+                  {needed?.page === page.to ? <CountBadge {...needed} /> : null}
                 </NavPageLink>
               </li>
             )

@@ -191,7 +191,11 @@ def test_signatures_are_actor_action_target_version_bound_and_single_use() -> No
     assert authority.signatures("admin-id")[0].consumed_at is not None
 
 
-def test_signature_without_step_up_assurance_cannot_authorize_action() -> None:
+@pytest.mark.parametrize("asks", [True, False])
+def test_a_signature_without_a_second_factor_counts_unless_the_project_asks_for_one(
+    monkeypatch: pytest.MonkeyPatch, asks: bool
+) -> None:
+    monkeypatch.setattr("phlo.identity.authority.needs_second_factor", lambda: asks)
     authority = _authority()
     expected = SignatureRequest(
         signer_subject="admin-id",
@@ -204,7 +208,7 @@ def test_signature_without_step_up_assurance_cannot_authorize_action() -> None:
     record = SignatureRecord.from_request(expected, authentication_assurance="session")
     authority.save_signature(record)
 
-    assert authority.consume_signature(record.signature_id, expected) is False
+    assert authority.consume_signature(record.signature_id, expected) is not asks
 
 
 def test_tampered_signature_record_fails_verification() -> None:

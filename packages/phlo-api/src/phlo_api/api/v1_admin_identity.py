@@ -20,7 +20,7 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.compliance.audit.sealed import TamperEvidentAuditSink
 from phlo.compliance.signatures.service import SignatureService, SignatureServiceConfig
-from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
+from phlo.compliance.signatures.step_up import project_challenge, what_signing_needs
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.process import get_process_settings
 from phlo.identity.authority import (
@@ -553,19 +553,21 @@ def _access_changes(request: Request) -> AccessChanges:
     result = authenticate_request(request)
     if result.principal is None or result.principal.subject == NO_AUTH_USER:
         return "no_sign_in"
-    may = _decide(
-        request,
-        result.principal,
-        CanonicalAction.ADMIN_MANAGE.value,
-        ResourceRef(resource_type="admin", resource_id="project"),
-        None,
-    )
-    if may is None or not may.allowed:
-        return "not_allowed"
+    # Inviting, changing a role and taking back a token each have a rule of their own.
+    for resource_type in ("admin", "member", "service_account"):
+        may = _decide(
+            request,
+            result.principal,
+            CanonicalAction.ADMIN_MANAGE.value,
+            ResourceRef(resource_type=resource_type, resource_id="project"),
+            None,
+        )
+        if may is None or not may.allowed:
+            return "not_allowed"
     session = result.session
     if not isinstance(session, AuthenticatedSession):
         return "second_factor"
-    return "possible" if RecentMfaClaimsChallenge().challenge(session).success else "second_factor"
+    return "possible" if project_challenge().challenge(session).success else "second_factor"
 
 
 def _role_groups(role: str) -> list[str]:
@@ -978,7 +980,7 @@ def v1_signature_create(
         justification=payload.justification,
     )
     service = SignatureService(
-        config=SignatureServiceConfig(step_up_challenge=RecentMfaClaimsChallenge()),
+        config=SignatureServiceConfig(step_up_challenge=project_challenge()),
         signature_repository=authority,
     )
     try:
@@ -988,10 +990,7 @@ def v1_signature_create(
     except IdentityConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except PermissionError as exc:
-        raise HTTPException(
-            status_code=403,
-            detail="To sign, you need to have signed in with a second factor in the last 5 minutes.",
-        ) from exc
+        raise HTTPException(status_code=403, detail=what_signing_needs()) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     _audit(

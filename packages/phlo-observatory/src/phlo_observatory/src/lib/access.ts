@@ -206,7 +206,7 @@ export function whyNot(changes: AdminAccess['roleCatalog']['changes']) {
     case 'no_sign_in':
       return 'Nobody has to sign in here, so everyone who can open this page is the same admin. Ask people to sign in first, then give each of them a role.'
     case 'not_allowed':
-      return 'Your role lets you see who has access, but not change it. The rule for that is admin.manage on admin and member, in .phlo/authorization/policies.yaml.'
+      return 'Your role lets you see who has access, but not change it. The rule for that is admin.manage on admin, member and service_account, in .phlo/authorization/policies.yaml.'
     case 'second_factor':
       return 'Giving someone access needs a sign-in with a second factor from the last five minutes, such as a code from your phone. Yours has none. Sign in again with one, or change .phlo/authorization/roles.yaml.'
     case 'not_kept':

@@ -113,6 +113,15 @@ class ApiConfig(BaseModel):
             "regulated mode turns it on too."
         ),
     )
+    second_factor: bool = Field(
+        default=False,
+        description=(
+            "Accept a signature, a rollback or a full refresh only from someone who signed in "
+            "with a second factor, such as a code from their phone, in the last five minutes. "
+            "Off by default; regulated mode turns it on too. It needs `jwt` sign-in through a "
+            "provider that reports the second factor."
+        ),
+    )
 
 
 class WapConfig(BaseModel):

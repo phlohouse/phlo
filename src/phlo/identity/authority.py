@@ -19,6 +19,7 @@ from phlo.plugins.observatory_settings import (
     get_settings_service,
 )
 from phlo.rbac.models import BUILT_IN_ROLES, BuiltInRole
+from phlo.security.mode import needs_second_factor
 
 _NAMESPACE = "phlo.identity.authority"
 _SCHEMA_VERSION = 1
@@ -447,8 +448,9 @@ class IdentityAuthority:
         *,
         review: tuple[str, SignatureRequest] | None = None,
     ) -> bool:
-        """Consume exact MFA approval and optional independent review atomically."""
+        """Consume exact approval and optional independent review atomically."""
         consumed = False
+        assurances = {"mfa"} if needs_second_factor() else {"mfa", "session"}
 
         def consume(state: dict[str, Any]) -> dict[str, Any]:
             nonlocal consumed
@@ -479,7 +481,7 @@ class IdentityAuthority:
                 record = _signature_record(item)
                 if (
                     not record.has_valid_hash()
-                    or record.authentication_assurance != "mfa"
+                    or record.authentication_assurance not in assurances
                     or record.signer_subject != intent.signer_subject
                     or record.meaning != intent.meaning
                     or record.action != intent.action
