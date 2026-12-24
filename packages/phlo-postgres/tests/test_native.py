@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import socket
 import subprocess
 import sys
 import time
@@ -18,6 +17,7 @@ from pathlib import Path
 
 import psycopg2
 import pytest
+from phlo_testing.live import free_port
 
 from phlo_postgres import native
 
@@ -25,12 +25,6 @@ needs_server = pytest.mark.skipif(
     importlib.util.find_spec("pixeltable_pgserver") is None,
     reason="needs the phlo-postgres[native] extra",
 )
-
-
-def _free_port() -> int:
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        return listener.getsockname()[1]
 
 
 @contextmanager
@@ -82,7 +76,7 @@ def folder(tmp_path: Path) -> Path:
 
 @needs_server
 def test_data_outlives_the_server_and_a_new_password_replaces_the_old_one(folder: Path) -> None:
-    port = _free_port()
+    port = free_port()
     with _served(folder, "first'one", port):
         connection = _connect("first'one", port)
         with connection, connection.cursor() as cursor:

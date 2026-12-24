@@ -245,5 +245,6 @@ def test_a_slow_machine_is_given_more_time(commands: FakeCommands, monkeypatch) 
     assert start[start.index("--ready-timeout") + 1] == "180"
 
 
-def test_free_port_is_bindable() -> None:
-    assert 1024 < free_port() < 65536
+def test_free_port_is_not_one_that_outgoing_connections_take() -> None:
+    """Such a connection took the port before the service under test could listen."""
+    assert all(20000 <= free_port() < 32000 for _ in range(200))
