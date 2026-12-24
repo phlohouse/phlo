@@ -1,0 +1,116 @@
+"""`phlo storage` measures and tidies tables where the project's work runs."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+from click.testing import CliRunner
+
+import phlo.cli.commands.storage as storage
+from phlo.exceptions import PhloConfigError
+
+TABLE = {
+    "table": "raw.orders",
+    "bytes": 2_200_000,
+    "files": 24,
+    "old_bytes": 3_600_000,
+    "small_files": True,
+}
+LAKE = {"tables": [TABLE], "loose_bytes": 0, "problems": [], "problem": None}
+PLACES = {
+    "disk": {"total_bytes": 2_000_000_000, "free_bytes": 1_000_000_000},
+    "places": [
+        {"title": "Container images", "bytes": 5_000, "unused_bytes": 10, "command": "prune"}
+    ],
+    "problems": [],
+}
+
+
+@pytest.fixture(autouse=True)
+def _project(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(storage, "_load_project", lambda: None)
+    monkeypatch.setattr(storage, "_places", lambda: PLACES)
+
+
+def _container(monkeypatch: pytest.MonkeyPatch, answer: str, code: int = 0) -> list[list[str]]:
+    """The orchestrator has a container, which answers this."""
+    ran: list[list[str]] = []
+
+    def run(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        ran.append(command)
+        return subprocess.CompletedProcess(command, code, answer, "")
+
+    monkeypatch.setattr(
+        "phlo.cli.commands.in_service.orchestrator_command", lambda child: list(child)
+    )
+    monkeypatch.setattr(storage.subprocess, "run", run)
+    return ran
+
+
+def _here(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("phlo.cli.commands.in_service.orchestrator_command", lambda _child: None)
+
+
+def test_the_tables_are_measured_in_the_container(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran = _container(monkeypatch, json.dumps({"data": {"lake": LAKE}}))
+    result = CliRunner().invoke(storage.storage_group, ["show"])
+    assert result.exit_code == 0, result.output
+    assert "1.0 GB free of 2.0 GB" in result.output
+    assert "raw.orders (24 files, 3.6 MB of old versions, many small files)" in result.output
+    assert "Container images (10 B of it unused: prune)" in result.output
+    assert ran == [["phlo", "storage", "show", "--local", "--keep-days", "7", "--json"]]
+
+
+def test_a_stopped_lakehouse_still_shows_the_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    _container(monkeypatch, "", code=1)
+    result = CliRunner().invoke(storage.storage_group, ["show", "--json"])
+    data = json.loads(result.output)["data"]
+    assert "is not running" in data["lake"]["problem"]
+    assert data["disk"] == PLACES["disk"]
+
+
+def test_a_store_that_cannot_say_is_told_and_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    _here(monkeypatch)
+
+    def refuse(_days: int) -> dict[str, Any]:
+        raise PhloConfigError(message="The table store shelf cannot say")
+
+    monkeypatch.setattr("phlo.storage.lake.lake_report", refuse)
+    result = CliRunner().invoke(storage.storage_group, ["show"])
+    assert (result.exit_code, "shelf cannot say" in result.output) == (0, True)
+
+
+def _tidied(status: str, *notes: str) -> dict[str, Any]:
+    row = {"table": "raw.orders", "files_before": 24, "files_after": 1, "old_bytes_removed": 0}
+    return {"check": False, "tables": [{**row, "status": status, "notes": notes}]}
+
+
+def test_tidying_here_says_how_many_files_are_left(monkeypatch: pytest.MonkeyPatch) -> None:
+    _here(monkeypatch)
+    monkeypatch.setattr("phlo.storage.lake.tidy_report", lambda *_, **__: _tidied("tidied"))
+    result = CliRunner().invoke(storage.storage_group, ["tidy", "raw.orders"])
+    assert (result.exit_code, result.output) == (0, "raw.orders: 24 files, now 1\n")
+
+
+def test_a_table_that_fails_fails_the_command_and_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    _here(monkeypatch)
+    monkeypatch.setattr(
+        "phlo.storage.lake.tidy_report", lambda *_, **__: _tidied("failed", "it changed")
+    )
+    result = CliRunner().invoke(storage.storage_group, ["tidy", "raw.orders", "--json"])
+    assert result.exit_code == 1
+    assert json.loads(result.output)["errors"] == ["raw.orders: it changed"]
+
+
+def test_tidying_goes_to_the_container_with_what_was_asked(monkeypatch: pytest.MonkeyPatch) -> None:
+    ran = _container(monkeypatch, "raw.orders: 24 files, now 1\n")
+    result = CliRunner().invoke(
+        storage.storage_group, ["tidy", "raw.orders", "--keep-days", "30", "--check"]
+    )
+    assert (result.exit_code, result.output) == (0, "raw.orders: 24 files, now 1\n")
+    assert ran[0][2:] == ["tidy", "raw.orders", "--local", "--keep-days", "30", "--check"]

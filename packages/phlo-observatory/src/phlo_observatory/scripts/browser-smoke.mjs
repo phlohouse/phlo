@@ -258,6 +258,15 @@ async function lookAfter() {
   await press('Close')
   await browser('wait', '--text', 'Go back to how it was')
   await capture('01za-settings')
+  await browser('open', `${base}/storage?env=staging`)
+  await browser('wait', '--text', 'raw.till_scans')
+  await capture('01zb-storage')
+  await press('Tidy it')
+  await confirm('Tidy')
+  await browser('wait', '--text', 'is tidy.')
+  await press('Close')
+  await browser('wait', '--text', 'There is nothing to gain')
+  await capture('01zc-tidied')
   const asked = fixture.requests
     .filter(
       ({ method, path }) => method === 'POST' && path === '/api/v1/host-jobs',
@@ -273,6 +282,7 @@ async function lookAfter() {
     'secrets.swap',
     'secrets.set',
     'settings.set',
+    'storage.tidy',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')

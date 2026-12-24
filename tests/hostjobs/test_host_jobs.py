@@ -151,6 +151,19 @@ def test_a_tool_is_named_and_only_looked_at_with_a_check(kind: str, words: list[
         entry.details(name="--yes")
 
 
+def test_tables_to_tidy_are_named_and_never_an_option() -> None:
+    entry = kinds.KINDS["storage.tidy"]
+    details = entry.details(tables=["raw.orders", "gold.sales by day"], keep_days=30)
+    assert entry.command(details).arguments == (
+        ["storage", "tidy", "raw.orders", "gold.sales by day", "--keep-days", "30", "--json"]
+    )
+    # A backup may be copying the files that tidying deletes.
+    assert entry.alone
+    for refused in ({"tables": ["--local"]}, {"tables": []}, {"keep_days": 0}):
+        with pytest.raises(ValueError):
+            entry.details(**{"tables": ["raw.orders"], "keep_days": 7, **refused})
+
+
 @pytest.mark.parametrize(
     ("details", "words"),
     [

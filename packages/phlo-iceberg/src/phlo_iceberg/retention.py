@@ -118,6 +118,7 @@ def expire_history(
         "status": status,
         "snapshots_expired": snapshots["snapshots_expired"],
         "files_removed": files["files_removed"],
+        "bytes_removed": files.get("bytes_removed"),
         "detail": "; ".join(d for d in (snapshots.get("detail"), files.get("detail")) if d) or None,
     }
 
@@ -174,7 +175,11 @@ def _remove_unreferenced_files(
     planned = plan.get("planned") or {}
     candidates = len(planned.get("candidate_files") or [])
     if dry_run or not candidates:
-        return {"status": "noop" if not candidates else "planned", "files_removed": candidates}
+        return {
+            "status": "noop" if not candidates else "planned",
+            "files_removed": candidates,
+            "bytes_removed": planned.get("affected_bytes"),
+        }
     result = resource.cleanup_orphan_files(
         dry_run=False,
         expected_snapshot_id=planned.get("before_snapshot_id"),
@@ -186,5 +191,8 @@ def _remove_unreferenced_files(
     return {
         "status": str(result.get("status")),
         "files_removed": int(affected.get("deleted_files") or 0),
+        "bytes_removed": planned.get("affected_bytes")
+        if result.get("status") == "succeeded"
+        else None,
         "detail": failure.get("message"),
     }

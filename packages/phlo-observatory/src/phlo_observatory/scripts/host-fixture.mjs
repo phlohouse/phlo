@@ -82,6 +82,38 @@ const change = (more) => ({
   complete: true,
   ...more,
 })
+const tableSize = (table, bytes, files, old) => ({
+  table,
+  bytes,
+  files,
+  old_bytes: old,
+  old_files: old ? files : 0,
+  freeable_bytes: old,
+  notes_bytes: 2_000_000,
+  small_files: files >= 10 && bytes / files < 16 * 1024 ** 2,
+})
+
+const disk = { total_bytes: 500_000_000_000, free_bytes: 61_000_000_000 }
+const place = (id, kind, title, bytes, more = {}) => ({
+  id,
+  kind,
+  title,
+  bytes,
+  parts: [{ name: `.phlo/${id}`, bytes }],
+  unused_bytes: null,
+  command: null,
+  ...more,
+})
+const places = [
+  place('backups', 'backups', 'Backups', 86_000_000_000),
+  place('images', 'computer', 'Container images', 30_000_000_000, {
+    parts: [],
+    unused_bytes: 11_000_000_000,
+    command: 'docker image prune --all',
+  }),
+  place('minio', 'service', 'minio', 21_000_000_000),
+]
+
 const service = (name) => ({ name, description: `What ${name} does` })
 
 export function hostAnswers() {
@@ -198,7 +230,21 @@ export function hostAnswers() {
       ],
     }),
   ]
+  const lake = {
+    problem: null,
+    keep_days: 7,
+    tables: [
+      tableSize('silver.stock_levels', 3_100_000_000, 12, 9_600_000_000),
+      tableSize('raw.till_scans', 6_200_000_000, 2_114, 1_900_000_000),
+      tableSize('gold.sales_by_day', 48_000_000, 1, 0),
+    ],
+    loose_bytes: 0,
+    loose_files: 0,
+    one_history: false,
+    problems: [],
+  }
   const looks = {
+    'storage.look': () => ({ lake, disk, places, problems: [] }),
     'settings.look': () => ({ settings, branches: true }),
     'settings.set.look': () => ({
       restarts: ['dagster', 'phlo-api'],
@@ -224,6 +270,12 @@ export function hostAnswers() {
     'tools.remove.look': () => change({ stops: [service('superset')] }),
   }
   const does = {
+    'storage.tidy': ({ tables }) =>
+      lake.tables
+        .filter(({ table }) => tables.includes(table))
+        .forEach((one) =>
+          Object.assign(one, tableSize(one.table, one.bytes, 48, 0)),
+        ),
     'settings.set': ({ changes }) => {
       for (const change of changes) {
         const [name, value] = change.split(/=(.*)/s)

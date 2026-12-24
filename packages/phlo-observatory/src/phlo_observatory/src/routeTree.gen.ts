@@ -30,6 +30,7 @@ import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
 import { Route as AppStatesRouteImport } from './routes/_app/states'
+import { Route as AppStorageRouteImport } from './routes/_app/storage'
 import { Route as AppToolsRouteImport } from './routes/_app/tools'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
@@ -159,6 +160,11 @@ const AppStagingRoute = AppStagingRouteImport.update({
 const AppStatesRoute = AppStatesRouteImport.update({
   id: '/states',
   path: '/states',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStorageRoute = AppStorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
   getParentRoute: () => AppRoute,
 } as any)
 const AppToolsRoute = AppToolsRouteImport.update({
@@ -315,6 +321,7 @@ export interface FileRoutesByFullPath {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
+  '/storage': typeof AppStorageRoute
   '/tools': typeof AppToolsRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -362,6 +369,7 @@ export interface FileRoutesByTo {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
+  '/storage': typeof AppStorageRoute
   '/tools': typeof AppToolsRoute
   '/': typeof AppIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
   '/_app/states': typeof AppStatesRoute
+  '/_app/storage': typeof AppStorageRoute
   '/_app/tools': typeof AppToolsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
@@ -463,6 +472,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
+    | '/storage'
     | '/tools'
     | '/assets/$assetId'
     | '/changes/$changeId'
@@ -510,6 +520,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
+    | '/storage'
     | '/tools'
     | '/'
     | '/assets/$assetId'
@@ -559,6 +570,7 @@ export interface FileRouteTypes {
     | '/_app/sources'
     | '/_app/staging'
     | '/_app/states'
+    | '/_app/storage'
     | '/_app/tools'
     | '/_app/'
     | '/_app/assets/$assetId'
@@ -741,6 +753,13 @@ declare module '@tanstack/react-router' {
       path: '/states'
       fullPath: '/states'
       preLoaderRoute: typeof AppStatesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/storage': {
+      id: '/_app/storage'
+      path: '/storage'
+      fullPath: '/storage'
+      preLoaderRoute: typeof AppStorageRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/tools': {
@@ -946,6 +965,7 @@ interface AppRouteChildren {
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
   AppStatesRoute: typeof AppStatesRoute
+  AppStorageRoute: typeof AppStorageRoute
   AppToolsRoute: typeof AppToolsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
@@ -993,6 +1013,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,
   AppStatesRoute: AppStatesRoute,
+  AppStorageRoute: AppStorageRoute,
   AppToolsRoute: AppToolsRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,

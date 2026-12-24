@@ -8,6 +8,7 @@ export function Bars({
   name,
   value,
   strong = false,
+  says = (size) => size.toLocaleString('en-GB', { maximumFractionDigits: 2 }),
 }: {
   label: string
   rows: Array<Record<string, unknown>>
@@ -15,6 +16,8 @@ export function Bars({
   value: string
   /** Show the longest bar in colour. */
   strong?: boolean
+  /** How a value is written beside its bar. */
+  says?: (value: number) => string
 }) {
   const sizes = rows.map((row) => Number(row[value] ?? 0))
   const most = Math.max(...sizes, 0)
@@ -46,7 +49,7 @@ export function Bars({
               />
             </span>
             <span className="min-w-14 text-right font-mono text-[12.5px]">
-              {size.toLocaleString('en-GB', { maximumFractionDigits: 2 })}
+              {says(size)}
             </span>
           </li>
         )

@@ -1,6 +1,47 @@
-# Maintain an Iceberg table
+# Maintain a table
 
-Tables get slower and larger as you write to them. Each write adds files, and files that no longer belong to the table stay in the bucket. Two jobs fix that:
+Tables get slower and larger as you write to them. Each write adds files, and files that no longer belong to the table stay in the bucket. Tidying a table fixes both.
+
+## See what takes up space
+
+In Observatory, open **Lakehouse**, then **Storage**. It lists every table by size and marks the ones worth tidying: those in many small files, and those with old versions that take space. **On this computer** shows what else fills the disk, such as backups and container images. Only administrators see this page.
+
+From a terminal:
+
+```bash
+uv run phlo storage show
+```
+
+```text
+41.0 GB free of 270.6 GB
+
+412 tables, 18.4 GB
+     6.2 GB  raw.machine_readings (2114 files, many small files)
+     3.1 GB  raw.stock_levels (12 files, 9.6 GB of old versions)
+```
+
+## Tidy a table
+
+Select **Tidy it** on the page, or run:
+
+```bash
+uv run phlo storage tidy raw.machine_readings
+```
+
+This does two things:
+
+- It joins small files into larger ones, so queries open fewer files. Rows do not change, and people can read the table meanwhile.
+- It deletes versions older than seven days. You cannot query those versions or go back to them afterwards. `--keep-days 30` keeps them for longer.
+
+`--check` says what would go, and changes nothing. You can name several tables at once.
+
+Joining small files writes new ones, and the old ones become an old version. An Iceberg table is therefore larger at first, and smaller once those files are older than the days you keep.
+
+A DuckLake lake keeps one history for all tables. Deleting the old versions of one table deletes those of every table.
+
+## Plan each step for an Iceberg table
+
+When you want to see the exact files before anything is deleted, or set limits, use a plan. There are two jobs:
 
 | Job | `--operation` | What it does |
 | --- | --- | --- |
@@ -11,7 +52,7 @@ A third, `snapshot_expiry`, drops old table versions. With Nessie, the default c
 
 Every job is a plan first. Nothing changes until you apply the plan.
 
-## See which tables need it
+### See which tables need it
 
 ```bash
 uv run phlo operations maintenance inventory
@@ -19,7 +60,7 @@ uv run phlo operations maintenance inventory
 
 Each line has the table's file count, size and row count. A table with thousands of files and few megabytes is worth compacting.
 
-## Compact a table
+### Compact a table
 
 Save a plan:
 
@@ -44,7 +85,7 @@ Maintenance compact on raw.events: succeeded
 
 Compaction changes files, not rows. Readers see the same data before, during and after.
 
-## Delete files nothing uses
+### Delete files nothing uses
 
 This job deletes, so it needs limits. Set the age a file must have, and the most it may remove:
 
@@ -62,7 +103,7 @@ uv run phlo operations maintenance plan \
 
 Read the list, then apply the plan as above. The files cannot be brought back, except from a [backup](back-up-and-restore.md).
 
-## When a plan is refused
+### When a plan is refused
 
 | Reason | What to do |
 | --- | --- |
