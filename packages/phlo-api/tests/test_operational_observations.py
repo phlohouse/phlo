@@ -916,6 +916,12 @@ def test_what_the_recorder_saw_shows_services_the_api_cannot_ask_about(monkeypat
     assert {item.status for item in stale.values()} == {"unknown"}
     assert {item.reason for item in stale.values()} == {"not_watched"}
 
+    # A project that moved off containers still has the record of the ones it had.
+    (tmp_path / "phlo.yaml").write_text("infrastructure:\n  container_backend: none\n")
+    clear_config_cache()
+    assert v1._recorded_service_snapshots(target) == {}
+    clear_config_cache()
+
 
 def test_the_services_of_a_stack_without_containers_are_its_processes(monkeypatch, tmp_path):
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))

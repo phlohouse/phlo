@@ -13,12 +13,13 @@ or ran out of memory.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from time import monotonic
+from typing import Protocol
 
-from phlo.infrastructure.container_activity import ContainerActivity, ContainerDetail
+from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import (
     ContainerUsage,
     ContainerUsageSample,
@@ -128,6 +129,8 @@ class ServiceSnapshot:
     available: bool = True
     note: str = ""
     usage_available: bool = True
+    # What the runtime does not count for any service: ``network``, ``disk``.
+    not_counted: tuple[str, ...] = ()
 
     @property
     def cpu_total(self) -> float:
@@ -150,12 +153,19 @@ class ServiceSnapshot:
         return sum(row.disk_rate or 0.0 for row in self.rows)
 
 
+class ServiceRuntime(Protocol):
+    """What runs the services: a container runtime, or this computer."""
+
+    def project_container_details(self, project_name: str, /) -> list[ContainerDetail]:
+        """The present state of every service."""
+
+
 class ServiceMonitor:
     """Samples a project's services and remembers enough to show change."""
 
     def __init__(
         self,
-        runtime: ContainerActivity,
+        runtime: ServiceRuntime,
         project_name: str,
         *,
         available: Callable[[], tuple[bool, str | None]] | None = None,
@@ -171,7 +181,7 @@ class ServiceMonitor:
         self.capacity: RuntimeCapacity | None = None
         self._clock = clock
         self._rows: dict[str, ServiceRow] = {}
-        self._totals: dict[str, tuple[float, tuple[int, int, int, int]]] = {}
+        self._totals: dict[str, tuple[float, tuple[int | None, ...]]] = {}
         self.cpu_history: deque[float] = deque(maxlen=HISTORY)
         self.memory_history: deque[float] = deque(maxlen=HISTORY)
         self.network_history: deque[float] = deque(maxlen=HISTORY)
@@ -224,6 +234,7 @@ class ServiceMonitor:
             rows=rows,
             changes=changes if self._sampled else [],
             usage_available=usage_available,
+            not_counted=_not_counted(usage or []),
             note="" if usage_available else "This container runtime cannot report usage.",
         )
         self.cpu_history.append(snapshot.cpu_total)
@@ -294,17 +305,34 @@ class ServiceMonitor:
             sample.disk_write_bytes,
         )
         last = self._totals.get(row.container)
-        if (
-            last is not None
-            and moment > last[0]
-            and all(now >= before for now, before in zip(totals, last[1], strict=True))
-        ):
-            elapsed = moment - last[0]
-            rates = [(now - before) / elapsed for now, before in zip(totals, last[1], strict=True)]
-            row.net_in_rate, row.net_out_rate, row.disk_read_rate, row.disk_write_rate = rates
+        if last is not None and moment > last[0]:
+            rates = _rates(totals, last[1], moment - last[0])
+            if rates is not None:
+                row.net_in_rate, row.net_out_rate, row.disk_read_rate, row.disk_write_rate = rates
         self._totals[row.container] = (moment, totals)
         row.cpu_history.append(sample.cpu_percent)
         row.memory_history.append(float(sample.memory_bytes))
+
+
+def _not_counted(usage: Sequence[ContainerUsageSample]) -> tuple[str, ...]:
+    if not usage:
+        return ()
+    network = any(one.net_rx_bytes is not None for one in usage)
+    disk = any(one.disk_read_bytes is not None for one in usage)
+    return (*(() if network else ("network",)), *(() if disk else ("disk",)))
+
+
+def _rates(
+    totals: Sequence[int | None], before: Sequence[int | None], seconds: float
+) -> list[float | None] | None:
+    """How fast each total grew, or None when one went down: the service started again."""
+    pairs = [
+        None if now is None or then is None else now - then
+        for now, then in zip(totals, before, strict=True)
+    ]
+    if any(grown is not None and grown < 0 for grown in pairs):
+        return None
+    return [None if grown is None else grown / seconds for grown in pairs]
 
 
 def _newest_per_service(details: Iterable[ContainerDetail]) -> list[ContainerDetail]:

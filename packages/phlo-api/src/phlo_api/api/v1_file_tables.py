@@ -56,6 +56,7 @@ from pydantic import AwareDatetime, Field, ValidationError, model_validator
 from phlo_api import activity, engine_columns, sample_orders
 from phlo_api.api import v1_assets
 from phlo_api.api import v1_uploads as uploads
+from phlo_api.api.authorization import get_authorization_backend
 from phlo_api.api.operation_controls import (
     audit_operation,
     enforce_rate_limit,
@@ -63,7 +64,7 @@ from phlo_api.api.operation_controls import (
     project_root,
     require_scope,
 )
-from phlo_api.api.v1 import _target
+from phlo_api.api.v1 import _target, is_allowed
 from phlo_api.errors import (
     BackendUnavailableError,
     ConflictError,
@@ -332,12 +333,15 @@ def _suggested(idea: CheckIdea) -> SuggestedCheck:
     )
 
 
-def _may_read_files(request: Request) -> bool:
+def _may_read_rows(request: Request, env: Environment) -> bool:
+    """Whether someone may see what is in the files: those who may ask questions of the data."""
     try:
         require_scope(request, "project:write")
     except HTTPException:
         return False
-    return True
+    return get_authorization_backend() is None or is_allowed(
+        request, env, "dataset.query", "project"
+    )
 
 
 def _column(column: CsvColumn, contents: CsvContents, *, may_read: bool) -> FileTableColumn:
@@ -371,7 +375,7 @@ def _view(request: Request, env: Environment, spec: CsvTable) -> FileTable:
     provider = kind["provider"] if kind else ""
     contract = contract_path(spec.table)
     names = {file.name for file in contents.files}
-    may_read = _may_read_files(request)
+    may_read = _may_read_rows(request, env)
     sample = _is_sample(contents)
     return FileTable(
         env=env,

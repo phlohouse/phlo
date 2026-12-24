@@ -7,6 +7,7 @@ import { getAuditLog } from '@/lib/data/api/admin'
 import { auditLogCsv, signatureEvidence } from '@/lib/audit-log'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { counted, number } from '@/lib/words'
+import { AdminsOnly } from '@/components/host/admins-only'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { AuditDetail } from '@/components/settings/audit-detail'
@@ -76,7 +77,7 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
 })
 
 type AuditSearch = Partial<ReturnType<typeof Route.useSearch>>
-type Page = Awaited<ReturnType<typeof getAuditLog>>
+type Page = NonNullable<Awaited<ReturnType<typeof getAuditLog>>>
 
 function save(page: Page) {
   const body = auditLogCsv(page.items, page.signatures)
@@ -155,6 +156,16 @@ const columns = (
 
 function AuditLogPage() {
   const page = Route.useLoaderData()
+  return page ? (
+    <AuditLog page={page} />
+  ) : (
+    <AdminsOnly page="Audit log" title="Only admins read the audit log">
+      It says what each person and service did.
+    </AdminsOnly>
+  )
+}
+
+function AuditLog({ page }: { page: Page }) {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()

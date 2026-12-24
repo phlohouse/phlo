@@ -218,8 +218,8 @@ def _describe(services: list[ServiceUsage]) -> None:
 
 def _reader(root: Path) -> Callable[[], list[ServiceUsage]]:
     if runs_without_containers(root):
-        processors = _Processors()
-        return lambda: _processes(root, processors)
+        processors = Processors()
+        return lambda: service_usage(root, processors, list_processes())
     backend = select_project_container_backend()
     project = get_project_name()
 
@@ -267,9 +267,9 @@ def service_processes(root: Path) -> dict[str, bool]:
     }
 
 
-def _processes(root: Path, processors: _Processors) -> list[ServiceUsage]:
+def service_usage(root: Path, processors: Processors, listed: list[Process]) -> list[ServiceUsage]:
     """Each service is a process with a group of its own; what the group uses, it uses."""
-    memory, cpu = Counter[int](), processors.since_last_time(listed := _listed())
+    memory, cpu = Counter[int](), processors.since_last_time(listed)
     for process in listed:
         memory[process.group] += process.memory_bytes
     services = []
@@ -303,7 +303,9 @@ def _alive(pid: int) -> bool:
 
 
 @dataclass(frozen=True)
-class _Process:
+class Process:
+    """One process, and the group it belongs to."""
+
     pid: int
     group: int
     memory_bytes: int
@@ -311,7 +313,7 @@ class _Process:
     seconds: float
 
 
-def _listed() -> list[_Process]:
+def list_processes() -> list[Process]:
     """Every process of this computer."""
     if os.name == "nt":
         return []
@@ -327,7 +329,7 @@ def _listed() -> list[_Process]:
         with contextlib.suppress(ValueError):
             pid, group, kilobytes, spent = line.split()
             processes.append(
-                _Process(int(pid), int(group), int(kilobytes) * 1024, _spent(int(pid), spent))
+                Process(int(pid), int(group), int(kilobytes) * 1024, _spent(int(pid), spent))
             )
     return processes
 
@@ -345,14 +347,15 @@ def _spent(pid: int, spent: str) -> float:
     return int(days or 0) * 86_400 + seconds
 
 
-class _Processors:
+class Processors:
     """How busy each group of processes was between one reading and the next."""
 
     def __init__(self) -> None:
+        """Start with no reading."""
         self._before: dict[int, float] = {}
         self._at: float | None = None
 
-    def since_last_time(self, processes: list[_Process]) -> dict[int, float]:
+    def since_last_time(self, processes: list[Process]) -> dict[int, float]:
         """A share of one core by group, like a container's. Nothing the first time."""
         now, shares = time.monotonic(), defaultdict[int, float](float)
         if self._at is not None and now > self._at:

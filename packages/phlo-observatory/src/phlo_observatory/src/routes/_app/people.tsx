@@ -10,6 +10,7 @@ import {
 } from '@/components/access/access-pane'
 import { CheckAccess } from '@/components/access/check-access'
 import { CommandLine } from '@/components/activity/command-line'
+import { AdminsOnly } from '@/components/host/admins-only'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
@@ -98,6 +99,16 @@ function grouped(access: AdminAccess, people: Array<Person>): Array<Group> {
 
 function PeoplePage() {
   const { access, now } = Route.useLoaderData()
+  return access ? (
+    <Everyone access={access} now={now} />
+  ) : (
+    <AdminsOnly page="People and access" title="Only admins see who has access">
+      Your own role is under your name. Ask an admin if you need another.
+    </AdminsOnly>
+  )
+}
+
+function Everyone({ access, now }: { access: AdminAccess; now: string }) {
   const router = useRouter()
   const [ask, setAsk] = React.useState<AccessAsk | null>(null)
   const people = everyone(access)

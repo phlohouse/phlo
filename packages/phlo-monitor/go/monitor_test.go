@@ -440,6 +440,18 @@ func TestTheGraphsAreBack(t *testing.T) {
 	}
 }
 
+func TestWhatNobodyCountsIsNotShownAsNothing(t *testing.T) {
+	m, _ := fedModel(t, 150, 46)
+	m.take(mustDecode(t, strings.Replace(servicesLine, `"rows"`, `"not_counted":["network"],"rows"`, 1)))
+	if !m.draw().contains("not counted") {
+		t.Error("the network shows a number that nobody counted")
+	}
+	m.key("5")
+	if m.draw().contains("net ") {
+		t.Error("the service panel shows a network rate that nobody counted")
+	}
+}
+
 func TestASourceThatWasNeverAttachedIsNeverAllGood(t *testing.T) {
 	var asked []request
 	m := newModel(testPalette(), func(r request) int { asked = append(asked, r); return len(asked) })

@@ -598,21 +598,23 @@ try {
     true,
   )
   await capture('09-narrow-recovered')
-  for (const path of [
-    '/api/v1/run-activity',
-    '/api/v1/admin/settings',
-    '/api/v1/readiness',
+  const failed = "Couldn't load this page"
+  for (const [path, title, words] of [
+    ['/api/v1/run-activity', failed, /Your account does not have permission/],
+    [
+      '/api/v1/admin/settings',
+      'Only admins see the settings',
+      /Ask one of them/,
+    ],
+    ['/api/v1/readiness', failed, /Your account does not have permission/],
   ]) {
     fixture.controls.overrides.set(path, {
       status: 403,
       body: { error: { code: 'authorization_denied', message: 'Denied.' } },
     })
     await browser('open', `${base}/settings?env=staging`)
-    await browser('wait', '--text', "Couldn't load this page")
-    assert.match(
-      (await browser('get', 'text', 'body')).text,
-      /Your account does not have permission/,
-    )
+    await browser('wait', '--text', title)
+    assert.match((await browser('get', 'text', 'body')).text, words)
     fixture.controls.overrides.clear()
   }
   writeFileSync(
