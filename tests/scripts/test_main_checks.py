@@ -29,6 +29,12 @@ def _run(number: int, conclusion: str | None) -> dict:
         # No green run yet: from before the first run on.
         ([_run(5, None), _run(4, "failure")], "parent-of-sha4"),
         ([_run(5, None)], "parent-of-sha5"),
+        # Many were cancelled while they waited, so the green one is pages back.
+        (
+            [_run(5000, None), *[_run(n, "cancelled") for n in range(4999, 4700, -1)]]
+            + [_run(3, "success")],
+            "sha3",
+        ),
         # A green run that is run again does not take itself for proof.
         ([_run(5, "success"), _run(3, "success")], "sha3"),
     ],
@@ -38,10 +44,14 @@ def test_a_run_starts_from_the_last_green_one(monkeypatch, runs, expected) -> No
         if "/commits/" in path:
             return {"parents": [{"sha": f"parent-of-{path.rsplit('/', 1)[1]}"}]}
         assert "optional-checks.yml/runs?branch=main&event=push" in path
-        return {"workflow_runs": runs}
+        listed = [r for r in runs if "status=success" not in path or r["conclusion"] == "success"]
+        page = int(path.rsplit("&page=", 1)[1]) if "&page=" in path else 1
+        start = 100 * (page - 1)
+        return {"total_count": len(listed), "workflow_runs": listed[start : start + 100]}
 
     monkeypatch.setattr(main_checks.github, "api", api)
-    assert main_checks.last_green_commit(5) == expected
+    this = 5000 if len(runs) > 100 else 5
+    assert main_checks.last_green_commit(this) == expected
 
 
 def test_a_lost_answer_is_asked_for_again_and_then_fails(monkeypatch) -> None:
@@ -91,6 +101,10 @@ def test_main_runs_one_at_a_time_and_every_lane_is_reported() -> None:
     report = jobs["report"]
     assert set(report["needs"]) == set(jobs) - {"report"}
     assert report["if"] == "${{ !cancelled() && github.event_name == 'push' }}"
+    # Without the details, the issue still opens.
+    details, issue = report["steps"][1:]
+    assert details["continue-on-error"] is True
+    assert issue["uses"] == "./.github/actions/report-red-run"
     for result in ("failure", "cancelled"):
         assert f"contains(needs.*.result, '{result}')" in report["env"]["RED"]
 

@@ -225,6 +225,8 @@ jobs:
       - name: Name the failed jobs and the merges they cover
         id: details
         if: env.RED == 'true'
+        # The issue must open without them too.
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ needs.select.outputs.base }}

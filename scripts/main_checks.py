@@ -42,18 +42,15 @@ def last_green_commit(run_id: int) -> str:
     Until there is one, everything merged since the first run is unproven, so this is
     the commit before that run's.
     """
-    runs = _retried(
-        github.api,
-        f"repos/{github.REPOSITORY}/actions/workflows/{WORKFLOW}/runs"
-        "?branch=main&event=push&per_page=100",
-    )["workflow_runs"]
-    earlier = [run for run in runs if run["id"] <= run_id]
-    if not earlier:
-        raise ValueError(f"GitHub does not list run {run_id} of {WORKFLOW}")
-    green = [run for run in earlier if run["id"] < run_id and run["conclusion"] == "success"]
-    if green:
-        return max(green, key=lambda run: run["id"])["head_sha"]
-    first = min(earlier, key=lambda run: run["id"])["head_sha"]
+    listing = f"repos/{github.REPOSITORY}/actions/workflows/{WORKFLOW}/runs?branch=main&event=push"
+    # Asked for by result: most runs are cancelled while they wait, so it can be far back.
+    green = _retried(github.api, f"{listing}&status=success&per_page=100")["workflow_runs"]
+    if before := [run for run in green if run["id"] < run_id]:
+        return max(before, key=lambda run: run["id"])["head_sha"]
+    runs = _retried(github.pages, listing, "workflow_runs")
+    if not runs:
+        raise ValueError(f"GitHub lists no run of {WORKFLOW} on main")
+    first = min(runs, key=lambda run: run["id"])["head_sha"]
     return _retried(github.api, f"repos/{github.REPOSITORY}/commits/{first}")["parents"][0]["sha"]
 
 
