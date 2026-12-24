@@ -190,6 +190,13 @@ def context(monkeypatch, tmp_path):
     return run, report, download, write, tmp_path, store, jobs
 
 
+def test_a_run_that_waits_for_a_runner_for_its_next_job_is_accepted(context):
+    run, _, _, _, _, store, _ = context
+    run["status"] = "queued"
+    risk.handoff(10, 2, SHA)
+    assert len(store.issues) == 1
+
+
 def test_handoff_schema_and_deduplication(context):
     _, report, _, _, _, store, _ = context
     assert risk.valid_report(report, SHA)
@@ -216,7 +223,7 @@ def test_handoff_schema_and_deduplication(context):
         {"repository": {"full_name": "foreign/phlo"}},
         {"event": "workflow_dispatch"},
         {"head_branch": "feature"},
-        {"status": "queued"},
+        {"status": "action_required"},
         {"head_sha": "b" * 40},
         {"run_attempt": 1},
     ],

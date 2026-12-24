@@ -509,6 +509,19 @@ def test_each_test_file_is_imported_and_run_by_exactly_one_shard(tmp_path) -> No
     assert sorted(seen) == sorted(files)
 
 
+def test_one_shard_runs_all_tests_of_a_package(tmp_path) -> None:
+    """A test that breaks next to its package's other tests has to meet them here."""
+    (tmp_path / "pytest.ini").write_text("[pytest]\ntestpaths = tests packages/*/tests\n")
+    package = {f"packages/one/tests/{name}.py" for name in ("test_a", "test_b", "deeper/test_c")}
+    for name in package | {f"tests/test_{i}.py" for i in range(9)}:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"def test_case():\n    print('ran {name}')\n")
+    runs = [_run_shard(tmp_path, index).stdout for index in range(3)]
+    ran = [package & set(re.findall(r"ran (\S+)", output)) for output in runs]
+    assert sorted(ran, key=len) == [set(), set(), package]
+
+
 def test_a_test_outside_the_shard_plan_stops_the_run(tmp_path) -> None:
     (tmp_path / "conftest.py").write_text(
         "import pytest\n"

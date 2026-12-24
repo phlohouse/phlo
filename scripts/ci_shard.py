@@ -3,6 +3,9 @@
 Importing every test file costs a job minutes, more than half of the time some
 jobs took, so a job skips the files of other jobs before importing them. Each
 job works out the same split from the file names and their source alone.
+
+The tests of one package stay together. A test that fails once another file of its
+package is imported would otherwise pass here and fail at night.
 """
 
 from __future__ import annotations
@@ -83,6 +86,12 @@ def file_weight(name: str, source: str) -> float:
     return SLOW_FILES.get(name, 1 + 0.1 * len(_TEST.findall(source)))
 
 
+def package_of(name: str) -> str:
+    """Name what has to stay in one job: a package's tests, or a single other file."""
+    parts = name.split("/")
+    return "/".join(parts[:3]) if parts[0] == "packages" and len(parts) > 3 else name
+
+
 def plan_files(config: pytest.Config) -> dict[Path, int]:
     """Give every test file under the requested paths a shard."""
     count = config.getoption("--ci-shard-count")
@@ -101,9 +110,12 @@ def plan_files(config: pytest.Config) -> dict[Path, int]:
         file: file.relative_to(root).as_posix() if file.is_relative_to(root) else str(file)
         for file in files
     }
-    weights = {name: file_weight(name, file.read_text("utf-8")) for file, name in names.items()}
+    weights: dict[str, float] = {}
+    for file, name in names.items():
+        unit = package_of(name)
+        weights[unit] = weights.get(unit, 0) + file_weight(name, file.read_text("utf-8"))
     shards = balanced_shards(weights, count)
-    return {file: shards[name] for file, name in names.items()}
+    return {file: shards[package_of(name)] for file, name in names.items()}
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
