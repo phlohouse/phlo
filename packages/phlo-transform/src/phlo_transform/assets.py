@@ -446,12 +446,13 @@ def _column_lineage_metadata(
             if not isinstance(input_ref, str):
                 continue
             relation, _, column_name = input_ref.rpartition(".")
-            asset_key = keys.get(relation) or workspace.source_assets.get(relation)
-            if not relation or not column_name or asset_key is None:
+            if not relation or not column_name:
                 continue
-            dependency = TableColumnDep(asset_key=asset_key, column_name=column_name)
-            if dependency not in dependencies:
-                dependencies.append(dependency)
+            upstream = [keys[relation]] if relation in keys else workspace.assets_behind(relation)
+            for asset_key in upstream:
+                dependency = TableColumnDep(asset_key=asset_key, column_name=column_name)
+                if dependency not in dependencies:
+                    dependencies.append(dependency)
         if dependencies:
             lineage[name] = dependencies
 
@@ -797,6 +798,11 @@ def build_workspace_asset_specs(
                     ),
                 },
                 deps=deps,
+                reads={
+                    source: None
+                    for source in model.sources
+                    if source not in workspace.source_assets
+                },
                 partitions=PartitionSpec(kind="daily") if model.partition_column else None,
                 checks=_check_specs(workspace, model, key),
                 run=RunSpec(

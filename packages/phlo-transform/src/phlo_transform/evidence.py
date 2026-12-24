@@ -112,16 +112,22 @@ class RunEvents:
         """Map each selected asset key to the relation the engine writes."""
         return {key: model.target for key, model in self._models.items()}
 
+    def tables_read(self) -> dict[str, dict[str, list[str]]]:
+        """Return which source tables each model reads from each asset that writes them."""
+        readers: dict[str, dict[str, list[str]]] = {}
+        for key, model in self._models.items():
+            for source in model.sources:
+                for asset in self._workspace.assets_behind(source):
+                    readers.setdefault(key, {}).setdefault(asset, []).append(source)
+        return readers
+
     def edges(self) -> list[tuple[str, str]]:
         """Return upstream asset -> model asset edges for the selected models."""
         edges: list[tuple[str, str]] = []
         for key, model in self._models.items():
             upstream = [self._keys[dep] for dep in model.depends_on if dep in self._keys]
-            upstream.extend(
-                self._workspace.source_assets[source]
-                for source in model.sources
-                if source in self._workspace.source_assets
-            )
+            for source in model.sources:
+                upstream.extend(self._workspace.assets_behind(source))
             for source in dict.fromkeys(upstream):
                 edges.append((source, key))
         return edges
@@ -153,7 +159,11 @@ class RunEvents:
             self._lineage.emit_edges(
                 edges=edges,
                 asset_keys=list(self._models),
-                metadata={"source": TOOL, "relations": self.relations()},
+                metadata={
+                    "source": TOOL,
+                    "relations": self.relations(),
+                    "tables_read": self.tables_read(),
+                },
                 operation_id=f"transform:{report.get('run_id') or 'run'}",
             )
 

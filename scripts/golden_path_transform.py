@@ -114,12 +114,6 @@ def _setup_venv(run: GoldenPathRun) -> Path:
 
 def _write_workspace(project_dir: Path) -> None:
     """Add a phlo-transform model with two workspace tests over the ingested events."""
-    config = project_dir / "phlo.toml"
-    config.write_text(
-        config.read_text(encoding="utf-8")
-        + '\n[phlo_transform.sources]\n"raw.events" = "dlt_events"\n',
-        encoding="utf-8",
-    )
     _write_summary(project_dir, factor="")
     write_file(project_dir / "transforms" / "marts" / "events_daily.sql", DAILY_SQL.lstrip())
     write_file(project_dir / "transforms" / "stg_events.sql", STAGING_SQL)

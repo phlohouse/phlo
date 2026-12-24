@@ -37,14 +37,15 @@ workflows/transforms/native/
 default_namespace = "analytics"
 default_materialization = "table"
 
-# Optional: keep ingestion -> transform dependency edges in the orchestrator.
-[phlo_transform.sources]
-"raw.orders" = "sling_orders"
-
 # Optional: rebuild models on a schedule (UTC), by name or pattern.
 [phlo_transform.schedules]
 "*" = "0 6 * * *"
 ```
+
+A model runs after every asset that declares it writes a table the model reads.
+For a table whose writer cannot declare that, such as an asset defined straight
+in the orchestrator, name it: `"raw.orders" = "my_asset"` under
+`[phlo_transform.sources]`.
 
 Discovery checks `PHLO_TRANSFORM_ROOT`, then `transforms/`,
 `workflows/transforms/`, and `phlo.toml` files under those trees. More than one

@@ -15,6 +15,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+from phlo.capabilities.registry import assets_read_through
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 from phlo.workflow_validation import cron_problems
@@ -113,6 +114,13 @@ class TransformWorkspace:
         ]
         return fitting[-1] if fitting else None
 
+    def assets_behind(self, source: str) -> list[str]:
+        """Return the assets that write a source table: the one the project names, or
+        else every asset that declares it writes the table."""
+
+        named = self.source_assets.get(source)
+        return [named] if named else assets_read_through(source)
+
     def model(self, name: str) -> WorkspaceModel | None:
         """Return a model by logical name."""
 
@@ -190,12 +198,13 @@ def find_workspace(project_root: Path, settings: TransformSettings) -> Path | No
 
 
 def load_source_assets(root: Path) -> dict[str, str]:
-    """Read the provider-owned source-to-ingestion-asset map from ``phlo.toml``.
+    """Read which asset writes a source table, where the project says so itself.
 
-    ``[phlo_transform.sources]`` maps a workspace source (``raw.c360_orders``)
-    to the Phlo asset that produces it (``sling_c360_orders``). The engine
-    ignores the table; it exists so orchestrators keep the ingestion ->
-    transform dependency edges when a project switches providers.
+    An asset that loads a table declares it, so most projects need no entry.
+    ``[phlo_transform.sources]`` is for a table whose writer Phlo cannot know,
+    such as an asset defined straight in the orchestrator. It maps the source
+    (``raw.orders``) to that asset's key and wins over what assets declare. The
+    engine ignores it.
     """
 
     sources = _provider_table(root, "sources")

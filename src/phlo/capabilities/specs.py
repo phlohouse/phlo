@@ -265,6 +265,13 @@ class AssetSpec:
     resources: set[str] = field(default_factory=set)
     run: RunSpec | None = None
     checks: list[AssetCheckSpec] = field(default_factory=list)
+    reads: dict[str, str | None] = field(default_factory=dict)
+    """The ``schema.table`` names the asset reads without knowing which assets write them.
+
+    The capability registry adds every asset that writes one of them to ``deps``.
+    The value is the key to depend on when no asset writes the table, or None to
+    depend on nothing.
+    """
 
 
 @dataclass(frozen=True, slots=True)

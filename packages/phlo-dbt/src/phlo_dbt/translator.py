@@ -34,6 +34,7 @@ from phlo.logging import get_logger
 from phlo.retention import RETENTION_METADATA_KEY, normalize_retention, retention_metadata
 
 from phlo_dbt.settings import DbtDescriptionSettings, DbtTranslatorSettings, get_settings
+from phlo_dbt.sources import named_asset
 
 logger = get_logger(__name__)
 _SQL_READ_CHARS = 16 * 1024
@@ -233,8 +234,7 @@ class DbtSpecTranslator:
         multi-project federation; it defaults to the globally activated project.
         ``key_prefix`` namespaces asset keys with the dbt project name (e.g.
         ``sales.deal_pipeline``) and applies only to a project's own resources
-        — sources keep their explicit ``phlo_asset_key`` override, ``dlt_``
-        binding, or source-qualified key so cross-provider references resolve.
+        — sources keep their explicit ``phlo_asset_key`` or source-qualified key.
         """
         self._project_dir = project_dir
         self._key_prefix = key_prefix
@@ -242,10 +242,11 @@ class DbtSpecTranslator:
     def get_asset_key(self, dbt_resource_props: Mapping[str, Any]) -> str:
         """Build the canonical asset key from dbt manifest properties.
 
-        Sources yield "{source_name}.{name}", or "dlt_{name}" when the source
-        is dagster_assets or starts with raw_; an explicit asset_key override
-        in meta wins. Other resources use their own name, prefixed with the
-        configured key prefix when one is set.
+        Sources yield the asset key named in meta, else "{source_name}.{name}".
+        Which asset really writes an unnamed source is known only once every
+        provider has registered its assets: see ``phlo_dbt.sources``. Other
+        resources use their own name, prefixed with the configured key prefix
+        when one is set.
         """
         resource_type = dbt_resource_props.get("resource_type")
         is_source = resource_type == "source" or (
@@ -255,14 +256,7 @@ class DbtSpecTranslator:
         if is_source:
             source_name = str(dbt_resource_props["source_name"])
             table_name = str(dbt_resource_props["name"])
-            meta = dbt_resource_props.get("meta")
-            if isinstance(meta, Mapping):
-                explicit_key = meta.get("phlo_asset_key") or meta.get("asset_key")
-                if explicit_key:
-                    return str(explicit_key)
-            if source_name == "dagster_assets" or source_name.startswith("raw_"):
-                return f"dlt_{table_name}"
-            return f"{source_name}.{table_name}"
+            return named_asset(dbt_resource_props) or f"{source_name}.{table_name}"
 
         name = str(dbt_resource_props["name"])
         if self._key_prefix:

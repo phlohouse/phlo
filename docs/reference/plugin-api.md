@@ -246,6 +246,8 @@ Raise `LogStoreUnavailableError` if the tool cannot be reached, and `LogStoreRes
 | `check_workflow(workflow)` | Looks for mistakes in a workflow file. An `error` makes the file invalid, a `warning` is shown. |
 | `build_row_asset(request)` | Makes an asset that loads rows from Python, for other packages to use. |
 
+Say which tables an asset writes in its `metadata`, with the schema: `"phlo/relation": "raw.orders"` for one table, or `"output_tables": ["raw.orders", "raw.customers"]` for several. Models that read those tables then run after it, whichever tool builds them, and checks on a table run with the asset that writes it.
+
 `SourceConnectorPlugin` reads records from somewhere:
 
 | Method | Returns |
@@ -274,7 +276,7 @@ Raise `LogStoreUnavailableError` if the tool cannot be reached, and `LogStoreRes
 
 | Method | Returns |
 | --- | --- |
-| `get_asset_retriever()` | A function that returns the models as assets. |
+| `get_asset_retriever()` | A function that returns the models as assets. Put the tables a model reads in `AssetSpec(reads={"raw.orders": None})`, and Phlo finds the assets that write them. |
 | `get_cli_plugin()` | Its commands. |
 | `get_compiler()` | A function that turns a model into SQL. |
 | `get_manifest_loader()` | A function that reads the tool's description of the project. |

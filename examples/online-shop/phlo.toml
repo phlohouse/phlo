@@ -3,19 +3,6 @@
 [transform]
 default_materialization = "table"
 
-# Map each source table to the Phlo asset that writes it, so the orchestrator
-# runs ingestion before the transforms that read it. For example:
-# [phlo_transform.sources]
-# "raw.events" = "dlt_events"
-
-
-[phlo_transform.sources]
-"raw.products" = "dlt_products"
-"raw.customers" = "dlt_customers"
-"raw.orders" = "dlt_orders"
-"raw.order_items" = "dlt_order_items"
-"raw.payments" = "dlt_payments"
-
 
 [phlo_transform.schedules]
 "*" = "0 6 * * *"

@@ -41,17 +41,7 @@ The report then lists what is left for you:
 
 - **Port by hand**: SQL that will not run, with a suggestion where there is one. Files with `{% if %}` or `{% for %}` blocks are always yours to change.
 - **Notes**: settings that now do nothing, such as `snowflake_warehouse` and `cluster_by`, and a `require-dbt-version` that does not allow the version Phlo uses.
-- **Source tables**: every table the project reads. Load each one, and name the asset that loads it with `phlo_asset_key`, so the models run after it:
-
-```yaml
-sources:
-  - name: shop
-    schema: raw
-    tables:
-      - name: orders
-        meta:
-          phlo_asset_key: dlt_orders
-```
+- **Source tables**: every table the project reads. Load each one into the same schema. Phlo sees which load writes which table, so the models run after it.
 
 ## 3. Check the SQL
 

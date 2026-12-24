@@ -289,11 +289,6 @@ PHLO_TRANSFORM_WORKSPACE = """# Phlo Transform workspace. SQL models live in tra
 # workflows/NAME/transforms/; each file is one model named after its path.
 [transform]
 default_materialization = "table"
-
-# Map each source table to the Phlo asset that writes it, so the orchestrator
-# runs ingestion before the transforms that read it. For example:
-# [phlo_transform.sources]
-# "raw.events" = "dlt_events"
 """
 
 

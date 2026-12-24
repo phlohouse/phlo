@@ -290,6 +290,7 @@ def _register_sling_asset(
             "source_name": repl_config.stream_name,
             "stream_name": repl_config.stream_name,
             "table_name": repl_config.table_name,
+            **({"phlo/relation": repl_config.relation} if repl_config.relation else {}),
             "write_mode": repl_config.mode,
             "source_conn": repl_config.source_conn,
             "mode": repl_config.mode,
