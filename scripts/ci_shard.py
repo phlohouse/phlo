@@ -111,7 +111,9 @@ def plan_files(config: pytest.Config) -> dict[Path, int]:
         for file in files
     }
     weights: dict[str, float] = {}
-    for file, name in names.items():
+    # In one order everywhere: each worker makes the plan itself, and a sum of fractions
+    # depends on the order.
+    for file, name in sorted(names.items(), key=lambda item: item[1]):
         unit = package_of(name)
         weights[unit] = weights.get(unit, 0) + file_weight(name, file.read_text("utf-8"))
     shards = balanced_shards(weights, count)

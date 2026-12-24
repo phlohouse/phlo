@@ -522,6 +522,31 @@ def test_one_shard_runs_all_tests_of_a_package(tmp_path) -> None:
     assert sorted(ran, key=len) == [set(), set(), package]
 
 
+def test_every_process_works_out_the_same_shard_plan() -> None:
+    """Sets have another order in each process, and a sum of fractions depends on it."""
+    code = (
+        "from pathlib import Path; from types import SimpleNamespace as N\n"
+        "from scripts.ci_shard import plan_files\n"
+        "options = {'--ci-shard-count': 4, '--ci-shard-index': 0}\n"
+        "root = Path.cwd()\n"
+        "config = N(getoption=options.get, rootpath=root, args=['tests', 'packages'],\n"
+        "    invocation_params=N(dir=root), getini=lambda name: ['test_*.py'])\n"
+        "print(sorted((str(file), shard) for file, shard in plan_files(config).items()))\n"
+    )
+    plans = {
+        subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=ROOT,
+            env={**os.environ, "PYTHONHASHSEED": str(seed)},
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        for seed in range(4)
+    }
+    assert len(plans) == 1
+
+
 def test_a_test_outside_the_shard_plan_stops_the_run(tmp_path) -> None:
     (tmp_path / "conftest.py").write_text(
         "import pytest\n"
