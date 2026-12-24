@@ -7,6 +7,7 @@ them is the real thing.
 from __future__ import annotations
 
 import json
+import socket
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -224,12 +225,25 @@ def test_a_start_after_an_update_puts_roles_where_phlo_now_reads_them(project: P
     assert (project / "access" / "roles.yaml").read_text() == "roles: {admin: {}}\n"
 
 
+def test_a_failed_add_puts_moved_roles_back(project: Path, services) -> None:
+    assert _phlo("services", "add", "store").exit_code == 0
+    old = project / ".phlo" / "authorization"
+    old.mkdir()
+    (old / "roles.yaml").write_text("roles: {admin: {}}\n")
+    port = services["runner"].env_vars["RUNNER_PORT"]["default"]
+    with socket.create_server(("127.0.0.1", int(port))):
+        failed = _phlo("services", "add", "runner")
+
+    assert failed.exit_code != 0
+    assert "Moved who may do what" in failed.output
+    assert (old / "roles.yaml").read_text() == "roles: {admin: {}}\n"
+    assert not (project / "access" / "roles.yaml").exists()
+
+
 @pytest.mark.parametrize("command", [("services", "upgrade"), ("upgrade", "plan")])
 def test_upgrading_generated_files_says_that_there_are_none(
     project: Path, command: tuple[str, ...]
 ) -> None:
-    (project / ".phlo").mkdir()
-
     result = _phlo(*command)
 
     assert result.exit_code != 0

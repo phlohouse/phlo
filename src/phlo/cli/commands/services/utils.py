@@ -106,12 +106,12 @@ def ensure_phlo_dir() -> Path:
 
 def ensure_compose_project() -> Path:
     """Ensure generated service configuration exists before compose-backed commands run."""
+    compose_file = get_phlo_dir() / "docker-compose.yml"
+    if not compose_file.exists() and runs_without_containers(Path.cwd()):
+        raise no_containers_error()
     phlo_dir = ensure_phlo_dir()
-    compose_file = phlo_dir / "docker-compose.yml"
     env_file = env_defaults_path(phlo_dir)
 
-    if not compose_file.exists() and runs_without_containers(phlo_dir.parent):
-        raise no_containers_error()
     if not compose_file.exists():
         raise missing_compose_file_error(".phlo/docker-compose.yml")
     if not env_file.exists():
