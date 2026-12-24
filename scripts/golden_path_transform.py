@@ -57,6 +57,13 @@ group by 1, 2
 # namespace ``default``, a reserved word in DuckDB, so this only runs when the
 # engine quotes the reference it writes.
 STAGING_SQL = f"select name, value from raw.events where event_id like '%-{PARTITION}'\n"
+CONTRACT = """
+[model."marts.events_summary"]
+contract = { enforced = true }
+
+[model."marts.events_summary".columns]
+name = { type = "varchar" }
+"""
 CHAINED_SQL = "select name, sum(value) as total_value from stg_events group by name\n"
 CHAINED = '"default".events_by_name'
 EXPECTED_CHAINED = [("alpha", 10), ("beta", 20)]
@@ -118,6 +125,11 @@ def _write_workspace(project_dir: Path) -> None:
     write_file(project_dir / "transforms" / "marts" / "events_daily.sql", DAILY_SQL.lstrip())
     write_file(project_dir / "transforms" / "stg_events.sql", STAGING_SQL)
     write_file(project_dir / "transforms" / "events_by_name.sql", CHAINED_SQL)
+    # A contract in a file of its own, and settings that phlo.toml includes.
+    write_file(project_dir / "contracts" / "events_summary.toml", CONTRACT)
+    settings = project_dir / "phlo.toml"
+    write_file(settings, 'include = ["config/*.toml"]\n' + settings.read_text(encoding="utf-8"))
+    write_file(project_dir / "config" / "seeds.toml", '[seeds]\nschema = "seeds"\n')
     write_file(
         project_dir / "tests" / "events_summary_name_present.sql",
         "select * from marts.events_summary where name is null\n",
