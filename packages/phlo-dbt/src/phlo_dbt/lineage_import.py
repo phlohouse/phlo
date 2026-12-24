@@ -24,6 +24,7 @@ from typing import Any
 
 from phlo.logging import get_logger
 
+from phlo_dbt.sources import source_asset_keys
 from phlo_dbt.translator import DbtSpecTranslator
 
 logger = get_logger(__name__)
@@ -107,7 +108,8 @@ def collect_asset_relations(
                 key = str(translator.get_asset_key(props))
             except Exception:
                 continue
-            relations[key] = f"{schema}.{table}"
+            keys = source_asset_keys(props, key) if resource_type == "source" else [key]
+            relations.update(dict.fromkeys(keys, f"{schema}.{table}"))
     return relations
 
 
@@ -157,8 +159,15 @@ def collect_asset_lineage(
 
         for upstream_id in depends_nodes:
             source_key = asset_keys.get(str(upstream_id))
-            if source_key:
-                edges.append((source_key, target_key))
+            if not source_key:
+                continue
+            source = sources.get(str(upstream_id))
+            keys = (
+                source_asset_keys(source, source_key)
+                if isinstance(source, Mapping)
+                else [source_key]
+            )
+            edges.extend((key, target_key) for key in keys)
         target_keys.add(target_key)
 
     return edges, sorted(target_keys)

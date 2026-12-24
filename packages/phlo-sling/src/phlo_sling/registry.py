@@ -12,6 +12,7 @@ Classes:
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -81,6 +82,16 @@ class ReplicationConfig:
         a fully qualified identifier for the target table.
         """
         return f"{get_settings().sling_default_namespace}.{self.table_name}"
+
+    @property
+    def relation(self) -> str | None:
+        """The ``schema.table`` this replication writes, or None when it writes no table.
+
+        ``object`` can name a table of the target, or a file.
+        """
+        if self.object is None:
+            return self.full_table_name
+        return self.object if re.fullmatch(r"\w+\.\w+", self.object) else None
 
     @property
     def asset_key(self) -> str:

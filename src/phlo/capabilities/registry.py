@@ -16,6 +16,11 @@ import threading
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from phlo.capabilities.asset_roles import (
+    EXTERNAL_DEPS_METADATA_KEY,
+    READS_METADATA,
+    written_tables,
+)
 from phlo.capabilities.catalog import CapabilityFamily, CapabilityFamilyDefinition
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
@@ -410,32 +415,73 @@ def _relation_parts(relation: str) -> list[str]:
     return [part.strip('"`').lower() for part in relation.split(".")]
 
 
-def _asset_key_for_table(asset_key: str, table: str, assets: list[AssetSpec]) -> str:
-    """Return the key of the asset that writes ``table``, else ``asset_key``.
+class _TableWriters:
+    """The assets of one registry, found by key or by the table they write."""
 
-    A key that already names an asset wins. A table that no asset, or more than
-    one, declares as its ``phlo/relation`` leaves the key as it was.
-    """
-    if any(asset.key == asset_key for asset in assets):
-        return asset_key
-    wanted = _relation_parts(table)
-    writers = []
-    for asset in assets:
-        relation = asset.metadata.get("phlo/relation")
-        if not isinstance(relation, str):
-            continue
-        parts = _relation_parts(relation)
-        # Compare schema and table, so a catalog prefix on either side is ignored.
-        depth = min(len(wanted), len(parts), 2)
-        if parts[-depth:] == wanted[-depth:]:
-            writers.append(asset.key)
-    return writers[0] if len(writers) == 1 else asset_key
+    def __init__(self, assets: builtins.list[AssetSpec]) -> None:
+        self.keys = {asset.key for asset in assets}
+        self._by_table: dict[str, builtins.list[tuple[builtins.list[str], str]]] = {}
+        for asset in assets:
+            for table in written_tables(asset):
+                parts = _relation_parts(table)
+                self._by_table.setdefault(parts[-1], []).append((parts, asset.key))
+
+    def of(self, table: str) -> builtins.list[str]:
+        """Return the keys of the assets that write ``table``, in registration order.
+
+        Schema and table are compared, so a catalog prefix on either side is ignored.
+        """
+        wanted = _relation_parts(table)
+        keys = []
+        for parts, key in self._by_table.get(wanted[-1], ()):
+            depth = min(len(wanted), len(parts), 2)
+            if parts[-depth:] == wanted[-depth:]:
+                keys.append(key)
+        return list(dict.fromkeys(keys))
+
+    def check_key(self, asset_key: str, table: str) -> str:
+        """Return the key of the asset that writes ``table``, else ``asset_key``.
+
+        A key that already names an asset wins. A table that no asset, or more
+        than one, writes leaves the key as it was.
+        """
+        if asset_key in self.keys:
+            return asset_key
+        keys = self.of(table)
+        return keys[0] if len(keys) == 1 else asset_key
+
+    def read_keys(self, table: str, otherwise: str | None) -> builtins.list[str]:
+        """Return what an asset that reads ``table`` depends on.
+
+        That is every asset that writes it: the table is complete only once all
+        of them have run. ``otherwise`` wins when it already names an asset, and
+        is used when nothing writes the table.
+        """
+        if otherwise in self.keys:
+            return [str(otherwise)]
+        return self.of(table) or ([otherwise] if otherwise else [])
 
 
-def _bind_check(check: AssetCheckSpec, assets: list[AssetSpec]) -> AssetCheckSpec:
+def _bind_reads(asset: AssetSpec, writers: _TableWriters) -> AssetSpec:
+    """Resolve the tables an asset reads into dependencies on the assets that write them."""
+    if not asset.reads:
+        return asset
+    found = {
+        table: [key for key in writers.read_keys(table, otherwise) if key != asset.key]
+        for table, otherwise in asset.reads.items()
+    }
+    keys = list(dict.fromkeys(key for keys in found.values() for key in keys))
+    metadata = {**asset.metadata, READS_METADATA: found}
+    if unknown := sorted(set(keys) - writers.keys):
+        declared = asset.metadata.get(EXTERNAL_DEPS_METADATA_KEY) or []
+        metadata[EXTERNAL_DEPS_METADATA_KEY] = sorted({*declared, *unknown})
+    return replace(asset, deps=list(dict.fromkeys([*asset.deps, *keys])), metadata=metadata)
+
+
+def _bind_check(check: AssetCheckSpec, writers: _TableWriters) -> AssetCheckSpec:
     if check.table is None:
         return check
-    asset_key = _asset_key_for_table(check.asset_key, check.table, assets)
+    asset_key = writers.check_key(check.asset_key, check.table)
     return check if asset_key == check.asset_key else replace(check, asset_key=asset_key)
 
 
@@ -443,7 +489,16 @@ def check_asset_key(asset_key: str, table: str | None) -> str:
     """Return the asset a check registered for ``asset_key`` and ``table`` belongs to."""
     if table is None:
         return asset_key
-    return _asset_key_for_table(asset_key, table, _GLOBAL_REGISTRY.list("asset"))
+    return _GLOBAL_REGISTRY.table_writers().check_key(asset_key, table)
+
+
+def assets_read_through(table: str, otherwise: str | None = None) -> list[str]:
+    """Return the assets that a reader of ``table`` depends on.
+
+    The same answer the registry gives for ``AssetSpec.reads``, for code that
+    reports lineage while a run is going on.
+    """
+    return _GLOBAL_REGISTRY.table_writers().read_keys(table, otherwise)
 
 
 @dataclass
@@ -481,10 +536,18 @@ class CapabilityRegistry:
         capability_family(family)
         with self._lock:
             specs = self._families[family].list()
-        if family != "check":
-            return specs
-        assets = self.list("asset")
-        return [_bind_check(spec, assets) for spec in specs]
+        if family == "asset":
+            writers = _TableWriters(specs)
+            return [_bind_reads(spec, writers) for spec in specs]
+        if family == "check":
+            writers = self.table_writers()
+            return [_bind_check(spec, writers) for spec in specs]
+        return specs
+
+    def table_writers(self) -> _TableWriters:
+        """Return which registered asset writes which table."""
+        with self._lock:
+            return _TableWriters(self._families["asset"].list())
 
     def clear(self, family: str) -> None:
         """Remove all registered specs for one capability family."""

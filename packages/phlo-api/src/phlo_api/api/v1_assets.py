@@ -14,7 +14,12 @@ from typing import Annotated, Any, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
-from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED, tag_list_declares
+from phlo.capabilities.asset_roles import (
+    FULL_REFRESH_TAG,
+    READS_METADATA,
+    SUPPORTED,
+    tag_list_declares,
+)
 from phlo.capabilities.orchestrator_reads import (
     FEATURE_BACKFILL,
     FEATURE_CHECK_HISTORY,
@@ -1018,6 +1023,17 @@ def _string_list(value: Any) -> list[str]:
     return value
 
 
+def _source_assets(definition_entries: list[Any]) -> list[str]:
+    """Return the assets that write the model's sources: named by the project, or found."""
+    keys = _string_list(_declared_json(definition_entries, "transform_source_assets"))
+    reads = _declared_json(definition_entries, READS_METADATA) or {}
+    if not isinstance(reads, dict):
+        raise BadGatewayError("Asset has invalid transform metadata.")
+    for writers in reads.values():
+        keys = [*keys, *_string_list(writers)]
+    return list(dict.fromkeys(keys))
+
+
 def _transform_view(
     definition_entries: list[Any], materialization_entries: list[Any]
 ) -> AssetTransformView | None:
@@ -1062,7 +1078,7 @@ def _transform_view(
         workspace=_declared_text(definition_entries, "transform_workspace"),
         tags=_string_list(_declared_json(definition_entries, "transform_tags")),
         sources=_string_list(_declared_json(definition_entries, "transform_sources")),
-        source_assets=_string_list(_declared_json(definition_entries, "transform_source_assets")),
+        source_assets=_source_assets(definition_entries),
         tests=_string_list(_declared_json(definition_entries, "transform_test_names")),
         last_run=last_run,
     )

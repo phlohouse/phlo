@@ -52,6 +52,8 @@ from analytics.stg_orders
 group by customer_id
 ```
 
+You do not have to say which load writes `raw.orders`. Every load tells Phlo which table it writes, so the models run after it. If two loads write the table, the models run after both. Only a table that is written outside Phlo's own loads needs [a line of its own](#a-table-that-phlo-cannot-place).
+
 If you keep `phlo.toml` in another folder, name that folder in `phlo.yaml`:
 
 ```yaml
@@ -59,16 +61,7 @@ env:
   PHLO_TRANSFORM_ROOT: workflows/transforms/native
 ```
 
-## 2. Say which asset loads each source table
-
-So that the models run after the load, add the name of the asset that writes `raw.orders` to `phlo.toml`:
-
-```toml
-[phlo_transform.sources]
-"raw.orders" = "sling_orders"
-```
-
-## 3. Check the models
+## 2. Check the models
 
 The `phlo transform` commands run on your machine. The first one downloads the Phlo Transform program for your system, about 100 MB, and keeps it in `.phlo/bin`.
 
@@ -82,7 +75,7 @@ uv run phlo transform run --select analytics.orders
 
 This builds in your project's lakehouse. To try the models in a scratch DuckDB file, with no services running, add `--adapter duckdb` to `run`.
 
-## 4. Run them in Dagster
+## 3. Run them in Dagster
 
 ```bash
 uv run phlo services restart --service dagster-code
@@ -95,6 +88,17 @@ Each model is one asset, named after its file. Each file in the `tests/` folder 
 In Observatory, the **Models** page lists every model by team, with its SQL, its columns, its checks and what depends on it. You can [change a model there](change-a-model.md).
 
 To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset.
+
+## A table that Phlo cannot place
+
+If an asset that you wrote straight in Dagster writes a table, Phlo cannot know that. Name the asset in `phlo.toml`, so that the models run after it:
+
+```toml
+[phlo_transform.sources]
+"raw.stock" = "warehouse_stock"
+```
+
+On the left is the table, on the right the asset. A line here also wins over what the loads say.
 
 ## Rebuild models on a schedule
 
@@ -145,7 +149,7 @@ It marks every model, source and test as `CLEAN` (translated as it is), `REVIEW`
 uv run phlo transform translate --from dbt --out workflows/transforms/native
 ```
 
-Your dbt files are not changed. Add the source tables to `phlo.toml` as in step 2. If your dbt `sources.yml` has `phlo_asset_key` lines, use the same names.
+Your dbt files are not changed. If a source in your dbt `sources.yml` has a `phlo_asset_key` line because Phlo cannot know what writes it, [name that asset in `phlo.toml`](#a-table-that-phlo-cannot-place) too.
 
 A project can hold both. Choose which one runs, and restart Dagster:
 

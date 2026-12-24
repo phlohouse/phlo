@@ -71,11 +71,7 @@ def orders(partition_date: str):
 
 def _build(project: LiveProject) -> None:
     project.write("transforms/gold/by_name.sql", MODEL)
-    project.write(
-        "phlo.toml",
-        '[transform]\ndefault_materialization = "table"\n\n'
-        '[phlo_transform.sources]\n"raw.events" = "dlt_events"\n',
-    )
+    project.write("phlo.toml", '[transform]\ndefault_materialization = "table"\n')
     project.phlo("materialize", "+by_name", "--partition", DAY, timeout=900)
 
 

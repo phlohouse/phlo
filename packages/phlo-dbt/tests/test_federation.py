@@ -358,7 +358,7 @@ def test_run_transform_profile_write_uses_own_project_profile(monkeypatch, tmp_p
 def test_external_deps_recorded_for_cross_provider_references(monkeypatch, tmp_path) -> None:
     """Deps that no dbt manifest produces are recorded as external deps for
     the aggregation-point validator."""
-    from phlo.capabilities.external_refs import EXTERNAL_DEPS_METADATA_KEY
+    from phlo.capabilities.asset_roles import EXTERNAL_DEPS_METADATA_KEY
 
     project_path = tmp_path / "workflows" / "sales_domain" / "transforms" / "dbt"
     (project_path / "target").mkdir(parents=True)
@@ -381,8 +381,10 @@ def test_external_deps_recorded_for_cross_provider_references(monkeypatch, tmp_p
                 "sources": {
                     "source.sales_domain.raw.deals": {
                         "resource_type": "source",
-                        "source_name": "dagster_assets",
+                        "source_name": "crm",
                         "name": "deals",
+                        "schema": "raw",
+                        "meta": {"phlo_asset_key": "dlt_deals"},
                     }
                 },
             }
@@ -396,6 +398,57 @@ def test_external_deps_recorded_for_cross_provider_references(monkeypatch, tmp_p
     sales = specs["sales_domain.deal_pipeline"]
     assert sales.deps == ["dlt_deals"]
     assert sales.metadata[EXTERNAL_DEPS_METADATA_KEY] == ["dlt_deals"]
+
+
+def test_unnamed_source_binds_to_the_asset_that_writes_its_table(monkeypatch, tmp_path) -> None:
+    """The project names no asset; the registry finds the load by the table it declares."""
+    from phlo.capabilities.registry import CapabilityRegistry
+    from phlo.capabilities.specs import AssetSpec
+
+    project_path = tmp_path / "dbt"
+    (project_path / "target").mkdir(parents=True)
+    (project_path / "dbt_project.yml").write_text(
+        "name: sales\nversion: '1.0'\nprofile: sales\n", encoding="utf-8"
+    )
+    manifest = {
+        "nodes": {
+            "model.sales.pipeline": {
+                "resource_type": "model",
+                "name": "pipeline",
+                "schema": "gold",
+                "depends_on": {"nodes": ["source.sales.crm.deals"]},
+                "columns": {},
+            }
+        },
+        "sources": {
+            "source.sales.crm.deals": {
+                "resource_type": "source",
+                "source_name": "crm",
+                "name": "deals",
+                "schema": "raw",
+                "identifier": "crm_deals",
+            }
+        },
+    }
+    (project_path / "target" / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    _stub_settings(monkeypatch, [project_path], namespaced=False)
+    registry = CapabilityRegistry()
+    for spec in build_dbt_asset_specs():
+        registry.register("asset", spec)
+
+    assert registry.list("asset")[0].deps == ["crm.deals"]
+
+    registry.register(
+        "asset",
+        AssetSpec(
+            key="any_load",
+            group=None,
+            description=None,
+            metadata={"phlo/relation": "raw.crm_deals"},
+        ),
+    )
+
+    assert registry.list("asset")[0].deps == ["any_load"]
 
 
 def test_plain_source_binding_is_recorded_as_external(monkeypatch, tmp_path) -> None:

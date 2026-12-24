@@ -27,22 +27,12 @@ def test_custom_dbt_translator_asset_key_model() -> None:
     assert asset_key == "stg_nightscout_entries"
 
 
-def test_custom_dbt_translator_asset_key_source_dagster_assets_maps_to_dlt() -> None:
-    """Verifies Dagster source assets map to DLT-prefixed asset keys."""
-    translator = DbtSpecTranslator()
-    asset_key = translator.get_asset_key(
-        {"resource_type": "source", "source_name": "dagster_assets", "name": "entries"}
-    )
-    assert asset_key == "dlt_entries"
-
-
-def test_custom_dbt_translator_asset_key_raw_source_maps_to_dlt() -> None:
-    """Verifies raw dbt sources map to corresponding Phlo DLT assets."""
-    translator = DbtSpecTranslator()
-    asset_key = translator.get_asset_key(
+def test_custom_dbt_translator_does_not_guess_who_writes_a_source() -> None:
+    """Which asset writes a source comes from what assets declare, not from its name."""
+    asset_key = DbtSpecTranslator().get_asset_key(
         {"resource_type": "source", "source_name": "raw_lims", "name": "qc_safe_results"}
     )
-    assert asset_key == "dlt_qc_safe_results"
+    assert asset_key == "raw_lims.qc_safe_results"
 
 
 def test_custom_dbt_translator_asset_key_source_meta_override() -> None:

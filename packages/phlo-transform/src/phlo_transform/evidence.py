@@ -117,11 +117,8 @@ class RunEvents:
         edges: list[tuple[str, str]] = []
         for key, model in self._models.items():
             upstream = [self._keys[dep] for dep in model.depends_on if dep in self._keys]
-            upstream.extend(
-                self._workspace.source_assets[source]
-                for source in model.sources
-                if source in self._workspace.source_assets
-            )
+            for source in model.sources:
+                upstream.extend(self._workspace.assets_behind(source))
             for source in dict.fromkeys(upstream):
                 edges.append((source, key))
         return edges

@@ -7,6 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from phlo.capabilities.registry import CapabilityRegistry
+from phlo.capabilities.specs import AssetSpec
 from phlo.helpers.testing import FakeRuntimeContext
 from phlo.hooks.events import LineageEvent, TransformEvent
 
@@ -90,6 +92,35 @@ def test_source_assets_become_lineage_edges(
 
     lineage = [event for event in emitted if isinstance(event, LineageEvent)]
     assert lineage[0].edges == [("dlt_orders", "stg_orders")]
+
+
+def test_loads_that_declare_the_table_become_dependencies_and_lineage(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+    emitted: list[Any],
+) -> None:
+    """Nobody names the load: the graph and the reported lineage both find it."""
+    registry = CapabilityRegistry()
+    monkeypatch.setattr("phlo.capabilities.registry._GLOBAL_REGISTRY", registry)
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (_payload(), _invocation())
+    )
+    load = AssetSpec(
+        key="any_load", group=None, description=None, metadata={"phlo/relation": "raw.orders"}
+    )
+    for spec in (*build_workspace_asset_specs(tmp_path, transform_settings), load):
+        registry.register("asset", spec)
+    specs = {spec.key: spec for spec in registry.list("asset")}
+
+    assert specs["stg_orders"].deps == ["any_load"]
+    assert specs["orders"].deps == ["stg_orders"]
+
+    list(specs["stg_orders"].run.fn(FakeRuntimeContext()))
+
+    lineage = [event for event in emitted if isinstance(event, LineageEvent)]
+    assert lineage[0].edges == [("any_load", "stg_orders")]
 
 
 def test_failed_run_reports_failure_and_no_lineage(

@@ -31,12 +31,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from phlo.capabilities.asset_roles import EXTERNAL_DEPS_METADATA_KEY
 from phlo.capabilities.specs import AssetSpec
 from phlo.logging_context import get_logger
 
 logger = get_logger(__name__)
-
-EXTERNAL_DEPS_METADATA_KEY = "phlo/external_deps"
 
 
 def validate_external_asset_references(assets: Iterable[AssetSpec]) -> None:
@@ -77,8 +76,7 @@ def validate_external_asset_references(assets: Iterable[AssetSpec]) -> None:
                 referenced_key=ref_key,
                 dbt_project=owner,
                 hint=(
-                    "No registered asset provides this key in any provider; "
-                    "check the referencing source's meta.phlo_asset_key and "
-                    "that the owning workflow is registered."
+                    "No registered asset has this key or writes this table; load the "
+                    "table with an ingestion asset, or name the asset that writes it."
                 ),
             )

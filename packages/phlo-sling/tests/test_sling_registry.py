@@ -4,6 +4,8 @@ Checks ReplicationConfig defaults, qualified table-name derivation, and
 custom-field handling.
 """
 
+import pytest
+
 from phlo_sling.registry import ReplicationConfig
 
 
@@ -56,3 +58,18 @@ def test_replication_config_custom(monkeypatch):
 
     assert config.asset_key == "sling_orders"
     assert config.full_table_name == "analytics.orders"
+
+
+@pytest.mark.parametrize(
+    ("target", "relation"),
+    [
+        (None, "raw.users"),
+        ("sales.people", "sales.people"),
+        ("s3://bucket/users.parquet", None),
+    ],
+)
+def test_relation_is_the_table_the_replication_writes(target, relation):
+    config = ReplicationConfig(
+        stream_name="public.users", table_name="users", source_conn="PG", object=target
+    )
+    assert config.relation == relation

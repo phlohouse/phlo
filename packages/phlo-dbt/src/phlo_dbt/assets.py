@@ -31,13 +31,13 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.asset_roles import (
     ASSET_TYPE_TAG,
+    EXTERNAL_DEPS_METADATA_KEY,
     FULL_REFRESH_TAG,
     PRIVATE_RUN_TAG,
     SUPPORTED,
     TRANSFORM,
     UNIQUE_KEY_METADATA,
 )
-from phlo.capabilities.external_refs import EXTERNAL_DEPS_METADATA_KEY
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
@@ -63,6 +63,7 @@ from phlo_dbt.seeds import (
     unchanged_seeds,
 )
 from phlo_dbt.settings import get_settings
+from phlo_dbt.sources import named_asset, source_table
 from phlo_dbt.transformer import DbtTransformer, ensure_compiled
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -101,6 +102,28 @@ def _asset_deps(unique_id: str, nodes: Mapping[str, Any], asset_keys: dict[str, 
             if key:
                 deps.append(key)
     return deps
+
+
+def _source_reads(
+    unique_id: str,
+    nodes: Mapping[str, Any],
+    sources: Mapping[str, Any],
+    asset_keys: Mapping[str, str],
+) -> dict[str, str | None]:
+    """Return the source tables a node reads without naming the asset that writes them.
+
+    The value is the source's own key, which stands in when no asset writes it.
+    """
+    depends_on = nodes.get(unique_id, {}).get("depends_on") or {}
+    reads: dict[str, str | None] = {}
+    for upstream_id in depends_on.get("nodes") or []:
+        source = sources.get(str(upstream_id))
+        if not isinstance(source, Mapping) or named_asset(source):
+            continue
+        table = source_table(source)
+        if table:
+            reads[table] = asset_keys.get(str(upstream_id))
+    return reads
 
 
 def _dbt_transform_metadata(
@@ -151,10 +174,8 @@ def _dbt_transform_metadata(
         source = sources.get(str(unique_source))
         if not isinstance(source, Mapping):
             continue
-        schema = str(source.get("schema") or "")
-        name = str(source.get("name") or "")
-        relation = (
-            f"{schema}.{name}" if schema and name else str(source.get("relation_name") or name)
+        relation = source_table(source) or str(
+            source.get("relation_name") or source.get("name") or ""
         )
         if relation and relation not in source_relations:
             source_relations.append(relation)
@@ -449,7 +470,12 @@ def _build_project_asset_specs(
         if not asset_key:
             continue
         model_name = str(props.get("name") or asset_key)
-        deps = _asset_deps(str(unique_id), nodes, asset_keys)
+        reads = _source_reads(str(unique_id), nodes, sources, asset_keys)
+        deps = [
+            dep
+            for dep in _asset_deps(str(unique_id), nodes, asset_keys)
+            if dep not in reads.values()
+        ]
         description = translator.get_description(props)
         group = translator.get_group_name(props)
         kinds = translator.get_kinds(props)
@@ -518,6 +544,7 @@ def _build_project_asset_specs(
                 # Seeds hold static reference data: one table, not one per day.
                 partitions=None if resource_type == "seed" else PartitionSpec(kind="daily"),
                 deps=deps,
+                reads=reads,
                 checks=checks,
                 run=RunSpec(fn=_runner, group=run_group, cron=_model_cron(model_name, props)),
             )
@@ -628,7 +655,7 @@ def build_dbt_asset_specs() -> list[AssetSpec]:
         # A same-named model in two projects would silently merge into one
         # asset; namespacing prevents it, and any surviving collision must
         # fail loudly instead. Source-derived keys are exempt: two projects
-        # declaring the same foreign source (e.g. another domain's dlt_ table)
+        # declaring the same foreign source (e.g. another domain's raw table)
         # is the intended cross-domain reference pattern.
         for asset_key in sorted({spec.key for spec in specs}):
             owner = key_owner.get(asset_key)
@@ -649,9 +676,9 @@ def build_dbt_asset_specs() -> list[AssetSpec]:
             key_owner[asset_key] = resolved_path
         all_specs.extend(specs)
 
-    # Deps that dbt itself does not produce are cross-provider references
-    # (for example dlt_ ingestion assets owned by phlo-dlt, or another
-    # project's models when this project declares them as sources). Record
+    # Deps that dbt itself does not produce are cross-provider references: the
+    # asset a source names, or another project's models when this project
+    # declares them as sources. Record
     # them so the capability aggregation point can validate them against the
     # complete asset graph once every provider has registered its specs.
     produced_keys = {spec.key for spec in all_specs}
