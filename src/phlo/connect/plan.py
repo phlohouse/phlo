@@ -102,7 +102,14 @@ def known_clients() -> list[ConnectClient]:
                         if protocol not in client.routes
                     },
                 }
-                client = replace(client, routes=routes)
+                client = replace(
+                    client,
+                    routes=routes,
+                    description=client.description or known.description,
+                    docs_url=client.docs_url or known.docs_url,
+                    limits=client.limits or known.limits,
+                    instead=client.instead or known.instead,
+                )
             clients[client.name] = client
     return list(clients.values())
 

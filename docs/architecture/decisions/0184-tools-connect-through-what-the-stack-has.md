@@ -18,7 +18,7 @@ DuckLake has no server. A tool opens the catalogue and the files itself, and has
 1. **A tool has a route for each protocol it can use.** `ConnectClient.routes` maps a protocol to a recipe, a description and a link. A tool takes the first route whose endpoint the stack declares. No protocol is the default one.
 2. **Packages add routes to tools that phlo knows.** A `connect_client` with a known name adds its routes, ahead of the ones that are there. Before, it replaced the tool.
 3. **Power BI, Tableau, Metabase, DBeaver, JDBC, Python and DuckDB have a DuckLake route.** Each opens the lake read-only.
-4. **A lake that does not fit in an address is saved once, as a DuckDB secret.** The recipe starts with SQL that creates persistent secrets named after the project. The tool then opens `ducklake:phlo_<project>`.
+4. **A lake that does not fit in an address is saved once, as a DuckDB secret.** The recipe starts with SQL that creates persistent secrets. Their name has the project's name and a mark of its address, because all projects of a person share one place for secrets. The tool then opens that name.
 5. **A tool that cannot connect says what it needs and what would help.** Looker needs a SQL server. PyIceberg, Spark, Databricks and Snowflake read Iceberg only. The advice is a lake stack, or an export where phlo has one for the tool.
 6. **DuckLake endpoints warn that phlo's rules do not apply.** Roles, column masks and row filters are enforced by phlo's own queries, and these tools read the files. The endpoint of a puddle also says that it works on one computer only.
 

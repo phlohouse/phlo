@@ -45,7 +45,7 @@ There is no SQL server here. A tool uses DuckDB to open the lake itself: the cat
 - **A puddle works on one computer.** Its catalog is a file in the project's folder, so the tool must run on the same machine. A pond keeps its catalog in PostgreSQL and its files in a bucket, so a tool on another machine can reach it once you [let it in](#5-connect-from-another-machine).
 - **The tool's DuckDB must be new enough.** An older one stops with a message about the catalog version. The steps name the version you need.
 
-A pond needs a password for its catalog and keys for its files, and most tools have no field for them. So the steps begin with a few lines of SQL that you run once in the DuckDB command line. DuckDB then remembers the connection under a name, such as `phlo_shop`, and the tool opens that name. DuckDB keeps it in `.duckdb/stored_secrets` in your home folder, and does not encrypt it. Run the lines again after you change a password.
+A pond needs a password for its catalog and keys for its files, and most tools have no field for them. So the steps begin with a few lines of SQL that you run once in the DuckDB command line. DuckDB then remembers the connection under a name, such as `phlo_shop_1f0c22ab`, and the tool opens that name. DuckDB keeps it in `.duckdb/stored_secrets` in your home folder, and does not encrypt it. Run the lines again after you change a password.
 
 ## 3. Stop SQL tools from changing data on a lake
 

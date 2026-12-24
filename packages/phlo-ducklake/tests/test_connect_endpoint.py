@@ -72,8 +72,27 @@ def test_a_lake_on_disk_warns_about_the_computer_and_the_access_rules(tmp_path: 
     assert any("same computer" in warning for warning in endpoint.warnings)
     assert any("hidden columns" in warning for warning in endpoint.warnings)
     assert any("no tables yet" in hint for hint in endpoint.hints)
-    assert endpoint.properties["connection_name"] == "phlo_my_shop_2"
+    assert endpoint.properties["connection_name"].startswith("phlo_my_shop_2_")
     assert duckdb_library.__version__.startswith(endpoint.properties["duckdb_version"])
+
+
+def test_projects_with_names_alike_save_their_lakes_apart() -> None:
+    def saved(name: str, port: str = "15432") -> str:
+        context = ConnectContext(
+            project_root=Path("/project"),
+            config={**DUCKLAKE, "name": name},
+            env={"DUCKLAKE_CATALOG": "postgres", "PG_PORT": port},
+            services={"postgres": {"ports": ["127.0.0.1:${PG_PORT:-5432}:5432"]}},
+        )
+        endpoint = DuckLakeConnectEndpoint().describe(context)
+        assert endpoint is not None
+        return endpoint.properties["connection_name"]
+
+    names = [saved("My shop-2"), saved("my_shop_2"), saved("shop"), saved("shop", port="15433")]
+    assert len(set(names)) == len(names)
+    # The bucket's keys are saved as `<name>_files`, which no lake's name can be.
+    assert not saved("shop_files").endswith("_files")
+    assert saved("shop") == saved("shop")
 
 
 def test_a_lake_whose_folder_moved_says_which_tools_miss_it(tmp_path: Path) -> None:

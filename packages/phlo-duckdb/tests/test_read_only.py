@@ -6,7 +6,9 @@ import asyncio
 import contextlib
 import dataclasses
 from collections.abc import Iterator
+from pathlib import Path
 
+import duckdb
 import pytest
 from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import (
@@ -17,8 +19,10 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 
-from phlo_duckdb import read_only
+from phlo_duckdb import engine, read_only
+from phlo_duckdb.engine import load_extensions
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
+from phlo_duckdb.settings import get_settings
 
 QUERY = DuckDBReadOnlyQuery()
 
@@ -35,6 +39,21 @@ def test_scope_is_the_default_environment_on_main(attachment: EngineAttachment) 
         QUERY.scope("prod", "main")
     with pytest.raises(ReadOnlyQueryUnavailable, match="no refs"):
         QUERY.scope("dev", "feature")
+
+
+def test_secrets_a_person_saved_for_duckdb_stay_out(
+    attachment: EngineAttachment, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    folder = get_settings().extension_directory()
+    with duckdb.connect(config={"extension_directory": folder}) as theirs:
+        load_extensions(theirs, ("httpfs",))
+        theirs.execute("CREATE PERSISTENT SECRET mine (TYPE s3, KEY_ID 'k', SECRET 's')")
+    with duckdb.connect() as anyone:
+        assert anyone.execute("SELECT count(*) FROM duckdb_secrets()").fetchall() == [(1,)]
+    with contextlib.closing(engine._start(attachment, folder)) as conn:
+        assert conn.execute("SELECT count(*) FROM duckdb_secrets()").fetchall() == [(0,)]
 
 
 @pytest.mark.parametrize(

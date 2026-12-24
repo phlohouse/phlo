@@ -414,7 +414,9 @@ def test_a_package_teaches_a_known_tool_another_way_in(monkeypatch: pytest.Monke
     registry = SimpleNamespace(list=lambda family: [SimpleNamespace(provider=mine)])
     monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda **_: None)
     monkeypatch.setattr("phlo.capabilities.registry.get_capability_registry", lambda: registry)
+    before = next(client for client in BUILTIN_CLIENTS if client.name == "dbeaver")
     dbeaver = next(client for client in known_clients() if client.name == "dbeaver")
+    assert (dbeaver.description, dbeaver.docs_url) == (before.description, before.docs_url)
     assert dbeaver.protocols == ("otherdb", "trino", "ducklake")
 
 

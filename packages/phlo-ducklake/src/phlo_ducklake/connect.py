@@ -9,6 +9,7 @@ prints.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sqlite3
 from collections.abc import Mapping
@@ -85,10 +86,16 @@ def _project_database(context: ConnectContext) -> str:
     return f"postgresql://{user}:{secret_ref('POSTGRES_PASSWORD')}@{host}:{port}/{database}"
 
 
-def _connection_name(context: ConnectContext) -> str:
-    """The name DuckDB tools save this lake under, one per project."""
-    name = re.sub(r"\W+", "_", str(context.config.get("name") or "lake"), flags=re.ASCII)
-    return f"phlo_{name.strip('_').lower() or 'lake'}"
+def _connection_name(context: ConnectContext, *address: str) -> str:
+    """The name DuckDB tools save this lake under.
+
+    A person's saved connections are shared by all their projects, so the name
+    ends with a mark of this project's own name and its lake's address.
+    """
+    project = str(context.config.get("name") or "lake")
+    readable = re.sub(r"\W+", "_", project, flags=re.ASCII).strip("_").lower() or "lake"
+    mark = hashlib.sha256("\n".join((project, *address)).encode()).hexdigest()[:8]
+    return f"phlo_{readable}_{mark}"
 
 
 def _recorded_data_path(catalogue: Path) -> str | None:
@@ -150,7 +157,9 @@ class DuckLakeConnectEndpoint:
             "data_path": data_path,
             "catalog_name": settings.ducklake_catalog_name,
             "backend": backend,
-            "connection_name": _connection_name(context),
+            "connection_name": _connection_name(
+                context, location, data_path, settings.metadata_schema() or ""
+            ),
             # An older DuckDB refuses the catalogue that this one writes.
             "duckdb_version": ".".join(duckdb.__version__.split(".")[:2]),
         }
