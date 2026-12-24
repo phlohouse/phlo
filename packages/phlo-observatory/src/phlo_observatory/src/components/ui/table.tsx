@@ -36,6 +36,8 @@ type Rows<TRow> =
 
 type DataTableProps<TRow> = Rows<TRow> & {
   label: string
+  /** A fixed name for checks in a browser, as `data-check`, whatever the label says. */
+  check?: string
   columns: ReadonlyArray<Column<TRow>>
   rowKey?: (row: TRow, index: number) => React.Key
   /** The row that a panel beside the table is about. */
@@ -297,6 +299,7 @@ const frames = {
 
 export function DataTable<TRow>({
   label,
+  check,
   columns,
   rows,
   groups,
@@ -327,6 +330,7 @@ export function DataTable<TRow>({
       >
         <table
           aria-label={label}
+          data-check={check}
           className={cn(
             'w-full border-separate border-spacing-0',
             fixed && 'min-w-(--least-width) table-fixed',

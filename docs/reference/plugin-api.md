@@ -199,6 +199,29 @@ A table store says which [load options](load-options.md) it can do:
 
 A table store that implements `TableSizeStore` is also on Observatory's Storage page and in [`phlo storage`](../guides/maintain-a-table.md): `list_table_names` names every table, `lake_size` says what they take up, and `join_small_files` joins the files of one.
 
+A table store can also do these jobs. Add the methods, and the feature works with your store. Without them, Phlo says that the store cannot do it:
+
+| Class | Methods | Used for |
+| --- | --- | --- |
+| `TableHistoryStore` | `table_snapshots` | The versions under **History** on a table's page |
+| `TableRevisionStore` | `get_catalog`, `rollback_table` | Reading a table on a branch, and going back to an earlier version |
+| `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md) |
+| `LakeCopyStore` | `create_lake_copy`, `list_lake_copies`, `drop_lake_copy` | [Trying a change to a model](../guides/try-a-model-change.md) on a private copy |
+| `TableRemovalStore` | `drop_table` | Taking back a file that somebody loaded |
+| `BuildSnapshotStore` | `build_snapshot_marker`, `squash_build_snapshots` | Removing the versions that a build leaves in between |
+
+A catalogue that keeps the history of a table itself has `CatalogTableVersions`: `table_versions` and `restore_table_version`.
+
+### Let other tools use your query engine
+
+These are optional for a query engine:
+
+| Class | Methods | Used for |
+| --- | --- | --- |
+| `SessionQueryEngine` | `engine_session` | Tools that run SQL in their own process, such as Phlo Transform and notebooks. It says how to connect. |
+| `RelationColumnsEngine` | `relation_columns` | Comparing the columns of two tables |
+| `PublishedViewRebinder` | `rebind_published_views` | Views that a [checked run](write-audit-publish.md) publishes. They then read the live tables, not the branch of the run. |
+
 ### Run people's queries safely
 
 Observatory's Query page and notebooks run SQL that people type. The engine needs a separate path that can only read. Return a `ReadOnlyQuerySpec` with the same name as your query engine. The provider has three methods:
@@ -322,6 +345,18 @@ Only the first is required.
 | `exec_service_name()` | The container that commands run in, if there is one. |
 | `run_ref_tag_services` | The services that keep each run's branch. |
 | `looks_after_tables()` | Whether it runs the `maintenance` settings for the tables. `False` unless you say so, and Observatory then leaves those settings out. |
+
+An orchestrator can do more. Each of these is a class with a few methods, and each is optional:
+
+| Class | Methods | Used for |
+| --- | --- | --- |
+| `OrchestratorReadModel` | One for each thing that a page shows | Runs, jobs and schedules in Observatory and `phlo monitor` |
+| `CodeDeployOrchestrator` | `services_starting_runs`, `hold_runs`, `release_runs`, `loaded_assets` | [`phlo deploy`](../guides/put-a-version-live.md), which changes the code while nothing runs |
+| `PrivateRunOrchestrator` | `run_privately` | Trying a change to a model without a trace in the live runs |
+| `CodeReloadOrchestrator` | `reload_command` | Loading changed files again |
+| `LoadHistory` | `list_loads`, `accept_loads` | [`phlo migrate history`](../guides/move-between-stacks.md) |
+
+`OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py). The others are in `phlo.capabilities.interfaces`.
 
 ## Observatory pages
 

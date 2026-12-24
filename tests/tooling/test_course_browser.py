@@ -23,7 +23,7 @@ FINE = {
     "text": "Query",
     "alerts": [],
     "unread": [],
-    "missing": False,
+    "problem": False,
     "failed": [],
 }
 
@@ -43,7 +43,7 @@ def _judged(
         ({"alerts": ["Couldn't load this page"]}, "Couldn't load this page"),
         ({"unread": ["The DuckDB lake could not be opened."]}, "could not be opened"),
         ({"failed": ["500 from /_build/query.js"]}, "got 500 from /_build/query.js"),
-        ({"missing": True}, "does not exist"),
+        ({"problem": True}, "could not be shown"),
         ({"stuck": True}, "was not ready"),
         ({"text": "This stack has no Trino SQL endpoint"}, "names Trino"),
     ],
@@ -58,10 +58,10 @@ def test_a_broken_page_is_a_problem(
 def test_a_part_that_could_not_be_read_is_looked_for() -> None:
     """An error in one part of a page has no alert, only this mark or a button."""
     ui = ROOT / "packages/phlo-observatory/src/phlo_observatory/src/components"
-    assert "[data-unread]" in course_browser.LOOK
-    assert "(Check|Try) again" in course_browser.LOOK
+    assert "[data-check=unread]" in course_browser.LOOK
+    assert "[data-check=check-again]" in course_browser.LOOK
     for part in ("ui/ready.tsx", "phlo/states.tsx"):
-        assert "data-unread" in (ui / part).read_text(encoding="utf-8")
+        assert 'data-check="unread"' in (ui / part).read_text(encoding="utf-8")
 
 
 def test_the_page_of_an_exported_file_is_opened(

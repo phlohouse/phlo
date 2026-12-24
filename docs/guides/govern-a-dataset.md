@@ -78,6 +78,19 @@ uv run phlo materialize dlt_events --partition 2025-01-15
 
 In Observatory, at `http://localhost:3001`, open the table. It now shows the owner, the consumers and how fresh the data should be.
 
+## Group tables into a data product
+
+A data product puts tables that belong together under one name, with an owner and a purpose. You make one in Observatory:
+
+1. Open **Data**, then **Data products**, and choose **New data product**.
+2. Give it a name, a short name for addresses, and an owner. Say who may know about it under **Data class**.
+3. Say what it is for, and choose its tables. Then choose **Continue**.
+4. Check what it says, and save it.
+
+It is saved as a draft. On its page you can change it, ask questions about its tables, or put it in the archive.
+
+A data product gives nobody access to its tables, and you cannot share one from Observatory yet. To let people read the tables, [give them a role](../reference/auth-and-access.md#change-who-may-do-what).
+
 ## Related
 
 - [Governance and datasets](../concepts/governance-and-datasets.md)

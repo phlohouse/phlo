@@ -471,7 +471,7 @@ def _browser(session: str, *args: str) -> dict[str, Any]:
 
 
 _RESULTS_TABLE_JS = (
-    "(() => { const t=document.querySelector('table[aria-label=\"Query results\"]'); "
+    "(() => { const t=document.querySelector('[data-check=\"query-results\"]'); "
     "return {headers:[...t.querySelectorAll('thead th')].map(c=>c.textContent.trim()),"
     "rows:[...t.querySelectorAll('tbody tr')].map(r=>[...r.querySelectorAll('td')]"
     ".map(c=>c.textContent.trim()))}; })()"
@@ -485,11 +485,10 @@ def _verify_observatory_query(run: GoldenPathRun, env: str) -> None:
     try:
         _browser(session, "open", f"{_observatory_url(run)}/query?env={env}")
         _browser(session, "wait", ".cm-content")
-        # The bar above the answer starts with the engine's name.
         engine = _browser(
             session,
             "eval",
-            "document.querySelector('[title^=\"Stops at\"]')?.textContent.split(',')[0].trim()",
+            "document.querySelector('[data-check=\"query-engine\"]')?.textContent",
         ).get("result")
         _expect(engine == "DuckDB", f"Query page engine is {engine!r}, expected DuckDB")
         _browser(session, "click", ".cm-content")
@@ -497,8 +496,8 @@ def _verify_observatory_query(run: GoldenPathRun, env: str) -> None:
         _browser(session, "press", "Backspace")
         _browser(session, "type", ".cm-content", MART_SQL)
         _browser(session, "press", "Escape")  # close the completion popup
-        _browser(session, "find", "role", "button", "click", "--name", "Run", "--exact")
-        _browser(session, "wait", 'table[aria-label="Query results"] tbody')
+        _browser(session, "click", '[data-check="query-run"]')
+        _browser(session, "wait", '[data-check="query-results"] tbody')
         table = _browser(session, "eval", _RESULTS_TABLE_JS).get("result") or {}
         expected_rows = [
             [str(i), row["name"], str(row["events"]), str(row["total_value"])]

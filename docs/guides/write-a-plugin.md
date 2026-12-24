@@ -270,6 +270,43 @@ compose:
   mem_limit: 512m
 ```
 
+### Say when it belongs in the stack
+
+| Key | What to write |
+| --- | --- |
+| `default` | `true` if every project that installs the package runs it. |
+| `orchestrator` | The name of an orchestrator, such as `dagster`. The service is then a default only while the project uses that one. |
+| `enabled_by` | A key of `phlo.yaml`, such as `alerts` or `trino.audit_log`. The service comes and goes with that setting. |
+
+### Say what the settings of the project control
+
+People can [change a generated file](../reference/change-generated-files.md), but some lines come from `phlo.yaml`. Name those lines, so that Phlo can say which setting to use before it writes the file again:
+
+```yaml
+file_settings:
+  mydb/mydb.conf:
+    max_memory: mydb.max_memory
+```
+
+`hardening` holds settings that make your service safer. `phlo services init --secure` writes them to `phlo.yaml`, and leaves alone what the project already set:
+
+```yaml
+hardening:
+  mydb:
+    audit_log: true
+```
+
+### Write files as the person who runs Phlo
+
+A container that writes into the project's folder should not leave files there that belong to root. Name its home folder, and it runs as the user who started Phlo. What Phlo runs inside the container does too:
+
+```yaml
+host_identity:
+  home: /opt/mydb
+```
+
+The image must start as root for this.
+
 ### Keep state across upgrades
 
 A service that stores data declares how `phlo services upgrade` treats it.

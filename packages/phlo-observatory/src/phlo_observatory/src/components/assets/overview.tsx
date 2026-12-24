@@ -109,7 +109,9 @@ function Rows({ asset, about, parts, env }: OverviewProps) {
   if (quiet)
     return (
       <Block title="What’s in it">
-        <Said data-unread={parts.rows.error ? true : undefined}>{quiet}</Said>
+        <Said data-check={parts.rows.error ? 'unread' : undefined}>
+          {quiet}
+        </Said>
       </Block>
     )
   const hidden = hiddenHere(parts.access.value)

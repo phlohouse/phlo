@@ -21,6 +21,13 @@ uv run phlo branch create dev
 
 The `iceberg_dev` catalogue in Trino always reads and writes the branch called `dev`; `iceberg` reads and writes `main`. For a branch with another name, use the tools that take a branch themselves, such as `phlo tables list --ref <branch>`.
 
+To start from the tables as they were earlier, name a commit after `main`. The history of a table lists its commits:
+
+```bash
+uv run phlo tables history raw.events
+uv run phlo branch create dev --from main@d765dd89
+```
+
 If `dev` already exists, `phlo branch list` shows it. Delete it first for a clean start: `phlo branch delete dev`.
 
 ### 2. Change tables on it

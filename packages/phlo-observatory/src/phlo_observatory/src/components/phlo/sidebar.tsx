@@ -310,6 +310,7 @@ export function Sidebar({
   return (
     <nav
       aria-label="Primary navigation"
+      data-check="menu"
       className="flex h-full w-[248px] shrink-0 flex-col gap-3 px-2.5 py-3"
     >
       <EnvSwitcher env={env} />

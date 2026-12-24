@@ -146,10 +146,11 @@ def access_sql(  # noqa: PLR0913 # reason: one parameter per option
             }
         )
         return
+    if check_only and plan.files:
+        changed = " and ".join(change.path for change in plan.files)
+        click.echo(f"This would change {changed}. Nothing has changed yet. Afterwards:")
     for line in [*plan.did, *plan.notes]:
         click.echo(line)
-    if check_only and plan.files:
-        click.echo(f"This would change {' and '.join(change.path for change in plan.files)}.")
 
 
 def _tell_engines(

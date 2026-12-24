@@ -1,0 +1,51 @@
+# Keep track of a problem
+
+When a table is wrong, several people can lose a morning on the same question. An *incident* is one page in Observatory where the problem is written down, with who looks at it and what they found.
+
+You need [Observatory](set-up-observatory-locally.md). It works on every stack.
+
+## Take a failure that Phlo found
+
+1. On **Home**, pick the problem.
+2. Under **Who's on it**, choose **I'll take it**.
+
+Phlo opens an incident with the tables that the problem stopped and the run that failed. Others now see your name there, so they do not start on it too.
+
+## Write one down yourself
+
+For what Phlo cannot see, such as a number that finance says is wrong:
+
+1. Open **Runs**, then **Incidents**, and choose **New incident**.
+2. Give it a title, a kind such as **Wrong data**, and how soon someone has to look at it.
+3. Under **Tables it affects**, choose the tables from the list.
+4. Say what is wrong: what you saw, and where. Then choose **Create incident**.
+
+Two boxes do something more:
+
+- One tells the people who look after quality, by email. For that, set `PHLO_ALERT_EMAIL_SMTP_HOST` to your mail server and `PHLO_ALERT_QA_EMAIL_RECIPIENTS` to their addresses. [All settings](../reference/settings.md) lists both. Without them, Phlo does not make the incident and says so.
+- The other pauses the schedules of the gold tables that are built from these, so the mistake does not travel further.
+
+## Work on it
+
+Open the incident for its own page:
+
+| Tab | What it holds |
+| --- | --- |
+| **What is known** | The check that failed, its rows, the columns before and now, and the queries that you keep with it |
+| **Runs** | The runs of its tables |
+| **What was done** | Everything that happened, in order |
+| **Left to do** | What has to be done after it, by whom and when |
+
+Choose **Acknowledge** when you start. The state changes to **Being looked at**. Choose **Follow** to see what happens to an incident that is not yours. It is then in the list behind the bell, at the top of the menu, under **Watching**. Write what you find under **Say something about it**.
+
+## Close it
+
+Choose **Resolve…**, say how it was solved, and choose **Sign and resolve**. The incident is kept with your name, under **Resolved**. If the problem comes back, you can open it again.
+
+If your project [asks for a second sign-in step](../reference/auth-and-access.md#ask-for-a-second-sign-in-step), you need it to close an incident.
+
+## Related
+
+- [Monitor and debug](monitor-and-debug.md) to find the cause
+- [Recover a failed run](recover-a-failed-run.md) to repair the table
+- [Send alerts](send-alerts.md)

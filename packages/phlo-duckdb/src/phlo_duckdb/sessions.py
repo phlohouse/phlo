@@ -26,28 +26,60 @@ from phlo_duckdb import access_policies, engine
 from phlo_duckdb.engine import open_store, quote_literal, start_duckdb, take_turn
 
 _MAX_REASON = 300
+_REPEAT_STOP_SECONDS = 0.05
 
 
 class Session:
-    """The connection that a statement runs on, so another thread can stop it."""
+    """The connection that a statement runs on, so another thread can stop it.
+
+    DuckDB forgets an interrupt that arrives while no statement runs, so a stop
+    is remembered and repeated until the work is over.
+    """
 
     def __init__(self) -> None:
         self._conn: duckdb.DuckDBPyConnection | None = None
-        self._ready = threading.Event()
+        self._lock = threading.Lock()
+        self._over = threading.Event()
+        self._stopped = False
 
     def opened(self, conn: duckdb.DuckDBPyConnection) -> None:
-        self._conn = conn
-        self._ready.set()
+        """Let ``stop`` reach the connection. Raises when the work is stopped already."""
+        with self._lock:
+            self._conn = conn
+        self.check()
+
+    def check(self) -> None:
+        """Raise when the work was stopped."""
+        if self._stopped:
+            raise duckdb.InterruptException("The statement was stopped.")
+
+    def committing(self) -> None:
+        """Say that the outcome is decided now: a stop comes before this, or too late."""
+        with self._lock:
+            self.check()
+            self._conn = None
 
     def ended(self) -> None:
-        """Let go of whoever waits to stop a statement that is over."""
-        self._ready.set()
+        """Let go of whoever stops a statement that is over."""
+        with self._lock:
+            self._conn = None
+        self._over.set()
 
-    def interrupt(self) -> None:
-        if self._ready.wait(timeout=1) and self._conn is not None:
-            # Best effort; the connection closes anyway.
-            with contextlib.suppress(Exception):
-                self._conn.interrupt()
+    def stop(self) -> None:
+        with self._lock:
+            if self._stopped:
+                return
+            self._stopped = True
+        threading.Thread(target=self._interrupt, name="duckdb-stop", daemon=True).start()
+
+    def _interrupt(self) -> None:
+        while not self._over.is_set():
+            with self._lock:
+                if self._conn is not None:
+                    # Best effort; the connection closes anyway.
+                    with contextlib.suppress(Exception):
+                        self._conn.interrupt()
+            self._over.wait(_REPEAT_STOP_SECONDS)
 
 
 async def bounded[T](
@@ -76,7 +108,7 @@ async def bounded[T](
         while not task.done():
             cancelled = should_cancel is not None and should_cancel()
             if cancelled or time.monotonic() >= deadline:
-                session.interrupt()
+                session.stop()
                 if settle:
                     await asyncio.wait({task}, timeout=settle)
                     if task.done() and task.exception() is None:
@@ -123,6 +155,8 @@ def open_lake(
                 # DuckDB reads some stores that it cannot write, such as Iceberg.
                 raise ReadOnlyQueryUnavailable(why) from exc
             raise ReadOnlyQueryUnavailable(f"The DuckDB lake could not be opened. {why}") from exc
+        # Before the connection closes, so that nothing interrupts a closed one.
+        opened.callback(session.ended)
         session.opened(conn)
         lock_down(conn, attachment)
         yield attachment, conn

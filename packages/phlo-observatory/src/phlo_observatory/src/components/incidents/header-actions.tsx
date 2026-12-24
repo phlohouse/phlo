@@ -219,8 +219,8 @@ export function IncidentActions({
               />
             </Labelled>
             <p className="m-0 text-xs text-muted-foreground">
-              You sign this with your name. You must have signed in with a
-              second step not long ago.
+              You sign this with your name. If your project asks for a second
+              sign-in step, do that first.
             </p>
             <Button
               disabled={!comment.trim() || pending}

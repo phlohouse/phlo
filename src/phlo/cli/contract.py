@@ -306,8 +306,11 @@ def _requests_json(command: click.Command, args: Sequence[str]) -> bool:
             with click.Context(command) as ctx:
                 child = command.get_command(ctx, token)
             if child is None:
-                # Still honor a root machine request on a misspelled command.
-                return False
+                # A misspelled command has no options to consult, so take --json at its word.
+                rest = tokens[index + 1 :]
+                if "--" in rest:
+                    rest = rest[: rest.index("--")]
+                return "--json" in rest
             return _requests_json(child, tokens[index + 1 :])
         if arg_index < len(positional):
             argument = positional[arg_index]

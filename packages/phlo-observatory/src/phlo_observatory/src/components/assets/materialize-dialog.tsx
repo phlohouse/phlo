@@ -443,7 +443,7 @@ function LoadingFields({
               <OptionCard
                 value="full"
                 title="Everything again"
-                hint={`Builds the whole table from the start${op.noBranches ? '' : ', on a branch. You need to have signed in with a second step in the last five minutes'}.`}
+                hint={`Builds the whole table from the start${op.noBranches ? '' : ', on a branch'}.`}
               />
             ) : null}
           </RadioGroup>
@@ -792,8 +792,8 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
                   onChange={(event) => op.setDestructive(event.target.value)}
                 />
                 <FieldDescription>
-                  This replaces every row. You need to have signed in with a
-                  second step in the last five minutes.
+                  This replaces every row. If your project asks for a second
+                  sign-in step, do that first.
                 </FieldDescription>
               </Field>
             ) : null}

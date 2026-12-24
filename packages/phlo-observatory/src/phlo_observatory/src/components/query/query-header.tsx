@@ -182,6 +182,7 @@ export function QueryHeader({
         ) : (
           <ActionButton
             operation="v1_query_submit"
+            data-check="query-run"
             title="Ctrl or ⌘ and Enter"
             onClick={() => void queries.run()}
             disabled={isPending || !tab.sql.trim()}

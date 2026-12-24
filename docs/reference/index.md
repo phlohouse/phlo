@@ -11,6 +11,7 @@ Look things up here: a setting, a command, an option, a rule. These pages do not
 | What an environment variable does | [All settings](settings.md) |
 | What a file in my project is for, and what `phlo init` can start from | [Project files and templates](project-layout.md) |
 | Which package to install for a job | [Packages](packages.md) |
+| What a page of Observatory is for | [Pages of Observatory](observatory-pages.md) |
 | Which port a service uses | [Services and ports](service-topology.md) |
 
 ## Write pipelines

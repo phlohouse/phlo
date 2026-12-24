@@ -6,7 +6,7 @@ import type { Read } from '@/lib/use-read'
 
 /**
  * An answer once it is there, and until then a few grey lines, or why there is none.
- * The course's browser check calls a page with `data-unread` on it broken.
+ * The course's browser check calls a page with `data-check="unread"` on it broken.
  */
 export function Ready<T>({
   read,
@@ -18,7 +18,7 @@ export function Ready<T>({
   children: (value: T) => React.ReactNode
 }) {
   if (read.value !== null) return children(read.value)
-  if (read.error) return <Said data-unread>{read.error}</Said>
+  if (read.error) return <Said data-check="unread">{read.error}</Said>
   if (!read.pending) return null
   return (
     <div
