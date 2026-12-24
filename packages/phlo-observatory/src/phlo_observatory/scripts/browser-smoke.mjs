@@ -314,6 +314,10 @@ async function typeInTerminal() {
 }
 
 /** Gives someone another role, and adds someone. */
+/** The page behind a dialog can show the result before the dialog is gone. */
+const dialogClosed = () =>
+  browser('wait', '--fn', `!document.querySelector('[role="dialog"]')`)
+
 async function decideAccess() {
   const press = (name) =>
     browser('find', 'role', 'button', 'click', '--name', name, '--exact')
@@ -326,8 +330,7 @@ async function decideAccess() {
   await capture('01z-roles')
   await press('Change it')
   await browser('wait', '--text', 'Analyst, Viewer, Operator')
-  // The page behind says so before the dialog has closed.
-  await browser('wait', '--fn', `!document.querySelector('[role="dialog"]')`)
+  await dialogClosed()
   await press('Add someone')
   await browser(
     'find',
@@ -339,6 +342,7 @@ async function decideAccess() {
   await capture('01z-add')
   await press('Add them')
   await browser('wait', '--text', 'margaret@example.com')
+  await dialogClosed()
 }
 
 try {
