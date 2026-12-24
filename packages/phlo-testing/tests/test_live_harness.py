@@ -246,4 +246,4 @@ def test_a_slow_machine_is_given_more_time(commands: FakeCommands, monkeypatch) 
 
 
 def test_free_port_is_bindable() -> None:
-    assert 1024 < free_port() < 65536
+    assert 20000 <= free_port() < 32000
