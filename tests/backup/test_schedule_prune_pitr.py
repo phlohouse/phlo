@@ -254,16 +254,10 @@ def test_install_replaces_only_this_projects_line(tmp_path: Path) -> None:
     assert schedule.remove(tmp_path, run=table, windows=False) is False
 
 
-@pytest.mark.parametrize(
-    ("settings", "message"),
-    [
-        ("infrastructure:\n  container_backend: none\n", "copy the folder"),
-        ("name: shop\n", "crontab is not installed"),
-    ],
-)
 def test_schedule_that_cannot_run_is_not_recorded(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: str, message: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    settings = "name: shop\n"
     (tmp_path / "phlo.yaml").write_text(settings, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
 
@@ -275,7 +269,7 @@ def test_schedule_that_cannot_run_is_not_recorded(
     result = CliRunner().invoke(backup_group, ["schedule", "enable"])
 
     assert result.exit_code != 0
-    assert message in result.output
+    assert "crontab is not installed" in result.output
     assert (tmp_path / "phlo.yaml").read_text(encoding="utf-8") == settings
 
 
@@ -348,7 +342,7 @@ def test_run_job_creates_prunes_and_records(
     project = _project(tmp_path, {"online": True, "retention": {"keep_last": 1}})
     calls: dict[str, Any] = {}
 
-    def fake_create(project_dir, *, reason, progress, online):
+    def fake_create(project_dir, *, reason, progress, online, services):
         calls["create"] = {"reason": reason, "online": online}
         return engine.BackupResult(
             "20261208T000000Z-aaaaaa", project_dir, {"mode": "online"}, ("minio is not ready",)

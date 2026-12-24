@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from phlo.capabilities.specs import NO_SCHEDULE
 from phlo.plugins.base.ingestion_provider import (
     IngestionProviderPlugin,
     IngestionWorkflow,
@@ -154,7 +155,12 @@ def check_workflow_file(path: Path | str) -> WorkflowCheck:
 
 
 def cron_problems(expression: str) -> list[str]:
-    """Return why a five-field cron expression is invalid; empty when valid."""
+    """Return why a five-field cron expression is invalid; empty when valid.
+
+    ``never`` is valid too: it keeps an asset out of the project's own schedule.
+    """
+    if expression == NO_SCHEDULE:
+        return []
     parts = expression.split()
     if len(parts) != 5:
         return [

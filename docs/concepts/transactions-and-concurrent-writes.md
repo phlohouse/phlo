@@ -46,7 +46,7 @@ When tables have to change together, use [write-audit-publish](write-audit-publi
 ## What this means for you
 
 - You do not need to load at night to keep people out of the way.
-- You can load several days at once with `phlo backfill --parallel`.
+- You can load several days at once with `phlo backfill --parallel` on Dagster.
 - Use Phlo for all writes to a table. Two different programs that write to the same table can conflict in ways that neither expects.
 
 ## Further reading

@@ -57,11 +57,10 @@ Nothing has changed yet.
 
 ```bash
 uv run phlo migrate schema apply raw.events
-uv run phlo services restart --service dagster-code
 uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-The first command changes the table. The restart makes Dagster load the edited schema, and the run proves that the two agree. `phlo tables inspect raw.events` now lists `source`.
+The first command changes the table. The run uses the edited schema, and proves that the two agree. `phlo tables inspect raw.events` now lists `source`.
 
 ## Rename a column
 

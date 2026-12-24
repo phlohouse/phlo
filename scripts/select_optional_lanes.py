@@ -33,7 +33,7 @@ OPTIONAL_WORKFLOW = ".github/workflows/optional-checks.yml"
 LANE_PATHS = {
     # The pages, the project they start from, and what an install from GitHub builds.
     "course": (
-        "docs/learn/*.md",
+        "docs/learn/*",
         "examples/online-shop/**",
         "scripts/run_course.py",
         "src/phlo/cli/python_support.py",

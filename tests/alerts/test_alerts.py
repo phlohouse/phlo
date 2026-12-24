@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from phlo.capabilities import AlertDestinationSpec, AlertSourceSpec
 from phlo.capabilities.alerts import AlertKind
 from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.config.project import ProjectConfigError, clear_config_cache, load_project_model
+from phlo.failed_rows import rows_text
 
 
 class Recorder:
@@ -371,3 +373,15 @@ def test_a_test_reaches_an_address_the_project_does_not_hold(tmp_path: Path) -> 
         alerts.send_test("down://x", root)
     with pytest.raises(AlertsConfigError):
         alerts.send_test("other://x", root)
+
+
+def test_rows_that_failed_a_check_stay_in_the_project(tmp_path: Path) -> None:
+    recorder = _destination("slack", Recorder("chat"))
+    message = "no_refunds failed (test returned 1 row(s))"
+    event = replace(
+        _event(), message=message + rows_text("no_refunds", [{"email": "ada@example.com"}])
+    )
+
+    alerts.notify([event], _project(tmp_path, "alerts: chat://team"))
+
+    assert [sent.message for _, sent in recorder.sent] == [message]

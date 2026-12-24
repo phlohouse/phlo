@@ -3,52 +3,149 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
+from phlo.backup import cron
 from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.specs import AssetSpec
+from phlo.config.project import load_schedules_config, project_timezone
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_schedules import due_since
 
 logger = get_logger(__name__)
 
 
 def freshness_events(
-    assets: Iterable[AssetSpec], now: datetime, last: Callable[[str], datetime | None]
+    assets: Iterable[AssetSpec],
+    now: datetime,
+    last: Callable[[str], datetime | None],
+    *,
+    awake_since: datetime | None = None,
+    stopped: Collection[str] = (),
 ) -> tuple[list[AlertEvent], set[str]]:
-    """Alerts for assets older than their freshness fail window, and which are stale.
+    """Alerts for tables that are late, and which are.
 
-    ``last`` maps an asset key to when it last materialized (or None).
+    ``last`` maps an asset key to when it last materialized (or None). An asset
+    with ``freshness_hours`` is late past its fail window. Any other asset with
+    a ``cron`` is late when a scheduled time passed ``schedules.late_after_hours``
+    ago and it was not loaded since. ``awake_since`` is when schedules began to
+    run after a pause: the runs due before it get the same time from then on.
+    Assets in ``stopped`` have a schedule that a person stopped.
     """
     events: list[AlertEvent] = []
     stale: set[str] = set()
+    config = load_schedules_config()
+    zone = project_timezone()
     for spec in assets:
-        window = spec.run.freshness_hours if spec.run else None
-        if not window:
+        if spec.run is None:
             continue
-        warn_hours, fail_hours = window
+        window = spec.run.freshness_hours
         materialized = last(spec.key)
-        age = None if materialized is None else now - materialized
-        if age is not None and age <= timedelta(hours=fail_hours):
+        when = "never" if materialized is None else materialized.isoformat(timespec="minutes")
+        details: dict[str, Any]
+        if window:
+            warn_hours, fail_hours = window
+            if materialized is not None and now - materialized <= timedelta(hours=fail_hours):
+                continue
+            message = (
+                f"{spec.key} should materialize at least every {fail_hours} hours "
+                f"(warning after {warn_hours}); it last materialized {when}."
+            )
+            details = {"freshness_hours": fail_hours}
+        elif spec.run.cron and spec.run.isolated_write is None and spec.key not in stopped:
+            late_after = timedelta(hours=config.late_after_hours)
+            if awake_since is not None and now - awake_since < late_after:
+                continue
+            due = due_since(cron.parse(spec.run.cron), now, zone, late_after)
+            # Never loaded: the schedule may be newer than its last run.
+            if materialized is None or materialized >= due:
+                continue
+            message = (
+                f"{spec.key} runs on {spec.run.cron} ({zone.key}) and was due at "
+                f"{due.astimezone(zone):%Y-%m-%d %H:%M}; it last materialized "
+                f"{materialized.astimezone(zone):%Y-%m-%d %H:%M}."
+            )
+            details = {"cron": spec.run.cron, "due": due.isoformat()}
+        else:
             continue
         stale.add(spec.key)
-        when = "never" if materialized is None else materialized.isoformat(timespec="minutes")
         events.append(
             AlertEvent(
                 kind="check_failed",
                 key=f"freshness:{spec.key}:{when}",
-                title=f"Freshness check failed: {spec.key}",
-                message=(
-                    f"{spec.key} should materialize at least every {fail_hours} hours "
-                    f"(warning after {warn_hours}); it last materialized {when}."
-                ),
+                title=f"Freshness check failed: {spec.key}" if window else f"Late: {spec.key}",
+                message=message,
                 severity="error",
                 subject=spec.key,
-                details={"freshness_hours": fail_hours},
+                details=details,
             )
         )
     return events, stale
+
+
+HEARTBEAT_SECONDS = 300.0
+_HEARTBEAT_TIMEOUT_SECONDS = 10.0
+
+
+def heartbeat_enabled() -> bool:
+    """Whether ``schedules.heartbeat`` names an address to request."""
+    return load_schedules_config().heartbeat is not None
+
+
+def send_heartbeat() -> None:
+    """Request ``schedules.heartbeat``, so whoever watches it knows that schedules run."""
+    import httpx
+
+    from phlo.config.env import resolve_project_root
+    from phlo.config.secret_references import (
+        SecretReferenceError,
+        expand_references,
+        project_secret_lookup,
+        redact,
+    )
+
+    raw = load_schedules_config().heartbeat
+    if raw is None:
+        return
+    try:
+        url = expand_references(raw, project_secret_lookup(resolve_project_root(None)))
+    except SecretReferenceError as exc:
+        raise PhloConfigError(
+            message=f"schedules.heartbeat: {exc}",
+            suggestions=[f"phlo secrets set {name}" for name in exc.missing],
+        ) from exc
+    try:
+        httpx.get(url, timeout=_HEARTBEAT_TIMEOUT_SECONDS, follow_redirects=True).raise_for_status()
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        # The error's own text holds the whole address, which lets anyone send heartbeats.
+        raise RuntimeError(
+            f"schedules.heartbeat ({redact(url)}) did not answer: {type(exc).__name__}"
+        ) from None
+
+
+def tidy_cron() -> str | None:
+    """When every table is tidied (``schedules.tidy``), or None."""
+    tidy = load_schedules_config().tidy
+    return tidy.cron if tidy else None
+
+
+def tidy_tables() -> dict[str, Any]:
+    """Tidy every table as ``phlo storage tidy`` does; fail when one could not be."""
+    from phlo.storage.lake import lake_report, tidy_report
+
+    tidy = load_schedules_config().tidy
+    if tidy is None:
+        return {}
+    names = [row["table"] for row in lake_report(tidy.keep_days)["tables"]]
+    report = tidy_report(names, keep_days=tidy.keep_days, check=False) if names else {"tables": []}
+    failed = [row["table"] for row in report["tables"] if row["status"] == "failed"]
+    logger.info("orchestrator_tidy_finished", tables=len(report["tables"]), failed=len(failed))
+    if failed:
+        raise RuntimeError("tidying failed for " + ", ".join(failed))
+    return json.loads(json.dumps(report, default=str))
 
 
 def enforce_retention() -> dict[str, Any]:

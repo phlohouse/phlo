@@ -40,14 +40,18 @@ jobs:
           version: "0.14.0"
           enable-cache: false
 
+      # The image tells every user that settings are in the home of its own user. A reader's
+      # server does not.
+      - name: Let each user have settings of their own
+        run: sudo sed -i '/^XDG_CONFIG_HOME=/d' /etc/environment
+
       - name: Do the course
         run: python3 scripts/run_course.py --server ${PUBLISHED:+--published}
 
       - name: Show what the services wrote
         if: failure()
         run: |
-          sudo journalctl --no-pager -n 100 -u phlo-shop || true
-          for log in /srv/shop/.phlo/native-logs/*.log /tmp/phlo-course-*/shop/.phlo/native-logs/*.log; do
+          for log in /srv/shop/.phlo/logs/*.log /srv/shop/.phlo/native-logs/*.log /tmp/phlo-course-*/shop/.phlo/native-logs/*.log; do
             [ -f "$log" ] || continue
             echo "::group::$log"
             sudo tail -n 100 "$log"

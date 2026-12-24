@@ -21,7 +21,7 @@ On 19 March, all the loads of the shop in the [course](../learn/index.md) worked
 This is how you find it:
 
 1. **Something is wrong.** One check failed: a payment does not agree with its order.
-2. **What?** The check is a query. Run it, and it names order 7799: 42.00 was paid, and the order has no items.
+2. **What?** The check is a query, and Phlo shows the row that it found: order 7799. 42.00 was paid, and the order has no items.
 3. **Why?** Look at the order. It was placed on 17 March and arrived on 19 March, from a phone without a signal.
 4. **So?** The orders are loaded by the day they *changed*, and the items by the day they were *placed*. The 17th had been loaded already, so nobody looked for its items again.
 
@@ -58,7 +58,7 @@ Pick the problem to see what was wrong, whether your tables changed, and what yo
 - **Send a message only when someone should act.** Everything else belongs on a page that you look at.
 - **One message for one problem**, not one for each table it stopped.
 - **Say what to do next.** A name and an error are not enough at night.
-- **Watch from outside too.** If the server itself stops, it cannot send you a message.
+- **Watch from outside too.** If the server itself stops, it cannot send you a message. A [heartbeat](../guides/run-in-production.md#6-hear-about-problems) covers that.
 
 [Send alerts](../guides/send-alerts.md) shows how to send them to Slack, email or PagerDuty.
 

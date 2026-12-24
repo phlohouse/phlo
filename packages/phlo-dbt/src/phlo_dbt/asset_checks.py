@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from phlo.capabilities import AssetCheckSpec, CheckResult, MaterializeResult, RuntimeContext
+from phlo.config.env import resolve_project_root
+from phlo.failed_rows import failed_rows, rows_text
 from phlo.logging import get_logger
 
 from phlo_dbt.seeds import UNCHANGED_SEED_STATUS
@@ -190,7 +192,16 @@ def _failure_text(
     if node and missing_tests:
         names = ", ".join(test_id.split(".")[2] for test_id in missing_tests)
         reasons.append(f"dbt reported no result for its tests: {names}")
-    return "; ".join(reasons) or None
+    rows = "".join(
+        rows_text(
+            check.check_name,
+            failed_rows(check.metadata.get("query_or_sql"), resolve_project_root(None)),
+            check.metadata.get("failed_count"),
+        )
+        for check in checks
+        if check.metadata.get("status") == "fail"
+    )
+    return "; ".join(reasons) + rows or None
 
 
 @dataclass(frozen=True, slots=True)

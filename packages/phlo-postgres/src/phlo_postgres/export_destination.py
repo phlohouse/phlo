@@ -196,6 +196,8 @@ def _load(cursor: Any, schema: str, table: str, data: Any, mode: str) -> int:
 class PostgresTableDestination:
     """Loads export outputs into tables of a Postgres database named by a URL."""
 
+    loads_tables = True
+
     def match(self, url: str) -> int:
         return 10 if url.lower().startswith(("postgresql://", "postgres://")) else 0
 

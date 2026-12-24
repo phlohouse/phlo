@@ -1,6 +1,6 @@
 """Scheduled backups: install the host's own scheduler entry and run the job.
 
-Backups stop and start containers, so they run on the host, not in a
+Backups stop and start the project's services, so they run on the host, not in a
 container: on Linux and macOS as a line in the user's crontab, on Windows as a
 Task Scheduler task. ``backup.schedule`` in ``phlo.yaml`` records the cron
 expression; ``phlo backup schedule enable`` installs it and ``disable``
@@ -26,14 +26,23 @@ from pathlib import Path
 from typing import Any
 
 from phlo.backup import cron
+from phlo.backup.folder import ProjectServices
 
 Progress = Callable[[str], None]
 
 LAST_RUN = Path(".phlo/backups/last-run.json")
 LOG_FILE = Path(".phlo/logs/backup-schedule.log")
-_MARKER = "# phlo-backup-schedule "
-# Environment the job needs to find and reach the container engine.
-_PASS_THROUGH = ("PATH", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "CONTAINER_HOST")
+# Environment a job needs to reach the container engine and to open the secrets.
+_PASS_THROUGH = (
+    "PATH",
+    "DOCKER_HOST",
+    "DOCKER_CONTEXT",
+    "DOCKER_CONFIG",
+    "CONTAINER_HOST",
+    "SOPS_AGE_KEY_FILE",
+)
+# In place of a cron expression: once, when the machine has started.
+AT_BOOT = "@reboot"
 # A run that has not happened this long after its scheduled time is missed.
 _GRACE = timedelta(hours=1)
 
@@ -42,13 +51,29 @@ class ScheduleError(RuntimeError):
     """The schedule could not be installed or read; the message says what to do."""
 
 
+@dataclass(frozen=True, slots=True)
+class HostJob:
+    """A phlo command that the host's scheduler runs for one project."""
+
+    name: str
+    arguments: tuple[str, ...]
+    log: Path
+
+    @property
+    def marker(self) -> str:
+        """What tells this job's crontab line from the others."""
+        return f"# phlo-{self.name} "
+
+    def argv(self) -> list[str]:
+        """The command: this interpreter's phlo, so the same install."""
+        return [sys.executable, "-m", "phlo", *self.arguments]
+
+
+BACKUP = HostJob("backup-schedule", ("backup", "run"), LOG_FILE)
+
+
 def _project_tag(project_dir: Path) -> str:
     return hashlib.sha256(str(project_dir.resolve()).encode()).hexdigest()[:12]
-
-
-def job_argv() -> list[str]:
-    """The command the scheduler runs: this interpreter's phlo, so the same install."""
-    return [sys.executable, "-m", "phlo", "backup", "run"]
 
 
 # -- cron (Linux, macOS) -------------------------------------------------------
@@ -83,47 +108,51 @@ def _write_crontab(lines: list[str], run: Callable[..., subprocess.CompletedProc
         raise ScheduleError(f"crontab could not be written: {(completed.stderr or '').strip()}")
 
 
-def cron_line(project_dir: Path, expression: str, env: dict[str, str] | None = None) -> str:
+def cron_line(
+    project_dir: Path, expression: str, env: dict[str, str] | None = None, job: HostJob = BACKUP
+) -> str:
     """The crontab line for this project (tagged so it can be found and removed)."""
     project_dir = project_dir.resolve()
     env = dict(os.environ if env is None else env)
     exports = " ".join(
         f"{name}={shlex.quote(env[name])}" for name in _PASS_THROUGH if env.get(name)
     )
-    log = shlex.quote(str(project_dir / LOG_FILE))
-    command = " ".join(shlex.quote(part) for part in job_argv())
+    log = shlex.quote(str(project_dir / job.log))
+    command = " ".join(shlex.quote(part) for part in job.argv())
     body = (
-        f"cd {shlex.quote(str(project_dir))} && mkdir -p {shlex.quote(str(project_dir / LOG_FILE.parent))}"
+        f"cd {shlex.quote(str(project_dir))} && mkdir -p {shlex.quote(str(project_dir / job.log.parent))}"
         f" && {exports + ' ' if exports else ''}{command} >> {log} 2>&1"
     )
-    line = f"{body} {_MARKER}{_project_tag(project_dir)} {project_dir}"
+    line = f"{body} {job.marker}{_project_tag(project_dir)} {project_dir}"
     # cron turns an unescaped % anywhere in the command into a newline.
     return f"{expression} " + line.replace("%", "\\%")
 
 
-def _is_ours(line: str, project_dir: Path) -> bool:
-    return f"{_MARKER}{_project_tag(project_dir)} " in line
+def _is_ours(line: str, project_dir: Path, job: HostJob) -> bool:
+    return f"{job.marker}{_project_tag(project_dir)} " in line
 
 
 # -- Task Scheduler (Windows) ---------------------------------------------------
 
 
-def _task_name(project_dir: Path) -> str:
-    return f"phlo-backup-{_project_tag(project_dir)}"
+def _task_name(project_dir: Path, job: HostJob) -> str:
+    return f"phlo-{job.name}-{_project_tag(project_dir)}"
 
 
-def schtasks_args(project_dir: Path, expression: str) -> list[str]:
+def schtasks_args(project_dir: Path, expression: str, job: HostJob = BACKUP) -> list[str]:
     """schtasks /Create arguments for the schedules Task Scheduler can express.
 
     Supported: every N minutes or hours, daily at a time, and weekly on given
-    days at a time. Anything else is refused with the reason.
+    days at a time. Anything else is refused with the reason. A job at boot
+    starts when its user signs in, which needs no administrator.
     """
-    schedule = cron.parse(expression)
-    fields = schedule.expression.split()
-    minute, hour, dom, month, dow = fields
-    run = " ".join(f'"{part}"' if " " in part else part for part in job_argv())
+    run = " ".join(f'"{part}"' if " " in part else part for part in job.argv())
     command = f'cmd /c cd /d "{project_dir.resolve()}" && {run}'
-    base = ["schtasks", "/Create", "/F", "/TN", _task_name(project_dir), "/TR", command]
+    base = ["schtasks", "/Create", "/F", "/TN", _task_name(project_dir, job), "/TR", command]
+    if expression == AT_BOOT:
+        return [*base, "/SC", "ONLOGON"]
+    schedule = cron.parse(expression)
+    minute, hour, dom, month, dow = schedule.expression.split()
     if dom != "*" or month != "*":
         raise ScheduleError(
             "Task Scheduler setup supports minute/hour steps, daily and weekly schedules; "
@@ -165,18 +194,20 @@ def install(
     *,
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     windows: bool | None = None,
+    job: HostJob = BACKUP,
 ) -> Installed:
     """Install (or replace) this project's scheduler entry; return it."""
-    expression = cron.parse(expression).expression
+    if expression != AT_BOOT:
+        expression = cron.parse(expression).expression
     windows = os.name == "nt" if windows is None else windows
     if windows:
-        args = schtasks_args(project_dir, expression)
+        args = schtasks_args(project_dir, expression, job)
         completed = run(args, capture_output=True, text=True, check=False)
         if completed.returncode != 0:
             raise ScheduleError(f"schtasks failed: {(completed.stderr or '').strip()}")
-        return Installed("task-scheduler", _task_name(project_dir))
-    lines = [line for line in _read_crontab(run) if not _is_ours(line, project_dir)]
-    line = cron_line(project_dir, expression)
+        return Installed("task-scheduler", _task_name(project_dir, job))
+    lines = [line for line in _read_crontab(run) if not _is_ours(line, project_dir, job)]
+    line = cron_line(project_dir, expression, job=job)
     _write_crontab([*lines, line], run)
     return Installed("cron", line)
 
@@ -186,19 +217,20 @@ def remove(
     *,
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     windows: bool | None = None,
+    job: HostJob = BACKUP,
 ) -> bool:
     """Remove this project's scheduler entry; return whether there was one."""
     windows = os.name == "nt" if windows is None else windows
     if windows:
         completed = run(
-            ["schtasks", "/Delete", "/F", "/TN", _task_name(project_dir)],
+            ["schtasks", "/Delete", "/F", "/TN", _task_name(project_dir, job)],
             capture_output=True,
             text=True,
             check=False,
         )
         return completed.returncode == 0
     lines = _read_crontab(run)
-    kept = [line for line in lines if not _is_ours(line, project_dir)]
+    kept = [line for line in lines if not _is_ours(line, project_dir, job)]
     if len(kept) == len(lines):
         return False
     _write_crontab(kept, run)
@@ -210,24 +242,27 @@ def installed(
     *,
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     windows: bool | None = None,
+    job: HostJob = BACKUP,
 ) -> Installed:
     """Return this project's scheduler entry, if any."""
     windows = os.name == "nt" if windows is None else windows
     if windows:
         completed = run(
-            ["schtasks", "/Query", "/TN", _task_name(project_dir)],
+            ["schtasks", "/Query", "/TN", _task_name(project_dir, job)],
             capture_output=True,
             text=True,
             check=False,
         )
         return Installed(
-            "task-scheduler", _task_name(project_dir) if completed.returncode == 0 else None
+            "task-scheduler", _task_name(project_dir, job) if completed.returncode == 0 else None
         )
     try:
         lines = _read_crontab(run)
     except ScheduleError:
         return Installed("cron", None)
-    return Installed("cron", next((line for line in lines if _is_ours(line, project_dir)), None))
+    return Installed(
+        "cron", next((line for line in lines if _is_ours(line, project_dir, job)), None)
+    )
 
 
 def installed_expression(entry: str | None) -> str | None:
@@ -299,7 +334,12 @@ def health(
     return report
 
 
-def run_job(project_dir: Path, *, progress: Progress = lambda _message: None) -> dict[str, Any]:
+def run_job(
+    project_dir: Path,
+    *,
+    progress: Progress = lambda _message: None,
+    services: ProjectServices | None = None,
+) -> dict[str, Any]:
     """One scheduled run: create, upload, prune; always records the outcome.
 
     Raises the underlying error after recording it, so the scheduler sees a
@@ -317,7 +357,11 @@ def run_job(project_dir: Path, *, progress: Progress = lambda _message: None) ->
     try:
         config = load_backup_config(project_dir)
         result = create_backup(
-            project_dir, reason="scheduled", progress=progress, online=config.online
+            project_dir,
+            reason="scheduled",
+            progress=progress,
+            online=config.online,
+            services=services,
         )
         record["backup_id"] = result.backup_id
         record["mode"] = result.manifest.get("mode")

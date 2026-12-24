@@ -4,6 +4,8 @@
 
 **Accepted (back-filled 2026-10-30)**
 
+Amended (2026-12-24): decisions 1, 2 and 4 have changed. Python 3.12, 3.13 and 3.14 are supported ([#1227](https://github.com/phlohouse/phlo/pull/1227), [#1646](https://github.com/phlohouse/phlo/pull/1646)). macOS, arm64 Linux and Podman have scheduled CI lanes ([#1418](https://github.com/phlohouse/phlo/pull/1418), [#1709](https://github.com/phlohouse/phlo/pull/1709)). A project can run without containers ([ADR 0140](0140-puddle-pond-and-lake.md), [ADR 0141](0141-services-without-containers.md)). The support manifest has the current claims.
+
 - Original decision: December 2025 (generated Compose), July 2026 (support
   claims), September 2026 (Python 3.12 minimum)
 - Evidence: [#52](https://github.com/phlohouse/phlo/pull/52) (2025-12-13,
@@ -20,7 +22,9 @@ authored root `docker-compose.yml`. The root file was deleted in #52 when
 service definitions moved into packages, and
 [ADR 0030](0030-unified-plugin-system-with-registry.md) then made each provider
 package own its `service.yaml`. No issue or document records why Docker Compose
-was chosen over another deployment substrate; that rationale is not recoverable.
+was chosen over another deployment substrate. The plan of October 2025
+(`task.md` in [`6e57423a`](https://github.com/phlohouse/phlo/commit/6e57423ace03719584a0cbb1df57591c9a03d1a7))
+only names "docker-compose for POC, K8s-ready" as the target.
 
 The project declared `requires-python = ">=3.11"` from October 2025 until
 #962 raised the minimum to 3.12 across packages, examples, CI, release tooling,
@@ -56,6 +60,19 @@ notes PEP 695 generic rewrites; the code base now uses PEP 695 classes and
    Storage, catalogue and query services still run in containers.
 5. **One project, one tenant.** The support manifest excludes multi-tenancy,
    Kubernetes-native operation, high availability and multi-region deployment.
+
+## Why this makes sense (written afterwards)
+
+For Docker Compose. No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then.
+
+- **It runs on one computer.** A laptop or one server is enough to start the
+  whole stack. Kubernetes needs a cluster and someone who looks after it.
+- **Each package can describe its own service.** Compose files are plain YAML
+  that can be put together from parts, which is what the plug-in packages need.
+- **The people Phlo is for often have no platform team.**
+
+What speaks against it: Compose does not spread services over several machines
+and does not replace a failed one, so high availability stays out of scope.
 
 ## Consequences
 

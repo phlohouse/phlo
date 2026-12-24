@@ -86,8 +86,10 @@ def run_in_orchestrator(child: list[str], *, orchestrator: str | None = None) ->
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def destinations_cmd(output_json: bool = False) -> None:
     """List configured destinations and check their settings (no connection is made)."""
+    from phlo.application.discovery import discover_resources
     from phlo.export_delivery import ExportsConfigError, configured_destinations, resolve_targets
 
+    discover_resources()
     rows: list[dict[str, Any]] = []
     for name, entry in sorted(configured_destinations().items()):
         row: dict[str, Any] = {"name": name, "layout": entry.layout}
@@ -116,9 +118,11 @@ def destinations_cmd(output_json: bool = False) -> None:
 
 
 def _test_local(name: str, output_json: bool) -> int:
+    from phlo.application.discovery import discover_resources
     from phlo.capabilities.export_destinations import ExportDeliveryError
     from phlo.export_delivery import ExportsConfigError, resolve_targets
 
+    discover_resources()
     try:
         (resolved,) = resolve_targets([name])
     except ExportsConfigError as exc:

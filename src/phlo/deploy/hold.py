@@ -14,8 +14,9 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import time
 import uuid
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,6 +31,9 @@ DEPLOY_DIR = Path(".phlo") / "deploy"
 _HOLD = "hold.json"
 _LOCK = "deploy.lock"
 _LAUNCHES = "launches"
+# Locked while something reads or replaces the project's data; it ends with that process.
+_PAUSE = "pause.lock"
+_LOOK_AGAIN = 0.5
 # Set by phlo, not a setting: what a command starts goes on under it, and deploys wait
 # for that command.
 _STARTED_BY_COMMAND = "UNDER_PHLO_COMMAND"
@@ -117,6 +121,11 @@ def starting_runs(root: Path, what: str) -> Generator[None]:
             hold = current_hold(root)
             if hold is not None:
                 raise _refusal(root, hold)
+            if paused(root):
+                raise DeployUnderWay(
+                    message="A backup or restore is at work, so nothing new starts until it is done",
+                    suggestions=["Try again in a moment"],
+                )
             os.environ[_STARTED_BY_COMMAND] = "1"
             yield
         finally:
@@ -124,6 +133,41 @@ def starting_runs(root: Path, what: str) -> Generator[None]:
             # Windows cannot remove an open file; the next deploy does.
             with contextlib.suppress(PermissionError):
                 path.unlink(missing_ok=True)
+
+
+def paused(root: Path) -> bool:
+    """Whether a backup or restore holds off new runs now."""
+    return not lock_is_free(root / DEPLOY_DIR / _PAUSE)
+
+
+@contextlib.contextmanager
+def no_new_runs(
+    root: Path, *, wait_seconds: float, progress: Callable[[str], None]
+) -> Generator[None]:
+    """Hold off commands that start runs, once the ones at work have ended.
+
+    Raises: TimeoutError when they, or a deploy, are still at work after ``wait_seconds``.
+    """
+    deadline = time.monotonic() + wait_seconds
+    said: list[str] = []
+    while True:
+        with hold_lock(deploy_dir(root) / _PAUSE) as mine:
+            # Looked for after taking the lock, as a command takes its own lock first
+            # and then looks for this one: one of the two always sees the other.
+            busy = running_commands(root) if mine else ["another backup or restore"]
+            if deploy_at_work(root):
+                busy.append("a deploy")
+            if not busy:
+                yield
+                return
+        if time.monotonic() > deadline:
+            raise TimeoutError(
+                f"still running after {wait_seconds / 60:g} minutes: {', '.join(busy)}"
+            )
+        if busy != said:
+            progress(f"Waiting for {', '.join(busy)}")
+            said = busy
+        time.sleep(_LOOK_AGAIN)
 
 
 def _refusal(root: Path, hold: Hold) -> DeployUnderWay:

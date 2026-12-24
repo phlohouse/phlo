@@ -176,7 +176,12 @@ By default a puddle's catalogue is a file on your machine. For several machines 
 
 ## Back up
 
-`phlo backup create` saves a pond, with its catalogue and files. For a puddle, stop any loads and copy the `.phlo/ducklake/` folder.
+```bash
+uv run phlo backup create
+uv run phlo backup schedule enable
+```
+
+The first command makes a backup now. The second makes one every night. A backup holds the tables, their catalogue, the secrets and the record of every run. On a puddle, Phlo waits for loads that are running, and starts no new ones until it is done. See [Back up and restore](back-up-and-restore.md).
 
 ## What these stacks cannot do
 

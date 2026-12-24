@@ -119,40 +119,16 @@ The number is the same as on your own computer. From now on, only the server loa
 
 ## 4. Start it with the machine
 
-On your own computer you started everything by hand. On a server, let the system do it. That takes `sudo`, which the user `phlo` may not use, so go back to your own user:
+On your own computer you started everything by hand. On a server, let the machine do it. Start Phlo, and tell it to come back after a reboot:
 
 ```bash
-exit
+uv run phlo services start
+uv run phlo services boot enable
 ```
 
-Save this as `/etc/systemd/system/phlo-shop.service`, for example with `sudo nano`:
+This uses `cron`, the scheduler that nearly every Linux machine has. If the command says that `crontab` is missing, install it with `sudo apt install cron`.
 
-```ini
-[Unit]
-Description=Phlo, the shop
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-User=phlo
-WorkingDirectory=/srv/shop
-ExecStart=/srv/shop/.venv/bin/phlo services start
-ExecStop=/srv/shop/.venv/bin/phlo services stop
-TimeoutStartSec=300
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Then switch it on:
-
-```bash
-sudo systemctl enable --now phlo-shop
-```
-
-From now on the worker and Observatory start when the machine does. Try that now, and not on the day you need it. Run `sudo reboot`, wait a minute, sign in again and ask:
+From now on the worker and Observatory start when the machine does. Try that now, and not on the day you need it. Leave the `phlo` user with `exit`, run `sudo reboot`, wait a minute, sign in again and ask:
 
 ```bash
 sudo -iu phlo
@@ -168,7 +144,9 @@ phlo-api     Up (native, pid 414)
 postgres     Up (native, pid 401)
 ```
 
-One thing is left, and only because this shop is made up. `shop.py` has to make new orders each day, or the load finds no payment file. Let the system run it. `exit` makes you your own user again:
+If something is missing, `.phlo/logs/start-at-boot.log` says what happened.
+
+One thing is left, and only because this shop is made up. `shop.py` has to make new orders each day, or the load finds no payment file. Let the system run it. That needs `sudo`, which the user `phlo` may not use, so `exit` makes you your own user again:
 
 ```bash
 exit
@@ -177,7 +155,7 @@ echo '5 * * * * phlo cd /srv/shop && .venv/bin/python shop.py trade yesterday >/
 
 It runs every hour and skips a day that it has made already, so it works in any time zone. With a real shop you leave this out.
 
-If the machine was off at 06:00, the worker loads yesterday as soon as it is back.
+If the machine was off at 06:00, the worker loads what it missed as soon as it is back.
 
 ## 5. Look at it from your own computer
 
@@ -195,73 +173,64 @@ This is fine for you and one or two colleagues with an account on the server. If
 
 ## 6. Make a backup every night
 
-A puddle is a folder, so a backup is a copy of that folder. Stop Phlo while you copy, or you may copy a table that is half written. Create `backup.sh`:
+First say when, and how long to keep them. On your own computer, add this at the end of `phlo.yaml`:
 
-```bash
-#!/bin/sh
-# Copy the whole project while nothing writes to it, and keep 14 days.
-set -eu
-umask 077
-trap 'systemctl start phlo-shop' EXIT
-systemctl stop phlo-shop
-mkdir -p /var/backups/shop
-tar -czf "/var/backups/shop/$(date +%F).tar.gz" -C /srv/shop \
-    --exclude=./.venv --exclude=./.phlo/bin --exclude=./.phlo/duckdb .
-find /var/backups/shop -name '*.tar.gz' -mtime +14 -delete
+```yaml
+backup:
+  schedule: "0 2 * * *"
+  retention:
+    keep_days: 14
 ```
 
-The three folders that it leaves out hold programs, and Phlo downloads those again. `umask 077` makes the copy readable for the administrator only. The `trap` line starts Phlo again also when the copy fails, for example because the disk is full.
-
-Add the file to git:
+Send that to git:
 
 ```bash
-git add backup.sh
-git commit -m "Back up every night"
+git commit -am "Back up every night"
 git push
 ```
 
-Get it onto the server, as the user `phlo`:
+On the server, fetch it and switch it on:
 
 ```bash
 sudo -iu phlo
 cd /srv/shop
 git pull
-exit
+uv run phlo backup schedule enable
 ```
 
-Then let the system run it each night at 02:00, well before the loads:
-
-```bash
-echo '0 2 * * * root sh /srv/shop/backup.sh' | sudo tee /etc/cron.d/phlo-shop
-```
+Every night at 02:00, well before the loads, Phlo stops for a moment, copies the tables, the settings and the secrets to `.phlo/backups`, and starts again. It deletes backups that are older than 14 days. `uv run phlo backup status` shows what you have, and you get an alert when one fails.
 
 Two things are still missing, and people usually find out too late:
 
-- **The copy is on the same disk.** Send it to another machine or to cloud storage as well, with the tool that you already use for that, such as `rsync` or `rclone`.
+- **The copy is on the same disk.** Send it somewhere else as well. `uv run phlo backup remote on` does that for cloud storage: run it on your own computer too, and commit what it changes. For another machine, copy `.phlo/backups` with a tool such as `rsync`.
 - **The key is not in it.** The backup holds the secrets, encrypted. Keep a copy of `/home/phlo/.config/sops/age/keys.txt` in your password manager. If you still have your own computer, its key opens them too.
 
 ### Try to restore it
 
-A backup that you have never restored is only a hope. Make one now, unpack it in an empty folder, and ask it a question:
+A backup that you have never restored is only a hope. Make one now:
 
 ```bash
-sudo sh /srv/shop/backup.sh
-sudo mkdir /srv/restored
-sudo sh -c 'tar -xzf /var/backups/shop/$(date +%F).tar.gz -C /srv/restored'
-sudo -iu phlo
-cd /srv/restored
+uv run phlo backup create
+```
+
+It ends with the id of the backup, such as `20261224T122121Z-7fbd9e`. Get the project a second time in an empty folder, and put the backup in there. Type your own id in the two places of `BACKUP_ID`:
+
+```bash
+git clone /srv/shop ~/restored
+cd ~/restored
 uv sync
+uv run phlo restore /srv/shop/.phlo/backups/BACKUP_ID --confirm BACKUP_ID --no-restart
 uv run phlo semantic query --metric revenue
 ```
 
 You should see the number that the real one gives. Then remove the copy:
 
 ```bash
+rm -rf ~/restored
 exit
-sudo rm -r /srv/restored
 ```
 
-This is also the way back after a disaster: unpack the newest copy in `/srv/shop`, run `uv sync`, and start. Afterwards, load the days since that copy again. [Backups and recovery](../concepts/backups-and-recovery.md) helps you decide how often is often enough.
+This is also the way back after a disaster: get the project from git, and restore the newest backup in it. Afterwards, load the days since that backup again. [Backups and recovery](../concepts/backups-and-recovery.md) helps you decide how often is often enough.
 
 ## 7. Put a new version live
 
@@ -312,12 +281,15 @@ That brings back the code, and not the tables. Whatever the wrong version wrote,
 
 Your alerts come from the server. When it is off, they are off, and silence looks the same as good news.
 
-So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address and send you a message when nobody has opened it for a day. The end of the backup is a good moment, because then you know that the machine is on *and* that the backup worked. Add the address you got to the end of the job:
+So let somebody else expect a sign of life. Services such as [Healthchecks.io](https://healthchecks.io) give you a web address, and send you a message when nobody has opened it for a while. Phlo opens it every five minutes, for as long as the worker runs. On your own computer, add the address you got under `schedules:` in `phlo.yaml`:
 
-```bash
-exit
-echo '0 2 * * * root sh /srv/shop/backup.sh && curl -fsS https://hc-ping.com/your-id' | sudo tee /etc/cron.d/phlo-shop
+```yaml
+schedules:
+  cron: "0 6 * * *"
+  heartbeat: https://hc-ping.com/your-id
 ```
+
+At the service, ask for a message after half an hour of silence, since the backup also stops the worker for a moment. Then put this version live, as in step 7.
 
 ## When this is no longer enough
 

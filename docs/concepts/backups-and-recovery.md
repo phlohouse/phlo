@@ -51,7 +51,7 @@ uv run phlo backup create --reason "before the upgrade"
 uv run phlo backup schedule enable
 ```
 
-The first makes one now. The second makes one every night at 02:00.
+The first makes one now. The second makes one every night at 02:00. Both work on a puddle, a pond and a lake.
 
 To send each backup to a bucket somewhere else, add `backup.remote` to `phlo.yaml`. To be able to go back to any minute between two backups, turn on point in time recovery with `phlo backup pitr enable`. [Back up and restore](../guides/back-up-and-restore.md) explains both.
 

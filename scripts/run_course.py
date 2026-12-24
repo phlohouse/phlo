@@ -10,7 +10,7 @@ What a page tells the reader in words, and not in a block, is in ``IN_WORDS``. W
 run is printed at the end with the reason.
 
     python scripts/run_course.py                    # chapters 1 to 4 and 6
-    python scripts/run_course.py --server           # chapter 5 too: Linux with systemd and sudo
+    python scripts/run_course.py --server           # chapter 5 too: Linux with cron and sudo
     python scripts/run_course.py --published        # what readers get now
 """
 
@@ -45,9 +45,10 @@ SERVER_PAGE = "put-it-on-a-server"
 COMMAND_SECONDS = 900
 
 # "Create `a.py`:", "Add to `a.py`:", "Change `name` in `a.py` to:", "Replace the top of
-# `a.py` with:" and "Add to each load in `a.py`:", then a code block.
+# `a.py` with:", "Add to each load in `a.py`:" and, for a command that does it, "It adds to
+# `a.py`:", then a code block.
 STEP = re.compile(
-    r"(?P<verb>Create|Add to each load in|Add this line to|Add to|Change|Replace the top of)"
+    r"(?P<verb>Create|Add to each load in|Add to|It adds to|Change|Replace the top of)"
     r"(?: `(?P<name>\w+)` in)? `(?P<path>[\w./-]+)`(?: to| with)?:\n\n"
     r"```\w+\n(?P<code>.*?)\n```",
     re.DOTALL,
@@ -82,7 +83,7 @@ def apply_step(step: re.Match[str], source: str | None) -> str:
     if step["verb"] == "Create":
         assert source is None, f"the course creates {step['path']} twice"
         return code + "\n"
-    if step["verb"] in {"Add to", "Add this line to"}:
+    if step["verb"] in {"Add to", "It adds to"}:
         return f"{source.rstrip()}\n\n\n{code}\n" if source else code + "\n"
     assert source is not None, f"the course changes {step['path']} before it creates it"
     if step["verb"] == "Replace the top of":
@@ -226,6 +227,10 @@ class Reader:
         """Create or change a file as the page says."""
         file = self.shop / step["path"]
         print(f"  {step['verb']} {step['path']}", flush=True)
+        if step["verb"] == "It adds to":
+            if step["code"].strip() not in file.read_text(encoding="utf-8"):
+                self.problem(f"the command did not add to {step['path']} what the page shows")
+            return
         file.parent.mkdir(parents=True, exist_ok=True)
         before = file.read_text(encoding="utf-8") if file.exists() else None
         file.write_text(apply_step(step, before), encoding="utf-8")
@@ -312,11 +317,17 @@ def _promise(name: str) -> Callable[[Reader], None]:
     return change
 
 
-def _finance_folder(reader: Reader) -> None:
-    text = (COURSE / f"{reader.page}.md").read_text(encoding="utf-8")
-    [block] = re.findall(r"```yaml\n(exports:.*?)```", text, re.S)
-    shutil.rmtree("/tmp/finance", ignore_errors=True)  # noqa: S108  # reason: the page's own folder
-    reader.edit("phlo.yaml", lambda content: f"{content.rstrip()}\n\n{block}")
+def _end_of_phlo_yaml(setting: str) -> Callable[[Reader], None]:
+    """Add the page's block that starts with ``setting`` to the end of ``phlo.yaml``."""
+
+    def change(reader: Reader) -> None:
+        text = (COURSE / f"{reader.page}.md").read_text(encoding="utf-8")
+        block = re.findall(rf"```yaml\n({setting}:.*?)```", text, re.S)[0]
+        if setting == "exports":
+            shutil.rmtree("/tmp/finance", ignore_errors=True)  # noqa: S108  # reason: the page's own folder
+        reader.edit("phlo.yaml", lambda content: f"{content.rstrip()}\n\n{block}")
+
+    return change
 
 
 def _new_name_for_category(reader: Reader) -> None:
@@ -348,7 +359,12 @@ IN_WORDS: dict[str, Callable[[Reader], None]] = {
     "Add `where status = 'paid'` to the end of the file": _break_and_repair_the_model,
     "change `city` to `town` in the first line": _promise("town"),
     "Change both words back": _promise("city"),
-    "Then say in `phlo.yaml` where `finance_folder` is": _finance_folder,
+    "Put the time in `phlo.yaml`, at the end": _end_of_phlo_yaml("schedules"),
+    "add this at the end of `phlo.yaml`": _end_of_phlo_yaml("backup"),
+    "Put this at the end of `phlo.yaml`": _end_of_phlo_yaml("exports"),
+    "add the address you got under `schedules:`": lambda reader: reader.left_out.append(
+        "the heartbeat: it needs an account at Healthchecks.io"
+    ),
     "make sure that is running (`uv run phlo services start`)": lambda reader: reader.type(
         "uv run phlo services start"
     ),
@@ -356,13 +372,9 @@ IN_WORDS: dict[str, Callable[[Reader], None]] = {
 }
 
 
-def _alerts_url(reader: Reader, command: str, _shown: str) -> None:
-    reader.answer(command, r"ALERTS_URL:|confirmation:", reader.environment["COURSE_ALERTS_URL"])
-
-
-def _alerts_test(reader: Reader, command: str, shown: str) -> None:
+def _alerts_on(reader: Reader, command: str, shown: str) -> None:
     before = len(reader.messages)
-    reader.type(command, shown=shown)
+    reader.answer(command, r"https:// URL\):", reader.environment["COURSE_ALERTS_URL"], shown=shown)
     if len(reader.messages) == before:
         reader.problem("no test message arrived at the address of the alerts")
 
@@ -370,8 +382,7 @@ def _alerts_test(reader: Reader, command: str, shown: str) -> None:
 # Blocks that need more than to be run.
 SPECIAL: dict[str, Callable[[Reader, str, str], None]] = {
     "uv run phlo worker": Reader.watch_worker,
-    "uv run phlo secrets set ALERTS_URL": _alerts_url,
-    "uv run phlo alerts test": _alerts_test,
+    "uv run phlo alerts on": _alerts_on,
 }
 
 # The numbers after chapter 3 include the reader's own yesterday, as the page says.
@@ -407,13 +418,11 @@ ON_OWN_COMPUTER = (
     "git remote add",
     "secrets recipients add",
     "scp ",
-    "git add backup.sh",
+    'git commit -am "Back up every night"',
     "git tag v2",
 )
-NOT_ON_ONE_MACHINE = {
-    "ssh -N": "a tunnel to another machine",
-    "hc-ping.com": "an account at Healthchecks.io",
-}
+NOT_ON_ONE_MACHINE = {"ssh -N": "a tunnel to another machine"}
+STOP_THE_SERVER = "sudo -iu phlo sh -c 'cd /srv/shop && .venv/bin/phlo services stop'"
 SHOP_REPOSITORY = "git@github.com:you/shop.git"
 
 
@@ -424,7 +433,7 @@ class Server:
         """Make the empty repository that the page asks for."""
         self.reader = reader
         self.repository = reader.folder / "shop.git"
-        self.revenue = self.key = self.folder = ""
+        self.revenue = self.key = self.folder = self.backup = ""
         self.is_phlo = False
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.repository], check=True)
         count = int(reader.environment["GIT_CONFIG_COUNT"])
@@ -489,8 +498,15 @@ class Server:
             self._on_own_computer(commands)
         elif commands.startswith("uv run phlo secrets key"):
             printed = self.type(commands)
-            self.key = re.findall(r"age1\w+", printed)[0]
+            self.key = next(iter(re.findall(r"age1\w+", printed)), "no-key-was-printed")
+        elif commands == "uv run phlo backup create":
+            printed = self.type(commands)
+            self.backup = [
+                "no-id-was-printed",
+                *re.findall(r"\b\d{8}T\d{6}Z-\w+", printed),
+            ][-1]
         elif "semantic query --metric revenue" in commands:
+            commands = commands.replace("BACKUP_ID", self.backup)
             if self.revenue not in (printed := self.type(commands)):
                 reader.problem(f"the server's revenue is not {self.revenue}: {printed[-500:]}")
         elif "phlo deploy v2" in commands:
@@ -516,17 +532,39 @@ class Server:
             )
         reader.type(commands)
 
-    def save_unit(self, block: str) -> None:
-        """Save the systemd unit as the page says."""
-        unit = self.reader.folder / "phlo-shop.service"
-        unit.write_text(f"{block}\n", encoding="utf-8")
-        self.reader.type(f"sudo cp {unit} /etc/systemd/system/phlo-shop.service")
+    def stop(self) -> None:
+        """Stop what runs in the server's project."""
+        self.reader.type(STOP_THE_SERVER)
+
+    def _do_cron_line(self, when: str) -> None:
+        """Do what cron does at ``when``, with the line that phlo gave it and cron's bare shell."""
+        jobs = subprocess.check_output(["sudo", "crontab", "-u", "phlo", "-l"], text=True)
+        lines = [line for line in jobs.splitlines() if line.startswith(when)]
+        if len(lines) != 1:
+            self.reader.problem(f"cron has {len(lines)} lines for {when}: {jobs}")
+            return
+        script = self.reader.folder / "cron.sh"
+        # In a crontab, a bare % ends the command and \\% is the character.
+        script.write_text(
+            lines[0][len(when) :].strip().replace(r"\%", "%") + "\n", encoding="utf-8"
+        )
+        script.chmod(0o644)
+        bare = "env -i HOME=/home/phlo LOGNAME=phlo SHELL=/bin/sh PATH=/usr/bin:/bin"
+        self.reader.type(f"cd / && sudo -u phlo {bare} sh {script}")
 
     def restart(self) -> None:
-        """What a reboot does to the service, on a machine that must stay on."""
-        self.reader.left_out.append("`sudo reboot`: the service is stopped and started instead")
-        self.reader.type("sudo systemctl restart phlo-shop")
+        """What a reboot does to the services, on a machine that must stay on."""
+        self.reader.left_out.append("`sudo reboot`: cron's line for a start is done instead")
+        self.type("exit")
+        self.stop()
+        self._do_cron_line("@reboot")
         self.reader.open_page("http://localhost:3001", "<html")
+
+    def backup_of_the_night(self) -> None:
+        """Do once what cron does each night."""
+        self._do_cron_line("0 2 * * *")
+        if "20" not in self.type("uv run phlo backup list"):
+            self.reader.problem("the nightly backup made no backup")
 
     def job_of_the_hour(self) -> None:
         """Do once what cron does each hour, exactly as its line says."""
@@ -546,13 +584,12 @@ def _command_blocks(text: str) -> list[re.Match[str]]:
 
 def _server_events(reader: Reader, text: str) -> list[tuple[int, Callable[[], object]]]:
     server = Server(reader)
-    [unit] = re.finditer(r"```ini\n(.*?)\n```", text, re.DOTALL)
     words = {
-        "Run `sudo reboot`": server.restart,
+        "Leave the `phlo` user with `exit`, run `sudo reboot`": server.restart,
+        "Every night at 02:00, well before the loads": server.backup_of_the_night,
         "It runs every hour and skips a day": server.job_of_the_hour,
     }
     return [
-        (unit.start(), lambda: server.save_unit(unit[1])),
         *((text.index(said), act) for said, act in words.items()),
         *(
             (block.start(), lambda block=block: server.do_block(block))
@@ -629,11 +666,12 @@ def _checkout_as_repository(folder: Path) -> Path:
 
 def _environment(folder: Path, *, published: bool) -> dict[str, str]:
     """A reader's own environment: nothing of this checkout, and a home that is empty."""
+    # With CI set, phlo asks no questions, and the pages expect some.
+    left_out = {"CI", "VIRTUAL_ENV", "PYTHONPATH", "UV_PYTHON", "UV_PROJECT_ENVIRONMENT"}
     kept = {
         name: value
         for name, value in os.environ.items()
-        if name not in {"VIRTUAL_ENV", "PYTHONPATH", "UV_PYTHON", "UV_PROJECT_ENVIRONMENT"}
-        and not name.startswith(("PHLO_", "GIT_"))
+        if name not in left_out and not name.startswith(("PHLO_", "GIT_", "XDG_"))
     }
     home = folder / "home"
     home.mkdir(exist_ok=True)
@@ -668,7 +706,7 @@ def main() -> int:
     parser.add_argument(
         "--server",
         action="store_true",
-        help="do chapter 5 too: this adds a user, /srv/shop, a systemd unit and cron jobs here",
+        help="do chapter 5 too: this adds a user, /srv/shop and cron jobs here",
     )
     parser.add_argument("--from", dest="first", help="continue a kept --folder at this page")
     parser.add_argument("--folder", type=Path, help="an empty folder to work in")
@@ -689,7 +727,7 @@ def main() -> int:
                     read_page(reader, page)
                 elif args.server:
                     read_page(reader, page)
-                    reader.type("sudo systemctl stop phlo-shop")
+                    reader.type(STOP_THE_SERVER)
                 else:
                     reader.left_out.append(f"{page}: run it with --server on a Linux machine")
     finally:

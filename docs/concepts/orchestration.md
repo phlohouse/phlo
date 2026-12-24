@@ -50,20 +50,14 @@ There are two ways to give an orchestrator that graph:
 
 Phlo uses assets. You never write the order down. A dbt model that says `source('raw', 'events')` runs after the load that writes `raw.events`.
 
-Put the schedule on the load:
+Say in `phlo.yaml` when everything runs:
 
-```python
-@phlo.ingest.dlt(
-    table_name="events",
-    unique_key="event_id",
-    group="csv",
-    validation_schema=EventsSchema,
-    cron="0 6 * * *",
-)
-def csv_events(partition_date: str): ...
+```yaml
+schedules:
+  cron: 0 6 * * *
 ```
 
-A model needs the same `cron` to be rebuilt after the load. You set it once for all models, in [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or in [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule). Phlo then runs them in order, and leaves out a model whose load failed.
+Phlo then runs the loads, the models and the exports in order, and leaves out what depends on a failure. If the computer was off for three days, the next run loads all three. An asset can also have [a time of its own](assets-partitions-and-schedules.md#schedules).
 
 To build a model and everything it needs yourself, in order:
 

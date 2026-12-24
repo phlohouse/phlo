@@ -5,9 +5,14 @@ exists only when the project opts in, exactly as there:
 
 * ``phlo_platform_alerts`` (with an ``alerts:`` setting): every minute, sends
   what installed alert sources report (held approvals, service health) and a
-  ``check_failed`` alert for each asset past its ``freshness`` window;
+  ``check_failed`` alert for each asset past its ``freshness`` window or its
+  scheduled time;
 * ``phlo_platform_retention`` (with any ``retention`` policy): daily, deletes
   rows past each table's window through the table store that can;
+* ``phlo_platform_tidy`` (with ``schedules.tidy``): joins every table's small
+  files and deletes its old versions;
+* ``phlo_platform_heartbeat`` (with ``schedules.heartbeat``): every 5 minutes,
+  tells an outside service that schedules run;
 * ``phlo_platform_wap`` (with ``wap.enabled``): every minute, publishes staged
   ``phlo materialize`` batches whose runs succeeded and whose blocking checks
   passed, holding ``approve=`` assets for a person;
@@ -21,11 +26,21 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from phlo.capabilities.specs import AssetSpec
-from phlo.orchestrators.platform_jobs import enforce_retention, freshness_events
+from phlo.orchestrators.platform_jobs import (
+    HEARTBEAT_SECONDS,
+    enforce_retention,
+    freshness_events,
+    heartbeat_enabled,
+    send_heartbeat,
+    tidy_cron,
+    tidy_tables,
+)
 
 from phlo_airflow import alerting, naming
 
 ALERTS_DAG = naming.platform_dag_id("alerts")
+HEARTBEAT_DAG = naming.platform_dag_id("heartbeat")
+TIDY_DAG = naming.platform_dag_id("tidy")
 RETENTION_DAG = naming.platform_dag_id("retention")
 # Daily, off the hour so it does not queue behind midnight ingestion runs.
 RETENTION_CRON = "17 3 * * *"
@@ -34,6 +49,25 @@ WAP_CLEANUP_DAG = naming.platform_dag_id("wap_cleanup")
 _WAP_CURSOR_VARIABLE = "phlo_wap_promotion_cursor"
 _SOURCE_STATE_VARIABLE = "phlo_alert_source_state"
 _STALE_SENT_VARIABLE = "phlo_alert_stale_sent"
+_AWAKE_VARIABLE = "phlo_alerts_awake"
+# The alerts DAG runs every minute; after a longer silence Airflow was off.
+_SILENCE = timedelta(minutes=10)
+
+
+def _awake_since(now: datetime) -> datetime:
+    """Since when this DAG has run without a break, so after one nothing is late at once."""
+    from airflow.sdk import Variable
+
+    seen = Variable.get(_AWAKE_VARIABLE, default=None, deserialize_json=True) or {}
+    since = now
+    if seen and now - datetime.fromisoformat(seen["last"]) <= _SILENCE:
+        since = datetime.fromisoformat(seen["since"])
+    Variable.set(
+        _AWAKE_VARIABLE,
+        {"since": since.isoformat(), "last": now.isoformat()},
+        serialize_json=True,
+    )
+    return since
 
 
 def send_alerts(assets: list[AssetSpec]) -> int:
@@ -43,7 +77,10 @@ def send_alerts(assets: list[AssetSpec]) -> int:
 
     state = Variable.get(_SOURCE_STATE_VARIABLE, default=None, deserialize_json=True) or {}
     events, next_state = collect_source_events(state)
-    stale_events, stale = freshness_events(assets, datetime.now(UTC), alerting.last_materialized)
+    now = datetime.now(UTC)
+    stale_events, stale = freshness_events(
+        assets, now, alerting.last_materialized, awake_since=_awake_since(now)
+    )
     already = set(Variable.get(_STALE_SENT_VARIABLE, default=None, deserialize_json=True) or [])
     # One freshness alert per stale spell, not one a minute.
     events.extend(event for event in stale_events if event.subject not in already)
@@ -88,7 +125,7 @@ def clean_wap_refs() -> dict[str, str | None]:
 def _platform_dag(dag_id: str, schedule: Any, description: str) -> Any:
     from airflow.sdk import DAG
 
-    from phlo_airflow.dags import START_DATE
+    from phlo_airflow.timetables import START_DATE
 
     return DAG(
         dag_id,
@@ -112,7 +149,7 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
     from phlo.retention import collect_policies
 
     from phlo_airflow import wap
-    from phlo_airflow.dags import cron_timetable
+    from phlo_airflow.timetables import cron_timetable
 
     dags: list[Any] = []
     if alerts_enabled():
@@ -134,6 +171,27 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
             "Deletes rows past each table's retention window.",
         )
         PythonOperator(task_id="enforce_retention", python_callable=enforce_retention, dag=dag)
+        dags.append(dag)
+    if tidy := tidy_cron():
+        dag = _platform_dag(
+            TIDY_DAG,
+            cron_timetable(tidy),
+            "Joins every table's small files and deletes its old versions.",
+        )
+        PythonOperator(
+            task_id="tidy_tables",
+            python_callable=tidy_tables,
+            on_failure_callback=alerting.task_failed,
+            dag=dag,
+        )
+        dags.append(dag)
+    if heartbeat_enabled():
+        dag = _platform_dag(
+            HEARTBEAT_DAG,
+            timedelta(seconds=HEARTBEAT_SECONDS),
+            "Tells the address in schedules.heartbeat that schedules run.",
+        )
+        PythonOperator(task_id="send_heartbeat", python_callable=send_heartbeat, dag=dag)
         dags.append(dag)
     if wap.wap_enabled():
         dag = _platform_dag(

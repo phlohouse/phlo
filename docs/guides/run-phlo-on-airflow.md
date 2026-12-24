@@ -34,13 +34,15 @@ Only your own machine can open the page, and it does not ask for a password. To 
 | One source that writes several tables | One DAG for all of them |
 | A declared check | A task after `materialize`; a failed blocking check fails the run |
 | Links between assets | Airflow assets named `phlo://asset/<key>` |
-| `cron=` | The DAG's timetable, in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone). Times missed while Airflow was down are not made up |
+| `cron=` | The DAG's timetable, in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone). Days missed while Airflow was down are [loaded by the next run](../reference/configuration.md#schedules) |
 | Assets with the same `cron` that read each other | One DAG `phlo_cron_<number>`, which starts each asset's DAG once the ones it reads have succeeded |
 | `max_retries=`, `retry_delay_seconds=`, `max_runtime_seconds=` | The task's retries, retry delay and timeout |
-| Daily partitions | A `partition` setting on the run. A scheduled run loads the newest complete day |
+| Daily partitions | A `partition` setting on the run. A scheduled run loads the newest complete day, and days that were missed |
 | `watch=` | A DAG `phlo_watch_<key>` that checks the source and starts the asset when it changed |
 | `freshness_hours=` with `alerts:` set | `phlo_platform_alerts`, every minute |
 | Retention policies | `phlo_platform_retention`, daily at 03:17 |
+| `schedules.tidy` | `phlo_platform_tidy`, at that time |
+| `schedules.heartbeat` | `phlo_platform_heartbeat`, every 5 minutes |
 
 Two runs never write the same table at once. An error that would happen again every time, such as a wrong setting, fails without a retry.
 

@@ -19,9 +19,11 @@ from collections import deque
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import duckdb
+from phlo.cache_folders import mark_cache
 from phlo.capabilities.interfaces import EngineAttachment, EngineSecret
 from phlo.exceptions import redact_sensitive_text
 from phlo.helpers.sql import quote_identifier
@@ -41,6 +43,10 @@ def load_extensions(conn: duckdb.DuckDBPyConnection, extensions: Iterable[str]) 
             conn.load_extension(name)
         except duckdb.Error:
             conn.install_extension(name)
+            # All rows: a result that is still open would refuse the load below.
+            [(folder,)] = conn.execute("SELECT current_setting('extension_directory')").fetchall()
+            if folder:
+                mark_cache(Path(folder))
             conn.load_extension(name)
 
 
@@ -66,7 +72,6 @@ def trust_stack_ca(conn: duckdb.DuckDBPyConnection) -> None:
     bundle holds the stack's CA and the public roots, so a bucket outside the
     stack stays reachable.
     """
-    from pathlib import Path
 
     from phlo.config import tls
 

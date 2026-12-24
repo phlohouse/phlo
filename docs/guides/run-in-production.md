@@ -84,7 +84,15 @@ Before people depend on the server, restore a backup into a copy of the project 
 
 ## 6. Hear about problems
 
-[Send alerts](send-alerts.md) to Slack, email or PagerDuty when a run, a check, a backup or a service fails. The alerts come from the same server, so also use an outside service that tells you when the server cannot be reached.
+[Send alerts](send-alerts.md) to Slack, email or PagerDuty when a run, a check, a backup or a service fails. The alerts come from the same server, so also use an outside service that tells you when they stop. Make a check at a service such as [healthchecks.io](https://healthchecks.io), store its address with `uv run phlo secrets set HEARTBEAT_URL`, and add it to `phlo.yaml`:
+
+```yaml
+schedules:
+  heartbeat: ${HEARTBEAT_URL}
+```
+
+Phlo requests that address every 5 minutes while schedules run. When the requests stop, the service writes to you.
+
 
 These commands show how things are:
 

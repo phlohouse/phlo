@@ -926,7 +926,7 @@ class TestBackfillCLI:
         runner = CliRunner()
         result = runner.invoke(backfill, ["test_asset"])
         assert result.exit_code == 2
-        assert "Pass either --start-date and --end-date, or --partitions" in result.output
+        assert "Pass --start-date, or --partitions" in result.output
 
     @patch("phlo_dagster.cli_backfill.find_dagster_container", return_value="mock-container")
     @patch("phlo_dagster.cli_backfill.get_project_name", return_value="mock-project")

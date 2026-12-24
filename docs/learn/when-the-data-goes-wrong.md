@@ -144,18 +144,11 @@ Did not materialize *
   order_items: order_items: payments_match_orders failed (test returned 1 row(s))
 ```
 
-This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. The file `tests/payments_match_orders.sql` holds a query, so run that query to see which:
-
-```bash
-uv run phlo duckdb query "
-select p.order_id, p.amount as paid, sum(i.amount) as ordered
-from raw.payments p left join silver.order_items i using (order_id)
-group by 1, 2 having sum(i.amount) is distinct from p.amount"
-```
+This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. Below the message, Phlo shows the rows that your check returned:
 
 ```text
-order_id  paid  ordered
-7799      42.0
+  Rows that failed payments_match_orders:
+    order_id=7799, paid=42.00, ordered=null
 ```
 
 Somebody paid 42.00 for order 7799, and that order has no items. Is the order itself there?
@@ -183,7 +176,6 @@ So the data is right and your code is wrong. It worked for more than two weeks b
     validation_schema=OrderItem,
     group="shop",
     owner="Sales",
-    cron="0 6 * * *",
 )
 def order_items(partition_date: str):
     """What was in the orders that were placed or changed on one day."""
@@ -241,8 +233,6 @@ This column is harmless and useful, so keep it. Change `orders` in `workflows/in
     validation_schema=Order,
     group="shop",
     owner="Sales",
-    cron="0 6 * * *",
-    freshness_hours=(26, 48),
     on_schema_change="evolve",
 )
 def orders(partition_date: str):

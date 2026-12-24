@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import click
+from phlo.cli.backfill import Backfill, backfill_command
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.cli.partitions import parse_partitions
@@ -145,6 +146,37 @@ def materialize(
     _finish(answer, code, output_json=output_json)
 
 
+def _forward_backfill(ctx: click.Context) -> bool:
+    from phlo_dbos.stack import handed_to_worker, run_in_worker
+
+    if not handed_to_worker():
+        return False
+    run_in_worker(ctx, launched_by=_launched_by())
+    return True
+
+
+def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
+    """Build the days as one launch, so models that read them all run once, after them."""
+    with _answer_only_on_stdout(request.output_json):
+        answer, code = _materialize(
+            request.selection,
+            request.partitions,
+            tags=_launch_tags(()),
+            keep_going=True,
+            refresh=True,
+            wait=request.timeout or 3600.0,
+            dry_run=request.dry_run,
+            output_json=request.output_json,
+            ended=ended,
+        )
+    if request.output_json and answer is not None:
+        click.echo(answer)
+    return code
+
+
+backfill = backfill_command(_backfill, forward=_forward_backfill)
+
+
 def _finish(answer: str | None, code: int, *, output_json: bool) -> None:
     if output_json and answer is not None:
         click.echo(answer)
@@ -208,7 +240,9 @@ def _materialize(
     wait: float | None,
     dry_run: bool,
     output_json: bool,
+    ended: list[tuple[str | None, bool]] | None = None,
 ) -> tuple[str | None, int]:
+    """Plan, record and run one launch; ``ended`` receives each run's day and success."""
     from phlo.orchestrators.asset_selection import SelectionError, resolve_selection
 
     from phlo_dbos import engine
@@ -239,6 +273,7 @@ def _materialize(
 
     store = engine.open_store()
     locks = engine.open_locks(store, on_lost=engine.database_lost)
+    held: bool | None = None
     try:
         if not output_json:
             _mention_interrupted(store, locks)
@@ -252,10 +287,24 @@ def _materialize(
         answer = _report(store, [launch_id], selection, warnings, outcomes, output_json=output_json)
         return answer, 0 if state == "success" and not held else 1
     finally:
+        if ended is not None:
+            ended += _ended(store, launch_id, held)
         with contextlib.suppress(Exception):
             engine.forget_expired(store)
         locks.close()
         store.close()
+
+
+def _ended(store: Any, launch_id: str, held: bool | None) -> list[tuple[str | None, bool]]:
+    """Each run's day and whether readers have it; a staged run counts once it is published."""
+    from phlo_dbos import wap
+
+    runs = store.runs_of(launch_id)
+    if not runs:
+        return []
+    staged = wap.WAP_RUN_ID_TAG in store.launch(launch_id)["plan"]["tags"]
+    readable = not staged if held is None else not held
+    return [(run["partition_key"], readable and run["state"] == "success") for run in runs]
 
 
 def _printer(quiet: bool) -> Any:

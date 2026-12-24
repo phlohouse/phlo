@@ -231,3 +231,22 @@ def test_a_failing_unit_test_fails_its_model() -> None:
         "dbt unit test a_doubles failed: actual differs from expected"
     )
     assert outcomes["b"][-1].status == "success"
+
+
+def test_a_failed_data_test_shows_its_rows(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from phlo_dbt import asset_checks
+
+    monkeypatch.setattr(
+        asset_checks, "failed_rows", lambda sql, _root: [{"id": 7}] if sql == "select 7" else []
+    )
+    check = SimpleNamespace(
+        check_name="not_null_id",
+        metadata={"status": "fail", "failed_count": 12, "query_or_sql": "select 7"},
+    )
+
+    text = asset_checks._failure_text({"status": "success"}, [check], [])
+
+    assert text is not None
+    assert text.endswith("\nRows that failed not_null_id (first 1 of 12):\n  id=7")
