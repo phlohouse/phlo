@@ -322,6 +322,59 @@ def test_an_unwritable_journal_never_fails_the_run(tmp_path: Path) -> None:
     drain.close()
 
 
+def test_a_full_disk_costs_only_the_events_written_meanwhile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    drain = journal.RunJournalDrain(tmp_path / "journal")
+    drain.emit_batch([_drain_event({"event": "before"})])
+    with monkeypatch.context() as full:
+
+        def no_space() -> None:
+            raise OSError(28, "No space left on device")
+
+        full.setattr(drain, "_handle", no_space)
+        drain.emit_batch([_drain_event({"event": "lost"})])
+    drain.emit_batch([_drain_event({"event": "after"})])
+    drain.close()
+    assert [e["event"] for e in journal.iter_events(tmp_path / "journal")] == ["before", "after"]
+
+
+@pytest.mark.parametrize("outcome", ["success", "failure"])
+def test_a_run_goes_on_until_all_its_assets_are_done(tmp_path: Path, outcome: str) -> None:
+    def moment(ago: timedelta) -> str:
+        return journal.stamp(datetime.now(UTC) - ago)
+
+    def event(name: str, asset: str, ago: timedelta, outcome: str = "success") -> dict[str, Any]:
+        times = {"started_at": moment(ago), "observed_at": moment(ago)}
+        made = _event(name, at="00", span=asset, asset=asset, outcome=outcome)
+        return {**made, **times, "event_id": f"{name}{asset}"}
+
+    def statuses(events: list[dict[str, Any]]) -> tuple[str, str]:
+        root = tmp_path / str(len(list(tmp_path.iterdir())))
+        drain = journal.RunJournalDrain(root)
+        drain.emit_batch([_drain_event(each) for each in events])
+        drain.close()
+        (run,) = journal.list_runs(root)
+        return run.status, build_run_tree(RUN, events).status
+
+    def one_done(ago: timedelta) -> list[dict[str, Any]]:
+        return [
+            event("work.started", "orders", ago),
+            event("work.started", "users", ago),
+            event("pipeline.step", "orders", ago, outcome),
+        ]
+
+    over = "failed" if outcome == "failure" else "ok"
+    assert statuses(one_done(timedelta(minutes=5))) == ("running", "running")
+    both = [*one_done(timedelta(minutes=5)), event("pipeline.step", "users", timedelta(seconds=1))]
+    assert statuses(both) == ("running", "running"), "the next asset may be about to start"
+    long_ago = timedelta(hours=1)
+    both = [*one_done(long_ago), event("pipeline.step", "users", long_ago)]
+    assert statuses(both) == (over, over)
+    verdict = {**event("pipeline.run", "orders", timedelta(0), outcome), "duration_ms": 5}
+    assert statuses([*one_done(timedelta(minutes=5)), verdict]) == (over, over)
+
+
 def test_journal_settings_come_from_the_process_environment() -> None:
     from phlo.config.telemetry import TelemetryProcessSettings
 
@@ -483,6 +536,32 @@ def test_phlo_logs_run_reads_the_journal(tmp_path: Path, monkeypatch: pytest.Mon
     assert runner.invoke(logs_cmd, ["--attempt", "2"]).exit_code == 2
 
 
+def test_phlo_logs_refuses_what_it_would_ignore(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from click.testing import CliRunner
+
+    from phlo.cli.commands.services.logs import logs_cmd
+
+    root = tmp_path / ".phlo" / "runs" / "journal"
+    root.mkdir(parents=True)
+    drain = journal.RunJournalDrain(root)
+    drain.emit_batch([_drain_event(_event("pipeline.step", at="10.000", span="a"))])
+    drain.close()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+
+    def told(*args: str) -> str:
+        result = CliRunner().invoke(logs_cmd, args)
+        assert result.exit_code != 0 and isinstance(result.exception, SystemExit)
+        return result.output
+
+    assert "take no --follow" in told("--run", "last", "--follow")
+    assert "take no --follow" in told("--runs", "--since", "1h")
+    assert "has 1 attempt" in told("--run", "last", "--attempt", "9")
+    assert CliRunner().invoke(logs_cmd, ["--since", "99999999999d", "--json"]).exit_code == 0
+
+
 def test_a_run_inside_a_project_is_journaled_end_to_end(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -510,7 +589,7 @@ def test_a_run_inside_a_project_is_journaled_end_to_end(
             telemetry.stage("extract", plan=["extract", "write"]),
         ):
             stamp = telemetry.work_stamp()
-            raise ConnectionError("refused")
+            raise ConnectionError("refused by postgres://me:s3cret@db/x")
         telemetry.flush()
     finally:
         runtime = __import__("observe_core.runtime").runtime
@@ -523,7 +602,12 @@ def test_a_run_inside_a_project_is_journaled_end_to_end(
     tree = build_run_tree("run-e2e", journal.run_events(root, "run-e2e"))
     cause = tree.cause()
     assert cause is not None
-    assert (cause.stage, cause.message, cause.not_run) == ("extract", "refused", ["write"])
+    assert (cause.stage, cause.message, cause.not_run) == (
+        "extract",
+        "refused by postgres://db/x",
+        ["write"],
+    )
+    assert "s3cret" not in next(root.rglob("*.jsonl")).read_text()
 
 
 def test_no_journal_means_telemetry_stays_off(
@@ -705,6 +789,51 @@ def test_a_step_records_the_temporary_failure_a_library_wrapped(
 
     assert described["error_type"] == "ConnectionError"
     assert described["error_message"] == "503 from the shop API"
+
+
+def test_a_step_records_the_projects_own_error_a_library_wrapped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    source = tmp_path / "orders.py"
+    source.write_text("def orders():\n    raise RuntimeError('the file has no rows')\n")
+    names: dict[str, Any] = {}
+    exec(compile(source.read_text(), str(source), "exec"), names)
+    try:
+        try:
+            names["orders"]()
+        except RuntimeError as inner:
+            raise RuntimeError("Pipeline execution failed with load id 1766397") from inner
+    except RuntimeError as error:
+        described = capture.describe_error(error)
+    assert (described["error_type"], described["error_message"], described["error_line"]) == (
+        "RuntimeError",
+        "the file has no rows",
+        2,
+    )
+
+
+def test_the_projects_own_error_is_found_where_dlt_keeps_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class PipelineStepFailed(Exception):
+        exception: Exception
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    source = tmp_path / "orders.py"
+    source.write_text("def orders():\n    raise ValueError('the file has no rows')\n")
+    names: dict[str, Any] = {}
+    exec(compile(source.read_text(), str(source), "exec"), names)
+    wrapper = PipelineStepFailed("Pipeline execution failed with load id 1766397")
+    try:
+        names["orders"]()
+    except ValueError as inner:
+        wrapper.exception = inner
+    described = capture.describe_error(wrapper)
+    assert (described["error_type"], described["error_message"]) == (
+        "ValueError",
+        "the file has no rows",
+    )
 
 
 def test_generated_code_is_not_the_projects_own(

@@ -422,9 +422,10 @@ class Schedules:
         return True
 
     def _send_alerts(self) -> None:
-        """Send what alert sources report and stale assets; cursors move after delivery."""
-        from phlo.alerts import collect_source_events, notify
+        """Send what alert sources report and stale assets; cursors move once they are taken."""
+        from phlo.alerts import collect_source_events, deliver, deliver_waiting
 
+        deliver_waiting()
         events, state = collect_source_events(self.store.cursor("alert_sources") or {})
         written = self.store.last_loaded()
 
@@ -448,6 +449,6 @@ class Schedules:
         already = set(self.store.cursor("alert_stale") or [])
         events = [*events, *(event for event in stale_events if event.subject not in already)]
         if events:
-            notify(events)
+            deliver(events)
         self.store.set_cursor("alert_sources", state)
         self.store.set_cursor("alert_stale", sorted(stale))

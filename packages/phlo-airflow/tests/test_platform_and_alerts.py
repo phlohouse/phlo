@@ -56,12 +56,12 @@ def test_send_alerts_sends_each_stale_spell_once(monkeypatch, variables):
 
     sent: list = []
     monkeypatch.setattr(phlo.alerts, "collect_source_events", lambda state: ([], {"seen": 1}))
-    monkeypatch.setattr(phlo.alerts, "notify", lambda events: sent.append(events) or len(events))
+    monkeypatch.setattr(phlo.alerts, "deliver", sent.append)
     monkeypatch.setattr(alerting, "last_materialized", lambda key: None)
     assets = [_fresh("orders", (1, 2))]
     assert platform.send_alerts(assets) == 1
     assert platform.send_alerts(assets) == 0
-    assert len(sent) == 1
+    assert [len(events) for events in sent] == [1, 0]
     assert variables[platform._SOURCE_STATE_VARIABLE] == {"seen": 1}
     assert variables[platform._STALE_SENT_VARIABLE] == ["orders"]
 
@@ -114,7 +114,7 @@ def test_alerts_are_sent_only_when_enabled_and_never_raise(monkeypatch):
 
     sent: list = []
     monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: False)
-    monkeypatch.setattr(phlo.alerts, "notify", lambda events: sent.extend(events))
+    monkeypatch.setattr(phlo.alerts, "deliver", lambda events: sent.extend(events))
     alerting.check_failed("orders", "rows", "r1", "too few rows")
     assert sent == []
     monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: True)
@@ -126,7 +126,7 @@ def test_alerts_are_sent_only_when_enabled_and_never_raise(monkeypatch):
     def broken(events):
         raise ConnectionError("down")
 
-    monkeypatch.setattr(phlo.alerts, "notify", broken)
+    monkeypatch.setattr(phlo.alerts, "deliver", broken)
     alerting.check_failed("orders", "rows", "r1", "too few rows")
 
 

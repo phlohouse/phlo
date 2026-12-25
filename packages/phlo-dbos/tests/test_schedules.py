@@ -163,7 +163,7 @@ def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):
     sent = []
     stale = AlertEvent(kind="stale", key="stale:a", title="a is stale", message="", subject="a")
     monkeypatch.setattr("phlo.alerts.collect_source_events", lambda _state: ([], {}))
-    monkeypatch.setattr("phlo.alerts.notify", sent.extend)
+    monkeypatch.setattr("phlo.alerts.deliver", sent.extend)
     answers = [([stale], {"a"}), ([stale], {"a"}), ([], set()), ([stale], {"a"})]
     monkeypatch.setattr(module, "freshness_events", lambda *_args, **_options: answers.pop(0))
     schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)

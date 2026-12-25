@@ -69,6 +69,7 @@ _RECENT = timedelta(days=2)
 _LOCK_SECONDS = 5.0
 # Alerts look this far back, so that a load noted while they looked is not missed.
 _OVERLAP = timedelta(minutes=10)
+_NEWS = timedelta(days=1)
 
 Side = Literal["low", "high"]
 
@@ -95,7 +96,7 @@ class LoadSize:
     odd: Side | None = None
     # The same, for a load like some before it that were far out too. That is no surprise.
     known: Side | None = None
-    # Whether this is the first of its kind in a row, which is the one to tell about.
+    # Whether this is the one of its kind in a row to tell about.
     tell: bool = False
 
     @property
@@ -189,7 +190,10 @@ def judge(
                 return replace(load, low=low, high=high, known=side), since
     # Reloading last year should not tell about last year's holidays.
     recently = load.at - load.of <= 2 * (load.of - before[-1].of) + _RECENT
-    tell = side is not None and before[-1].odd != side and recently
+    # Only the first in a row that is news is told: those before it may have been old.
+    row = _streaks(before)[-1]
+    told = row[-1].odd == side and any(each.tell for each in row)
+    tell = side is not None and recently and not told
     return replace(load, low=low, high=high, odd=side, tell=tell), since
 
 
@@ -458,7 +462,8 @@ def load_size_events(
     if "at" not in state:
         # Someone who turns alerts on wants news, not history.
         return [], {"at": now.isoformat(), "said": []}
-    after = datetime.fromisoformat(state["at"]) - _OVERLAP
+    # After alerts were off for long, only what is recent is news.
+    after = max(datetime.fromisoformat(state["at"]) - _OVERLAP, now - _NEWS)
     said = set(state.get("said") or [])
     first = datetime.fromisoformat(state.get("first") or state["at"])
     events: dict[str, tuple[datetime, AlertEvent]] = {}
