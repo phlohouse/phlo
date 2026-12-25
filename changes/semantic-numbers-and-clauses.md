@@ -13,3 +13,4 @@
 - phlo query, phlo semantic query and phlo try: `--json` stays valid JSON with infinite numbers
 - phlo change live: refuse a metric that cannot be asked for, such as one that filters on a dimension
   that is not there
+- phlo semantic query and compile: refuse options beside `--sql` instead of ignoring them

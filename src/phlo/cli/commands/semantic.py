@@ -127,6 +127,9 @@ def _query(layer: Any, kwargs: dict[str, Any]) -> Any:
     from phlo.semantic.sql import parse_semantic_sql
 
     if kwargs.get("sql"):
+        parts = ("metrics", "dimensions", "where", "having", "order_by", "limit")
+        if any(kwargs[part] not in ((), None) for part in parts):
+            raise click.UsageError("Give either --sql, or metrics and the options for them.")
         query = parse_semantic_sql(kwargs["sql"], layer)
         if query is None:
             raise click.UsageError("--sql must read FROM semantic.metrics")

@@ -181,6 +181,7 @@ def test_a_dimension_named_like_an_entity_is_listed_under_its_own_name(shop_proj
         file.read_text().replace("- {name: region}", "- {name: region}\n      - {name: order}")
     )
     layer = load_semantic_layer(shop_project)
+    assert layer is not None
     names = available_dimensions(layer)
     assert len(set(names)) == len(names)
     assert resolve_dimension(layer, "customers__order").model.name == "customers"

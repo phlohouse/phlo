@@ -153,7 +153,8 @@ def _engine(request: Request, env: Environment, name: str | None) -> SemanticEng
 
 def _query(layer: SemanticLayer, payload: SemanticQueryRequest, dialect: str) -> SemanticQuery:
     if payload.sql is not None:
-        if payload.metrics or payload.dimensions or payload.where or payload.having:
+        parts = (payload.metrics, payload.dimensions, payload.where, payload.having)
+        if any((*parts, payload.order_by)):
             raise UnprocessableInputError("Send either sql or metrics and dimensions, not both.")
         query = parse_semantic_sql(payload.sql, layer, dialect=dialect)
         if query is None:
