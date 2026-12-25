@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
 import test_orchestrator_read_model_api as model_api
 import test_v1_run_activity as activity_api
 from phlo.capabilities.orchestrator_reads import OrchestratorAsset
 from phlo.capabilities.read_only_query import ReadOnlyCatalogRelations
+from phlo.load_sizes import LoadSize, note
 
 from phlo_api import activity, engine_columns, lookup
 from phlo_api.api import v1_assets
@@ -327,6 +329,29 @@ def test_each_table_shows_its_latest_loads(lakehouse) -> None:
     )
     assert listed["shop_2"] == []
     assert _get(http, "tables/about?table=shop_0")["table"]["loads"] == listed["shop_0"]
+
+
+def test_a_load_says_whether_its_size_is_unusual(lakehouse, tmp_path, monkeypatch) -> None:
+    http, lake = lakehouse
+    monkeypatch.setattr(activity, "project_root", lambda: tmp_path)
+    lake.ran("quiet", "shop_0", 30)
+    lake.ran("built", "shop_1", 30)
+    lake.ran("first", "shop_2", 30)
+    now = datetime.now(UTC)
+    for days_ago in range(20, -1, -1):
+        at = now - timedelta(days=days_ago)
+        run_id = f"run-{days_ago}" if days_ago else "quiet"
+        load = LoadSize(run_id=run_id, at=at, of=at, rows=100 if days_ago else 0)
+        note(tmp_path, "main", "shop_0", load, ZoneInfo("UTC"))
+    counted = LoadSize(run_id="built", at=now, of=now, rows=7, counted=True)
+    note(tmp_path, "main", "shop_1", counted, ZoneInfo("UTC"))
+
+    listed = {item["asset_id"]: item["loads"] for item in _get(http, "tables")["items"]}
+
+    [quiet], [built], [first] = (listed[name] for name in ("shop_0", "shop_1", "shop_2"))
+    assert (quiet["usual_rows"], quiet["unusual"]) == ({"low": 100, "high": 100}, True)
+    assert (built["rows_after"], built["usual_rows"], built["unusual"]) == (7, None, False)
+    assert (first["rows_after"], first["usual_rows"], first["unusual"]) == (None, None, False)
 
 
 def test_tables_are_narrowed_to_a_layer(tables, monkeypatch) -> None:

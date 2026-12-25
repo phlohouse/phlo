@@ -37,7 +37,8 @@ class Engine:
 
     def query(self, sql: str) -> QueryRows:
         if "information_schema" in sql:
-            return QueryRows(["n"], ["bigint"], [(int(self.ref in self.tables),)])
+            there = [("BASE TABLE",)] if self.ref in self.tables else []
+            return QueryRows(["table_type"], ["varchar"], there)
         source = sql.removeprefix("SELECT COUNT(*) FROM ")
         ref = self.ref
         if source.startswith('"copy_'):

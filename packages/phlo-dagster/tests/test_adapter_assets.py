@@ -858,3 +858,40 @@ def test_a_contract_that_fails_before_the_error_is_recorded():
     (failure,) = [event for event in result.all_events if event.is_step_failure]
     assert "3 rows break the contract" in str(failure.step_failure_data)
     assert not result.asset_materializations_for_node("orders")
+
+
+def test_the_size_of_a_partition_is_noted_and_that_of_a_range_is_not(tmp_path, monkeypatch):
+    from datetime import date
+
+    from phlo.load_sizes import sizes
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / ".phlo").mkdir()
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        partitions=PartitionSpec(kind="daily", start_date=date(2026, 1, 1)),
+        run=RunSpec(
+            fn=lambda _runtime: [MaterializeResult(status="success", metadata={"rows_out": 7})]
+        ),
+    )
+    job = (
+        adapter.DagsterOrchestratorAdapter()
+        .build_definitions(assets=[spec], checks=[], resources=[])
+        .resolve_implicit_global_asset_job_def()
+    )
+
+    one = job.execute_in_process(partition_key="2026-03-02")
+    several = job.execute_in_process(
+        tags={
+            "dagster/asset_partition_range_start": "2026-03-03",
+            "dagster/asset_partition_range_end": "2026-03-05",
+        }
+    )
+
+    assert one.success and several.success
+    noted = sizes(tmp_path, "main", "orders", {one.run_id, several.run_id})
+    assert {run_id: (load.rows, load.partition) for run_id, load in noted.items()} == {
+        one.run_id: (7, "2026-03-02")
+    }

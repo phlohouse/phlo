@@ -10,6 +10,7 @@ import {
   rightness,
   size,
 } from '@/lib/table-facts'
+import { rowsTitle } from '@/lib/marks'
 import { moment, useTimeZone } from '@/lib/time'
 import { formatJobLabel } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
@@ -173,7 +174,7 @@ export function OverviewPane(
         </Said>
       ) : null}
       <BlockPair>
-        <Block title="Rows each load wrote">
+        <Block title={rowsTitle(table.loads)}>
           <RowsByLoad table={table} zone={zone} now={now} />
         </Block>
         <Block
@@ -371,7 +372,7 @@ export function OverviewPage({
           </>
         ) : (
           <>
-            <Block title="Rows each load wrote">
+            <Block title={rowsTitle(about.table.loads)}>
               <RowsByLoad
                 table={about.table}
                 zone={zone}

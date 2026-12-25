@@ -53,25 +53,16 @@ export const about = (value: number) =>
         })
         .replace('K', 'k')
 
-// Fewer loads than this do not say what is usual.
-const enough = 3
+type Load = ListedTable['loads'][number]
 
-/** The rows of a table's newest load, beside what the loads before it had. */
+/** The rows of a table's newest load, beside what phlo learned that it usually has. */
 export function rowsLoaded({ loads }: Pick<ListedTable, 'loads'>) {
-  const known = loads.flatMap(({ state, rows }) =>
-    state === 'worked' && rows !== null ? [rows] : [],
-  )
-  const last = known.at(-1)
   // An older number would pass for the newest load's.
-  if (last === undefined || loads.at(-1)?.rows === null) return null
-  const before = known.slice(0, -1)
-  if (before.length < enough) return { last, usual: null, odd: false }
-  const usual = { low: Math.min(...before), high: Math.max(...before) }
-  return {
-    last,
-    usual,
-    odd: last < usual.low * 0.5 || last > usual.high * 1.5,
-  }
+  const newest = loads.at(-1)
+  if (newest?.state !== 'worked') return null
+  const last = newest.rows ?? newest.rows_after
+  if (last === null) return null
+  return { last, usual: newest.usual_rows, odd: newest.unusual }
 }
 
 export function usualWords({
@@ -79,7 +70,7 @@ export function usualWords({
   usual,
 }: {
   last: number
-  usual: { low: number; high: number } | null
+  usual: Load['usual_rows']
 }) {
   if (!usual) return ''
   if (usual.low === usual.high)
