@@ -471,17 +471,17 @@ def capture_user_output() -> _Capture:
 def describe_error(error: BaseException) -> dict[str, Any]:
     """What a failed step records about its error: where and what went wrong.
 
-    A library that wraps a temporary failure (dlt's ``PipelineStepFailed``)
-    buries it in text that names a new load id each time, so the failure
-    itself is recorded as the step's error.
+    A library that wraps a failure (dlt's ``PipelineStepFailed``) buries it in
+    text that names a new load id each time, so the failure itself is recorded
+    as the step's error: a temporary one, else the one the project's code raised.
     """
     from phlo.exceptions import temporary_cause
 
-    described = user_error_location(error)
-    temporary = temporary_cause(error)
-    if temporary is not None and temporary is not error and str(temporary):
-        described["error_type"] = type(temporary).__name__
-        described["error_message"] = str(temporary)
+    described, own = _own_error(error)
+    cause = temporary_cause(error) or own
+    if cause is not None and cause is not error and str(cause):
+        described["error_type"] = type(cause).__name__
+        described["error_message"] = str(cause)
     return described
 
 
@@ -492,10 +492,16 @@ def user_error_location(error: BaseException) -> dict[str, Any]:
     ``error_function`` for the innermost project frame, following the chain
     of causes; empty when the error never passed through project code.
     """
+    return _own_error(error)[0]
+
+
+def _own_error(error: BaseException) -> tuple[dict[str, Any], BaseException | None]:
+    """Where the project's code raised an error, and the innermost one that passed there."""
     root = _project_root()
     seen: set[int] = set()
     current: BaseException | None = error
     found: dict[str, Any] = {}
+    own: BaseException | None = None
     while current is not None and id(current) not in seen:
         seen.add(id(current))
         for frame in reversed(traceback.extract_tb(current.__traceback__)):
@@ -506,9 +512,10 @@ def user_error_location(error: BaseException) -> dict[str, Any]:
                     "error_function": frame.name,
                     "error_type": type(current).__name__,
                 }
+                own = current
                 break
         # The innermost cause names the line that actually failed.
         current = current.__cause__ or (
             None if current.__suppress_context__ else current.__context__
         )
-    return found
+    return found, own

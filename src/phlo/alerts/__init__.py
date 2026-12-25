@@ -42,6 +42,7 @@ from phlo.alerts.core import (
     resolve_destinations,
     send_test,
 )
+from phlo.alerts.outbox import deliver, deliver_waiting
 
 __all__ = [
     "ALERTS_REFERENCE",
@@ -56,6 +57,8 @@ __all__ = [
     "alerts_setting",
     "approval_events",
     "collect_source_events",
+    "deliver",
+    "deliver_waiting",
     "notify",
     "redact",
     "resolve_destinations",

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import os
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
 
 import phlo.alerts.core as alerts
+import phlo.alerts.outbox as outbox
 from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError
 from phlo.capabilities import AlertDestinationSpec, AlertSourceSpec
 from phlo.capabilities.alerts import AlertKind
@@ -164,6 +166,66 @@ def test_failed_destination_does_not_block_others_and_is_raised(tmp_path: Path) 
     assert len(good.sent) == 1
 
 
+def test_an_alert_waits_only_for_the_destination_that_did_not_take_it(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(outbox, "_FIRST_WAIT", timedelta(0))
+    good, bad = (
+        _destination("good", Recorder("good")),
+        _destination("bad", Recorder("bad", fail=True)),
+    )
+    root = _project(tmp_path, "alerts: [bad://x, good://y]")
+    event = replace(_event(), details={"rows": 3})
+    assert outbox.deliver([event], root) == ["bad://x: HTTP 500"]
+    assert outbox.deliver_waiting(root) == 0
+    bad.fail = False
+    assert outbox.deliver_waiting(root) == 0, "after two misses it waits longer"
+    (kept,) = (root / outbox.WAITING).glob("*.json")
+    kept.write_text(kept.read_text().replace('"due": "2', '"due": "1'))
+    assert outbox.deliver_waiting(root) == 1
+    assert outbox.deliver_waiting(root) == 0
+    assert len(good.sent) == 1
+    assert bad.sent == [("bad://x", replace(event, project="demo"))]
+
+
+def test_an_alert_waits_for_a_secret_that_is_missing(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(outbox, "_FIRST_WAIT", timedelta(0))
+    hook = _destination("hook", Recorder("hook"))
+    root = _project(tmp_path, "alerts: ${HOOK_URL}")
+    (problem,) = outbox.deliver([_event()], root)
+    assert "HOOK_URL is not set" in problem
+    monkeypatch.setenv("HOOK_URL", "hook://there")
+    assert outbox.deliver_waiting(root) == 1
+    assert [url for url, _ in hook.sent] == ["hook://there"]
+
+
+def test_an_alert_is_given_up_after_days_and_dropped_when_nobody_wants_it(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(outbox, "_FIRST_WAIT", timedelta(0))
+    monkeypatch.setattr(outbox, "_GIVE_UP_AFTER", timedelta(0))
+    _destination("bad", Recorder("bad", fail=True))
+    root = _project(tmp_path, "alerts: bad://x")
+    outbox.deliver([_event()], root)
+    outbox.deliver_waiting(root)
+    assert not list((root / outbox.WAITING).glob("*.json"))
+
+    outbox.deliver([_event()], root)
+    _project(tmp_path, "")
+    clear_config_cache()
+    outbox.deliver_waiting(root)
+    assert not list((root / outbox.WAITING).glob("*.json"))
+
+
+def test_passwords_in_an_error_stay_in_the_project(tmp_path: Path) -> None:
+    hook = _destination("hook", Recorder("hook"))
+    root = _project(tmp_path, "alerts: hook://x")
+    leak = "password=hunter2 at postgres://me:s3cret@db/x"
+    outbox.deliver([replace(_event(), message=leak, details={"error": [leak]})], root)
+    sent = str(hook.sent[0][1].as_payload())
+    assert "hunter2" not in sent and "s3cret" not in sent and "postgres://db/x" in sent
+
+
 def test_approvals_alert_once_per_waiting_candidate(tmp_path: Path, monkeypatch) -> None:
     import phlo.wap_approval as wap_approval
 
@@ -268,6 +330,20 @@ def test_redact_keeps_only_scheme_and_host() -> None:
     assert alerts.redact("https://hooks.slack.com/services/T/B/secret") == "https://hooks.slack.com"
     assert alerts.redact("smtp://u:pw@mail.example.com:587?to=a") == "smtp://mail.example.com:587"
     assert alerts.redact("https://u:pw@example.com:notaport/x") == "https://example.com"
+
+
+def test_a_key_that_stands_where_others_have_a_host_is_not_shown(tmp_path: Path) -> None:
+    class Pager(Recorder):
+        def label(self, url: str) -> str:
+            return "pager://..."
+
+    _destination("pager", Pager("pager"))
+    (target,) = alerts.resolve_destinations(_project(tmp_path, "alerts: pager://R0UT1NG"))
+    assert target.label == "pager://..."
+    clear_config_cache()
+    with pytest.raises(AlertsConfigError) as raised:
+        alerts.resolve_destinations(_project(tmp_path, "alerts: pagr://R0UT1NG"))
+    assert "R0UT1NG" not in str(raised.value)
 
 
 def test_notify_can_target_one_destination_by_name(tmp_path: Path) -> None:

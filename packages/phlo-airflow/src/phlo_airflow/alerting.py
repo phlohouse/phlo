@@ -2,7 +2,7 @@
 
 On Dagster a daemon sensor reads the event log for failed runs and checks.
 On Airflow the task that failed reports itself: a failure callback (and a
-failed non-blocking check) sends the alert through :func:`phlo.alerts.notify`
+failed non-blocking check) sends the alert through :func:`phlo.alerts.deliver`
 when ``phlo.yaml`` has an ``alerts:`` setting. A small state record per asset,
 kept in Airflow Variables, holds when it was last materialized (read by the
 freshness check) and the last change a watched source reported.
@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from phlo.capabilities.alerts import AlertEvent
+from phlo.exceptions import redact_sensitive_text
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -29,13 +30,16 @@ def _variable_key(prefix: str, asset_key: str) -> str:
 
 
 def send(events: list[AlertEvent]) -> None:
-    """Send alerts when ``phlo.yaml`` asks for them; a delivery failure is logged, not raised."""
-    from phlo.alerts import alerts_enabled, notify
+    """Send alerts when ``phlo.yaml`` asks for them.
+
+    What a destination does not take now is sent again later; a failure is never raised.
+    """
+    from phlo.alerts import alerts_enabled, deliver
 
     if not events or not alerts_enabled():
         return
     try:
-        notify(events)
+        deliver(events)
     except Exception as exc:  # noqa: BLE001  # reason: an alert outage must not change the run's outcome
         logger.warning("airflow_alert_delivery_failed", error=str(exc), events=len(events))
 
@@ -47,7 +51,7 @@ def run_failed_event(context: Mapping[str, Any]) -> AlertEvent:
     ti = context.get("ti") or context.get("task_instance")
     task_id = str(getattr(ti, "task_id", "") or "")
     run_id = str(context.get("run_id") or "")
-    error = str(context.get("exception") or "").strip()
+    error = redact_sensitive_text(str(context.get("exception") or "").strip())
     is_check = task_id.startswith("check__")
     subject = dag_id
     if is_check:

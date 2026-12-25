@@ -18,7 +18,13 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from phlo.runs.code_version import CodeVersion, from_attributes
-from phlo.runs.journal import PRIVATE_RUN_EVENT
+from phlo.runs.journal import (
+    PRIVATE_RUN_EVENT,
+    SETTLES_AFTER,
+    SILENT_AFTER,
+    is_operation,
+    quiet_for,
+)
 from phlo.runs.services import (
     SERVICE_EVENTS,
     ServiceEvent,
@@ -197,6 +203,8 @@ class RunTree:
     finished: bool = False
     run_failed: bool | None = None
     cancelled: bool = False
+    # Without a word for so long that a failed step is taken as its end.
+    silent: bool = False
     services: ServiceReport = field(default_factory=ServiceReport)
     assets: list[str] = field(default_factory=list)
     started: list[Started] = field(default_factory=list)
@@ -242,7 +250,7 @@ class RunTree:
         """``cancelled``, ``failed``, ``ok`` or ``running``."""
         if self.cancelled:
             return "cancelled"
-        if self.failed:
+        if self.failed and (self.finished or self.silent):
             return "failed"
         return "ok" if self.finished else "running"
 
@@ -275,6 +283,7 @@ class RunTree:
             finished=self.finished,
             run_failed=any(step.failed for step in steps),
             cancelled=self.cancelled and cut_off,
+            silent=self.silent,
             services=self.services,
             assets=[asset for asset in self.assets if asset in keys],
         )
@@ -399,13 +408,6 @@ def _attributes(event: Mapping[str, Any]) -> dict[str, Any]:
 
 def _time(event: Mapping[str, Any]) -> str:
     return str(event.get("started_at") or event.get("observed_at") or "")
-
-
-def _is_operation(event: Mapping[str, Any]) -> bool:
-    """An operation owns its span: it has a duration, or it is a step or stage."""
-    if event.get("event") in {STEP_EVENT, STAGE_EVENT}:
-        return True
-    return event.get("duration_ms") is not None and event.get("event") != LOG_EVENT
 
 
 def _number(value: Any) -> str:
@@ -624,7 +626,7 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
         node = event_node(event)
         nodes.append((event, node))
         span = _correlation(event).get("span_id")
-        if span and _is_operation(event):
+        if span and is_operation(event):
             tree.reported[str(span)] = str(
                 event.get("ended_at") or event.get("observed_at") or _time(event)
             )
@@ -647,11 +649,14 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
         if tree.cancelled and last.failed and last.attributes.get("stopped") is True:
             # Interrupted by the cancel: it did not fail, and has no cause to tell.
             last.outcome, last.severity, last.error = "cancelled", "warning", None
-    if tree.steps and not tree.finished:
+    if tree.run_failed is None:
         # No run verdict yet (the run's executor notes it as the run ends;
         # a run cut off before that only gets the sensor's, later): every
-        # step having reported is as finished as this view can know.
-        tree.finished = True
+        # step having reported, and nothing after it for a while, is as
+        # finished as this view can know.
+        quiet = quiet_for(tree.ended_at)
+        tree.finished = bool(tree.steps) and not tree.open_work() and quiet >= SETTLES_AFTER
+        tree.silent = quiet >= SILENT_AFTER or tree.lost_to is not None
     if tree.duration_ms is None and tree.steps:
         tree.duration_ms = _span_ms(tree.started_at, tree.ended_at)
     return tree
