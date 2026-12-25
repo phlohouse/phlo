@@ -67,15 +67,15 @@ function Drawn({
   zone: string
   now: string
 }) {
-  if (part !== 'processor')
+  if (part !== 'processor' || !machine.history.length)
     return share === null ? null : <Meter share={share} tone={mark} />
-  if (!machine.history.length) return null
   return (
     <span className="w-24 shrink-0">
       <ColumnBars
         label="Processor in the last 24 hours"
         tone="quiet"
         className="h-3.5 gap-0"
+        top={100}
         bars={daySlots(machine.history, now).map((slot) => {
           const busy = slot?.cpu_percent ?? null
           return {
