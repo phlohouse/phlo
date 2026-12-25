@@ -376,16 +376,25 @@ def _report_troubled_containers(project_name: str) -> None:
         sys.stderr.write(f"\n--- {name} ({status}) ---\n{logs.stdout}{logs.stderr}\n")
 
 
+# Ports that were given out and may not be listened on yet.
+_given_ports: set[int] = set()
+
+
 def free_port() -> int:
-    """Return a host port nothing is listening on right now.
+    """Return a host port nothing is listening on, and that no other test was given.
 
     The port is below the ranges that Linux and macOS give to outgoing connections:
     one of those could take it before the caller's service listens.
     """
-    # Not the shared generator: a seed would give parallel workers the same ports.
-    for port in random.SystemRandom().sample(range(20000, 32000), 100):
+    # Each parallel worker has ports of its own.
+    workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
+    worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
+    left = sorted(set(range(20000 + worker, 32000, workers)) - _given_ports)
+    # Not the shared generator: a seed would give separate runs the same ports.
+    for port in random.SystemRandom().sample(left, min(100, len(left))):
         with socket.socket() as probe, suppress(OSError):
             probe.bind(("127.0.0.1", port))
+            _given_ports.add(port)
             return port
     raise RuntimeError("no free port between 20000 and 32000")
 
