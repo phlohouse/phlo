@@ -17,7 +17,7 @@ from phlo.ai_functions.in_models import ModelTexts, engine_reader
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.cli.starts_runs import starts_runs
-from phlo.config.env import resolve_project_root
+from phlo.config.env import load_project_env, resolve_project_root
 from phlo.config.transformation import (
     KNOWN_PROVIDERS,
     active_transformation_provider,
@@ -514,6 +514,7 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     if unset == bool(provider):
         raise user_error("choose one provider or pass --unset", run="phlo transform use dbt")
     if unset:
+        _refuse_when_set_elsewhere(None)
         set_active_transformation_provider(None)
         if output_json:
             echo_json({"provider": None})
@@ -534,6 +535,7 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
                 f"Known names: {', '.join(KNOWN_PROVIDERS)}",
             ],
         )
+    _refuse_when_set_elsewhere(canonical)
     path = set_active_transformation_provider(canonical, _project_root())
     if output_json:
         echo_json({"provider": canonical, "written": str(path)})
@@ -541,7 +543,21 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     click.echo(f"Active transformation provider: {canonical}")
     click.echo(f"Wrote {path}")
     click.echo(
-        "Restart Dagster (phlo services restart --service dagster-code) for the orchestrated graph to reload."
+        "A running stack reloads its assets after: phlo services restart --service dagster-code"
+    )
+
+
+def _refuse_when_set_elsewhere(provider: str | None) -> None:
+    """Refuse a choice that ``PHLO_TRANSFORMATION_PROVIDER`` would overrule."""
+    configured = load_project_env(_project_root()).get("PHLO_TRANSFORMATION_PROVIDER")
+    if not configured or normalise_provider(configured) == provider:
+        return
+    raise user_error(
+        f"PHLO_TRANSFORMATION_PROVIDER is '{configured}', which counts before this choice",
+        details=[
+            f"Set it to '{provider}'" if provider else "Take it out",
+            "It is in phlo.yaml (under env), .phlo/.env, .phlo/.env.local or the shell",
+        ],
     )
 
 

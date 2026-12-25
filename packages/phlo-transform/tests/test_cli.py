@@ -124,6 +124,21 @@ def test_use_writes_project_marker(monkeypatch: pytest.MonkeyPatch, cli_env: Pat
     assert marker.read_text().strip() == "transform"
 
 
+@pytest.mark.parametrize("choice", ["dbt", "--unset"])
+def test_use_refuses_a_choice_that_the_project_settings_overrule(
+    monkeypatch: pytest.MonkeyPatch, cli_env: Path, choice: str
+) -> None:
+    monkeypatch.setattr("phlo.plugins.discovery.discover_plugins", lambda **kwargs: None)
+    monkeypatch.setattr("phlo.plugins.discovery.get_global_registry", lambda: _Registry())
+    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "phlo-transform")
+
+    result = CliRunner().invoke(cli_plugin.transform_group, ["use", choice])
+
+    assert result.exit_code != 0
+    assert "PHLO_TRANSFORMATION_PROVIDER is 'phlo-transform'" in result.output
+    assert not (cli_env / ".phlo" / "transformation-provider").exists()
+
+
 def test_use_rejects_uninstalled_provider(monkeypatch: pytest.MonkeyPatch, cli_env: Path) -> None:
     monkeypatch.setattr("phlo.plugins.discovery.discover_plugins", lambda **kwargs: None)
     monkeypatch.setattr("phlo.plugins.discovery.get_global_registry", lambda: _Registry())

@@ -203,7 +203,7 @@ uv run phlo services restart --service dagster-code
 uv run phlo transform status
 ```
 
-To go back, run `uv run phlo transform use dbt` and restart again. Assets keep their names in both directions, so schedules keep working.
+To go back, run `uv run phlo transform use dbt` and restart again. Assets keep their names in both directions, so schedules keep working. If `phlo.yaml` has a `PHLO_TRANSFORMATION_PROVIDER` line, change that line instead, because it counts first.
 
 Before you rely on the new tables, compare them with the ones dbt built. The [Customer 360 transform example](../../examples/lakehouses/customer360-transform/) has a script that builds the same data with both and compares every table. In that example's folder, run:
 
