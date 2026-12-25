@@ -43,7 +43,7 @@ from phlo.capabilities.interfaces import (
     RefQueryCatalogManager,
     SessionQueryEngine,
 )
-from phlo.capabilities.refs import is_try_ref
+from phlo.capabilities.refs import is_owned_ref, is_try_ref
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
@@ -222,27 +222,48 @@ def _engine_session(resolution: Any, copy: str | None = None) -> EngineSession |
     return provider.engine_session(read_only=False, ref=copy)
 
 
+def _branch_catalog(resolution: Any, ref: str, live: str | None) -> str:
+    """Return the catalog in which the query engine sees the branch ``ref``."""
+    provider = resolution.provider
+    if is_owned_ref(ref) and isinstance(provider, RefQueryCatalogManager):
+        return provider.provision_ref_query_catalog(ref)
+    catalog = None
+    if callable(getattr(provider, "for_ref", None)):
+        try:
+            catalog = provider.for_ref(ref).engine_session(read_only=False).catalog
+        except (PhloConfigError, ValueError):
+            logger.debug("phlo_transform_branch_refused", ref=ref, exc_info=True)
+    if catalog is None or catalog == live:
+        # A run would change the live tables, and name only its state after the branch.
+        raise PhloConfigError(
+            message=f"The {resolution.name!r} query engine has no branch {ref!r}, "
+            "so a run would change the live tables",
+            suggestions=["Leave out --ref", "To build a model in a copy first, use `phlo try`"],
+        )
+    return catalog
+
+
 def _run_catalog(
     runtime: RuntimeContext | None,
     settings: TransformSettings,
     resolution: Any,
     session: EngineSession | None,
+    ref: str | None,
 ) -> tuple[str | None, str | None]:
-    """Return the target catalog and environment ref for a service-engine run."""
+    """Return the target catalog and environment ref for a service-engine run.
 
-    ref: str | None = None
+    ``ref`` is the one that a person named; a run brings its own.
+    """
+
     if runtime is not None:
-        routing = routing_from_context(runtime)
-        ref = routing.ref
+        ref = routing_from_context(runtime).ref
     if is_try_ref(ref) and session is not None:
         # The session is on the copy already. Its state is a copy too, kept
         # under the live environment, so there is no other one to name.
         return session.catalog, None
     catalog = settings.trino_catalog or (session.catalog if session is not None else None)
     if ref and ref != "main" and session is not None:
-        provider = getattr(resolution, "provider", None)
-        if isinstance(provider, RefQueryCatalogManager):
-            catalog = provider.provision_ref_query_catalog(ref)
+        catalog = _branch_catalog(resolution, ref, session.catalog)
     return catalog, ref
 
 
@@ -337,6 +358,7 @@ def adapter_invocation(
     infer: bool = True,
     discover: bool = False,
     binary: Path | None = None,
+    ref: str | None = None,
 ) -> tuple[list[str], dict[str, str | None]]:
     """Return the binary's adapter flags and the environment that carries secrets.
 
@@ -347,7 +369,8 @@ def adapter_invocation(
     Passwords and setup SQL travel in the environment, never on the command
     line. ``infer`` is False for CLI calls where the engine's own default and
     error guidance should apply when nothing at all is configured. With
-    ``binary``, the adapter must be one the binary reports it ships.
+    ``binary``, the adapter must be one the binary reports it ships. ``ref`` is
+    the branch that a person asked for, which the query engine must have.
     """
 
     copy = private_copy(runtime)
@@ -361,6 +384,9 @@ def adapter_invocation(
     )
     if copy is not None:
         refuse_without_copy(settings, adapter, session)
+    if ref and ref != "main" and session is not None and adapter != "trino":
+        # The other adapters take no catalog of a branch, so this always refuses.
+        _branch_catalog(resolution, ref, session.catalog)
     if adapter is None:
         return [], {}
 
@@ -386,7 +412,7 @@ def adapter_invocation(
 
     endpoint = settings.trino_endpoint or (session.endpoint if session is not None else None)
     args = ["--adapter", "trino", "--trino-endpoint", endpoint or DEFAULT_TRINO_ENDPOINT]
-    catalog, ref = _run_catalog(runtime, settings, resolution, session)
+    catalog, ref = _run_catalog(runtime, settings, resolution, session, ref)
     if catalog:
         args.extend(["--catalog", catalog])
         args.extend(["--trino-catalog", catalog])

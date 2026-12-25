@@ -94,3 +94,18 @@ def test_top_level_ref_and_source_are_public_exports() -> None:
     assert "source" in phlo.__all__
     assert phlo.ref("orders", discover=False) == ref("orders", discover=False)
     assert phlo.source("raw", "orders", discover=False) == source("raw", "orders", discover=False)
+
+
+def test_a_loaded_table_keeps_the_schema_it_is_written_to() -> None:
+    registry = CapabilityRegistry()
+    registry.register(
+        "asset",
+        AssetSpec(
+            key="dlt_orders",
+            group="raw",
+            description=None,
+            metadata={"table_name": "orders", "phlo/relation": "raw.orders"},
+        ),
+    )
+
+    assert ref("dlt_orders", registry=registry, discover=False).render() == '"raw"."orders"'

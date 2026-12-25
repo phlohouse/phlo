@@ -83,7 +83,6 @@ Examples:
                 UniqueCheck(columns=["event_id"]),
                 CountCheck(min_rows=100),
             ],
-            group="events",
         )
         def event_quality():
             pass

@@ -112,6 +112,12 @@ def _relation_from_asset_spec(spec: AssetSpec) -> LogicalRelation:
     schema = _first_metadata_value(metadata, "schema", "namespace")
     table = _first_metadata_value(metadata, "table", "table_name")
     relation = _first_metadata_value(metadata, "relation", "relation_name")
+    if relation is None and schema is None:
+        # The table that the asset says it writes has its schema, as in raw.orders,
+        # where table_name is often the last part alone.
+        written = str(metadata.get("phlo/relation") or "").split(".")
+        if len(written) > 1:
+            schema, table = written[-2:]
     return LogicalRelation(
         asset_key=spec.key,
         catalog=catalog,

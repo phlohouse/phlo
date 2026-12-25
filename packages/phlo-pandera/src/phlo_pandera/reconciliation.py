@@ -18,7 +18,7 @@ Available Reconciliation Checks:
     - **AggregateConsistencyCheck**: Verify computed aggregates match expectations
     - **KeyParityCheck**: Ensure matching keys between source and target tables
     - **MultiAggregateConsistencyCheck**: Compare multiple aggregates efficiently
-    - **ChecksumReconciliationCheck**: Validate row-level data integrity using hashes
+    - **ChecksumReconciliationCheck**: Compare every value, row by row
 
 Common Use Cases:
     1. **ETL Validation**: Ensure no data loss between extraction and load
@@ -65,7 +65,8 @@ Example:
 Partitioning Support:
     All reconciliation checks support partition-aware validation using the
     default ``_phlo_partition_date`` column. When running in a partitioned
-    context, checks automatically scope queries to the current partition.
+    context, checks automatically scope queries to the current partition. The
+    source is read for the same days as the checked table, on the same engine.
 
 See Also:
     - ``checks.py``: Core quality checks for single-table validation
@@ -76,20 +77,118 @@ See Also:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any
+import zlib
+from abc import abstractmethod
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import date
+from decimal import Decimal, localcontext
+from typing import Any, ClassVar
 
 import pandas as pd
 from phlo.capabilities.runtime import RuntimeContext
-from phlo.logging import get_logger
 
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
+from phlo_pandera.partitioning import PartitionScope, scope_condition
 
-logger = get_logger(__name__)
+Fetch = Callable[[str], pd.DataFrame]
+
+
+@dataclass(frozen=True)
+class CheckedTable:
+    """The rows under check; ``frame`` reads them only when a check needs them."""
+
+    row_count: int
+    frame: Callable[[], pd.DataFrame]
+
+
+class SourceComparison(QualityCheck):
+    """A check that also reads a source table, with the engine and scope of the checked one."""
+
+    source_table: str
+    partition_column: str
+    metric_name: ClassVar[str]
+
+    def checks_empty_data(self) -> bool:
+        """An empty table is what a source whose rows were all lost leaves behind."""
+        return True
+
+    def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
+        """Refuse to run without the query engine that reads the source."""
+        raise ValueError(f"{type(self).__name__} compares two tables: use it in @phlo.quality")
+
+    @abstractmethod
+    def compare(
+        self, target: CheckedTable, *, scope: PartitionScope, fetch: Fetch
+    ) -> QualityCheckResult:
+        """Compare ``target``, which was read with ``scope``, with the source."""
+
+    def _source_query(
+        self, select: str, scope: PartitionScope, group_by: Sequence[str] = ()
+    ) -> str:
+        """The SQL that reads the source for the days that the target was read for."""
+        in_scope = (
+            scope_condition(replace(scope, partition_column=self.partition_column))
+            if self.partition_column
+            else None
+        )
+        chosen = getattr(self, "where_clause", None)
+        conditions = [text for text in (in_scope, f"({chosen})" if chosen else None) if text]
+        return (
+            f"SELECT {select} FROM {self.source_table}"
+            + (f" WHERE {' AND '.join(conditions)}" if conditions else "")
+            + (f" GROUP BY {', '.join(group_by)}" if group_by else "")
+        )
+
+    def _missing(self, target: pd.DataFrame, columns: Sequence[str]) -> QualityCheckResult | None:
+        missing = [column for column in columns if column not in target.columns]
+        if not missing:
+            return None
+        return QualityCheckResult(
+            passed=False,
+            metric_name=self.metric_name,
+            metric_value=None,
+            failure_message=f"Columns not found in the checked table: {', '.join(missing)}",
+        )
+
+
+def _tuples(frame: pd.DataFrame, columns: Sequence[object]) -> list[tuple[Any, ...]]:
+    """The rows of ``columns``, with None for every kind of missing value.
+
+    pandas makes NaN of a missing number in one table and may leave None in the
+    other, and NaN does not equal itself.
+    """
+    values = [frame[column] for column in columns]
+    return list(
+        zip(*(column.astype(object).where(column.notna(), None) for column in values), strict=True)
+    )
+
+
+def _values_match(
+    target: Any, source: Any, *, tolerance: float, absolute_tolerance: float | None
+) -> bool:
+    """Whether two aggregates agree within a tolerance."""
+    try:
+        target_value = float(target) if target is not None else 0.0
+        source_value = float(source) if source is not None else 0.0
+    except (TypeError, ValueError):
+        return target == source
+    difference = abs(target_value - source_value)
+    if absolute_tolerance is not None and difference <= absolute_tolerance:
+        return True
+    # A relative difference from zero is undefined, so there only equality counts.
+    return difference == 0 or (source_value != 0 and difference / abs(source_value) <= tolerance)
+
+
+def _allowed(tolerance: float, absolute_tolerance: float | None) -> str:
+    absolute = (
+        f", absolute_tolerance: {absolute_tolerance}" if absolute_tolerance is not None else ""
+    )
+    return f"tolerance: {tolerance:.2%}{absolute}"
 
 
 @dataclass
-class ReconciliationCheck(QualityCheck):
+class ReconciliationCheck(SourceComparison):
     """Check row count parity between source and target tables.
 
     This check compares row counts between two tables to ensure data is not
@@ -146,125 +245,55 @@ class ReconciliationCheck(QualityCheck):
     where_clause: str | None = None
     """Optional WHERE clause to filter source data."""
 
-    def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
-        """Execute reconciliation check comparing row counts."""
-        target_count = len(df)
+    metric_name = "reconciliation_check"
 
-        # Get partition key from context if available
-        partition_key = None
-        if hasattr(context, "partition_key"):
-            partition_key = context.partition_key
-        elif hasattr(context, "asset_partition_key"):
-            partition_key = context.asset_partition_key
-
-        # Build the source count query
-        source_query = self._build_source_query(partition_key)
-
-        # Try to get source count from Trino
-        source_count = self._get_source_count(context, source_query)
-
-        if source_count is None:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="reconciliation_check",
-                metric_value={"target_count": target_count, "source_count": None},
-                metadata={
-                    "source_table": self.source_table,
-                    "query": source_query,
-                    "note": "Could not query source table",
-                },
-                failure_message=f"Failed to query source table {self.source_table}",
+    def __post_init__(self) -> None:
+        """Refuse a kind of comparison that does not exist."""
+        if self.check_type not in {"rowcount_parity", "rowcount_gte"}:
+            raise ValueError(
+                f"check_type must be 'rowcount_parity' or 'rowcount_gte', not {self.check_type!r}"
             )
 
-        # Calculate difference
-        if source_count == 0 and target_count == 0:
-            diff_pct = 0.0
-        elif source_count == 0:
-            diff_pct = 1.0  # 100% difference if source is empty but target is not
-        else:
-            diff_pct = abs(target_count - source_count) / source_count
+    def compare(
+        self, target: CheckedTable, *, scope: PartitionScope, fetch: Fetch
+    ) -> QualityCheckResult:
+        """Compare the number of rows."""
+        source_query = self._source_query("COUNT(*)", scope)
+        source_count = int(fetch(source_query).iloc[0, 0])
+        target_count = target.row_count
         diff_abs = abs(target_count - source_count)
-
-        # Determine pass/fail based on check type
-        if self.check_type == "rowcount_parity":
-            passed = diff_pct <= self.tolerance or (
-                self.absolute_tolerance is not None and diff_abs <= self.absolute_tolerance
-            )
-        elif self.check_type == "rowcount_gte":
-            # Target should have at least as many rows as source
-            passed = target_count >= source_count * (1 - self.tolerance) or (
-                self.absolute_tolerance is not None
-                and target_count >= source_count - self.absolute_tolerance
-            )
-        else:
-            passed = diff_pct <= self.tolerance or (
-                self.absolute_tolerance is not None and diff_abs <= self.absolute_tolerance
-            )
-
-        failure_msg = None
-        if not passed:
-            failure_msg = (
-                f"Row count reconciliation failed: target has {target_count} rows, "
-                f"source has {source_count} rows (diff: {diff_pct:.2%}, "
-                f"tolerance: {self.tolerance:.2%}"
-                + (
-                    f", absolute_tolerance: {self.absolute_tolerance}"
-                    if self.absolute_tolerance is not None
-                    else ""
-                )
-                + ")"
-            )
-
+        diff_pct = diff_abs / source_count if source_count else float(diff_abs > 0)
+        passed = (
+            diff_pct <= self.tolerance
+            or (self.absolute_tolerance is not None and diff_abs <= self.absolute_tolerance)
+            or (self.check_type == "rowcount_gte" and target_count >= source_count)
+        )
         return QualityCheckResult(
             passed=passed,
-            metric_name="reconciliation_check",
+            metric_name=self.metric_name,
             metric_value={
                 "target_count": target_count,
                 "source_count": source_count,
                 "difference_pct": float(diff_pct),
-                "difference_abs": int(diff_abs),
+                "difference_abs": diff_abs,
             },
             metadata={
                 "source_table": self.source_table,
                 "check_type": self.check_type,
                 "partition_column": self.partition_column,
-                "partition_key": partition_key,
+                "partition_key": scope.partition_key,
                 "tolerance": self.tolerance,
                 "absolute_tolerance": self.absolute_tolerance,
                 "query": source_query,
             },
-            failure_message=failure_msg,
+            failure_message=None
+            if passed
+            else (
+                f"Row count reconciliation failed: target has {target_count} rows, "
+                f"source has {source_count} rows (diff: {diff_pct:.2%}, "
+                f"{_allowed(self.tolerance, self.absolute_tolerance)})"
+            ),
         )
-
-    def _build_source_query(self, partition_key: str | None) -> str:
-        """Build SQL query to count source rows."""
-        query = f"SELECT COUNT(*) FROM {self.source_table}"
-
-        conditions = []
-        if partition_key and self.partition_column:
-            conditions.append(f"{self.partition_column} = '{partition_key}'")
-        if self.where_clause:
-            conditions.append(f"({self.where_clause})")
-
-        if conditions:
-            query += " WHERE " + " AND ".join(conditions)
-
-        return query
-
-    def _get_source_count(self, context: RuntimeContext | None, query: str) -> int | None:
-        """Execute query to get source row count."""
-        try:
-            if context is None:
-                return None
-            trino = _get_context_resource(context, "trino")
-            if trino is not None:
-                result = trino.execute_query(query)
-                if result and len(result) > 0:
-                    return int(result[0][0])
-
-        except Exception as e:
-            logger.warning("source_query_failed", query=query, error=str(e))
-            return None
 
     @property
     def name(self) -> str:
@@ -273,7 +302,7 @@ class ReconciliationCheck(QualityCheck):
 
 
 @dataclass
-class AggregateConsistencyCheck(QualityCheck):
+class AggregateConsistencyCheck(SourceComparison):
     """Check that computed aggregates match source data.
 
     This check verifies that aggregated values in a target table match the
@@ -332,193 +361,18 @@ class AggregateConsistencyCheck(QualityCheck):
     where_clause: str | None = None
     """Optional WHERE clause to filter source data."""
 
-    def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
-        """Execute aggregate consistency check."""
-        if self.aggregate_column not in df.columns:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="aggregate_consistency_check",
-                metric_value=None,
-                failure_message=f"Column '{self.aggregate_column}' not found in target data",
-            )
+    metric_name = "aggregate_consistency_check"
 
-        # Get partition key from context if available
-        partition_key = None
-        if hasattr(context, "partition_key"):
-            partition_key = context.partition_key
-
-        # Build source query
-        source_query = self._build_source_query(partition_key)
-
-        # Get expected values from source
-        source_values = self._get_source_aggregates(context, source_query)
-
-        if source_values is None:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="aggregate_consistency_check",
-                metric_value=None,
-                metadata={
-                    "source_table": self.source_table,
-                    "query": source_query,
-                },
-                failure_message=f"Failed to query source aggregates from {self.source_table}",
-            )
-
-        # Compare target vs source
-        mismatches = []
-        total_checks = 0
-
-        if self.group_by:
-            group_columns = [column for column in self.group_by if column in df]
-            keys = (
-                pd.Index(
-                    list(df[group_columns].itertuples(index=False, name=None)), tupleize_cols=False
-                )
-                if group_columns
-                else pd.Index([()] * len(df), tupleize_cols=False)
-            )
-            source_index = pd.Index(list(source_values), tupleize_cols=False)
-            expected = pd.Series(
-                list(source_values.values()),
-                index=source_index,
-                dtype=object,
-            ).reindex(keys)
-            expected.loc[~keys.isin(source_index)] = None
-            for group_key, target_value, source_value in zip(
-                keys, df[self.aggregate_column], expected, strict=True
-            ):
-                if source_value is not None:
-                    total_checks += 1
-                    if not self._values_match(target_value, source_value):
-                        mismatches.append(
-                            {
-                                "group_key": str(group_key),
-                                "target": target_value,
-                                "source": source_value,
-                            }
-                        )
-        else:
-            # Single value comparison (sum of all)
-            target_total = df[self.aggregate_column].sum()
-            source_total = sum(source_values.values()) if source_values else 0
-            total_checks = 1
-
-            if not self._values_match(target_total, source_total):
-                mismatches.append(
-                    {
-                        "target_total": target_total,
-                        "source_total": source_total,
-                    }
-                )
-
-        passed = len(mismatches) == 0
-
-        failure_msg = None
-        if not passed:
-            failure_msg = (
-                f"Aggregate consistency check failed: {len(mismatches)} mismatches "
-                f"out of {total_checks} checked (tolerance: {self.tolerance:.2%}"
-                + (
-                    f", absolute_tolerance: {self.absolute_tolerance}"
-                    if self.absolute_tolerance is not None
-                    else ""
-                )
-                + ")"
-            )
-
-        return QualityCheckResult(
-            passed=passed,
-            metric_name="aggregate_consistency_check",
-            metric_value={
-                "mismatches": len(mismatches),
-                "total_checked": total_checks,
-            },
-            metadata={
-                "source_table": self.source_table,
-                "aggregate_column": self.aggregate_column,
-                "source_expression": self.source_expression,
-                "partition_key": partition_key,
-                "tolerance": self.tolerance,
-                "absolute_tolerance": self.absolute_tolerance,
-                "query": source_query,
-                "sample_mismatches": mismatches[:10],  # Limit to 10 samples
-            },
-            failure_message=failure_msg,
+    def compare(
+        self, target: CheckedTable, *, scope: PartitionScope, fetch: Fetch
+    ) -> QualityCheckResult:
+        """Compare one aggregate."""
+        aggregate = AggregateSpec(
+            name=self.aggregate_column,
+            expression=self.source_expression,
+            target_column=self.aggregate_column,
         )
-
-    def _values_match(self, target: Any, source: Any) -> bool:
-        """Check if target and source values match within tolerance."""
-        try:
-            target_val = float(target) if target is not None else 0.0
-            source_val = float(source) if source is not None else 0.0
-
-            # A zero source baseline makes the relative tolerance undefined
-            # (division by zero), so only the absolute tolerance can decide.
-            if source_val == 0 and target_val == 0:
-                return True
-            if source_val == 0:
-                if self.absolute_tolerance is not None:
-                    return abs(target_val) <= self.absolute_tolerance
-                return False
-
-            diff_pct = abs(target_val - source_val) / abs(source_val)
-            if diff_pct <= self.tolerance:
-                return True
-            if self.absolute_tolerance is not None:
-                return abs(target_val - source_val) <= self.absolute_tolerance
-            return False
-        except (TypeError, ValueError):
-            return target == source
-
-    def _build_source_query(self, partition_key: str | None) -> str:
-        """Build SQL query to compute source aggregates."""
-        select_cols = ", ".join(self.group_by) if self.group_by else "1 as grp"
-        query = (
-            f"SELECT {select_cols}, {self.source_expression} as agg_value FROM {self.source_table}"
-        )
-
-        conditions = []
-        if partition_key and self.partition_column:
-            conditions.append(f"{self.partition_column} = '{partition_key}'")
-        if self.where_clause:
-            conditions.append(f"({self.where_clause})")
-
-        if conditions:
-            query += " WHERE " + " AND ".join(conditions)
-
-        if self.group_by:
-            query += " GROUP BY " + ", ".join(self.group_by)
-
-        return query
-
-    def _get_source_aggregates(
-        self, context: RuntimeContext | None, query: str
-    ) -> dict[tuple, Any] | None:
-        """Execute query to get source aggregate values."""
-        try:
-            if context is None:
-                return None
-            trino = _get_context_resource(context, "trino")
-            if trino is not None:
-                result = trino.execute_query(query)
-                if result:
-                    # Build dict of group_key -> aggregate_value
-                    values = {}
-                    for row in result:
-                        if self.group_by:
-                            key = tuple(row[:-1])  # All but last column
-                            values[key] = row[-1]  # Last column is aggregate
-                        else:
-                            values[()] = row[-1]
-                    return values
-
-            # For testing without Trino, return None
-            return None
-
-        except Exception as e:
-            logger.warning("source_aggregate_query_failed", query=query, error=str(e))
-            return None
+        return _compare_aggregates(self, [aggregate], target, scope=scope, fetch=fetch)
 
     @property
     def name(self) -> str:
@@ -554,7 +408,7 @@ class AggregateSpec:
 
 
 @dataclass
-class KeyParityCheck(QualityCheck):
+class KeyParityCheck(SourceComparison):
     """Check that source and target tables have matching keys.
 
     This check compares distinct keys between source and target tables to catch
@@ -593,61 +447,30 @@ class KeyParityCheck(QualityCheck):
     where_clause: str | None = None
     """Optional WHERE clause to filter source data."""
 
-    def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
-        """Execute key parity check."""
-        missing_columns = [column for column in self.key_columns if column not in df.columns]
-        if missing_columns:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="key_parity_check",
-                metric_value=None,
-                failure_message=f"Missing key columns in target data: {missing_columns}",
-            )
+    metric_name = "key_parity_check"
 
-        partition_key = None
-        if hasattr(context, "partition_key"):
-            partition_key = context.partition_key
-        elif hasattr(context, "asset_partition_key"):
-            partition_key = context.asset_partition_key
-
-        source_query = self._build_source_query(partition_key)
-        source_rows = self._get_source_rows(context, source_query)
-
-        if source_rows is None:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="key_parity_check",
-                metric_value=None,
-                metadata={"source_table": self.source_table, "query": source_query},
-                failure_message=f"Failed to query source keys from {self.source_table}",
-            )
-
-        source_keys = {tuple(row) for row in source_rows}
-        target_keys = {
-            tuple(row)
-            for row in df[self.key_columns].drop_duplicates().itertuples(index=False, name=None)
-        }
-
+    def compare(
+        self, target: CheckedTable, *, scope: PartitionScope, fetch: Fetch
+    ) -> QualityCheckResult:
+        """Compare which keys exist."""
+        df = target.frame()
+        if missing := self._missing(df, self.key_columns):
+            return missing
+        source_query = self._source_query(f"DISTINCT {', '.join(self.key_columns)}", scope)
+        source = fetch(source_query)
+        source_keys = set(_tuples(source, list(source.columns)))
+        target_keys = set(_tuples(df, self.key_columns))
         missing_in_target = source_keys - target_keys
         missing_in_source = target_keys - source_keys
 
-        total_keys = len(source_keys.union(target_keys))
+        total_keys = len(source_keys | target_keys)
         mismatch_count = len(missing_in_target) + len(missing_in_source)
         mismatch_pct = mismatch_count / total_keys if total_keys else 0.0
-
         passed = mismatch_pct <= self.tolerance
-
-        failure_msg = None
-        if not passed:
-            failure_msg = (
-                f"Key parity check failed: {len(missing_in_target)} missing in target, "
-                f"{len(missing_in_source)} missing in source "
-                f"(mismatch: {mismatch_pct:.2%}, tolerance: {self.tolerance:.2%})"
-            )
 
         return QualityCheckResult(
             passed=passed,
-            metric_name="key_parity_check",
+            metric_name=self.metric_name,
             metric_value={
                 "missing_in_target": len(missing_in_target),
                 "missing_in_source": len(missing_in_source),
@@ -658,45 +481,20 @@ class KeyParityCheck(QualityCheck):
                 "source_table": self.source_table,
                 "key_columns": self.key_columns,
                 "partition_column": self.partition_column,
-                "partition_key": partition_key,
+                "partition_key": scope.partition_key,
                 "tolerance": self.tolerance,
                 "query": source_query,
                 "sample_missing_in_target": [str(key) for key in list(missing_in_target)[:10]],
                 "sample_missing_in_source": [str(key) for key in list(missing_in_source)[:10]],
             },
-            failure_message=failure_msg,
+            failure_message=None
+            if passed
+            else (
+                f"Key parity check failed: {len(missing_in_target)} missing in target, "
+                f"{len(missing_in_source)} missing in source "
+                f"(mismatch: {mismatch_pct:.2%}, tolerance: {self.tolerance:.2%})"
+            ),
         )
-
-    def _build_source_query(self, partition_key: str | None) -> str:
-        """Build SQL query to fetch distinct source keys."""
-        select_cols = ", ".join(self.key_columns)
-        query = f"SELECT DISTINCT {select_cols} FROM {self.source_table}"
-
-        conditions = []
-        if partition_key and self.partition_column:
-            conditions.append(f"{self.partition_column} = '{partition_key}'")
-        if self.where_clause:
-            conditions.append(f"({self.where_clause})")
-
-        if conditions:
-            query += " WHERE " + " AND ".join(conditions)
-
-        return query
-
-    def _get_source_rows(self, context: RuntimeContext | None, query: str) -> list[tuple] | None:
-        """Execute query to fetch source keys."""
-        try:
-            if context is None:
-                return None
-            trino = _get_context_resource(context, "trino")
-            if trino is not None:
-                result = trino.execute_query(query)
-                if result is not None:
-                    return [tuple(row) for row in result]
-        except Exception as exc:
-            logger.warning("source_keys_query_failed", query=query, error=str(exc))
-            return None
-        return None
 
     @property
     def name(self) -> str:
@@ -705,7 +503,7 @@ class KeyParityCheck(QualityCheck):
 
 
 @dataclass
-class MultiAggregateConsistencyCheck(QualityCheck):
+class MultiAggregateConsistencyCheck(SourceComparison):
     """Check that multiple aggregates match source data.
 
     This check compares multiple aggregates in a single query to reduce
@@ -746,251 +544,19 @@ class MultiAggregateConsistencyCheck(QualityCheck):
     where_clause: str | None = None
     """Optional WHERE clause to filter source data."""
 
-    def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
-        """Execute multi-aggregate consistency check."""
-        if not self.aggregates:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="multi_aggregate_consistency_check",
-                metric_value=None,
-                failure_message="No aggregates provided for comparison",
-            )
+    metric_name = "multi_aggregate_consistency_check"
 
-        aggregate_names = [agg.name for agg in self.aggregates]
-        if len(set(aggregate_names)) != len(aggregate_names):
-            return QualityCheckResult(
-                passed=False,
-                metric_name="multi_aggregate_consistency_check",
-                metric_value=None,
-                failure_message="Aggregate names must be unique",
-            )
+    def __post_init__(self) -> None:
+        """Refuse aggregates that cannot be told apart, or none."""
+        names = [aggregate.name for aggregate in self.aggregates]
+        if not names or len(set(names)) != len(names):
+            raise ValueError("MultiAggregateConsistencyCheck needs aggregates with distinct names")
 
-        missing_target_columns = [
-            agg.target_column for agg in self.aggregates if agg.target_column not in df.columns
-        ]
-        if missing_target_columns:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="multi_aggregate_consistency_check",
-                metric_value=None,
-                failure_message=f"Missing target columns: {missing_target_columns}",
-            )
-
-        missing_group_columns = [column for column in self.group_by if column not in df.columns]
-        if missing_group_columns:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="multi_aggregate_consistency_check",
-                metric_value=None,
-                failure_message=f"Missing group_by columns: {missing_group_columns}",
-            )
-
-        partition_key = None
-        if hasattr(context, "partition_key"):
-            partition_key = context.partition_key
-        elif hasattr(context, "asset_partition_key"):
-            partition_key = context.asset_partition_key
-
-        source_query = self._build_source_query(partition_key)
-        source_values = self._get_source_aggregates(context, source_query)
-
-        if source_values is None:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="multi_aggregate_consistency_check",
-                metric_value=None,
-                metadata={"source_table": self.source_table, "query": source_query},
-                failure_message=f"Failed to query source aggregates from {self.source_table}",
-            )
-
-        mismatches: list[dict[str, Any]] = []
-
-        if self.group_by:
-            mismatches = self._grouped_mismatches(df, source_values)
-        else:
-            target_totals = {agg.name: df[agg.target_column].sum() for agg in self.aggregates}
-            source_total = source_values.get(()) if source_values else None
-            for aggregate in self.aggregates:
-                target_value = target_totals.get(aggregate.name)
-                source_value = source_total.get(aggregate.name) if source_total else None
-                if not self._values_match(target_value, source_value):
-                    mismatches.append(
-                        {
-                            "aggregate": aggregate.name,
-                            "target": target_value,
-                            "source": source_value,
-                        }
-                    )
-
-        passed = len(mismatches) == 0
-        total_checks = max(len(self.aggregates), 1)
-        if self.group_by:
-            total_checks = max(len(source_values), len(df)) * len(self.aggregates)
-
-        failure_msg = None
-        if not passed:
-            failure_msg = (
-                f"Multi-aggregate consistency check failed: {len(mismatches)} mismatches "
-                f"out of {total_checks} checked (tolerance: {self.tolerance:.2%}"
-                + (
-                    f", absolute_tolerance: {self.absolute_tolerance}"
-                    if self.absolute_tolerance is not None
-                    else ""
-                )
-                + ")"
-            )
-
-        return QualityCheckResult(
-            passed=passed,
-            metric_name="multi_aggregate_consistency_check",
-            metric_value={"mismatches": len(mismatches), "total_checked": total_checks},
-            metadata={
-                "source_table": self.source_table,
-                "aggregates": [aggregate.__dict__ for aggregate in self.aggregates],
-                "group_by": self.group_by,
-                "partition_key": partition_key,
-                "tolerance": self.tolerance,
-                "absolute_tolerance": self.absolute_tolerance,
-                "query": source_query,
-                "sample_mismatches": mismatches[:10],
-            },
-            failure_message=failure_msg,
-        )
-
-    def _grouped_mismatches(
-        self,
-        df: pd.DataFrame,
-        source_values: dict[tuple, dict[str, Any]],
-    ) -> list[dict[str, Any]]:
-        """Align source rows once by group, retaining duplicate target rows."""
-        keys = pd.Index(
-            list(df[self.group_by].itertuples(index=False, name=None)), tupleize_cols=False
-        )
-        target_keys = set(keys)
-        source_keys = set(source_values)
-        mismatches = []
-        for reason, missing in (
-            ("missing_in_source", target_keys - source_keys),
-            ("missing_in_target", source_keys - target_keys),
-        ):
-            for key in missing:
-                for aggregate in self.aggregates:
-                    mismatches.append(
-                        {"group_key": str(key), "aggregate": aggregate.name, "reason": reason}
-                    )
-        source = pd.DataFrame(
-            [
-                [row.get(aggregate.name) for aggregate in self.aggregates]
-                for row in source_values.values()
-            ],
-            columns=[aggregate.name for aggregate in self.aggregates],
-            index=pd.Index(list(source_values), tupleize_cols=False),
-            dtype=object,
-        ).reindex(keys)
-        matched = keys.isin(source_keys)
-        # Column arrays avoid one pandas Series allocation per target row.
-        # Keep row-major aggregate ordering in the public mismatch sample.
-        target_columns = [df[aggregate.target_column].to_numpy() for aggregate in self.aggregates]
-        source_columns = [
-            source[aggregate.name].to_numpy() if aggregate.name in source else [None] * len(df)
-            for aggregate in self.aggregates
-        ]
-        for position in matched.nonzero()[0]:
-            for aggregate, targets, sources in zip(
-                self.aggregates, target_columns, source_columns, strict=True
-            ):
-                target_value, source_value = targets[position], sources[position]
-                if not self._values_match(target_value, source_value):
-                    mismatches.append(
-                        {
-                            "group_key": str(keys[position]),
-                            "aggregate": aggregate.name,
-                            "target": target_value,
-                            "source": source_value,
-                        }
-                    )
-        return mismatches
-
-    def _values_match(self, target: Any, source: Any) -> bool:
-        """Check if target and source values match within tolerance."""
-        try:
-            target_val = float(target) if target is not None else 0.0
-            source_val = float(source) if source is not None else 0.0
-
-            if source_val == 0 and target_val == 0:
-                return True
-            if source_val == 0:
-                if self.absolute_tolerance is not None:
-                    return abs(target_val) <= self.absolute_tolerance
-                return False
-
-            diff_pct = abs(target_val - source_val) / abs(source_val)
-            if diff_pct <= self.tolerance:
-                return True
-            if self.absolute_tolerance is not None:
-                return abs(target_val - source_val) <= self.absolute_tolerance
-            return False
-        except (TypeError, ValueError):
-            return target == source
-
-    def _build_source_query(self, partition_key: str | None) -> str:
-        """Build SQL query to compute source aggregates."""
-        select_cols = ", ".join(self.group_by) if self.group_by else "1 as grp"
-        aggregate_exprs = ", ".join(
-            f"{aggregate.expression} as {aggregate.name}" for aggregate in self.aggregates
-        )
-        query = f"SELECT {select_cols}, {aggregate_exprs} FROM {self.source_table}"
-
-        conditions = []
-        if partition_key and self.partition_column:
-            conditions.append(f"{self.partition_column} = '{partition_key}'")
-        if self.where_clause:
-            conditions.append(f"({self.where_clause})")
-
-        if conditions:
-            query += " WHERE " + " AND ".join(conditions)
-
-        if self.group_by:
-            query += " GROUP BY " + ", ".join(self.group_by)
-
-        return query
-
-    def _get_source_aggregates(
-        self, context: RuntimeContext | None, query: str
-    ) -> dict[tuple, dict[str, Any]] | None:
-        """Execute query to get source aggregate values."""
-        try:
-            if context is None:
-                return None
-            trino = _get_context_resource(context, "trino")
-            if trino is not None:
-                result = trino.execute_query(query)
-                if result:
-                    values: dict[tuple, dict[str, Any]] = {}
-                    for row in result:
-                        if self.group_by:
-                            key = tuple(row[: len(self.group_by)])
-                            agg_values = {
-                                aggregate.name: row[len(self.group_by) + idx]
-                                for idx, aggregate in enumerate(self.aggregates)
-                            }
-                        else:
-                            key = ()
-                            agg_values = {
-                                aggregate.name: row[idx]
-                                for idx, aggregate in enumerate(self.aggregates)
-                            }
-                        values[key] = agg_values
-                    return values
-
-            return None
-        except Exception as exc:
-            logger.warning(
-                "source_aggregate_query_failed",
-                query=query,
-                error=str(exc),
-            )
-            return None
+    def compare(
+        self, target: CheckedTable, *, scope: PartitionScope, fetch: Fetch
+    ) -> QualityCheckResult:
+        """Compare several aggregates, reading the source once."""
+        return _compare_aggregates(self, self.aggregates, target, scope=scope, fetch=fetch)
 
     @property
     def name(self) -> str:
@@ -998,27 +564,108 @@ class MultiAggregateConsistencyCheck(QualityCheck):
         return "multi_aggregate_consistency_check"
 
 
-@dataclass
-class ChecksumReconciliationCheck(QualityCheck):
-    """Check that row-level hashes match between source and target tables.
+def _compare_aggregates(
+    check: AggregateConsistencyCheck | MultiAggregateConsistencyCheck,
+    aggregates: Sequence[AggregateSpec],
+    target: CheckedTable,
+    *,
+    scope: PartitionScope,
+    fetch: Fetch,
+) -> QualityCheckResult:
+    """Compare columns of the target with what the source says they should be.
 
-    This check computes hashes of specified columns and compares them between
-    source and target tables. It can detect data corruption, unexpected
-    transformations, or synchronization issues at the row level.
+    Without ``group_by`` the sum of each column is compared.
+    """
+    df = target.frame()
+    columns = [aggregate.target_column for aggregate in aggregates]
+    if missing := check._missing(df, [*columns, *check.group_by]):
+        return missing
+    select = ", ".join([*check.group_by, *(aggregate.expression for aggregate in aggregates)])
+    source_query = check._source_query(select, scope, check.group_by)
+    source_rows = fetch(source_query)
+    # By position: what an engine calls an expression without a name differs.
+    source_rows.columns = pd.RangeIndex(source_rows.shape[1])
+    size = len(check.group_by)
+    source = {row[:size]: row[size:] for row in _tuples(source_rows, range(source_rows.shape[1]))}
+
+    if check.group_by:
+        keys, values = _tuples(df, check.group_by), _tuples(df, columns)
+    else:
+        keys, values = [()], [tuple(df[column].sum() for column in columns)]
+
+    mismatches: list[dict[str, Any]] = []
+    known = set(keys)
+    for reason, lost in (
+        ("missing_in_source", [key for key in dict.fromkeys(keys) if key not in source]),
+        ("missing_in_target", [key for key in source if key not in known]),
+    ):
+        mismatches.extend(
+            {"group_key": str(key), "aggregate": aggregate.name, "reason": reason}
+            for key in lost
+            for aggregate in aggregates
+        )
+    for key, row in zip(keys, values, strict=True):
+        if key not in source:
+            continue
+        for aggregate, target_value, source_value in zip(aggregates, row, source[key], strict=True):
+            if not _values_match(
+                target_value,
+                source_value,
+                tolerance=check.tolerance,
+                absolute_tolerance=check.absolute_tolerance,
+            ):
+                mismatches.append(
+                    {
+                        "group_key": str(key),
+                        "aggregate": aggregate.name,
+                        "target": target_value,
+                        "source": source_value,
+                    }
+                )
+
+    total = max(len(source), len(keys)) * len(aggregates)
+    return QualityCheckResult(
+        passed=not mismatches,
+        metric_name=check.metric_name,
+        metric_value={"mismatches": len(mismatches), "total_checked": total},
+        metadata={
+            "source_table": check.source_table,
+            "aggregates": [dict(aggregate.__dict__) for aggregate in aggregates],
+            "group_by": check.group_by,
+            "partition_key": scope.partition_key,
+            "tolerance": check.tolerance,
+            "absolute_tolerance": check.absolute_tolerance,
+            "query": source_query,
+            "sample_mismatches": mismatches[:10],
+        },
+        failure_message=(
+            f"Aggregates differ from {check.source_table}: {len(mismatches)} mismatches "
+            f"out of {total} checked ({_allowed(check.tolerance, check.absolute_tolerance)})"
+        )
+        if mismatches
+        else None,
+    )
+
+
+@dataclass
+class ChecksumReconciliationCheck(SourceComparison):
+    """Check that rows with the same key have the same values in both tables.
+
+    It can detect data corruption, unexpected transformations, or
+    synchronization issues at the row level. Phlo reads the values and compares
+    them itself, so it works the same on every query engine.
 
     Example:
         ```python
         # Full row comparison
         ChecksumReconciliationCheck(
             source_table="bronze.orders",
-            target_table="silver.orders_cleaned",
             key_columns=["order_id"],
         )
 
         # Specific columns only
         ChecksumReconciliationCheck(
             source_table="bronze.products",
-            target_table="silver.products_enriched",
             key_columns=["product_id"],
             columns=["name", "price", "category"],
         )
@@ -1026,7 +673,6 @@ class ChecksumReconciliationCheck(QualityCheck):
         # Sampling for large tables
         ChecksumReconciliationCheck(
             source_table="bronze.events",
-            target_table="silver.events_transformed",
             key_columns=["event_id"],
             sample=0.1,  # Check 10% of rows
             limit=10000,  # Max 10k keys
@@ -1037,14 +683,12 @@ class ChecksumReconciliationCheck(QualityCheck):
     source_table: str
     """Fully qualified source table name."""
 
-    target_table: str
-    """Fully qualified target table name."""
-
     key_columns: list[str]
     """Primary key or composite key columns used for alignment."""
 
     columns: list[str] | None = None
-    """Columns to hash. If None, hash all non-key columns from the target table."""
+    """Columns to compare. If None, all of the checked table but the key and the
+    columns that a load adds, such as ``_phlo_run_id``, which differ by nature."""
 
     partition_column: str = "_phlo_partition_date"
     """Column used for partition filtering."""
@@ -1055,11 +699,8 @@ class ChecksumReconciliationCheck(QualityCheck):
     absolute_tolerance: int | float | None = None
     """Allowed absolute count of mismatches (None = disable)."""
 
-    hash_algorithm: str = "xxhash64"
-    """Hash algorithm to use ('xxhash64' or 'md5')."""
-
     float_precision: int = 6
-    """Precision used when normalizing floats for hashing."""
+    """Decimal places that numbers are compared to."""
 
     sample: float | None = None
     """Optional deterministic sampling fraction (0 < sample <= 1)."""
@@ -1067,245 +708,133 @@ class ChecksumReconciliationCheck(QualityCheck):
     limit: int | None = None
     """Optional limit on the number of keys compared (applies to source)."""
 
-    def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
-        """Execute checksum reconciliation check."""
-        missing_columns = [column for column in self.key_columns if column not in df.columns]
-        if missing_columns:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="checksum_reconciliation_check",
-                metric_value=None,
-                failure_message=f"Missing key columns in target data: {missing_columns}",
-            )
+    metric_name = "checksum_reconciliation_check"
 
-        if self.columns is None:
-            hash_columns = [column for column in df.columns if column not in self.key_columns]
-        else:
-            hash_columns = self.columns
+    def __post_init__(self) -> None:
+        """Refuse a share of the rows that is no share."""
+        if self.sample is not None and not 0 < self.sample <= 1:
+            raise ValueError("sample must be within (0, 1]")
 
-        missing_hash_columns = [column for column in hash_columns if column not in df.columns]
-        if missing_hash_columns:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="checksum_reconciliation_check",
-                metric_value=None,
-                failure_message=f"Missing hash columns in target data: {missing_hash_columns}",
-            )
+    def compare(
+        self, target: CheckedTable, *, scope: PartitionScope, fetch: Fetch
+    ) -> QualityCheckResult:
+        """Compare every value."""
+        df = target.frame()
+        compared = self.columns
+        if compared is None:
+            compared = [
+                str(column)
+                for column in df.columns
+                if column not in self.key_columns and not str(column).startswith(_LOAD_COLUMNS)
+            ]
+        if missing := self._missing(df, [*self.key_columns, *compared]):
+            return missing
 
-        partition_key = None
-        if hasattr(context, "partition_key"):
-            partition_key = context.partition_key
-        elif hasattr(context, "asset_partition_key"):
-            partition_key = context.asset_partition_key
-
-        source_query = self._build_hash_query(
-            self.source_table, hash_columns, partition_key, apply_limit=True
-        )
-        target_query = self._build_hash_query(
-            self.target_table, hash_columns, partition_key, apply_limit=False
-        )
-
-        source_rows = self._get_hash_rows(context, source_query)
-        if source_rows is None:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="checksum_reconciliation_check",
-                metric_value=None,
-                metadata={"source_table": self.source_table, "query": source_query},
-                failure_message=f"Failed to query source hashes from {self.source_table}",
-            )
-
-        target_rows = self._get_hash_rows(context, target_query)
-        if target_rows is None:
-            return QualityCheckResult(
-                passed=False,
-                metric_name="checksum_reconciliation_check",
-                metric_value=None,
-                metadata={"target_table": self.target_table, "query": target_query},
-                failure_message=f"Failed to query target hashes from {self.target_table}",
-            )
-
-        source_hashes, source_duplicates = self._rows_to_hash_map(source_rows)
-        target_hashes, target_duplicates = self._rows_to_hash_map(target_rows)
-
-        # The LIMIT applies only to the source query, so restrict the target
-        # to the sampled source keys; extra target rows would otherwise all
-        # count as missing_in_source.
+        source_query = self._source_query(", ".join([*self.key_columns, *compared]), scope)
         if self.limit is not None:
-            target_hashes = {
-                key: value for key, value in target_hashes.items() if key in source_hashes
-            }
+            source_query += f" LIMIT {self.limit}"
+        source_frame = fetch(source_query)
+        source, source_duplicates = self._rows(source_frame, list(source_frame.columns))
+        rows, target_duplicates = self._rows(df, [*self.key_columns, *compared])
+        if self.limit is not None:
+            # Rows beyond the limit were not read, which does not make them extra.
+            rows = {key: value for key, value in rows.items() if key in source}
 
-        source_keys = set(source_hashes.keys())
-        target_keys = set(target_hashes.keys())
-
-        missing_in_target = source_keys - target_keys
-        missing_in_source = target_keys - source_keys
-
-        shared_keys = source_keys.intersection(target_keys)
-        hash_mismatches = {
-            key for key in shared_keys if source_hashes.get(key) != target_hashes.get(key)
-        }
-
-        total_keys = len(source_keys.union(target_keys))
-        duplicate_count = source_duplicates + target_duplicates
+        missing_in_target = source.keys() - rows.keys()
+        missing_in_source = rows.keys() - source.keys()
+        different = {key for key in source.keys() & rows.keys() if source[key] != rows[key]}
+        duplicates = source_duplicates + target_duplicates
         mismatch_count = (
-            len(missing_in_target) + len(missing_in_source) + len(hash_mismatches) + duplicate_count
+            len(missing_in_target) + len(missing_in_source) + len(different) + duplicates
         )
-        total_comparable = total_keys + duplicate_count
-        mismatch_pct = mismatch_count / total_comparable if total_comparable else 0.0
-
+        total_keys = len(source.keys() | rows.keys())
+        total = total_keys + duplicates
+        mismatch_pct = mismatch_count / total if total else 0.0
         passed = mismatch_pct <= self.tolerance or (
             self.absolute_tolerance is not None and mismatch_count <= self.absolute_tolerance
         )
 
-        failure_msg = None
-        if not passed:
-            duplicate_segment = f", {duplicate_count} duplicate keys" if duplicate_count else ""
-            failure_msg = (
-                f"Checksum reconciliation failed: {len(hash_mismatches)} hash mismatches, "
-                f"{len(missing_in_target)} missing in target, "
-                f"{len(missing_in_source)} missing in source"
-                f"{duplicate_segment} "
-                f"(mismatch: {mismatch_pct:.2%}, tolerance: {self.tolerance:.2%}"
-                + (
-                    f", absolute_tolerance: {self.absolute_tolerance}"
-                    if self.absolute_tolerance is not None
-                    else ""
-                )
-                + ")"
-            )
-
         return QualityCheckResult(
             passed=passed,
-            metric_name="checksum_reconciliation_check",
+            metric_name=self.metric_name,
             metric_value={
                 "missing_in_target": len(missing_in_target),
                 "missing_in_source": len(missing_in_source),
-                "hash_mismatches": len(hash_mismatches),
-                "duplicate_keys": duplicate_count,
+                "different_rows": len(different),
+                "duplicate_keys": duplicates,
                 "total_keys": total_keys,
                 "mismatch_pct": float(mismatch_pct),
             },
             metadata={
                 "source_table": self.source_table,
-                "target_table": self.target_table,
                 "key_columns": self.key_columns,
-                "hash_columns": hash_columns,
+                "compared_columns": compared,
                 "partition_column": self.partition_column,
-                "partition_key": partition_key,
+                "partition_key": scope.partition_key,
                 "tolerance": self.tolerance,
                 "absolute_tolerance": self.absolute_tolerance,
-                "hash_algorithm": self.hash_algorithm,
                 "float_precision": self.float_precision,
                 "sample": self.sample,
                 "limit": self.limit,
                 "source_duplicates": source_duplicates,
                 "target_duplicates": target_duplicates,
-                "source_query": source_query,
-                "target_query": target_query,
-                "sample_hash_mismatches": [str(key) for key in list(hash_mismatches)[:10]],
+                "query": source_query,
+                "sample_different_rows": [str(key) for key in list(different)[:10]],
             },
-            failure_message=failure_msg,
+            failure_message=None
+            if passed
+            else (
+                f"Rows differ from {self.source_table}: {len(different)} with other values, "
+                f"{len(missing_in_target)} missing in target, "
+                f"{len(missing_in_source)} missing in source, {duplicates} duplicate keys "
+                f"(mismatch: {mismatch_pct:.2%}, "
+                f"{_allowed(self.tolerance, self.absolute_tolerance)})"
+            ),
         )
 
-    def _build_hash_query(
-        self,
-        table: str,
-        hash_columns: list[str],
-        partition_key: str | None,
-        apply_limit: bool,
-    ) -> str:
-        """Build SQL query to compute key + hash for a table."""
-        select_cols = ", ".join(self.key_columns)
-        hash_expr = self._hash_expression(hash_columns)
-        query = f"SELECT {select_cols}, {hash_expr} AS row_hash FROM {table}"
-
-        conditions = []
-        if partition_key and self.partition_column:
-            conditions.append(f"{self.partition_column} = '{partition_key}'")
-        sampling_predicate = self._sampling_predicate()
-        if sampling_predicate:
-            conditions.append(sampling_predicate)
-
-        if conditions:
-            query += " WHERE " + " AND ".join(conditions)
-
-        if apply_limit and self.limit is not None:
-            query += f" LIMIT {self.limit}"
-
-        return query
-
-    def _sampling_predicate(self) -> str | None:
-        """Build deterministic sampling predicate using key hash."""
-        if self.sample is None:
-            return None
-        if self.sample <= 0 or self.sample > 1:
-            raise ValueError("sample must be within (0, 1]")
-        # Bucket on the key hash so sampling is deterministic: a given key is
-        # either sampled in both tables or in neither, keeping the comparison
-        # meaningful.
-        key_expr = " || '|' || ".join(
-            [f"coalesce(cast({col} as varchar), '__NULL__')" for col in self.key_columns]
-        )
-        bucket_count = 10000
-        threshold = int(self.sample * bucket_count)
-        return f"mod(xxhash64({key_expr}), {bucket_count}) < {threshold}"
-
-    def _hash_expression(self, hash_columns: list[str]) -> str:
-        """Build SQL expression to compute the row hash.
-
-        Raises: ValueError if hash_algorithm is not supported.
-        """
-        # Normalize every value to a string before hashing: floats are rounded
-        # so equivalent values from different engines hash identically, and
-        # NULLs become a sentinel because a NULL would otherwise poison the
-        # whole concatenation.
-        normalized_columns = []
-        for column in hash_columns:
-            normalized_columns.append(
-                "coalesce("
-                f"cast(round(try_cast({column} as double), {self.float_precision}) as varchar), "
-                f"cast({column} as varchar), "
-                "'__NULL__'"
-                ")"
-            )
-        concatenated = " || '|' || ".join(normalized_columns) if normalized_columns else "''"
-
-        algorithm = self.hash_algorithm.lower()
-        if algorithm == "xxhash64":
-            return f"cast(xxhash64({concatenated}) as varchar)"
-        if algorithm == "md5":
-            return f"lower(to_hex(md5({concatenated})))"
-        raise ValueError(f"Unsupported hash algorithm: {self.hash_algorithm}")
-
-    def _get_hash_rows(self, context: RuntimeContext | None, query: str) -> list[tuple] | None:
-        """Execute query to fetch key + hash rows."""
-        try:
-            if context is None:
-                return None
-            trino = _get_context_resource(context, "trino")
-            if trino is not None:
-                result = trino.execute_query(query)
-                if result is not None:
-                    return [tuple(row) for row in result]
-        except Exception as exc:
-            logger.warning("hash_query_failed", query=query, error=str(exc))
-            return None
-        return None
-
-    def _rows_to_hash_map(self, rows: list[tuple]) -> tuple[dict[tuple, Any], int]:
-        """Convert query rows to key -> hash mapping and return duplicate count."""
-        hashes: dict[tuple, Any] = {}
-        duplicates = 0
-        for row in rows:
-            key = tuple(row[:-1])
-            row_hash = row[-1]
-            if key not in hashes:
-                hashes[key] = row_hash
+    def _rows(
+        self, frame: pd.DataFrame, columns: Sequence[object]
+    ) -> tuple[dict[tuple[Any, ...], tuple[Any, ...]], int]:
+        """Each key with its values, and how many rows repeat a key."""
+        rows: dict[tuple[Any, ...], tuple[Any, ...]] = {}
+        repeated = 0
+        size = len(self.key_columns)
+        for row in self._sampled(_tuples(frame, columns)):
+            if row[:size] in rows:
+                repeated += 1
             else:
-                duplicates += 1
-        return hashes, duplicates
+                rows[row[:size]] = row[size:]
+        return rows, repeated
+
+    def _sampled(self, rows: list[tuple[Any, ...]]) -> Iterator[tuple[Any, ...]]:
+        """The rows as text, or the share of them that ``sample`` asks for.
+
+        The key decides, so a row is taken from both tables or from neither.
+        """
+        size = len(self.key_columns)
+        for row in rows:
+            text = tuple(self._text(value) for value in row)
+            if self.sample is None or (
+                zlib.crc32(repr(text[:size]).encode()) % 10_000 < self.sample * 10_000
+            ):
+                yield text
+
+    def _text(self, value: Any) -> str | None:
+        """A value as text that is the same for equal values of other types, as 1 and 1.0."""
+        if value is None:
+            return None
+        if isinstance(value, date):
+            # A day and midnight of that day are the same value in other column types.
+            return value.isoformat().removesuffix("T00:00:00")
+        if isinstance(value, float | Decimal):
+            number = Decimal(repr(float(value))) if isinstance(value, float) else value
+            if not number.is_finite():
+                return str(number)
+            with localcontext(prec=_DIGITS):
+                # Adding zero makes -0 the same as 0.
+                rounded = (round(number, self.float_precision) + 0).normalize()
+                return format(rounded, "f")
+        return str(value)
 
     @property
     def name(self) -> str:
@@ -1313,32 +842,8 @@ class ChecksumReconciliationCheck(QualityCheck):
         return f"checksum_reconciliation_{self.source_table.replace('.', '_')}"
 
 
-def _get_context_resource(context: RuntimeContext, name: str) -> Any | None:
-    """Fetch a resource from context, supporting attribute and helper access."""
-    resources = getattr(context, "resources", None)
-    if isinstance(resources, dict):
-        resource = resources.get(name)
-        if resource is not None:
-            return resource
-    elif resources is not None and hasattr(resources, name):
-        resource = getattr(resources, name)
-        if resource is not None:
-            return resource
+# What a load adds to each row: the run that wrote it, when, and its own ids.
+_LOAD_COLUMNS = ("_phlo_", "_dlt_")
 
-    try:
-        # A plain unittest.mock.MagicMock fabricates any attribute, so calling
-        # get_resource on one would return a fake resource instead of None.
-        # Detect mocks (no spec, but mock_calls present) and treat them as
-        # having no resources.
-        if hasattr(context, "get_resource"):
-            get_resource = getattr(context, "get_resource", None)
-            if get_resource is None:
-                return None
-            if getattr(get_resource, "_spec_class", None) is None and hasattr(
-                get_resource, "mock_calls"
-            ):
-                return None
-            return context.get_resource(name)
-    except Exception:
-        return None
-    return None
+# Enough for every number that a table can hold: the largest double has 309 digits.
+_DIGITS = 400

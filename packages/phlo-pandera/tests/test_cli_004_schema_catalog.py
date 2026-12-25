@@ -231,6 +231,7 @@ class RawObservations(PhloSchema):
         assert "RawGlucoseEntries" in result.output
         assert "PhloSchema" not in result.output
         assert "All schemas are valid" in result.output
+        assert "suggestion(s) above" in result.output
 
     def test_schema_validate_not_found(self):
         """Test phlo schema validate with nonexistent file."""

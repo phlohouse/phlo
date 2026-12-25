@@ -10,6 +10,7 @@ Tests cover:
 """
 
 import logging
+import time
 from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -20,6 +21,7 @@ import pandera.pandas as pa
 import pytest
 from phlo.capabilities import RuntimeRouting
 from phlo.contracts import SLA
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_pandera import (
@@ -573,7 +575,7 @@ def test_registered_checks_execute_against_duckdb(schema: bool, outcome: str) ->
     checks = (
         [SchemaCheck(schema=PositiveIds)]
         if schema
-        else [RangeCheck(column="id", min_value=1), CountCheck(min_rows=1)]
+        else [RangeCheck(column="id", min_value=1), CountCheck(max_rows=2)]
     )
     # Enabled at INFO like Dagster's context logger, so keyword fields raise.
     logger = logging.getLogger("test.quality")
@@ -607,21 +609,24 @@ def test_registered_checks_execute_against_duckdb(schema: bool, outcome: str) ->
         assert decorated is quality
         [spec] = get_quality_checks()
         assert spec.asset_key == "readings"
-        assert spec.blocking is schema
+        assert spec.blocking is False
         result = spec.fn(runtime)
         assert result.passed is (outcome in {"pass", "empty"})
         expected_severity = {
             "pass": None,
             "empty": None,
-            "fail": "error" if schema else "warn",
+            "fail": "warn",
             "query_failed": "error",
         }[outcome]
         assert result.severity == expected_severity
         if outcome == "query_failed":
             assert result.metadata["reason"] == "query_failed"
             assert "missing_table" in result.metadata["error"]
-        elif outcome == "empty":
+        elif outcome == "empty" and schema:
             assert result.metadata["note"] == "No data available for validation"
+        elif outcome == "empty":
+            # The number of rows is all there is to check.
+            assert result.metadata["summary"] == "1/1 quality checks passed"
         elif schema:
             assert result.metadata["schemas"] == ["PositiveIds"]
             assert result.metadata["total_count"] == 2
@@ -966,12 +971,14 @@ def test_quality_checks_share_count_and_null_scan(separate_null_checks) -> None:
     assert result.metadata["rows_validated"] == 5
     assert result.metadata["columns_validated"] == 2
     assert result.metadata["checks_executed"] == (5 if separate_null_checks else 4)
-    assert result.metadata["null_check_null_counts"] == (
-        {'a"mount': 2} if separate_null_checks else {"id": 0, 'a"mount': 2}
-    )
-    assert result.metadata["null_check_null_percentages"] == (
-        {'a"mount': 0.4} if separate_null_checks else {"id": 0.0, 'a"mount': 0.4}
-    )
+    assert result.metadata[
+        'null_check_a"mount_null_counts' if separate_null_checks else "null_check_null_counts"
+    ] == ({'a"mount': 2} if separate_null_checks else {"id": 0, 'a"mount': 2})
+    assert result.metadata[
+        'null_check_a"mount_null_percentages'
+        if separate_null_checks
+        else "null_check_null_percentages"
+    ] == ({'a"mount': 0.4} if separate_null_checks else {"id": 0.0, 'a"mount': 0.4})
     assert result.metadata["count_check_row_count"] == 5
     assert result.metadata["unique_check_duplicate_count"] == 0
     assert result.metadata["range_check_actual_min"] == 3.0
@@ -1156,3 +1163,172 @@ def test_aggregate_results_against_real_trino_nan_and_nulls() -> None:
                 assert result.metadata["range_check_out_of_range"] == 0
         finally:
             clear_quality_checks()
+
+
+def _run_on(connection, *checks, **options):
+    """Run checks on the table ``readings`` the way an orchestrator does."""
+    clear_quality_checks()
+
+    @phlo_pandera(table="readings", checks=list(checks), backend="duckdb", **options)
+    def readings_are_valid():
+        pass
+
+    [spec] = get_quality_checks()
+    return spec.fn(
+        SimpleNamespace(run_id="readings", partition_key=None, resources={"duckdb": connection})
+    )
+
+
+def test_a_minimum_row_count_fails_on_an_empty_table():
+    with duckdb.connect() as connection:
+        connection.execute("CREATE TABLE readings (id BIGINT)")
+        result = _run_on(connection, CountCheck(min_rows=1), NullCheck(columns=["id"]))
+    assert not result.passed
+    assert result.metadata["checks_executed"] == 1
+    assert "below minimum 1" in result.metadata["failures"]
+
+
+@pytest.mark.parametrize(
+    ("options", "severity"),
+    [
+        ({}, "error"),
+        ({"blocking": False}, "warn"),
+        ({"warn_threshold": 0.1}, "warn"),
+        ({"warn_threshold": 0.09}, "error"),
+    ],
+)
+def test_the_warn_threshold_is_a_share_of_the_rows(options, severity):
+    with duckdb.connect() as connection:
+        connection.execute(
+            "CREATE TABLE readings AS "
+            "SELECT CASE WHEN range > 0 THEN range END AS id FROM range(10)"
+        )
+        result = _run_on(connection, NullCheck(columns=["id"]), **options)
+    assert not result.passed
+    assert result.severity == severity
+    assert result.metadata["failed_count"] == 1
+
+
+def test_a_missing_column_is_never_a_small_share_of_the_rows():
+    with duckdb.connect() as connection:
+        connection.execute("CREATE TABLE readings AS SELECT range AS id FROM range(10)")
+        result = _run_on(connection, NullCheck(columns=["gone"]), warn_threshold=0.5)
+    assert result.severity == "error"
+
+
+def test_two_checks_of_a_kind_keep_a_result_each():
+    with duckdb.connect() as connection:
+        connection.execute("CREATE TABLE readings AS SELECT 5 AS low, 500 AS high")
+        result = _run_on(
+            connection,
+            RangeCheck(column="high", max_value=100),
+            RangeCheck(column="low", max_value=100),
+            RangeCheck(column="low", max_value=1),
+        )
+    assert result.metadata["range_check_high_value"]["out_of_range"] == 1
+    assert result.metadata["range_check_low_value"]["out_of_range"] == 0
+    assert result.metadata["range_check_low_2_value"]["out_of_range"] == 1
+
+
+@pytest.mark.parametrize("schema", [False, True])
+def test_a_table_that_a_model_builds_is_checked_as_a_whole(schema):
+    class PositiveIds(pa.DataFrameModel):
+        id: int = pa.Field(gt=0)
+
+    check = SchemaCheck(schema=PositiveIds) if schema else RangeCheck(column="id", min_value=1)
+    with duckdb.connect() as connection:
+        connection.execute("CREATE TABLE readings AS SELECT -1 AS id")
+        result = _run_on(connection, check)
+        assert not result.passed
+        assert result.metadata.get("reason") != "query_failed", result.metadata
+
+        # With the column of a load, only its last days are read.
+        connection.execute("ALTER TABLE readings ADD COLUMN _phlo_partition_date VARCHAR")
+        connection.execute("UPDATE readings SET _phlo_partition_date = '2020-01-01'")
+        assert _run_on(connection, check).passed
+
+
+@pytest.mark.parametrize("zone", ["Pacific/Auckland", "America/Los_Angeles"])
+def test_times_without_a_zone_are_utc_wherever_phlo_runs(monkeypatch, zone):
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    try:
+        now = datetime.now(UTC).replace(tzinfo=None)
+        with duckdb.connect() as connection:
+            connection.execute(
+                "CREATE TABLE readings AS SELECT ?::TIMESTAMP AS at", [now - timedelta(hours=1)]
+            )
+            result = _run_on(connection, FreshnessCheck(timestamp_column="at", max_age_hours=2))
+        assert result.passed
+        assert result.metadata["freshness_check_value"]["max_age_hours"] == pytest.approx(
+            1, abs=0.1
+        )
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def test_a_schema_check_that_stops_early_says_what_failed():
+    class PositiveIds(pa.DataFrameModel):
+        id: int = pa.Field(gt=0)
+
+    result = SchemaCheck(schema=PositiveIds, lazy=False).execute(
+        pd.DataFrame({"id": [1, -1]}), None
+    )
+
+    assert not result.passed
+    assert result.metadata["failed_checks"] == 1
+    assert result.metadata["sample_failures"][0]["failure_case"] == -1
+
+
+def test_rules_take_a_reference_to_an_asset():
+    import phlo
+
+    relation = phlo.LogicalRelation(asset_key="sensor_readings", schema="main", table="readings")
+
+    @phlo.quality.rules(table=relation, rules=[phlo.not_null("id")], backend="duckdb")
+    def readings_have_ids():
+        pass
+
+    [spec] = get_quality_checks()
+    assert spec.asset_key == "sensor_readings"
+    with duckdb.connect() as connection:
+        connection.execute("CREATE TABLE readings AS SELECT 1 AS id")
+        result = spec.fn(
+            SimpleNamespace(run_id="r", partition_key=None, resources={"duckdb": connection})
+        )
+    assert result.passed, result.metadata
+
+
+def test_every_schema_check_of_a_table_is_kept():
+    class Ids(pa.DataFrameModel):
+        id: int
+
+    def one():
+        pass
+
+    def two():
+        pass
+
+    for func in (one, two):
+        phlo_pandera("raw.orders", [SchemaCheck(schema=Ids)])(func)
+
+    # The name without a function is the one of the load's own schema.
+    assert [spec.name for spec in get_quality_checks()] == [
+        "pandera_contract_one",
+        "pandera_contract_two",
+    ]
+
+
+def test_two_files_cannot_give_one_check_name_to_a_table():
+    def checks_of(path: str):
+        namespace: dict = {}
+        exec(compile("def checks():\n    pass\n", path, "exec"), namespace)  # noqa: S102  # reason: two source files
+        return namespace["checks"]
+
+    declare = phlo_pandera("raw.orders", [CountCheck(min_rows=1)])
+    declare(checks_of("workflows/a.py"))
+    declare(checks_of("workflows/a.py"))
+
+    with pytest.raises(PhloConfigError, match=r"named 'checks', in workflows/a.py and"):
+        declare(checks_of("workflows/b.py"))

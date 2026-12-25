@@ -346,3 +346,91 @@ def test_a_quote_in_a_string_runs_on_an_engine_that_only_doubles_quotes() -> Non
     escaped = port_sql("select 'it\\'s' as a", read="snowflake", write="duckdb")
 
     assert escaped.sql is not None and "'it''s'" in escaped.sql
+
+
+@pytest.mark.parametrize(
+    ("sql", "ported"),
+    [
+        ("SELECT any_value(a) FROM t", "SELECT ARBITRARY(a) FROM t"),
+        ("SELECT log(100)", "SELECT LOG10(100)"),
+        ("SELECT d + INTERVAL 1 DAY FROM t", "SELECT d + INTERVAL '1' DAY FROM t"),
+        (
+            "SELECT ts + INTERVAL (n) DAY FROM t",
+            "SELECT ts + ( ( n ) * INTERVAL '1' DAY ) FROM t",
+        ),
+        (
+            r"SELECT regexp_replace(a, '(x)$', '\1$', 'gi') FROM t",
+            r"SELECT REGEXP_REPLACE(a, '(?i)(x)$', '$1\$') FROM t",
+        ),
+        (
+            "SELECT string_agg(a, ',') FROM t",
+            "SELECT LISTAGG(a, ',') WITHIN GROUP (ORDER BY a) FROM t",
+        ),
+        ("SELECT list(a ORDER BY b) FROM t", "SELECT ARRAY_AGG(a ORDER BY b) FROM t"),
+        ("SELECT a ILIKE 'x%' FROM t", "SELECT LOWER(a) LIKE LOWER('x%') FROM t"),
+        ("SELECT a ^ 2, a & 3 FROM t", "SELECT POWER(a, 2), BITWISE_AND(a, 3) FROM t"),
+        ("FROM t SELECT a", "SELECT a FROM t"),
+        ("SELECT a FROM t LIMIT 2 OFFSET 1", "SELECT a FROM t OFFSET 1 LIMIT 2"),
+        (
+            "SELECT a.x FROM a SEMI JOIN b ON a.x = b.x",
+            "SELECT a.x FROM a WHERE EXISTS( SELECT 1 FROM b WHERE a.x = b.x )",
+        ),
+        ("""SELECT '{"a": 1}'::JSON""", """SELECT JSON_PARSE('{"a": 1}')"""),
+        (
+            "SELECT last_value(a IGNORE NULLS) OVER (ORDER BY b) FROM t",
+            "SELECT LAST_VALUE(a) IGNORE NULLS OVER (ORDER BY b) FROM t",
+        ),
+    ],
+)
+def test_duckdb_sql_that_trino_would_refuse_or_read_differently_is_rewritten(
+    sql: str, ported: str
+) -> None:
+    """Each pair gave the same rows in DuckDB 2.0.1 and Trino 484."""
+    result = port_sql(sql, read="duckdb", write="trino")
+
+    assert result.sql is not None, result.issues
+    assert " ".join(result.sql.split()) == ported
+
+
+@pytest.mark.parametrize(
+    ("sql", "reason"),
+    [
+        ("SELECT median(a) FROM t", "PERCENTILE_CONT"),
+        ("SELECT strlen(a) FROM t", "STRLEN"),
+        ("SELECT make_date(2020, 1, 1)", "DATE_FROM_PARTS"),
+        ("SELECT last(a ORDER BY b) FROM t", "MAX_BY"),
+        ("SELECT regexp_replace(a, 'x', 'y') FROM t", "first match"),
+        ("SELECT * FROM t QUALIFY row_number() OVER (ORDER BY a) = 1", "QUALIFY"),
+        ("SELECT l[1:2] FROM t", "slice"),
+        ("SELECT [x + 1 for x in l] FROM t", "comprehension"),
+        ("SELECT a.x FROM a ASOF JOIN b ON a.x >= b.x", "ASOF"),
+        ("SELECT a FROM t USING SAMPLE 10%", "SAMPLE"),
+        ("SELECT a FROM t ORDER BY ALL", "ORDER BY ALL"),
+        ("SELECT split_part(a, '-', 2) FROM t", "SPLIT_PART"),
+        ("SELECT l[2] FROM t", "ELEMENT_AT"),
+        ("SELECT a + 1 AS b, b * 2 AS c FROM t", "reads b"),
+        ("SELECT date_trunc('month', a) AS m, count(*) FROM t GROUP BY m", "reads m"),
+    ],
+)
+def test_duckdb_sql_that_cannot_move_to_trino_is_reported_and_left_alone(
+    sql: str, reason: str
+) -> None:
+    result = port_sql(sql, read="duckdb", write="trino")
+
+    assert result.sql is None
+    assert any(reason in issue.reason for issue in result.issues), result.issues
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT ai_classify(a, b) FROM t",
+        "SELECT CAST(a AS DECIMAL(10, 2)) FROM t",
+        "WITH range AS (SELECT 1 AS a) SELECT upper(a) AS a FROM range WHERE a IS NOT NULL",
+        "SELECT a AS b FROM t ORDER BY b",
+        "SELECT d + INTERVAL '1' DAY FROM t",
+        "SELECT sum(a) FILTER (WHERE b) FROM t OFFSET 1 LIMIT 2",
+    ],
+)
+def test_sql_that_both_engines_read_alike_is_not_reported(sql: str) -> None:
+    assert check_sql(sql, read="duckdb", write="trino") == []

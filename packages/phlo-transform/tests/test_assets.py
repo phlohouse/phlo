@@ -563,6 +563,24 @@ class _RefSessionEngine(_SessionEngine):
     def drop_ref_query_catalog(self, ref: str) -> None:
         """Match the query-engine ref catalog protocol."""
 
+    def for_ref(self, ref: str) -> _SessionEngine:
+        catalog = self.provision_ref_query_catalog(ref)
+        return _SessionEngine(replace(self.session, catalog=catalog))
+
+
+class _OneBranchEngine(_SessionEngine):
+    """An engine that reads the live tables whatever ref it is given."""
+
+    def for_ref(self, ref: str) -> _OneBranchEngine:
+        return self
+
+
+class _CopiesOnlyEngine(_SessionEngine):
+    """An engine that knows only the copies phlo makes."""
+
+    def for_ref(self, ref: str) -> _CopiesOnlyEngine:
+        raise ValueError(f"{ref!r} is not a private copy phlo made")
+
 
 def _resolution(name: str, provider: object):
     from types import SimpleNamespace
@@ -590,6 +608,34 @@ def test_adapter_args_provision_the_runtime_ref_catalog(
     assert "--catalog" in args
     assert args[args.index("--catalog") + 1] == "phlo_ci_pr-1"
     assert args[args.index("--environment") + 1] == "ci/pr-1"
+
+
+def test_a_named_branch_builds_into_its_own_catalog(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = EngineSession(dialect="trino", endpoint="http://trino:8080", catalog="iceberg")
+    _use_engine(monkeypatch, _resolution("trino", _RefSessionEngine(session)))
+
+    args, _ = adapter_invocation(None, TransformSettings(_project_root=tmp_path), ref="dev")
+
+    assert args[args.index("--catalog") + 1] == "phlo_dev"
+    assert args[args.index("--environment") + 1] == "dev"
+
+
+@pytest.mark.parametrize("engine", [_SessionEngine, _OneBranchEngine, _CopiesOnlyEngine])
+@pytest.mark.parametrize("dialect", ["duckdb", "trino"])
+def test_a_named_branch_never_builds_into_the_live_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, engine: type[_SessionEngine], dialect: str
+) -> None:
+    session = EngineSession(dialect=dialect, catalog="lake", setup_sql=("ATTACH 'x' AS lake",))
+    _use_engine(monkeypatch, _resolution("any-engine", engine(session)))
+    settings = TransformSettings(_project_root=tmp_path)
+
+    with pytest.raises(PhloConfigError, match="has no branch 'dev'"):
+        adapter_invocation(None, settings, ref="dev")
+    args, _ = adapter_invocation(None, settings, ref="main")
+
+    assert args[:2] == ["--adapter", dialect]
 
 
 def test_adapter_args_use_the_engine_catalog_without_a_ref(

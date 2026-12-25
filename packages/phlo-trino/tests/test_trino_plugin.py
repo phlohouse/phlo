@@ -149,6 +149,21 @@ def test_a_trino_session_on_a_private_copy_names_its_catalog(monkeypatch) -> Non
     assert resource.engine_session(ref="try-a").catalog == "iceberg_try-a"
 
 
+def test_a_trino_session_on_a_branch_names_its_catalog(monkeypatch) -> None:
+    from phlo_trino.resource import TrinoResource, config
+
+    made: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        TrinoResource,
+        "_provision_catalog",
+        lambda _self, catalog, ref: made.append((catalog, ref)),
+    )
+    live = TrinoResource(host="trino", port=8080)
+
+    assert live.for_ref("dev").engine_session().catalog == f"{config.trino_catalog}_dev"
+    assert made == [(f"{config.trino_catalog}_dev", "dev")]
+
+
 def test_trino_is_healthy_only_once_it_has_finished_starting():
     """Trino reports ACTIVE while still loading catalogs; queries then fail as initializing."""
     from importlib import resources

@@ -39,7 +39,9 @@ from typing import Any
 import sqlglot
 from sqlglot import ErrorLevel, exp
 from sqlglot.errors import ParseError, SqlglotError, UnsupportedError
-from sqlglot.tokens import TokenType
+from sqlglot.tokens import Token, TokenType
+
+from phlo.sql_function_names import FUNCTIONS
 
 __all__ = [
     "PortResult",
@@ -58,7 +60,8 @@ class PortabilityIssue:
     """One statement that does not run the same way on the target engine.
 
     ``certain`` is False when only the types of its columns, which the SQL does
-    not say, decide whether it does.
+    not say, decide whether it does. ``stays`` is True when the target's form of
+    the SQL has the same problem, so a rewrite does not solve it.
     """
 
     source: str
@@ -66,6 +69,7 @@ class PortabilityIssue:
     reason: str
     target_reading: str | None = None
     certain: bool = True
+    stays: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +136,42 @@ _ALSO_NAMED = {
         ]
     ),
     "trino": frozenset(["CEILING", "LOG10", "LOG2", "MOD", "POW", "SUBSTRING", "VAR_SAMP"]),
+}
+_QUALIFY = frozenset({"bigquery", "clickhouse", "databricks", "duckdb", "redshift", "snowflake"})
+# Operators and words that Trino's own parser refuses and sqlglot reads in every dialect.
+_NO_SUCH_TOKENS = {
+    "trino": {
+        TokenType.AMP: "&",
+        TokenType.CARET: "^",
+        TokenType.GLOB: "GLOB",
+        TokenType.ILIKE: "ILIKE",
+        TokenType.L_BRACE: "{...}",
+        TokenType.PIPE: "|",
+        TokenType.SIMILAR_TO: "SIMILAR TO",
+        TokenType.TILDE: "~",
+    }
+}
+# Functions that both engines have and that do not always do the same, or for
+# which sqlglot writes one that does not.
+_DIFFERENT_FUNCTIONS = {
+    ("duckdb", "trino"): {
+        "CONTAINS": (
+            False,
+            "finds text in DuckDB and only list items on Trino; for text, write STRPOS(a, b) > 0",
+        ),
+        "EPOCH_MS": (True, "takes a time; on Trino, write TO_UNIXTIME(x) * 1000"),
+        "LAST": (
+            True,
+            "has no equivalent on Trino; write MAX_BY(x, the column that says the order)",
+        ),
+        "REGEXP_EXTRACT": (False, "gives '' without a match in DuckDB and NULL on Trino"),
+        "REPEAT": (
+            False,
+            "repeats text in DuckDB and makes a list on Trino; for text, write ARRAY_JOIN(REPEAT(x, n), '')",
+        ),
+        "SKEWNESS": (True, "is corrected for the size of the sample in DuckDB and not on Trino"),
+        "SPLIT_PART": (False, "gives '' for a part that is not there in DuckDB and NULL on Trino"),
+    }
 }
 # dbt adapters whose sqlglot dialect has another name.
 _ADAPTER_DIALECTS = {
@@ -437,7 +477,7 @@ def _called_names(sql: str, read: str) -> dict[int, set[str]]:
         if token.token_type == TokenType.SEMICOLON:
             statement += 1
         elif (
-            token.token_type in _CALLABLE_TOKENS
+            (token.token_type in _CALLABLE_TOKENS or token.text.upper() in FUNCTIONS.get(read, ()))
             and following is not None
             and following.token_type == TokenType.L_PAREN
         ):
@@ -445,6 +485,106 @@ def _called_names(sql: str, read: str) -> dict[int, set[str]]:
             if name.isidentifier():
                 found.setdefault(statement, set()).add(name)
     return found
+
+
+def _token_issues(sql: str, read: str, write: str) -> dict[int, list[str]]:
+    """Why each 1-based statement does not parse on ``write`` although sqlglot reads it."""
+    lacking = _NO_SUCH_TOKENS.get(write)
+    found: dict[int, list[str]] = {}
+    if lacking is None:
+        return found
+    statement = 1
+    opens = True
+    tokens = sqlglot.tokenize(sql, read=read)
+    for index, token in enumerate(tokens):
+        following = tokens[index + 1] if index + 1 < len(tokens) else None
+        last = tokens[index + 2] if index + 2 < len(tokens) else None
+        word = token.text.upper()
+        reason = None
+        if token.token_type in lacking:
+            reason = f"uses {lacking[token.token_type]}, which {display_name(write)} does not have"
+        elif token.token_type == TokenType.FROM and opens:
+            reason = f"starts with FROM; {display_name(write)} needs SELECT first"
+        elif following is None:
+            pass
+        elif token.token_type == TokenType.INTERVAL and (
+            following.token_type in {TokenType.NUMBER, TokenType.L_PAREN}
+            or (following.token_type == TokenType.STRING and not _WHOLE.match(following.text))
+        ):
+            reason = f"{display_name(write)} reads an interval only as INTERVAL '1' DAY"
+        elif token.token_type == TokenType.LIMIT and _offset_follows(tokens[index:]):
+            reason = f"{display_name(write)} needs OFFSET before LIMIT"
+        elif (
+            word in {"IGNORE", "RESPECT"}
+            and following.text.upper() == "NULLS"
+            and last is not None
+            and last.token_type == TokenType.R_PAREN
+        ):
+            reason = f"{display_name(write)} needs {word} NULLS after the parentheses"
+        if reason and reason not in found.setdefault(statement, []):
+            found[statement].append(reason)
+        opens = token.token_type == TokenType.SEMICOLON
+        statement += opens
+    return found
+
+
+_WHOLE = re.compile(r"^[+-]?\d+$")
+
+
+def _offset_follows(tokens: Sequence[Token]) -> bool:
+    """Whether an OFFSET comes after the LIMIT that ``tokens`` start with, in the same query."""
+    depth = 0
+    for token in tokens:
+        depth += {TokenType.L_PAREN: 1, TokenType.R_PAREN: -1}.get(token.token_type, 0)
+        if depth < 0 or token.token_type == TokenType.SEMICOLON:
+            return False
+        if depth == 0 and token.token_type == TokenType.OFFSET:
+            return True
+    return False
+
+
+def _unknown_functions(sql: str, read: str, write: str) -> list[str]:
+    """Functions called in ``sql``, written for ``write``, that it lacks.
+
+    A name that neither engine has is one of the project's own, such as a macro.
+    """
+    if write not in FUNCTIONS:
+        return []
+    called = _called_names(sql, write).get(1, set())
+    return sorted((called & (FUNCTIONS.get(read, frozenset()) | _MADE_UP)) - FUNCTIONS[write])
+
+
+# Names that sqlglot writes for an engine that has no such function.
+_MADE_UP = frozenset(
+    {"DATE_BIN", "DATE_FROM_PARTS", "PERCENTILE_CONT", "PERCENTILE_DISC", "TIMESTAMP_FROM_PARTS"}
+)
+
+
+def _reused_aliases(tree: exp.Expr) -> list[str]:
+    """Names that a SELECT gives and then reads itself, outside its ORDER BY."""
+    found: dict[str, None] = {}
+    for select in tree.find_all(exp.Select):
+        given: dict[str, exp.Expr] = {}
+        for column in select.expressions:
+            _find_reuse(column.unalias(), given, found, select)
+            if isinstance(column, exp.Alias):
+                given[column.alias.lower()] = column
+        for key in ("where", "group", "having", "qualify"):
+            if (part := select.args.get(key)) is not None:
+                _find_reuse(part, given, found, select)
+    return list(found)
+
+
+def _find_reuse(
+    part: exp.Expr, given: Mapping[str, exp.Expr], found: dict[str, None], select: exp.Select
+) -> None:
+    for column in part.find_all(exp.Column):
+        alias = given.get(column.name.lower())
+        if alias is None or column.table or column.find_ancestor(exp.Select) is not select:
+            continue
+        # upper(name) AS name: a later name is the column of the table.
+        if column.name.lower() not in {use.name.lower() for use in alias.find_all(exp.Column)}:
+            found[column.name] = None
 
 
 def _syntax_issues(tree: exp.Expr, write: str, catalogs: Collection[str] = ()) -> list[str]:
@@ -471,6 +611,44 @@ def _syntax_issues(tree: exp.Expr, write: str, catalogs: Collection[str] = ()) -
             f"makes a column with CAST(x AS TIMESTAMP), which keeps only milliseconds on "
             f"{display_name(write)} and which Iceberg tables and views refuse; "
             "write TIMESTAMP(6), which both run"
+        )
+    if write in _NO_SUCH_TOKENS:
+        reasons.extend(
+            f"uses {what}, which {display_name(write)} does not have"
+            for what, there in (
+                ("a list slice such as x[1:2]", tree.find(exp.Slice) is not None),
+                ("a list comprehension", tree.find(exp.Comprehension) is not None),
+                ("LIMIT with a percentage", tree.find(exp.LimitOptions) is not None),
+                (
+                    "DISTINCT ON",
+                    any(d.args.get("on") is not None for d in tree.find_all(exp.Distinct)),
+                ),
+                ("USING SAMPLE", tree.find(exp.TableSample) is not None),
+                (
+                    "ORDER BY ALL",
+                    any(
+                        ordered.this.name.upper() == "ALL" and not ordered.this.args.get("quoted")
+                        for ordered in tree.find_all(exp.Ordered)
+                    ),
+                ),
+                (
+                    "SEMI, ANTI, ASOF or POSITIONAL joins",
+                    any(
+                        str(join.args.get(key) or "").upper()
+                        in {"SEMI", "ANTI", "ASOF", "POSITIONAL"}
+                        for join in tree.find_all(exp.Join)
+                        for key in ("kind", "method")
+                    ),
+                ),
+                (
+                    "= ANY with a list",
+                    any(
+                        not isinstance(some.this.unnest(), exp.Query)
+                        for some in tree.find_all(exp.Any)
+                    ),
+                ),
+            )
+            if there
         )
     for to_char in tree.find_all(exp.ToChar):
         if to_char.args.get("format") is not None and write not in {"snowflake", "oracle"}:
@@ -588,6 +766,9 @@ def _statement_issues(
                 certain=False,
             )
         )
+    issues.extend(
+        _difference_issues(tree, called, source=source, index=index, read=read, write=write)
+    )
     if isinstance(tree, exp.Command) and read != write:
         issues.append(
             PortabilityIssue(
@@ -606,6 +787,17 @@ def _statement_issues(
         )
         return issues
     if read == write:
+        return issues
+    lacking = _unknown_functions(target_form, read, write)
+    if lacking:
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"needs {', '.join(lacking)}, which {display_name(write)} does not have",
+                stays=True,
+            )
+        )
         return issues
     accepted = _called_names(target_form, write).get(1, set()) | _ALSO_NAMED.get(write, frozenset())
     missing = sorted(set(called) - accepted - set(known))
@@ -663,6 +855,116 @@ def _statement_issues(
             )
         )
     return issues
+
+
+def _difference_issues(
+    tree: exp.Expr, called: Collection[str], *, source: str, index: int, read: str, write: str
+) -> list[PortabilityIssue]:
+    """What both engines run, with another result."""
+    issues = [
+        PortabilityIssue(source, index, f"calls {name}, which {what}", certain=certain, stays=True)
+        for name, (certain, what) in _DIFFERENT_FUNCTIONS.get((read, write), {}).items()
+        if name in called
+    ]
+    if (
+        read in _QUALIFY
+        and write not in _QUALIFY
+        and any(
+            select.args.get("qualify") is not None and select.is_star
+            for select in tree.find_all(exp.Select)
+        )
+    ):
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"uses QUALIFY with SELECT *, which on {display_name(write)} needs a query "
+                "around it with one more column; list the columns",
+                stays=True,
+            )
+        )
+    if (read, write) != ("duckdb", "trino"):
+        return issues
+    if any(
+        call.args.get("single_replace") and "g" not in _modifiers(call)
+        for call in tree.find_all(exp.RegexpReplace)
+    ):
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                "calls REGEXP_REPLACE without 'g', which replaces the first match in DuckDB and "
+                "every match on Trino",
+                stays=True,
+            )
+        )
+    if any(
+        len(item.expressions) == 1
+        and item.expressions[0].is_int
+        and not (isinstance(item.this, exp.Split) and item.expressions[0].to_py() == 1)
+        for item in tree.find_all(exp.Bracket)
+    ):
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                "reads one item of a list, which past the end is NULL in DuckDB and an error on "
+                "Trino; ELEMENT_AT(x, 1) gives NULL",
+                certain=False,
+                stays=True,
+            )
+        )
+    if names := _reused_aliases(tree):
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"reads {', '.join(names)}, which the same SELECT names; Trino knows such a name "
+                "only in ORDER BY, so repeat the expression",
+                certain=False,
+                stays=True,
+            )
+        )
+    return issues
+
+
+def _modifiers(call: exp.RegexpReplace) -> str:
+    modifiers = call.args.get("modifiers")
+    return modifiers.name if modifiers is not None else ""
+
+
+def _duckdb_on_trino(node: exp.Expr) -> exp.Expr:
+    """What sqlglot carries over from DuckDB without its meaning."""
+    if isinstance(node, exp.IgnoreNulls) and isinstance(node.this, exp.AnyValue):
+        return node.this  # Trino's never picks a NULL.
+    if type(node) is exp.Log and node.expression is None:
+        return exp.Anonymous(this="LOG10", expressions=[node.this])
+    if type(node) is exp.Cast and node.to.is_type(exp.DataType.Type.JSON) and node.this.is_string:
+        return exp.ParseJSON(this=node.this)
+    if isinstance(node, exp.Interval) and not isinstance(node.this, exp.Literal):
+        one = exp.Interval(this=exp.Literal.string("1"), unit=node.args.get("unit"))
+        return exp.Paren(this=exp.Mul(this=node.this, expression=one))
+    if isinstance(node, exp.GroupConcat) and not isinstance(node.this, exp.Order):
+        # Trino wants to be told the order, which DuckDB leaves open here.
+        text = node.this.expressions[0] if isinstance(node.this, exp.Distinct) else node.this
+        node.set("this", exp.Order(this=node.this, expressions=[exp.Ordered(this=text.copy())]))
+    if isinstance(node, exp.RegexpReplace):
+        _regexp_replace_on_trino(node)
+    return node
+
+
+def _regexp_replace_on_trino(call: exp.RegexpReplace) -> None:
+    modifiers = _modifiers(call)
+    if modifiers and set(modifiers) <= {"g", "i"} and call.expression.is_string:
+        call.set("modifiers", None)
+        call.set("single_replace", None)
+        if "i" in modifiers:
+            call.set("expression", exp.Literal.string(f"(?i){call.expression.name}"))
+    new = call.args.get("replacement")
+    if new is not None and new.is_string:
+        # Trino writes groups as $1, and a real dollar sign as \$.
+        text = re.sub(r"\\(\d)", r"$\1", new.name.replace("$", r"\$"))
+        call.set("replacement", exp.Literal.string(text))
 
 
 def _drop_added_quotes(rendered: exp.Expr, written: exp.Expr) -> None:
@@ -745,6 +1047,8 @@ _PLAIN_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def _read_semantics(tree: exp.Expr, read: str, write: str) -> exp.Expr:
     """Make what ``read`` means explicit where ``write`` means something else."""
+    if (read, write) == ("duckdb", "trino"):
+        tree = tree.transform(_duckdb_on_trino)
     if read not in _MILLISECOND_TIMESTAMP:
         _keep_microseconds(tree, write)
     if read not in _LENIENT_DATE_CAST:
@@ -798,6 +1102,7 @@ def check_sql(
         ]
     dcolon = _dcolon_statements(sql, read) if write not in _DCOLON_CAST else set()
     called = _called_names(sql, read)
+    unread = _token_issues(sql, read, write)
     for index, tree in enumerate(trees, start=1):
         if index in dcolon:
             issues.append(
@@ -805,6 +1110,7 @@ def check_sql(
                     source, index, f"uses :: casts; {display_name(write)} needs CAST(x AS type)"
                 )
             )
+        issues.extend(PortabilityIssue(source, index, why) for why in unread.get(index, ()))
         issues.extend(
             _statement_issues(
                 tree,
@@ -919,7 +1225,10 @@ def port_sql(
     issues = check_sql(sql, read=read, write=write, source=source, known=known, inherited=inherited)
     if not issues:
         return PortResult(None, [])
-    hooks = _config_hook_issues(sql, read=read, write=write, source=source)
+    stays = [issue for issue in issues if issue.stays]
+    if stays == issues or any(issue.certain for issue in stays):
+        return PortResult(None, issues)
+    hooks = [*_config_hook_issues(sql, read=read, write=write, source=source), *stays]
     protected, expressions, configs = _protect_jinja(sql)
     ported = _ported_configs(configs, read, write, inherited)
     if ported is None:
@@ -951,9 +1260,8 @@ def port_sql(
         if any(isinstance(tree, exp.Command) for tree in trees):
             # sqlglot passes statements it cannot read through as text; never rewrite those.
             return PortResult(None, issues)
-        for tree in trees:
-            if write not in _GROUP_BY_ALL and not _expand_group_by_all(tree):
-                return PortResult(None, issues)
+        if write not in _GROUP_BY_ALL and not all(_expand_group_by_all(tree) for tree in trees):
+            return PortResult(None, issues)
         body = ";\n\n".join(_render(tree, write, pretty=True) for tree in trees)
     except SqlglotError:
         return PortResult(None, issues)
