@@ -67,6 +67,7 @@ from phlo_dbt.seeds import (
 )
 from phlo_dbt.selection import node_selectors
 from phlo_dbt.settings import get_settings
+from phlo_dbt.source_tests import source_test_checks
 from phlo_dbt.sources import named_asset, source_table
 from phlo_dbt.table_checks import dbt_table_checks
 from phlo_dbt.transformer import DbtTransformer, ensure_compiled
@@ -597,6 +598,30 @@ def _model_cron(name: str, props: Mapping[str, Any]) -> str | None:
             suggestions=['Write a cron expression in quotes, such as cron: "0 6 * * *"'],
         )
     return cron
+
+
+def build_dbt_source_checks() -> list[AssetCheckSpec]:
+    """Build the checks for the dbt tests of sources, in every activated project.
+
+    Projects that declare the same source with the same test share one check.
+    """
+    if active_transformation_provider() not in (None, "dbt"):
+        return []
+    settings = get_settings()
+    checks: dict[tuple[str | None, str], AssetCheckSpec] = {}
+    for project_path in settings.dbt_project_paths:
+        if not (project_path / "dbt_project.yml").exists():
+            continue
+        profiles_path = settings.dbt_profiles_path_for(project_path)
+        prefix = read_dbt_project_name(project_path) if settings.dbt_namespaced_asset_keys else None
+        for check in source_test_checks(
+            _load_project_manifest(project_path, profiles_path),
+            DbtSpecTranslator(project_dir=project_path, key_prefix=prefix),
+            project_dir=project_path,
+            profiles_dir=profiles_path,
+        ):
+            checks.setdefault((check.table, check.name), check)
+    return list(checks.values())
 
 
 def build_dbt_asset_specs() -> list[AssetSpec]:

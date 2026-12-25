@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from phlo.capabilities import AssetCheckSpec, CheckResult, MaterializeResult, RuntimeContext
+from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.config.env import resolve_project_root
 from phlo.failed_rows import failed_rows, rows_text
 from phlo.logging import get_logger
@@ -68,7 +69,7 @@ def dbt_asset_outcomes(
         if not test_id.startswith("test.") or not isinstance(props, Mapping):
             continue
         resolved = _resolve_dbt_test(manifest, test_id, props, translator)
-        if resolved is not None:
+        if resolved is not None and not resolved.of_source:
             tests_by_asset.setdefault(resolved.asset_key, []).append(test_id)
     unit_tests_by_asset = {
         key: [unique_id for unique_id, _ in tests]
@@ -134,6 +135,14 @@ def dbt_asset_outcomes(
             )
         )
         status = "failure" if failed else "success"
+        reason = _failure_text(node, owned, missing_tests) or error if failed else None
+        if reason and _seed_not_loaded(props, node) and not is_full_refresh(runtime.tags, key):
+            first, *rest = reason.splitlines()
+            advice = (
+                "If the columns of the file changed, replace the table with "
+                f"`phlo materialize {key} --full-refresh`"
+            )
+            reason = "\n".join([f"{first} {advice}", *rest])
         outcomes[key] = [
             *owned,
             MaterializeResult(
@@ -144,9 +153,7 @@ def dbt_asset_outcomes(
                     "dbt_status": node.get("dbt_status") or node.get("status", "missing"),
                     "dbt_metadata": {
                         "invocation_id": payload.get("metadata", {}).get("invocation_id"),
-                        "error": (
-                            _failure_text(node, owned, missing_tests) or error if failed else None
-                        ),
+                        "error": reason,
                         "missing_tests": missing_tests,
                     },
                     "transform_status": status,
@@ -166,6 +173,10 @@ def dbt_asset_outcomes(
 def _is_ephemeral(props: Mapping[str, Any]) -> bool:
     config = props.get("config")
     return isinstance(config, Mapping) and config.get("materialized") == "ephemeral"
+
+
+def _seed_not_loaded(props: Mapping[str, Any], node: Mapping[str, Any]) -> bool:
+    return props.get("resource_type") == "seed" and node.get("status") in {"error", "runtime error"}
 
 
 def _rows_written(node: Mapping[str, Any]) -> dict[str, int]:
@@ -192,7 +203,9 @@ def _failure_text(
 ) -> str | None:
     """What went wrong with one model, in dbt's own words."""
     if node and node.get("status") != "success":
-        return _ANSI.sub("", str(node.get("message") or "")).strip() or None
+        # dbt starts with a line that only names the node; a summary of the run shows one line.
+        said = _ANSI.sub("", str(node.get("message") or "")).strip()
+        return re.sub(r"^(\w+ Error in .*)\n\s*", r"\1: ", said) or None
     reasons = [
         f"{check.check_name} failed ({_test_message(check)})"
         for check in checks
@@ -468,7 +481,8 @@ def dbt_asset_check_index(
             continue
 
         resolved = _resolve_dbt_test(manifest, unique_id, test_props, translator)
-        if resolved is None:
+        if resolved is None or resolved.of_source:
+            # Tests of sources run by themselves: see phlo_dbt.source_tests.
             continue
         name = test_props.get("name")
         if isinstance(name, str) and name:
@@ -483,19 +497,7 @@ def dbt_asset_check_index(
             )
             continue
         seen.add(identity)
-        severity = _severity_for_dbt_test(
-            test_type=resolved.test_type,
-            tags=_dbt_tags(test_props),
-            configured=_configured_severity(test_props),
-        )
-        specs.append(
-            AssetCheckSpec(
-                name=resolved.check_name,
-                asset_key=resolved.asset_key,
-                blocking=severity == "error",
-                severity=severity,
-            )
-        )
+        specs.append(_check_spec(resolved, test_props))
 
     for asset_key, unit_tests in _unit_tests_by_asset(manifest, translator).items():
         # dbt build leaves a model's unit tests out under --indirect-selection
@@ -505,6 +507,32 @@ def dbt_asset_check_index(
             f"unit_test:{props['name']}" for _, props in unit_tests
         )
     return specs, {key: tuple(values) for key, values in names.items()}
+
+
+def _check_spec(test: _ResolvedDbtTest, props: Mapping[str, Any]) -> AssetCheckSpec:
+    severity = _severity_for_dbt_test(
+        test_type=test.test_type, tags=_dbt_tags(props), configured=_configured_severity(props)
+    )
+    return AssetCheckSpec(
+        name=test.check_name,
+        asset_key=test.asset_key,
+        blocking=severity == "error",
+        severity=severity,
+    )
+
+
+def dbt_source_checks(
+    manifest: Mapping[str, Any], *, translator: DbtSpecTranslator
+) -> dict[str, tuple[str, AssetCheckSpec]]:
+    """Map each test that reads only sources to the source it tests and its check."""
+    found: dict[str, tuple[str, AssetCheckSpec]] = {}
+    for unique_id, props in _manifest_nodes(manifest).items():
+        if not unique_id.startswith("test.") or not isinstance(props, Mapping):
+            continue
+        test = _resolve_dbt_test(manifest, unique_id, props, translator)
+        if test is not None and test.of_source:
+            found[unique_id] = (test.target_unique_id, _check_spec(test, props))
+    return found
 
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -566,7 +594,11 @@ def seeds_read_by_tests(
             if isinstance(parent, Mapping) and parent.get("resource_type") == "seed"
         ]
         test = _resolve_dbt_test(manifest, unique_id, props, translator) if seeds else None
-        if test is not None and nodes[test.target_unique_id].get("resource_type") != "seed":
+        if (
+            test is not None
+            and not test.of_source
+            and nodes[test.target_unique_id].get("resource_type") != "seed"
+        ):
             known = found.setdefault(test.asset_key, [])
             known.extend(seed for seed in seeds if seed not in known)
     return found
@@ -591,6 +623,7 @@ def dbt_asset_check_names(
         name = test_props.get("name")
         if (
             resolved is not None
+            and not resolved.of_source
             and resolved.asset_key == asset_key
             and isinstance(name, str)
             and name
@@ -612,6 +645,11 @@ class _ResolvedDbtTest:
     target_name: str
     target_unique_id: str
     test_type: str
+
+    @property
+    def of_source(self) -> bool:
+        """Whether the test reads only tables that dbt does not build."""
+        return self.target_unique_id.startswith("source.")
 
 
 def _manifest_nodes(manifest: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -650,11 +688,17 @@ def _resolve_dbt_test(
             depends_on = dependency_fallback.get("depends_on") or {}
         depends_nodes = depends_on.get("nodes") if isinstance(depends_on, Mapping) else []
         target_unique_id = (
-            _last_built_model(depends_nodes, nodes) if isinstance(depends_nodes, Iterable) else None
-        ) or (_first_str(depends_nodes) if isinstance(depends_nodes, Iterable) else None)
+            _tested_node(list(depends_nodes), nodes)
+            if isinstance(depends_nodes, Iterable)
+            else None
+        )
+        if target_unique_id and target_unique_id.startswith("source."):
+            target_unique_id = _tested_source(test_props, manifest) or target_unique_id
     if target_unique_id is None:
         return None
-    target_props = nodes.get(target_unique_id)
+    target_props = nodes.get(target_unique_id) or (manifest.get("sources") or {}).get(
+        target_unique_id
+    )
     if not isinstance(target_props, Mapping):
         return None
     try:
@@ -684,9 +728,34 @@ def _resolve_dbt_test(
     )
 
 
-def _first_str(values: Iterable[object]) -> str | None:
-    """Return the first string entry in ``values``; ``None`` when there is none."""
-    return next((value for value in values if isinstance(value, str)), None)
+def _tested_node(values: list[object], nodes: Mapping[str, Any]) -> str | None:
+    """Return which of the nodes a test reads it belongs to: a model if there is one.
+
+    A source comes before a seed, which hardly ever changes.
+    """
+    if model := _last_built_model(values, nodes):
+        return model
+    names = [value for value in values if isinstance(value, str)]
+    for kind in ("snapshot.", "source."):
+        if found := next((name for name in names if name.startswith(kind)), None):
+            return found
+    return next(iter(names), None)
+
+
+def _tested_source(test_props: Mapping[str, Any], manifest: Mapping[str, Any]) -> str | None:
+    """Return the source a test is declared on, when it also reads another one.
+
+    dbt keeps that only as the ``source(...)`` call it hands to the test.
+    """
+    arguments = (test_props.get("test_metadata") or {}).get("kwargs") or {}
+    call = re.search(
+        r"""source\(\s*['"](.+?)['"]\s*,\s*['"](.+?)['"]""", str(arguments.get("model") or "")
+    )
+    for unique_id in _parents(test_props) if call else ():
+        source = (manifest.get("sources") or {}).get(unique_id) or {}
+        if call and (source.get("source_name"), source.get("name")) == call.groups():
+            return unique_id
+    return None
 
 
 def _last_built_model(values: Iterable[object], nodes: Mapping[str, Any]) -> str | None:

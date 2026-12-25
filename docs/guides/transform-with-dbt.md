@@ -133,6 +133,8 @@ uv run phlo materialize event_summary --partition 2025-01-15
 
 This builds the table and then runs the two tests.
 
+Tests on a table in `sources.yml` run as checks of the asset that loads the table. If phlo knows no such asset, or several, they run with the first model that reads the table. As for models, `not_null`, `unique` and `relationships` stop the run when they fail, and other tests only warn.
+
 After you change the columns of a seed file, or the SQL of an incremental model, rebuild the table from scratch. This replaces the whole table, so it takes no `--partition`:
 
 ```bash

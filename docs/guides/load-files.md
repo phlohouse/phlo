@@ -191,7 +191,7 @@ Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts
 
 Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It reads the file again if another parser, or another version of the parser, now reads it, or if you raised `max_file_bytes` above its size. Files and folders whose name starts with a dot are left out. Phlo updates this record only after the tables were written, so the next run after a failure tries the same files again.
 
-Run a full refresh (`phlo materialize files_docs --full-refresh`, with your own asset's name), which reads every file again without creating duplicates, in two cases: the record is lost, or your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published.
+Run a full refresh (`phlo materialize files_documents --full-refresh`, with your own asset's name), which reads every file again without creating duplicates, in two cases: the record is lost, or your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published.
 
 With write-audit-publish, both tables are published together. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs).
 

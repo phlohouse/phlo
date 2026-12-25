@@ -95,13 +95,27 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     assets = list(registry.list("asset"))
     checks = list(registry.list("check"))
     validate_external_asset_references(assets)
-    validate_watched_tables(checks, {asset.key for asset in assets})
+    keys = {asset.key for asset in assets}
+    validate_watched_tables(checks, keys)
+    _warn_of_checks_without_an_asset(checks, keys)
     warn_unwatched_freshness(registry)
     return WorkflowSpecs(
         assets=assets,
         checks=checks,
         resources=list(registry.list("resource")),
     )
+
+
+def _warn_of_checks_without_an_asset(checks: list[AssetCheckSpec], keys: set[str]) -> None:
+    from phlo.row_counts import CHECK_NAME
+
+    for check in checks:
+        if check.table and check.asset_key not in keys and check.name != CHECK_NAME:
+            logger.warning(
+                "A check runs with no asset: no single asset writes the table it reads",
+                check=check.name,
+                table=check.table,
+            )
 
 
 def import_project_workflows(project_root: Path | str | None = None) -> bool:

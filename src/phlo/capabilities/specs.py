@@ -265,6 +265,8 @@ class AssetCheckSpec:
 
     The capability registry then moves the check to the asset that writes that table.
     """
+    reader: str | None = None
+    """An asset that reads ``table`` and has the check when no single asset writes it."""
 
 
 @dataclass(frozen=True, slots=True)
