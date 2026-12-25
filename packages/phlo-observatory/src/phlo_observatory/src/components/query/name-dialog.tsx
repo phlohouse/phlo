@@ -13,27 +13,37 @@ import {
 import { Labelled } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Said } from '@/components/ui/notice'
+import { Segmented } from '@/components/ui/toggle-group'
+import type { SavedScope, SavingRights } from '@/lib/data/api/query'
 
-const everyone =
-  'It is listed below the tables, for everyone who can ask questions here.'
 const reasons = {
-  name: { title: 'Save this query', about: everyone, action: 'Save' },
+  name: {
+    title: 'Save this query',
+    about: 'It is listed below the tables.',
+    action: 'Save',
+  },
   copy: {
     title: 'Save it as a new query',
-    about: `The query it came from stays as it was. ${everyone}`,
+    about: 'The query it came from stays as it was.',
     action: 'Save',
   },
   rename: {
     title: 'Give this query another name',
-    about: 'Everyone sees the new name. Its SQL stays as it was saved.',
+    about: 'Its SQL stays as it was saved.',
     action: 'Rename it',
   },
 }
+const whose = [
+  { value: 'user', label: 'Only you' },
+  { value: 'workspace', label: 'Everyone in the workspace' },
+] as const
 export type Naming = keyof typeof reasons
 
 export function NameDialog({
   why,
   name,
+  now,
+  saving,
   taken,
   open,
   onClose,
@@ -41,21 +51,27 @@ export function NameDialog({
 }: {
   why: Naming
   name: string
-  /** The names of the other saved queries. */
-  taken: Array<string>
+  /** Who has the query that gets another name. */
+  now?: SavedScope
+  saving: SavingRights
+  /** Whether another query for the same people has the name. */
+  taken: (name: string, scope: SavedScope) => boolean
   open: boolean
   onClose: () => void
-  onSave: (name: string) => void
+  onSave: (name: string, scope: SavedScope) => void
 }) {
   const [typed, setTyped] = React.useState(name)
+  const [picked, setPicked] = React.useState<SavedScope>('user')
   React.useEffect(() => {
-    if (open) setTyped(name)
+    if (!open) return
+    setTyped(name)
+    setPicked('user')
   }, [open, name])
+  const scope =
+    why === 'rename' && now ? now : saving.personal ? picked : 'workspace'
   const said = typed.trim()
   const { title, about, action } = reasons[why]
-  const isTaken = taken.some(
-    (other) => other.toLowerCase() === said.toLowerCase(),
-  )
+  const isTaken = taken(said, scope)
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-w-[440px]">
@@ -67,7 +83,7 @@ export function NameDialog({
           onSubmit={(event) => {
             event.preventDefault()
             if (!said || isTaken) return
-            onSave(said)
+            onSave(said, scope)
             onClose()
           }}
         >
@@ -80,9 +96,28 @@ export function NameDialog({
                 onChange={(event) => setTyped(event.target.value)}
               />
             </Labelled>
+            {why !== 'rename' && saving.personal ? (
+              <div className="mt-3 flex flex-col items-start gap-1.5 text-[13px]">
+                <span>Who has it</span>
+                {saving.canShare ? (
+                  <Segmented
+                    aria-label="Who has it"
+                    value={picked}
+                    onValueChange={setPicked}
+                    options={whose}
+                  />
+                ) : (
+                  <Said>
+                    Only you. Your role can’t save queries for the workspace.
+                  </Said>
+                )}
+              </div>
+            ) : null}
             {isTaken ? (
               <Said tone="bad" className="mt-1.5">
-                There is a saved query with this name already.
+                {scope === 'user'
+                  ? 'You have a saved query with this name already.'
+                  : 'The workspace has a saved query with this name already.'}
               </Said>
             ) : null}
           </DialogBody>

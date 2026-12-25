@@ -829,11 +829,18 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
+        # A query of one's own takes no more than running it does. The routes check the right to
+        # write where it is one of the workspace.
         ("v1_saved_query_create", "v1_saved_query_update", "v1_saved_query_delete"),
-        action=CanonicalAction.OBJECT_WRITE.value,
+        action=CanonicalAction.DATASET_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
+        enough_on_a_table=(
+            CanonicalAction.DATASET_QUERY.value,
+            CanonicalAction.DATASET_WRITE.value,
+        ),
+        scope="project:write",
     ),
     *_specs(
         (

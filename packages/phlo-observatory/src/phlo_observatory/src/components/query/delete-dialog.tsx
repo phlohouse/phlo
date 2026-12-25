@@ -1,4 +1,4 @@
-/** Asks before a saved query goes, because everyone shares it. */
+/** Asks before a saved query goes, and says for whom. */
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,11 +11,14 @@ import {
 
 export function DeleteDialog({
   name,
+  shared,
   open,
   onClose,
   onDelete,
 }: {
   name: string
+  /** Everyone here has it. */
+  shared: boolean
   open: boolean
   onClose: () => void
   onDelete: () => void
@@ -26,8 +29,10 @@ export function DeleteDialog({
         <DialogHeader>
           <DialogTitle>Delete “{name}”?</DialogTitle>
           <DialogDescription>
-            It goes for everyone who can ask questions here, and nothing brings
-            it back. The tables it reads stay as they are.
+            {shared
+              ? 'It goes for everyone in the workspace, and nothing brings it back.'
+              : 'Only you have it, and nothing brings it back.'}{' '}
+            The tables it reads stay as they are.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

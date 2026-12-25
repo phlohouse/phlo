@@ -1150,7 +1150,7 @@ export function startApiFixture({
         env,
         items: [{ id: 'trino', status: 'configured' }],
       },
-      '/api/v1/queries/saved': page,
+      '/api/v1/queries/saved': { ...page, personal: true, can_share: true },
       '/api/v1/queries': page,
     }
     if (url.pathname === '/api/v1/queries' && req.method === 'POST') {
