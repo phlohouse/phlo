@@ -291,3 +291,158 @@ def test_a_forked_child_does_not_wait_for_its_parent_s_writer() -> None:
         if child == 0:
             os._exit(1 if connection._turns._writing else 0)
         assert os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]) == 0
+
+
+def test_readers_at_the_same_time_share_an_engine(
+    lake_settings: DuckLakeSettings, tmp_path: Path, started: list[str]
+) -> None:
+    """An engine each would stay in memory after a page that reads many tables at once."""
+    with lake_connection(lake_settings) as conn:
+        conn.execute("CREATE TABLE lake.main.t AS SELECT 1 AS n")
+    together = Barrier(8)
+
+    def read(number: int) -> tuple[int, ...] | None:
+        with lake_connection(lake_settings, read_only=True) as conn:
+            together.wait(timeout=30)
+            conn.execute("CREATE TEMP TABLE mine AS SELECT ? AS n", [number])
+            together.wait(timeout=30)
+            return conn.execute("SELECT mine.n, t.n FROM mine, lake.main.t").fetchone()
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sorted(pool.map(read, range(8))) == [(number, 1) for number in range(8)]
+    assert len(started) == 1
+    assert connection._shared == []
+    if Path("/proc/self/fd").exists():
+        assert _open_files(tmp_path) == []
+
+
+def test_a_reader_sees_what_another_process_wrote_while_the_lake_is_shared(
+    lake_settings: DuckLakeSettings,
+) -> None:
+    with lake_connection(lake_settings) as conn:
+        conn.execute("CREATE TABLE lake.main.t AS SELECT 1 AS n")
+    count = "SELECT count(*) FROM lake.main.t"
+    with lake_connection(lake_settings, read_only=True) as first:
+        assert first.execute(count).fetchall() == [(1,)]
+        # Not through ``lake_connection``: another process does not wait for this one's readers.
+        with connection.new_connection(lake_settings.extension_directory()) as elsewhere:
+            attachment = connection.lake_attachment(lake_settings)
+            connection.load_extensions(elsewhere, attachment.extensions)
+            connection.attach(elsewhere, attachment)
+            elsewhere.execute("INSERT INTO lake.main.t VALUES (2)")
+        with lake_connection(lake_settings, read_only=True) as second:
+            assert second.execute(count).fetchall() == [(2,)]
+
+
+def test_a_reader_that_fails_does_not_stop_the_others(
+    lake_settings: DuckLakeSettings, started: list[str]
+) -> None:
+    with lake_connection(lake_settings) as conn:
+        conn.execute("CREATE TABLE lake.main.t AS SELECT 1 AS n")
+    with lake_connection(lake_settings, read_only=True) as first:
+        with (
+            pytest.raises(duckdb.CatalogException),
+            lake_connection(lake_settings, read_only=True) as second,
+        ):
+            second.execute("SELECT * FROM lake.main.missing")
+        assert first.execute("SELECT n FROM lake.main.t").fetchone() == (1,)
+        assert len(started) == 1
+        # Nobody else uses the engine that raised.
+        with lake_connection(lake_settings, read_only=True) as third:
+            assert third.execute("SELECT n FROM lake.main.t").fetchone() == (1,)
+        assert len(started) == 2
+    assert [len(idle) for idle in connection._idle.values()] == [1]
+    assert connection._shared == []
+
+
+def test_a_table_that_is_not_there_does_not_cost_an_engine(
+    lake_settings: DuckLakeSettings, started: list[str]
+) -> None:
+    for _ in range(3):
+        with pytest.raises(LookupError), lake_connection(lake_settings, read_only=True):
+            raise LookupError("no such table")
+    assert len(started) == 1
+
+
+def test_a_setting_a_reader_left_does_not_reach_the_next_one(
+    lake_settings: DuckLakeSettings, started: list[str]
+) -> None:
+    with lake_connection(lake_settings, read_only=True) as conn:
+        conn.execute("SET enable_external_access = false")
+    with lake_connection(lake_settings) as conn:
+        conn.execute("CREATE TABLE lake.main.t (n INTEGER)")
+    assert len(started) == 2
+
+
+def test_readers_whose_lake_does_not_open_all_say_so(
+    lake_settings: DuckLakeSettings, tmp_path: Path, started: list[str]
+) -> None:
+    attachment = EngineAttachment(
+        alias="lake", path=str(tmp_path / "missing" / "lake.db"), options={"read_only": True}
+    )
+
+    def read(_: int) -> None:
+        with connection._reading(lake_settings.extension_directory(), attachment):
+            raise AssertionError("opened")
+
+    with ThreadPoolExecutor(4) as pool:
+        tried = [pool.submit(read, number) for number in range(4)]
+    assert all(isinstance(each.exception(), duckdb.Error) for each in tried)
+    assert connection._shared == []
+
+
+def test_writers_and_readers_take_turns_on_a_shared_lake(
+    lake_settings: DuckLakeSettings, started: list[str]
+) -> None:
+    with lake_connection(lake_settings) as conn:
+        conn.execute("CREATE TABLE lake.main.t (n INTEGER)")
+
+    def use(number: int) -> int:
+        if number % 4 == 0:
+            with lake_connection(lake_settings) as conn:
+                conn.execute("INSERT INTO lake.main.t VALUES (?)", [number])
+            return 0
+        with lake_connection(lake_settings, read_only=True) as conn:
+            return len(conn.execute("SELECT n FROM lake.main.t").fetchall())
+
+    with ThreadPoolExecutor(8) as pool:
+        assert max(pool.map(use, range(64))) <= 16
+    with lake_connection(lake_settings, read_only=True) as conn:
+        assert conn.execute("SELECT count(*) FROM lake.main.t").fetchone() == (16,)
+
+
+def test_a_reader_does_not_take_the_engine_that_another_is_about_to_find(
+    lake_settings: DuckLakeSettings, started: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with lake_connection(lake_settings, read_only=True):
+        pass
+    attachment = connection.lake_attachment(lake_settings, read_only=True)
+    directory = lake_settings.extension_directory()
+    looking, joined = Event(), Event()
+    real = connection._take_engine
+
+    def take(*wanted: object) -> object:
+        # The first to come here saw that nobody reads, and has not taken an engine yet.
+        if not looking.is_set():
+            looking.set()
+            joined.wait(timeout=0.5)
+        return real(*wanted)  # ty: ignore[invalid-argument-type]  # reason: passed on as they came
+
+    monkeypatch.setattr(connection, "_take_engine", take)
+
+    def join() -> None:
+        looking.wait(timeout=30)
+        shared = connection._join(directory, attachment)
+        shared.session().close()
+        joined.set()
+
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(connection._start_if_none, directory, attachment)
+        second = pool.submit(join)
+        first.result()
+        second.result()
+    [shared] = connection._shared
+    connection._leave(shared, spoiled=False)
+    assert shared.engine is not None
+    shared.engine.root.close()
+    assert len(started) == 1
