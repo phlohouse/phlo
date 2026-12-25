@@ -57,6 +57,7 @@ describe('home', () => {
     })
     const after = homeView(activity({ ...quiet, reasons: [fixed] }), null)
     expect(homeTitle(after, 0)).toBe('Everything is working')
+    expect(homeRest(after)).toBe('All 640 tables are up to date.')
   })
 
   it('names exported files apart from tables', () => {

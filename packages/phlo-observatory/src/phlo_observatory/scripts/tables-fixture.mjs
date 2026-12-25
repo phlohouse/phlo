@@ -22,6 +22,8 @@ const listed = (name) => {
       state: index < 26 && load === 5 ? 'failed' : 'worked',
       at,
       rows: index < 26 && load === 5 ? null : 1200 + load * 40,
+      checks_passed: 3,
+      checks_failed: 0,
     })),
   }
 }

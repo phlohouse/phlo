@@ -65,7 +65,7 @@ const sendTest: HostChange = {
   done: 'It was accepted there. Have a look.',
 }
 
-type Open = 'on' | 'off' | 'test' | null
+type Does = 'on' | 'off' | 'test'
 
 export function AlertsSetting({
   env,
@@ -77,12 +77,7 @@ export function AlertsSetting({
   alerts: Alerts | null
   helperRuns: boolean
 }) {
-  const router = useRouter()
-  const [open, setOpen] = React.useState<Open>(null)
-  const [form, setForm] = React.useState<AlertForm>(emptyAlertForm)
-  const url = alertAddress(form)
-  const change =
-    open === 'on' ? turnOn(url) : open === 'off' ? turnOff : sendTest
+  const [open, setOpen] = React.useState<Does | null>(null)
   if (!alerts)
     return (
       <p className="m-0 text-text-2">
@@ -117,21 +112,43 @@ export function AlertsSetting({
         )}
       </div>
       {open ? (
-        <HostChangeDialog
+        <AlertsDialog
           env={env}
-          change={change}
+          does={open}
           helperRuns={helperRuns}
-          ready={open !== 'on' || url !== null}
-          onClose={() => {
-            setOpen(null)
-            setForm(emptyAlertForm)
-          }}
-          onDone={() => void router.invalidate()}
-        >
-          {open === 'on' ? <Where form={form} onChange={setForm} /> : null}
-        </HostChangeDialog>
+          onClose={() => setOpen(null)}
+        />
       ) : null}
     </>
+  )
+}
+
+/** Turns alerts on or off, or tries them. */
+export function AlertsDialog({
+  env,
+  does,
+  helperRuns,
+  onClose,
+}: {
+  env: Env
+  does: Does
+  helperRuns: boolean
+  onClose: () => void
+}) {
+  const router = useRouter()
+  const [form, setForm] = React.useState<AlertForm>(emptyAlertForm)
+  const url = alertAddress(form)
+  return (
+    <HostChangeDialog
+      env={env}
+      change={does === 'on' ? turnOn(url) : does === 'off' ? turnOff : sendTest}
+      helperRuns={helperRuns}
+      ready={does !== 'on' || url !== null}
+      onClose={onClose}
+      onDone={() => void router.invalidate()}
+    >
+      {does === 'on' ? <Where form={form} onChange={setForm} /> : null}
+    </HostChangeDialog>
   )
 }
 

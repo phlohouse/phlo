@@ -68,6 +68,7 @@ export function TableListButton({
   filter: {
     state?: 'stopped' | 'late' | 'never_loaded'
     owned?: boolean
+    described?: boolean
     teams?: Array<string>
   }
   children: React.ReactNode
@@ -92,7 +93,12 @@ export function TableListButton({
       teams.set(table.team, [...(teams.get(table.team) ?? []), table.asset_id])
   return (
     <>
-      <Button variant="link" size="sm" onClick={() => setOpen(true)}>
+      <Button
+        variant="link"
+        size="sm"
+        className="px-0 lg:px-0"
+        onClick={() => setOpen(true)}
+      >
         {children}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

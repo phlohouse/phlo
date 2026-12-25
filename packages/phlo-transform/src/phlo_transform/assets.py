@@ -28,7 +28,9 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.asset_roles import (
     ASSET_TYPE_TAG,
+    DESCRIPTION_TAG,
     FULL_REFRESH_TAG,
+    GENERATED,
     PRIVATE_RUN_TAG,
     SUPPORTED,
     TRANSFORM,
@@ -819,6 +821,7 @@ def build_workspace_asset_specs(
                     "tool": "phlo-transform",
                     "provider": "transform",
                     ASSET_TYPE_TAG: TRANSFORM,
+                    DESCRIPTION_TAG: GENERATED,
                     FULL_REFRESH_TAG: SUPPORTED,
                     PRIVATE_RUN_TAG: SUPPORTED,
                     **model_approval(tags=tuple(model.tags)),
