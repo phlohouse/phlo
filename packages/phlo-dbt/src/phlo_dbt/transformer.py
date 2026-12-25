@@ -57,7 +57,7 @@ from phlo.operations.transformation import BaseTransformer, TransformationResult
 
 from phlo_dbt import telemetry as dbt_telemetry
 from phlo_dbt.build_history import BuildHistory
-from phlo_dbt.discovery import get_dbt_project_dir
+from phlo_dbt.discovery import get_dbt_project_dir, resource_folders
 from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
 from phlo_dbt.lineage_import import (
     collect_asset_lineage,
@@ -174,15 +174,8 @@ def _latest_project_mtime(dbt_project_path: Path) -> float:
     candidates: list[Path] = [
         dbt_project_path / "dbt_project.yml",
         dbt_project_path / "packages.yml",
+        dbt_project_path / "dependencies.yml",
         dbt_project_path / "package-lock.yml",
-    ]
-    candidate_dirs = [
-        dbt_project_path / "models",
-        dbt_project_path / "macros",
-        dbt_project_path / "seeds",
-        dbt_project_path / "snapshots",
-        dbt_project_path / "tests",
-        dbt_project_path / "analysis",
     ]
 
     latest = 0.0
@@ -190,7 +183,7 @@ def _latest_project_mtime(dbt_project_path: Path) -> float:
         if path.exists():
             latest = max(latest, path.stat().st_mtime)
 
-    for directory in candidate_dirs:
+    for directory in resource_folders(dbt_project_path):
         if not directory.exists():
             continue
         # Folders too: only they say that a file in them is gone.
@@ -204,6 +197,8 @@ _logger = get_logger(__name__)
 
 # A large project or a slow machine needs minutes; this only ends a parse that hangs.
 _PARSE_TIMEOUT_SECONDS = 600
+# How a table store or catalogue refuses what another build created in the same moment.
+_LOST_A_RACE = re.compile(r"conflict|already exists", re.IGNORECASE)
 
 
 def resolve_dbt_executable() -> str:
@@ -222,11 +217,14 @@ def resolve_dbt_executable() -> str:
 def ensure_compiled(
     project_dir: str | Path | None = None,
     profiles_dir: str | Path | None = None,
+    *,
+    problems: list[str] | None = None,
 ) -> bool:
     """Prepare the profile and ensure a current, valid manifest using offline dbt parse.
 
     Discover the project when omitted. Profiles default to the project directory;
-    explicit project and profile locations remain independent.
+    explicit project and profile locations remain independent. ``problems``
+    receives why there is no manifest, in dbt's own words.
     """
     dbt_project_path = Path(project_dir) if project_dir is not None else get_dbt_project_dir()
     profiles_path = Path(profiles_dir) if profiles_dir is not None else dbt_project_path
@@ -243,7 +241,9 @@ def ensure_compiled(
     with exclusive_lock(manifest_path):
         if _manifest_current(dbt_project_path, manifest_path, profile_path):
             return True
-        return _parse_manifest(dbt_project_path, profiles_path, manifest_path)
+        return _parse_manifest(
+            dbt_project_path, profiles_path, manifest_path, problems if problems is not None else []
+        )
 
 
 def _manifest_current(project_path: Path, manifest_path: Path, profile_path: Any) -> bool:
@@ -262,7 +262,23 @@ def _manifest_current(project_path: Path, manifest_path: Path, profile_path: Any
     return isinstance(manifest_payload, Mapping)
 
 
-def _parse_manifest(dbt_project_path: Path, profiles_path: Path, manifest_path: Path) -> bool:
+def _written_at(path: Path) -> int | None:
+    return path.stat().st_mtime_ns if path.exists() else None
+
+
+def _what_dbt_said(output: str) -> str:
+    """dbt's error without its colours, the times and the lines about starting up."""
+    lines = [
+        re.sub(r"^\d\d:\d\d:\d\d\s{0,2}", "", line)
+        for line in re.sub(r"\x1b\[[0-9;]*m", "", output).splitlines()
+    ]
+    start = next((i + 1 for i, line in enumerate(lines) if "Encountered an error" in line), 0)
+    return "\n".join(lines[start:]).strip()[-2000:]
+
+
+def _parse_manifest(
+    dbt_project_path: Path, profiles_path: Path, manifest_path: Path, problems: list[str]
+) -> bool:
     """Run offline dbt parse and report whether it left a valid manifest."""
     try:
         # DBT_PROJECT_DIR doubles as phlo-dbt's own project-dir setting; when a
@@ -287,9 +303,11 @@ def _parse_manifest(dbt_project_path: Path, profiles_path: Path, manifest_path: 
         )
     except FileNotFoundError:
         _logger.warning("dbt_parse_unavailable", reason="dbt executable not found")
+        problems.append("dbt is not installed")
         return False
     except subprocess.TimeoutExpired:
         _logger.warning("dbt_parse_timed_out", project_dir=str(dbt_project_path))
+        problems.append(f"dbt did not finish reading the project in {_PARSE_TIMEOUT_SECONDS} s")
         return False
 
     if result.returncode != 0 or not manifest_path.exists():
@@ -299,6 +317,7 @@ def _parse_manifest(dbt_project_path: Path, profiles_path: Path, manifest_path: 
             returncode=result.returncode,
             output=(result.stdout or result.stderr or "")[-2000:],
         )
+        problems.append(_what_dbt_said(result.stdout or result.stderr or ""))
         return False
 
     try:
@@ -532,6 +551,22 @@ class DbtTransformer(BaseTransformer):
         return build_args
 
     def _run_build(self, args: list[str], artifact_path: Path) -> subprocess.CompletedProcess:
+        """Run dbt, once more when another build got in its way before it built anything.
+
+        dbt starts by creating its schemas. On an empty lake, two builds of one run
+        do that at the same moment, and the table store refuses one of them.
+        """
+        results = artifact_path / "run_results.json"
+        before = _written_at(results)
+        result = self._run_build_once(args, artifact_path)
+        said = result.stdout or result.stderr or ""
+        nothing_built = result.returncode != 0 and _written_at(results) == before
+        if nothing_built and _LOST_A_RACE.search(said):
+            log_event(self.logger, "warning", "dbt_build_retried", reason=_what_dbt_said(said))
+            result = self._run_build_once(args, artifact_path)
+        return result
+
+    def _run_build_once(self, args: list[str], artifact_path: Path) -> subprocess.CompletedProcess:
         """Seed isolated builds with parsing state and atomically publish their new cache."""
         if artifact_path == self.project_dir / "target":
             return self._run_command(args)
@@ -673,7 +708,7 @@ class DbtTransformer(BaseTransformer):
 
                 if result.returncode != 0:
                     raise RuntimeError(
-                        f"dbt build failed: {result.stderr}\nSTDOUT: {result.stdout}"
+                        f"dbt build failed: {_what_dbt_said(result.stdout or result.stderr)}"
                     )
 
                 elapsed = time.time() - start_time

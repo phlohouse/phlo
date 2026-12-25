@@ -50,6 +50,7 @@ from phlo.workflow_validation import cron_problems
 from phlo_dbt.asset_checks import (
     dbt_asset_check_index,
     dbt_asset_outcomes,
+    seeds_read_by_tests,
 )
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.evidence import EVIDENCE_PROVIDER
@@ -63,6 +64,7 @@ from phlo_dbt.seeds import (
     seed_record_key,
     unchanged_seeds,
 )
+from phlo_dbt.selection import node_selectors
 from phlo_dbt.settings import get_settings
 from phlo_dbt.sources import named_asset, source_table
 from phlo_dbt.table_checks import dbt_table_checks
@@ -228,11 +230,14 @@ def _run_dbt_model(
     unchanged = (
         frozenset()
         if full_refresh
-        else frozenset(unchanged_seeds(project_dir, seed_record_key(runtime, target), node))
+        else frozenset(
+            unchanged_seeds(project_dir, seed_record_key(runtime, target), node, runtime)
+        )
     )
     if unchanged:
         report_unchanged_seed(model_name)
-    selectors = [*(() if unchanged else (model_name,)), *test_names]
+    built = node_selectors(nodes, node) or [model_name]
+    selectors = [*(() if unchanged else built), *test_names]
     if not selectors:
         outcomes = dbt_asset_outcomes(
             run_results={"results": []},
@@ -296,9 +301,10 @@ def _run_dbt_model(
 def _load_project_manifest(project_path: Path, profiles_path: Path) -> Mapping[str, Any]:
     """Prepare and load the manifest, validating the collections discovery consumes."""
     manifest_path = project_path / "target" / "manifest.json"
-    if not ensure_compiled(project_path, profiles_path):
+    problems: list[str] = []
+    if not ensure_compiled(project_path, profiles_path, problems=problems):
         _raise_required_dbt_setup_error(
-            reason="manifest_unavailable",
+            reason=": ".join(["manifest_unavailable", *filter(None, problems)]),
             dbt_project_path=project_path,
             dbt_profiles_path=profiles_path,
         )
@@ -441,6 +447,7 @@ def _build_project_asset_specs(
 
     specs: list[AssetSpec] = []
     check_specs, test_names_by_asset = dbt_asset_check_index(manifest, translator=translator)
+    tested_seeds = seeds_read_by_tests(manifest, translator=translator)
 
     def _group_runner(runtime: RuntimeContext, selected: frozenset[str]) -> RunGroupResult:
         return run_dbt_group(
@@ -478,6 +485,7 @@ def _build_project_asset_specs(
             for dep in _asset_deps(str(unique_id), nodes, asset_keys)
             if dep not in reads.values()
         ]
+        deps += [seed for seed in tested_seeds.get(asset_key, ()) if seed not in deps]
         description = translator.get_description(props)
         group = translator.get_group_name(props)
         kinds = translator.get_kinds(props)

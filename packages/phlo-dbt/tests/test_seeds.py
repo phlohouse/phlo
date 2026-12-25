@@ -26,6 +26,14 @@ from phlo_dbt.seeds import (
 from phlo_dbt.translator import DbtSpecTranslator
 
 
+@pytest.fixture(autouse=True)
+def query_engine(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """The query engine these seeds are looked up in: none, unless a test sets ``found``."""
+    engine = SimpleNamespace(found=None)
+    monkeypatch.setattr("phlo_dbt.seeds.resolve_capability", lambda *_a, **_k: engine.found)
+    return engine
+
+
 def _seed(checksum: str = "abc", **config: object) -> dict[str, object]:
     return {
         "resource_type": "seed",
@@ -48,6 +56,24 @@ def test_seed_is_unchanged_only_for_the_recorded_target_and_fingerprint(tmp_path
     assert (
         unchanged_seeds(tmp_path, "dev", {"seed.p.countries": _seed(quote_columns=True)}) == set()
     )
+
+
+def test_a_seed_whose_table_is_gone_is_loaded_again(
+    tmp_path: Path, query_engine: SimpleNamespace
+) -> None:
+    nodes = {"seed.p.countries": _seed()}
+    record_seed_loads(tmp_path, "dev", nodes, {"seed.p.countries"})
+    asked: list[str] = []
+    query_engine.found = SimpleNamespace(provider=SimpleNamespace(execute=asked.append))
+    assert unchanged_seeds(tmp_path, "dev", nodes) == {"seed.p.countries"}
+
+    def no_table(sql: str) -> None:
+        raise RuntimeError("Table does not exist")
+
+    query_engine.found.provider.execute = no_table
+
+    assert asked == ['SELECT 1 FROM "db"."main"."countries" WHERE 1 = 0']
+    assert unchanged_seeds(tmp_path, "dev", nodes) == set()
 
 
 def test_concurrent_seed_runs_keep_every_record(tmp_path: Path) -> None:
@@ -250,3 +276,21 @@ def test_a_wap_run_always_loads_its_seeds(tmp_path: Path) -> None:
     record_seed_loads(tmp_path, None, nodes, {"seed.p.countries"})
     assert not (tmp_path / SEED_LOADS_FILE).exists()
     assert unchanged_seeds(tmp_path, None, nodes) == set()
+
+
+def test_a_model_waits_for_the_seed_that_its_relationship_test_reads(seed_project) -> None:
+    from phlo_dbt.assets import _build_project_asset_specs
+
+    (seed_project.path / "models").mkdir()
+    (seed_project.path / "models" / "orders.sql").write_text("select 'GB' as code\n")
+    (seed_project.path / "models" / "orders.yml").write_text(
+        "models:\n  - name: orders\n    columns:\n      - name: code\n        data_tests:\n"
+        "          - relationships: {arguments: {to: ref('countries'), field: code}}\n"
+    )
+    seed_project.parse()
+
+    specs, _ = _build_project_asset_specs(
+        project_path=seed_project.path, project_name="seed_test", key_prefix=None
+    )
+
+    assert {spec.key: spec.deps for spec in specs} == {"countries": [], "orders": ["countries"]}

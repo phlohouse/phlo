@@ -5,7 +5,7 @@ reload them on every run. After a seed loads, its fingerprint (the manifest file
 checksum, config and relation) is recorded per dbt target in
 ``target/.phlo/seed-loads.json``. A later run with the same fingerprint skips the
 load and still runs the seed's tests. A full refresh of the seed always reloads
-it, and so does a missing or unreadable record.
+it, and so does a missing or unreadable record, or a table that is gone.
 
 Loads are recorded per ref as well: a seed loaded on one branch is not on
 another. A write-audit-publish run builds on a branch of its own that nothing
@@ -24,6 +24,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from phlo.capabilities import resolve_capability
 from phlo.logging import get_logger
 from phlo.runs.capture import log
 
@@ -90,8 +91,9 @@ def unchanged_seeds(
     project_dir: Path,
     target: str | None,
     nodes: Mapping[str, Mapping[str, Any]],
+    runtime: Any = None,
 ) -> set[str]:
-    """Return the seed unique ids whose last recorded load matches the manifest."""
+    """Return the seeds whose last recorded load matches the manifest and is still there."""
     if target is None:
         return set()
     loads = _read(project_dir).get(target, {})
@@ -101,7 +103,24 @@ def unchanged_seeds(
         if props.get("resource_type") == "seed"
         and (fingerprint := seed_fingerprint(props)) is not None
         and loads.get(uid) == fingerprint
+        and _can_be_read(props.get("relation_name"), runtime)
     }
+
+
+def _can_be_read(relation: str | None, runtime: Any) -> bool:
+    """Whether the query engine still finds a seed's table; True when there is none to ask."""
+    if not relation:
+        return True
+    try:
+        engine = resolve_capability("query_engine", runtime=runtime)
+        if engine is None:
+            return True
+        engine.provider.execute(f"SELECT 1 FROM {relation} WHERE 1 = 0")
+    except Exception as exc:
+        # Whatever the engine's reason, loading the seed again is always safe.
+        logger.info("dbt_seed_table_unreadable", relation=relation, error=str(exc))
+        return False
+    return True
 
 
 def record_seed_loads(

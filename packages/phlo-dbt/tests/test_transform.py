@@ -1,6 +1,7 @@
 """Unit tests for the dbt spec translator and DbtTransformer runtime behavior."""
 
 import json
+import logging
 import os
 import subprocess
 import time
@@ -96,6 +97,41 @@ def test_a_removed_model_is_not_in_the_manifest_any_more(monkeypatch, tmp_path: 
     model.unlink()
 
     assert not _manifest_current(tmp_path, manifest, None)
+
+
+def test_a_new_model_in_a_custom_model_folder_makes_the_manifest_old(tmp_path: Path) -> None:
+    (tmp_path / "dbt_project.yml").write_text("name: demo\nmodel-paths: [models, extra]\n")
+    (tmp_path / "extra").mkdir()
+    long_ago = time.time() - 60
+    for path in (tmp_path / "extra", tmp_path / "dbt_project.yml"):
+        os.utime(path, (long_ago, long_ago))
+    manifest = tmp_path / "target/manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text("{}")
+    os.utime(manifest, (long_ago + 30, long_ago + 30))
+    assert _manifest_current(tmp_path, manifest, None)
+
+    (tmp_path / "extra" / "late.sql").write_text("select 1")
+
+    assert not _manifest_current(tmp_path, manifest, None)
+
+
+def test_ensure_compiled_passes_on_what_dbt_said(monkeypatch, tmp_path: Path) -> None:
+    (tmp_path / "dbt_project.yml").write_text("name: demo\n")
+    monkeypatch.setattr("phlo_dbt.transformer.ensure_dbt_profile", lambda *_a, **_k: None)
+    output = (
+        "\x1b[0m10:00:00  Running with dbt=1.12.8\n"
+        "\x1b[0m10:00:01  Encountered an error:\n"
+        "Compilation Error\n  Model 'orders' depends on a node named 'gone'\n"
+    )
+    monkeypatch.setattr(
+        "phlo_dbt.transformer.subprocess.run",
+        lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 2, stdout=output, stderr=""),
+    )
+    problems: list[str] = []
+
+    assert not ensure_compiled(tmp_path, tmp_path, problems=problems)
+    assert problems == ["Compilation Error\n  Model 'orders' depends on a node named 'gone'"]
 
 
 def test_concurrent_discovery_parses_the_project_once(monkeypatch, tmp_path: Path) -> None:
@@ -954,3 +990,44 @@ def test_dbt_executable_falls_back_to_path(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(transformer.shutil, "which", lambda _name: "/usr/bin/dbt")
 
     assert transformer.resolve_dbt_executable() == "/usr/bin/dbt"
+
+
+@pytest.mark.parametrize(
+    ("said", "built", "runs"),
+    [
+        ("Transaction conflict - attempting to create schema", False, 2),
+        ("Transaction conflict in a model", True, 1),
+        ("Compilation Error", False, 1),
+    ],
+)
+def test_a_build_that_lost_a_race_before_it_built_anything_runs_again(
+    monkeypatch, tmp_path: Path, said: str, built: bool, runs: int
+) -> None:
+    transformer = DbtTransformer(
+        context=SimpleNamespace(run_id="run-1", tags={}),
+        logger=logging.getLogger(__name__),
+        project_dir=tmp_path,
+        profiles_dir=tmp_path,
+    )
+    ran: list[list[str]] = []
+
+    def run(args: list[str], env=None) -> subprocess.CompletedProcess:
+        ran.append(args)
+        artifacts = Path(args[args.index("--target-path") + 1])
+        artifacts.mkdir(parents=True, exist_ok=True)
+        if len(ran) == 1 and not built:
+            output = f"10:00:00  Encountered an error:\nRuntime Error\n  {said}\n"
+            return subprocess.CompletedProcess(args, 2, stdout=output, stderr="")
+        (artifacts / "run_results.json").write_text('{"results": []}')
+        return subprocess.CompletedProcess(args, int(built), stdout=said, stderr="")
+
+    monkeypatch.setattr(transformer, "_run_command", run)
+
+    result = transformer.run_transform()
+
+    assert len(ran) == runs
+    if runs == 2:
+        assert result.status == "success"
+    elif not built:
+        # What went wrong comes first: a run shows only the start of it.
+        assert result.error == f"dbt build failed: Runtime Error\n  {said}"
