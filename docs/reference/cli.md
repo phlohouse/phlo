@@ -5137,7 +5137,7 @@ Supports `--json`.
 | `--observatory-dev` | Set up and start a loopback-only local Observatory, then wait for dashboard readiness. |  |
 | `--allow-unready-production` | In production, start even though the readiness checks fail: each failed check is reported as a warning (also PHLO_ALLOW_UNREADY_PRODUCTION=true). |  |
 | `--allow-compose-layers` | In production, use Compose override layers (overrides/compose.yaml) instead of refusing them; warns that readiness checks do not see them (also PHLO_ALLOW_PRODUCTION_COMPOSE_LAYERS=true). |  |
-| `--ready-timeout` `FLOAT RANGE` | Seconds to wait for every started service to report ready (default 60, or 180 with Observatory). Raise it on slow hosts, such as a small container VM. |  |
+| `--ready-timeout` `FLOAT RANGE` | Seconds to wait for every started service to report ready (default 60, or 180 with Observatory; 180 for each one that runs without a container). Raise it on slow hosts, such as a small container VM. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo services status`

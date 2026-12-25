@@ -67,15 +67,27 @@ class NativeProcess:
         return self.process.pid
 
 
+# The first start after an install also compiles every Python file, which takes a slow
+# computer more than a minute.
+START_SECONDS = 180
+
+
 class NativeProcessManager:
     """Manages native processes for services in dev mode (no Docker)."""
 
-    def __init__(self, project_root: Path, log_dir: Path | None = None):
+    def __init__(
+        self,
+        project_root: Path,
+        log_dir: Path | None = None,
+        start_seconds: float = START_SECONDS,
+    ):
         """Initialize a native process manager.
 
         ``project_root`` resolves service paths; ``log_dir`` optionally receives
-        per-service log files.
+        per-service log files; ``start_seconds`` is how long a service may take
+        until it answers.
         """
+        self.start_seconds = start_seconds
 
         self.project_root = project_root
         self.log_dir = log_dir
@@ -171,6 +183,14 @@ class NativeProcessManager:
 
         if health_check_url and not await self._wait_for_health(health_check_url, native_process):
             logger.warning("service_health_check_failed_after_start", service_name=service.name)
+            if native_process.is_running:
+                longer = max(600, 2 * self.start_seconds)
+                click.echo(
+                    f"    {service.name} still ran, but did not answer within "
+                    f"{self.start_seconds:g} s, so it was stopped. On a slow computer, allow "
+                    f"longer: phlo services start --ready-timeout {longer:g}",
+                    err=True,
+                )
             await self.stop_service(service.name)
             return None
 
@@ -454,14 +474,12 @@ class NativeProcessManager:
             resolved = resolved.replace("{source_path}", str(service.source_path))
         return Path(resolved)
 
-    async def _wait_for_health(
-        self, url: str, native_process: NativeProcess, timeout: float = 60
-    ) -> bool:
+    async def _wait_for_health(self, url: str, native_process: NativeProcess) -> bool:
         """Wait until the service answers at ``url`` (http, or tcp for a bare connection).
 
         A process that has ended will never answer, so waiting stops with it.
         """
-        deadline = time.monotonic() + timeout
+        deadline = time.monotonic() + self.start_seconds
         async with httpx.AsyncClient(timeout=5.0, trust_env=False) as client:
             while native_process.is_running and time.monotonic() < deadline:
                 try:

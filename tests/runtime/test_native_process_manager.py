@@ -534,6 +534,20 @@ class TestWithoutContainers:
         assert asyncio.run(NativeProcessManager(tmp_path).start_service(_svc("s", dev=dev))) is None
         assert time.monotonic() - before < 10
 
+    def test_one_that_is_too_slow_says_how_to_allow_longer(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A slow computer stopped phlo-api while it loaded, and nothing said why."""
+        dev = {
+            "command": [sys.executable, "-c", "import time; time.sleep(60)"],
+            "health_check": f"tcp://127.0.0.1:{free_port()}",
+        }
+        mgr = NativeProcessManager(tmp_path, start_seconds=0.5)
+        assert asyncio.run(mgr.start_service(_svc("store", dev=dev))) is None
+        said = capsys.readouterr().err
+        assert "did not answer within 0.5 s" in said
+        assert "phlo services start --ready-timeout 600" in said
+
     def test_an_address_in_use_is_refused_before_launch(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:

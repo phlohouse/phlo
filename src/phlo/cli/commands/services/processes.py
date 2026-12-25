@@ -391,12 +391,18 @@ def _start_native_processes(
     skip_docker_compose: bool,
     detach: bool,
     _stop_docker_services: Callable[[set[str]], None],
+    *,
+    ready_timeout: float | None = None,
 ) -> bool:
     """Start native processes; return whether native-only mode completes the command."""
-    from phlo.plugins.compose.native import NativeProcessManager
+    from phlo.plugins.compose.native import START_SECONDS, NativeProcessManager
 
     project_root = Path.cwd()
-    dev_manager = NativeProcessManager(project_root, log_dir=project_root / ".phlo" / "native-logs")
+    dev_manager = NativeProcessManager(
+        project_root,
+        log_dir=project_root / ".phlo" / "native-logs",
+        start_seconds=ready_timeout or START_SECONDS,
+    )
 
     # Avoid port collisions by ensuring any previously-started Docker containers for the
     # target native services are stopped before launching subprocesses.

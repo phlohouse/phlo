@@ -694,7 +694,7 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
     default=None,
     help=(
         "Seconds to wait for every started service to report ready (default 60, or 180 "
-        "with Observatory). Raise it on slow hosts, such as a small container VM."
+        "with Observatory; 180 for each one that runs without a container). Raise it on slow hosts, such as a small container VM."
     ),
 )
 @json_option
@@ -907,6 +907,7 @@ def start_cmd(
                 skip_docker_compose,
                 detach,
                 _stop_docker_services,
+                ready_timeout=ready_timeout,
             ):
                 return
 
