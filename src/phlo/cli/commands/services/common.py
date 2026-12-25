@@ -12,7 +12,7 @@ import functools
 from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from subprocess import TimeoutExpired
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import click
 import yaml
@@ -30,14 +30,13 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
-def service_names[**P, R](text: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
+def service_names[R](text: str) -> Callable[[Callable[..., R]], Callable[..., R]]:
     """Let a command take services as plain names and as ``--service``, both in ``service``."""
 
-    def decorate(command: Callable[P, R]) -> Callable[P, R]:
+    def decorate(command: Callable[..., R]) -> Callable[..., R]:
         @functools.wraps(command)
-        def merged(*args: P.args, **kwargs: P.kwargs) -> R:
-            plain = cast("tuple[str, ...]", kwargs.pop("names", ()))
-            kwargs["service"] = (*plain, *cast("tuple[str, ...]", kwargs.get("service") or ()))
+        def merged(*args: Any, **kwargs: Any) -> R:
+            kwargs["service"] = (*kwargs.pop("names", ()), *(kwargs.get("service") or ()))
             return command(*args, **kwargs)
 
         argument = click.argument("names", nargs=-1, metavar="[SERVICE]...")

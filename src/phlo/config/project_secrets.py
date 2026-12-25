@@ -868,15 +868,10 @@ def move_to_provider(phlo_dir: Path, name: str, settings: Mapping[str, Any]) -> 
     held = _provider_read(provider)
     if local is None:
         if not held and current is None:
-            from phlo.config.project import runs_without_containers
-
-            make = "phlo services init"
-            if runs_without_containers(phlo_dir.parent):
-                make = "phlo secrets set NAME"
             raise ProjectSecretsError(
-                f"This project has no secrets yet. Run `{make}` first, or add "
-                "the `secrets:` block to phlo.yaml before it so the generated credentials "
-                "go straight to the secret manager."
+                "This project has no secrets yet. Run `phlo services init` first, or `phlo secrets "
+                "set NAME` in a project without services. Or add the `secrets:` block to phlo.yaml "
+                "before it, so the generated credentials go straight to the secret manager."
             )
     else:
         if held and held != local:

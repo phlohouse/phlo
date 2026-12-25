@@ -15,7 +15,7 @@ import re
 import shutil
 import subprocess
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -299,7 +299,7 @@ _creates_containers: ContextVar[bool] = ContextVar("creates_containers", default
 
 
 @contextmanager
-def without_creating_containers() -> Iterator[None]:
+def without_creating_containers() -> Generator[None]:
     """Build a Compose command that only looks at, stops or enters containers.
 
     Such a command must also work while the secrets cannot be read, because the
