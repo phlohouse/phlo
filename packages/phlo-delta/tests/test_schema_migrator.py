@@ -6,6 +6,7 @@ from dataclasses import asdict
 import pyarrow as pa
 import pytest
 from deltalake import DeltaTable, write_deltalake
+from deltalake.schema import Field
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
 from phlo.hooks.bus import HookBus
 
@@ -142,3 +143,18 @@ def test_rename_target_constraint_does_not_prevent_diff(delta_table: str) -> Non
     )
     assert {change.change_type for change in plan.changes} == {"rename", "nullability_tightened"}
     assert DeltaTable(delta_table).version() == 0
+
+
+def test_a_decimal_field_matches_the_float_column_delta_keeps_it_in(delta_table: str) -> None:
+    DeltaTable(delta_table).alter.add_columns([Field.from_arrow(pa.field("price", pa.float64()))])
+    plan = DeltaSchemaMigrator().diff_schema(
+        table_name="raw.events",
+        desired=NormalizedSchema(
+            fields=[
+                FieldSpec("id", "int64"),
+                FieldSpec("value", "string"),
+                FieldSpec("price", "decimal(10,2)"),
+            ]
+        ),
+    )
+    assert plan.changes == []

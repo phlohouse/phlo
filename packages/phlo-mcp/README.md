@@ -32,8 +32,8 @@ uv pip install -e packages/phlo-mcp
 | Read traces | `get_run_trace_spans`, `get_trace_spans`, `render_trace_spans_tree`, `get_asset_materialization_trace`, `render_materialization_trace_tree`, `render_run_trace_tree` |
 
 The tools that query data go through the same read-only path as the Query page,
-so access policies, masking, limits and the query audit apply. They return at
-most 100 rows. `list_metrics` and `query_metrics` need a
+so access policies, masking, limits and the query audit apply. `run_query` returns
+100 rows unless the agent asks for more, up to 1,000. `list_metrics` and `query_metrics` need a
 [`semantic/` folder](../../docs/guides/define-metrics.md).
 
 These tools change things. They are off until you

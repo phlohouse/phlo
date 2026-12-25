@@ -13,7 +13,7 @@ This page describes each step of `phlo upgrade`, how to run the steps by hand, a
 7. When the release moves PostgreSQL to a new major version, keeps a copy of the old data directory, starts the new server on an empty one and loads every database from the backup taken in step 2, then checks row counts. See [Service image upgrades](#service-image-upgrades).
 8. Runs data migrations, each with its service and writers stopped.
 9. Starts the stack with the new release's `phlo services start`, which pulls or builds the new images.
-10. Waits for every service that was running to be healthy and checks that every table has the same row count as before.
+10. Waits for every service that was running to be healthy and checks that no table is missing or has fewer rows than before. More rows are loads that ran while the stack was up.
 
 A stack that was stopped before the upgrade is started for steps 8 to 10 and stopped again afterwards.
 

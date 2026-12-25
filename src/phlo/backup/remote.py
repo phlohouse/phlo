@@ -29,6 +29,8 @@ ACCESS_KEY_VAR = "BACKUP_REMOTE_ACCESS_KEY"
 SECRET_KEY_VAR = "BACKUP_REMOTE_SECRET_KEY"
 _FALLBACK_VARS = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
 _ID_PATTERN = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
+# `${NAME:-default}` in the addresses a service declares.
+_VARIABLE = re.compile(r"\$\{(\w+)(?::?-([^}]*))?\}")
 _LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1", "host.docker.internal"})
 
 
@@ -89,19 +91,57 @@ def resolve_credentials(env: Mapping[str, str]) -> tuple[str, str]:
     return access, secret
 
 
-def same_host_warning(config: BackupRemoteConfig, env: Mapping[str, str]) -> str | None:
+def _stack_stores() -> dict[str, list[str]]:
+    """The addresses each installed service declares for the object store it runs."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    return {
+        name: [
+            value
+            for key, value in service.provides.get("object_store", {}).items()
+            if key.endswith("endpoint")
+        ]
+        for name, service in ServiceDiscovery().discover().items()
+        if "object_store" in service.provides
+    }
+
+
+def _default_port(secure: bool) -> int:
+    return 443 if secure else 80
+
+
+def _own_store(
+    endpoint: Endpoint, env: Mapping[str, str], stores: Mapping[str, list[str]]
+) -> str | None:
+    """The service of this stack that answers at ``endpoint``, or None."""
+    port = endpoint.port or _default_port(endpoint.secure)
+    for service, addresses in stores.items():
+        for address in addresses:
+            filled = _VARIABLE.sub(lambda match: env.get(match[1]) or match[2] or "", address)
+            try:
+                own = parse_endpoint(filled)
+            except (RemoteError, ValueError):
+                continue
+            published = own.hostname in _LOOPBACK and endpoint.hostname in _LOOPBACK
+            if (published or own.hostname == endpoint.hostname) and port == (
+                own.port or _default_port(own.secure)
+            ):
+                return service
+    return None
+
+
+def same_host_warning(
+    config: BackupRemoteConfig,
+    env: Mapping[str, str],
+    stores: Mapping[str, list[str]] | None = None,
+) -> str | None:
     """Warn when the destination looks like the project's own object store or this host."""
     endpoint = parse_endpoint(config.endpoint)
-    own_port = env.get("MINIO_API_PORT")
-    own = endpoint.hostname == "minio" or (
-        endpoint.hostname in _LOOPBACK
-        and own_port is not None
-        and str(endpoint.port or (443 if endpoint.secure else 80)) == own_port
-    )
+    own = _own_store(endpoint, env, _stack_stores() if stores is None else stores)
     if own:
         return (
-            "backup.remote points at this project's own MinIO. Backups there share the "
-            "host and disk with the data they protect and are lost with it; use a "
+            f"backup.remote points at this project's own object store ({own}). Backups there "
+            "share the host and disk with the data they protect and are lost with it; use a "
             "different machine or provider for real protection."
         )
     if endpoint.hostname in _LOOPBACK:
@@ -142,10 +182,16 @@ class RemoteStore:
         config: BackupRemoteConfig,
         env: Mapping[str, str],
         *,
+        project: str | None = None,
         progress: Progress = lambda _message: None,
         client: Any | None = None,
     ) -> None:
-        """Bind to the configured bucket; ``client`` replaces the S3 client in tests."""
+        """Bind to the configured bucket; ``client`` replaces the S3 client in tests.
+
+        ``project`` is the name this project's sets carry. Several projects may
+        share a bucket, and only sets of this one are ever deleted.
+        """
+        self.project = project
         self.config = config
         self.progress = progress
         self.prefix = config.prefix.strip("/")
@@ -341,7 +387,10 @@ class RemoteStore:
 
     @_unreachable
     def list_backups(self) -> list[dict[str, Any]]:
-        """Return complete sets (those with a manifest) in the bucket, newest first."""
+        """Return complete sets (those with a manifest) in the bucket, newest first.
+
+        ``project`` names whose each set is, and ``own`` whether it is this project's.
+        """
         rows: list[dict[str, Any]] = []
         base = f"{self.prefix}/" if self.prefix else ""
         seen = self.client.list_objects(self.config.bucket, prefix=base, recursive=False)
@@ -349,7 +398,11 @@ class RemoteStore:
             name = entry.object_name.removeprefix(base).strip("/")
             if not _ID_PATTERN.match(name):
                 continue
-            manifest = self._manifest(name)
+            try:
+                manifest = self._manifest(name)
+            except ValueError:
+                rows.append({"backup_id": name, "readable": False, "remote": True, "own": False})
+                continue
             if manifest is None:
                 continue
             size = sum(int(r.get("size") or 0) for r in manifest.get("files") or [])
@@ -362,11 +415,17 @@ class RemoteStore:
                     "size_bytes": size,
                     "readable": True,
                     "remote": True,
+                    "project": manifest.get("project"),
+                    "own": self._is_own(manifest),
                 }
             )
         return sorted(rows, key=lambda row: row["backup_id"], reverse=True)
 
+    def _is_own(self, manifest: dict[str, Any]) -> bool:
+        return self.project is not None and manifest.get("project") == self.project
+
     def _manifest(self, backup_id: str) -> dict[str, Any] | None:
+        """The set's manifest, or None when the bucket has none. Other failures raise."""
         from minio.error import S3Error
 
         response = None
@@ -375,8 +434,10 @@ class RemoteStore:
                 self.config.bucket, self._key(backup_id, MANIFEST_NAME)
             )
             return json.loads(response.read())
-        except (S3Error, ValueError):
-            return None
+        except S3Error as exc:
+            if exc.code in ("NoSuchKey", "NoSuchObject"):
+                return None
+            raise
         finally:
             if response is not None:
                 response.close()
@@ -393,7 +454,15 @@ class RemoteStore:
 
         if not _ID_PATTERN.match(backup_id):
             raise RemoteError(f"{backup_id!r} is not a backup id like 20261203T120000Z-abcdef")
-        manifest = self._manifest(backup_id) or {}
+        manifest = self._manifest(backup_id)
+        if manifest is None:
+            raise RemoteError(
+                f"no complete backup {backup_id} in {self.config.bucket}/{self.prefix}"
+            )
+        if not self._is_own(manifest):
+            raise RemoteError(
+                f"backup {backup_id} is of the project {manifest.get('project')!r}, not of this one"
+            )
         relatives = [str(r["path"]) for r in manifest.get("files") or []]
         try:
             for relative in [MANIFEST_NAME, *relatives]:
@@ -459,13 +528,16 @@ def configured_store(
     project_dir: Path, *, progress: Progress = lambda _message: None
 ) -> RemoteStore | None:
     """Return the project's remote store, or None when ``backup.remote`` is not set."""
+    from phlo.backup.stack import project_name
     from phlo.config.project import load_backup_config
 
     root = Path(project_dir).resolve()
     remote = load_backup_config(root).remote
     if remote is None:
         return None
-    return RemoteStore(remote, load_backup_environment(root), progress=progress)
+    return RemoteStore(
+        remote, load_backup_environment(root), project=project_name(root), progress=progress
+    )
 
 
 def require_store(project_dir: Path, *, progress: Progress = lambda _message: None) -> RemoteStore:

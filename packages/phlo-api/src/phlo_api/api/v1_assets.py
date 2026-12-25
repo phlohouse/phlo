@@ -26,6 +26,7 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_LAUNCH,
     FEATURE_PARTITIONS,
     FEATURE_WAP_QUEUE,
+    OrchestratorActionRefused,
 )
 from phlo.capabilities.sql_write import person_of
 from phlo.descriptions import described, project_descriptions
@@ -2730,8 +2731,6 @@ async def _start_queued(model: Any, queue: Any, logical_run_id: str) -> None:
     the line. On any other failure (a lost response, a timeout) the
     orchestrator may have started it, and the run it started needs the record.
     """
-    from phlo.capabilities.orchestrator_reads import OrchestratorActionRefused
-
     try:
         await model.start_queued_launch(logical_run_id)
     except OrchestratorActionRefused:
@@ -2856,6 +2855,20 @@ async def _queue_wap_launch(
         "orchestrator starts it once no earlier run of these assets is still going, and "
         "phlo publishes it after its checks pass.",
     }
+
+
+async def _require_partition(model: Any, asset_id: str, partition: str) -> None:
+    """Refuse a partition that the asset does not have, as far as the orchestrator lists them."""
+    from phlo_api.api.operation_controls import MutationDeferred
+
+    if FEATURE_PARTITIONS not in model.features:
+        return
+    try:
+        keys = await model.list_partitions(tuple(asset_id.split("/")))
+    except OrchestratorActionRefused:
+        return
+    if keys and partition not in keys:
+        raise MutationDeferred(status_code=422, detail=f"{asset_id} has no partition {partition}.")
 
 
 async def _read_model_launch(model: Any, asset_id: str, request: dict[str, Any]) -> dict[str, Any]:
@@ -3310,6 +3323,8 @@ async def v1_asset_materialize(
         )
 
     async def launch(request: dict[str, Any]) -> dict[str, Any]:
+        if model is not None and request.get("partition_key"):
+            await _require_partition(model, asset_id, request["partition_key"])
         if wap and not request.get("dry_run"):
             # Queued now, started together once every run is in line (below).
             return await _queue_wap_launch(

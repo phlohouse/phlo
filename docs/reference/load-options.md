@@ -110,11 +110,20 @@ In all three, Phlo puts the columns in the table's order and fills missing optio
 | Conversion | Allowed |
 | --- | --- |
 | A small whole number to a bigger type | Yes |
-| A whole number to a decimal type | Only if no digit is lost |
+| A whole number to a floating-point type | Only if no digit is lost |
+| A number to a `Decimal` column | Only if no digit is lost |
 | A number to a smaller type | No, even if the values would fit |
-| A decimal number to a whole number | No |
+| A floating-point number to a whole number | No |
 | Text to a number | No |
 | A time that would lose precision | No |
+
+In Iceberg, a `Decimal` field in your schema becomes a `decimal(38, 9)` column. For another size, use Pandera's own type, which also makes the checks look at the decimal places:
+
+```python
+from pandera.engines.pandas_engine import Decimal
+
+amount: Decimal = Field(dtype_kwargs={"precision": 10, "scale": 2})
+```
 
 A new column and the rows that use it are written together. If the load fails, the column is not added either.
 

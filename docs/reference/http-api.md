@@ -174,7 +174,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/config` | Get the parsed phlo.yaml configuration. |
+| `GET /api/v1/config` | Read phlo.yaml. Secrets that are written out in it are hidden. |
 
 ### connect
 

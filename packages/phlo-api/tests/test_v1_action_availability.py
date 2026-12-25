@@ -191,9 +191,9 @@ def test_csv_preflights_require_the_candidate_runtime(configured, monkeypatch, t
     actions = client.get(path).json()["actions"]
     assert actions["v1_csv_candidate_load"]["allowed"] is False
     assert actions["v1_csv_upload"]["allowed"] is True
-    # This actor has object.write, but no asset.manage grant for CSV lifecycle mutations.
-    assert actions["v1_csv_upload_archive"]["allowed"] is False
-    assert actions["v1_csv_upload_reclaim"]["allowed"] is False
+    # Whoever may upload a file may also put it away. Loading it takes asset.manage.
+    assert actions["v1_csv_upload_archive"]["allowed"] is True
+    assert actions["v1_csv_upload_reclaim"]["allowed"] is True
     assert actions["v1_csv_candidate_reconcile"]["allowed"] is False
     catalog = tmp_path / ".phlo/trino/catalog/iceberg.properties"
     catalog.parent.mkdir(parents=True)

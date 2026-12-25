@@ -182,35 +182,6 @@ def test_create_candidate_opens_branch_and_records_ledger_row() -> None:
     assert store.rows()[0]["status"] == "open"
 
 
-def test_merge_rows_into_candidate_dedups_against_branch_history() -> None:
-    catalog, _, tables = _catalog()
-    catalog.create_candidate(table_name="bronze.events", run_id="run-1")
-    ref = CANDIDATE_REF_PREFIX + "run-1"
-
-    first = catalog.merge_rows_into_candidate(
-        table_name="bronze.events",
-        run_id="run-1",
-        rows=[{"event_id": "e1"}, {"event_id": "e2"}, {"event_id": "e2"}],
-        unique_key=["event_id"],
-    )
-    assert first["appended"] == 2
-    assert first["duplicates_dropped"] == 1
-
-    replay = catalog.merge_rows_into_candidate(
-        table_name="bronze.events",
-        run_id="run-1",
-        rows=[{"event_id": "e1"}, {"event_id": "e3"}],
-        unique_key=["event_id"],
-    )
-    assert replay["appended"] == 1
-    assert replay["duplicates_dropped"] == 1
-
-    table = tables["bronze.events"]
-    assert [row["event_id"] for row in table.branch_rows[ref]] == ["seed", "e1", "e2", "e3"]
-    # Main still hides the candidate rows before promotion.
-    assert [row["event_id"] for row in table.main_rows] == ["seed"]
-
-
 def test_merge_without_open_candidate_fails_closed() -> None:
     catalog, _, _ = _catalog()
     with pytest.raises(Exception, match="not open"):
@@ -225,11 +196,8 @@ def test_merge_without_open_candidate_fails_closed() -> None:
 def test_promote_overwrites_main_and_advances_pointer() -> None:
     catalog, store, tables = _catalog()
     catalog.create_candidate(table_name="bronze.events", run_id="run-1")
-    catalog.merge_rows_into_candidate(
-        table_name="bronze.events",
-        run_id="run-1",
-        rows=[{"event_id": "e1"}],
-        unique_key=["event_id"],
+    tables["bronze.events"].append(
+        FakeArrow([{"event_id": "e1"}]), branch=candidate_ref_for_run("run-1")
     )
     catalog.create_candidate(table_name="bronze.orders", run_id="run-1")
 
@@ -243,8 +211,13 @@ def test_promote_overwrites_main_and_advances_pointer() -> None:
     # Candidate content became main content atomically; branch dropped.
     assert [row["event_id"] for row in events.main_rows] == ["seed", "e1"]
     assert events.refs == {}
-    # One atomic append carries the release rows and the new pointer state.
-    assert len(store.appended[-1]) == 3
+    # One atomic append carries the release rows, the closed candidates and the pointer state.
+    assert sorted(row["kind"] for row in store.appended[-1]) == [
+        *["candidate"] * 2,
+        *["release"] * 2,
+        "state",
+    ]
+    assert catalog.list_candidates(namespace="pipeline-run-run-1") == []
     assert catalog.release_revision() == 1
 
 
@@ -285,6 +258,25 @@ def test_committed_publication_replays_before_new_release_preconditions(monkeypa
             catalog.promote_candidates(**(request | changed))
     assert store.rows() == before
     assert tables["bronze.events"].overwrites == written
+
+
+def test_a_released_run_can_stage_again_under_a_new_release() -> None:
+    catalog, _, tables = _catalog()
+    request = {"namespace": "pipeline-run-run-1", "release_id": "r1"}
+    catalog.create_candidate(table_name="bronze.events", run_id="run-1")
+    released = catalog.promote_candidates(**request)
+
+    again = catalog.create_candidate(table_name="bronze.events", run_id="run-1")
+    assert again.snapshot_id == released[0].snapshot_id
+    tables["bronze.events"].append(
+        FakeArrow([{"event_id": "e2"}]), branch=candidate_ref_for_run("run-1")
+    )
+    with pytest.raises(ReleaseConflictError, match="staged new rows"):
+        catalog.promote_candidates(**request)
+    (record,) = catalog.promote_candidates(namespace="pipeline-run-run-1", release_id="r2")
+    assert record.revision == 2
+    assert [row["event_id"] for row in tables["bronze.events"].main_rows] == ["seed", "e2"]
+    assert catalog.promote_candidates(**request) == released
 
 
 def test_resolve_release_returns_latest_revision_record() -> None:

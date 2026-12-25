@@ -73,12 +73,34 @@ def _compatible_type(source: pa.DataType, target: pa.DataType) -> bool:
     if pa.types.is_timestamp(source) and pa.types.is_timestamp(target):
         utc = {"UTC", "+00:00", "Etc/UTC", "Z"}
         return source.tz == target.tz or (source.tz in utc and target.tz in utc)
-    if pa.types.is_decimal(source) and pa.types.is_decimal(target):
-        return (
-            source.scale <= target.scale
-            and source.precision - source.scale <= target.precision - target.scale
-        )
-    return False
+    # Arrow's safe cast refuses a decimal value that would lose a digit.
+    return pa.types.is_decimal(source) and pa.types.is_decimal(target)
+
+
+# A float is the nearest double to a decimal, so a tiny difference from the
+# decimal it is stored as is that rounding, and not a digit that gets lost.
+_FLOAT_NOISE = 5e-10
+_RELATIVE_FLOAT_NOISE = 1e-15
+
+
+def _number_to_decimal(column: pa.ChunkedArray, target: pa.DataType) -> pa.ChunkedArray:
+    """Convert whole numbers or floats to ``target``, refusing a value it can't hold."""
+    if not pa.types.is_floating(column.type):
+        # Arrow asks for room for the widest integer, so go through a wide decimal.
+        return column.cast(pa.decimal256(76, target.scale)).cast(target, safe=True)
+    stored = column.cast(target)
+    error = _compute("abs", _compute("subtract", stored.cast(pa.float64()), column))
+    allowed = _compute(
+        "add", _compute("multiply", _compute("abs", column), _RELATIVE_FLOAT_NOISE), _FLOAT_NOISE
+    )
+    lost = column.filter(_compute("greater", error, allowed))
+    if len(lost):
+        raise pa.ArrowInvalid(f"{lost[0]} does not fit {target} without losing digits")
+    return stored
+
+
+def _compute(function: str, *arguments: object) -> pa.ChunkedArray:
+    return pc.call_function(function, list(arguments))
 
 
 def _validate_required(array: pa.Array, field: pa.Field, path: str) -> None:
@@ -116,7 +138,10 @@ def _align_arrow_table_to_target_schema(
             columns.append(pa.nulls(len(arrow_table), type=field.type))
             continue
         column = arrow_table[field.name]
-        if not _compatible_type(column.type, field.type):
+        to_decimal = pa.types.is_decimal(field.type) and (
+            pa.types.is_signed_integer(column.type) or pa.types.is_floating(column.type)
+        )
+        if not to_decimal and not _compatible_type(column.type, field.type):
             raise ValueError(
                 f"Incompatible type for {table_name}.{field.name}: {column.type} -> {field.type}; "
                 "use an explicit schema migration"
@@ -124,7 +149,11 @@ def _align_arrow_table_to_target_schema(
         for chunk in column.chunks:
             _validate_required(chunk, field, field.name)
         try:
-            column = column.cast(field.type, safe=True)
+            column = (
+                _number_to_decimal(column, field.type)
+                if to_decimal
+                else column.cast(field.type, safe=True)
+            )
         except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError) as exc:
             raise ValueError(f"Unsafe cast for {table_name}.{field.name}: {exc}") from exc
         columns.append(column)

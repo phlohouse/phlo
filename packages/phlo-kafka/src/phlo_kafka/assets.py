@@ -358,11 +358,19 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
 
         return stager
 
-    if len(config.unique_key) > 1:
+    unique_key: str | list[str] = config.unique_key
+    if len(config.unique_key) == 1:
+        (unique_key,) = config.unique_key
+    elif not getattr(getattr(table_store, "support", None), "supports_composite_merge_key", False):
         raise PhloConfigError(
-            message=f"Kafka consumer {config.name!r} has {len(config.unique_key)} unique_key "
-            "fields, and the table store merges on one",
-            suggestions=["Give each record one field that identifies its row"],
+            message=(
+                f"Kafka consumer asset {config.name!r} has the unique key "
+                f"{', '.join(config.unique_key)}, but the table store merges on one column."
+            ),
+            suggestions=[
+                "Declare one field as the unique key.",
+                "Use a table store that merges on several columns, such as phlo-iceberg.",
+            ],
         )
     policy_kwargs = schema_policy_kwargs(
         table_store,
@@ -379,7 +387,7 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
 
         with tempfile.TemporaryDirectory(prefix="phlo-kafka-stage-") as tmp:
             path = Path(tmp) / "batch.parquet"
-            batch = records_table(records, config.schema)
+            batch = records_table(_latest_per_key(records, config.unique_key)[0], config.schema)
             known = (
                 table_store.observe_table_schema(table_name=config.destination_table)
                 if isinstance(table_store, TableSchemaObserver)
@@ -406,7 +414,7 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
             result = table_store.merge_parquet(
                 table_name=config.destination_table,
                 data_path=str(path),
-                unique_key=config.unique_key[0],
+                unique_key=unique_key,
                 **policy_kwargs,
             )
             observed = table_store.observe_table_state(table_name=config.destination_table)

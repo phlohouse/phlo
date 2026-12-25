@@ -22,7 +22,7 @@ Classes:
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import requests
 from phlo.capabilities import QueryEngine, resolve_capability
@@ -34,6 +34,15 @@ logger = get_logger(__name__)
 
 # Trino lists its own metadata schemas next to the catalog's namespaces.
 _TRINO_VIRTUAL_SCHEMAS = frozenset({"information_schema", "system"})
+
+# The stack's Nessie serves one warehouse, under this name.
+_WAREHOUSE = "warehouse"
+
+
+def _namespace_segment(namespace: str | list[str]) -> str:
+    """Return a namespace as one URL path segment, its levels joined as Iceberg REST wants."""
+    levels = namespace if isinstance(namespace, list) else namespace.split(".")
+    return quote("\x1f".join(levels), safe="")
 
 
 class NessieTableScanner:
@@ -59,6 +68,8 @@ class NessieTableScanner:
         """
         self.nessie_uri = nessie_uri.rstrip("/")
         self.timeout_seconds = timeout_seconds
+        self._prefix: str | None = None
+        self._base = self.nessie_uri
         self._scan_fallback_used = False
 
     @classmethod
@@ -69,7 +80,7 @@ class NessieTableScanner:
 
     def _request(self, method: str, endpoint: str, params: dict[str, Any] | None = None) -> Any:
         """Execute an HTTP request and parse the JSON body; an empty body yields an empty dict."""
-        url = f"{self.nessie_uri.rstrip('/')}/{endpoint.lstrip('/')}"
+        url = f"{self._base}/{endpoint.lstrip('/')}"
         response = requests.request(
             method=method,
             url=url,
@@ -79,6 +90,36 @@ class NessieTableScanner:
         )
         response.raise_for_status()
         return response.json() if response.text else {}
+
+    def _catalog_path(self, path: str) -> str:
+        """Return ``path`` below the prefix (branch and warehouse) the catalog answers with.
+
+        Nessie serves no path without one, and gives it, already encoded, in
+        its config.
+        """
+        if self._prefix is None:
+            config = self._request("GET", "/v1/config", params={"warehouse": _WAREHOUSE})
+            values = {**(config.get("defaults") or {}), **(config.get("overrides") or {})}
+            self._prefix = str(values.get("prefix") or "")
+            # An address that names a branch serves its config only; the rest
+            # is below the address the config gives.
+            self._base = str(values.get("uri") or self.nessie_uri).rstrip("/")
+        return f"/v1/{self._prefix}/{path}" if self._prefix else f"/v1/{path}"
+
+    def _listing(self, path: str, key: str) -> list[Any]:
+        """Return every item of a listing, following its page tokens."""
+        items: list[Any] = []
+        token: str | None = None
+        while True:
+            data = self._request(
+                "GET", self._catalog_path(path), params={"pageToken": token} if token else None
+            )
+            found = data.get(key)
+            items.extend(found if isinstance(found, list) else [])
+            following = data.get("next-page-token")
+            if not isinstance(following, str) or not following or following == token:
+                return items
+            token = following
 
     def list_namespaces(self) -> list[dict[str, Any]]:
         """List namespaces from the REST API, falling back to Trino on 404.
@@ -94,7 +135,7 @@ class NessieTableScanner:
 
         """
         try:
-            data = self._request("GET", "/v1/namespaces")
+            namespaces = self._listing("namespaces", "namespaces")
         except requests.HTTPError as exc:
             response = getattr(exc, "response", None)
             if response is not None and response.status_code == 404:
@@ -105,9 +146,6 @@ class NessieTableScanner:
                 )
                 return self._list_namespaces_via_trino()
             raise
-        namespaces = data.get("namespaces", [])
-        if not isinstance(namespaces, list):
-            return []
         normalized: list[dict[str, Any]] = []
         for entry in namespaces:
             if isinstance(entry, dict) and "namespace" in entry:
@@ -133,7 +171,9 @@ class NessieTableScanner:
         """
         namespace_name = ".".join(namespace) if isinstance(namespace, list) else namespace
         try:
-            data = self._request("GET", f"/v1/namespaces/{namespace_name}/tables")
+            tables = self._listing(
+                f"namespaces/{_namespace_segment(namespace)}/tables", "identifiers"
+            )
         except requests.HTTPError as exc:
             response = getattr(exc, "response", None)
             if response is not None and response.status_code == 404:
@@ -145,17 +185,11 @@ class NessieTableScanner:
                 )
                 return self._list_tables_via_trino(namespace_name)
             raise
-        tables = data.get("tables")
-        if isinstance(tables, list):
-            return tables
-        identifiers = data.get("identifiers")
-        if isinstance(identifiers, list):
-            normalized_tables = []
-            for ident in identifiers:
-                if isinstance(ident, dict) and isinstance(ident.get("name"), str):
-                    normalized_tables.append({"name": ident["name"]})
-            return normalized_tables
-        return []
+        return [
+            {"name": ident["name"]}
+            for ident in tables
+            if isinstance(ident, dict) and isinstance(ident.get("name"), str)
+        ]
 
     def get_table_metadata(self, namespace: str, table_name: str) -> dict[str, Any] | None:
         """Fetch normalized table metadata (schema, partitioning, properties) from Nessie.
@@ -171,7 +205,12 @@ class NessieTableScanner:
 
         """
         try:
-            data = self._request("GET", f"/v1/namespaces/{namespace}/tables/{table_name}")
+            data = self._request(
+                "GET",
+                self._catalog_path(
+                    f"namespaces/{_namespace_segment(namespace)}/tables/{quote(table_name, safe='')}"
+                ),
+            )
             return self._normalize_table_metadata(table_name, data)
         except requests.HTTPError as e:
             response = getattr(e, "response", None)

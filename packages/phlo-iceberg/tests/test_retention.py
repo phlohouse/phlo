@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from urllib.parse import urlsplit
 
 import pyarrow as pa
 import pytest
@@ -46,9 +48,6 @@ def catalog(tmp_path, monkeypatch):
 
 def _local_inventory(self, *, location: str, retention_cutoff: datetime, page_size: int = 1000):
     """A complete inventory of a ``file://`` warehouse, standing in for the S3 listing."""
-    from pathlib import Path
-    from urllib.parse import urlsplit
-
     from phlo.capabilities import InventoryObject, ObjectInventory
 
     root = Path(urlsplit(location).path)
@@ -379,9 +378,6 @@ def test_history_expiry_removes_files_no_snapshot_reaches_on_a_real_catalog(
 ) -> None:
     # An overwrite leaves the first data file unreferenced once its snapshot is
     # gone; files are only removed when older than the window.
-    from pathlib import Path
-    from urllib.parse import urlsplit
-
     table = _table(catalog, TimestamptzType())
     _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
     first = {
@@ -428,3 +424,85 @@ def test_a_table_can_be_removed_from_one_ref(catalog) -> None:
     assert store.drop_table(table_name="raw.events") is True
     assert not catalog.table_exists("raw.events")
     assert store.drop_table(table_name="raw.events") is False
+
+
+def _old_file(table, name: str) -> Path:
+    path = Path(urlsplit(table.location()).path) / "data" / name
+    path.write_bytes(b"left behind")
+    long_ago = (datetime.now(UTC) - timedelta(days=60)).timestamp()
+    os.utime(path, (long_ago, long_ago))
+    return path
+
+
+def test_a_table_that_is_written_all_the_time_is_still_cleaned(catalog, monkeypatch) -> None:
+    """A load that lands between the plan and the deletion keeps its own files."""
+    table = _table(catalog, TimestamptzType())
+    stamps = pa.timestamp("us", tz="UTC")
+    _append(table, stamps, [_days_ago(1)])
+    orphan = _old_file(table, "orphan.parquet")
+    list_files = IcebergResource.inventory_owned_prefix
+
+    def list_while_a_load_lands(self, **kwargs):
+        _append(catalog.load_table("raw.events"), stamps, [_days_ago(1)])
+        return list_files(self, **kwargs)
+
+    monkeypatch.setattr(IcebergResource, "inventory_owned_prefix", list_while_a_load_lands)
+    result = IcebergResource().expire_history(
+        table_name="raw.events", older_than_hours=720, dry_run=False
+    )
+
+    assert (result["status"], result["files_removed"]) == ("succeeded", 1), result
+    assert not orphan.exists()
+    assert catalog.load_table("raw.events").scan().count() == 3
+
+
+def test_a_table_with_more_old_files_than_one_batch_is_cleaned(catalog, monkeypatch) -> None:
+    monkeypatch.setattr("phlo_iceberg.resource._DELETE_BATCH", 4)
+    table = _table(catalog, TimestamptzType())
+    _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
+    orphans = [_old_file(table, f"orphan-{index}.parquet") for index in range(11)]
+
+    result = IcebergResource().expire_history(
+        table_name="raw.events", older_than_hours=720, dry_run=False
+    )
+
+    assert (result["status"], result["files_removed"]) == ("succeeded", 11), result
+    assert not [path for path in orphans if path.exists()]
+
+
+def test_no_number_of_files_or_bytes_stops_retention(catalog) -> None:
+    """Fixed limits meant that the largest tables kept what they had to lose."""
+
+    class Huge(_StubResource):
+        def cleanup_orphan_files(self, **kwargs):
+            result = super().cleanup_orphan_files(**kwargs)
+            if kwargs["dry_run"]:
+                result["planned"].update(affected_objects=200_000, affected_bytes=1 << 42)
+                return result
+            assert kwargs["max_affected_objects"] >= 200_000
+            assert kwargs["max_affected_bytes"] >= 1 << 42
+            return result
+
+    from phlo_iceberg import retention
+
+    result = retention.expire_history(
+        Huge(candidates=0, orphans=3),
+        table_name="raw.events",
+        older_than_hours=720,
+        dry_run=False,
+        ref="main",
+    )
+    assert result["files_removed"] == 3
+
+
+def test_files_of_a_table_that_never_got_a_snapshot_are_cleaned(catalog) -> None:
+    table = _table(catalog, TimestamptzType())
+    (Path(urlsplit(table.location()).path) / "data").mkdir()
+    orphan = _old_file(table, "orphan.parquet")
+
+    result = IcebergResource().expire_history(
+        table_name="raw.events", older_than_hours=720, dry_run=False
+    )
+
+    assert result["status"] == "succeeded", result
+    assert not orphan.exists()

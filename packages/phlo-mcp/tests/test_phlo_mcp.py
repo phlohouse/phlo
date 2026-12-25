@@ -399,7 +399,8 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
             "partitions": ["2026-04-26"],
         },
     ]
-    assert seen_gets == []
+    # Cancelling reads the state that the run is in first.
+    assert seen_gets == [("http://example.test/api/v1/runs/run-123", {"env": "prod"})]
 
 
 def test_actions_generate_distinct_idempotency_keys_when_caller_omits_one(monkeypatch) -> None:
@@ -1384,3 +1385,42 @@ def test_a_change_starts_from_a_model_or_a_query(monkeypatch, new_model, route, 
     method, url, _, body = api.seen[-1]
     assert (method, url) == ("POST", route)
     assert body == {name: "orders", "sql": "select 1", "note": "Why"}
+
+
+def test_cancel_run_expects_the_state_that_the_run_is_in(monkeypatch) -> None:
+    client = PhloApiClient(McpConfig(api_base_url="http://example.test"))
+    posted: list[dict[str, object]] = []
+    monkeypatch.setattr(client, "get_run", lambda run_id, env: {"status": "QUEUED"})
+    monkeypatch.setattr(
+        client, "_post_object", lambda path, *, json, params: posted.append(json) or {}
+    )
+    client.cancel_run("run-1", "prod")
+    assert posted[0]["expected_status"] == "QUEUED"
+
+    gone = {"error": {"code": "phlo.resource.not_found"}}
+    monkeypatch.setattr(client, "get_run", lambda run_id, env: gone)
+    assert client.cancel_run("run-1", "prod") == gone
+    assert len(posted) == 1
+
+
+def test_traces_that_cannot_be_read_are_not_reported_as_none(monkeypatch) -> None:
+    failed = {"error": {"code": "phlo.api.unavailable"}}
+    monkeypatch.setattr(PhloApiClient, "_get_json", lambda self, path, params=None: failed)
+    client = PhloApiClient(McpConfig(api_base_url="http://example.test"))
+    assert client.get_run_trace_spans("run-1") == failed
+    assert client.get_trace_spans(run_id="run-1") == failed
+
+    server = create_server(McpConfig(api_base_url="http://example.test"))
+    tool = server._tool_manager._tools["render_trace_spans_tree"]
+    assert tool.fn(run_id="run-1")["span_error"] == failed["error"]
+
+
+def test_the_api_is_found_on_the_port_of_the_project(monkeypatch, tmp_path) -> None:
+    monkeypatch.delenv("PHLO_MCP_API_BASE_URL", raising=False)
+    monkeypatch.delenv("PHLO_API_PORT", raising=False)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text("name: shop\nenv:\n  PHLO_API_PORT: 4100\n")
+    assert config_from_env().api_base_url == "http://127.0.0.1:4100"
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    assert config_from_env().api_base_url == "http://127.0.0.1:4000"

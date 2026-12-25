@@ -536,14 +536,13 @@ class PhloApiClient:
         limit: int = 500,
         cursor: str | None = None,
     ) -> dict[str, Any] | list[dict[str, Any]]:
-        """Fetch trace spans for a run; failures collapse to an empty list."""
+        """Fetch trace spans for a run, or the error that kept them from being read."""
         params: dict[str, Any] = {"limit": limit}
         if cursor is not None:
             params["cursor"] = cursor
-        payload = self._get_json(f"/api/v1/observability/traces/runs/{run_id}", params=params)
-        if isinstance(payload, dict) and payload.get("error"):
-            return []
-        return payload
+        return self._get_json(
+            f"/api/v1/observability/traces/runs/{quote(run_id, safe='')}", params=params
+        )
 
     def get_logs_query_link(self, service: str | None = None) -> dict[str, Any]:
         """Build a deep link into the logs explorer, optionally scoped to a service."""
@@ -579,10 +578,7 @@ class PhloApiClient:
         }.items():
             if value:
                 params[key] = value
-        payload = self._get_json("/api/v1/observability/traces", params=params)
-        if isinstance(payload, dict) and payload.get("error"):
-            return []
-        return payload
+        return self._get_json("/api/v1/observability/traces", params=params)
 
     def get_metrics_query_link(self, metric: str | None = None) -> dict[str, Any]:
         """Build a deep link into the metrics explorer, optionally scoped to a metric."""
@@ -659,9 +655,15 @@ class PhloApiClient:
         reason: str | None = None,
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
-        """Cancel a started run, optionally recording a reason; dry-run by default."""
+        """Cancel a run that waits or runs, optionally with a reason; dry-run by default.
+
+        The API refuses when the run moved on since its state was read here.
+        """
+        run = self.get_run(run_id, env)
+        if "error" in run:
+            return run
         payload: dict[str, Any] = {
-            "expected_status": "STARTED",
+            "expected_status": run["status"],
             "dry_run": dry_run,
             "confirmed": confirmed,
         }

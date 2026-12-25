@@ -61,7 +61,6 @@ from phlo_trino.type_mapping import apply_schema_types
 
 logger = get_logger(__name__)
 
-_MAINTENANCE_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CATALOG_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
 _CREATE_VIEW = re.compile(r"^\s*CREATE\s+VIEW\b", re.IGNORECASE)
 
@@ -816,10 +815,9 @@ class TrinoResource:
         with a policy intended for another branch.
         """
         parts = table_name.split(".")
-        if len(parts) != 2 or any(not _MAINTENANCE_IDENTIFIER.fullmatch(part) for part in parts):
+        if len(parts) != 2 or not all(parts):
             raise MaintenancePreconditionError(
-                "Compaction table_name must be a namespace.table identifier containing only "
-                "letters, numbers, and underscores."
+                f"Compaction needs a namespace.table name, got: {table_name}"
             )
         requested_ref = ref or "main"
         effective_ref = self._resolved_ref() or "main"
@@ -883,10 +881,9 @@ class TrinoResource:
         enforce the caller's retain-last count.
         """
         parts = table_name.split(".")
-        if len(parts) != 2 or any(not _MAINTENANCE_IDENTIFIER.fullmatch(part) for part in parts):
+        if len(parts) != 2 or not all(parts):
             raise MaintenancePreconditionError(
-                "Snapshot expiry table_name must be a namespace.table identifier containing only "
-                "letters, numbers, and underscores."
+                f"Snapshot expiry needs a namespace.table name, got: {table_name}"
             )
         if retention_hours <= 0 or retain_last < 1:
             raise MaintenancePreconditionError(

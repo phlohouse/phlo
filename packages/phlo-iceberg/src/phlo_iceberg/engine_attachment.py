@@ -11,7 +11,7 @@ Credentials are registered as temporary DuckDB secrets on each connection.
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from phlo.capabilities.interfaces import EngineAttachment, EngineFilesystem, EngineSecret
 
@@ -60,7 +60,7 @@ def duckdb_attachment(settings: IcebergSettings, *, ref: str) -> EngineAttachmen
     # PyIceberg addresses Nessie as ``<base>/<ref>``; DuckDB takes the base and
     # follows the catalog's own prefix (``<base>/v1/<prefix>/...``), so it reads
     # the catalog's default branch.
-    catalog_base = str(config["uri"]).removesuffix(f"/{ref}").rstrip("/")
+    catalog_base = str(config["uri"]).removesuffix(f"/{quote(ref, safe='')}").rstrip("/")
     return EngineAttachment(
         alias=CATALOG_ALIAS,
         path=str(config["warehouse"]),

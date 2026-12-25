@@ -30,13 +30,13 @@ class FakeSourceCatalog:
 
 class FakeTargetCatalog:
     def __init__(self) -> None:
-        self.registered: list[tuple[str, str]] = []
+        self.registered: list[tuple[tuple[str, ...], str]] = []
 
     def create_namespace_if_not_exists(self, namespace: str) -> None:
         pass
 
-    def register_table(self, table_name: str, metadata_location: str) -> None:
-        self.registered.append((table_name, metadata_location))
+    def register_table(self, identifier: tuple[str, ...], metadata_location: str) -> None:
+        self.registered.append((identifier, metadata_location))
 
 
 def test_plan_migration_inventories_all_tables() -> None:
@@ -58,6 +58,39 @@ def test_import_registers_tables_without_touching_source_data() -> None:
     results = import_tables(entries, source_catalog=source, target_catalog=target)
 
     assert results == [{"namespace": "bronze", "table": "events", "registered": True}]
-    assert target.registered == [("events", "s3://lake/events/metadata/00000-7.metadata.json")]
+    assert target.registered == [
+        (("bronze", "events"), "s3://lake/events/metadata/00000-7.metadata.json")
+    ]
     # Loading metadata is read-only against the source.
     assert source.loaded == [("bronze", "events")]
+
+
+def test_a_confirmed_migration_that_registers_nothing_fails(monkeypatch) -> None:
+    from click.testing import CliRunner
+
+    from phlo_polaris import cli, migration
+
+    entry = MigrationPlanEntry(namespace="bronze", table_name="events")
+    failed = {"namespace": "bronze", "table": "events", "registered": False, "error": "refused"}
+    monkeypatch.setattr(cli, "enforce_surface_mutation_authorization", lambda *_args: None)
+    monkeypatch.setattr(migration, "plan_migration", lambda: [entry])
+    monkeypatch.setattr(migration, "import_tables", lambda entries: [failed])
+
+    result = CliRunner().invoke(cli.polaris_group, ["migrate-from-nessie", "--confirm"])
+
+    assert result.exit_code == 1
+    assert "bronze.events (refused)" in result.output
+
+
+def test_a_bootstrap_that_fails_fails_the_command(monkeypatch) -> None:
+    from click.testing import CliRunner
+
+    from phlo_polaris import cli, hooks
+
+    monkeypatch.setattr(cli, "enforce_surface_mutation_authorization", lambda *_args: None)
+    monkeypatch.setattr(hooks, "bootstrap", lambda: 1)
+
+    result = CliRunner().invoke(cli.polaris_group, ["bootstrap"])
+
+    assert result.exit_code == 1
+    assert "complete" not in result.output

@@ -504,6 +504,7 @@ This includes:
 - Role hierarchy has no cycles
 - All referenced roles exist
 - Policy rules are well-formed
+- The query engine can enforce what access_policies hide
 
 Exit code 0 means validation passed. Non-zero means errors were found.
 ```
@@ -691,8 +692,10 @@ Supports `--json`.
 Delete backup sets the retention policy no longer keeps.
 
 The policy is backup.retention in phlo.yaml, or --keep-last/--keep-days.
-A set is kept when any rule keeps it. The newest set, sets with an
+A set is kept when any rule keeps it. The newest whole set, sets with an
 unreadable manifest and sets an upgrade can roll back to are always kept.
+A damaged set does not count as one of the newest N. In backup.remote, only
+sets of this project are deleted.
 Archived WAL that no kept base backup needs is removed too.
 ```
 
@@ -896,7 +899,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `BACKUP` | Required. |  |
-| `--remote` | Download the set from backup.remote into .phlo/backups first if it is not local. |  |
+| `--remote` | Download the set from backup.remote into .phlo/backups first if it is not local, or damaged. |  |
 | `--json` | Emit a structured result. |  |
 
 ## `phlo branch`
@@ -3975,7 +3978,7 @@ Supports `--json`.
 Manage the Polaris catalog service (status, bootstrap, migration).
 
 ```console
-phlo polaris [POLARIS_ARGS...]
+phlo polaris [OPTIONS] [POLARIS_ARGS...]
 ```
 
 Supports `--json`.
@@ -3983,6 +3986,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `POLARIS_ARGS` |  |  |
+| `--confirm` | Register the tables that migrate-from-nessie lists, instead of only listing them. |  |
 
 ## `phlo postgres`
 
@@ -4172,7 +4176,7 @@ Supports `--json`.
 | `--service` `TEXT` | With --to: the WAL-archiving service to recover. |  |
 | `--confirm` `TEXT` | The backup id, to confirm that this project's current data will be replaced. |  |
 | `--no-restart` | Leave services stopped after the restore instead of recreating them. |  |
-| `--remote` | Download the set from backup.remote into .phlo/backups first if it is not local. |  |
+| `--remote` | Download the set from backup.remote into .phlo/backups first if it is not local, or damaged. |  |
 | `--keep-current` | Back up what is there now first, so that you can come back to it. |  |
 | `--json` | Emit a structured result. |  |
 

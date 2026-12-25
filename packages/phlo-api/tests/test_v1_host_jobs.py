@@ -79,7 +79,9 @@ def test_only_what_is_on_the_list_can_be_asked_for(root, body):
     assert not list(store.requests(root))
 
 
-@pytest.mark.parametrize("kind", ["access.change", "changes.live", "changes.undo", "tries.discard"])
+@pytest.mark.parametrize(
+    "kind", ["access.change", "changes.live", "changes.try", "changes.undo", "tries.discard"]
+)
 def test_what_has_a_route_of_its_own_is_not_taken_here(root, kind):
     _helper(root)
     body = {"kind": kind, "details": {}}
@@ -105,6 +107,8 @@ def test_the_second_factor_is_needed_to_stop_asking_for_it(root, monkeypatch):
     assert refused.status_code == 403
     assert refused.json()["error"]["code"] == "second_factor_required"
     assert ask("api.audit=true").status_code == 202
+    odd = {"kind": "settings.set", "details": {"changes": 123}}
+    assert client.post("/api/v1/host-jobs", json=odd).status_code == 422
 
 
 def test_alerts_say_where_they_go_without_the_secret(root):

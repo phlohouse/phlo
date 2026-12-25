@@ -94,9 +94,10 @@ def maintenance_inventory(refs: tuple[str, ...], output_json: bool = False) -> N
     from phlo.operations.maintenance import MaintenanceError, maintenance_store
 
     try:
-        store = maintenance_store()
+        resolution = maintenance_store()
     except MaintenanceError as exc:
         raise click.ClickException(str(exc)) from exc
+    store = resolution.provider
     if not isinstance(store, MaintenanceDiscovery):
         raise click.ClickException(
             "the resolved maintenance store does not implement the discovery contract"
@@ -115,9 +116,9 @@ def maintenance_inventory(refs: tuple[str, ...], output_json: bool = False) -> N
                 inventory.append(entry)
 
     if output_json:
-        _emit({"store": "iceberg", "tables": inventory})
+        _emit({"store": resolution.name, "tables": inventory})
     else:
-        click.echo("Store: iceberg")
+        click.echo(f"Store: {resolution.name}")
         for entry in inventory:
             click.echo(f"  {entry}")
 

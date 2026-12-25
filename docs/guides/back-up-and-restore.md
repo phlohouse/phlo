@@ -12,6 +12,7 @@ A [puddle](run-a-puddle-or-pond.md) has everything on this page except [backups 
 
 - Run the commands in your project's folder.
 - Docker (or Podman) must be running, unless your project is a puddle without [tools in containers](add-a-tool.md#on-a-puddle). The stack itself can be running or stopped.
+- Links in the project's state may only lead to places inside the project, by a relative path. A backup refuses any other link and names it, because it could not put it back.
 - If your tables are in your own cloud bucket, the backup does not contain their files. Turn on versioning in the bucket itself. See [Keep tables in your own bucket](keep-tables-in-your-bucket.md).
 - The services stop while the backup runs and start again afterwards. If you cannot have that, see [Keep the stack running](#keep-the-stack-running).
 
@@ -88,7 +89,7 @@ From now on, `phlo backup create` also uploads the backup. You can use the bucke
 
 ```bash
 uv run phlo backup list --remote                       # sets in the bucket
-uv run phlo backup verify <backup-id> --remote         # downloads it if needed, then checks every digest
+uv run phlo backup verify <backup-id> --remote         # downloads it if missing or damaged, then checks every digest
 uv run phlo restore <backup-id> --remote --confirm <backup-id>
 uv run phlo backup push <backup-id>                    # retry an upload that failed
 ```
@@ -96,13 +97,16 @@ uv run phlo backup push <backup-id>                    # retry an upload that fa
 Things to know:
 
 - A bucket gets object lock when you create it. If yours does not have it, `remote on --lock-days` refuses and changes nothing. With the setting written by hand, Phlo warns you and uploads without the lock. With `governance`, an account with special permission can still delete early. With `compliance`, nobody can.
-- Do not use the MinIO of this project. The backup would be on the same machine as the data.
+- Do not use the object store of this project. The backup would be on the same machine as the data. Phlo warns you if you do.
+- Several projects can share a bucket. `backup list --remote` says which project another one's backup is of, and Phlo only deletes backups of the project you are in.
 - Phlo never deletes from the bucket unless you [ask it to](#prune-old-sets).
 - `uv run phlo doctor --security` tells you whether this is set up.
 
 ## If a restore fails
 
-The services stay stopped and the error names the step that failed. Fix the cause, for example free disk space, and run the same restore command again. Each run replaces everything from the backup, so a repeated run is safe.
+Phlo checks the backup and the free disk space first. If the restore cannot work, it stops there and changes nothing. It needs room for the backup's files beside the current ones, which stay until the new ones are in place.
+
+If a later step fails, the services stay stopped and the error names the step. Fix the cause and run the same restore command again. Each run replaces everything from the backup, so a repeated run is safe.
 
 ## Keep the stack running
 
@@ -127,7 +131,7 @@ uv run phlo backup schedule status                 # next run, last run, any pro
 uv run phlo backup schedule disable
 ```
 
-The computer must be on at that time, and Docker running if you use it. The scheduled backup also uploads to your bucket and deletes old backups, if you have set those up.
+The computer must be on at that time, and Docker running if you use it. A scheduled backup does not have the variables of your shell. If it needs one of them to open your secrets or your bucket, `schedule enable` says so and schedules nothing. The scheduled backup also uploads to your bucket and deletes old backups, if you have set those up.
 
 To see whether it worked, use `uv run phlo backup schedule status`, or read `.phlo/logs/backup-schedule.log`. With [alerts](send-alerts.md) on, you get a message when one fails.
 
@@ -150,7 +154,7 @@ uv run phlo backup prune           # what would be deleted
 uv run phlo backup prune --apply   # delete it
 ```
 
-This keeps the last 7 backups and everything from the last 30 days. Phlo never deletes the newest one, or one that you may need to undo an upgrade. Scheduled backups delete old ones by themselves.
+This keeps the last 7 backups and everything from the last 30 days. Phlo never deletes the newest one, or one that you may need to undo an upgrade. A damaged backup does not count as one of the 7, and Phlo reads the newest one back before it deletes older ones. Scheduled backups delete old ones by themselves.
 
 ## Recover to a point in time
 

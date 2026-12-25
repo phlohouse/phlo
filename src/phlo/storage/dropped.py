@@ -98,6 +98,10 @@ def undrop(
     """
     for name in filter(None, (table, as_name)):
         # A store may read more parts as a table of another name than the one that was checked.
+        if '"' in name:
+            raise LookupError(
+                f"{name} has a dot or a quote in its name, so phlo cannot bring it back."
+            )
         if len(parts := name.split(".")) != 2 or not all(parts):
             raise LookupError(f"Name {name} with its schema, as schema.table.")
     store = dropped_table_store()
