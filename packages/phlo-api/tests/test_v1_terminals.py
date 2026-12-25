@@ -119,6 +119,7 @@ def test_nothing_opens_while_they_are_off(root):
         "helper_running": True,
         "can_start_helper": False,
         "signed_in": True,
+        "not_from_here": "Open Observatory there, at an address like localhost.",
         "items": [],
     }
     refused = client.post(WHERE, json=SIZE)
@@ -150,7 +151,7 @@ def test_without_sign_in_a_name_a_website_could_have_opens_none(
     root, monkeypatch, host, page, opens
 ):
     """A website can point its own name at this computer, and then it is no other website."""
-    monkeypatch.setattr(v1_terminals, "_signed_in", lambda _auth: False)
+    monkeypatch.setattr(v1_terminals, "signed_in", lambda _auth: False)
     headers = {"host": host, **({"phlo-page-host": page} if page else {})}
     answer = authenticated_client("admin").post(WHERE, json=SIZE, headers=headers)
     assert answer.status_code == (409 if opens else 403)

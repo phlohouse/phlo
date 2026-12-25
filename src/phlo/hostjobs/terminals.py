@@ -1,7 +1,8 @@
 """Terminals that a page opens on the lakehouse's computer: who may, and their files.
 
 A terminal is a shell of the person who started phlo, so it is off until
-``terminal.enabled`` says otherwise in phlo.yaml. A page cannot turn it on.
+``terminal.enabled`` says otherwise in phlo.yaml. A page can turn it on only while
+nobody at another computer can open it (:mod:`phlo.hostjobs.reach`).
 
 It opens no port. The API writes what someone types to a file in
 ``.phlo/state/host-jobs/terminals``, and the terminal's own process

@@ -29,7 +29,7 @@ from phlo.config.project import (
     project_timezone,
     runs_without_containers,
 )
-from phlo.hostjobs.usage import service_processes
+from phlo.hostjobs.processes import service_processes
 from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.infrastructure.service_states import State
 from phlo.infrastructure.utils import stack_name

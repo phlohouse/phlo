@@ -7,7 +7,6 @@ terminal's own process on the host says (:mod:`phlo.hostjobs.terminals`).
 from __future__ import annotations
 
 import asyncio
-import ipaddress
 import re
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -17,7 +16,6 @@ from typing import Any
 
 from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from phlo.capabilities.authentication import NO_AUTH_USER
 from phlo.hostjobs import store, terminals
 from pydantic import Field
 
@@ -27,6 +25,7 @@ from phlo_api.api.operation_controls import (
     project_root,
     require_scope,
 )
+from phlo_api.api.page_origin import is_private, signed_in, why_not_from_here
 from phlo_api.api.v1_host_jobs import can_start_helper
 from phlo_api.errors import ConflictError, ForbiddenError, NotFoundError
 from phlo_api.v1_contract import WireModel
@@ -42,8 +41,6 @@ _QUICK = 0.015
 _CALM = 0.1
 _CALM_AFTER = 5.0
 _OPENS_WITHIN = 10.0
-# Names that only a private network gives out, so no website can point one at this computer.
-_PRIVATE_NAMES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
 
 
 class TerminalSize(WireModel):
@@ -57,7 +54,7 @@ class OpenTerminal(WireModel):
 
 
 class Terminals(WireModel):
-    # Whether phlo.yaml allows them. Only someone on the lakehouse's computer can change that.
+    # Whether phlo.yaml allows them. Only someone at the lakehouse's computer can turn them on.
     on: bool
     # Whether the process on the host is there to open one.
     helper_running: bool
@@ -65,6 +62,9 @@ class Terminals(WireModel):
     can_start_helper: bool
     # Whether people sign in. Without that, whoever reaches this page gets the shell.
     signed_in: bool
+    # Why this page may not turn them on or show a password. None where only the
+    # lakehouse's own computer can open it.
+    not_from_here: str | None
     # Those of the person who asks.
     items: list[OpenTerminal]
 
@@ -72,16 +72,6 @@ class Terminals(WireModel):
 class TerminalInput(WireModel):
     typed: str | None = Field(default=None, max_length=terminals.MOST_TYPED)
     size: TerminalSize | None = None
-
-
-def _is_private(host: str) -> bool:
-    name = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
-    name = name.strip("[]").split("]", 1)[0].lower().rstrip(".")
-    try:
-        ipaddress.ip_address(name)
-    except ValueError:
-        return "." not in name or name.endswith(_PRIVATE_NAMES)
-    return True
 
 
 def _who(request: Request) -> dict[str, Any]:
@@ -95,17 +85,12 @@ def _who(request: Request) -> dict[str, Any]:
     if request.headers.get("origin"):
         raise ForbiddenError("A terminal opens only from Observatory.")
     hosts = [request.headers.get("host", ""), request.headers.get("phlo-page-host", "localhost")]
-    if not _signed_in(auth) and not all(map(_is_private, hosts)):
+    if not signed_in(auth) and not all(map(is_private, hosts)):
         raise ForbiddenError(
             "A lakehouse without sign-in opens a terminal only at an address like localhost, "
             "or by its IP address."
         )
     return auth
-
-
-def _signed_in(auth: dict[str, Any]) -> bool:
-    """Whether someone proved who they are. A plain lakehouse takes everyone for one user."""
-    return auth["subject"] not in {NO_AUTH_USER, "development:anonymous"}
 
 
 def _mine(root: Path, terminal_id: str, auth: dict[str, Any]) -> terminals.Terminal:
@@ -130,7 +115,8 @@ async def v1_terminals(request: Request) -> dict[str, Any]:
         "on": on,
         "helper_running": bool(state and state.is_there),
         "can_start_helper": can_start_helper(),
-        "signed_in": _signed_in(auth),
+        "signed_in": signed_in(auth),
+        "not_from_here": await asyncio.to_thread(why_not_from_here, request, auth, root),
         "items": [
             {"id": one.id, "opened_at": one.opened_at}
             for one in reversed(found)

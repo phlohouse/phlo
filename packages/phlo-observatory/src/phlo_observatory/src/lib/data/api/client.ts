@@ -337,6 +337,25 @@ function bearerOf(
   return accessToken ? `Bearer ${accessToken}` : undefined
 }
 
+const passedOn = [
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-real-ip',
+  'forwarded',
+  'via',
+] as const
+
+/** Where the browser has the page open. The API hands out some things only at its own computer. */
+export const aboutThePage = createServerOnlyFn(() => {
+  const origin = getRequestHeader('origin')
+  const through = passedOn.find((name) => getRequestHeader(name))
+  return {
+    'phlo-page-host': getRequestHeader('host') ?? '',
+    ...(origin ? { 'phlo-page-origin': origin } : {}),
+    ...(through ? { 'phlo-page-passed-on': through } : {}),
+  }
+})
+
 /** Passes a request on to the API, and its answer back as it comes. */
 export const passToApi = createServerOnlyFn(
   async (request: Request, path: string, extra: Record<string, string>) => {

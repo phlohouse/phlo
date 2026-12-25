@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import {
   PhloApiError,
+  aboutThePage,
   environmentSchema,
   optionalRead,
   phloApi,
@@ -210,7 +211,11 @@ export const askHost = createServerFn({ method: 'POST' })
     }),
   )
   .handler(({ data: { env, ...body } }) =>
-    phloApi('api/v1/host-jobs', jobSchema, { env, body }),
+    phloApi('api/v1/host-jobs', jobSchema, {
+      env,
+      body,
+      headers: aboutThePage(),
+    }),
   )
 
 /** Starts what does things on the computer for these pages. */
@@ -223,5 +228,8 @@ export const startHelper = createServerFn({ method: 'POST' })
 export const getHostJob = createServerFn({ method: 'GET' })
   .validator(inEnv.extend({ id: z.string().regex(/^[0-9a-f]{32}$/) }))
   .handler(({ data: { env, id } }) =>
-    phloApi(`api/v1/host-jobs/${id}?last=1000`, jobWithLinesSchema, { env }),
+    phloApi(`api/v1/host-jobs/${id}?last=1000`, jobWithLinesSchema, {
+      env,
+      headers: aboutThePage(),
+    }),
   )

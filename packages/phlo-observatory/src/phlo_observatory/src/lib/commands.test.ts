@@ -49,11 +49,23 @@ test.each([
   'phlo why --json',
   'phlo why orders; rm -rf /',
   'phlo why orders && phlo stop',
-  'phlo secrets get TOKEN',
-  'phlo settings set terminal.enabled=true',
+  'phlo secrets export',
+  'phlo settings set wap.enabled=true',
   'rm -rf /',
 ])('%s does not', (command) => {
   expect(knownCommand(command)).toBeNull()
+})
+
+test.each([
+  ['phlo secrets get API_TOKEN', 'secrets.show', { name: 'API_TOKEN' }],
+  [
+    'phlo connect powerbi --show-secrets',
+    'connect.show',
+    { client: 'powerbi' },
+  ],
+  ['phlo settings set terminal.enabled=true', 'terminal.on', {}],
+])('%s runs only at the lakehouse’s own computer', (command, kind, details) => {
+  expect(knownCommand(command)).toMatchObject({ kind, details, onlyHere: true })
 })
 
 test('only what deletes or sends something asks first', () => {

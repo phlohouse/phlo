@@ -12,14 +12,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from phlo.hostjobs.usage import (
-    Process,
-    Processors,
-    ServiceUsage,
-    list_processes,
-    service_processes,
-    service_usage,
-)
+from phlo.hostjobs.processes import Process, list_processes, service_processes
+from phlo.hostjobs.usage import Processors, ServiceUsage, service_usage
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample, RuntimeCapacity
 from phlo.plugins.compose.native import read_native_state
