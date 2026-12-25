@@ -78,6 +78,10 @@ def test_a_change_is_written_beside_the_model(root: Path) -> None:
     source = client.get(f"/api/v1/transform/models/{MODEL}/source?env=dev").json()
     assert (source["path"], source["sql"], source["fixed_because"]) == (FILE, BEFORE, None)
 
+    # The lists show the engine's own name for a model too.
+    by_name = client.get("/api/v1/transform/models/customer360.customer_dimension/source?env=dev")
+    assert by_name.json() == source
+
     same = client.post("/api/v1/changes?env=dev", json={"model": MODEL, "sql": BEFORE})
     assert same.status_code == 422
     change = _write(client, note="Count refunds")

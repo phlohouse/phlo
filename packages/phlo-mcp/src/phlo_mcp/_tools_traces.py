@@ -17,6 +17,11 @@ from phlo_mcp.run_analysis import (
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
 
 
+def _error_of(payload: Any) -> Any:
+    """Why the spans could not be read, so that this does not pass for a run without any."""
+    return payload.get("error") if isinstance(payload, dict) else None
+
+
 def _register_trace_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: MCPServer) -> None:
     @mcp.tool()
     @trace_tool
@@ -104,6 +109,7 @@ def _register_trace_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: M
                     limit=limit,
                 ),
                 "span_count": len(spans),
+                "span_error": _error_of(payload),
                 "tree": render_span_tree(label, spans),
             }
 
@@ -150,6 +156,7 @@ def _register_materialization_tools(
                 else summarize_run_logs(run_id or "unknown", entries),
                 "log_error": log_error,
                 "span_count": len(spans),
+                "span_error": _error_of(span_payload),
                 "trace_tree": render_span_tree(run_id or "unknown", spans)
                 if spans
                 else None
@@ -196,6 +203,7 @@ def _register_materialization_tools(
                 "trace_source": latest_run.get("trace_source"),
                 "log_error": latest_run.get("log_error"),
                 "span_count": latest_run.get("span_count"),
+                "span_error": latest_run.get("span_error"),
                 "spans": latest_run.get("spans", []),
                 "events": payload.get("events", []),
             }
@@ -222,6 +230,7 @@ def _register_materialization_tools(
                 "trace_source": latest_run.get("trace_source"),
                 "log_error": latest_run.get("log_error"),
                 "span_count": latest_run.get("span_count"),
+                "span_error": latest_run.get("span_error"),
                 "tree": latest_run.get("trace_tree"),
             }
 
@@ -248,5 +257,6 @@ def _register_materialization_tools(
                 "run_id": run_id,
                 "tree": render_log_trace_tree_text(run_id, entries, limit=limit),
                 "entry_count": len(entries),
+                "span_error": _error_of(span_payload),
                 "source": "logs",
             }

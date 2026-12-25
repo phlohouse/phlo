@@ -272,6 +272,16 @@ async def _selected(request: Request, env: Environment, model: str) -> Transform
     workspace = await v1_transform(scoped, env)
     found = next((item for item in workspace.models if item.asset_id == model), None)
     if found is None:
+        # The lists of models show the short name too, which two folders can share.
+        called = [item for item in workspace.models if item.model == model]
+        if len(called) > 1:
+            raise UnprocessableInputError(
+                "More than one model has that name. Use one of "
+                + ", ".join(sorted(item.asset_id for item in called))
+                + "."
+            )
+        found = called[0] if called else None
+    if found is None:
         raise NotFoundError("There is no model with that name.")
     await enforce_http_operation(
         request, HTTP_ROUTE_MANIFEST["v1_asset_detail"], {"asset_id": found.asset_id}

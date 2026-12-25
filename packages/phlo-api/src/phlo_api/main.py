@@ -268,14 +268,21 @@ async def _storage_error_handler(request: Request, exc: StorageUnavailableError)
     return JSONResponse(status_code=error.status_code, content=error_envelope(error))
 
 
+def _what_is_wrong(exc: RequestValidationError) -> str:
+    """Name the fields that are wrong and why, without the values that were sent."""
+    said = []
+    for error in exc.errors()[:5]:
+        where = ".".join(str(part) for part in error["loc"][1:]) or str(error["loc"][0])
+        said.append(f"{where}: {error['msg']}")
+    return "Invalid request parameters. " + "; ".join(said)
+
+
 @app.exception_handler(RequestValidationError)
 async def _validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     if request.url.path.startswith("/api/v1/"):
         return JSONResponse(
             status_code=422,
-            content={
-                "error": {"code": "unprocessable_input", "message": "Invalid request parameters."}
-            },
+            content={"error": {"code": "unprocessable_input", "message": _what_is_wrong(exc)}},
         )
     from fastapi.exception_handlers import request_validation_exception_handler
 

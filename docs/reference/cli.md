@@ -504,6 +504,7 @@ This includes:
 - Role hierarchy has no cycles
 - All referenced roles exist
 - Policy rules are well-formed
+- The query engine can enforce what access_policies hide
 
 Exit code 0 means validation passed. Non-zero means errors were found.
 ```

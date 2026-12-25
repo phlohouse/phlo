@@ -19,7 +19,11 @@ from typing import Any
 
 import click
 
-from phlo.application.access_policies import change_while_running, plan_access_change
+from phlo.application.access_policies import (
+    change_while_running,
+    check_access_policies,
+    plan_access_change,
+)
 from phlo.application.discovery import discover_capabilities
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.personal_data import personal_data
@@ -257,12 +261,18 @@ def validate(path, output_json):
     - Role hierarchy has no cycles
     - All referenced roles exist
     - Policy rules are well-formed
+    - The query engine can enforce what access_policies hide
 
     Exit code 0 means validation passed. Non-zero means errors were found.
     """
 
     loader = RBACConfigLoader(path)
     is_valid, errors = loader.validate()
+    # The query engine has a say too: what it cannot enforce makes it refuse every query.
+    try:
+        check_access_policies(settings_now(path))
+    except ValueError as exc:
+        is_valid, errors = False, [*errors, str(exc)]
 
     if output_json:
         echo_json({"valid": is_valid, "errors": list(errors)})
