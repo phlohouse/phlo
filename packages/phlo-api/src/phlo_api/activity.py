@@ -18,10 +18,11 @@ from typing import Annotated, Any, Literal
 
 from anyio.to_thread import run_sync
 from fastapi import Query, Request
+from phlo.capabilities.asset_roles import DESCRIPTION_TAG, GENERATED, tag_list_declares
 from phlo.logging import get_logger
 from phlo.runs import journal, normal
 from phlo.runs.causes import Reason, reason_for
-from phlo.runs.index import RunRecord
+from phlo.runs.index import RunRecord, TableResult
 from phlo.runs.tree import Cause
 from pydantic import AwareDatetime, Field
 
@@ -164,6 +165,9 @@ class TableLoad(WireModel):
     at: AwareDatetime
     # How many rows it wrote, where the load said so.
     rows: int | None = Field(ge=0)
+    # Its checks in that run, as the run says they went.
+    checks_passed: int = Field(ge=0)
+    checks_failed: int = Field(ge=0)
 
 
 class ActivityRun(WireModel):
@@ -199,6 +203,8 @@ class Table:
     feeds: list[str]
     built_from: list[str] = field(default_factory=list)
     description: str | None = None
+    # Someone wrote the description; phlo did not make it up from the file's name.
+    described: bool = False
     layer: Layer | None = None
     relation: str | None = None
     updated_at: datetime | None = None
@@ -411,6 +417,8 @@ async def _read_inventory(
             feeds=feeds[asset.id],
             built_from=["/".join(parent) for parent in asset.dependencies],
             description=asset.description,
+            described=bool(asset.description)
+            and not tag_list_declares(node.get("tags"), DESCRIPTION_TAG, GENERATED),
             layer=asset.layer,
             relation=asset.relation,
             updated_at=asset.last_materialization_at or asset.freshness_observed_at,
@@ -418,7 +426,7 @@ async def _read_inventory(
             reports=tuple(asset.reports),
             kind="file" if asset.exported is not None else "table",
         )
-        for asset in sorted(assets, key=lambda asset: asset.id)
+        for asset, node in sorted(zip(assets, nodes, strict=True), key=lambda found: found[0].id)
         if not asset.is_source
     }
 
@@ -633,8 +641,8 @@ def _load_of(run: Run, record: RunRecord | None, asset: str) -> RunState:
     return "failed" if status == "failed" else STATES[run.status]
 
 
-def _rows_of(record: RunRecord | None, asset: str) -> int | None:
-    return next((t.rows for t in record.tables if t.asset == asset), None) if record else None
+def _result_of(record: RunRecord | None, asset: str) -> TableResult | None:
+    return next((t for t in record.tables if t.asset == asset), None) if record else None
 
 
 async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
@@ -652,12 +660,15 @@ async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
         ]
         for asset in dict.fromkeys(tables):
             if len(found[asset]) < LATEST_LOADS:
+                result = _result_of(record, asset)
                 found[asset].append(
                     TableLoad(
                         run_id=run.run_id,
                         state=_load_of(run, record, asset),
                         at=run.ended_at or run.started_at or run.created_at,
-                        rows=_rows_of(record, asset),
+                        rows=result.rows if result else None,
+                        checks_passed=result.checks_passed if result else 0,
+                        checks_failed=result.checks_failed if result else 0,
                     )
                 )
     return {asset: sorted(loads, key=lambda load: load.at) for asset, loads in found.items()}

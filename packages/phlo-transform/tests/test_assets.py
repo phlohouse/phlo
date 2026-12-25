@@ -6,7 +6,12 @@ from pathlib import Path
 
 import pytest
 from phlo.capabilities import CheckResult, EngineSession, MaterializeResult
-from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
+from phlo.capabilities.asset_roles import (
+    DESCRIPTION_TAG,
+    GENERATED,
+    is_transform,
+    supports_full_refresh,
+)
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.helpers.testing import FakeRuntimeContext
 
@@ -43,6 +48,8 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     # Declared role and ability, read by shared code instead of the engine name.
     assert is_transform(specs[1])
     assert supports_full_refresh(specs[1])
+    # phlo made the description up, so the model still counts as one without any.
+    assert specs[1].tags[DESCRIPTION_TAG] == GENERATED
     assert specs[1].metadata["transform_test_names"] == ["analytics.orders.generated.not_null_id"]
     assert specs[1].checks[0].name == "analytics_orders_generated_not_null_id"
     assert specs[1].checks[0].description == "id is never empty"

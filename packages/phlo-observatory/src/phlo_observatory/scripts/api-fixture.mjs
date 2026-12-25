@@ -5,6 +5,7 @@ import { fileTableAnswers } from './file-table-fixture.mjs'
 import { hostAnswers } from './host-fixture.mjs'
 import { modelAnswers } from './models-fixture.mjs'
 import { peopleAnswers } from './people-fixture.mjs'
+import { semanticByDay } from './semantic-fixture.mjs'
 import { terminalAnswers } from './terminal-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
 
@@ -813,6 +814,7 @@ export function startApiFixture({
         late: 0,
         never_loaded: 0,
         without_owner: 0,
+        without_description: 0,
         teams: [
           {
             team: 'warehouse',
@@ -1068,6 +1070,7 @@ export function startApiFixture({
           },
         ],
       },
+      '/api/v1/semantic/by-day': semanticByDay(env),
       '/api/v1/alerts': { on: false, to: null, by_hand: false },
       '/api/v1/sources': {
         ...page,

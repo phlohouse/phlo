@@ -2729,6 +2729,17 @@
     },
     {
       "deprecated": false,
+      "description": "The project's first metrics for each of the last days, and the first of them split up.",
+      "method": "GET",
+      "operation_id": "v1_semantic_by_day_api_v1_semantic_by_day_get",
+      "path": "/api/v1/semantic/by-day",
+      "summary": "V1 Semantic By Day",
+      "tags": [
+        "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "The SQL a semantic query becomes on the engine, without running it.",
       "method": "POST",
       "operation_id": "v1_semantic_compile_api_v1_semantic_compile_post",

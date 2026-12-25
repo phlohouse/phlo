@@ -83,6 +83,7 @@ export const activitySchema = z.object({
     late: count,
     never_loaded: count,
     without_owner: count,
+    without_description: count,
     teams: z.array(
       z.object({
         team: z.string(),
@@ -471,13 +472,15 @@ export const getStandingTables = createServerFn({ method: 'GET' })
       env: environmentSchema,
       state: z.enum(['stopped', 'late', 'never_loaded']).optional(),
       owned: z.boolean().optional(),
+      described: z.boolean().optional(),
       teams: z.array(z.string()).max(100).optional(),
     }),
   )
-  .handler(({ data: { env, state, owned, teams = [] } }) => {
+  .handler(({ data: { env, state, owned, described, teams = [] } }) => {
     const params = new URLSearchParams({ env, limit: '5000' })
     if (state) params.set('state', state)
     if (owned !== undefined) params.set('owned', String(owned))
+    if (described !== undefined) params.set('described', String(described))
     for (const team of teams) params.append('team', team)
     return phloApi(
       `api/v1/run-activity/tables?${params.toString()}`,

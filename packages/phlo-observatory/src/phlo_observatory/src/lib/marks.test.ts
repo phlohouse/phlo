@@ -18,6 +18,8 @@ const load = (hour: number, state: 'worked' | 'failed' | 'running') => ({
   state,
   at: `2026-12-22T${String(hour).padStart(2, '0')}:00:00Z`,
   rows: null,
+  checks_passed: 0,
+  checks_failed: 0,
 })
 const words = (...loads: Array<ReturnType<typeof load>>) =>
   loadsWords(loads, 'UTC', now)

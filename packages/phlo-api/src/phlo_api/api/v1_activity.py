@@ -86,6 +86,7 @@ class TableCounts(WireModel):
     late: int = Field(ge=0)
     never_loaded: int = Field(ge=0)
     without_owner: int = Field(ge=0)
+    without_description: int = Field(ge=0)
     teams: list[TeamTables]
 
 
@@ -196,6 +197,7 @@ def _table_counts(scene: Scene) -> TableCounts:
         late=sum(row.late for row in rows),
         never_loaded=sum(row.never_loaded for row in rows),
         without_owner=sum(not table.owned for table in tables.values()),
+        without_description=sum(not table.described for table in tables.values()),
         teams=sorted(rows, key=lambda row: (-row.stopped, -row.late, row.team)),
     )
 
@@ -289,11 +291,12 @@ async def v1_activity_tables(
     env: Environment = Query(),
     state: TableStanding | None = None,
     owned: bool | None = None,
+    described: bool | None = None,
     team: Annotated[list[str] | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=5000)] = 1000,
 ) -> StandingTables:
     """List the tables that Observatory's Home page counts."""
-    allowed = frozenset({"env", "state", "owned", "team", "limit"})
+    allowed = frozenset({"env", "state", "owned", "described", "team", "limit"})
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, 24, allowed)
     found = [
@@ -301,6 +304,7 @@ async def v1_activity_tables(
         for asset, table in sorted(scene.only_tables().items())
         if (standing := scene.standing(asset)) == (state or standing)
         and (owned is None or table.owned == owned)
+        and (described is None or table.described == described)
         and (not team or table.team in team)
     ]
     return StandingTables(env=env, total=len(found), items=found[:limit])

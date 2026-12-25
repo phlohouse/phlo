@@ -6,12 +6,13 @@ import { z } from 'zod'
 import { getUpcoming } from '@/lib/data/api/activity'
 import { getWapRuns } from '@/lib/data/api/branches'
 import { getHostJobs, getHostServices } from '@/lib/data/api/host'
-import { homeRest, homeTitle, homeView } from '@/lib/home'
+import { homeTitle, homeView } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
 import { isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
 import { servicesNow, troubled } from '@/lib/services'
 import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
+import { useNarrow } from '@/lib/use-narrow'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
@@ -19,8 +20,9 @@ import { CausePane } from '@/components/activity/cause'
 import { stoppedTables } from '@/components/activity/reason'
 import { RunPane } from '@/components/activity/run'
 import { runName } from '@/components/activity/run-list'
-import { TableListButton } from '@/components/activity/table-list'
 import { Start } from '@/components/file-tables/start'
+import { Day, DayInFull, DaySide, useDay } from '@/components/home/day'
+import { Later } from '@/components/home/later'
 import { useRestart } from '@/components/host/restart'
 import { LastDay, ServicePane } from '@/components/host/service-pane'
 import { servicesDown } from '@/components/phlo/nav-badges'
@@ -204,6 +206,17 @@ function Home({
   const view = homeView(activity, teams.shown)
   const all = services ? servicesNow(services, seen) : []
   const wrong = troubled(all)
+  const down = wrong.filter(({ mark }) => mark === 'bad').length
+  const day = {
+    env,
+    read: useDay(env, teams.shown),
+    view,
+    activity,
+    services: all,
+    down,
+    teams: teams.shown,
+    zone,
+  }
   const slow = teams.shown ? [] : activity.running.filter((run) => run.slow)
   const fixed = teams.shown
     ? []
@@ -221,6 +234,7 @@ function Home({
     ),
   })
   const rows: Array<Pickable> = [
+    { id: 'day', pane: (steps) => <Day {...day} steps={steps} /> },
     ...view.problems.map(({ reason }) => reasonPane(reason)),
     ...wrong.map((service) => ({
       id: `service:${service.id}`,
@@ -251,12 +265,19 @@ function Home({
     })),
     ...fixed.map(reasonPane),
   ]
-  const picking = usePicked(rows, ({ id }) => id, pick, open)
+  const needs = view.problems.length + wrong.length + approvals.length
+  // What someone picked can be over by now.
+  const chosen = rows.some(({ id }) => id === pick)
+  const picking = usePicked(
+    rows,
+    ({ id }) => id,
+    chosen ? pick : rows[needs ? 1 : 0].id,
+    open,
+  )
   const line = (id: string) => ({
     picked: picking.id === id,
     onPick: () => open(id),
   })
-  const needs = view.problems.length + wrong.length + approvals.length
   return (
     <>
       <PageHeader
@@ -276,10 +297,7 @@ function Home({
             />
           ) : null
         }
-        meta={homeTitle(
-          view,
-          wrong.filter(({ mark }) => mark === 'bad').length,
-        )}
+        meta={homeTitle(view, down)}
         actions={
           <>
             {canAsk ? (
@@ -298,7 +316,7 @@ function Home({
         }
       />
       <Split
-        picked={pick !== undefined && picking.row !== undefined}
+        picked={chosen}
         list={
           <>
             {teams.only ? (
@@ -311,6 +329,21 @@ function Home({
                 />
               </ListPad>
             ) : null}
+            <div className="max-lg:hidden">
+              <PickLines label="The day">
+                <PickLine
+                  mark={<StateMark tone="none" />}
+                  title="The last 24 hours"
+                  when={counted(
+                    Object.values(activity.runs).reduce((a, b) => a + b, 0),
+                    'run',
+                  )}
+                  {...line('day')}
+                >
+                  Your metrics, what was loaded and what ran
+                </PickLine>
+              </PickLines>
+            </div>
             <ListStrip title="Needs someone">{number(needs)}</ListStrip>
             {needs ? (
               <PickLines label="Needs someone">
@@ -352,72 +385,34 @@ function Home({
                 <Said>Nothing. phlo says so here when something does.</Said>
               </ListPad>
             )}
-            {slow.length ? (
-              <>
-                <ListStrip title="Slower than usual">
-                  {number(slow.length)}
-                </ListStrip>
-                <PickLines label="Slower than usual">
-                  {slow.map((run) => (
-                    <PickLine
-                      key={run.run_id}
-                      mark={<StateMark tone="now" />}
-                      title={runName({ ...run, job_id: 'A job' })}
-                      when={span(run.elapsed_seconds)}
-                      {...line(`run:${run.run_id}`)}
-                    >
-                      {run.usual_seconds === null
-                        ? ''
-                        : `Usually ${span(run.usual_seconds)}. `}
-                      {run.doing}
-                    </PickLine>
-                  ))}
-                </PickLines>
-              </>
-            ) : null}
-            {fixed.length ? (
-              <>
-                <ListStrip title="Over in the last 24 hours">
-                  {number(fixed.length)}
-                </ListStrip>
-                <PickLines label="Over in the last 24 hours">
-                  {fixed.map((reason) => (
-                    <PickLine
-                      key={reason.id}
-                      mark={<StateMark tone="ok" />}
-                      title={reason.title}
-                      when={ago(reason.last_failed_at, now)}
-                      {...line(`reason:${reason.id}`)}
-                    >
-                      {counted(reason.run_count, 'run')} failed.{' '}
-                      {overWords(reason)}
-                    </PickLine>
-                  ))}
-                </PickLines>
-              </>
-            ) : null}
+            <SlowRuns runs={slow} line={line} />
+            <Over reasons={fixed} now={now} line={line} />
             <TeamsBehind env={env} view={view} />
             <Later
               env={env}
               view={view}
-              unowned={teams.shown ? 0 : activity.tables.without_owner}
-              teams={teams.shown ?? undefined}
+              tables={activity.tables}
+              teams={teams.shown}
+              helperRuns={host?.helper.running ?? false}
             />
             <ComingUp env={env} upcoming={upcoming} zone={zone} />
+            <OnPhones>
+              <DayInFull {...day} />
+            </OnPhones>
           </>
         }
         detail={
-          picking.row ? (
-            <React.Fragment key={picking.row.id}>
-              {picking.row.pane({
-                previous: picking.previous,
-                next: picking.next,
-                onBack: () => open(undefined),
-              })}
-            </React.Fragment>
-          ) : (
-            <Calm env={env} view={view} activity={activity} services={all} />
-          )
+          <Beside always={<DaySide {...day} />} alone={picking.id === 'day'}>
+            {picking.row ? (
+              <React.Fragment key={picking.row.id}>
+                {picking.row.pane({
+                  previous: picking.previous,
+                  next: picking.next,
+                  onBack: () => open(undefined),
+                })}
+              </React.Fragment>
+            ) : null}
+          </Beside>
         }
       />
       {dialog}
@@ -425,7 +420,96 @@ function Home({
   )
 }
 
+/** What only a small screen shows below the list, since it has no room beside it. */
+function OnPhones({ children }: { children: React.ReactNode }) {
+  return useNarrow() ? <div className="@container">{children}</div> : null
+}
+
+/** What is picked, and what a wide screen always shows next to it. */
+function Beside({
+  always,
+  alone,
+  children,
+}: {
+  always: React.ReactNode
+  /** Show that below what is picked where there is no room next to it. */
+  alone: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <div className="grid min-h-full content-start @min-[1300px]:grid-cols-[minmax(0,1fr)_500px] @min-[1300px]:content-stretch">
+      <div className="@container min-w-0">{children}</div>
+      <div
+        className={cn(
+          '@container min-w-0 @min-[1300px]:block @min-[1300px]:border-l @min-[1300px]:border-line',
+          !alone && 'hidden',
+        )}
+      >
+        {always}
+      </div>
+    </div>
+  )
+}
+
 type LineProps = { picked: boolean; onPick: () => void }
+type LineOf = (id: string) => LineProps
+
+function SlowRuns({ runs, line }: { runs: Activity['running']; line: LineOf }) {
+  if (!runs.length) return null
+  return (
+    <>
+      <ListStrip title="Slower than usual">{number(runs.length)}</ListStrip>
+      <PickLines label="Slower than usual">
+        {runs.map((run) => (
+          <PickLine
+            key={run.run_id}
+            mark={<StateMark tone="now" />}
+            title={runName({ ...run, job_id: 'A job' })}
+            when={span(run.elapsed_seconds)}
+            {...line(`run:${run.run_id}`)}
+          >
+            {run.usual_seconds === null
+              ? ''
+              : `Usually ${span(run.usual_seconds)}. `}
+            {run.doing}
+          </PickLine>
+        ))}
+      </PickLines>
+    </>
+  )
+}
+
+function Over({
+  reasons,
+  now,
+  line,
+}: {
+  reasons: Array<FailureReason>
+  now: string
+  line: LineOf
+}) {
+  if (!reasons.length) return null
+  return (
+    <>
+      <ListStrip title="Over in the last 24 hours">
+        {number(reasons.length)}
+      </ListStrip>
+      <PickLines label="Over in the last 24 hours">
+        {reasons.map((reason) => (
+          <PickLine
+            key={reason.id}
+            mark={<StateMark tone="ok" />}
+            title={reason.title}
+            when={ago(reason.last_failed_at, now)}
+            {...line(`reason:${reason.id}`)}
+          >
+            {counted(reason.run_count, 'run')} failed. {overWords(reason)}
+          </PickLine>
+        ))}
+      </PickLines>
+    </>
+  )
+}
 
 function ProblemLine({
   problem: { reason, stopped, files, jobs },
@@ -479,57 +563,6 @@ function ServiceLine({
     >
       {detail ?? service.about}
     </PickLine>
-  )
-}
-
-/** Nothing needs anyone: how the rest is. */
-function Calm({
-  env,
-  view,
-  activity,
-  services,
-}: {
-  env: Env
-  view: HomeView
-  activity: Activity
-  services: Array<ServiceNow>
-}) {
-  const { worked, running, waiting } = activity.runs
-  const working = services.filter(({ mark }) => mark === 'ok').length
-  return (
-    <>
-      <PickHeader mark={<StateMark tone="ok" />} title={homeTitle(view, 0)}>
-        {homeRest(view)}
-      </PickHeader>
-      <Block title="The last 24 hours">
-        <Facts
-          keyWidth={96}
-          items={[
-            [
-              'Runs',
-              <Link key="runs" to="/runs" search={{ env }}>
-                {number(worked)} worked, {number(running)} running
-                {waiting ? `, ${number(waiting)} waiting` : ''}
-              </Link>,
-            ],
-            [
-              'Tables',
-              <Link key="tables" to="/assets" search={{ env }}>
-                {number(view.fresh)} of {number(view.total)} up to date
-              </Link>,
-            ],
-            [
-              'Services',
-              <Link key="services" to="/services" search={{ env }}>
-                {services.length
-                  ? `${number(working)} of ${number(services.length)} working`
-                  : 'None are watched'}
-              </Link>,
-            ],
-          ]}
-        />
-      </Block>
-    </>
   )
 }
 
@@ -631,58 +664,6 @@ function TeamsBehind({ env, view }: { env: Env; view: HomeView }) {
         ) : calm ? (
           <Line aside="None">
             The other {calm === 1 ? 'team' : `${number(calm)} teams`}
-          </Line>
-        ) : null}
-      </Lines>
-    </>
-  )
-}
-
-/** What can wait: tables that are late, and those that nobody owns. */
-function Later({
-  env,
-  view,
-  unowned,
-  teams,
-}: {
-  env: Env
-  view: HomeView
-  unowned: number
-  teams?: Array<string>
-}) {
-  if (!unowned && !view.late) return null
-  return (
-    <>
-      <ListStrip title="When you have a minute" />
-      <Lines label="When you have a minute" lined>
-        {view.late ? (
-          <Line
-            aside={
-              <TableListButton
-                env={env}
-                title="Tables that are late"
-                filter={{ state: 'late', teams }}
-              >
-                See which
-              </TableListButton>
-            }
-          >
-            {counted(view.late, 'table')} {are(view.late)} late
-          </Line>
-        ) : null}
-        {unowned ? (
-          <Line
-            aside={
-              <TableListButton
-                env={env}
-                title="Tables without an owner"
-                filter={{ owned: false }}
-              >
-                See which
-              </TableListButton>
-            }
-          >
-            {counted(unowned, 'table')} {are(unowned, 'has', 'have')} no owner
           </Line>
         ) : null}
       </Lines>
