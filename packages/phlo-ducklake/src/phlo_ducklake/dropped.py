@@ -118,7 +118,7 @@ def dropped_tables(
         "WHERE a.snapshot_id >= g.end_snapshot) AS noted FROM gone g "
         f"WHERE EXISTS (SELECT 1 FROM {metadata}.ducklake_snapshot b "
         "WHERE b.snapshot_id >= g.begin_snapshot AND b.snapshot_id < g.end_snapshot)) "
-        "SELECT d.table_id, d.schema_name || '.' || d.table_name, "
+        "SELECT d.table_id, d.schema_name, d.table_name, "
         "CAST(n.snapshot_time AS TIMESTAMPTZ), c.author, c.commit_extra_info "
         f"FROM dated d JOIN {metadata}.ducklake_snapshot n ON n.snapshot_id = d.noted "
         f"LEFT JOIN {metadata}.ducklake_snapshot_changes c ON c.snapshot_id = d.end_snapshot "
@@ -129,7 +129,8 @@ def dropped_tables(
         "ORDER BY d.end_snapshot DESC, d.table_id DESC"
     ).fetchall()
     seen: set[str] = set()
-    for table_id, name, dropped_at, author, extra in rows:
+    for table_id, schema, table_name, dropped_at, author, extra in rows:
+        name = str(TableName(schema, table_name))
         if (
             name in seen
             or int(table_id) in undone
@@ -150,9 +151,9 @@ def dropped_tables(
 def names_in_use(conn: Any, catalog: str, names: Collection[str]) -> set[str]:
     """Those of ``names`` that a table or a view has, whatever the case of its letters."""
     there = {
-        name
-        for (name,) in conn.execute(
-            "SELECT lower(table_schema || '.' || table_name) FROM information_schema.tables "
+        str(TableName(schema, table)).lower()
+        for schema, table in conn.execute(
+            "SELECT table_schema, table_name FROM information_schema.tables "
             "WHERE table_catalog = ?",
             [catalog],
         ).fetchall()

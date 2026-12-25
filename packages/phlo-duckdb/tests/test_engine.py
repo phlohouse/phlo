@@ -6,10 +6,12 @@ import contextlib
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import duckdb
 import pytest
+from phlo.cache_folders import is_cache
 from phlo.capabilities.interfaces import (
     EngineAttachment,
     EngineFilesystem,
@@ -21,7 +23,7 @@ from phlo.capabilities.interfaces import (
 from phlo.exceptions import PhloConfigError
 
 from phlo_duckdb import engine
-from phlo_duckdb.engine import DuckDBEngine, attach_sql, setup_statements
+from phlo_duckdb.engine import DuckDBEngine, attach_sql, load_extensions, setup_statements
 
 
 def test_attach_sql_quotes_values_and_skips_false_options() -> None:
@@ -507,3 +509,17 @@ def test_every_use_of_the_store_takes_its_turn(
     db.query("SELECT 1")
     db.execute("SELECT 1")
     assert turns == ["start", "end"] * 2
+
+
+def test_extensions_that_duckdb_installed_itself_stay_out_of_backups(tmp_path) -> None:
+    class Connection:
+        """Loads at once, as DuckDB does when it installs an extension by itself."""
+
+        def load_extension(self, _name: str) -> None:
+            (tmp_path / "v2").mkdir()
+
+        def execute(self, _sql: str):
+            return SimpleNamespace(fetchall=lambda: [(str(tmp_path),)])
+
+    load_extensions(cast(Any, Connection()), ("ducklake",))
+    assert is_cache(tmp_path)

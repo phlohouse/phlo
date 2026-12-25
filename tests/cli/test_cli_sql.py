@@ -36,6 +36,13 @@ def test_first_sql_verb_skips_leading_comments(sql: str, verb: str) -> None:
         # A literal that merely mentions DDL is data, not a mutation.
         ("SELECT 'DROP TABLE t' AS text_col", False),
         ("DROP TABLE t", True),
+        ("EXPLAIN DELETE FROM t", False),
+        ("EXPLAIN ANALYZE SELECT 1", False),
+        ("EXPLAIN ANALYZE DELETE FROM t", True),
+        ("/* why */ EXPLAIN ANALYZE VERBOSE INSERT INTO t SELECT 1", True),
+        ("EXPLAIN (ANALYZE, VERBOSE) DELETE FROM t", True),
+        ("COMMENT ON TABLE t IS 'x'", True),
+        ("UNDROP TABLE t", True),
     ],
 )
 def test_is_mutating_sql(sql: str, expected: bool) -> None:

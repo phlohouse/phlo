@@ -64,13 +64,19 @@ from phlo.hooks import (
 )
 from phlo.logging import get_logger
 from phlo.references import ref
-from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, parse_access_policies
+from phlo.security.access_policy import (
+    AccessPolicies,
+    TableAccessPolicy,
+    combined,
+    parse_access_policies,
+)
 from phlo.utils import dedupe_preserve_order
-from psycopg2 import sql
+from psycopg2 import Error, errorcodes, sql
 from psycopg2.extras import execute_values
 from pydantic import Field
 
 from phlo_trino._errors import iter_exception_chain
+from phlo_trino.access_control import in_catalog
 
 logger = get_logger(__name__)
 
@@ -489,24 +495,54 @@ def _copy_table(
                         break
                     execute_values(pg_cursor, insert_query, rows, page_size=batch_size)
                     row_count += len(rows)
-            pg_cursor.execute(
-                sql.SQL("DROP TABLE IF EXISTS {}.{}").format(
-                    sql.Identifier(target_schema), sql.Identifier(target_table)
-                )
-            )
-            pg_cursor.execute(
-                sql.SQL("ALTER TABLE {}.{} RENAME TO {}").format(
-                    sql.Identifier(target_schema),
-                    sql.Identifier(staging_table),
-                    sql.Identifier(target_table),
-                )
-            )
+            _put_in_place(pg_cursor, target_schema, staging_table, target_table)
         postgres.commit()
     except BaseException:
         postgres.rollback()
         raise
 
     return row_count, len(columns)
+
+
+def _put_in_place(cursor: Any, schema: str, staging: str, target: str) -> None:
+    """Give ``target`` the rows of ``staging``, in the transaction that ``cursor`` is in.
+
+    A table with the same columns stays and only gets other rows, so the views on
+    it, its grants and its indexes stay as well. Another one is replaced.
+    """
+    staged = sql.Identifier(schema, staging)
+    published = sql.Identifier(schema, target)
+    columns = _published_columns(cursor, schema, staging)
+    if columns and columns == _published_columns(cursor, schema, target):
+        names = sql.SQL(", ").join(sql.Identifier(name) for name, _type in columns)
+        cursor.execute(sql.SQL("DELETE FROM {}").format(published))
+        cursor.execute(
+            sql.SQL("INSERT INTO {} ({}) SELECT {} FROM {}").format(published, names, names, staged)
+        )
+        cursor.execute(sql.SQL("DROP TABLE {}").format(staged))
+        return
+    try:
+        cursor.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(published))
+    except Error as exc:
+        if exc.pgcode != errorcodes.DEPENDENT_OBJECTS_STILL_EXIST:
+            raise
+        raise RuntimeError(
+            f"The columns of {schema}.{target} changed, and views read it, so it cannot be "
+            f"replaced: {exc.diag.message_detail}. Drop them, publish again, and create them "
+            "again, for example with phlo postgrest generate-views."
+        ) from exc
+    cursor.execute(sql.SQL("ALTER TABLE {} RENAME TO {}").format(staged, sql.Identifier(target)))
+
+
+def _published_columns(cursor: Any, schema: str, table: str) -> list[tuple[str, str]]:
+    cursor.execute(
+        "SELECT a.attname, format_type(a.atttypid, a.atttypmod) FROM pg_attribute a"
+        " JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " WHERE n.nspname = %s AND c.relname = %s AND c.relkind = 'r'"
+        " AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum",
+        (schema, table),
+    )
+    return [(str(name), str(kind)) for name, kind in cursor.fetchall()]
 
 
 def _publishing_policies() -> AccessPolicies | None:
@@ -532,31 +568,22 @@ def _publishing_policies() -> AccessPolicies | None:
 def _protecting_policy(
     policies: AccessPolicies | None, source_table: str
 ) -> TableAccessPolicy | None:
-    """The table policy covering ``source_table``, if any.
+    """Everything that any policy hides of ``source_table``, or ``None``.
 
-    A name without a schema matches a policy on that table in any schema, so
-    an unqualified source errs toward the policy.
+    A name without a schema matches a policy on that table in any schema, and an
+    entry about a catalog holds for its branches, so a doubt errs toward the policy.
     """
     if policies is None:
         return None
-    parts = [part for part, _was_quoted in _split_trino_qualified_name(source_table)]
-    if len(parts) >= 2:
-        catalog = parts[-3] if len(parts) >= 3 else None
-        for entry in policies.tables:
-            if (
-                entry.schema_name.lower() == parts[-2].lower()
-                and entry.table_name.lower() == parts[-1].lower()
-                and (
-                    entry.catalog is None
-                    or catalog is None
-                    or entry.catalog.lower() == catalog.lower()
-                )
-            ):
-                return entry
-        return None
-    return next(
-        (entry for entry in policies.tables if entry.table_name.lower() == parts[-1].lower()),
-        None,
+    names = [part.lower() for part, _was_quoted in _split_trino_qualified_name(source_table)]
+    schema = names[-2] if len(names) >= 2 else None
+    catalog = names[-3] if len(names) >= 3 else None
+    return combined(
+        entry
+        for entry in policies.tables
+        if entry.table_name.lower() == names[-1]
+        and (schema is None or entry.schema_name.lower() == schema)
+        and (catalog is None or in_catalog(entry, catalog))
     )
 
 
@@ -743,6 +770,7 @@ _TRINO_TO_PG_SIMPLE: dict[str, str] = {
     "date": "date",
     "timestamp": "timestamp",
     "numeric": "numeric",
+    "varbinary": "bytea",
 }
 
 _TRINO_JSON_TYPES = {"json", "array", "map", "row"}

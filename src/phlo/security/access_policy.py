@@ -113,6 +113,8 @@ class TableAccessPolicy(BaseModel):
             _identifier(column, "column name")
             if not expression.strip():
                 raise ValueError(f"the mask for {column} must not be empty")
+        if len({column.lower() for column in value}) < len(value):
+            raise ValueError("the same column has two masks, in capitals and without")
         return value
 
     @field_validator("row_filter")

@@ -24,8 +24,10 @@ class FakeClickHouse(ClickHouseResource):
 
     def execute(self, sql, params=None, schema=None):  # type: ignore[override]  # reason: test double skips the server
         if "system.dropped_tables" in sql:
+            assert "FROM system.databases" in sql
             return [
                 ["raw", "_tmp_replace_1", "u3", UNTIL, 480],
+                ["raw", ".inner_id.0b1c", "u4", UNTIL, 480],
                 ["raw", "orders", "u2", UNTIL, 480],
                 ["raw", "orders", "u1", UNTIL - 60, 480],
                 ["raw", "items", "u0", UNTIL - 120, 480],

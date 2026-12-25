@@ -20,10 +20,12 @@ from pydantic import ValidationError
 from phlo.plugins.observatory_settings import (
     InMemorySettingsService,
     ObservatorySettingsStorageConfig,
+    OperationalSettings,
     SettingsScope,
     SettingsStore,
     StorageUnavailableError,
     _reset_memory_service,
+    get_operational_settings,
     get_settings_service,
 )
 
@@ -206,3 +208,52 @@ def test_global_and_extension_use_same_capability() -> None:
     assert mock_store.get.call_count == 2
     mock_store.get.assert_any_call(SettingsScope.GLOBAL, "observatory.core")
     mock_store.get.assert_any_call(SettingsScope.EXTENSION, "observatory.extension.demo")
+
+
+# ---------------------------------------------------------------------------
+# A project without a database
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def puddle(tmp_path, monkeypatch):
+    for name in ("POSTGRES_HOST", "POSTGRES_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+
+    def write(extra: str = "", env: str = "") -> None:
+        (tmp_path / "phlo.yaml").write_text(
+            f"name: puddle\ninfrastructure:\n  container_backend: none\n{extra}"
+        )
+        (tmp_path / ".phlo").mkdir(exist_ok=True)
+        (tmp_path / ".phlo" / ".env.local").write_text(env)
+
+    return write
+
+
+def test_a_project_without_a_database_has_the_default_settings(puddle) -> None:
+    puddle()
+    assert get_operational_settings() == OperationalSettings()
+
+
+@pytest.mark.parametrize(
+    ("extra", "env"),
+    [
+        ("services:\n  enabled: [postgres]\n", ""),
+        ("", "POSTGRES_HOST=db.example.com\n"),
+        ("", "POSTGRES_PASSWORD=not-the-default\n"),
+        ("", "PHLO_OBSERVATORY_SETTINGS_DB_URL=postgresql://db.example.com/x\n"),
+    ],
+)
+def test_a_database_that_is_configured_still_has_to_answer(puddle, extra, env) -> None:
+    puddle(extra, env)
+    with pytest.raises(StorageUnavailableError):
+        get_operational_settings()
+
+
+def test_a_project_with_containers_still_needs_its_database(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text("name: lakehouse\n")
+    with pytest.raises(StorageUnavailableError):
+        get_operational_settings()

@@ -105,7 +105,9 @@ Copies elsewhere, such as backups and exports, are not touched.
 | Delta | Delta `DELETE` | Deletes files that only old versions use |
 | ClickHouse | `ALTER TABLE ... DELETE` | Not needed. ClickHouse keeps no old versions, so rows are gone at once |
 
-The column can be a date or a timestamp. In DuckLake, Delta and ClickHouse it can also be text such as `2026-12-01`.
+The column can be a date or a timestamp. In DuckLake, Delta and ClickHouse it can also be text such as `2026-12-01`. Retention stops and deletes nothing if any text starts another way, such as `25/12/2026`, because such text does not sort by age.
+
+In DuckLake, `snapshots` also writes the files that held deleted rows again without them. DuckLake's catalogue keeps the smallest and largest value of each column, and one of these can still come from a deleted row.
 
 A plugin for another store can support this by declaring `supports_row_delete`, and `supports_snapshot_expiry` for `snapshots`.
 

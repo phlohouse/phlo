@@ -132,7 +132,11 @@ class TrinoGovernanceBackend:
         _validate_identifier(policy.table_pattern, "table_pattern")
         _validate_identifier(policy.principal, "principal")
         if policy.columns:
-            logger.warning("trino_governance_column_grants_unsupported", columns=policy.columns)
+            raise ValueError(
+                f"Trino cannot limit {action} on {policy.table_pattern} to the columns "
+                f"{', '.join(policy.columns)}, and without the limit it would cover all of them. "
+                "Hide columns with column_masks in access_policies instead."
+            )
 
         table_ref = _quote_qualified_identifier(policy.table_pattern)
         principal_ref = _quote_identifier(policy.principal)

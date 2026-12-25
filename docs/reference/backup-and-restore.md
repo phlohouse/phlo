@@ -139,7 +139,7 @@ backup:
     remote: false     # true also prunes backup.remote
 ```
 
-A set is kept when any rule keeps it. Whatever the rules say, pruning never deletes the newest whole set, a set whose manifest cannot be read, or a set a saved upgrade can still roll back to. `phlo backup run` prunes after each backup; `phlo backup prune` shows the plan and deletes with `--apply`. Without a policy nothing is ever deleted. A set whose last check found damage does not count towards `keep_last`, and with `--apply` the newest kept set is read back before older ones go. In a bucket, only sets whose manifest names this project are considered.
+A set is kept when any rule keeps it. Whatever the rules say, pruning never deletes the newest whole set, a set whose manifest cannot be read, or a set a saved upgrade can still roll back to. `phlo backup run` prunes after each backup; `phlo backup prune` shows the plan and deletes with `--apply`. Without a policy nothing is ever deleted. A set whose last check found damage does not count towards `keep_last`, and with `--apply` the newest kept set is read back before older ones go. In a bucket, only sets whose manifest names this project are considered, and the newest kept set counts only when all its files are there in full size.
 
 ## Point-in-time recovery (opt-in)
 

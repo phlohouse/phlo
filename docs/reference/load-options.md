@@ -107,6 +107,9 @@ Without the option, [`schema_policy`](#how-rows-are-fitted-to-the-table) decides
 
 In all three, Phlo puts the columns in the table's order and fills missing optional columns with empty values. A missing required column fails the load.
 
+- In DuckLake, a new column in which every value is empty is not added yet, because its type is not known. It is added with its first value.
+- In DuckLake, a column whose name differs from the table's only in capitals, such as `ID` and `id`, fails the load.
+
 | Conversion | Allowed |
 | --- | --- |
 | A small whole number to a bigger type | Yes |

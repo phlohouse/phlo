@@ -21,7 +21,7 @@ def overview(project_dir: Path) -> dict[str, Any]:
     remote = config.remote
     return {
         "backups": [
-            {**row, "checked": checks.get(str(row["backup_id"]))} for row in list_backups(root)
+            {**row, "checked": checks.get(Path(row["path"]).name)} for row in list_backups(root)
         ],
         "schedule": schedule_report(root, config),
         "keep_days": config.retention.keep_days if config.retention else None,
