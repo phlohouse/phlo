@@ -37,13 +37,17 @@ const done = {
 const none: Array<never> = []
 const open = (
   sql?: string,
-  { key = sql ?? '', saved = none, savedId = '' } = {},
+  {
+    key = sql,
+    saved = none,
+    savedId,
+  }: { key?: string; saved?: Array<SavedQuery>; savedId?: string } = {},
 ) =>
   renderHook(() =>
     useQueries({
       env: 'prod',
       actor: 'me',
-      cacheKey: key,
+      cacheKey: key ?? '',
       sql,
       savedId,
       tables: none,

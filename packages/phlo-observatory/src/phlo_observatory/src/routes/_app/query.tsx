@@ -143,6 +143,7 @@ function BelowTables({
       ) : null}
       <Fold
         title="What was asked before"
+        className="[&>summary]:px-2"
         onToggle={(event) => setAsked(event.currentTarget.open)}
       >
         {asked ? (

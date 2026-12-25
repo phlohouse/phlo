@@ -710,7 +710,7 @@ async def _execute_session(session: QuerySession) -> None:
             str(exc)
             if session.change is not None
             else f"The query took longer than {_QUERY_BUDGET.seconds:.0f} seconds, or its answer is too "
-            "big to show. Ask for fewer columns or rows."
+            "big. Ask for fewer columns or rows."
         )
     except ReadOnlyQueryRejected as exc:
         session.status = "cancelled" if session.cancel_requested else "failed"

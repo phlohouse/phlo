@@ -270,7 +270,7 @@ function Blocked({ why, canEdit }: { why: string; canEdit: boolean }) {
   return (
     <>
       {why.replace(/[^.]*$/, '').trim()} {still} Add them with:
-      <div className="mt-1.5 max-w-[640px]">
+      <div className="mt-1.5 max-w-[640px] text-foreground">
         <CommandLine command={command} />
       </div>
     </>

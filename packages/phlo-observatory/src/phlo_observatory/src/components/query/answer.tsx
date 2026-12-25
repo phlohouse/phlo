@@ -476,18 +476,22 @@ export function KeepBar({
       </div>
     )
   const { result } = tab.session
+  // What only looks is no query, so neither a table nor a cell can hold it.
+  const onlyLooks = /^\s*(?:describe|desc|show|explain)\b/i.test(
+    tab.submittedSql ?? '',
+  )
   if (!result?.rows.length || tab.mode === 'plan') return null
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-1">
       <span className="mr-auto text-[12.5px] text-muted-foreground">
         Want to keep this answer?
       </span>
-      {onNotebook ? (
+      {onNotebook && !onlyLooks ? (
         <Button variant="outline" onClick={onNotebook}>
           Add to a notebook
         </Button>
       ) : null}
-      {onTable ? (
+      {onTable && !onlyLooks ? (
         <Button variant="outline" onClick={onTable}>
           <TableIcon /> Make it a table
         </Button>

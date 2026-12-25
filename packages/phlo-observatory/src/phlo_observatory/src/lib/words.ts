@@ -56,9 +56,14 @@ export function memory(bytes: number, limit: number | null) {
   return `${used}${limit ? ` of ${Number((limit / unit).toFixed(1))}` : ''} ${small ? 'MB' : 'GB'}`
 }
 
+/** What browsers say when nothing answers at all. */
+const noAnswer = /^(?:Failed to fetch|Load failed|NetworkError\b)/
+
 /** Why something did not work, for the person who asked for it. */
 export const errorWords = (error: unknown) =>
-  error instanceof Error
-    ? // The explanation is enough here; an error without one keeps its reference.
-      error.message.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '')
-    : 'It did not work. Try it again.'
+  !(error instanceof Error)
+    ? 'It did not work. Try it again.'
+    : noAnswer.test(error.message)
+      ? 'Observatory did not answer. It may be starting again, so try it in a moment.'
+      : // The explanation is enough here; an error without one keeps its reference.
+        error.message.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '')

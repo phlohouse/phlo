@@ -78,7 +78,14 @@ function useTabs() {
   }
 }
 
-export function TerminalsProvider({ children }: { children: React.ReactNode }) {
+export function TerminalsProvider({
+  role = null,
+  children,
+}: {
+  /** The role someone works in. Another one may or may not have terminals. */
+  role?: string | null
+  children: React.ReactNode
+}) {
   const { tabs, active, pick, add, remove, ended } = useTabs()
   const [access, setAccess] = React.useState<Terminals | null>()
   const [unknown, setUnknown] = React.useState<string | null>(null)
@@ -100,7 +107,7 @@ export function TerminalsProvider({ children }: { children: React.ReactNode }) {
       setUnknown(errorWords(reason))
     }
   }, [add])
-  React.useEffect(() => void look(), [look])
+  React.useEffect(() => void look(), [look, role])
 
   const open = async () => {
     setOpening(true)
