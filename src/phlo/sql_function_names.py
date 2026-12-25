@@ -227,8 +227,8 @@ cast coalesce columns current_catalog current_schema current_time current_timest
 exists extract grouping localtime localtimestamp overlay position substring trim try try_cast
 """
 
+# Upper-case names by sqlglot dialect, for the engines whose list phlo has.
 FUNCTIONS = {
     "duckdb": frozenset((_DUCKDB + _DUCKDB_GRAMMAR).upper().split()),
     "trino": frozenset((_TRINO + _TRINO_GRAMMAR).upper().split()),
 }
-"""Upper-case names by sqlglot dialect, for the engines whose list phlo has."""
