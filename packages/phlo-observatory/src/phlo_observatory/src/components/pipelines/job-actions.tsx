@@ -125,11 +125,9 @@ function Launch({
             onChange={(event) => setText(event.target.value)}
             placeholder={asked.example}
             aria-invalid={asked.wrong !== null}
-            aria-describedby="partition-help"
             maxLength={256}
           />
           <span
-            id="partition-help"
             aria-live="polite"
             className={
               asked.wrong
