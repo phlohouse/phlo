@@ -21,20 +21,25 @@ destination records.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+import json
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+import pyarrow as pa
 from phlo.capabilities import AssetSpec, MaterializeResult, RunSpec
-from phlo.capabilities.interfaces import SourceOffsetRange
+from phlo.capabilities.interfaces import SourceOffsetRange, TableSchemaObserver
 from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.tables import table_exists
 from phlo.logging import get_logger, log_event
+from phlo.operations.arrow_types import conform_table
 
 from phlo_kafka.checkpoints import KafkaCheckpointAdapter
+from phlo_kafka.resource import UnreadableMessage
+from phlo_kafka.schema_policy import check_declared_types, evaluate_field_types, records_table
 from phlo_kafka.settings import get_settings
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
@@ -78,6 +83,9 @@ class KafkaConsumerConfig:
         """Return the dead-letter topic, deriving one from settings by default."""
         if self.dead_letter_topic:
             return self.dead_letter_topic
+        if self.topic_pattern.startswith("^"):
+            # A pattern over several topics is no topic name.
+            return get_settings().dead_letter_topic(self.name)
         return get_settings().dead_letter_topic(self.topic_pattern)
 
 
@@ -99,12 +107,49 @@ def _validate_consumer_config(config: KafkaConsumerConfig) -> None:
             ),
             suggestions=[f"Name the destination as namespace.table, e.g. 'raw.{table}'."],
         )
+    check_declared_types(config.schema)
 
 
 def _release_field(record: Any, name: str) -> Any:
     if isinstance(record, dict):
         return record.get(name)
     return getattr(record, name, None)
+
+
+def _latest_per_key(
+    records: list[dict[str, Any]], unique_key: list[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Return the last record of each key, and the records that have no key to merge on."""
+    latest: dict[str, dict[str, Any]] = {}
+    keyless: list[dict[str, Any]] = []
+    for record in records:
+        key = [record.get(name) for name in unique_key]
+        if any(value is None for value in key):
+            keyless.append(record)
+        else:
+            latest[json.dumps(key)] = record
+    return list(latest.values()), keyless
+
+
+def _dead_letter(
+    config: KafkaConsumerConfig,
+    unusable: Sequence[dict[str, Any] | UnreadableMessage],
+    sink: Callable[[str, Sequence[dict[str, Any] | UnreadableMessage]], int] | None,
+) -> None:
+    """Send what can be no row to the dead-letter topic; raises when it cannot."""
+    if not unusable:
+        return
+    if sink is None:
+        raise RuntimeError(f"No dead-letter topic takes {len(unusable)} unusable messages")
+    topic = config.resolved_dead_letter_topic()
+    sink(topic, unusable)
+    log_event(
+        get_logger(__name__),
+        "warning",
+        "kafka_messages_dead_lettered",
+        topic=topic,
+        messages=len(unusable),
+    )
 
 
 def ingest_batch(
@@ -115,7 +160,9 @@ def ingest_batch(
     checkpoint_adapter: KafkaCheckpointAdapter,
     stager: Callable[[str, list[dict[str, Any]]], dict[str, Any]],
     promoter: Callable[[str], list[Any]] | None = None,
-    dead_letter_sink: Callable[[str, list[dict[str, Any]]], int] | None = None,
+    dead_letter_sink: Callable[[str, Sequence[dict[str, Any] | UnreadableMessage]], int]
+    | None = None,
+    unreadable: Sequence[UnreadableMessage] = (),
     known_fields: dict[str, str] | None = None,
     logger: Any = None,
 ) -> dict[str, Any]:
@@ -124,13 +171,28 @@ def ingest_batch(
     ``stager(checkpoint_id, records)`` lands the batch and returns at least
     ``snapshot_id``; ``promoter(checkpoint_id)`` (snapshot strategy only)
     advances the release pointer and must return exactly one snapshot-bound
-    release matching the destination table and checkpoint release id. On any failure
+    release matching the destination table and checkpoint release id. Messages that
+    cannot be read, and records without a unique key, go to the dead-letter topic
+    and the rest of the batch goes on. On any failure
     the checkpoint is marked failed and its offsets stay uncommitted so the
     range replays into an idempotent stage.
     """
     logger = logger or get_logger(__name__)
-    if not records:
+    if not ranges:
         return {"checkpoint_id": None, "status": "no_data", "rows": 0, "dead_lettered": 0}
+
+    rows, keyless = _latest_per_key(records, config.unique_key)
+    unusable = [*unreadable, *keyless]
+    if not rows:
+        # No snapshot to tie a checkpoint to: only the offsets move on.
+        _dead_letter(config, unusable, dead_letter_sink)
+        return {
+            "checkpoint_id": None,
+            "status": "no_rows",
+            "rows": 0,
+            "dead_lettered": len(unusable),
+            "ranges": [asdict(item) for item in ranges],
+        }
 
     checkpoint = checkpoint_adapter.claim_ranges(
         target_table=config.destination_table, ranges=ranges
@@ -151,15 +213,19 @@ def ingest_batch(
             "ranges": [asdict(item) for item in checkpoint.ranges],
         }
 
-    # Audit: schema policy. Incompatible changes dead-letter the batch and
+    # Audit: schema policy. Incompatible changes dead-letter their records and
     # retain the offsets uncommitted (the checkpoint stays open).
-    from phlo_kafka.schema_policy import evaluate_field_types
-
-    decision = evaluate_field_types(existing_schema=known_fields or {}, records=records)
+    decision = evaluate_field_types(existing_schema=known_fields or {}, records=rows)
     if decision.decision == "incompatible":
         dead_lettered = 0
-        if dead_letter_sink is not None:
-            dead_lettered = dead_letter_sink(config.resolved_dead_letter_topic(), records)
+        # A halted batch is read again on every run; its records are sent once.
+        already_sent = (
+            checkpoint.status == "failed" and checkpoint.failure_reason == decision.reason
+        )
+        if dead_letter_sink is not None and not already_sent:
+            dead_lettered = dead_letter_sink(
+                config.resolved_dead_letter_topic(), decision.offending
+            )
         checkpoint_adapter.fail(
             checkpoint_id=checkpoint.checkpoint_id,
             reason=decision.reason or "schema policy",
@@ -179,10 +245,19 @@ def ingest_batch(
             "dead_lettered": dead_lettered,
         }
 
+    # Before the merge, so that a message is never both committed and lost.
+    try:
+        _dead_letter(config, unusable, dead_letter_sink)
+    except Exception as exc:
+        checkpoint_adapter.fail(
+            checkpoint_id=checkpoint.checkpoint_id, reason=f"dead-letter failed: {exc}"
+        )
+        raise
+
     # Stage: idempotent unique-key merge into the candidate (snapshot
     # strategy) or the destination (legacy table-store path).
     try:
-        stage_result = stager(checkpoint.checkpoint_id, records) or {}
+        stage_result = stager(checkpoint.checkpoint_id, rows) or {}
         snapshot_id = stage_result.get("snapshot_id")
     except Exception as exc:
         checkpoint_adapter.fail(
@@ -229,17 +304,9 @@ def ingest_batch(
         "status": "committed",
         "snapshot_id": released_snapshot,
         "release_id": release_id,
-        "rows": stage_result.get("rows_merged", stage_result.get("appended", len(records))),
-        "dead_lettered": 0,
-        "ranges": [
-            {
-                "topic": item.topic,
-                "partition": item.partition,
-                "start_offset": item.start_offset,
-                "end_offset": item.end_offset,
-            }
-            for item in ranges
-        ],
+        "rows": stage_result.get("rows_merged", stage_result.get("appended", len(rows))),
+        "dead_lettered": len(unusable),
+        "ranges": [asdict(item) for item in ranges],
     }
 
 
@@ -281,6 +348,12 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
 
         return stager
 
+    if len(config.unique_key) > 1:
+        raise PhloConfigError(
+            message=f"Kafka consumer {config.name!r} has {len(config.unique_key)} unique_key "
+            "fields, and the table store merges on one",
+            suggestions=["Give each record one field that identifies its row"],
+        )
     policy_kwargs = schema_policy_kwargs(
         table_store,
         config.schema_policy,
@@ -292,16 +365,29 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
         import tempfile
         from pathlib import Path
 
-        import pyarrow as pa
         import pyarrow.parquet as pq
 
         with tempfile.TemporaryDirectory(prefix="phlo-kafka-stage-") as tmp:
             path = Path(tmp) / "batch.parquet"
-            batch = pa.Table.from_pylist(records)
+            batch = records_table(records, config.schema)
+            known = (
+                table_store.observe_table_schema(table_name=config.destination_table)
+                if isinstance(table_store, TableSchemaObserver)
+                else None
+            )
+            if known is not None:
+                # JSON has one kind of number, so a batch of whole numbers fits a float column.
+                batch = conform_table(batch, known)
+            # A field that is only ever null has no type yet.
+            batch = batch.select(
+                [item.name for item in batch.schema if not pa.types.is_null(item.type)]
+            )
             pq.write_table(batch, path)
             # The first batch creates the destination from the records' own
             # schema; later batches go through the merge's schema policy.
-            if not table_exists(config.destination_table, table_store=table_store):
+            if known is None and not table_exists(
+                config.destination_table, table_store=table_store
+            ):
                 table_store.ensure_table(
                     table_name=config.destination_table,
                     schema=batch.schema,
@@ -310,7 +396,7 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
             result = table_store.merge_parquet(
                 table_name=config.destination_table,
                 data_path=str(path),
-                unique_key=",".join(config.unique_key),
+                unique_key=config.unique_key[0],
                 **policy_kwargs,
             )
             observed = table_store.observe_table_state(table_name=config.destination_table)
@@ -340,11 +426,6 @@ def _build_asset_run(
             from phlo_kafka.resource import KafkaResource
 
             client = KafkaResource()
-        records, ranges = client.consume(
-            topic_pattern=config.topic_pattern,
-            group_id=config.resolved_group_id(),
-            max_records=config.max_records_per_batch,
-        )
         promotion_catalog = _resolve_promotion_catalog()
         table_store = None
         if promotion_catalog is None:
@@ -355,16 +436,23 @@ def _build_asset_run(
                     suggestions=["Install phlo-iceberg to write Kafka batches to Iceberg."],
                 )
             table_store = resolution.provider
+        stager = _make_stager(config, promotion_catalog, table_store)
+        batch = client.consume(
+            topic_pattern=config.topic_pattern,
+            group_id=config.resolved_group_id(),
+            max_records=config.max_records_per_batch,
+        )
         checkpoint_adapter = KafkaCheckpointAdapter(
             source_id=f"kafka:{config.topic_pattern}",
             group_id=config.resolved_group_id(),
         )
         evidence = ingest_batch(
             config=config,
-            records=records,
-            ranges=ranges,
+            records=batch.records,
+            ranges=batch.ranges,
+            unreadable=batch.unreadable,
             checkpoint_adapter=checkpoint_adapter,
-            stager=_make_stager(config, promotion_catalog, table_store),
+            stager=stager,
             promoter=(
                 (
                     lambda checkpoint_id: promotion_catalog.promote_candidates(
@@ -384,7 +472,7 @@ def _build_asset_run(
         )
         # Kafka offsets are committed only after the checkpoint committed;
         # a crash before this point replays the range into an idempotent merge.
-        if evidence.get("status") in {"committed", "already_committed"} and hasattr(
+        if evidence.get("status") in {"committed", "already_committed", "no_rows"} and hasattr(
             client, "commit_offsets"
         ):
             committed_ranges = [SourceOffsetRange(**item) for item in evidence["ranges"]]
@@ -401,10 +489,12 @@ def _build_asset_run(
                 "dead_lettered": evidence.get("dead_lettered", 0),
                 "offset_ranges": evidence.get("ranges", []),
                 "status": evidence.get("status"),
+                **({"error": evidence["reason"]} if evidence.get("reason") else {}),
             },
             status=(
                 "ok"
-                if evidence.get("status") in {"committed", "already_committed", "no_data"}
+                if evidence.get("status")
+                in {"committed", "already_committed", "no_rows", "no_data"}
                 else "failure"
             ),
         )
@@ -424,14 +514,21 @@ def phlo_kafka_consumer(
     schema: dict[str, str] | None = None,
     dead_letter_topic: str | None = None,
     max_records_per_batch: int = 10_000,
+    cron: str | None = None,
+    freshness_hours: tuple[int, int] | None = None,
+    max_runtime_seconds: int = 3600,
+    max_retries: int = 1,
+    retry_delay_seconds: int = 30,
     description: str | None = None,
     client_factory: Callable[[], Any] | None = None,
 ) -> AssetSpec:
     """Register a Kafka consumer asset and return its specification.
 
-    ``schema`` declares the destination's known field types (used by the
-    schema policy to halt on incompatible changes); new fields are additive
-    compatible and pass through.
+    ``schema`` declares the destination's known field types, such as ``long``,
+    ``double``, ``string`` or ``boolean``: they set the table's column types, and a
+    value that does not fit halts the consumer. New fields are additive compatible
+    and pass through. Each run reads one batch of up to ``max_records_per_batch``
+    messages; ``cron`` says when to run.
     """
     normalized_key = [unique_key] if isinstance(unique_key, str) else list(unique_key)
     config = KafkaConsumerConfig(
@@ -476,11 +573,11 @@ def phlo_kafka_consumer(
         resources=set(),
         run=RunSpec(
             fn=_build_asset_run(config, client_factory=client_factory),
-            max_runtime_seconds=3600,
-            max_retries=1,
-            retry_delay_seconds=30,
-            cron=None,
-            freshness_hours=None,
+            max_runtime_seconds=max_runtime_seconds,
+            max_retries=max_retries,
+            retry_delay_seconds=retry_delay_seconds,
+            cron=cron,
+            freshness_hours=freshness_hours,
         ),
         checks=[],
     )

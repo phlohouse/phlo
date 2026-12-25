@@ -24,6 +24,7 @@ from phlo_kafka.assets import (
     phlo_kafka_consumer,
 )
 from phlo_kafka.checkpoints import KafkaCheckpointAdapter, idempotency_key
+from phlo_kafka.resource import ConsumedBatch, UnreadableMessage
 
 
 def test_legacy_stager_default_keeps_existing_call_signature():
@@ -353,7 +354,7 @@ def test_ingest_batch_empty_records_is_no_data() -> None:
     evidence = ingest_batch(
         config=_config(),
         records=[],
-        ranges=_ranges(),
+        ranges=[],
         checkpoint_adapter=KafkaCheckpointAdapter(
             source_id="kafka:events", group_id="g", store=RecordingStore()
         ),
@@ -397,7 +398,7 @@ def test_registered_asset_exposes_provider_neutral_metadata() -> None:
             self.committed: list[str] = []
 
         def consume(self, *, topic_pattern, group_id, max_records):
-            return [{"event_id": "e1", "count": 1}], _ranges()
+            return ConsumedBatch([{"event_id": "e1", "count": 1}], _ranges())
 
         def dead_letter_sink(self, topic, records):
             return 0
@@ -507,7 +508,7 @@ def test_asset_scopes_promotion_and_retries_without_committing_offsets(monkeypat
         committed = []
 
         def consume(self, **kwargs):
-            return [{"event_id": "e1"}], _ranges()
+            return ConsumedBatch([{"event_id": "e1"}], _ranges())
 
         def commit_offsets(self, ranges, *, group_id):
             assert store.records["cp-0"].status == "committed"
@@ -602,7 +603,7 @@ def test_asset_recovers_offset_commit_without_skipping_new_records(monkeypatch, 
         committed = []
 
         def consume(self, **kwargs):
-            return self.records, self.ranges
+            return ConsumedBatch(self.records, self.ranges)
 
         def commit_offsets(self, ranges, *, group_id):
             assert any(
@@ -651,3 +652,111 @@ def test_asset_recovers_offset_commit_without_skipping_new_records(monkeypatch, 
         assert table_store.revision == (2 if changed_batch else 1)
     finally:
         clear_kafka_assets()
+
+
+def _ingest(store, records, *, unreadable=(), sink=None, stager=None, schema=None):
+    return ingest_batch(
+        config=_config(),
+        records=records,
+        ranges=_ranges(),
+        unreadable=unreadable,
+        checkpoint_adapter=KafkaCheckpointAdapter(
+            source_id="kafka:events", group_id="g", store=store
+        ),
+        stager=stager or (lambda checkpoint_id, rows: {"snapshot_id": 1, "rows_merged": len(rows)}),
+        dead_letter_sink=sink,
+        known_fields=schema,
+    )
+
+
+def test_unusable_messages_are_dead_lettered_and_the_rest_is_written() -> None:
+    """One message that is not JSON, or has no key, must not block the topic for good."""
+    bad = UnreadableMessage("events", 0, 101, b"\xff", "not JSON")
+    sent, written = [], []
+
+    def stager(checkpoint_id, rows):
+        written.extend(rows)
+        return {"snapshot_id": 1, "rows_merged": len(rows)}
+
+    records = [{"event_id": "e1", "n": 1}, {"n": 2}, {"event_id": "e1", "n": 3}]
+    evidence = _ingest(
+        DurableStore(),
+        records,
+        unreadable=[bad],
+        sink=lambda topic, rows: sent.extend(rows),
+        stager=stager,
+    )
+    assert (evidence["status"], evidence["dead_lettered"]) == ("committed", 2)
+    assert sent == [bad, {"n": 2}]
+    # The topic's last message for a key is the row.
+    assert written == [{"event_id": "e1", "n": 3}]
+
+
+def test_unusable_messages_stop_the_batch_when_no_topic_takes_them() -> None:
+    def sink(topic, rows):
+        raise RuntimeError("Kafka did not take 1 of 1 records")
+
+    store = DurableStore()
+    with pytest.raises(RuntimeError, match="did not take"):
+        _ingest(store, [{"event_id": "e1"}, {"n": 2}], sink=sink)
+    assert store.records["cp-0"].status == "failed"
+
+
+def test_a_batch_without_rows_only_moves_the_offsets_on() -> None:
+    store = DurableStore()
+    evidence = _ingest(store, [])
+    assert evidence["status"] == "no_rows"
+    assert [SourceOffsetRange(**item) for item in evidence["ranges"]] == _ranges()
+    assert store.records == {}
+
+
+def test_a_halted_batch_is_dead_lettered_once() -> None:
+    store, sent = DurableStore(), []
+
+    def sink(topic, rows):
+        sent.extend(rows)
+        return len(rows)
+
+    records = [{"event_id": "e1", "n": 1}, {"event_id": "e2", "n": "x"}]
+    for _ in range(2):
+        evidence = _ingest(store, records, sink=sink, schema={"n": "long"})
+        assert evidence["status"] == "dead_lettered"
+    assert sent == [{"event_id": "e2", "n": "x"}]
+
+
+def test_stager_fits_whole_numbers_to_the_tables_float_column() -> None:
+    import pyarrow as pa
+
+    from phlo_kafka.assets import _make_stager
+
+    class Store:
+        written = None
+
+        def observe_table_schema(self, *, table_name, override_ref=None):
+            return pa.schema([("id", pa.string()), ("n", pa.float64())])
+
+        def merge_parquet(self, *, table_name, data_path, unique_key):
+            self.written = pq.read_table(data_path)
+            return {"rows_inserted": 1}
+
+        def observe_table_state(self, **kwargs):
+            return SimpleNamespace(revision=1)
+
+    store = Store()
+    config = KafkaConsumerConfig("events", "raw", "events", "raw.events", ["id"])
+    _make_stager(config, None, store)("cp", [{"id": "a", "n": 1, "empty": None}])
+    assert store.written.schema.field("n").type == pa.float64()
+    assert store.written.column_names == ["id", "n"]
+
+
+def test_a_composite_key_is_refused_before_anything_is_read() -> None:
+    from phlo_kafka.assets import _make_stager
+
+    config = KafkaConsumerConfig("events", "raw", "events", "raw.events", ["a", "b"])
+    with pytest.raises(PhloConfigError, match="merges on one"):
+        _make_stager(config, None, SimpleNamespace())
+
+
+def test_a_pattern_of_topics_has_a_dead_letter_topic_with_a_valid_name() -> None:
+    config = KafkaConsumerConfig("orders", "raw", "^orders-.*", "raw.orders", ["id"])
+    assert config.resolved_dead_letter_topic() == "orders.dlq"
