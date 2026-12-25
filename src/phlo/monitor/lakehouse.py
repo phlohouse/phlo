@@ -246,10 +246,13 @@ def resolve_target(
     phlo-api, or the port phlo-api has on this computer in a stack without
     containers. Raises :class:`ApiError` when the stack has no phlo-api.
     """
-    from phlo.config.project import get_default_environment, runs_without_containers
+    from phlo.config.project import get_default_environment_ref, runs_without_containers
     from phlo.infrastructure.sign_in import project_env_values
 
-    environment = env or get_default_environment(project_root)
+    try:
+        environment = env or get_default_environment_ref(project_root)[0]
+    except ValueError as exc:
+        raise ApiError(f"Could not read the project's environments: {exc}") from exc
     if api_url:
         return ApiTarget(url=api_url.rstrip("/"), env=environment)
     if runs_without_containers(project_root):

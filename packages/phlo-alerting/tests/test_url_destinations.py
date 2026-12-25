@@ -90,6 +90,13 @@ def test_slack_message(posts) -> None:
     assert "Run: abc" in body["attachments"][0]["text"]
 
 
+def test_slack_shows_an_error_as_text_not_as_a_mention(posts) -> None:
+    calls, _ = posts
+    dest.SlackDestination().send(SLACK, _event(subject="<!channel> & <class 'int'>"))
+    text = calls[0][1]["attachments"][0]["text"]
+    assert "Subject: &lt;!channel&gt; &amp; &lt;class 'int'&gt;" in text
+
+
 def test_slack_rejects_a_non_webhook_path() -> None:
     with pytest.raises(ValueError):
         dest.SlackDestination().check("https://hooks.slack.com/other")
@@ -155,6 +162,13 @@ def test_email_uses_starttls_and_login(smtp) -> None:
     assert message["To"] == "a@example.com, b@example.com"
     assert message["From"] == "alerts@example.com"
     assert message["Subject"] == "[ERROR] Run failed: job"
+
+
+def test_email_keeps_the_plus_sign_of_an_address(smtp) -> None:
+    url = "smtp://mail.example.com?to=ops+phlo@example.com&from=phlo+dev@example.com"
+    dest.EmailDestination().send(url, _event())
+    message = smtp[0].messages[0]
+    assert (message["To"], message["From"]) == ("ops+phlo@example.com", "phlo+dev@example.com")
 
 
 def test_email_starttls_can_be_switched_off_explicitly(smtp) -> None:

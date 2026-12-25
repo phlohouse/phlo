@@ -82,6 +82,14 @@ class AlertEvent:
             "details": dict(self.details),
         }
 
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, Any]) -> AlertEvent:
+        """The event that :meth:`as_payload` wrote."""
+        values = dict(payload)
+        del values["schema"]
+        occurred_at = datetime.fromisoformat(values.pop("occurred_at"))
+        return cls(occurred_at=occurred_at, **values)
+
 
 class AlertDeliveryError(RuntimeError):
     """A destination could not deliver an alert. The message never holds the URL."""
@@ -89,7 +97,11 @@ class AlertDeliveryError(RuntimeError):
 
 @runtime_checkable
 class AlertDestination(Protocol):
-    """Delivers alerts to the URLs it recognises."""
+    """Delivers alerts to the URLs it recognises.
+
+    A destination whose URLs hold a credential where others have a host may add
+    ``label(url) -> str``, the name that output shows for the address.
+    """
 
     def match(self, url: str) -> int:
         """How specifically this destination handles ``url``: 0 for not at all.

@@ -88,6 +88,7 @@ func TestFormat(t *testing.T) {
 		span(125 * time.Minute):                       "2h 05m",
 		plural(1, "run", "runs") + plural(2, "", "s"): "runs",
 		short("0123456789"):                           "01234567",
+		short("manual__2026-12-24T01:00:00+00:00"):    "2d7295d2",
 		statusWord("QUEUED_UP"):                       "queued up",
 		ago("", time.Now()):                           "never",
 		ago("2026-12-17T10:00:00Z", time.Date(2026, 12, 17, 10, 5, 0, 0, time.UTC)): "5m ago",

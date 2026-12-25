@@ -58,6 +58,11 @@ def _post(url: str, payload: dict[str, Any], accepted: set[int] | None = None) -
         raise AlertDeliveryError(f"HTTP {response.status_code}")
 
 
+def _slack_text(text: str) -> str:
+    """Text that Slack shows as it is, not as a mention or a link."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 class WebhookDestination:
     """POST the ``phlo.alert.v1`` JSON event to any HTTP(S) endpoint."""
 
@@ -87,12 +92,12 @@ class SlackDestination:
 
     def send(self, url: str, event: AlertEvent) -> None:
         payload = {
-            "text": f"[{event.severity.upper()}] {event.title}",
+            "text": _slack_text(f"[{event.severity.upper()}] {event.title}"),
             "attachments": [
                 {
                     "color": _COLOURS.get(event.severity, "#999999"),
-                    "title": event.title,
-                    "text": "\n".join(_lines(event)),
+                    "title": _slack_text(event.title),
+                    "text": _slack_text("\n".join(_lines(event))),
                     "footer": f"phlo · {event.kind}",
                 }
             ],
@@ -109,6 +114,10 @@ class PagerDutyDestination:
     def check(self, url: str) -> None:
         if not urlsplit(url).netloc:
             raise ValueError("a PagerDuty URL looks like pagerduty://<routing key>")
+
+    def label(self, _url: str) -> str:
+        """What to call the address in output: the rest of it is the key."""
+        return "pagerduty://..."
 
     def send(self, url: str, event: AlertEvent) -> None:
         recovered = event.kind in ("service_recovered", "computer_recovered")
@@ -138,7 +147,8 @@ class EmailDestination:
     @staticmethod
     def _settings(url: str) -> dict[str, Any]:
         parts = urlsplit(url)
-        query = parse_qs(parts.query)
+        # A plus sign belongs to the address (ops+phlo@example.com); it is no space here.
+        query = parse_qs(parts.query.replace("+", "%2B"))
         recipients = [
             address.strip()
             for value in query.get("to", [])

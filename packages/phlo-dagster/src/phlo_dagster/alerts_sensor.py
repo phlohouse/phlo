@@ -9,9 +9,9 @@ moment it loads. Each tick it reads what changed since the last one:
 * runs waiting for approval and every installed alert source (such as
   service health), through :func:`phlo.alerts.collect_source_events`.
 
-Delivery goes through :func:`phlo.alerts.notify`. The cursor advances only
-after every alert was delivered, so a destination that is down gets the
-alert on a later tick instead of never (at-least-once delivery).
+Delivery goes through :func:`phlo.alerts.deliver`, which keeps what a destination
+does not take and sends it on a later tick. The cursor advances only once every
+alert is sent or kept, so none is lost (at-least-once delivery).
 """
 
 from __future__ import annotations
@@ -23,8 +23,9 @@ from typing import Any
 import dagster as dg
 from dagster._core.definitions.asset_checks.asset_check_evaluation import AssetCheckEvaluation
 from dagster._core.event_api import RunShardedEventsCursor
-from phlo.alerts import AlertEvent, collect_source_events, notify
+from phlo.alerts import AlertEvent, collect_source_events, deliver, deliver_waiting
 from phlo.capabilities.registry import get_capability_registry
+from phlo.exceptions import redact_sensitive_text
 from phlo.logging import get_logger
 from phlo.orchestrators.platform_jobs import freshness_events
 
@@ -50,10 +51,12 @@ def _latest_storage_id(instance: Any, event_type: Any) -> int:
 
 def _new_records(instance: Any, event_type: Any, after: int, since: datetime) -> list[Any]:
     cursor = RunShardedEventsCursor(id=after, run_updated_after=since)
+    storage = instance.event_log_storage
     return list(
-        instance.event_log_storage.get_event_records(
+        storage.get_event_records(
             dg.EventRecordsFilter(event_type=event_type, after_cursor=cursor),
-            limit=_PAGE_SIZE,
+            # Without ids to go on from, a page would be the same one each time.
+            limit=None if storage.is_run_sharded else _PAGE_SIZE,
             ascending=True,
         )
     )
@@ -78,7 +81,7 @@ def _step_error(instance: Any, run_id: str) -> str | None:
             while getattr(error, "cause", None) is not None:
                 error = error.cause
             step = entry.dagster_event.step_key or "step"
-            return f"{step}: {error.message.strip()}"
+            return f"{step}: {redact_sensitive_text(error.message.strip())}"
     return None
 
 
@@ -178,6 +181,7 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
     if not isinstance(cursor, dict):
         cursor = {}
 
+    deliver_waiting()
     events: list[AlertEvent] = []
     now = datetime.now(UTC)
     try:
@@ -191,6 +195,7 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
         awake_since = datetime.fromisoformat(cursor.get("awake_since") or now.isoformat())
     next_cursor: dict[str, Any] = {"at": now.isoformat(), "awake_since": awake_since.isoformat()}
     # Start from now: an operator turning alerts on wants news, not history.
+    found: dict[str, None] = {}
     for name, event_type, convert in (
         ("runs", dg.DagsterEventType.RUN_FAILURE, _run_failure_event),
         ("checks", dg.DagsterEventType.ASSET_CHECK_EVALUATION, _check_failure_event),
@@ -201,14 +206,21 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
         after = stored if isinstance(stored, int) else _latest_storage_id(instance, event_type)
         last = after
         for record in _new_records(instance, event_type, 0 if first else after, since):
+            last = max(last, int(record.storage_id))
             event = convert(instance, record)
-            if event is not None and event.key not in seen:
+            if event is None:
+                continue
+            found[event.key] = None
+            if event.key not in seen:
                 seen.append(event.key)
                 if not first:
                     events.append(event)
-            last = max(last, int(record.storage_id))
         next_cursor[name] = last
-    next_cursor["seen"] = seen[-_SEEN_LIMIT:]
+    # What this look found can be found again by the next one, however much it is.
+    next_cursor["seen"] = [
+        *(key for key in seen[-_SEEN_LIMIT:] if key not in found),
+        *found,
+    ]
 
     late_events, late = _late_assets(instance, now, awake_since)
     already = set(cursor.get("late") or [])
@@ -218,6 +230,6 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
     source_events, next_cursor["sources"] = collect_source_events(cursor.get("sources") or {})
     events.extend(source_events)
 
-    sent = notify(events) if events else 0
-    logger.info("phlo_alerts_tick", collected=len(events), sent=sent)
+    waiting = deliver(events)
+    logger.info("phlo_alerts_tick", collected=len(events), waiting=len(waiting))
     return dg.SensorResult(cursor=json.dumps(next_cursor, sort_keys=True))
