@@ -625,3 +625,18 @@ def test_waiting_for_a_lock_ends(shop):
     assert time.monotonic() - began < 5
     other.close()
     assert acquire_within(shop.locks, "one", 1)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "reason"),
+    [
+        (["a", "--select", "b"], "Give ASSET_NAME or --select, not both."),
+        (["a", "--timeout", "60"], "--timeout applies to --wait."),
+    ],
+)
+def test_materialize_refuses_options_that_do_not_go_together(here, asset, arguments, reason):
+    here.add(asset("a"), asset("b"))
+    result = _phlo(cli.materialize, *arguments)
+    assert result.exit_code == 2
+    assert reason in result.output
+    assert here.store.latest_assets() == {}

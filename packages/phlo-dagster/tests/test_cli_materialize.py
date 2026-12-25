@@ -1132,3 +1132,20 @@ def test_a_cancelled_several_partition_run_reports_cancelled_json(
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "cancelled"
     assert payload["reason_code"] == "cancelled"
+
+
+def test_materialize_refuses_an_asset_together_with_a_selection() -> None:
+    result = CliRunner().invoke(materialize, ["dlt_orders", "--select", "stg", "--dry-run"])
+
+    assert result.exit_code == 2
+    assert "Give ASSET_NAME or --select, not both." in result.output
+
+
+def test_wap_refuses_an_option_its_runs_do_not_carry(monkeypatch) -> None:
+    captured = _capture_launch(monkeypatch, keys=("dlt_orders",), partitioned=True)
+
+    result = CliRunner().invoke(materialize, ["dlt_orders", "--no-contract-refresh"])
+
+    assert result.exit_code == 2
+    assert "--no-contract-refresh does nothing" in result.output
+    assert "launch" not in captured

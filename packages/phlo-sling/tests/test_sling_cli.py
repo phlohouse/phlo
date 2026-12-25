@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import subprocess
 
+import pytest
 from click.testing import CliRunner
 
 from phlo_sling.cli_commands import conns_command, discover_command, run_command
@@ -169,3 +170,15 @@ def test_conns_command_hides_raw_native_sling_error(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "secret DSN" not in result.output
     assert "Native Sling connections unavailable. Run: sling conns list" in result.output
+
+
+@pytest.mark.parametrize("option", ["--source", "--target", "--stream", "--object", "--mode"])
+def test_run_command_refuses_ad_hoc_options_with_a_replication_file(tmp_path, option) -> None:
+    """The file says all of it, so an option that would be dropped is refused."""
+    replication = tmp_path / "replication.yaml"
+    replication.write_text("source: SRC\ntarget: TGT\n")
+
+    result = CliRunner().invoke(run_command, ["--replication", str(replication), option, "x"])
+
+    assert result.exit_code == 2
+    assert "names its own connections, streams and mode" in result.output

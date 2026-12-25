@@ -187,7 +187,7 @@ def status(
             stale_only=stale,
         )
         if not output_json and not errors:
-            _display_asset_status(asset_status, group=group, stale=stale)
+            _display_asset_status(asset_status)
 
     if show_services:
         service_status = _get_service_status()
@@ -719,11 +719,7 @@ _FRESHNESS_CELLS = {
 }
 
 
-def _display_asset_status(
-    assets: list[dict[str, Any]],
-    group: str | None = None,
-    stale: bool = False,
-) -> None:
+def _display_asset_status(assets: list[dict[str, Any]]) -> None:
     """Display asset status table."""
     if not assets:
         console.print("[yellow]No assets found[/yellow]")

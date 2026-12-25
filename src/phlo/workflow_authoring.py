@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.application.discovery import discover_capabilities
+from phlo.backup import cron as cron_schedules
 from phlo.capabilities.resolver import list_capabilities, resolve_capability
 
 
@@ -21,7 +22,11 @@ class WorkflowAuthoringError(RuntimeError):
     """Raised when a workflow authoring provider cannot complete a request."""
 
 
-class WorkflowProviderChoiceError(WorkflowAuthoringError):
+class WorkflowRequestError(WorkflowAuthoringError):
+    """Raised when the request itself is wrong; the message says what to change."""
+
+
+class WorkflowProviderChoiceError(WorkflowRequestError):
     """Raised when no single authoring provider can be chosen; the message says how to pick one."""
 
 
@@ -55,10 +60,18 @@ def create_workflow_with_provider(
 ) -> WorkflowCreateResult:
     """Create a workflow through the resolved workflow authoring capability.
 
-    Raises WorkflowAuthoringError when no provider can be resolved or the
-    provider's result is malformed; see _resolve_workflow_authoring for the
-    no-provider / ambiguous-provider error cases.
+    Raises WorkflowRequestError when the request is wrong (a cron that no
+    orchestrator can run, a value the provider refuses), and
+    WorkflowAuthoringError when the provider fails or its result is malformed;
+    see _resolve_workflow_authoring for the no-provider / ambiguous-provider
+    error cases.
     """
+    try:
+        # Empty means that the provider takes its schedule from ``values``.
+        if cron:
+            cron_schedules.parse(cron)
+    except cron_schedules.CronError as exc:
+        raise WorkflowRequestError(str(exc)) from exc
     resolution = _resolve_workflow_authoring(provider)
     request = {
         "workflow_type": workflow_type,
@@ -83,6 +96,8 @@ def create_workflow_with_provider(
         )
     except (FileExistsError, WorkflowAuthoringError):
         raise
+    except ValueError as exc:
+        raise WorkflowRequestError(str(exc)) from exc
     except Exception as exc:
         raise WorkflowAuthoringError(str(exc)) from exc
     return _normalize_create_result(raw_result, provider=resolution.name)

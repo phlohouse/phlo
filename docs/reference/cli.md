@@ -958,9 +958,9 @@ Supports `--json`.
 ## `phlo branch list`
 
 ```text
-List all branches.
+List all branches, and with --all the tags too.
 
-Shows branch name, head commit hash, and default branch indicator.
+Shows each name, its type, head commit hash, and default branch indicator.
 
 Examples:
     phlo branch list
@@ -5376,7 +5376,7 @@ Execute a data replication using Sling. Either provide a replication
 YAML configuration file or specify source/target/stream parameters
 for ad-hoc execution.
 
-Raises: click.UsageError if neither replication file nor source/stream parameters are provided.
+Raises: click.UsageError unless one of the two is given, and not both.
 ```
 
 ```console
@@ -6280,8 +6280,8 @@ Supports `--json`.
 | `--domain` `TEXT` | Domain name (e.g., weather, stripe, github); asked if missing. |  |
 | `--table` `TEXT` | Table name for ingestion; asked if missing. |  |
 | `--unique-key` `TEXT` | Field name for deduplication (e.g., id, _id); asked if missing. |  |
-| `--cron` `TEXT` | Cron schedule expression. | `0 */1 * * *` |
-| `--api-base-url` `TEXT` | REST API base URL. |  |
+| `--cron` `TEXT` | Cron schedule: five fields with numbers, such as '0 6 * * 1'. | `0 */1 * * *` |
+| `--api-base-url` `TEXT` | REST API base URL, for --source-kind rest-api. |  |
 | `--field` `TEXT` | Additional schema field (name:type, name:type?, name:type!). Repeatable. |  |
 | `--provider` `TEXT` | Workflow authoring provider capability to use. |  |
 | `--source-kind` `CHOICE` | Source template style for providers that support multiple ingestion patterns. One of `rest-api`, `partitioned-sql`. | `rest-api` |

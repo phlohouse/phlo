@@ -316,7 +316,7 @@ def materialize(
 ) -> None:
     """Materialize Dagster assets via the configured container backend.
 
-    select overrides asset_name; no_contract_refresh skips automatic schema
+    Takes asset_name or select, not both; no_contract_refresh skips automatic schema
     contract refresh; dry_run prints the command without executing. When the
     selected asset is partitioned, an omitted --partition defaults to the
     latest complete day of the default daily partitioning (today's partition
@@ -333,6 +333,8 @@ def materialize(
     """
     if not asset_name and not select:
         raise click.UsageError("Provide ASSET_NAME or --select.")
+    if asset_name and select:
+        raise click.UsageError("Give ASSET_NAME or --select, not both.")
     if timeout is not None and not wait:
         raise click.UsageError("--timeout applies to --wait.")
     partitions = parse_partitions(partition, partition_range)
@@ -347,6 +349,11 @@ def materialize(
 
     wap_config = load_wap_config()
     if wap_config.enabled:
+        if no_contract_refresh:
+            raise click.UsageError(
+                "WAP is enabled in phlo.yaml: its runs refresh contracts only when "
+                "PHLO_AUTO_REFRESH_CONTRACTS is set, so --no-contract-refresh does nothing."
+            )
         if len(partitions) > 1:
             raise click.UsageError(
                 "WAP is enabled in phlo.yaml: materialize one partition per call, "

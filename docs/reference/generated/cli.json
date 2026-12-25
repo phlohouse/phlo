@@ -2310,7 +2310,7 @@
         "json": true
       },
       "command": "phlo branch list",
-      "description": "List all branches.",
+      "description": "List all branches, and with --all the tags too.",
       "kind": "command",
       "package": "phlo-nessie",
       "parameters": [
@@ -19135,7 +19135,7 @@
         {
           "default": "0 */1 * * *",
           "envvar": null,
-          "help": "Cron schedule expression",
+          "help": "Cron schedule: five fields with numbers, such as '0 6 * * 1'",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -19151,7 +19151,7 @@
         {
           "default": "",
           "envvar": null,
-          "help": "REST API base URL",
+          "help": "REST API base URL, for --source-kind rest-api",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
