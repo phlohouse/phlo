@@ -13,6 +13,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import sqlglot
+from sqlglot import exp
+
+from phlo.ai_functions import (
+    Asker,
+    OnProgress,
+    WithAnswers,
+    fetch_with,
+    mentions_a_function,
+    with_answers,
+)
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
     ReadOnlyQueryBudget,
@@ -116,11 +127,41 @@ async def run_semantic_query(
 
 
 async def run_sql(
-    sql: str, engine: SemanticEngine, *, root: Path, row_limit: int = DEFAULT_ROW_LIMIT
-) -> tuple[str, dict[str, Any]]:
-    """Validate and run one read-only statement; return the SQL that ran and its rows."""
-    statement = engine.engine.validate(rewrite_query_sql(sql, engine.engine, root), engine.scope)
-    return statement, await _run(engine, statement, row_limit, None)
+    sql: str,
+    engine: SemanticEngine,
+    *,
+    root: Path,
+    person: str,
+    row_limit: int = DEFAULT_ROW_LIMIT,
+    on_progress: OnProgress | None = None,
+) -> tuple[str, dict[str, Any], str | None]:
+    """Validate and run one read-only statement.
+
+    Returns the SQL, its rows, and what to know about the answers of ``ai_`` functions in it.
+    ``person`` is on the project's record as the one who asked the model for them.
+    """
+    path = engine.engine
+    statement = path.validate(rewrite_query_sql(sql, path, root), engine.scope)
+    answered = WithAnswers(statement)
+    if mentions_a_function(statement):
+        answered = await with_answers(
+            # Only the rows that are shown need an answer.
+            _at_most(statement, row_limit + 1, path.sql_dialect),
+            dialect=path.sql_dialect,
+            fetch=fetch_with(path, engine.scope),
+            root=root,
+            asker=Asker(person, engine.env),
+            on_progress=on_progress,
+        )
+    return statement, await _run(engine, answered.sql, row_limit, None), answered.warning
+
+
+def _at_most(sql: str, rows: int, dialect: str) -> str:
+    """``sql`` with a LIMIT, where it is a SELECT without one."""
+    query = sqlglot.parse_one(sql, read=dialect)
+    if isinstance(query, exp.Select) and not query.args.get("limit"):
+        return query.limit(rows).sql(dialect=dialect)
+    return sql
 
 
 async def list_tables(engine: SemanticEngine, *, row_limit: int = MAX_ROW_LIMIT) -> dict[str, Any]:

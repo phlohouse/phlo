@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
 from typing import Any, Literal
 
+from phlo.asks import Ask, AskStore
 from phlo.assistant import Assistant
 from phlo.capabilities.model_providers import ModelTurn, ModelUnavailable
 from phlo.config.project import project_timezone
@@ -20,7 +21,6 @@ from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.assistant.metric_ideas import suggest_metrics
 from phlo_api.assistant.model_ideas import suggest_models
 from phlo_api.assistant.sql import fix_sql, write_sql
-from phlo_api.assistant.store import Ask, AskStore
 
 logger = logging.getLogger(__name__)
 

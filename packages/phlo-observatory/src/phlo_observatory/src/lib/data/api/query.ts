@@ -53,6 +53,8 @@ const sessionSchema = z.object({
   sql_hash: z.string(),
   created_at: z.string(),
   updated_at: z.string(),
+  /** What takes long now, such as a model that reads texts. */
+  doing: z.string().nullish(),
   result: resultSchema.nullable(),
   /** What the SQL changes, when it is not a query, and what it did in words. */
   change: changeSchema.nullish(),

@@ -27,6 +27,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
+from phlo.ai_functions import Asker, OnProgress, fetch_with, with_answers
 from phlo.capabilities import AuthPrincipal
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,
@@ -722,6 +723,7 @@ def sql_rows(
         cancelled: Callable[[], bool],
         engine_name: str | None = None,
         given_by_name: GivenByName | None = None,
+        on_progress: OnProgress | None = None,
     ) -> dict[str, Any]:
         nonlocal access
         if chosen := use_role(sql):
@@ -739,7 +741,9 @@ def sql_rows(
                 "warning": " ".join(work.view.notes) or None,
             }
         with reading_as(access.reader):
-            return await query_or_change(env, sql, cancelled, engine_name, given_by_name)
+            return await query_or_change(
+                env, sql, cancelled, engine_name, given_by_name, on_progress
+            )
 
     async def query_or_change(
         env: str,
@@ -747,19 +751,36 @@ def sql_rows(
         cancelled: Callable[[], bool],
         engine_name: str | None,
         given_by_name: GivenByName | None,
+        on_progress: OnProgress | None,
     ) -> dict[str, Any]:
         engine, scope, checked = await _checked_sql(env, sql, engine_name, access, given_by_name)
         if isinstance(checked, PlannedChange):
-            await make_change(checked, seconds=budget.seconds, should_cancel=cancelled)
+            await make_change(
+                checked,
+                seconds=budget.seconds,
+                should_cancel=cancelled,
+                on_progress=on_progress,
+            )
             did, look = told(checked)
             return {"said": did, "warning": look}
-        return await engine.run(
+        roles = access.principal.roles
+        answered = await with_answers(
             checked,
+            dialect=engine.sql_dialect,
+            fetch=fetch_with(engine, scope, cancelled),
+            root=project_root(),
+            asker=Asker(access.principal.subject, env, roles[0] if len(roles) == 1 else None),
+            should_cancel=cancelled,
+            on_progress=on_progress,
+        )
+        rows = await engine.run(
+            answered.sql,
             scope=scope,
             limit=budget.rows,
             budget=budget,
             should_cancel=cancelled,
         )
+        return rows | ({"warning": answered.warning} if answered.warning else {})
 
     return run
 

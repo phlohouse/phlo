@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 import pytest
+
 from phlo.capabilities.model_providers import (
     ModelAnswer,
     ModelEndpoint,
@@ -21,9 +22,8 @@ from phlo.capabilities.model_providers import (
     ModelUnavailable,
     ToolCall,
 )
-
-from phlo_api.model_providers.chat_completions import ChatCompletions
-from phlo_api.model_providers.messages import Messages
+from phlo.model_providers.chat_completions import ChatCompletions
+from phlo.model_providers.messages import Messages
 
 KEY = "a-key-for-tests"
 OWN = ChatCompletions("Your own server")

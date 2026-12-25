@@ -254,7 +254,10 @@ class PhloApiClient:
             path = f"/api/v1/queries/{quote(query['id'], safe='')}"
             if time.monotonic() > deadline:
                 self._post_json(f"{path}/cancel", params=params, json={})
-                return _failed("phlo.query.timeout", f"The query ran longer than {timeout:g}s.")
+                why = f"The query ran longer than {timeout:g}s."
+                if query.get("doing"):
+                    why += f" {query['doing']}. The answers are kept, so run it again to go on."
+                return _failed("phlo.query.timeout", why)
             time.sleep(pause)
             pause = min(pause * 2, 1.0)
             query = self._get_object(path, params=params)

@@ -260,6 +260,25 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
             False,
         ),
         card(
+            "send_texts",
+            "Send it texts for ai_ functions",
+            (
+                "For ai_classify and the others in SQL. The texts that they read go to the company "
+                "above, so off, they only work with a server of your own."
+            ),
+            False,
+            only_when=("assistant.provider", tuple(spec.name for spec in hosted)),
+        ),
+        card(
+            "most_texts",
+            "Most texts for one query",
+            "An ai_ function asks about each new text once. A query with more is refused first.",
+            1000,
+            choices=tuple(
+                SettingChoice(count, f"{count:,} new texts") for count in (100, 1000, 5000, 30_000)
+            ),
+        ),
+        card(
             "monthly_limit",
             "Stop after",
             "It then says so, and starts again on the 1st. 1 million tokens is 750,000 words.",

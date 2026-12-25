@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
+
 from phlo.capabilities.model_providers import ModelEndpoint, ModelUnavailable
 
 _SAID = 300

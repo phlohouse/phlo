@@ -25,6 +25,7 @@ from typing import Any
 from uuid import uuid4
 
 from croniter import croniter
+from phlo.ai_functions import mentions_a_function
 from phlo.config.project import project_timezone
 
 from phlo_api import notebook_files as files
@@ -43,16 +44,23 @@ from phlo_api.sql_statements import StatementInvalid, use_role
 
 logger = logging.getLogger(__name__)
 
-# (env, sql, cancelled, engine) -> {"columns": [...], "rows": [...], "has_more": bool}
+# (env, sql, cancelled, engine, frames, told) -> {"columns": [...], "rows": [...], "has_more": bool}
 # engine is the query engine's name, or None for the selected one. For USE ROLE
 # it is {"use_role": {"role": ..., "roles": [...]}} and the next calls work in that role.
-# The last one gives the kernel's data frames to a change that reads them by name.
+# ``frames`` gives the kernel's data frames to a change that reads them by name.
+# ``told`` hears how far it is when a model has to read texts first, which can take long.
+# "warning" beside the rows is what to know about them.
 # For a change to tables it is {"said": what it did, "warning": what to know about it or None}.
 SqlRows = Callable[
-    [str, str, Callable[[], bool], str | None, GivenByName], Awaitable[dict[str, Any]]
+    [str, str, Callable[[], bool], str | None, GivenByName, Callable[[str], None]],
+    Awaitable[dict[str, Any]],
 ]
 
 _NO_NAME = "SQL cells need a result name."
+_NO_MODEL = (
+    "The ai_ functions read tables of the lakehouse, not the results of other cells. "
+    "Use them in the SQL cell that reads the table."
+)
 _CATCH_UP = timedelta(hours=1)
 SCHEDULE_ACTOR = "notebook-schedule:"
 
@@ -95,19 +103,29 @@ async def run_cell(
     if work.kind == "duckdb" and not choosing:
         if not name:
             return _failed(_NO_NAME)
+        if mentions_a_function(work.source):
+            return _failed(_NO_MODEL)
         return await registry.duckdb(record, name, work.source, timeout=timeout, progress=progress)
     started = time.monotonic()
     try:
-        rows = await asyncio.wait_for(
-            query(
+        async with asyncio.timeout(timeout) as clock:
+
+            def told(words: str) -> None:
+                # It goes on, so the time for the cell starts again.
+                clock.reschedule(asyncio.get_running_loop().time() + timeout)
+                if progress is not None:
+                    took = int((time.monotonic() - started) * 1000)
+                    said = KernelOutput(type="stream", name="stdout", text=f"{words}\n")
+                    progress(ExecutionResult("running", None, took, [said]))
+
+            rows = await query(
                 env,
                 work.source,
                 lambda: registry.cancelled(record),
                 work.engine,
                 partial(registry.given_rows, record),
-            ),
-            timeout,
-        )
+                told,
+            )
     except TimeoutError:
         return ExecutionResult("timeout", None, int((time.monotonic() - started) * 1000), [])
     if chosen := rows.get("use_role"):
@@ -131,6 +149,10 @@ async def run_cell(
         return _failed(_NO_NAME)
     bound = await registry.bind_rows(record, name, rows)
     bound.duration_ms = int((time.monotonic() - started) * 1000)
+    if rows.get("warning"):
+        bound.outputs.append(
+            KernelOutput(type="stream", name="stderr", text=f"{rows['warning']}\n")
+        )
     if rows.get("has_more"):
         bound.truncated = True
         bound.outputs.append(

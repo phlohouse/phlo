@@ -1306,6 +1306,22 @@ class AssistantConfig(BaseModel):
     show_logs: bool = Field(
         default=False, description="Lets the model see the last lines of a failed run's log."
     )
+    send_texts: bool = Field(
+        default=False,
+        description=(
+            "Lets the `ai_` functions in SQL send texts from your rows to a hosted `provider`. A "
+            "server of your own gets them without this."
+        ),
+    )
+    most_texts: int = Field(
+        default=1000,
+        ge=1,
+        le=30_000,
+        description=(
+            "The most new texts that one query or model may ask about with the `ai_` functions. "
+            "With more, it is refused before anything is asked."
+        ),
+    )
     monthly_limit: int = Field(
         default=0,
         ge=0,
@@ -1318,7 +1334,10 @@ class AssistantConfig(BaseModel):
         default=90,
         ge=1,
         le=3650,
-        description="Days that phlo keeps chats, and the record of what the model was sent.",
+        description=(
+            "Days that phlo keeps chats, the record of what the model was sent, and an answer of "
+            "an `ai_` function that nothing uses."
+        ),
     )
 
 

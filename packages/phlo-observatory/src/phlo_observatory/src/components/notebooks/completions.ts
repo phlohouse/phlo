@@ -1,4 +1,5 @@
 /** Editor completions: SQL from the lakehouse catalog, Python from the running kernel. */
+import { snippetCompletion } from '@codemirror/autocomplete'
 import { PostgreSQL, keywordCompletionSource } from '@codemirror/lang-sql'
 import { getCatalogObjects } from '@/lib/data/api/catalog'
 import { completePython } from '@/lib/data/api/notebooks'
@@ -16,6 +17,24 @@ import type {
 type Reader = { env: string; role: NotebookRole }
 
 const keywords = keywordCompletionSource(PostgreSQL, true)
+
+/** What the project's language model can do with a text, in SQL that reads the lakehouse. */
+const aiFunctions = [
+  [
+    'ai_classify',
+    "text}, ['${first group}', '${second group}']",
+    'puts a text in a group',
+  ],
+  ['ai_filter', "text}, '${a yes or no question}'", 'answers yes or no'],
+  ['ai_extract', "text}, '${what to find}'", 'finds something in a text'],
+  ['ai_complete', 'prompt}', 'answers a prompt'],
+].map(([label, given, detail]) =>
+  snippetCompletion(`${label}(\${${given})`, {
+    label,
+    type: 'function',
+    detail,
+  }),
+)
 
 /** One catalog level, fetched once per page load and shared by every cell. */
 const levels = new Map<string, Promise<Array<CatalogObject>>>()
@@ -122,6 +141,7 @@ export function sqlCompletion(
       })),
       ...columns.map(option),
       ...schemas.map(option),
+      ...aiFunctions,
       ...(words?.options ?? []),
     ]
     return { from, options, validFor: /^[\w$]*$/ }

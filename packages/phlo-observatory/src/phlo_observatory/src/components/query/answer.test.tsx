@@ -185,6 +185,24 @@ describe('after SQL that changes a table', () => {
   })
 })
 
+it('says what is not in the rows', async () => {
+  const { container } = show({
+    session: {
+      ...session,
+      said: null,
+      change: null,
+      warning: '1 text has no answer, and NULL instead.',
+      result: {
+        columns: [{ name: 'topic', type: 'varchar' }],
+        rows: [{ topic: null }],
+        has_more: false,
+      },
+    },
+  })
+  expect(screen.getByText(/1 text has no answer/)).toBeTruthy()
+  expect((await axe(container)).violations).toEqual([])
+})
+
 it('says whether SQL can change anything here', () => {
   const { unmount } = show({})
   expect(screen.getByText(/can also change the tables/)).toBeTruthy()
