@@ -350,6 +350,16 @@ def test_every_metric_is_written_the_way_it_counts() -> None:
         {
             "name": "sales",
             "table": "gold.sales",
+            "entities": [
+                {"name": "sale", "type": "primary", "expr": "order_id"},
+                {"name": "shop", "type": "foreign", "expr": "shop_id"},
+            ],
+            "dimensions": [
+                {"name": "amount"},
+                {"name": "returned", "expr": "is_returned"},
+                {"name": "app", "expr": "channel = 'app'"},
+                {"name": "sold_at", "type": "time", "type_params": {"time_granularity": "day"}},
+            ],
             "measures": [
                 {"name": "paid", "agg": "sum", "expr": "amount"},
                 {"name": "orders", "agg": "count_distinct", "expr": "order_id"},
@@ -361,13 +371,24 @@ def test_every_metric_is_written_the_way_it_counts() -> None:
             "table": "gold.visits",
             "measures": [{"name": "visits", "agg": "count"}],
         },
+        {
+            "name": "shops",
+            "table": "gold.shops",
+            "entities": [{"name": "shop", "type": "primary", "expr": "shop_id"}],
+            "dimensions": [{"name": "city", "expr": "town"}],
+        },
     ]
     metrics = [
         simple("revenue", {"name": "paid", "filter": "amount > 0"}, filter="not returned"),
         simple("placed", "orders", description="Orders placed."),
         simple("late", "is_late"),
         simple("seen", "visits"),
-        ratio("return_rate", {"name": "placed", "filter": "returned"}, "placed"),
+        simple("done", "orders", filter="{{ Dimension('sale__returned') }} = false"),
+        simple("new", "orders", filter="{{ TimeDimension('sale__sold_at') }} > '2026-01-01'"),
+        simple("in_york", "orders", filter="shops__city = 'York'"),
+        simple("broken", "orders", filter="no_such_thing = 1"),
+        ratio("broken_rate", "broken", "placed"),
+        ratio("return_rate", {"name": "placed", "filter": "sales__returned"}, "placed"),
         {
             "name": "kept",
             "type": "derived",
@@ -383,14 +404,20 @@ def test_every_metric_is_written_the_way_it_counts() -> None:
     )
     told = [line.strip() for line in metrics_text(layer, ["gold.sales"]).splitlines()[1:]]
     assert told == [
-        "revenue = sum(amount) from gold.sales where (amount > 0) and (not returned)",
+        "revenue = sum(amount) from gold.sales where (amount > 0) and (NOT is_returned)",
         "placed = count(distinct order_id) from gold.sales  -- Orders placed.",
         "late = sum(case when is_late then 1 else 0 end) from gold.sales",
-        "return_rate = (placed where returned) / placed",
+        "done = count(distinct order_id) from gold.sales where is_returned = FALSE",
+        "new = count(distinct order_id) from gold.sales"
+        " where DATE_TRUNC('day', sold_at) > '2026-01-01'",
+        "return_rate = (placed where is_returned) / placed",
         "kept = revenue - placed * 0.1",
-        "twice = 2 * kept where app",
+        "twice = 2 * kept where (channel = 'app')",
     ]
     assert "conversion = placed / seen" in metrics_text(layer, ["gold.sales", "gold.visits"])
+    assert "from gold.sales where gold.shops.town = 'York'" in metrics_text(
+        layer, ["gold.sales", "gold.shops"]
+    )
 
 
 # -- descriptions --------------------------------------------------------------------------

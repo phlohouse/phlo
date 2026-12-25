@@ -9,6 +9,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from phlo.descriptions import project_descriptions
+from phlo.semantic.compiler import resolve_dimension
 from phlo.semantic.definitions import (
     Metric,
     MetricInput,
@@ -16,7 +17,9 @@ from phlo.semantic.definitions import (
     metric_references,
     project_semantic_layer,
 )
-from phlo.semantic.errors import SemanticError
+from phlo.semantic.errors import SemanticError, SemanticQueryError
+from phlo.semantic.expressions import parse, render, restricted_filter
+from sqlglot import exp
 
 from phlo_api import engine_columns
 from phlo_api.api.operation_controls import project_root
@@ -199,34 +202,93 @@ def row_keys(layer: SemanticLayer | None) -> dict[str, str]:
 def _counted(layer: SemanticLayer, metric: Metric, known: Collection[str]) -> str | None:
     """How a metric is counted, or None when it reads a table that is not in ``known``.
 
-    One that is made of others names them, and they are listed beside it.
+    One that is made of others names them, and they are listed beside it. A
+    metric with a filter that phlo itself refuses is left out as well.
     """
+    if not _tables_read(layer, metric) <= set(known):
+        return None
+    try:
+        return _how(layer, metric, known)
+    except SemanticQueryError:
+        return None
+
+
+def _how(layer: SemanticLayer, metric: Metric, known: Collection[str]) -> str:
+    own = _tables_read(layer, metric)
     if metric.measure is not None:
         found = layer.measure(metric.measure.name)
-        if found is None or found[0].table.lower() not in known:
-            return None
+        if found is None:
+            raise SemanticQueryError(f"metric {metric.name!r} has no measure")
         model, measure = found
-        add_up = _ADD_UP.get(measure.agg, f"{measure.agg}({{}})").format(measure.sql)
-        return _only(f"{add_up} from {model.table}", metric.measure.filter, metric.filter)
-    if metric.numerator is not None and metric.denominator is not None:
-        how = f"{_part(metric.numerator)} / {_part(metric.denominator)}"
+        how = _ADD_UP.get(measure.agg, f"{measure.agg}({{}})").format(measure.sql)
+        how = f"{how} from {model.table}"
+        filters = [metric.measure.filter, metric.filter]
     else:
-        parts = {part.alias or part.name: _part(part) for part in metric.metrics}
-        how = _NAME.sub(lambda name: parts.get(name[0], name[0]), metric.expr or "")
-    others = [layer.metric(name) for name in metric_references(metric)]
-    if not all(other and _counted(layer, other, known) for other in others):
-        return None
-    return _only(how, metric.filter)
+        if metric.numerator is not None and metric.denominator is not None:
+            above, below = (
+                _part(layer, part, known) for part in (metric.numerator, metric.denominator)
+            )
+            how = f"{above} / {below}"
+        else:
+            parts = {part.alias or part.name: _part(layer, part, known) for part in metric.metrics}
+            how = _NAME.sub(lambda name: parts.get(name[0], name[0]), metric.expr or "")
+        filters = [metric.filter]
+        for name in metric_references(metric):
+            if (other := layer.metric(name)) is not None:
+                _how(layer, other, known)
+    return _only(how, [_as_sql(layer, one, own, known) for one in filters if one])
 
 
-def _part(metric: MetricInput) -> str:
-    return f"({_only(metric.name, metric.filter)})" if metric.filter else metric.name
+def _part(layer: SemanticLayer, part: MetricInput, known: Collection[str]) -> str:
+    metric = layer.metric(part.name)
+    if not part.filter or metric is None:
+        return part.name
+    only = _as_sql(layer, part.filter, _tables_read(layer, metric), known)
+    return f"({_only(part.name, [only])})"
 
 
-def _only(what: str, *filters: str | None) -> str:
-    kept = [one for one in filters if one]
-    both = " and ".join(f"({one})" for one in kept) if len(kept) > 1 else "".join(kept)
+def _only(what: str, filters: Sequence[str]) -> str:
+    both = " and ".join(f"({one})" for one in filters) if len(filters) > 1 else "".join(filters)
     return f"{what} where {both}" if both else what
+
+
+def _tables_read(layer: SemanticLayer, metric: Metric) -> set[str]:
+    if metric.measure is not None:
+        found = layer.measure(metric.measure.name)
+        return {found[0].table.lower()} if found else set()
+    others = [layer.metric(name) for name in metric_references(metric)]
+    return {table for other in others if other for table in _tables_read(layer, other)}
+
+
+def _as_sql(layer: SemanticLayer, sql: str, own: set[str], known: Collection[str]) -> str:
+    """A filter over the tables' columns. Metrics write them with names of dimensions.
+
+    A column of another table than the metric's ``own`` one says which table it is in.
+    """
+
+    def column_of(reference: str) -> exp.Expr:
+        dimension = resolve_dimension(layer, reference)
+        table = dimension.model.table
+        if table.lower() not in known:
+            raise SemanticQueryError(f"dimension {reference!r} is in a table that is not shown")
+
+        def point(node: exp.Expr) -> exp.Expr:
+            if isinstance(node, exp.Column) and not node.table and own != {table.lower()}:
+                return exp.Column(this=node.this.copy(), table=exp.to_table(table))
+            return node
+
+        tree = parse(dimension.sql, what="dimension").transform(point)
+        if dimension.grain is None:
+            return tree
+        return exp.Anonymous(
+            this="date_trunc", expressions=[exp.Literal.string(dimension.grain), tree]
+        )
+
+    def bare(node: exp.Expr) -> exp.Expr:
+        simple = isinstance(node, exp.Paren) and isinstance(node.this, exp.Column | exp.Anonymous)
+        return node.this if simple else node
+
+    return render(restricted_filter(sql, column_of).transform(bare))
 
 
 def metrics_text(layer: SemanticLayer | None, tables: Iterable[str]) -> str:
