@@ -171,6 +171,24 @@ class IdentityAuthority:
         assert result is not None
         return result
 
+    def discard_service_account(self, subject: str) -> None:
+        """Undo a creation that did not get far enough for anyone to see the token.
+
+        Its idempotency key can be used again.
+        """
+
+        def discard(state: dict[str, Any]) -> dict[str, Any]:
+            state["service_accounts"].pop(subject, None)
+            # Signatures keep their keys here too, without a subject.
+            state["operations"] = {
+                key: item
+                for key, item in state["operations"].items()
+                if item.get("subject") != subject
+            }
+            return state
+
+        self._mutate(discard)
+
     def save_signature(self, record: SignatureRecord) -> None:
         """Persist a valid signature bound to its actor, action, target, and version."""
         self.save_signature_idempotent(record, idempotency_key=None, request_digest=None)

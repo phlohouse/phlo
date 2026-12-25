@@ -1818,6 +1818,7 @@ async def v1_table_rollback(
 ) -> dict[str, Any]:
     """Put a table back to an earlier snapshot."""
     from phlo.capabilities import StaleTableRevision
+    from phlo.exceptions import PhloConfigError
     from phlo.compliance.signatures.step_up import project_challenge
 
     from phlo_api.api.authentication import authenticate_request
@@ -1871,7 +1872,9 @@ async def v1_table_rollback(
             raise MutationDeferred(
                 status_code=409, detail="Table revision changed; refresh history."
             ) from exc
-        except ValueError as exc:
+        except PhloConfigError as exc:
+            raise MutationDeferred(status_code=422, detail=str(exc)) from exc
+        except (LookupError, ValueError) as exc:
             raise MutationDeferred(
                 status_code=422, detail="Snapshot is not a current ancestor."
             ) from exc

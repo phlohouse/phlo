@@ -497,8 +497,10 @@ class _Table:
             ),
         }
         self._snapshots = {
-            101: SimpleNamespace(snapshot_id=101, schema_id=1),
-            202: SimpleNamespace(snapshot_id=202, schema_id=2),
+            # In the same millisecond as the next one.
+            100: SimpleNamespace(snapshot_id=100, schema_id=2, timestamp_ms=1000),
+            101: SimpleNamespace(snapshot_id=101, schema_id=1, timestamp_ms=1000),
+            202: SimpleNamespace(snapshot_id=202, schema_id=2, timestamp_ms=9000),
         }
 
     def schemas(self):
@@ -507,11 +509,16 @@ class _Table:
     def snapshot_by_id(self, snapshot_id):
         return self._snapshots.get(snapshot_id)
 
+    def snapshots(self):
+        return list(self._snapshots.values())
+
     def current_snapshot(self):
         return self._snapshots[202]
 
 
-def _record_write(store, run_id: str, before: str | None, after: str, finished: datetime) -> None:
+def _record_write(
+    store, run_id: str, before: str | None, after: str | None, finished: datetime
+) -> None:
     store.append_pipeline_run(
         PipelineRun(project_id="demo", run_id=run_id, status="success", finished_at=finished)
     )
@@ -612,6 +619,19 @@ def test_schema_diff_resolves_runs_to_snapshots_and_matches_fields_by_id(dagster
     unknown = client.get("/api/v1/assets/orders/schema-diff?env=prod&from_run=absent")
     assert unknown.status_code == 404
     assert client.get("/api/v1/assets/orders/schema-diff?env=prod").status_code == 422
+
+    # An engine that builds models does not say which snapshot that made.
+    _record_write(store, "built", None, None, datetime(2026, 10, 1, tzinfo=UTC))
+    dagster["handlers"]["runOrError"] = lambda _variables: {
+        "data": {"runOrError": {"__typename": "Run", **_dagster_run("built", "prod_loc", "main")}}
+    }
+    built = client.get("/api/v1/assets/orders/schema-diff?env=prod&from_run=built").json()
+    assert built["from_schema"]["snapshot_id"] == "101"
+    assert built["from_schema"]["observed_at"] == "1970-01-01T00:00:02Z"
+    assert len(built["changes"]) == 4
+    store.append_pipeline_run(PipelineRun(project_id="demo", run_id="other", status="success"))
+    other = client.get("/api/v1/assets/orders/schema-diff?env=prod&from_run=other")
+    assert (other.status_code, "did not write" in other.text) == (404, True)
 
 
 # --- Search -----------------------------------------------------------------

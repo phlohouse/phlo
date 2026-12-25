@@ -30,6 +30,7 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.asset_roles import (
     ASSET_TYPE_TAG,
+    CONTRACT_METADATA,
     DESCRIPTION_TAG,
     FULL_REFRESH_TAG,
     GENERATED,
@@ -963,6 +964,11 @@ def build_workspace_asset_specs(
                     "transform_model": model.name,
                     **({"phlo/relation": model.relation} if model.relation else {}),
                     **({UNIQUE_KEY_METADATA: list(model.key)} if model.key else {}),
+                    **(
+                        {CONTRACT_METADATA: workspace.contracts[model.name]}
+                        if model.name in workspace.contracts
+                        else {}
+                    ),
                     **table_checks_metadata(_table_checks(workspace, model)),
                     **({"owner": model.owner} if model.owner else {}),
                     "transform_target": model.target,

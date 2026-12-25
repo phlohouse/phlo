@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from phlo_api.assistant.asking import TEXT, Asking, answer_shape, many
+from phlo_api.assistant.asking import ROWS, TEXT, Asking, answer_shape, many
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import known_tables, semantic_layer
 
@@ -125,7 +125,7 @@ async def _rows(asking: Asking, asset: str) -> str:
     rows = preview.get("rows") or []
     if not rows:
         return ""
-    asking.show("a few rows")
+    asking.show(ROWS)
     return "A few of its rows:\n" + "\n".join(str(row)[:1000] for row in rows[:_ROWS])
 
 

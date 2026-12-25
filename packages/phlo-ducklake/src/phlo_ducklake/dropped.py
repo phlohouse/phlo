@@ -53,8 +53,8 @@ def _ranges(conn: Any, metadata: str, where: str, values: list[Any]) -> list[Nam
 def names_of(conn: Any, metadata: str, name: TableName) -> list[NamedRange]:
     """Every name that the table called ``name`` has had, the newest first.
 
-    A table that was brought back is a new one to DuckLake. Its history goes on
-    in the table that it was before the drop.
+    A table that was brought back is a new one to DuckLake, and so is one that was
+    built again. Its history goes on in the table that it was before.
     """
     found = _ranges(
         conn,
@@ -68,8 +68,20 @@ def names_of(conn: Any, metadata: str, name: TableName) -> list[NamedRange]:
     while table_id is not None:
         older = _ranges(conn, metadata, "t.table_id = ?", [table_id])
         ranges.extend(older)
-        table_id = _undropped_in(conn, metadata, older[-1].begin) if older else None
+        table_id = _before(conn, metadata, older[-1]) if older else None
     return ranges
+
+
+def _before(conn: Any, metadata: str, first: NamedRange) -> int | None:
+    """The table that this one took the place of."""
+    # CREATE OR REPLACE ends one table and begins another in the same snapshot.
+    replaced = _ranges(
+        conn,
+        metadata,
+        "s.schema_name = ? AND t.table_name = ? AND t.end_snapshot = ? AND t.table_id < ?",
+        [first.namespace, first.table, first.begin, first.table_id],
+    )
+    return replaced[0].table_id if replaced else _undropped_in(conn, metadata, first.begin)
 
 
 def _undropped_in(conn: Any, metadata: str, snapshot: int) -> int | None:

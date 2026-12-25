@@ -137,6 +137,7 @@ class TransformWorkspace:
             for model in self.models
         }
         object.__setattr__(self, "_built_before", built_before)
+    contracts: dict[str, dict[str, str | None]] = field(default_factory=dict)
 
     def cron_for(self, model_name: str) -> str | None:
         """Return the cron the project gives a model; the last pattern that fits decides."""
@@ -273,11 +274,41 @@ def _unusable(
     )
 
 
-def _provider_table(root: Path, name: str) -> dict[str, Any]:
-    """Return ``[phlo_transform.<name>]`` from ``phlo.toml``, which the engine ignores."""
+def load_contracts(
+    root: Path, models: tuple[WorkspaceModel, ...]
+) -> dict[str, dict[str, str | None]]:
+    """The columns, with their types, that each model with an enforced contract promises."""
+
+    entries = _document(root).get("model")
+    if not isinstance(entries, dict):
+        return {}
+    found: dict[str, dict[str, str | None]] = {}
+    for model in models:
+        # The engine reads the name with its dots or with underscores for them.
+        parts = [
+            entries.get(name) for name in dict.fromkeys([model.name, model.name.replace(".", "_")])
+        ]
+        settings = [part for part in parts if isinstance(part, dict)]
+        contracts = [
+            part["contract"] for part in settings if isinstance(part.get("contract"), dict)
+        ]
+        if not any(contract.get("enforced") is True for contract in contracts):
+            continue
+        found[model.name] = {
+            str(name): str(column["type"])
+            if isinstance(column, dict) and column.get("type")
+            else None
+            for part in settings
+            for name, column in (part.get("columns") or {}).items()
+        }
+    return found
+
+
+def _document(root: Path) -> dict[str, Any]:
+    """``phlo.toml`` with its other files, or nothing when they cannot be read."""
 
     try:
-        payload = read_workspace_document(root)
+        return read_workspace_document(root)
     except (OSError, ValueError) as exc:
         logger.warning(
             "phlo_transform_workspace_config_unreadable",
@@ -285,7 +316,12 @@ def _provider_table(root: Path, name: str) -> dict[str, Any]:
             error=str(exc),
         )
         return {}
-    section = payload.get("phlo_transform")
+
+
+def _provider_table(root: Path, name: str) -> dict[str, Any]:
+    """Return ``[phlo_transform.<name>]`` from ``phlo.toml``, which the engine ignores."""
+
+    section = _document(root).get("phlo_transform")
     if isinstance(section, dict) and (unknown := sorted(section.keys() - _PROVIDER_TABLES)):
         raise _unusable(
             root,
@@ -436,6 +472,7 @@ def load_workspace(
         sources=sources,
         source_assets=load_source_assets(root),
         schedules=load_schedules(root, models),
+        contracts=load_contracts(root, models),
     )
     logger.info(
         "phlo_transform_workspace_loaded",
@@ -453,6 +490,7 @@ __all__ = [
     "WorkspaceTest",
     "discover_workspaces",
     "find_workspace",
+    "load_contracts",
     "load_schedules",
     "load_source_assets",
     "load_workspace",

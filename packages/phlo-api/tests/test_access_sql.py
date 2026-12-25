@@ -317,11 +317,22 @@ def test_a_program_gets_a_token_and_its_roles_are_in_the_file(client, lake, monk
     assert refused.status_code == 422
     assert len(authority.service_accounts()) == 1
 
+    async def fails(_work: object) -> None:
+        raise OSError("The disk is full.")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(v1_admin_identity, "make_access_change", fails)
+        again = {"json": asked, "headers": {"Idempotency-Key": "three"}}
+        with pytest.raises(OSError):
+            client.post("/api/v1/admin/service-accounts", **again)
+    assert len(authority.service_accounts()) == 1
+    assert client.post("/api/v1/admin/service-accounts", **again).status_code == 201
+
     gone = client.delete(
         f"/api/v1/admin/service-accounts/{account['subject']}", headers={"Expected-Version": "1"}
     )
     assert gone.status_code == 200, gone.text
-    assert RBACConfigLoader(lake.root).load().roles.subjects.services == {}
+    assert account["subject"] not in RBACConfigLoader(lake.root).load().roles.subjects.services
     assert authority.authenticate_service_token(made.json()["token"]) is None
 
 

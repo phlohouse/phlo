@@ -1599,6 +1599,12 @@ async def _check(
         # Core enforce() owns the AuthPrincipal -> canonical Principal bridge.
         # Passing the API-layer Principal here loses groups and fails regulated
         # canonicalization for otherwise valid callers.
+
+        def otherwise(backend: Any, who: Any) -> bool:
+            return bool(spec.enough_on_a_table) and some_table_allows(
+                backend, who.roles, spec.enough_on_a_table
+            )
+
         result = (
             enforce(
                 principal=auth_principal,
@@ -1609,9 +1615,10 @@ async def _check(
                 surface="phlo-api",
                 correlation_id=correlation_id,
                 require_durable_audit=_requires_durable_audit(spec.action),
+                otherwise=otherwise,
             )
             if record
-            else would_allow(auth_principal, spec.action, resource, context)
+            else would_allow(auth_principal, spec.action, resource, context, otherwise)
         )
         if result.variant == "error":
             raise HTTPException(
@@ -1620,11 +1627,6 @@ async def _check(
             )
         if result.allowed:
             return
-        if spec.enough_on_a_table:
-            enforcement = EnforcementContext.get_instance()
-            roles = enforcement.canonicalize(auth_principal).roles
-            if some_table_allows(enforcement.authorization_backend, roles, spec.enough_on_a_table):
-                return
         raise HTTPException(
             status_code=403,
             detail={"error": "forbidden", "reason": "access_denied"},

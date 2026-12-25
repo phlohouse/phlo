@@ -80,6 +80,8 @@ class AnswerStore:
     def tidy(self, keep_days: int) -> None:
         """Delete the answers that nothing used for so many days."""
         before = (datetime.now(UTC) - timedelta(days=keep_days)).date().isoformat()
+        if not (self._folder / _FILE).exists():
+            return
         with self._open() as db:
             db.execute("DELETE FROM answers WHERE used_on < ?", (before,))
 

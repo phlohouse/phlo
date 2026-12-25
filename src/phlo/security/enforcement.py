@@ -17,6 +17,7 @@ Core enforcement must NOT import FastAPI, Click, or Dagster/Starlette types.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
@@ -205,7 +206,11 @@ class EnforcementContext:
 
 
 def _decide(
-    principal: Any, action: str, resource: ResourceRef, context: DecisionContext | None
+    principal: Any,
+    action: str,
+    resource: ResourceRef,
+    context: DecisionContext | None,
+    otherwise: Callable[[AuthorizationPolicyBackend, Principal], bool] | None = None,
 ) -> tuple[EnforcementResult, Principal | None]:
     """The decision, and who it is about unless that could not be told."""
     ctx = EnforcementContext.get_instance()
@@ -232,6 +237,11 @@ def _decide(
         decision: AuthorizationDecision = backend.explain_decision(
             canonical_principal, action, resource, context
         )
+        allowed = decision.allowed or (
+            otherwise is not None
+            and decision.reason_code != "backend_unavailable"
+            and otherwise(backend, canonical_principal)
+        )
     except Exception:
         logger.exception("authorization_backend_failed")
         return EnforcementResult.error(
@@ -239,7 +249,7 @@ def _decide(
             explanation="Authorization backend failed",
         ), None
 
-    if decision.allowed:
+    if allowed:
         return EnforcementResult.allow(), canonical_principal
     return EnforcementResult.deny(
         reason_code=decision.reason_code or "explicit_deny",
@@ -253,12 +263,13 @@ def would_allow(
     action: str,
     resource: ResourceRef,
     context: DecisionContext | None = None,
+    otherwise: Callable[[AuthorizationPolicyBackend, Principal], bool] | None = None,
 ) -> EnforcementResult:
     """Say what the decision would be, for someone who only asks. It is not recorded.
 
     Never let anything happen on this answer alone: what does something calls :func:`enforce`.
     """
-    return _decide(principal, action, resource, context)[0]
+    return _decide(principal, action, resource, context, otherwise)[0]
 
 
 def enforce(
@@ -270,15 +281,19 @@ def enforce(
     surface: str = "unknown",
     correlation_id: str | None = None,
     require_durable_audit: bool = False,
+    otherwise: Callable[[AuthorizationPolicyBackend, Principal], bool] | None = None,
 ) -> EnforcementResult:
     """Make an authorization decision and emit a canonical audit event.
 
     Core enforcement entrypoint for surface adapters: canonicalizes the
     principal, resolves the PDP, and returns an allow, deny, or error
     EnforcementResult. With ``require_durable_audit``, a permitted operation
-    fails closed unless its audit event persists to a durable sink.
+    fails closed unless its audit event persists to a durable sink. ``otherwise`` can
+    still let in someone whom the backend refuses; the event has the final answer.
     """
-    result, canonical_principal = _decide(principal, action, resource, context)
+    result, canonical_principal = _decide(
+        principal, action, resource, context, otherwise
+    )
     if canonical_principal is None:
         return result
     ctx = EnforcementContext.get_instance()

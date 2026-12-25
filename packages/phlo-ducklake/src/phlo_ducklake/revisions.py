@@ -119,6 +119,8 @@ def _operation(changes: dict[str, Any]) -> str:
     kinds = set(changes)
     if any(kind.startswith("created_table") for kind in kinds):
         return "append"
+    if any(kind.startswith("tables_dropped") for kind in kinds):
+        return "overwrite"
     deleted = any("delete" in kind for kind in kinds)
     inserted = any("insert" in kind for kind in kinds)
     if deleted and inserted:
@@ -141,6 +143,31 @@ class DuckLakeRevisionCatalog:
             return read_table_revision(conn, self._resource.settings, name)
 
 
+def _numbered(columns: list[tuple[Any, ...]], ends: dict[int, int | None]) -> list[tuple[Any, ...]]:
+    """The columns with one number for the same column in each table that it was in.
+
+    DuckLake counts the columns anew in every table. ``ends`` has the snapshot that each
+    table ended in, the oldest first. A column that the next one has by name is the same.
+    """
+    numbers: dict[tuple[int, int], int] = {}
+    last: dict[str, int] = {}
+    for table_id, ended in ends.items():
+        own = sorted((row for row in columns if row[0] == table_id), key=lambda row: row[5])
+        started = min((row[5] for row in own), default=0)
+        now: dict[str, int] = {}
+        for _table, column_id, name, _type, _null, begin, end in own:
+            key = (table_id, column_id)
+            if key not in numbers:
+                known = last.get(name) if begin == started else None
+                # The first table keeps the numbers that DuckLake gave.
+                new = max([*numbers.values(), column_id]) + 1 if last else column_id
+                numbers[key] = new if known is None else known
+            if end is None or end == ended:
+                now[name] = numbers[key]
+        last = now or last
+    return [(numbers[row[0], row[1]], *row[2:]) for row in columns]
+
+
 def read_table_revision(
     conn: Any, settings: DuckLakeSettings, name: TableName
 ) -> DuckLakeTableRevision:
@@ -156,11 +183,17 @@ def read_table_revision(
     ids = sorted({named.table_id for named in names})
     history = list(reversed(_table_snapshots(conn, settings, name, limit=HISTORY_LIMIT)))
     columns = conn.execute(
-        f"SELECT column_id, column_name, column_type, nulls_allowed, begin_snapshot, end_snapshot "
+        "SELECT table_id, column_id, column_name, column_type, nulls_allowed, begin_snapshot, "
+        "end_snapshot "
         f"FROM {metadata}.ducklake_column WHERE list_contains(?::BIGINT[], table_id) "
         "AND parent_column IS NULL ORDER BY column_order",
         [ids],
     ).fetchall()
+    # The newest name of each table comes first, and says when the table ended.
+    ends: dict[int, int | None] = {}
+    for named in names:
+        ends.setdefault(named.table_id, named.end)
+    columns = _numbered(columns, dict(reversed(ends.items())))
     details = {
         int(snapshot_id): (snapshot_time, author, extra)
         for snapshot_id, snapshot_time, author, extra in conn.execute(
