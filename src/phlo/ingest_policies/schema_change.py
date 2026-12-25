@@ -121,4 +121,10 @@ def _compatible(actual: Any, expected: Any) -> bool:
         return pa.types.is_string(expected) or pa.types.is_large_string(expected)
     if pa.types.is_integer(actual) and pa.types.is_integer(expected):
         return True
-    return pa.types.is_floating(actual) and pa.types.is_floating(expected)
+    if pa.types.is_floating(actual) and pa.types.is_floating(expected):
+        return True
+    # A decimal states the width of its values and a timestamp its unit; the table
+    # store widens them or refuses what does not fit.
+    if pa.types.is_timestamp(actual) and pa.types.is_timestamp(expected):
+        return True
+    return pa.types.is_decimal(actual) and pa.types.is_decimal(expected)
