@@ -141,7 +141,7 @@ def test_phlo_yaml_replaces_an_environment_variable_of_the_same_name(project: Pa
 def test_apply_sling_connection_env_adds_declared_connections(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("phlo_sling.connections.resolve_phlo_connections", dict)
+    monkeypatch.setattr("phlo_sling.connections.resolve_phlo_connections", lambda names: {})
     environ: dict[str, str] = {}
     applied = apply_sling_connection_env(environ, names=["warehouse"])
     assert set(applied) == {"WAREHOUSE"} == set(environ)

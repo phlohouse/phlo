@@ -405,8 +405,10 @@ def _event(
     cursor: Any, incident_id: str, env: Environment, actor: str, kind: str, payload: dict[str, Any]
 ) -> None:
     safe_payload = redact_payload(payload)
+    # now() is the same for a whole transaction, which would leave its events in no order.
     cursor.execute(
-        "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload) VALUES (%s,%s,%s,%s,%s,%s)",
+        "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload,occurred_at)"
+        " VALUES (%s,%s,%s,%s,%s,%s,clock_timestamp())",
         (uuid4().hex, incident_id, env, actor, kind, json.dumps(safe_payload, default=str)),
     )
 

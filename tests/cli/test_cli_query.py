@@ -180,3 +180,14 @@ def test_a_project_with_a_broken_asset_can_still_be_queried(engine: Engine, monk
     document = json.loads(result.output)
     assert document["data"]["rows"]
     assert "model orders has a mistake" in document["warnings"][0]
+
+
+def test_a_user_without_a_name_can_query(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A container runs commands under a number that has no name there."""
+
+    def nameless() -> str:
+        raise OSError("No username set in the environment")
+
+    monkeypatch.setattr("getpass.getuser", nameless)
+    result = _run("select day from marts.orders", "--json")
+    assert result.exit_code == 0, result.output

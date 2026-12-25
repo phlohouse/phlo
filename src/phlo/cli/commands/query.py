@@ -10,13 +10,13 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import asyncio
-import getpass
 import sys
 from pathlib import Path
 from typing import Any
 
 import click
 
+from phlo.cli._local_user import local_user
 from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
@@ -98,7 +98,7 @@ def query_cmd(
                     sql,
                     selected,
                     root=Path.cwd(),
-                    person=f"local:{getpass.getuser()}",
+                    person=f"local:{local_user()}",
                     row_limit=limit or _DEFAULT_QUERY_ROWS,
                     on_progress=lambda words: click.echo(words, err=True),
                 )

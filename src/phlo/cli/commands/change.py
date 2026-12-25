@@ -10,7 +10,6 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import difflib
-import getpass
 import json
 import subprocess
 import sys
@@ -19,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 import click
 
+from phlo.cli._local_user import local_user
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, echo_json, json_envelope, json_option
@@ -59,7 +59,7 @@ def _who(root: Path) -> str:
 
     asked = job_at_hand()
     job = store.find(root, asked) if asked else None
-    return job.asked_by if job else getpass.getuser()
+    return job.asked_by if job else local_user()
 
 
 def _phlo(*arguments: str) -> tuple[int, dict[str, Any]]:
