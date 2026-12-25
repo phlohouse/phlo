@@ -87,7 +87,9 @@ def test_invalid_members_and_duplicate_ids_never_write(setup_products):
         )
     assert client.get("/api/v1/data-products?env=sandbox").json()["items"] == []
     assert client.post("/api/v1/data-products?env=sandbox", json=setup_products).status_code == 201
-    assert client.post("/api/v1/data-products?env=sandbox", json=setup_products).status_code == 409
+    again = client.post("/api/v1/data-products?env=sandbox", json=setup_products)
+    assert again.status_code == 409
+    assert "There is already a data product called" in again.text
 
 
 def test_updates_require_current_version_and_keep_original_creation(setup_products):

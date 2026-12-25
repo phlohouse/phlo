@@ -274,6 +274,11 @@ async def _write_product(
                 "The project has reached its 500-active-product declaration limit."
             )
         version = current.version if current else 0
+        if current is not None and payload.expected_version == 0:
+            raise ConflictError(
+                f"There is already a data product called {payload.product_id}. "
+                "Choose another short name."
+            )
         if payload.expected_version != version:
             raise ConflictError("The product declaration changed. Reload before saving.")
         if current is not None and current.status == "archived":

@@ -201,13 +201,16 @@ def read_table_revision(
         ).fetchone()
         snapshot_time, author, extra = details.get(snapshot_id, (None, None, None))
         changes = entry.get("changes") or {}
+        row_count, bytes_in_files = int(records[0]) if records else 0, int(size[0]) if size else 0
         properties = {
-            "total-records": str(int(records[0]) if records else 0),
-            "total-files-size": str(int(size[0]) if size else 0),
+            "total-records": str(row_count),
             "total-position-deletes": "0",
             "total-equality-deletes": "0",
             "ducklake-changes": entry.get("operation") or "",
         }
+        # A few rows are kept in the catalogue itself, and take no room in any file.
+        if bytes_in_files or not row_count:
+            properties["total-files-size"] = str(bytes_in_files)
         if author:
             properties["author"] = str(author)
             if by_a_person(extra):

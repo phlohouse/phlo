@@ -38,7 +38,7 @@ from phlo.plugins.observatory_settings import (
 )
 from phlo.table_checks import TABLE_CHECKS_METADATA, read_table_checks
 from phlo.wap_approval import requires_approval
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, ConfigDict, Field
 
 from phlo_api import engine_columns, exported_files
 from phlo_api.api.asset_preview_filters import preview_filters, preview_where
@@ -677,6 +677,22 @@ class MaterializationResponse(WireModel):
     asset_id: str
     nessie_ref: str
     result: PlannedMaterializationResult | ProviderActionResult
+
+
+class BackfillDetails(WireModel):
+    model_config = ConfigDict(extra="allow")
+    run_ids: list[str] | None = None
+
+
+class BackfillResult(ProviderActionResult):
+    details: BackfillDetails | None = None
+
+
+class BackfillResponse(WireModel):
+    env: Environment
+    asset_id: str
+    nessie_ref: str
+    result: BackfillResult
 
 
 class LayerView(WireModel):
@@ -3483,13 +3499,13 @@ async def v1_asset_materialize(
     return AssetActionResponse(env=env, asset_id=asset_id, nessie_ref=write_ref, result=result)
 
 
-@router.post("/assets/{asset_id:path}/backfill", response_model=AssetActionResponse)
+@router.post("/assets/{asset_id:path}/backfill", response_model=BackfillResponse)
 async def v1_asset_backfill(
     request: Request,
     asset_id: str,
     payload: BackfillAssetAction,
     env: Environment = Query(),
-) -> AssetActionResponse:
+) -> BackfillResponse:
     """Start runs for past partitions of one asset."""
     from phlo_api.api.operation_controls import (
         audit_operation,
@@ -3618,8 +3634,11 @@ async def v1_asset_backfill(
             result=value,
         ),
     )
-    return AssetActionResponse(
-        env=env, asset_id=asset_id, nessie_ref=target.nessie_ref, result=result
+    return BackfillResponse(
+        env=env,
+        asset_id=asset_id,
+        nessie_ref=target.nessie_ref,
+        result=BackfillResult.model_validate(result),
     )
 
 

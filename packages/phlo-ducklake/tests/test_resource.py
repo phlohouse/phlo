@@ -274,7 +274,10 @@ def test_table_revisions_for_observatory(store: DuckLakeResource, tmp_path: Path
     )
     table = store.get_catalog().load_table(("raw", "events"))
     snapshots = table.snapshots()
-    assert [s.summary.additional_properties["total-records"] for s in snapshots] == ["0", "2", "3"]
+    said = [s.summary.additional_properties for s in snapshots]
+    assert [one["total-records"] for one in said] == ["0", "2", "3"]
+    # Rows that are too few for a file of their own do not take "0 bytes".
+    assert [one.get("total-files-size") for one in said] == ["0", None, None]
     assert snapshots[-1].parent_snapshot_id == snapshots[-2].snapshot_id
     assert table.current_snapshot().summary.operation.value == "append"
     assert table.metadata.current_snapshot_id == snapshots[-1].snapshot_id
