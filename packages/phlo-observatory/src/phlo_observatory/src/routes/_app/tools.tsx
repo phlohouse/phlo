@@ -21,7 +21,7 @@ import {
 import { getHostJobs } from '@/lib/data/api/host'
 import { getToolChange, getTools } from '@/lib/data/api/tools'
 import { markOf } from '@/lib/marks'
-import { caution, grouped, state } from '@/lib/tools'
+import { canChange, caution, grouped, state } from '@/lib/tools'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
 import { number } from '@/lib/words'
@@ -45,7 +45,7 @@ export const Route = createFileRoute('/_app/tools')({
     const tools = inOrder(look)
     const tool = pick ? tools.find(({ name }) => name === pick) : tools.at(0)
     const change =
-      tool && !tool.needs_containers
+      tool && canChange(tool)
         ? await getToolChange({
             data: {
               env,

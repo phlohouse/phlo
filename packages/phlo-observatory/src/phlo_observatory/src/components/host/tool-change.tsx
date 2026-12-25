@@ -23,10 +23,14 @@ export function ToolChanges({
       {why ? (
         <Notice tone="bad" strip className="flex flex-col gap-2">
           <span>
-            {why} Stop that program, or give {tool.title} another port in the
-            project’s settings. This shows the ports in use:
+            {why}
+            {change.taken_ports.length
+              ? ` Stop that program, or give ${tool.title} another port in the project’s settings. This shows the ports in use:`
+              : null}
           </span>
-          <CommandLine command="phlo services ports" />
+          {change.taken_ports.length ? (
+            <CommandLine command="phlo services ports" />
+          ) : null}
         </Notice>
       ) : null}
       {needs.length ? (
@@ -53,7 +57,7 @@ export function ToolChanges({
         title={tool.added ? 'What removing it changes' : 'What will change'}
       >
         <div className="flex flex-col gap-2">
-          <PointList points={points(change)} />
+          <PointList points={points(tool, change)} />
           {complete ? null : (
             <p className="m-0 text-text-2">
               phlo knows the rest once the package is in the project.

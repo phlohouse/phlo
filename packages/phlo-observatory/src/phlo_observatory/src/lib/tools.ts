@@ -28,8 +28,12 @@ export function state(tool: Tool): { words: string; tone: Tone } {
   if (tool.failing) return { words: 'Failing', tone: 'bad' }
   if (tool.running) return { words: 'Running', tone: 'ok' }
   if (tool.added) return { words: 'Not running', tone: 'warn' }
+  if (tool.no_use) return { words: 'Doesn’t work here', tone: 'neutral' }
   return { words: 'Not added', tone: 'neutral' }
 }
+
+/** One that is no use here can still be taken out. */
+export const canChange = ({ added, no_use: noUse }: Tool) => added || !noUse
 
 /** What phlo promises about a tool, when that is less than usual. */
 export const caution = ({ support }: Tool) =>
@@ -81,9 +85,22 @@ function passwords({ passwords: made }: ToolChange): Array<Point> {
     : []
 }
 
+const container = (tool: Tool): Array<Point> =>
+  tool.in_container && !tool.added
+    ? [
+        {
+          key: 'container',
+          words: 'It runs in a container',
+          more: 'This needs Docker or Podman. The rest of the lakehouse still runs without them.',
+          tone: 'ok',
+        },
+      ]
+    : []
+
 /** What a change does, apart from phlo.yaml, which has its lines shown. */
-export function points(change: ToolChange): Array<Point> {
+export function points(tool: Tool, change: ToolChange): Array<Point> {
   return [
+    ...container(tool),
     ...change.packages.map((name) => ({
       key: `package ${name}`,
       words: `The project gets the package ${name}`,
@@ -108,12 +125,17 @@ export function points(change: ToolChange): Array<Point> {
 }
 
 /** Why the change cannot be made now, or null. */
-export const obstacle = ({ taken_ports: taken }: ToolChange) =>
-  taken.length
-    ? taken
-        .map(
-          ({ service, port }) =>
-            `${sentence(service)} needs port ${port} of the lakehouse’s computer, and another program there uses it.`,
-        )
-        .join(' ')
-    : null
+export const obstacle = ({
+  taken_ports: taken,
+  no_containers: noContainers,
+}: ToolChange) =>
+  noContainers
+    ? `This needs Docker or Podman on the lakehouse’s computer. ${noContainers}`
+    : taken.length
+      ? taken
+          .map(
+            ({ service, port }) =>
+              `${sentence(service)} needs port ${port} of the lakehouse’s computer, and another program there uses it.`,
+          )
+          .join(' ')
+      : null

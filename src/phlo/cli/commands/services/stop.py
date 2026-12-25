@@ -103,12 +103,12 @@ def stop_cmd(
     """
     project_root = Path.cwd()
     if runs_without_containers(project_root):
-        from phlo.cli.commands.services import processes
+        from phlo.cli.commands.services import containerless, processes
 
         processes.refuse_container_options(
             {"--volumes": volumes, "--profile": profile, "--backend": backend_name}
         )
-        stopped = processes.stop(parse_service_args(service))
+        stopped = containerless.stop(parse_service_args(service))
         if not parse_service_args(service):
             stop_with_services(project_root)
         report(

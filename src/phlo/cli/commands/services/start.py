@@ -731,12 +731,13 @@ def start_cmd(
     from phlo.cli.commands.services.preflight import prepare_observatory_start
 
     if runs_without_containers(Path.cwd()):
-        from phlo.cli.commands.services import containerless, processes
+        from phlo.cli.commands.services import containerless
 
-        processes.refuse_container_options(
-            {"--build": build, "--profile": profile, "--backend": backend_name}
+        names = parse_service_args(service)
+        containerless.refuse_options(
+            names, {"--build": build, "--profile": profile, "--backend": backend_name}
         )
-        containerless.start(parse_service_args(service), detach=detach, timeout=ready_timeout)
+        containerless.start(names, detach=detach, timeout=ready_timeout, build=build)
         return
     _apply_compose_layers_opt_out(allow_compose_layers)
 

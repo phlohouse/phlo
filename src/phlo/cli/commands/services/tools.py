@@ -14,12 +14,12 @@ from typing import Any
 import click
 
 from phlo.capabilities.support_status import load_support_manifest
+from phlo.cli.commands.services import processes, tool_containers
 from phlo.cli.commands.services.change_plan import chosen
 from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
 from phlo.cli.commands.services.running import broken_among, running_services
 from phlo.cli.commands.services.utils import (
     _get_service_overrides,
-    _load_native_state,
     get_phlo_dir,
 )
 from phlo.cli.infrastructure.utils import get_project_name
@@ -57,8 +57,11 @@ class Tool:
     failing: bool
     # Whether its package is in the project already.
     installed: bool
-    # It only runs in a container, and this lakehouse runs without any.
-    needs_containers: bool
+    # It runs in a container beside this lakehouse's own services, which run without any:
+    # so it needs Docker or Podman, and they do not.
+    in_container: bool
+    # Why it is no use in this lakehouse, or None when it works here.
+    no_use: str | None
     # How well phlo stands behind it: supported, preview or development_only.
     support: str | None
     # Where people use it, once it runs: a port of this computer, or a page of Observatory.
@@ -98,9 +101,7 @@ def tools_of(root: Path) -> list[Tool]:
     services = ServiceDiscovery().discover()
     published = {plugin.name: plugin for plugin in list_registry_plugins()}
     containers = not runs_without_containers(root)
-    running = set(
-        running_services(phlo_dir, get_project_name()) if containers else _native_running(root)
-    )
+    running = set(running_services(phlo_dir, get_project_name()) if containers else _here(root))
     enabled = (config.get("services") or {}).get("enabled") or []
     added = running | (chosen(services, config) if containers else set(enabled))
     support = _support(
@@ -118,7 +119,8 @@ def tools_of(root: Path) -> list[Tool]:
     cards = {name: plugin.tool for name, plugin in published.items() if plugin.tool}
     cards |= {name: service.tool for name, service in services.items() if service.tool}
     here = sorted(added & cards.keys())
-    failing = broken_among(get_project_name(), here) if containers and here else []
+    looked_at = here if containers else sorted(set(here) & set(tool_containers.names(root)))
+    failing = broken_among(get_project_name(), looked_at) if looked_at else []
     return [
         Tool(
             name=card.add_as or name,
@@ -131,22 +133,22 @@ def tools_of(root: Path) -> list[Tool]:
             running=name in running,
             failing=name in failing,
             installed=name in services,
-            needs_containers=not containers
-            and not (name in services and services[name].dev.get("command")),
+            in_container=not containers
+            and not (name in services and tool_containers.is_process(services[name])),
+            no_use=None if containers else card.no_use_without_containers,
             support=support.get(name),
             port=_port(services[name], card, overrides.get(name, {}), env)
             if name in services
             else None,
-            page=card.opens if card.opens and card.opens.startswith("/") else None,
+            page=card.page,
         )
         for name, card in sorted(cards.items(), key=lambda item: item[1].title.lower())
     ]
 
 
-def _native_running(root: Path) -> list[str]:
-    from phlo.cli.commands.services.processes import _running
-
-    return list(_running(_load_native_state(root)))
+def _here(root: Path) -> list[str]:
+    """What runs in a lakehouse without containers: processes, and its tools."""
+    return [*processes.running(root), *tool_containers.running(root)]
 
 
 @click.command("tools")
@@ -170,11 +172,15 @@ def tools_cmd(output_json: bool) -> None:
         for tool in (tool for tool in tools if tool.group == group):
             click.echo(f"  {tool.name:<{width}}  {_state(tool):<9}  {tool.does}")
         click.echo("")
+    for tool in (tool for tool in tools if tool.no_use):
+        click.echo(f"{tool.title} does not work here. {tool.no_use}")
+    if any(tool.in_container and not tool.no_use for tool in tools):
+        click.echo("The others run in a container here, which needs Docker or Podman.")
     click.echo("See what adding one changes: phlo services add <name> --check")
 
 
 def _state(tool: Tool) -> str:
-    if tool.needs_containers:
+    if tool.no_use and not tool.added:
         return "not here"
     if not tool.added:
         return ""

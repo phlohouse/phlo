@@ -9,6 +9,7 @@ the pages can show how the last day went, and alerts can say when little is left
 from __future__ import annotations
 
 import contextlib
+import subprocess
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
@@ -28,6 +29,7 @@ from phlo.infrastructure.container_usage import ContainerUsage
 from phlo.infrastructure.service_states import State, service_states
 from phlo.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
+from phlo.plugins.compose import beside_processes
 from phlo.plugins.compose.native import read_native_state
 from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -313,37 +315,69 @@ def _describe(services: list[ServiceUsage]) -> None:
 def _reader(root: Path) -> Callable[[], list[ServiceUsage]]:
     if runs_without_containers(root):
         processors = Processors()
-        return lambda: service_usage(root, processors, list_processes())
-    backend = select_project_container_backend()
-    project = get_project_name()
-
-    def containers() -> list[ServiceUsage]:
-        if not isinstance(backend, ContainerActivity):
-            return []
-        details = backend.project_container_details(project)
-        running = [detail.name for detail in details if detail.status == "running"]
-        samples = (
-            backend.container_usage(running)
-            if running and isinstance(backend, ContainerUsage)
-            else None
-        )
-        used = {sample.container: sample for sample in samples or []}
-        marks = {state.service: _MARKS[state.state] for state in service_states(details)}
-        return [
-            ServiceUsage(
-                service=detail.service,
-                running=detail.name in running,
-                mark=marks[detail.service],
-                since=_moment(detail.started_at) if detail.name in running else None,
-                memory_bytes=sample.memory_bytes if (sample := used.get(detail.name)) else None,
-                memory_limit_bytes=detail.memory_limit
-                or (sample.memory_limit_bytes if sample else None),
-                cpu_percent=sample.cpu_percent if sample else None,
-            )
-            for detail in details
+        return lambda: [
+            *service_usage(root, processors, list_processes()),
+            *_tools_beside(root),
         ]
+    return _containers
 
-    return containers
+
+def _tools_beside(root: Path) -> list[ServiceUsage]:
+    """The tools in containers of a project whose own services are processes."""
+    if not (tools := beside_processes.names(root)):
+        return []
+    try:
+        seen = {item.service: item for item in _containers()}
+    except (OSError, subprocess.SubprocessError):
+        logger.warning("tool_usage_unreadable", exc_info=True)
+        seen = {}
+    lasting = beside_processes.lasting(root)
+    return [
+        # A job that prepared a tool and ended well is nothing to show.
+        *(
+            seen[name]
+            for name in tools
+            if name in seen and (name in lasting or not _done(seen[name]))
+        ),
+        # One that no container engine knows does not run now.
+        *(
+            ServiceUsage(service=name, running=False, mark="bad")
+            for name in lasting
+            if name not in seen
+        ),
+    ]
+
+
+def _done(job: ServiceUsage) -> bool:
+    return not job.running and job.mark == "off"
+
+
+def _containers() -> list[ServiceUsage]:
+    backend = select_project_container_backend()
+    if not isinstance(backend, ContainerActivity):
+        return []
+    details = backend.project_container_details(get_project_name())
+    running = [detail.name for detail in details if detail.status == "running"]
+    samples = (
+        backend.container_usage(running)
+        if running and isinstance(backend, ContainerUsage)
+        else None
+    )
+    used = {sample.container: sample for sample in samples or []}
+    marks = {state.service: _MARKS[state.state] for state in service_states(details)}
+    return [
+        ServiceUsage(
+            service=detail.service,
+            running=detail.name in running,
+            mark=marks[detail.service],
+            since=_moment(detail.started_at) if detail.name in running else None,
+            memory_bytes=sample.memory_bytes if (sample := used.get(detail.name)) else None,
+            memory_limit_bytes=detail.memory_limit
+            or (sample.memory_limit_bytes if sample else None),
+            cpu_percent=sample.cpu_percent if sample else None,
+        )
+        for detail in details
+    ]
 
 
 def _moment(text: str) -> datetime | None:

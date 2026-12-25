@@ -12,7 +12,7 @@ import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
 import { ListPad, PickHeader } from '@/components/ui/split'
 import { markOf } from '@/lib/marks'
-import { caution, groupTitle, obstacle, state } from '@/lib/tools'
+import { canChange, caution, groupTitle, obstacle, state } from '@/lib/tools'
 import { useHostJob } from '@/lib/use-host-job'
 import type { Steps } from '@/components/activity/cause'
 import type { Tool, ToolChangeLook } from '@/lib/data/api/tools'
@@ -50,14 +50,14 @@ export function ToolPane({
         {...steps}
         actions={
           <>
-            {tool.needs_containers || work.busy ? null : (
+            {canChange(tool) && !work.busy ? (
               <AddOrRemove
                 tool={tool}
                 change={change}
                 work={work}
                 helperRuns={helperRuns}
               />
-            )}
+            ) : null}
             <OpenTool tool={tool} env={env} />
           </>
         }
@@ -182,10 +182,10 @@ function Change({
   work: Asked
   helperRuns: boolean
 }) {
-  if (tool.needs_containers)
+  if (!canChange(tool))
     return (
       <Notice strip>
-        {tool.title} runs in a container, and this lakehouse runs without them.{' '}
+        {tool.no_use}{' '}
         <Link to="/upgrades/move" search={{ env }} className="underline">
           Move it to a pond or a lake
         </Link>{' '}

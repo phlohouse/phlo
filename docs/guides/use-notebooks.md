@@ -14,6 +14,8 @@ uv run phlo services add notebooks
 
 This starts one more service, `phlo-notebook-kernels`, which runs the Python cells, and rebuilds the API with notebook support. In local development there is nothing else to set.
 
+Python cells always run in a container, so this needs Docker or Podman, also [on a puddle](add-a-tool.md#on-a-puddle). There, nothing else runs in one.
+
 For a new project, choose the profile at the start instead: `phlo services init --profile notebooks`, then `phlo services start`.
 
 ## 2. Write a notebook

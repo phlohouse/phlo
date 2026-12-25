@@ -66,6 +66,18 @@ To take Observatory out again, run `uv run phlo services remove observatory`. Yo
 
 Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`.
 
+## Add notebooks or another tool to a puddle
+
+Some tools only run in a container. A puddle can have those too. Only the tool runs in Docker, and the rest of the puddle keeps running without it. Start Docker, then add the tool:
+
+```bash
+uv run phlo services add notebooks
+```
+
+`phlo services stop`, `start`, `status` and `logs` include the tool, and a backup holds its data. If Docker is not running, the rest of the puddle still starts. The command then ends with an error that says what the tool needs.
+
+When you remove the last tool of this kind, its container goes and the puddle needs no Docker again. [Add or remove a tool](add-a-tool.md#on-a-puddle) says which tools work on a puddle.
+
 ## Start a pond
 
 1. Start Docker, then create the project:

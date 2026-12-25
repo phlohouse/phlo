@@ -72,15 +72,17 @@ def _places() -> dict[str, Any]:
     from phlo.cli.infrastructure.utils import get_project_name
     from phlo.config.project import runs_without_containers
     from phlo.infrastructure.container_backend import select_project_container_backend
+    from phlo.plugins.compose import beside_processes
     from phlo.plugins.discovery.services import ServiceDiscovery
     from phlo.storage.places import places
 
     root = Path.cwd()
+    containers = not runs_without_containers(root) or beside_processes.names(root)
     return places(
         root,
         project_name=get_project_name(),
         services=ServiceDiscovery().discover().keys(),
-        runtime=None if runs_without_containers(root) else select_project_container_backend(),
+        runtime=select_project_container_backend() if containers else None,
     )
 
 

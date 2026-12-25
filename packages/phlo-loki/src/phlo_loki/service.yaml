@@ -9,6 +9,7 @@ tool:
   does: Keep the logs of every service, and find things in them.
   group: run
   keeps: The logs it holds are kept, and are back when you add it again.
+  no_use_without_containers: It keeps the logs that Alloy collects from containers, and this lakehouse's own services are not in any.
 
 image: grafana/loki:3.7.4@sha256:87f0a067673756a3cede1bcbf0c74875f7df9b09fddb53e399d0c576f756cfcc
 

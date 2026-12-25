@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from phlo.hostjobs import reach
-from phlo.infrastructure.container_activity import parse_detail
+from phlo.infrastructure.container_activity import ContainerDetail, parse_detail
 
 _LISTEN = (
     "import socket, sys\n"
@@ -81,6 +81,9 @@ def test_what_cannot_be_seen_is_not_taken_for_safe(tmp_path: Path, monkeypatch) 
         def project_events(self, *_a, **_k): ...
         def container_output(self, *_a, **_k): ...
         def watch_events_command(self): ...
+        def list_project_containers(self, _project: str) -> list:
+            return []
+
         def project_container_details(self, _project: str) -> list:
             return []
 
@@ -122,6 +125,9 @@ def test_a_container_is_in_reach_where_its_ports_are(
         def project_events(self, *_a, **_k): ...
         def container_output(self, *_a, **_k): ...
         def watch_events_command(self): ...
+        def list_project_containers(self, _project: str) -> list:
+            return [detail]
+
         def project_container_details(self, _project: str) -> list:
             return [detail]
 
@@ -129,6 +135,53 @@ def test_a_container_is_in_reach_where_its_ports_are(
     monkeypatch.setattr(reach, "get_project_name", lambda: "shop")
     monkeypatch.setattr(reach, "select_project_container_backend", Runtime)
     assert (reach.why_others_can(tmp_path) is not None) is others
+
+
+def _tool(address: str) -> ContainerDetail:
+    return parse_detail(
+        {
+            "Name": "/shop-pgweb-1",
+            "Config": {"Labels": {"com.docker.compose.service": "pgweb"}},
+            "State": {"Status": "running"},
+            "HostConfig": {"NetworkMode": "shop_default"},
+            "NetworkSettings": {"Ports": {"8081/tcp": [{"HostIp": address, "HostPort": "8081"}]}},
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("containers", "answer"),
+    [
+        ([_tool("0.0.0.0")], "Other computers can reach pgweb."),
+        ([_tool("127.0.0.1")], None),
+        ([], None),  # The tool is stopped.
+        (None, reach.UNKNOWN),  # The engine does not answer.
+    ],
+)
+def test_a_tool_in_a_container_beside_processes_counts_too(
+    listens, tmp_path: Path, monkeypatch, containers: list | None, answer: str | None
+) -> None:
+    class Runtime:
+        def project_events(self, *_a, **_k): ...
+        def container_output(self, *_a, **_k): ...
+        def watch_events_command(self): ...
+
+        def list_project_containers(self, _project: str) -> list:
+            if containers is None:
+                raise OSError("Cannot connect to the Docker daemon")
+            return containers
+
+        def project_container_details(self, _project: str) -> list:
+            return containers or []
+
+    listens("phlo-api", "127.0.0.1")
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninfrastructure: {container_backend: none}\n")
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n  postgres: {image: way}\n  pgweb: {image: pgweb}\n"
+    )
+    monkeypatch.setattr(reach, "get_project_name", lambda: "shop")
+    monkeypatch.setattr(reach, "select_project_container_backend", Runtime)
+    assert reach.why_others_can(tmp_path) == answer
 
 
 @pytest.mark.parametrize(

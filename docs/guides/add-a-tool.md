@@ -10,7 +10,11 @@ You can do this from Observatory, on **Lakehouse**, then **Tools**. Only adminis
 - Start the services with `uv run phlo services start`.
 - Commit your changes to git, because a tool changes `phlo.yaml`, and often `pyproject.toml` and `uv.lock`.
 
-On a puddle, most tools cannot run, because they need a container. The list says which.
+### On a puddle
+
+A puddle runs without Docker, and most tools need it. When you add one, that tool runs in a container and everything else stays as it is. So you need Docker or Podman from then on, but only for that tool. Without either, Phlo says so and changes nothing.
+
+Notebooks, ClickHouse, ClickStack, Kafka, pgweb and PostgREST work this way. A few tools do not work on a puddle, and the list says why for each. Superset, for example, asks Trino for its charts, and a puddle has no Trino. [Move the project](move-between-stacks.md) to a lake to use those.
 
 ## 1. See the tools
 

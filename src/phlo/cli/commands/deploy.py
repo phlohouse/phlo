@@ -49,10 +49,7 @@ class _Processes:
     """A project without containers: its services, if any, are processes here."""
 
     def __init__(self, root: Path) -> None:
-        from phlo.cli.commands.services.containerless import ProcessStack
-
         self._root = root
-        self._stack = ProcessStack(root)
 
     def ask(self, module: str, *arguments: str) -> Mapping[str, Any]:
         """Run the module in this environment, where runs execute too."""
@@ -73,8 +70,10 @@ class _Processes:
         return True
 
     def running(self) -> set[str]:
-        """The services whose process is alive."""
-        return set(self._stack.running_services())
+        """The services whose process is alive. A tool in a container has no project code."""
+        from phlo.cli.commands.services.processes import running
+
+        return set(running(self._root))
 
     def with_project(self) -> set[str]:
         """All of them: a process sees the project's folder as it is."""

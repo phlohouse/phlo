@@ -1,6 +1,7 @@
 """Services that run as processes on this machine: select, start, watch and stop them.
 
-Both ``phlo services start --native`` and a project without containers use this.
+Both ``phlo services start --native`` and a project without containers use this. The tools
+that such a project runs in containers are in ``container_tools``.
 """
 
 from __future__ import annotations
@@ -17,9 +18,15 @@ from uuid import uuid4
 import click
 import yaml
 
+from phlo.cli.commands.services import tool_containers
 from phlo.cli.commands.services.common import (
     load_enabled_service_names,
     parse_service_args,
+)
+from phlo.cli.commands.services.tool_containers import (
+    handed_to_processes,
+    is_process,
+    reached_from_here,
 )
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
@@ -40,6 +47,7 @@ from phlo.config.project_secrets import (
 )
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.plugins.discovery.tool_card import ToolCard
 
 if TYPE_CHECKING:
     from phlo.plugins.compose.native import NativeProcessManager
@@ -70,12 +78,53 @@ def _needs(service: ServiceDefinition) -> list[str]:
     return list(service.depends_on if needs is None else needs)
 
 
+def _refuse_container(service: ServiceDefinition, wanted_by: ServiceDefinition | None) -> None:
+    """Refuse a container that has no place beside processes.
+
+    A tool someone adds may be one, with its helpers. The parts of a lakehouse in containers,
+    such as its query engine, are not what this lakehouse is made of.
+    """
+    card = service.tool
+    if card is not None:
+        refuse_no_use(card)
+    if card is None and (wanted_by is None or is_process(wanted_by) or service.default):
+        why = f"{service.name} only runs in a container"
+        why += f", and {wanted_by.name} needs it" if wanted_by else ""
+    elif service.requires:
+        roles = ", ".join(role.replace("_", " ") for role in service.requires)
+        why = f"{service.name} needs a service of its own kind of lakehouse: {roles}"
+    else:
+        return
+    raise _containers_required(why)
+
+
+def refuse_no_use(card: ToolCard) -> None:
+    """Refuse a tool that has nothing to do beside processes."""
+    if card.no_use_without_containers:
+        raise _containers_required(
+            f"{card.title} does not work in this lakehouse. {card.no_use_without_containers}"
+        )
+
+
+def _containers_required(why: str) -> click.ClickException:
+    return user_error(
+        why,
+        details=[
+            "To run this project's services in containers, set "
+            f"infrastructure.container_backend to docker or podman in {PROJECT_FILE}, then run "
+            "phlo services init."
+        ],
+        reason_code="containers_required",
+    )
+
+
 def with_needs(
     names: Iterable[str], known: Mapping[str, ServiceDefinition], orchestrator: str
 ) -> list[ServiceDefinition]:
-    """The named services and what they need without containers, each after its own needs.
+    """The named services and what they need, each after its own needs.
 
-    A service that shows or starts runs also needs whatever runs them.
+    For a project whose own services are processes. A service that shows or starts runs also
+    needs whatever runs them, and a tool that people use in Observatory needs Observatory.
     """
     ordered: dict[str, ServiceDefinition] = {}
 
@@ -89,18 +138,13 @@ def with_needs(
                 if wanted_by
                 else f"Unknown service: {name}"
             )
-        if not service.dev.get("command"):
-            raise user_error(
-                f"{name} only runs in a container"
-                + (f", and {wanted_by} needs it" if wanted_by else ""),
-                details=[
-                    "To run this project's services in containers, set "
-                    f"infrastructure.container_backend to docker or podman in {PROJECT_FILE}, then run "
-                    "phlo services init."
-                ],
-                reason_code="containers_required",
-            )
-        for needed in _needs(service):
+        if is_process(service):
+            needs = _needs(service)
+        else:
+            _refuse_container(service, known.get(wanted_by or ""))
+            shown_in = ["observatory"] if service.tool and service.tool.page else []
+            needs = [*service.depends_on, *shown_in]
+        for needed in needs:
             add(needed, name)
         ordered[name] = service
         if "orchestrator" in service.client_of:
@@ -181,24 +225,13 @@ def restart(names: Iterable[str]) -> None:
         raise click.ClickException(f"{', '.join(sorted(gone))} did not start again.")
 
 
-def stopped(names: Iterable[str] = ()) -> list[str]:
-    """The enabled services, and those they need, that are not running."""
-    names = list(names)
-    root = Path.cwd()
-    running = _running(_load_native_state(root))
-    return [
-        service.name
-        for service in _selected(_enabled(root))
-        if service.name not in running and (not names or service.name in names)
-    ]
-
-
 def runnable() -> dict[str, ServiceDefinition]:
-    """The installed services that can run without containers."""
+    """The installed services that can run here, and the tools this project has in containers."""
+    in_containers = tool_containers.lasting(Path.cwd())
     return {
         name: service
         for name, service in ServiceDiscovery().discover().items()
-        if service.dev.get("command")
+        if is_process(service) or name in in_containers
     }
 
 
@@ -206,7 +239,7 @@ def running_ports(root: Path) -> dict[str, dict]:
     """The running services, in the form the commands use for running containers."""
     return {
         name: {"status": "running", "ports": []}
-        for name in sorted(_running(_load_native_state(root)))
+        for name in sorted({*running(root), *tool_containers.running(root)})
     }
 
 
@@ -278,11 +311,18 @@ def _report_native_start(
         raise click.ClickException(f"native services failed to start: {', '.join(failed)}")
 
 
-def _watch_native_services(native_to_start: list[ServiceDefinition], project_root: Path) -> None:
+def _watch_native_services(
+    native_to_start: list[ServiceDefinition],
+    project_root: Path,
+    *,
+    stop_others: Callable[[], object] = lambda: None,
+) -> None:
     def _stop_and_exit(_signum=None, _frame=None) -> None:
         """Stop native services for this invocation and exit cleanly."""
         click.echo("\nStopping native services...")
-        _stop_native_processes(project_root, [svc.name for svc in native_to_start])
+        stop_others()
+        if native_to_start:  # No names would mean all of them.
+            _stop_native_processes(project_root, [svc.name for svc in native_to_start])
         raise SystemExit(0)
 
     old_sigterm = signal.signal(signal.SIGTERM, _stop_and_exit)
@@ -423,8 +463,10 @@ def native_service_values(project_root: Path) -> Callable[[str], dict[str, str]]
         "PHLO_PROJECT_PATH": str(project_root),
         "ENV_FILE_PATH": str(env_defaults_path(project_root / ".phlo")),
     }
+    shared = reached_from_here(project_root, shared)
+    handed = handed_to_processes(project_root, shared)
     own = _native_service_environment(project_root)
-    return lambda name: {**shared, **own.get(name, {})}
+    return lambda name: {**shared, **handed(name), **own.get(name, {})}
 
 
 async def _launch_native_services(

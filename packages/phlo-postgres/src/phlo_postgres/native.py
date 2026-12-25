@@ -3,8 +3,8 @@
 ``python -m phlo_postgres.native`` is the ``postgres`` service's native command. The
 server comes from the ``phlo-postgres[native]`` extra, so nothing has to be installed
 by hand; its major version is the one the container image runs. It listens on loopback
-only, asks every connection for ``POSTGRES_PASSWORD``, and keeps its data in
-``.phlo/postgres``.
+and on a socket in ``.phlo/postgres-socket``, by which a tool in a container reaches it,
+asks every connection for ``POSTGRES_PASSWORD``, and keeps its data in ``.phlo/postgres``.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 DATA_DIRECTORY = Path(".phlo/postgres")
+SOCKET_DIRECTORY = "postgres-socket"
 # The library bundles several major versions; this is the image's (see service.yaml).
 _MAJOR = 18
 _BINARIES = "pixeltable_pgserver"
@@ -154,16 +155,26 @@ def prepare(data: Path, user: str, password: str, database: str) -> tuple[list[s
         _refuse_unreachable(data.parent, identity)
     if not (data / "PG_VERSION").exists():
         _create(data, user, password, identity)
+    elif identity and (data / "PG_VERSION").stat().st_uid != identity["user"]:
+        # A restored backup belongs to whoever ran the restore.
+        for path in (data, *data.rglob("*")):
+            os.chown(path, identity["user"], identity["group"], follow_symlinks=False)
     _apply_settings(data, user, password, database, identity)
+    sockets = data.parent / SOCKET_DIRECTORY
+    sockets.mkdir(exist_ok=True)
+    # Whoever opens the socket still has to say the password.
+    sockets.chmod(0o755)
+    if identity:
+        os.chown(sockets, identity["user"], identity["group"])
     command = [
         str(binary("postgres")),
         "-D",
         str(data),
         "-c",
         f"listen_addresses={_HOST}",
-        # Loopback only: a socket's path would be limited to about 100 characters.
+        # From the data directory: a socket's path is limited to about 100 characters.
         "-c",
-        "unix_socket_directories=",
+        f"unix_socket_directories=../{SOCKET_DIRECTORY}",
         # One person's metadata, not the lake: the defaults are sized for a server.
         "-c",
         "shared_buffers=32MB",

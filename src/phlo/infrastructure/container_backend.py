@@ -904,7 +904,11 @@ def select_container_backend(
 
 
 def select_project_container_backend(*, cli_backend: str | None = None) -> ContainerBackend:
-    """Select backend using CLI override, environment, then phlo.yaml infrastructure config."""
+    """Select backend using CLI override, environment, then phlo.yaml infrastructure config.
+
+    A project whose own services run without containers can still have a tool in one. It has a
+    Compose file once it does, and then takes whichever engine this machine has.
+    """
     config_backend = None
     try:
         from phlo.config.project import load_infrastructure_config
@@ -912,6 +916,8 @@ def select_project_container_backend(*, cli_backend: str | None = None) -> Conta
         config_backend = load_infrastructure_config(Path.cwd()).container_backend
     except Exception:
         config_backend = None
+    if config_backend == "none" and (Path.cwd() / ".phlo" / "docker-compose.yml").is_file():
+        config_backend = "auto"
     return select_container_backend(cli_backend=cli_backend, config_backend=config_backend)
 
 

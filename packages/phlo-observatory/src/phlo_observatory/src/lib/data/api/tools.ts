@@ -16,7 +16,10 @@ const toolSchema = z.object({
   // It starts and stops again, or says it is not healthy.
   failing: z.boolean(),
   installed: z.boolean(),
-  needs_containers: z.boolean(),
+  // It runs in a container beside services that run without any.
+  in_container: z.boolean(),
+  // Why it is no use in this lakehouse, if it is not.
+  no_use: z.string().nullable(),
   support: z.string().nullable(),
   port: z.number().nullable(),
   page: z.string().nullable(),
@@ -41,6 +44,8 @@ const changeSchema = z.object({
     }),
   ),
   taken_ports: z.array(z.object({ service: z.string(), port: z.number() })),
+  // Why this computer cannot run a container now, when the change needs one.
+  no_containers: z.string().nullable(),
   settings: z.array(fileChangeSchema),
   // False when a package has to be in the project before the rest can be known.
   complete: z.boolean(),

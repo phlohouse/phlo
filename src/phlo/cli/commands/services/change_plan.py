@@ -13,6 +13,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+import click
+
 from phlo.cli.commands.services.ports import (
     _is_host_port_available,
     _load_environment,
@@ -25,10 +27,12 @@ from phlo.cli.commands.services.utils import (
     normalize_services_enabled_disabled_config,
     plan_stack,
 )
+from phlo.cli.output import user_error
 from phlo.config.project_file import FileChange, read_project_files
 from phlo.config.project_secrets import parse_dotenv
 from phlo.logging import get_logger
 from phlo.plugins.compose.artifacts import host_identity_home
+from phlo.plugins.compose.beside_processes import is_job
 from phlo.plugins.discovery.services import ServiceDefinition, disabled_with_dependents
 from phlo.yaml_reader import load_yaml
 
@@ -74,6 +78,8 @@ class ServiceChange:
     passwords: list[str] = field(default_factory=list)
     needs: list[Need] = field(default_factory=list)
     taken_ports: list[TakenPort] = field(default_factory=list)
+    # Why this computer cannot run a container now, when the change needs one.
+    no_containers: str | None = None
     # What changes in phlo.yaml and the files it includes.
     settings: list[FileChange] = field(default_factory=list)
     # False when a package has to be installed before the rest can be known.
@@ -81,6 +87,16 @@ class ServiceChange:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+    def port_taken(self) -> click.ClickException:
+        """The error for a change that needs a port another program uses."""
+        port = self.taken_ports[0]
+        return user_error(
+            f"{port.service} needs port {port.port}, which another program on this computer "
+            "uses. Nothing was changed.",
+            run="phlo services ports",
+            reason_code="port_in_use",
+        )
 
 
 def with_added(config: Mapping[str, Any], names: Iterable[str]) -> dict[str, Any]:
@@ -160,11 +176,6 @@ def going_with(
     return dependents, helpers
 
 
-def is_job(rendered: Mapping[str, Any]) -> bool:
-    """Whether a service only runs once, to prepare something for another."""
-    return str(rendered.get("restart")) == "no"
-
-
 def _parts(services: Mapping[str, ServiceDefinition], names: Iterable[str]) -> list[Part]:
     return [
         Part(name, services[name].description if name in services else "") for name in sorted(names)
@@ -224,11 +235,11 @@ def plan_change(
         settings=read_project_files(phlo_dir.parent).changed(changed),
     )
     if new:
-        _add_what_is_missing(change, after, changed, phlo_dir, new)
+        add_what_is_missing(change, after, changed, phlo_dir, new)
     return change, after
 
 
-def _add_what_is_missing(
+def add_what_is_missing(
     change: ServiceChange,
     after: PlannedStack,
     config: dict[str, Any],

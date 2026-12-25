@@ -667,6 +667,24 @@ def _start(client, path="market/trials.ipynb") -> dict:
     return kernel
 
 
+@pytest.mark.timeout(120)
+def test_a_kernel_that_cannot_start_says_why(kernel_api, monkeypatch):
+    client, *_ = kernel_api
+
+    def broken(_host, _kernel):
+        raise RuntimeError("There is no Python here.")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(notebook_gateway.KernelHost, "_launch", broken)
+        answer = client.post(
+            "/api/v1/notebooks/kernels?env=prod", json={"path": "market/trials.ipynb"}
+        )
+    assert answer.status_code == 503, answer.text
+    assert "The kernel did not start: There is no Python here." in answer.text
+    # The next try is not held back by the kernel that failed.
+    _start(client)
+
+
 def _run(client, kernel: str, body: dict, *, seen: list | None = None) -> dict:
     base = f"/api/v1/notebooks/kernels/{kernel}/runs"
     started = client.post(f"{base}?env=prod", json=body)

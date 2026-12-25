@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import subprocess
 
-import click
 import pytest
 import yaml
 from click.testing import CliRunner
 
+from phlo.cli.commands.services import first_start
 from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery, _service
@@ -329,13 +329,14 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     (tmp_path / ".phlo").mkdir()
     (tmp_path / "phlo.yaml").write_text("services:\n  enabled: []\n")
     monkeypatch.setattr(add_module, "ServiceDiscovery", InstallingFakeDiscovery)
-    monkeypatch.setattr(add_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
-    monkeypatch.setattr(add_module, "run_compose", fake_compose)
+    for module in (add_module, first_start):
+        monkeypatch.setattr(module, "compose_base_cmd", lambda **_kwargs: ["compose"])
+        monkeypatch.setattr(module, "run_compose", fake_compose)
     monkeypatch.setattr(add_module, "get_project_name", lambda: "lake")
     monkeypatch.setattr("phlo.plugins.registry_client.get_plugin", lambda name: entry)
     monkeypatch.setattr("phlo.plugins.project_install.install_packages", fake_install)
     # Kafka never really starts here, and the wait for it lasts a minute.
-    monkeypatch.setattr(add_module, "_wait_for_services_ready", lambda **_kwargs: set())
+    monkeypatch.setattr(first_start, "_wait_until_ready", lambda *_args: [])
 
     result = CliRunner().invoke(add_module.add_cmd, ["kafka"])
 
@@ -385,10 +386,11 @@ def test_services_add_holds_back_a_service_whose_required_settings_are_unset(
     monkeypatch.delenv("OAUTH2_PROXY_OIDC_ISSUER_URL", raising=False)
     monkeypatch.delenv("OAUTH2_PROXY_CLIENT_SECRET", raising=False)
     monkeypatch.setattr(add_module, "ServiceDiscovery", AuthFakeDiscovery)
-    monkeypatch.setattr(add_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
-    monkeypatch.setattr(add_module, "run_compose", fake_compose)
+    for module in (add_module, first_start):
+        monkeypatch.setattr(module, "compose_base_cmd", lambda **_kwargs: ["compose"])
+        monkeypatch.setattr(module, "run_compose", fake_compose)
     monkeypatch.setattr(add_module, "get_project_name", lambda: "lake")
-    monkeypatch.setattr(add_module, "_wait_for_services_ready", lambda **_kwargs: set())
+    monkeypatch.setattr(first_start, "_wait_until_ready", lambda *_args: [])
 
     result = CliRunner().invoke(
         add_module.add_cmd, ["--service", "oauth2-proxy", "--service", "pgweb"]
@@ -514,7 +516,6 @@ def test_added_services_run_their_post_start_hooks_once_ready(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
     """PostgREST, Hasura and Superset are only usable after their post_start hook."""
-    from phlo.cli.commands.services import add as add_module
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / "docker-compose.yml").write_text(
@@ -523,20 +524,19 @@ def test_added_services_run_their_post_start_hooks_once_ready(
     waited: list[list[str]] = []
     hooks: list[tuple[str, list[str]]] = []
 
-    def ready(**kwargs) -> list[str]:
+    def none_slow(_project: str, names: list[str]) -> list[str]:
         assert hooks == []
-        waited.append(kwargs["service_names"])
-        return kwargs["service_names"]
+        waited.append(names)
+        return []
 
-    monkeypatch.setattr(add_module, "select_project_container_backend", lambda: None)
-    monkeypatch.setattr(add_module, "_wait_for_services_ready", ready)
+    monkeypatch.setattr(first_start, "_wait_until_ready", none_slow)
     monkeypatch.setattr(
-        add_module,
+        first_start,
         "_run_service_hooks",
         lambda name, services, **_kwargs: hooks.append((name, services)),
     )
 
-    add_module._run_post_start_hooks(
+    first_start.finish_setup(
         phlo_dir=tmp_path, project_name="shop", started=["postgrest", "phlo-s3"]
     )
 
@@ -547,24 +547,25 @@ def test_added_services_run_their_post_start_hooks_once_ready(
 def test_a_new_service_that_is_only_slow_is_reported_and_kept(
     monkeypatch: pytest.MonkeyPatch, tmp_path, capsys
 ) -> None:
-    from phlo.cli.commands.services import add as add_module
 
     (tmp_path / "docker-compose.yml").write_text(yaml.dump({"services": {"hasura": {}}}))
 
-    def never_ready(**_kwargs) -> list[str]:
-        raise click.ClickException("hasura is not ready")
+    class NeverReady:
+        def wait_healthy(self, names: list[str], _timeout: float) -> list[str]:
+            return names
 
-    def no_hooks(*_args, **_kwargs) -> None:
-        raise AssertionError("hooks must not run against a service that is not ready")
+    hooked: list[list[str]] = []
 
-    monkeypatch.setattr(add_module, "select_project_container_backend", lambda: None)
-    monkeypatch.setattr(add_module, "_wait_for_services_ready", never_ready)
-    monkeypatch.setattr(add_module, "broken_among", lambda *_args: [])
-    monkeypatch.setattr(add_module, "_READY_SECONDS", 0)
-    monkeypatch.setattr(add_module, "_run_service_hooks", no_hooks)
+    monkeypatch.setattr(first_start, "_stack", NeverReady)
+    monkeypatch.setattr(first_start, "broken_among", lambda *_args: [])
+    monkeypatch.setattr(first_start, "_READY_SECONDS", 0)
+    monkeypatch.setattr(
+        first_start, "_run_service_hooks", lambda _name, names, **_: hooked.append(names)
+    )
 
-    add_module._run_post_start_hooks(phlo_dir=tmp_path, project_name="shop", started=["hasura"])
+    first_start.finish_setup(phlo_dir=tmp_path, project_name="shop", started=["hasura"])
 
+    assert hooked == [[]]
     captured = capsys.readouterr()
     assert "hasura did not answer" in captured.err
     assert "phlo services start" in captured.err

@@ -1538,11 +1538,8 @@ def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
 
     Safe to repeat: credentials and access rules a project already has are kept.
     """
-    from phlo.cli.commands.services import utils
-    from phlo.config.layout import env_secrets_path
+    from phlo.cli.commands.services import container_tools, utils
     from phlo.config.project import clear_config_cache
-    from phlo.config.project_secrets import read_project_secrets
-    from phlo.plugins.compose.env import generate_env_local
 
     root = Path.cwd()
     phlo_dir, config_file = root / ".phlo", root / PROJECT_FILE
@@ -1566,37 +1563,18 @@ def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
         )
         clear_config_cache()
         config = project_settings(config_file.parent)
-    settings = _write_settings(phlo_dir, services, config)
+    stack = container_tools.plan(root, services, config)
+    env_defaults_path(phlo_dir).write_text(stack.env, encoding="utf-8")
     _write_initial_secrets(
         phlo_dir,
         env_secrets_path(phlo_dir),
-        generate_env_local(
-            services,
-            env_overrides=settings,
-            existing_values=read_project_secrets(phlo_dir, strip_quotes=False),
-        ),
+        stack.env_local,
         shared_layout=True,
         allow_insecure=False,
         encrypt=encrypt,
     )
+    container_tools.write(root, stack)
     utils.grant_dev_access(root, services, config.get("environments") or {})
     if not services:
         click.echo("No services are enabled. Add one with: phlo services add observatory")
     return services
-
-
-def _write_settings(
-    phlo_dir: Path, services: list[ServiceDefinition], config: dict
-) -> dict[str, str]:
-    """Write the services' settings from phlo.yaml and return the ones it sets."""
-    from phlo.cli.commands.services import utils
-    from phlo.config.layout import env_defaults_path
-    from phlo.plugins.compose.env import generate_env
-
-    settings = utils._get_env_overrides(config)
-    settings = utils.apply_notebook_defaults(services, settings, config)
-    settings = utils.apply_action_defaults(services, settings)
-    env_defaults_path(phlo_dir).write_text(
-        generate_env(services, env_overrides=settings), encoding="utf-8"
-    )
-    return settings

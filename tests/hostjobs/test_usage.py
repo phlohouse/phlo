@@ -191,6 +191,42 @@ def test_containers_show_their_memory_and_how_long_they_are_up(
     assert (superset.running, superset.since, superset.memory_bytes) == (False, None, None)
 
 
+TOOLS_BESIDE_PROCESSES = (
+    "services:\n"
+    "  postgres: {image: way}\n"  # Only leads to the process of that name.
+    "  phlo-notebook-kernels-token-setup: {image: setup, restart: 'no'}\n"
+    "  phlo-notebook-kernels: {image: kernels}\n"
+    "  pgweb: {image: pgweb}\n"
+)
+
+
+def test_tools_in_containers_are_counted_beside_the_processes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.setattr(usage, "service_usage", lambda *_args: [TRINO])
+    seen = [
+        usage.ServiceUsage(service="postgres", running=True, mark="ok"),
+        usage.ServiceUsage(service="phlo-notebook-kernels-token-setup", running=False, mark="off"),
+        usage.ServiceUsage(service="phlo-notebook-kernels", running=True, mark="ok"),
+    ]
+    monkeypatch.setattr(usage, "_containers", lambda: pytest.fail("asked for containers"))
+    assert usage._reader(tmp_path)() == [TRINO]
+
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(TOOLS_BESIDE_PROCESSES)
+    monkeypatch.setattr(usage, "_containers", lambda: seen)
+    found = {item.service: item.mark for item in usage._reader(tmp_path)()}
+    assert found == {"trino": "ok", "phlo-notebook-kernels": "ok", "pgweb": "bad"}
+
+    def no_answer() -> list[usage.ServiceUsage]:
+        raise subprocess.CalledProcessError(1, "docker")
+
+    monkeypatch.setattr(usage, "_containers", no_answer)
+    found = {item.service: item.mark for item in usage._reader(tmp_path)()}
+    assert found == {"trino": "ok", "phlo-notebook-kernels": "bad", "pgweb": "bad"}
+
+
 def test_what_a_password_depends_on_is_never_an_old_reading(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

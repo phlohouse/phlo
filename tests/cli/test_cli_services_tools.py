@@ -49,7 +49,7 @@ def test_each_tool_says_how_it_stands(project: Path) -> None:
         "phlo-notebook-kernels",
         "/notebooks",
     )
-    assert not any(tool["needs_containers"] for tool in tools.values())
+    assert not any(tool["in_container"] or tool["no_use"] for tool in tools.values())
     # What a lakehouse cannot do without is no tool.
     assert not {"postgres", "minio", "trino", "dagster"} & tools.keys()
 
@@ -78,12 +78,18 @@ def test_the_list_in_words(project: Path) -> None:
     assert any("loki" in line and "failing" in line for line in said.splitlines())
 
 
-def test_a_lakehouse_without_containers_says_which_tools_it_cannot_run(
+def test_a_lakehouse_without_containers_says_which_tools_do_not_work_there(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (project / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
-    monkeypatch.setattr(tools_module, "_native_running", lambda _root: [])
-    assert all(tool["needs_containers"] for tool in _listed().values())
+    tools = _listed()
+    assert all(tool["in_container"] for tool in tools.values())
+    works = {name for name, tool in tools.items() if tool["no_use"] is None}
+    assert {"notebooks", "clickhouse", "clickstack", "kafka", "pgweb", "postgrest"} <= works
+    assert not {"superset", "hasura", "catalog", "grafana", "openmetadata"} & works
+    said = CliRunner().invoke(tools_module.tools_cmd, []).output
+    assert f"Hasura does not work here. {tools['hasura']['no_use']}" in said
+    assert "The others run in a container here, which needs Docker or Podman." in said
 
 
 def test_the_registry_describes_tools_as_their_packages_do() -> None:
@@ -108,7 +114,7 @@ def test_the_published_registry_follows_its_schema() -> None:
 
 
 def test_no_tool_runs_without_containers_yet() -> None:
-    """The registry does not say which can, so the page takes it that none does."""
+    """The registry does not say which can, so the page takes it that each needs one."""
     assert [
         service.name
         for service in ServiceDiscovery().discover().values()

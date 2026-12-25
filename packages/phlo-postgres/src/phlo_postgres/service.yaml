@@ -64,6 +64,32 @@ dev:
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
   health_check: tcp://127.0.0.1:${POSTGRES_PORT:-10000}
   cwd: "{project_root}"
+  # How a tool in a container reaches this process: a small proxy on the tools' network
+  # that is called postgres there. It has no password of its own; the server asks for it.
+  for_containers:
+    image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
+    compose:
+      mem_limit: 128m
+      restart: unless-stopped
+      read_only: true
+      cap_drop: [ALL]
+      security_opt: [no-new-privileges:true]
+      environment:
+        POSTGRES_PORT: ${POSTGRES_PORT:-10000}
+      # Docker Desktop and Colima run containers in a virtual machine, where a socket of
+      # this computer does nothing; there this name reaches the computer's own ports.
+      extra_hosts: ["host.docker.internal:host-gateway"]
+      volumes:
+        - ./postgres-socket:/run/postgres-socket:ro
+        - ./postgres-proxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      healthcheck:
+        test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8404/ready"]
+        interval: 5s
+        timeout: 3s
+        retries: 12
+    files:
+      - source: for-containers.cfg
+        dest: postgres-proxy/haproxy.cfg
 
 secrets:
   postgres_password:

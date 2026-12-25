@@ -80,6 +80,19 @@ def test_a_project_without_containers_is_not_asked_about_them(tmp_path: Path) ->
     assert (_titles(report), report["problems"]) == ({"postgres": 2 * MB}, [])
 
 
+def test_a_tool_beside_processes_has_its_volume_counted(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+    _file(tmp_path / ".phlo" / "postgres" / "data", 2 * MB)
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n  clickhouse: {volumes: ['clickhouse-data:/data']}\n"
+    )
+    use = DiskUse(volumes={"shop_clickhouse-data": 3 * MB})
+    names = ["postgres", "clickhouse"]
+    report = places(tmp_path, project_name="shop", services=names, runtime=_runtime(use))
+    titles = _titles(report)
+    assert (titles["postgres"], titles["clickhouse"]) == (2 * MB, 3 * MB)
+
+
 def test_links_are_not_followed(tmp_path: Path) -> None:
     _file(tmp_path / "far" / "large", 5_000)
     (tmp_path / "here").mkdir()

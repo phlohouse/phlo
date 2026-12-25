@@ -100,7 +100,8 @@
             },
             "keeps": { "type": "string", "minLength": 1 },
             "add_as": { "type": "string", "minLength": 1 },
-            "opens": { "type": "string", "pattern": "^(/.*|[0-9]+)$" }
+            "opens": { "type": "string", "pattern": "^(/.*|[0-9]+)$" },
+            "no_use_without_containers": { "type": "string", "minLength": 1 }
           }
         },
         "core": {

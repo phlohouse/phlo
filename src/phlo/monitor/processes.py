@@ -1,6 +1,7 @@
 """The services of a stack without containers, for the monitor.
 
-Each service is a process with a group of its own. This answers the questions
+Each service is a process with a group of its own; a tool that only runs in a container has
+one beside them. This answers the questions
 that :class:`~phlo.monitor.services.ServiceMonitor` asks a container runtime.
 """
 
@@ -8,18 +9,30 @@ from __future__ import annotations
 
 import contextlib
 import os
+import subprocess
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from phlo.hostjobs.processes import Process, list_processes, service_processes
 from phlo.hostjobs.usage import Processors, ServiceUsage, service_usage
-from phlo.infrastructure.container_activity import ContainerDetail
-from phlo.infrastructure.container_usage import ContainerUsageSample, RuntimeCapacity
+from phlo.infrastructure.container_activity import ContainerActivity, ContainerDetail
+from phlo.infrastructure.container_backend import select_project_container_backend
+from phlo.infrastructure.container_usage import (
+    ContainerUsage,
+    ContainerUsageSample,
+    RuntimeCapacity,
+)
+from phlo.infrastructure.utils import get_project_name
+from phlo.logging import get_logger
+from phlo.plugins.compose import beside_processes
 from phlo.plugins.compose.native import read_native_state
 
 _LOGS = Path(".phlo") / "native-logs"
 _READ_FROM_THE_END = 256 * 1024
+_A_DAY = timedelta(hours=24)
+
+logger = get_logger(__name__)
 
 
 class ProcessRuntime:
@@ -33,7 +46,7 @@ class ProcessRuntime:
     def project_container_details(self, _project_name: str) -> list[ContainerDetail]:
         """Every service that was started, also one that is gone since."""
         state = read_native_state(self._root)
-        return [
+        processes = [
             ContainerDetail(
                 service=service,
                 name=service,
@@ -49,17 +62,36 @@ class ProcessRuntime:
             )
             for service, running in service_processes(self._root).items()
         ]
+        return [*processes, *self._tools()]
+
+    def _tools(self) -> list[ContainerDetail]:
+        """The tools in containers; none before the project has one."""
+        if not (tools := beside_processes.names(self._root)):
+            return []
+        backend = select_project_container_backend()
+        if not isinstance(backend, ContainerActivity):
+            return []
+        try:
+            details = backend.project_container_details(get_project_name())
+        except (OSError, subprocess.SubprocessError):
+            logger.warning("tool_containers_unreadable", exc_info=True)
+            return []
+        return [detail for detail in details if detail.service in tools]
 
     def container_usage(self, containers: Sequence[str]) -> list[ContainerUsageSample] | None:
         """What each service's group of processes uses. Nobody counts the network by process."""
         listed = list_processes()
         used = {one.service: one for one in service_usage(self._root, self._processors, listed)}
         state = read_native_state(self._root)
-        return [
+        processes = [
             self._sample(used[name], state.get(name, {}).get("pid"), listed)
             for name in containers
             if name in used
         ]
+        tools = [name for name in containers if name not in used]
+        backend = select_project_container_backend() if tools else None
+        samples = backend.container_usage(tools) if isinstance(backend, ContainerUsage) else None
+        return [*processes, *(samples or [])]
 
     @staticmethod
     def _sample(one: ServiceUsage, group: object, listed: list[Process]) -> ContainerUsageSample:
@@ -86,11 +118,21 @@ class ProcessRuntime:
     def last_output(self, service: str, limit: int) -> list[str]:
         """The last lines the service wrote."""
         path = self._root / _LOGS / f"{service}.log"
-        if service not in service_processes(self._root) or not path.is_file():
+        if service not in service_processes(self._root):
+            return self._last_of_a_tool(service, limit)
+        if not path.is_file():
             return []
         with path.open("rb") as file:
             file.seek(max(0, path.stat().st_size - _READ_FROM_THE_END))
             return file.read().decode("utf-8", errors="replace").splitlines()[-limit:]
+
+    def _last_of_a_tool(self, container: str, limit: int) -> list[str]:
+        backend = select_project_container_backend() if self._tools() else None
+        if not isinstance(backend, ContainerActivity):
+            return []
+        now = datetime.now(UTC)
+        lines = backend.container_output(container, since=now - _A_DAY, until=now, limit=limit)
+        return [line.text for line in lines]
 
 
 def _started(at: object) -> str:

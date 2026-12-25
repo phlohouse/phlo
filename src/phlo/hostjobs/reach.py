@@ -20,6 +20,7 @@ from phlo.hostjobs.processes import list_processes, service_processes
 from phlo.infrastructure.container_activity import ContainerActivity
 from phlo.infrastructure.container_backend import select_project_container_backend
 from phlo.infrastructure.utils import get_project_name
+from phlo.plugins.compose import beside_processes
 from phlo.plugins.compose.native import read_native_state
 
 UNKNOWN = "phlo cannot tell whether other computers can open it."
@@ -47,6 +48,12 @@ def why_others_can(root: Path) -> str | None:
     try:
         services = _processes(root)
         if not runs_without_containers(root):
+            containers = _containers()
+            if not containers:
+                raise _Unknown
+            services |= containers
+        elif beside_processes.rendered(root):
+            # Its tools may all be stopped.
             services |= _containers()
     except (_Unknown, OSError, ValueError, subprocess.SubprocessError):
         return UNKNOWN
@@ -62,13 +69,15 @@ def _containers() -> dict[str, bool]:
     backend = select_project_container_backend()
     if not isinstance(backend, ContainerActivity):
         raise _Unknown
+    # Raises when the engine does not answer; the details would only be empty.
+    listed = backend.list_project_containers(get_project_name())
     found: dict[str, bool] = {}
     running = [
         one
         for one in backend.project_container_details(get_project_name())
         if one.status == "running"
     ]
-    if not running:  # Also what an engine that does not answer looks like.
+    if listed and not running:
         raise _Unknown
     for one in running:
         found[one.service] = found.get(one.service, False) or one.open_to_others

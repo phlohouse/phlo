@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import shutil
+import subprocess
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -30,6 +31,10 @@ from phlo.infrastructure.container_backend import (
 from phlo.infrastructure.container_machine import MachineReading, own_boot_id, read_machine
 from phlo.infrastructure.container_usage import ContainerUsage
 from phlo.infrastructure.utils import get_project_name
+from phlo.logging import get_logger
+from phlo.plugins.compose import beside_processes
+
+logger = get_logger(__name__)
 
 _FILE = "health.json"
 _GB = 1024**3
@@ -174,10 +179,15 @@ class Machines:
     def read(self) -> list[Machine]:
         """The computer, and the machine of the containers when that is another one."""
         computer = self._computer()
-        if runs_without_containers(self._root):
+        if runs_without_containers(self._root) and not beside_processes.rendered(self._root):
             return [computer]
-        backend = select_project_container_backend()
-        seen = self._ask_a_container(backend)
+        try:
+            backend = select_project_container_backend()
+            seen = self._ask_a_container(backend)
+        except (OSError, subprocess.SubprocessError):
+            # Its tools' containers can be stopped, and the engine with them.
+            logger.warning("container_machine_unreadable", exc_info=True)
+            return [computer]
         if seen is None:
             return [computer, *self._capacity_alone(backend, computer)]
         if seen.boot_id != own_boot_id():

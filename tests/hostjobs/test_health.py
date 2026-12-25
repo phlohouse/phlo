@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from collections import namedtuple
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -127,6 +128,24 @@ def test_without_containers_there_is_one_machine(
     [second] = machines.read()
     assert (second.processor.percent, second.mark) == (75.0, "ok")
     assert runtime.asked == []
+
+
+def test_a_puddle_with_a_tool_in_a_container_shows_their_machine_too(
+    tmp_path: Path, runtime: Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(health, "runs_without_containers", lambda _root: True)
+    monkeypatch.setattr(health.beside_processes, "rendered", lambda _root: {"pgweb": {}})
+    runtime.answers = {"trino": replace(SEEN, boot_id="there")}
+    machines = health.Machines(tmp_path)
+    assert [machine.id for machine in machines.read()] == ["computer", "containers"]
+
+    def off(_project: str) -> list[ContainerDetail]:
+        raise subprocess.CalledProcessError(1, ["docker"])
+
+    # A stopped engine, whose tools nobody needs now, does not hide the computer.
+    runtime.answers = {}
+    monkeypatch.setattr(runtime, "project_container_details", off)
+    assert [machine.id for machine in machines.read()] == ["computer"]
 
 
 def test_containers_on_the_computer_itself_add_only_a_disk_of_their_own(

@@ -28,6 +28,10 @@ settings:
 depends_on:
     - phlo-notebook-kernels-token-setup
 
+# In a project whose own services are processes, its API opens the kernels itself.
+dev:
+    packages: ["phlo-api[notebooks]"]
+
 image: ghcr.io/phlohouse/phlo-notebook-kernels:0.20.0
 build:
     context: ./phlo-notebook-kernels

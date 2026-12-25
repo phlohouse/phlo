@@ -65,9 +65,9 @@ def restart_services(phlo_dir: Path, project_name: str, services: Sequence[str])
         )
 
 
-def project_volumes(project_name: str) -> set[str] | None:
+def project_volumes(project_name: str, *, engine: str | None = None) -> set[str] | None:
     """The data volumes the project has, or None when nobody can say."""
-    engine = select_project_container_backend().name
+    engine = engine or select_project_container_backend().name
     label = f"label=com.docker.compose.project={project_name}"
     try:
         listed = run_compose(
@@ -78,15 +78,17 @@ def project_volumes(project_name: str) -> set[str] | None:
     return set(str(listed.stdout or "").split()) if listed.returncode == 0 else None
 
 
-def remove_new_volumes(project_name: str, before: set[str] | None) -> None:
+def remove_new_volumes(
+    project_name: str, before: set[str] | None, *, engine: str | None = None
+) -> None:
     """Delete the volumes that came since ``before``.
 
     One that a failed first start left would hold a password the project no longer has.
     """
-    now = project_volumes(project_name)
+    now = project_volumes(project_name, engine=engine)
     if before is None or now is None or not now - before:
         return
-    engine = select_project_container_backend().name
+    engine = engine or select_project_container_backend().name
     run_compose([engine, "volume", "rm", *sorted(now - before)], capture_output=True)
 
 

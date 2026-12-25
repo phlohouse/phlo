@@ -7,8 +7,6 @@ The mutation requires authorization before any state changes.
 
 from __future__ import annotations
 
-import sys
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,7 +14,6 @@ import click
 import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.services.apply import stack as running_stack
 from phlo.cli.commands.services.change_plan import (
     ServiceChange,
     plan_change,
@@ -24,34 +21,30 @@ from phlo.cli.commands.services.change_plan import (
 )
 from phlo.cli.commands.services.change_words import describe
 from phlo.cli.commands.services.common import (
-    load_compose_service_names,
     parse_service_args,
     run_compose,
     validate_requested_profiles,
 )
+from phlo.cli.commands.services.first_start import NotStarted, finish_setup, start_new
 from phlo.cli.commands.services.processes import install_service_packages
 from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.required_env import describe_missing_env, missing_required_env_vars
 from phlo.cli.commands.services.running import (
-    broken_among,
     project_volumes,
     remove_containers,
     remove_new_volumes,
     restart_services,
     running_services,
 )
-from phlo.cli.commands.services.start import _wait_for_services_ready
 from phlo.cli.commands.services.uninstalled import check_uninstalled
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
-    _run_service_hooks,
     get_phlo_dir,
     get_profile_service_names,
     project_settings,
     write_stack,
 )
 from phlo.cli.infrastructure.compose import compose_base_cmd
-from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
 from phlo.cli.settings_files import write_settings
@@ -59,61 +52,9 @@ from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.runs.recorder import Asked
 from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
-
-# A tool's first start can take minutes: Superset, say, sets up its database first.
-_READY_SECONDS = 300
-_LOOK_SECONDS = 30
-
-
-class NotStarted(Exception):
-    """A new service did not start; the text says which one and why."""
-
-
-def _start_services(
-    *,
-    phlo_dir: Path,
-    project_name: str,
-    profile_names: tuple[str, ...],
-    service_names: list[str],
-) -> None:
-    """Start newly-added services, or raise NotStarted."""
-    cmd = compose_base_cmd(
-        phlo_dir=phlo_dir,
-        project_name=project_name,
-        profiles=profile_names,
-    )
-    # Only these: what they need runs already or is among them. Compose would otherwise make
-    # every service again that reads the project's passwords, once there is a new one.
-    cmd.extend(["up", "-d", "--no-deps", *service_names])
-    if not sys.stdout.isatty():
-        # In a log, each step of a download would be a line.
-        cmd.insert(cmd.index("up") + 1, "--quiet-pull")
-    said = f"{', '.join(service_names)} did not start. This failed: {' '.join(cmd)}"
-    try:
-        with Asked("start", service_names):
-            result = run_compose(cmd, check=False, capture_output=False)
-    except click.ClickException as exc:
-        logger.error("services_add_start_exception", project_name=project_name, exc_info=True)
-        raise NotStarted(f"{said}\n{exc.format_message()}") from exc
-    if result.returncode != 0:
-        logger.warning(
-            "services_add_start_failed",
-            project_name=project_name,
-            profile_count=len(profile_names),
-            service_count=len(service_names),
-            returncode=result.returncode,
-        )
-        raise NotStarted(said)
-    logger.info(
-        "services_add_start_succeeded",
-        project_name=project_name,
-        profile_count=len(profile_names),
-        service_count=len(service_names),
-    )
 
 
 def _explain_external_services(names: list[str], all_services: dict) -> None:
@@ -319,7 +260,7 @@ def _add_services(
             discovery, config, changed, phlo_dir, starting=names, running=running
         )
         if change.taken_ports and not no_start:
-            raise _port_taken(change)
+            raise change.port_taken()
     except click.ClickException:
         # The project keeps no package it cannot use.
         before.put_back()
@@ -366,16 +307,14 @@ def _add_services(
     volumes = project_volumes(project_name)
     click.echo("Starting newly-added services...")
     try:
-        _start_services(
+        start_new(
             phlo_dir=phlo_dir,
             project_name=project_name,
             profile_names=asked.profiles,
             # Added again while it runs: Compose gives it the settings of now.
             service_names=new or services_to_start,
         )
-        _run_post_start_hooks(
-            phlo_dir=phlo_dir, project_name=project_name, started=new or services_to_start
-        )
+        finish_setup(phlo_dir=phlo_dir, project_name=project_name, started=new or services_to_start)
     except NotStarted as exc:
         click.echo("Putting the project back as it was...")
         remove_containers(phlo_dir, project_name, new)
@@ -392,16 +331,6 @@ def _add_services(
     result["started"] = True
     click.echo("Services added and started.")
     return result
-
-
-def _port_taken(change: ServiceChange) -> click.ClickException:
-    port = change.taken_ports[0]
-    return user_error(
-        f"{port.service} needs port {port.port}, which another program on this computer uses. "
-        "Nothing was changed.",
-        run="phlo services ports",
-        reason_code="port_in_use",
-    )
 
 
 def _configured_services(phlo_dir: Path, all_services: dict, service_names: list[str]) -> list[str]:
@@ -421,67 +350,6 @@ def _configured_services(phlo_dir: Path, all_services: dict, service_names: list
     if missing:
         click.echo("Then run `phlo services start`.")
     return [name for name in service_names if name not in missing]
-
-
-def _run_post_start_hooks(*, phlo_dir: Path, project_name: str, started: list[str]) -> None:
-    """Finish the setup of the new services, as ``phlo services start`` does.
-
-    A service can need a step once it is ready (PostgREST is pointed at the
-    published schemas, Hasura tracks their tables, Superset gets its database).
-    """
-    compose_file = phlo_dir / "docker-compose.yml"
-    rendered = load_compose_service_names(compose_file)
-    names = [name for name in started if name in rendered]
-    if not names:
-        return
-    try:
-        ready = _wait_until_ready(compose_file, project_name, names)
-    except click.ClickException:
-        logger.warning("services_add_not_ready", services=names, exc_info=True)
-        click.echo(
-            f"Warning: {', '.join(names)} did not answer within {_READY_SECONDS // 60} minutes, "
-            "and may still be starting. Run `phlo services start` later to finish setting it up.",
-            err=True,
-        )
-        return
-    _run_service_hooks(
-        "post_start",
-        [name for name in names if name in ready],
-        project_name=project_name,
-        project_root=Path.cwd(),
-    )
-
-
-def _wait_until_ready(compose_file: Path, project_name: str, names: list[str]) -> list[str]:
-    """Wait for the new services, but no longer once one keeps failing."""
-    deadline = time.monotonic() + _READY_SECONDS
-    while True:
-        try:
-            return _wait_for_services_ready(
-                backend=select_project_container_backend(),
-                project_name=project_name,
-                compose_file=compose_file,
-                service_names=names,
-                timeout_seconds=_LOOK_SECONDS,
-            )
-        except click.ClickException as exc:
-            if broken := broken_among(project_name, names):
-                raise NotStarted(_why_broken(broken)) from exc
-            if time.monotonic() >= deadline:
-                raise
-
-
-def _why_broken(services: list[str]) -> str:
-    """Name each broken service, with the last lines of its log."""
-    parts = []
-    for service in services:
-        words = running_stack().last_words(service)
-        parts.append(
-            "\n".join([f"{service} did not start. The last lines of its log:", *words])
-            if words
-            else f"{service} did not start, and its log is empty."
-        )
-    return "\n".join(parts)
 
 
 def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:

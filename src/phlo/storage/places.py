@@ -9,7 +9,6 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from phlo.config.project import runs_without_containers
 from phlo.hostjobs.health import disk_mark
 from phlo.infrastructure.container_backend import ContainerBackend
 from phlo.infrastructure.container_disk import ContainerDisk, DiskUse, SharedUse
@@ -129,7 +128,7 @@ def places(
 
     ``services`` are the names of services there can be: a folder in ``.phlo``
     with such a name holds that service's data. ``runtime`` is the container
-    backend, or None for a project whose services are processes.
+    backend, or None for a project with nothing in a container.
     """
     phlo_dir = root / ".phlo"
     found = _Places()
@@ -140,7 +139,7 @@ def places(
         found.add(kind, title, f".phlo/{entry.name}", folder_bytes(entry))
     problems: list[str] = []
     use: DiskUse | None = None
-    if runtime is not None and not runs_without_containers(root):
+    if runtime is not None:
         use = runtime.disk_use(project_name) if isinstance(runtime, ContainerDisk) else None
         if use is None or use.volumes is None:
             problems.append("The container runtime could not say how large each service's data is.")

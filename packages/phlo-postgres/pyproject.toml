@@ -64,6 +64,7 @@ phlo_postgres = [
     "service.yaml",
     "exporter_service.yaml",
     "volume_setup.yaml",
+    "for-containers.cfg",
     "sql/*.sql",
 ]
 
