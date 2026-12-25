@@ -254,7 +254,8 @@ function Asking({
       <NameDialog
         why={why}
         name={
-          why === 'copy' && taken(tab.name, tab.saved?.scope ?? 'user')
+          why === 'copy' &&
+          taken(tab.name, saving.personal ? 'user' : 'workspace')
             ? `${tab.name}, copy`
             : tab.name
         }

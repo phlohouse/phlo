@@ -3,16 +3,23 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { NameDialog } from './name-dialog'
-import type { Naming } from './name-dialog'
+import type { ComponentProps } from 'react'
 
 afterEach(cleanup)
+
+type Opened = Partial<
+  Pick<ComponentProps<typeof NameDialog>, 'why' | 'taken'> & {
+    personal: boolean
+    canShare: boolean
+  }
+>
 
 function open({
   why = 'name',
   personal = true,
   canShare = true,
   taken = () => false,
-} = {}) {
+}: Opened = {}) {
   const onSave = vi.fn()
   render(
     <NameDialog
@@ -51,14 +58,14 @@ it('offers no choice to who may not share', () => {
 
 it('says nothing about people in a lakehouse without sign-in', () => {
   const onSave = open({ personal: false })
-  expect(screen.queryByText('Who has it')).toBeNull()
+  expect(screen.queryByText('Who can see it')).toBeNull()
   press('Save')
   expect(onSave).toHaveBeenCalledWith('Orders', 'workspace')
 })
 
 it('looks for the name only in the list that the query goes to', () => {
   const onSave = open({
-    taken: ((_name: string, scope: string) => scope === 'user') as never,
+    taken: (_name, scope) => scope === 'user',
   })
   press('Save')
   expect(onSave).not.toHaveBeenCalled()

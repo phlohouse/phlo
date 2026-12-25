@@ -98,10 +98,10 @@ export function NameDialog({
             </Labelled>
             {why !== 'rename' && saving.personal ? (
               <div className="mt-3 flex flex-col items-start gap-1.5 text-[13px]">
-                <span>Who has it</span>
+                <span>Who can see it</span>
                 {saving.canShare ? (
                   <Segmented
-                    aria-label="Who has it"
+                    aria-label="Who can see it"
                     value={picked}
                     onValueChange={setPicked}
                     options={whose}
