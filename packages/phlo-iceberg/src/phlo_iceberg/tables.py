@@ -220,7 +220,8 @@ def _require_merge_keys(rows: pa.Table, columns: tuple[str, ...], *, table_name:
         missing = column.null_count
         if pa.types.is_floating(column.type):
             # Counts null and NaN alike: neither equals anything, itself included.
-            missing = cast(Any, pc).sum(pc.is_null(column, nan_is_null=True)).as_py() or 0
+            compute = cast(Any, pc)
+            missing = compute.sum(compute.is_null(column, nan_is_null=True)).as_py() or 0
         if missing:
             raise ValueError(
                 f"Merge key '{name}' is null in {missing} of {len(rows)} rows for {table_name}; "
