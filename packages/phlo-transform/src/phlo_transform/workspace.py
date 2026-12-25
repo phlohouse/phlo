@@ -137,6 +137,7 @@ class TransformWorkspace:
             for model in self.models
         }
         object.__setattr__(self, "_built_before", built_before)
+
     contracts: dict[str, dict[str, str | None]] = field(default_factory=dict)
 
     def cron_for(self, model_name: str) -> str | None:

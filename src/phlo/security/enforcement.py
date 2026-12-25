@@ -291,9 +291,7 @@ def enforce(
     fails closed unless its audit event persists to a durable sink. ``otherwise`` can
     still let in someone whom the backend refuses; the event has the final answer.
     """
-    result, canonical_principal = _decide(
-        principal, action, resource, context, otherwise
-    )
+    result, canonical_principal = _decide(principal, action, resource, context, otherwise)
     if canonical_principal is None:
         return result
     ctx = EnforcementContext.get_instance()

@@ -1818,8 +1818,8 @@ async def v1_table_rollback(
 ) -> dict[str, Any]:
     """Put a table back to an earlier snapshot."""
     from phlo.capabilities import StaleTableRevision
-    from phlo.exceptions import PhloConfigError
     from phlo.compliance.signatures.step_up import project_challenge
+    from phlo.exceptions import PhloConfigError
 
     from phlo_api.api.authentication import authenticate_request
     from phlo_api.api.operation_controls import (
