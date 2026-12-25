@@ -30,6 +30,8 @@ from phlo.yaml_writer import dump_yaml
 
 DBT_ROOT = "workflows/transforms/dbt"
 NEW_MODELS = f"{DBT_ROOT}/models/queries"
+# What dbt would read as a template, in a query that somebody wrote as SQL.
+_TEMPLATE = re.compile(r"\{[{%#]")
 _MODEL = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 
 
@@ -60,6 +62,25 @@ def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
     return found
 
 
+def _is_part(table: Any) -> bool:
+    """Whether ``table`` is a WITH of the query, and no table of the lakehouse."""
+    if table.db:
+        return False
+    node, inside = table.parent, None
+    while node is not None:
+        around = node.args.get("with_")
+        for cte in around.expressions if around else ():
+            if cte is inside and not around.args.get("recursive"):
+                # It reads a table of its own name, and those after it are not there yet.
+                break
+            if cte.alias.lower() == table.name.lower():
+                return True
+        if node.key == "cte":
+            inside = node
+        node = node.parent
+    return False
+
+
 def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     """Rewrite table references for dbt and return the model body."""
     from sqlglot import exp, parse_one
@@ -72,22 +93,23 @@ def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     if not isinstance(statement, exp.Query):
         raise ModelPromotionInvalid("Only a read-only query can become a model.")
     models, sources = _models(project), _sources(project)
+    parts = {id(table) for table in statement.find_all(exp.Table) if _is_part(table)}
     replacements: dict[str, str] = {}
     for index, table in enumerate(list(statement.find_all(exp.Table))):
         reference = table.args.get("catalog")
         if reference is not None and reference.name != catalog:
             raise ModelPromotionInvalid("The SQL reads a catalog outside this environment.")
         schema, name = table.db.lower(), table.name.lower()
-        if not name:
+        if not name or id(table) in parts:
             continue
-        if name in models:
-            jinja = f"{{{{ ref('{name}') }}}}"
-        elif (schema, name) in sources:
+        # A source names the schema too, so it is the closer match of the two.
+        if (schema, name) in sources:
             source, source_table = sources[(schema, name)]
             jinja = f"{{{{ source('{source}', '{source_table}') }}}}"
-        elif schema:
-            jinja = f"{schema}.{name}"
+        elif name in models:
+            jinja = f"{{{{ ref('{name}') }}}}"
         else:
+            table.set("catalog", None)
             continue
         token = f"__phlo_ref_{index}__"
         replacements[token] = jinja
@@ -96,7 +118,9 @@ def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
         if alias is not None:
             replacement.set("alias", alias)
         table.replace(replacement)
-    body = statement.sql(dialect=dialect, pretty=True)
+    body = _TEMPLATE.sub(
+        lambda found: f"{{{{ '{found[0]}' }}}}", statement.sql(dialect=dialect, pretty=True)
+    )
     for token, jinja in replacements.items():
         body = body.replace(token, jinja)
     return body
