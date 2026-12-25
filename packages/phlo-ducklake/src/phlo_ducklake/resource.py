@@ -46,7 +46,7 @@ from phlo_ducklake.connection import (
     quote_identifier,
     retry_transient,
 )
-from phlo_ducklake.dropped import bringing_back, dropped_tables, names_of
+from phlo_ducklake.dropped import bringing_back, dropped_tables, names_in_use, names_of
 from phlo_ducklake.names import TableName
 from phlo_ducklake.schema import (
     SCHEMA_POLICIES,
@@ -675,6 +675,12 @@ class DuckLakeResource:
                 )
             )
         yield from found
+
+    def names_in_use(self, names: Collection[str], *, override_ref: str | None = None) -> set[str]:
+        """Return those of ``names`` that a dropped table cannot come back under."""
+        check_ref(override_ref)
+        with self.connect(read_only=True) as conn:
+            return names_in_use(conn, self.catalog_name, names)
 
     def restore_dropped_table(
         self,

@@ -168,6 +168,7 @@ def test_another_name_brings_its_schema_along(log, nessie) -> None:
     log.commit(_drop("raw.orders"))
     log.commit(_put("raw.orders", "c"))
     [dropped] = nessie.dropped_tables()
+    assert nessie.names_in_use(["raw.orders", "old.orders"]) == {"raw.orders"}
     with pytest.raises(TableNameTaken, match="raw.orders already"):
         nessie.restore_dropped_table(dropped, as_name="raw.orders")
     nessie.restore_dropped_table(dropped, as_name="old.orders")

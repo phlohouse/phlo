@@ -39,6 +39,9 @@ class Remembering:
         assert ref == "main"
         return iter(self.dropped)
 
+    def names_in_use(self, names, *, ref):
+        return {name for name in names if self.catalog.table_exists(name)}
+
     def restore_dropped_table(self, dropped, *, ref, as_name, by=None):
         self.catalog.register_table(as_name, dropped.location)
 
@@ -63,7 +66,9 @@ def test_a_dropped_table_comes_back_with_its_rows(lake: Remembering) -> None:
     lake.drop(NAME)
     store = IcebergResource()
     [dropped] = store.dropped_tables()
+    assert store.names_in_use([NAME]) == set()
     assert store.restore_dropped_table(dropped=dropped) == NAME
+    assert store.names_in_use([NAME, "raw.never"]) == {NAME}
     assert lake.catalog.load_table(NAME).scan().to_arrow()["id"].to_pylist() == [1, 2, 3]
 
 

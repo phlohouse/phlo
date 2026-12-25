@@ -42,7 +42,9 @@ def by_a_person(extra: object) -> bool:
         note = json.loads(str(extra or "{}"))
     except ValueError:
         return False
-    return isinstance(note, dict) and CHANGED_WITH_SQL.items() <= note.items()
+    return isinstance(note, dict) and all(
+        note.get(key) == value for key, value in CHANGED_WITH_SQL.items()
+    )
 
 
 def quote_literal(value: str) -> str:

@@ -22,7 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,7 +43,7 @@ from phlo.capabilities.interfaces import (
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
-from phlo_clickhouse.dropped import dropped_tables, restore_dropped_table
+from phlo_clickhouse.dropped import dropped_tables, names_in_use, restore_dropped_table
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
 if TYPE_CHECKING:
@@ -624,6 +624,11 @@ class ClickHouseResource(TableStore):
         """Yield the dropped tables that ClickHouse has not deleted yet, the last one first."""
         _refuse_ref(override_ref)
         return dropped_tables(self, since=since, table_name=table_name, ignored=ignored)
+
+    def names_in_use(self, names: Collection[str], *, override_ref: str | None = None) -> set[str]:
+        """Return those of ``names`` that a dropped table cannot come back under."""
+        _refuse_ref(override_ref)
+        return names_in_use(self, names)
 
     def restore_dropped_table(
         self,

@@ -39,14 +39,8 @@ class Shelf:
         self.restored.append({"id": dropped.drop_id, "as": as_name, "by": by, "ref": override_ref})
         return as_name or dropped.table
 
-    def list_table_names(self, *, override_ref=None):
-        return ["raw.Orders"]
-
-    def export_table(self, **_: Any) -> None: ...
-
-    def import_table(self, **_: Any) -> None: ...
-
-    def count_rows(self, **_: Any) -> None: ...
+    def names_in_use(self, names, *, override_ref=None):
+        return {"raw.orders"} & set(names)
 
 
 class Builder:
@@ -102,6 +96,8 @@ def test_undrop_takes_the_latest_drop_and_says_who_asked(shelf: Shelf) -> None:
         ("raw.never", {}, "no dropped table called raw.never"),
         ("raw.orders", {"drop_id": "1"}, "dropped again, meanwhile"),
         ("orders", {}, "with its schema"),
+        ("lake.raw.orders", {}, "with its schema"),
+        ("raw..orders", {}, "with its schema"),
         ("raw.orders", {"as_name": "old"}, "Name old with its schema"),
     ],
 )

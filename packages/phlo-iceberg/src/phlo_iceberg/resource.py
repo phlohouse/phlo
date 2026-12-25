@@ -1596,6 +1596,12 @@ class IcebergResource:
             ref=override_ref or self.ref, since=since, table_name=table_name, ignored=ignored
         )
 
+    def names_in_use(self, names: Collection[str], *, override_ref: str | None = None) -> set[str]:
+        """Return those of ``names`` that a dropped table cannot come back under."""
+        from phlo_iceberg.dropped import dropping_catalog
+
+        return dropping_catalog().names_in_use(names, ref=override_ref or self.ref)
+
     def restore_dropped_table(
         self,
         *,

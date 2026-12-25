@@ -8,7 +8,7 @@ A table dropped with ``SYNC`` is gone at once, and never shows here.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
@@ -62,6 +62,17 @@ def dropped_tables(
         yield DroppedTable(table=name, drop_id=str(uuid), dropped_at=at, kept_until=kept_until)
 
 
+def names_in_use(store: Server, names: Collection[str]) -> set[str]:
+    """Those of ``names`` that a table or a view has."""
+    return {
+        name
+        for name in names
+        if store.execute(
+            "SELECT 1 FROM system.tables WHERE database = %s AND name = %s", name.split(".", 1)
+        )
+    }
+
+
 def restore_dropped_table(store: Server, dropped: DroppedTable, as_name: str) -> str:
     """List a dropped table again, and give it its new name when it gets another."""
     latest = next(
@@ -75,9 +86,7 @@ def restore_dropped_table(store: Server, dropped: DroppedTable, as_name: str) ->
         )
     # ClickHouse only brings a table back under its old name, so that has to be free too.
     for name in dict.fromkeys((dropped.table, as_name)):
-        if store.execute(
-            "SELECT 1 FROM system.tables WHERE database = %s AND name = %s", name.split(".", 1)
-        ):
+        if names_in_use(store, [name]):
             moved = (
                 "" if name == as_name else " ClickHouse needs that name for a moment: rename it."
             )

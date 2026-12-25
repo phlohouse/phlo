@@ -13,15 +13,23 @@ from pydantic import AwareDatetime, Field
 
 from phlo_api.api.operation_controls import audit_operation, enforce_rate_limit
 from phlo_api.api.v1 import _target
-from phlo_api.data_changes import CHANGE_SECONDS, person, require_no_approval, require_open_main
+from phlo_api.data_changes import (
+    CHANGE_SECONDS,
+    main_is_closed,
+    person,
+    require_no_approval,
+    require_open_main,
+)
 from phlo_api.dropped_tables import bring_back
 from phlo_api.errors import BackendUnavailableError
-from phlo_api.sql_access import access_of, require_nothing_hidden
+from phlo_api.sql_access import access_of, require_nothing_hidden, something_hidden
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 dropped tables"])
 
 _READ_SECONDS = 20.0
+# Just a schema and a name: a store could read more parts as another table than the one checked.
+_DROPPED_NAME = r"^[^.\s]+\.[^.\s]+$"
 _NAME = r"^[a-z_][a-z0-9_]{0,127}\.[a-z_][a-z0-9_]{0,127}$"
 
 
@@ -51,7 +59,7 @@ class DroppedTables(WireModel):
 
 
 class RestoreDroppedTable(WireModel):
-    table: str = Field(min_length=3, max_length=512)
+    table: str = Field(pattern=_DROPPED_NAME, max_length=512)
     drop_id: str = Field(min_length=1, max_length=128)
     # Another name for it, when its own is taken.
     as_name: str | None = Field(default=None, pattern=_NAME)
@@ -84,11 +92,16 @@ async def v1_dropped_tables(
         ) from exc
     except Exception as exc:
         raise BackendUnavailableError("The dropped tables could not be read.") from exc
+    closed = main_is_closed(target.nessie_ref)
+
+    def may_restore(table: str) -> bool:
+        return not closed and access.may_write(table) and not something_hidden(access, table)
+
     return DroppedTables(
         env=env,
         unavailable=None,
         days=days,
-        items=[DroppedTableView(**row, may_restore=access.may_write(row["table"])) for row in rows],
+        items=[DroppedTableView(**row, may_restore=may_restore(row["table"])) for row in rows],
     )
 
 

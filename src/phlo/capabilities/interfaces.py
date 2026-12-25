@@ -136,6 +136,13 @@ class DroppedTableStore(Protocol):
         """
         ...
 
+    def names_in_use(self, names: Collection[str], *, override_ref: str | None = None) -> set[str]:
+        """Return those of ``names`` that ``restore_dropped_table`` would find taken.
+
+        That is any table, and a view or what else the store keeps under the name.
+        """
+        ...
+
     def restore_dropped_table(
         self,
         *,
@@ -1543,6 +1550,10 @@ class CatalogDroppedTables(Protocol):
         ignored: Callable[[str], bool] | None = None,
     ) -> Iterator[DroppedTable]:
         """Yield the tables dropped from ``ref``; see :class:`DroppedTableStore`."""
+        ...
+
+    def names_in_use(self, names: Collection[str], *, ref: str) -> set[str]:
+        """Return those of ``names`` that ``restore_dropped_table`` would find taken in ``ref``."""
         ...
 
     def restore_dropped_table(

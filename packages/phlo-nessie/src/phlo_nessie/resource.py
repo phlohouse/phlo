@@ -22,7 +22,7 @@ Classes:
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -1049,6 +1049,10 @@ class NessieResource:
             ".".join(found["key"]["elements"]): found["content"]
             for found in (response.json() or {}).get("contents") or []
         }
+
+    def names_in_use(self, names: Collection[str], *, ref: str = "main") -> set[str]:
+        """Return those of ``names`` that a table, a view or a namespace has on ``ref``."""
+        return set(self._contents(ref, [name.split(".") for name in names])) if names else set()
 
     def restore_dropped_table(
         self, dropped: DroppedTable, *, ref: str = "main", as_name: str, by: str | None = None

@@ -126,6 +126,9 @@ def test_bringing_one_back_is_noted_with_the_person(client, undone, tmp_path):
         ("gold.items", "raw.items", 403, "may not change raw.items"),
         ("gold.items", "gold.pay", 403, "needs an approval"),
         ("gold.items", "Gold; DROP", 422, "as_name"),
+        # DuckLake reads three parts as a catalogue and a table.
+        ("gold.items.pay", None, 422, "table"),
+        ("gold..pay", None, 422, "table"),
     ],
 )
 def test_who_may_not_changes_nothing(client, undone, table, as_name, status, why):
@@ -134,15 +137,39 @@ def test_who_may_not_changes_nothing(client, undone, table, as_name, status, why
     assert undone == []
 
 
-def test_another_name_does_not_show_what_is_hidden(client, monkeypatch, undone):
-    policies = parse_access_policies(
-        {
-            "access_policies": [
-                {"table": "gold.people", "except_users": ["ada"], "column_masks": {"email": "NULL"}}
-            ]
-        }
+def test_the_list_offers_only_what_would_work(client, monkeypatch):
+    from types import SimpleNamespace
+
+    from phlo_api import data_changes
+
+    def may() -> list[bool]:
+        page = client.get("/api/v1/dropped-tables?env=prod").json()
+        return [row["may_restore"] for row in page["items"]]
+
+    monkeypatch.setattr(
+        v1_dropped_tables,
+        "dropped_report",
+        lambda _days, **_how: [{"table": "gold.people", **ROW}, {"table": "gold.items", **ROW}],
     )
-    monkeypatch.setattr(sql_access, "project_policies", lambda: policies)
+    monkeypatch.setattr(sql_access, "project_policies", lambda: HIDES_EMAIL)
+    assert may() == [False, True]
+    monkeypatch.setattr(
+        data_changes, "get_operational_settings", lambda: SimpleNamespace(protect_main=True)
+    )
+    assert may() == [False, False]
+
+
+HIDES_EMAIL = parse_access_policies(
+    {
+        "access_policies": [
+            {"table": "gold.people", "except_users": ["ada"], "column_masks": {"email": "NULL"}}
+        ]
+    }
+)
+
+
+def test_another_name_does_not_show_what_is_hidden(client, monkeypatch, undone):
+    monkeypatch.setattr(sql_access, "project_policies", lambda: HIDES_EMAIL)
     refused = _restore(client, "gold.people", "gold.people_before")
     assert (refused.status_code, "hidden from you" in refused.text) == (403, True)
     assert undone == []

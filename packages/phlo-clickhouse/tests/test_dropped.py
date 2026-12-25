@@ -67,6 +67,7 @@ def test_a_name_in_use_or_a_table_that_is_gone_changes_nothing() -> None:
     newest, _ = store.dropped_tables()
     older = next(store.dropped_tables(table_name="raw.items"))
     store.there = {("raw", "orders")}
+    assert store.names_in_use(["raw.orders", "raw.items"]) == {"raw.orders"}
     # ClickHouse needs the old name for a moment, also when the table gets another.
     for name, said in ((None, "already.$"), ("raw.other", "rename it")):
         with pytest.raises(TableNameTaken, match=f"raw.orders .*{said}"):

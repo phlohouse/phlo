@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from phlo.capabilities.interfaces import DroppedTable, DroppedTableStore, TableTransferStore
+from phlo.capabilities.interfaces import DroppedTable, DroppedTableStore
 from phlo.capabilities.model_promotion import TRANSFORMATION_PROVIDER_GROUP
 from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
@@ -66,9 +66,7 @@ def dropped_report(
             override_ref=ref,
         )
     )
-    there: set[str] = set()
-    if found and isinstance(store, TableTransferStore):
-        there = {name.lower() for name in store.list_table_names(override_ref=ref)}
+    taken = store.names_in_use([one.table for one in found], override_ref=ref) if found else set()
     return [
         {
             "table": one.table,
@@ -76,7 +74,7 @@ def dropped_report(
             "dropped_at": one.dropped_at.astimezone(UTC).isoformat(),
             "dropped_by": one.dropped_by,
             "kept_until": one.kept_until and one.kept_until.astimezone(UTC).isoformat(),
-            "name_taken": one.table.lower() in there,
+            "name_taken": one.table in taken,
         }
         for one in found
     ]
@@ -99,7 +97,8 @@ def undrop(
     do this.
     """
     for name in filter(None, (table, as_name)):
-        if not all(name.partition(".")):
+        # A store may read more parts as a table of another name than the one that was checked.
+        if len(parts := name.split(".")) != 2 or not all(parts):
             raise LookupError(f"Name {name} with its schema, as schema.table.")
     store = dropped_table_store()
     dropped: DroppedTable | None = next(

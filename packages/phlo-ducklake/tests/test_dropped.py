@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from phlo.capabilities import DroppedTableStore, TableNameTaken
 
+from phlo_ducklake.connection import by_a_person
 from phlo_ducklake.resource import DuckLakeResource
 
 
@@ -118,6 +119,7 @@ def test_a_name_that_is_taken_is_never_overwritten(lake: DuckLakeResource) -> No
     lake.drop_table(table_name="shop.orders")
     _sql(lake, "CREATE VIEW lake.shop.orders AS SELECT 1 AS one")
 
+    assert lake.names_in_use(["shop.Orders", "shop.never"]) == {"shop.Orders"}
     with pytest.raises(TableNameTaken, match="shop.orders already"):
         _undrop(lake, "shop.orders")
     assert _undrop(lake, "shop.orders", as_name="shop.old_orders") == "shop.old_orders"
@@ -189,3 +191,9 @@ def test_a_protected_lake_refuses(lake: DuckLakeResource, monkeypatch) -> None:
 
     with pytest.raises(PermissionError):
         _undrop(lake, "shop.orders")
+
+
+def test_a_note_of_another_tool_is_read_whatever_is_in_it() -> None:
+    assert by_a_person('{"changed_with": "sql", "tags": ["a"], "more": {}}')
+    assert not by_a_person('{"tags": ["a"], "more": {}}')
+    assert not by_a_person('["changed_with"]')

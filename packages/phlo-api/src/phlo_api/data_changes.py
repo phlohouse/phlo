@@ -294,9 +294,14 @@ def warning(planned: PlannedChange) -> str | None:
     return f"{planned.written_by} writes this table, so its next run can overwrite your change."
 
 
+def main_is_closed(ref: str) -> bool:
+    """Whether ``ref`` is main in a project that takes changes only from branches."""
+    return ref == "main" and get_operational_settings().protect_main
+
+
 def require_open_main(ref: str) -> None:
     """Refuse a change to main in a project that takes changes only from branches."""
-    if ref == "main" and get_operational_settings().protect_main:
+    if main_is_closed(ref):
         raise QueryDeniedError(
             "Nobody can change main directly in this project. Change it on a branch, and merge that.",
             code="main_is_protected",
@@ -373,6 +378,7 @@ __all__ = [
     "DeclaredTables",
     "GivenByName",
     "PlannedChange",
+    "main_is_closed",
     "make_change",
     "person",
     "plan_change",

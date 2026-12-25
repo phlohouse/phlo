@@ -9,7 +9,7 @@ when the snapshots of the old table expire, and the new one would lose its rows.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -147,6 +147,19 @@ def dropped_tables(
         )
 
 
+def names_in_use(conn: Any, catalog: str, names: Collection[str]) -> set[str]:
+    """Those of ``names`` that a table or a view has, whatever the case of its letters."""
+    there = {
+        name
+        for (name,) in conn.execute(
+            "SELECT lower(table_schema || '.' || table_name) FROM information_schema.tables "
+            "WHERE table_catalog = ?",
+            [catalog],
+        ).fetchall()
+    }
+    return {name for name in names if name.lower() in there}
+
+
 def bringing_back(
     conn: Any, *, catalog: str, metadata: str, table_id: int, name: TableName, by: str | None
 ) -> list[str]:
@@ -155,12 +168,7 @@ def bringing_back(
     It runs in one transaction. Reading the catalogue inside of that would keep
     a SQLite catalogue from committing, so all of it is read here.
     """
-    taken = conn.execute(
-        "SELECT 1 FROM information_schema.tables WHERE table_catalog = ? "
-        "AND lower(table_schema) = lower(?) AND lower(table_name) = lower(?)",
-        [catalog, name.namespace, name.table],
-    ).fetchall()
-    if taken:
+    if names_in_use(conn, catalog, [str(name)]):
         raise TableNameTaken(f"There is a table called {name} already.")
     last = _ranges(conn, metadata, "t.table_id = ?", [table_id])[0]
     [(version,)] = conn.execute(

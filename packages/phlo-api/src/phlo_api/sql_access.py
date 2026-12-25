@@ -184,20 +184,25 @@ class DataAccess:
         return replace(self, principal=replace(self.principal, roles=roles))
 
 
+def something_hidden(access: DataAccess, table: str) -> bool:
+    """Whether the project hides some columns or rows of ``table`` from the caller."""
+    try:
+        policies = project_policies()
+    except (OSError, ValueError) as exc:
+        raise BackendUnavailableError("The project's access rules could not be read.") from exc
+    if policies is None:
+        return False
+    schema, _, name = table.partition(".")
+    return bool(policies_for_table(policies.for_reader(access.reader), schema, name))
+
+
 def require_nothing_hidden(access: DataAccess, table: str) -> None:
     """Refuse when some columns or rows of ``table`` are hidden from the caller.
 
     A change could show what they are, also when the rules are about the name
     that the table has now, and not about the one that it gets.
     """
-    try:
-        policies = project_policies()
-    except (OSError, ValueError) as exc:
-        raise BackendUnavailableError("The project's access rules could not be read.") from exc
-    if policies is None:
-        return
-    schema, _, name = table.partition(".")
-    if policies_for_table(policies.for_reader(access.reader), schema, name):
+    if something_hidden(access, table):
         raise QueryDeniedError(
             f"Some columns or rows of {table} are hidden from you, so you cannot change it.",
             code="table_partly_hidden",
