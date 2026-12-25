@@ -465,6 +465,14 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
     assert client.get("/api/v1/queries/saved?env=prod").json()["items"][0]["id"] == query["id"]
     assert client.get("/api/v1/queries/saved?env=staging").json()["items"] == []
 
+    twin = client.post(
+        "/api/v1/queries/saved?env=prod",
+        headers={"Idempotency-Key": "create-twin"},
+        json={"env": "prod", "name": "orders ", "sql": "SELECT 1"},
+    )
+    assert twin.status_code == 409
+    assert twin.json()["detail"]["error"] == "saved_query_name_taken"
+
     update = {
         "env": "prod",
         "expected_version": 1,

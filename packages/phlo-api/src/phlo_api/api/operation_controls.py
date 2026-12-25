@@ -19,7 +19,7 @@ import os
 import sqlite3
 import time
 from collections import OrderedDict, deque
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -208,7 +208,7 @@ class NothingChanged(Exception):
 
 
 @contextmanager
-def before_change() -> Iterator[None]:
+def before_change() -> Generator[None]:
     """Wrap the part of ``execute`` that only reads and checks.
 
     Whatever fails in here failed before anything was changed, so the target is

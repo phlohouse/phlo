@@ -11,9 +11,10 @@ import { PageSkeleton, RouteError } from '@/components/phlo/states'
 import { AddToNotebook } from '@/components/notebooks/add-to-notebook'
 import { MakeTable } from '@/components/models/make-table'
 import { sqlCompletion } from '@/components/notebooks/completions'
-import { Answer, AnswerBar, KeepBar } from '@/components/query/answer'
+import { Answer, AnswerBar, KeepBar, Trouble } from '@/components/query/answer'
 import { ColumnFacts } from '@/components/query/column-facts'
 import { QueryHistory } from '@/components/query/history'
+import { DeleteDialog } from '@/components/query/delete-dialog'
 import { NameDialog } from '@/components/query/name-dialog'
 import { PinQueryDialog } from '@/components/query/pin-dialog'
 import { QueryPreviewStatus } from '@/components/query/preview-status'
@@ -30,6 +31,7 @@ import { Listed } from '@/components/ui/listed'
 import { Said } from '@/components/ui/notice'
 import { SideList } from '@/components/ui/side'
 import { Split } from '@/components/ui/split'
+import type { Naming } from '@/components/query/name-dialog'
 import type { PickTable } from '@/lib/pick-tables'
 import type { QueryResult } from '@/lib/data/api/query'
 import type { Queries } from '@/components/query/use-queries'
@@ -44,9 +46,11 @@ export const Route = createFileRoute('/_app/query')({
       .string()
       .max(64 * 1024)
       .optional(),
+    /** A saved query to open. */
+    query: z.string().max(64).optional(),
   }),
-  loaderDeps: ({ search }) => ({ env: search.env, sql: search.sql }),
-  loader: ({ deps }) => getQueryWorkspace({ data: deps }),
+  loaderDeps: ({ search: { env, sql, query } }) => ({ env, sql, query }),
+  loader: ({ deps: { env } }) => getQueryWorkspace({ data: { env } }),
   head: () => ({ meta: [{ title: 'Query · phlo' }] }),
   pendingComponent: PageSkeleton,
   errorComponent: QueryUnavailable,
@@ -67,7 +71,7 @@ function QueryUnavailable(props: ErrorComponentProps) {
 }
 
 function QueryPage() {
-  const { env, sql } = Route.useSearch()
+  const { env, sql, query } = Route.useSearch()
   const { me } = appRoute.useLoaderData()
   const loaded = Route.useLoaderData()
   const actor = JSON.stringify([me.principal_type, me.subject])
@@ -92,18 +96,19 @@ function QueryPage() {
   }
   return (
     <Workspace
-      key={JSON.stringify([cacheKey, sql])}
+      key={JSON.stringify([cacheKey, sql, query])}
       loaded={loaded}
       cacheKey={cacheKey}
       actor={actor}
       sql={sql}
+      savedId={query}
     />
   )
 }
 
 function BelowTables({
   env,
-  queries: { tab, saved, openSaved },
+  queries: { tab, saved, openSaved, openText },
   blind,
 }: {
   env: string
@@ -111,6 +116,7 @@ function BelowTables({
   /** The query engine that can't list its tables. */
   blind?: string
 }) {
+  const [asked, setAsked] = React.useState(false)
   return (
     <>
       {blind ? (
@@ -135,8 +141,20 @@ function BelowTables({
           ))}
         </Listed>
       ) : null}
-      <Fold title="What was asked before" className="px-2">
-        <QueryHistory key={env} env={env} />
+      <Fold
+        title="What was asked before"
+        onToggle={(event) => setAsked(event.currentTarget.open)}
+      >
+        {asked ? (
+          <QueryHistory
+            key={env}
+            env={env}
+            after={
+              tab.session?.status === 'completed' ? tab.session.id : undefined
+            }
+            onOpen={openText}
+          />
+        ) : null}
       </Fold>
     </>
   )
@@ -193,6 +211,51 @@ function besideAnswer({
   return <RowPane env={env} result={result} at={at} onPick={pick} {...asked} />
 }
 
+/** The questions before a query is saved, renamed or deleted. */
+function Asking({
+  queries: { tab, saved, save, rename, remove },
+  dialog,
+  onClose,
+}: {
+  queries: Queries
+  dialog?: string
+  onClose: () => void
+}) {
+  // The last one stays while its dialog closes.
+  const [why, setWhy] = React.useState<Naming>('name')
+  const naming = (['name', 'copy', 'rename'] as const).find(
+    (each) => each === dialog,
+  )
+  if (naming && naming !== why) setWhy(naming)
+  const taken = saved
+    .filter(({ id }) => why === 'copy' || id !== tab.saved?.id)
+    .map(({ name }) => name)
+  return (
+    <>
+      <NameDialog
+        why={why}
+        name={
+          why === 'copy' && taken.includes(tab.name)
+            ? `${tab.name}, copy`
+            : tab.name
+        }
+        taken={taken}
+        open={naming !== undefined}
+        onClose={onClose}
+        onSave={(name) =>
+          void (why === 'rename' ? rename(name) : save(name, why === 'copy'))
+        }
+      />
+      <DeleteDialog
+        name={tab.saved?.name ?? tab.name}
+        open={dialog === 'delete'}
+        onClose={onClose}
+        onDelete={() => void remove()}
+      />
+    </>
+  )
+}
+
 const engineTitle = (
   engine: Available['data']['engines'][number] | undefined,
 ) => engine?.display_name || engine?.id || 'No query engine'
@@ -219,11 +282,13 @@ function Workspace({
   cacheKey,
   actor,
   sql,
+  savedId,
 }: {
   loaded: Available
   cacheKey: string
   actor: string
   sql?: string
+  savedId?: string
 }) {
   const { env } = Route.useSearch()
   const { workspaceFeatures } = appRoute.useLoaderData()
@@ -238,6 +303,7 @@ function Workspace({
     actor,
     cacheKey,
     sql,
+    savedId,
     tables: pickable,
     saved: data.saved,
     can: {
@@ -254,7 +320,7 @@ function Workspace({
   useOpenSql(tab.sql)
   const beside = useBeside(queries)
   const [dialog, setDialog] = React.useState<
-    'name' | 'pin' | 'notebook' | 'table'
+    Naming | 'delete' | 'pin' | 'notebook' | 'table'
   >()
   const shut = () => setDialog(undefined)
   const complete = React.useMemo(() => sqlCompletion(env, () => []), [env])
@@ -293,7 +359,7 @@ function Workspace({
         onSave={() =>
           tab.saved ? void queries.save(tab.name) : setDialog('name')
         }
-        onPin={() => setDialog('pin')}
+        onAsk={setDialog}
       />
       <div className="flex min-h-0 flex-1">
         <SideList hides aria-label="Tables">
@@ -332,6 +398,7 @@ function Workspace({
                 canExplain={canExplain}
                 canWrite={canWrite}
               />
+              <Trouble queries={queries} onCopy={() => setDialog('copy')} />
               <Answer
                 queries={queries}
                 env={env}
@@ -364,12 +431,7 @@ function Workspace({
           })}
         />
       </div>
-      <NameDialog
-        name={tab.name}
-        open={dialog === 'name'}
-        onClose={shut}
-        onSave={(name) => void queries.save(name)}
-      />
+      <Asking queries={queries} dialog={dialog} onClose={shut} />
       <PinQueryDialog
         env={env}
         session={tab.session}

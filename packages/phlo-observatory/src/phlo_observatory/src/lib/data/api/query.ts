@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { accessChangeSchema } from './admin'
-import { environmentSchema, phloApi } from './client'
+import { PhloApiError, environmentSchema, phloApi } from './client'
 import { readReadable } from './catalog'
 import { getIncidentList, updateIncident } from './incidents'
 import { readinessSchema } from './readiness'
@@ -10,6 +10,8 @@ import { queryViewSchema, savedQueryMetadata } from './query-view'
 
 /** The most rows a query brings back. */
 export const queryRows = 1000
+/** The most rows of a download. Its size stops most of them sooner. */
+const downloadRows = 100_000
 
 const columnSchema = z.object({ name: z.string(), type: z.string().nullable() })
 const resultSchema = z.object({
@@ -90,6 +92,9 @@ const historySchema = z.object({
       engine: z.string(),
       sql_hash: z.string(),
       completed_at: z.string(),
+      asked_by: z.string(),
+      /** What someone typed themselves. Nobody sees the SQL of others. */
+      sql: z.string().nullable(),
     }),
   ),
   truncated: z.boolean(),
@@ -176,11 +181,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
         }),
         { env },
       ),
-      phloApi(
-        `/api/v1/queries/saved?env=${env}`,
-        z.object({ env: environmentSchema, items: z.array(savedQuerySchema) }),
-        { env },
-      ),
+      readSaved(env),
     ])
     return {
       state: 'available' as const,
@@ -213,15 +214,42 @@ export const explainQuery = createServerFn({ method: 'POST' })
     }),
   )
 
+/** The same query again with all its rows, for a file. It never changes anything. */
+export const submitWholeQuery = createServerFn({ method: 'POST' })
+  .validator(queryInputSchema)
+  .handler(({ data }) =>
+    phloApi(`/api/v1/queries?env=${data.env}`, sessionSchema, {
+      env: data.env,
+      method: 'POST',
+      body: { sql: data.sql, row_limit: downloadRows, read_only: true },
+    }),
+  )
+
+const missing = (error: unknown) =>
+  error instanceof PhloApiError && error.status === 404
+
+/** How a query goes, or null when the API does not know it any more. */
+export const followQuery = createServerFn({ method: 'GET' })
+  .validator(sessionInputSchema)
+  .handler(async ({ data }) => {
+    try {
+      return await readSession(data)
+    } catch (error) {
+      if (missing(error)) return null
+      throw error
+    }
+  })
+
+const readSession = (data: z.infer<typeof sessionInputSchema>) =>
+  phloApi(
+    `/api/v1/queries/${encodeURIComponent(data.id)}?env=${data.env}`,
+    sessionSchema,
+    { env: data.env },
+  )
+
 export const getQuerySession = createServerFn({ method: 'GET' })
   .validator(sessionInputSchema)
-  .handler(({ data }) =>
-    phloApi(
-      `/api/v1/queries/${encodeURIComponent(data.id)}?env=${data.env}`,
-      sessionSchema,
-      { env: data.env },
-    ),
-  )
+  .handler(({ data }) => readSession(data))
 
 export const getQueryIncidentTargets = createServerFn({ method: 'GET' })
   .validator(inputSchema)
@@ -265,27 +293,57 @@ export const downloadQueryCsv = createServerFn({ method: 'GET' })
     ),
   )
 
+function putQuery(data: z.infer<typeof saveInputSchema>) {
+  const body = {
+    env: data.env,
+    name: data.name,
+    sql: data.sql,
+    metadata: savedQueryMetadata(data.view),
+    ...(data.version ? { expected_version: data.version } : {}),
+  }
+  return phloApi(
+    `${data.id ? `/api/v1/queries/saved/${encodeURIComponent(data.id)}` : '/api/v1/queries/saved'}?env=${data.env}`,
+    savedQuerySchema,
+    {
+      env: data.env,
+      method: data.id ? 'PUT' : 'POST',
+      body,
+      idempotencyKey: data.idempotencyKey,
+    },
+  )
+}
+
 export const saveQuery = createServerFn({ method: 'POST' })
   .validator(saveInputSchema)
-  .handler(({ data }) => {
-    const body = {
-      env: data.env,
-      name: data.name,
-      sql: data.sql,
-      metadata: savedQueryMetadata(data.view),
-      ...(data.version ? { expected_version: data.version } : {}),
+  .handler(({ data }) => putQuery(data))
+
+/** Saves a query, or says that someone else changed or deleted it since. */
+export const keepQuery = createServerFn({ method: 'POST' })
+  .validator(saveInputSchema)
+  .handler(async ({ data }) => {
+    try {
+      return { state: 'saved' as const, query: await putQuery(data) }
+    } catch (error) {
+      if (
+        error instanceof PhloApiError &&
+        error.reasonCode === 'stale_saved_query'
+      )
+        return { state: 'changed' as const }
+      if (data.id && missing(error)) return { state: 'gone' as const }
+      throw error
     }
-    return phloApi(
-      `${data.id ? `/api/v1/queries/saved/${encodeURIComponent(data.id)}` : '/api/v1/queries/saved'}?env=${data.env}`,
-      savedQuerySchema,
-      {
-        env: data.env,
-        method: data.id ? 'PUT' : 'POST',
-        body,
-        idempotencyKey: data.idempotencyKey,
-      },
-    )
   })
+
+export const getSavedQueries = createServerFn({ method: 'GET' })
+  .validator(inputSchema)
+  .handler(async ({ data }) => (await readSaved(data.env)).items)
+
+const readSaved = (env: string) =>
+  phloApi(
+    `/api/v1/queries/saved?env=${env}`,
+    z.object({ env: environmentSchema, items: z.array(savedQuerySchema) }),
+    { env },
+  )
 
 export const deleteSavedQuery = createServerFn({ method: 'POST' })
   .validator(

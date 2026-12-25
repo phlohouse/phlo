@@ -855,6 +855,22 @@ def _saved_query_stale() -> MutationDeferred:
     )
 
 
+def _free_name(name: str, saved: list[SavedQuery], env: str, nessie_ref: str) -> str:
+    """Refuse a name that another query in the same list has."""
+    if any(
+        item.env == env and item.nessie_ref == nessie_ref and item.name.lower() == name.lower()
+        for item in saved
+    ):
+        raise MutationDeferred(
+            status_code=409,
+            detail={
+                "error": "saved_query_name_taken",
+                "message": "There is a saved query with this name already.",
+            },
+        )
+    return name
+
+
 def _saved_name(value: str) -> str:
     name = value.strip()
     if not name:
@@ -1461,6 +1477,7 @@ async def v1_saved_query_create(
                         "Delete one first.",
                     },
                 )
+            _free_name(item.name, saved, env, nessie_ref)
             return [*items, item.model_dump(mode="json")]
 
         mutate_collection(project_root(), _QUERY_COLLECTION, append)
@@ -1501,6 +1518,8 @@ async def v1_saved_query_update(
             raise _saved_query_gone()
         if current.version != payload.expected_version:
             raise _saved_query_stale()
+        if name != current.name:
+            _free_name(name, [item for item in saved if item is not current], env, nessie_ref)
         replacement = current.model_copy(
             update={
                 "name": name,
