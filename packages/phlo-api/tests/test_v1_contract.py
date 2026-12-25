@@ -127,6 +127,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/events",
         "/api/v1/jobs",
         "/api/v1/jobs/{job_id}",
+        "/api/v1/jobs/{job_id}/partitions",
         "/api/v1/jobs/{job_id}/schedules",
         "/api/v1/jobs/{job_id}/patterns",
         "/api/v1/jobs/{job_id}/summary",

@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (313)
+## Endpoints (314)
 
 ### action-availability
 
@@ -345,6 +345,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/jobs` | List the jobs. |
 | `GET /api/v1/jobs/{job_id}` | Describe one job. |
 | `POST /api/v1/jobs/{job_id}/launch` | Start a run of one job. |
+| `GET /api/v1/jobs/{job_id}/partitions` | List the days, or other partitions, that a run of one job can be for. |
 | `GET /api/v1/jobs/{job_id}/patterns` | List failures and slow runs that keep coming back in one job. |
 | `GET /api/v1/jobs/{job_id}/schedules` | List the schedules that start one job. |
 | `GET /api/v1/jobs/{job_id}/summary` | Count the recent runs of one job by result and by how long they took. |

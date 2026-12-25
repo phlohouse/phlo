@@ -51,7 +51,19 @@ vi.mock('@tanstack/react-router', () => ({
     <a href={to ?? '/'}>{children}</a>
   ),
   useNavigate: () => () => Promise.resolve(),
+  useRouterState: () => undefined,
   useRouter: () => ({ invalidate: () => Promise.resolve() }),
+}))
+
+vi.mock('@/lib/data/api/pipelines', async (original) => ({
+  ...(await original<object>()),
+  getJobPartitions: () =>
+    Promise.resolve({
+      env: 'prod',
+      job_id: 'daily_ingest',
+      keys: ['2026-10-01', '2026-09-30'],
+      default_key: '2026-10-01',
+    }),
 }))
 
 afterEach(cleanup)
@@ -69,13 +81,15 @@ describe('the current pipeline launch dialog', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Run this job',
     })
-    expect(screen.getByRole('textbox', { name: /^Partition/ })).toBeTruthy()
+    expect(await screen.findByRole('textbox', { name: /^Day/ })).toBeTruthy()
     await waitFor(() =>
       expect(dialog.contains(document.activeElement)).toBe(true),
     )
     const partitionInput = screen.getByRole('textbox', {
-      name: /^Partition/,
+      name: /^Day/,
     })
+    // The field comes once the days of the job are read, after the dialog took the focus.
+    await user.click(partitionInput)
     await user.tab()
     expect(dialog.contains(document.activeElement)).toBe(true)
     expect(document.activeElement).not.toBe(partitionInput)

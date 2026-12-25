@@ -74,7 +74,7 @@ uv run phlo materialize dlt_countries
 
 ## Days with no data
 
-If a source returns no rows for a day, such as a weekend, the run succeeds with status `no_data`. The table stays as it was, and your checks still run.
+If a source returns no rows for a day, such as a weekend, the run succeeds with status `no_data`. An empty DataFrame or Arrow table counts as no rows too. The table stays as it was, and your checks still run.
 
 - To fail on every empty day, set `allow_empty=False`.
 - To decide with your own rule, add a check. It receives the day's rows as a DataFrame, which is empty here: `quality_checks=[lambda frame: None if len(frame) else "no rows"]`.

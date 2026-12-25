@@ -71,15 +71,16 @@ def _visible(request: Request, env: Environment, incident_id: str) -> bool:
 def _notification_candidates(
     env: Environment,
     subject: str,
+    names: list[str],
     view: NotificationView,
     limit: int,
     after: tuple[datetime, str] | None = None,
     unread_only: bool = False,
 ):
-    filters = {"for_you": "AND i.owner=%s", "watching": "AND s.subject IS NOT NULL", "all": ""}
+    filters = {"for_you": "AND i.owner=ANY(%s)", "watching": "AND s.subject IS NOT NULL", "all": ""}
     params: tuple = (subject, subject, env)
     if view == "for_you":
-        params += (subject,)
+        params += (names,)
     continuation = ""
     if after is not None:
         continuation = "AND (e.occurred_at,e.event_id) < (%s,%s)"
@@ -118,7 +119,9 @@ def v1_notifications(
     subject = incidents._actor(request)
     scope = f"notifications:{sha256(subject.encode()).hexdigest()}:{view}:{unread_only}"
     position = incidents._decode_cursor(after, env, scope)
-    rows = _notification_candidates(env, subject, view, 200, position, unread_only)
+    rows = _notification_candidates(
+        env, subject, incidents._own_names(request), view, 200, position, unread_only
+    )
     allowed: dict[str, bool] = {}
     items = []
     scanned = 0

@@ -83,7 +83,21 @@ export function HeldTables({
       cell: (table) => (table.kind === 'file' ? '' : number(table.uses)),
     },
   ]
-  if (tables.some(({ description }) => description))
+  const byDay = tables.some(({ missing }) => missing.length)
+  if (byDay)
+    columns.splice(3, 0, {
+      key: 'missing',
+      head: 'Still missing',
+      width: '148px',
+      title: (table) =>
+        table.missing.map(({ partition }) => partition).join(', ') || undefined,
+      cell: ({ missing }) =>
+        missing.length > 1
+          ? `${missing[0].partition} and ${number(missing.length - 1)} more`
+          : (missing[0]?.partition ?? ''),
+    })
+  // There is no room for both.
+  if (!byDay && tables.some(({ description }) => description))
     columns.push({
       key: 'about',
       head: 'What it is',

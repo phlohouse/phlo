@@ -46,7 +46,7 @@ export function EmptyState({
           {children}
         </div>
       ) : null}
-      {action}
+      {action ? <div className="text-[13px]">{action}</div> : null}
     </div>
   )
 }
@@ -101,23 +101,43 @@ export function PageSkeleton() {
   )
 }
 
+/** Says that an address leads to nothing, and where to look instead. */
+export function Missing({
+  title,
+  action,
+  children,
+}: {
+  title: string
+  action: React.ReactNode
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-1 items-center justify-center p-8">
+      <Heading level={1} className="sr-only" data-check="page-problem">
+        {title}
+      </Heading>
+      <EmptyState
+        title={title}
+        icon={<SearchXIcon className="size-3" />}
+        action={action}
+      >
+        {children}
+      </EmptyState>
+    </div>
+  )
+}
+
 export function NotFound() {
   const inAppShell = useRouterState({
     select: (state) => state.matches.some((match) => match.routeId === '/_app'),
   })
   const content = (
-    <div className="flex flex-1 items-center justify-center p-8">
-      <Heading level={1} className="sr-only" data-check="page-problem">
-        Nothing here
-      </Heading>
-      <EmptyState
-        title="Nothing here"
-        icon={<SearchXIcon className="size-3" />}
-        action={<Link to="/">Back to overview</Link>}
-      >
-        That page, table or incident doesn't exist — or it was renamed.
-      </EmptyState>
-    </div>
+    <Missing
+      title="There is no page here"
+      action={<Link to="/">Go to Home</Link>}
+    >
+      The address is wrong, or the page has another name now.
+    </Missing>
   )
   return inAppShell ? content : <main className="flex flex-1">{content}</main>
 }

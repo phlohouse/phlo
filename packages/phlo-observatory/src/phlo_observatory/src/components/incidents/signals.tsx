@@ -57,6 +57,8 @@ function CheckSignals({
 }: SignalProps) {
   const failing = incidentEvidenceNumber(evidence, 'failing_rows')
   const checked = incidentEvidenceNumber(evidence, 'rows_checked')
+  // Someone who opened it by hand checked nothing.
+  if (!text(evidence.check) && failing === undefined) return null
   const { all, failing: sql } = questions(investigation, evidence.check)
   return (
     <>

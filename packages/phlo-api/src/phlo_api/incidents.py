@@ -22,7 +22,7 @@ from phlo.run_evidence.redaction import redact_payload
 from pydantic import Field, field_validator
 
 from phlo_api.api.authentication import get_request_principal
-from phlo_api.errors import BackendUnavailableError
+from phlo_api.errors import BackendUnavailableError, PhloApiError
 from phlo_api.v1_contract import Environment, WireModel
 
 logger = get_logger(__name__)
@@ -162,6 +162,8 @@ class IncidentEffect(WireModel):
     status: Literal["pending", "delivering", "delivered", "failed"]
     attempts: int
     error: str | None
+    # The schedules that a pause is for. None for a notification.
+    schedules: list[str] | None
 
 
 class FollowUpView(WireModel):
@@ -283,6 +285,14 @@ def _actor(request: Request) -> str:
     if principal is None:
         raise HTTPException(status_code=401, detail="Authentication required.")
     return principal.subject
+
+
+def _own_names(request: Request) -> list[str]:
+    """What an incident's owner can be called when it is the caller: their id, or their email."""
+    actor = _actor(request)
+    principal = get_request_principal(request)
+    email = principal.email if principal is not None else None
+    return [actor, *([email] if email and email != actor else [])]
 
 
 def _encode_cursor(env: Environment, kind: str, timestamp: datetime, identity: str) -> str:
@@ -619,6 +629,40 @@ def _pin_query(
     return True
 
 
+def _preflight_notification(request: Request) -> dict[str, Any]:
+    from phlo_api.observatory_api.settings import (
+        NotificationUnavailableError,
+        preflight_incident_notification,
+    )
+
+    try:
+        _authorize(request, "service.manage", "service", "alerting")
+        preflight_incident_notification(notify_qa=True)
+    except NotificationUnavailableError:
+        return {"refused": "No place is set up where alerts for QA go."}
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        return {"refused": "Your account may not send alerts."}
+    return {}
+
+
+def _preflight_pause(request: Request, env: Environment, asset_ids: list[str]) -> dict[str, Any]:
+    from phlo_api.api.v1_jobs import preflight_incident_pause
+
+    try:
+        targets = asyncio.run(preflight_incident_pause(request, env=env, asset_ids=asset_ids))
+        for target in targets:
+            _authorize(request, "run.manage", "run", target["schedule_id"])
+    except PhloApiError as exc:
+        return {"refused": exc.message}
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        return {"refused": "Your account may not pause these schedules."}
+    return {"targets": targets}
+
+
 def _preflight_effects(
     request: Request,
     env: Environment,
@@ -627,29 +671,27 @@ def _preflight_effects(
     notify_qa: bool,
     pause_downstream: bool,
 ) -> dict[str, dict[str, Any]]:
+    """Check what an incident asks phlo to do.
+
+    What may not or can't be done is kept with the reason, as ``refused``. The incident is
+    written down all the same, and nothing sends or pauses for it until someone asks again.
+    """
     effects: dict[str, dict[str, Any]] = {}
     if notify_qa:
-        from phlo_api.observatory_api.settings import (
-            NotificationUnavailableError,
-            preflight_incident_notification,
-        )
-
-        _authorize(request, "service.manage", "service", "alerting")
-        try:
-            preflight_incident_notification(notify_qa=True)
-        except NotificationUnavailableError as exc:
-            raise HTTPException(
-                status_code=503, detail="QA notification destination is unavailable."
-            ) from exc
-        effects["notification"] = {}
+        effects["notification"] = _preflight_notification(request)
     if pause_downstream:
-        from phlo_api.api.v1_jobs import preflight_incident_pause
-
-        targets = asyncio.run(preflight_incident_pause(request, env=env, asset_ids=asset_ids))
-        for target in targets:
-            _authorize(request, "run.manage", "run", target["schedule_id"])
-        effects["pause"] = {"targets": targets}
+        effects["pause"] = _preflight_pause(request, env, asset_ids)
     return effects
+
+
+def _forget_refused(cur: Any, env: Environment, actor: str, incident_id: str) -> set[str]:
+    """Drop what was refused, so that it is checked anew, and say which kinds they were."""
+    cur.execute(
+        """DELETE FROM phlo.incident_effect
+           WHERE env=%s AND incident_id=%s AND actor=%s AND payload ? 'refused' RETURNING kind""",
+        (env, incident_id, actor),
+    )
+    return {kind for (kind,) in cur.fetchall()}
 
 
 def _enqueue_effects(
@@ -667,11 +709,33 @@ def _enqueue_effects(
             "notify_qa": incident.notify_qa,
             **details,
         }
+        effect_id = uuid4().hex
+        refused = details.get("refused")
         cur.execute(
-            """INSERT INTO phlo.incident_effect(effect_id,env,incident_id,incident_version,actor,kind,payload)
-               VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
-            (uuid4().hex, env, incident.id, incident.version, actor, kind, json.dumps(payload)),
+            """INSERT INTO phlo.incident_effect(effect_id,env,incident_id,incident_version,actor,
+                   kind,payload,status,error)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+            (
+                effect_id,
+                env,
+                incident.id,
+                incident.version,
+                actor,
+                kind,
+                json.dumps(payload),
+                "failed" if refused else "pending",
+                refused,
+            ),
         )
+        if refused:
+            _event(
+                cur,
+                incident.id,
+                env,
+                actor,
+                "effect_delivery",
+                {"effect_id": effect_id, "effect": kind, "status": "failed", "error": refused},
+            )
 
 
 def recover_incident_notifications() -> None:
@@ -679,7 +743,7 @@ def recover_incident_notifications() -> None:
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
             """SELECT DISTINCT env,incident_id FROM phlo.incident_effect
-               WHERE kind='notification' AND
+               WHERE kind='notification' AND NOT (payload ? 'refused') AND
                  (status='pending' OR (status='failed' AND updated_at < now()-interval '1 minute')
                   OR (status='delivering' AND updated_at < now()-interval '5 minutes')) LIMIT 100"""
         )
@@ -703,6 +767,7 @@ def dispatch_incident_effects(
         cur.execute(
             """UPDATE phlo.incident_effect SET status='delivering',attempts=attempts+1,updated_at=now()
                WHERE env=%s AND incident_id=%s AND (actor=%s OR (%s IS NULL AND kind='notification'))
+                 AND NOT (payload ? 'refused')
                  AND (status IN ('pending','failed') OR
                       (status='delivering' AND updated_at < now()-interval '5 minutes'))
                RETURNING effect_id,kind,payload,actor,attempts""",
@@ -770,19 +835,25 @@ def dispatch_incident_effects(
                         "effect": kind,
                         "status": status,
                         "error": error,
+                        "schedules": [item["schedule_id"] for item in payload.get("targets", [])],
                     },
                 )
 
 
 def _effect_status(cur: Any, incident_id: str, env: Environment) -> list[IncidentEffect]:
     cur.execute(
-        """SELECT effect_id,kind,status,attempts,error FROM phlo.incident_effect
+        """SELECT effect_id,kind,status,attempts,error,
+                  CASE WHEN kind='pause' THEN COALESCE(payload->'targets','[]') END
+           FROM phlo.incident_effect
            WHERE incident_id=%s AND env=%s ORDER BY updated_at,effect_id""",
         (incident_id, env),
     )
     return [
         IncidentEffect.model_validate(
-            dict(zip(("id", "kind", "status", "attempts", "error"), row, strict=True))
+            {
+                **dict(zip(("id", "kind", "status", "attempts", "error"), row[:5], strict=True)),
+                "schedules": None if row[5] is None else [item["schedule_id"] for item in row[5]],
+            }
         )
         for row in cur.fetchall()
     ]
@@ -1180,12 +1251,13 @@ def update_incident(
         if body.asset_ids is not None:
             for asset in asset_ids:
                 _authorize(request, "asset.manage", "asset", asset)
+        again = _forget_refused(cur, env, actor, incident_id) if body.retry_effects else set()
         effects = _preflight_effects(
             request,
             env,
             asset_ids=asset_ids,
-            notify_qa=body.notify_qa is True,
-            pause_downstream=body.pause_downstream is True,
+            notify_qa=body.notify_qa is True or "notification" in again,
+            pause_downstream=body.pause_downstream is True or "pause" in again,
         )
         if body.query_id is not None:
             inserted = _pin_query(cur, request, incident_id, env, body.query_id)

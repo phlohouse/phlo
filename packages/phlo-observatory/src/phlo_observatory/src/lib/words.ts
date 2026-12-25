@@ -56,9 +56,15 @@ export function memory(bytes: number, limit: number | null) {
   return `${used}${limit ? ` of ${Number((limit / unit).toFixed(1))}` : ''} ${small ? 'MB' : 'GB'}`
 }
 
+/** What an error says. That a thing does not exist arrives as data, and not as an error. */
+const messageOf = (error: unknown) => {
+  if (error instanceof Error) return error.message
+  const data = error !== null && typeof error === 'object' && 'data' in error
+  return data && typeof error.data === 'string' ? error.data : undefined
+}
+
 /** Why something did not work, for the person who asked for it. */
 export const errorWords = (error: unknown) =>
-  error instanceof Error
-    ? // The explanation is enough here; an error without one keeps its reference.
-      error.message.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '')
-    : 'It did not work. Try it again.'
+  // The explanation is enough here; an error without one keeps its reference.
+  messageOf(error)?.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '') ??
+  'It did not work. Try it again.'

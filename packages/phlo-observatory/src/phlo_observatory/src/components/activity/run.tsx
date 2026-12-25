@@ -12,11 +12,12 @@ import { runReportIdentity } from '@/lib/data/api/reports'
 import { getTableAbout } from '@/lib/data/api/tables'
 import { fixesFor } from '@/lib/fixes'
 import { loadsWords } from '@/lib/marks'
-import { clock, moment, span, useTimeZone } from '@/lib/time'
+import { moment, span, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { describeCron } from '@/lib/notebook'
 import { formatJobLabel } from '@/lib/utils'
 import {
+  are,
   counted,
   listed,
   number,
@@ -104,7 +105,7 @@ const allGone = ({ tables }: RunStory) =>
 export const runTitle = ({ run }: RunStory) => runName(run)
 
 export function RunView({
-  page: { env, story, maintenance },
+  page: { env, story, maintenance, observed_at: now },
   alone = false,
   ...steps
 }: Steps & {
@@ -133,7 +134,7 @@ export function RunView({
         {...steps}
         actions={<RunActions env={env} story={story} alone={alone} />}
       >
-        {happened(story, zone)}
+        {happened(story, zone, now)}
       </PickHeader>
       {windows.map((window) => (
         <Notice key={window.id} strip>
@@ -141,7 +142,7 @@ export function RunView({
           .
         </Notice>
       ))}
-      <FactStrip items={topFacts(story, zone)} />
+      <FactStrip items={topFacts(story, zone, now)} />
       <Tabs
         value={tab}
         onValueChange={(next: RunTab) => setTab(next)}
@@ -217,37 +218,48 @@ function RunActions({
           Open
         </Link>
       )}
-      {run.state === 'failed' && !allGone(story) ? (
-        <RetryRunButton env={env} runId={run.run_id} />
+      {(run.state === 'failed' || run.state === 'cancelled') &&
+      !allGone(story) ? (
+        <RetryRunButton
+          env={env}
+          runId={run.run_id}
+          status={run.state === 'failed' ? 'FAILURE' : 'CANCELED'}
+        />
       ) : null}
     </>
   )
 }
 
 /** What happened, in a sentence or two. */
-function happened(story: RunStory, zone: string) {
+function happened(story: RunStory, zone: string, now: string) {
   const { run, reason } = story
-  if (run.state !== 'failed') return summary(story, zone)
-  const at = clock(run.ended_at ?? run.created_at, zone)
-  return `Failed at ${at}${reason ? `. ${sentence(reason.title)}` : ''}. ${failedSummary(story)}`
+  if (run.state !== 'failed') return summary(story, zone, now)
+  const at = whenWords(run.ended_at ?? run.created_at, zone, now)
+  return `Failed ${at}${reason ? `. ${sentence(reason.title)}` : ''}. ${failedSummary(story)}`
 }
 
-function summary(story: RunStory, zone: string) {
+function summary(story: RunStory, zone: string, now: string) {
   const { run } = story
-  const now = run.ended_at ?? run.created_at
+  const ended = whenWords(run.ended_at ?? run.created_at, zone, now)
   const took = run.duration_seconds
   const usual = story.usual_seconds
   if (run.state === 'worked')
-    return `Finished at ${clock(now, zone)}${took === null ? '' : ` after ${span(took)}`}${usual === null ? '' : `. It usually takes ${span(usual)}`}.`
+    return `Finished ${ended}${took === null ? '' : ` after ${span(took)}`}${usual === null ? '' : `. It usually takes ${span(usual)}`}.`
   if (run.state === 'running') return runningSummary(story)
   if (run.state === 'waiting')
     return 'Other runs are ahead of it. It starts by itself.'
-  if (run.state === 'cancelled')
-    return `Someone stopped it at ${clock(now, zone)}.`
+  if (run.state === 'cancelled') return `Someone stopped it ${ended}.`
   return failedSummary(story)
 }
 
-function runningSummary({ run, tables, usual_seconds: usual }: RunStory) {
+function runningSummary({
+  run,
+  status,
+  tables,
+  usual_seconds: usual,
+}: RunStory) {
+  if (status === 'CANCELING')
+    return 'It is being stopped. What is loading now may finish first.'
   const loaded = tables.filter((table) => table.state === 'worked').length
   const failed = tables.filter((table) => table.state === 'failed').length
   return [
@@ -295,9 +307,8 @@ function askedBy(by: string | null): string {
   return cron ? `, by the schedule “${describeCron(cron)}”` : `, by ${by}`
 }
 
-function topFacts(story: RunStory, zone: string): Array<Fact> {
+function topFacts(story: RunStory, zone: string, now: string): Array<Fact> {
   const { run } = story
-  const now = run.ended_at ?? run.created_at
   const usual = story.usual_seconds
   return [
     [
@@ -363,6 +374,12 @@ function Happened({
         <FewLines
           env={env}
           runId={run.run_id}
+          table={
+            story.tables.find(
+              (table) =>
+                table.state === 'failed' && table.reason === reason?.title,
+            )?.asset_id
+          }
           title="Log"
           zone={zone}
           otherwise={
@@ -548,7 +565,7 @@ function Around({
             tables={held}
             first={5}
             zone={zone}
-            now={reason.value.last_failed_at}
+            now={reason.value.observed_at}
           />
         </Block>
       ) : null}
@@ -798,8 +815,9 @@ function CancelButton({ env, story }: { env: Env; story: RunStory }) {
           </DialogHeader>
           <DialogBody className="flex flex-col gap-2 text-[13px]">
             <p className="m-0">
-              {runName(run)} stops. What it already wrote stays as it is, and
-              you can run it again later.
+              {runName(run)}{' '}
+              {are(Math.max(1, run.table_count), 'stops', 'stop')}. What is
+              already written stays as it is, and you can run it again later.
             </p>
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>

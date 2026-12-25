@@ -34,7 +34,7 @@ Unexpected columns for raw.orders:
 ['channel']
 ```
 
-The column is harmless, so you choose `evolve` and load the day again. Then you count the orders per channel:
+In Observatory, **Home** says "The source has a new column, channel", with what you can do about it. The column is harmless, so you choose `evolve` and load the day again. Then you count the orders per channel:
 
 ```text
 channel  orders

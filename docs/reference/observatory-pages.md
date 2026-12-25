@@ -48,7 +48,7 @@ When memory or a disk runs short, that is a line under what needs someone.
 | --- | --- |
 | **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause |
 | **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
-| **Jobs and schedules** | See what starts by itself and when. Start a job now, or pause its schedule. **Timeline** shows which jobs ran, or failed, at the same time |
+| **Jobs and schedules** | See what starts by itself and when. Start a job now, for a day that you choose, or pause its schedule. **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |
 
 **Run report** shows the [evidence](../guides/collect-evidence.md) that Phlo kept about one run. Open it from the page of the run.

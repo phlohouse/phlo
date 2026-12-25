@@ -399,7 +399,7 @@ def _table_run(seen: SeenRun, asset: str) -> TableRun:
         state="worked" if worked else seen.state,
         at=seen.moment,
         duration_seconds=seen.run.duration_seconds,
-        partition=seen.record.partition if seen.record else None,
+        partition=seen.partition,
         reason_id=reason.id if reason else None,
         reason=reason.title if reason else None,
     )
@@ -438,7 +438,7 @@ async def v1_table_about(
             run_id=stop.seen.run.run_id,
             retrying=stop.state == "retrying",
         )
-        if stop is not None and stop.state != "recovered"
+        if stop is not None and stop.state not in activity.OVER
         else None,
         runs=[_table_run(seen, table) for seen in tried[:_LATEST_RUNS]],
         next_at=next_at,

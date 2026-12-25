@@ -17,6 +17,7 @@ export function ConfirmedAction({
   execute,
   operation,
   actionContext,
+  disabled = false,
 }: {
   storageKey: string
   confirmation: string
@@ -25,13 +26,21 @@ export function ConfirmedAction({
   execute: (idempotencyKey: string) => Promise<void>
   operation?: string
   actionContext?: ActionContext
+  /** What it needs is not filled in yet. */
+  disabled?: boolean
 }) {
   const [confirmed, setConfirmed] = React.useState(false)
   const [state, setState] = React.useState<ActionState>({ kind: 'idle' })
   const submitting = React.useRef(false)
 
   async function submit() {
-    if (!confirmed || submitting.current || state.kind === 'accepted') return
+    if (
+      disabled ||
+      !confirmed ||
+      submitting.current ||
+      state.kind === 'accepted'
+    )
+      return
     submitting.current = true
     setState({ kind: 'pending' })
     const idempotencyKey =
@@ -65,7 +74,10 @@ export function ConfirmedAction({
         operation={operation}
         actionContext={actionContext}
         disabled={
-          !confirmed || state.kind === 'pending' || state.kind === 'accepted'
+          disabled ||
+          !confirmed ||
+          state.kind === 'pending' ||
+          state.kind === 'accepted'
         }
         onClick={() => void submit()}
       >

@@ -16,7 +16,7 @@ import json
 import sqlite3
 import threading
 from base64 import urlsafe_b64decode, urlsafe_b64encode
-from collections.abc import Generator
+from collections.abc import Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
@@ -76,6 +76,18 @@ logger = get_logger(__name__)
 
 def _migration_checksum(sql: str) -> str:
     return hashlib.sha256(sql.encode("utf-8")).hexdigest()
+
+
+def _statements(script: str) -> Iterator[str]:
+    """The statements of an SQLite script, one at a time, so that they share a transaction."""
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            yield statement
+            statement = ""
+    if statement.strip():
+        yield statement
 
 
 def _encode_run_cursor(activity: str, project_id: str, run_id: str) -> str:
@@ -1821,32 +1833,54 @@ class SQLiteRunEvidenceStore(_SqlRunEvidenceStore):
             (version, (sql_root / sqlite_name).read_text(encoding="utf-8"))
             for version, _, sqlite_name in _RUN_EVIDENCE_MIGRATIONS
         ]
-        # executescript commits implicitly, so put BEGIN and the version write in
-        # the same script. A killed process therefore leaves neither DDL nor a
-        # misleading version marker behind.
-        existing_table = self._connection.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_evidence_schema_version'"
-        ).fetchone()
-        if existing_table:
-            columns = {
-                row[1]
-                for row in self._connection.execute(
-                    "PRAGMA table_info(run_evidence_schema_version)"
-                ).fetchall()
-            }
-            if "checksum" not in columns:
-                self._connection.execute(
-                    "ALTER TABLE run_evidence_schema_version ADD COLUMN checksum TEXT"
-                )
-                self._connection.commit()
-        rows = (
-            self._connection.execute(
-                "SELECT version, checksum FROM run_evidence_schema_version ORDER BY version"
-            ).fetchall()
-            if existing_table
-            else []
-        )
         known = {version: _migration_checksum(sql) for version, sql in migrations}
+        if self._applied_versions(known) == set(known) and self._has_checksums():
+            return
+        # Several loads can open a new store at once, so what is there is read again
+        # under the lock. One transaction for all of it leaves a killed process with
+        # neither DDL nor a misleading version marker.
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            applied = self._applied_versions(known)
+            if applied and not self._has_checksums():
+                self._add_checksums()
+            for version, sql in migrations:
+                if version in applied:
+                    continue
+                for statement in _statements(sql):
+                    self._connection.execute(statement)
+                if version == 1:
+                    self._add_checksums()
+            # Old databases predate checksum tracking. Trust their contiguous version
+            # markers once, then pin them to the shipped migration bytes.
+            self._connection.executemany(
+                "UPDATE run_evidence_schema_version SET checksum=? WHERE version=? AND checksum IS NULL",
+                [(checksum, version) for version, checksum in known.items()],
+            )
+            self._connection.commit()
+        except Exception:
+            self._connection.rollback()
+            raise
+
+    def _has_checksums(self) -> bool:
+        columns = self._connection.execute(
+            "PRAGMA table_info(run_evidence_schema_version)"
+        ).fetchall()
+        return any(row[1] == "checksum" for row in columns)
+
+    def _add_checksums(self) -> None:
+        self._connection.execute("ALTER TABLE run_evidence_schema_version ADD COLUMN checksum TEXT")
+
+    def _applied_versions(self, known: Mapping[int, str]) -> set[int]:
+        """The migrations that the database has, refusing any that this phlo does not know."""
+        if not self._connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_evidence_schema_version'"
+        ).fetchone():
+            return set()
+        checksum_column = "checksum" if self._has_checksums() else "NULL"
+        rows = self._connection.execute(
+            f"SELECT version, {checksum_column} FROM run_evidence_schema_version ORDER BY version"
+        ).fetchall()
         for version, checksum in rows:
             if version not in known or version > RUN_EVIDENCE_SCHEMA_VERSION:
                 raise RuntimeError(f"unsupported run-evidence schema version {version}")
@@ -1855,35 +1889,7 @@ class SQLiteRunEvidenceStore(_SqlRunEvidenceStore):
         applied = {row[0] for row in rows}
         if applied and applied != set(range(1, max(applied) + 1)):
             raise RuntimeError("run-evidence schema has non-contiguous migration versions")
-        # Old databases predate checksum tracking. Trust their contiguous version
-        # markers once, then pin them to the shipped migration bytes.
-        if rows:
-            self._connection.executemany(
-                "UPDATE run_evidence_schema_version SET checksum=? WHERE version=? AND checksum IS NULL",
-                [(known[version], version) for version in applied],
-            )
-            self._connection.commit()
-        for version, sql in migrations:
-            if version in applied:
-                continue
-            checksum = known[version]
-            script = (
-                "BEGIN IMMEDIATE;\n"
-                + sql
-                + "\nALTER TABLE run_evidence_schema_version ADD COLUMN checksum TEXT;\n"
-                if version == 1
-                else "BEGIN IMMEDIATE;\n" + sql
-            )
-            script += (
-                "\nUPDATE run_evidence_schema_version SET checksum="
-                f"'{checksum}' WHERE version={version};\nCOMMIT;"
-            )
-            try:
-                self._connection.executescript(script)
-            except Exception:
-                if self._connection.in_transaction:
-                    self._connection.rollback()
-                raise
+        return applied
 
 
 class PostgresRunEvidenceStore(_SqlRunEvidenceStore):

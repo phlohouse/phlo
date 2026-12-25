@@ -75,7 +75,12 @@ const story = (kept: boolean): RunStory => ({
 const open = (kept: boolean) =>
   render(
     <RunView
-      page={{ env: 'sandbox', story: story(kept), maintenance: [] }}
+      page={{
+        env: 'sandbox',
+        story: story(kept),
+        maintenance: [],
+        observed_at: '2026-12-22T20:30:00Z',
+      }}
       alone
     />,
   )
@@ -102,5 +107,8 @@ it('does not call something fixed that was deleted', () => {
   )
   expect(overWords(reason({ ...over, recovered_count: 1 }))).toMatch(
     /worked since/,
+  )
+  expect(overWords(reason({ ...over, replaced_count: 1 }))).toBe(
+    'What it stopped fails for another reason now.',
   )
 })

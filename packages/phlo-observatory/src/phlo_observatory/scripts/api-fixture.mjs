@@ -792,11 +792,21 @@ export function startApiFixture({
       run_count: 2,
       stopped_count: 2,
       recovered_count: 0,
+      replaced_count: 0,
       gone_count: 0,
       retrying_count: 0,
       never_loaded_count: 0,
-      teams: [{ team: 'warehouse', count: 2, files: 0 }],
+      teams: [
+        {
+          team: 'warehouse',
+          count: 2,
+          files: 0,
+          names: ['bronze/orders', 'bronze/refunds'],
+        },
+      ],
       affected: ['bronze/orders', 'bronze/refunds'],
+      missing: [],
+      missing_count: 0,
       jobs: [],
     }
     const activity = {

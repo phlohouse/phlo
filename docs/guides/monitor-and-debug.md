@@ -284,7 +284,7 @@ Then open `http://localhost:3001`:
 - **Runs** lists every run, with what happened in the one you pick. Choose **Failed**, and then a reason, to see the runs that failed for it.
 - Open a problem to see its tables, what it said and what to do. Once you have fixed it, choose **Try one first**. If that table loads, choose **Run the other 29**.
 - Open a run to read its log across the whole page. It opens at the error. You can search it, show only the problems, or follow it while it runs.
-- **Runs → Logs** is `phlo logs` in the browser. It reads every run and service together, hides what they always write, and counts lines that say the same thing.
+- **Runs → Logs** is `phlo logs` in the browser. It reads every run and service together, hides what they always write, and counts lines that say the same thing. An error is shown as unusual even if the run worked in the end.
 
 The command to do the same in a terminal is next to each problem and run. [Run it from the page](#run-a-command-from-the-page) or copy it.
 

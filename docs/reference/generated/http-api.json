@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 313,
+  "endpoint_count": 314,
   "endpoints": [
     {
       "deprecated": false,
@@ -1774,6 +1774,17 @@
       "operation_id": "v1_job_launch_api_v1_jobs__job_id__launch_post",
       "path": "/api/v1/jobs/{job_id}/launch",
       "summary": "V1 Job Launch",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "List the days, or other partitions, that a run of one job can be for.",
+      "method": "GET",
+      "operation_id": "v1_job_partitions_api_v1_jobs__job_id__partitions_get",
+      "path": "/api/v1/jobs/{job_id}/partitions",
+      "summary": "V1 Job Partitions",
       "tags": [
         "v1 jobs and runs"
       ]

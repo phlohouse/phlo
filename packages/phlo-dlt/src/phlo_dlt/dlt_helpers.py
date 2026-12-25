@@ -694,6 +694,7 @@ def stage_to_parquet(
             load_info, local_staging_root
         )
         _refuse_child_tables(staged_tables, load_info)
+        parquet_paths = [path for path in parquet_paths if _has_rows(path)]
         if not parquet_paths and not allow_empty:
             logger.error(
                 "dlt_stage_to_parquet_missing_parquet_output",
@@ -737,6 +738,17 @@ def _completed_parquet(load_info: Any, root: Path) -> tuple[list[Path], int, set
                 parquet_path = (root / parquet_path).resolve()
             parquet_paths.append(parquet_path)
     return parquet_paths, completed_job_count, staged_tables
+
+
+def _has_rows(parquet_path: Path) -> bool:
+    """Say whether a staged file holds rows.
+
+    A source can return a table without rows, such as an empty data frame. DLT
+    stages that as a file without the source's columns, so it is no load at all.
+    """
+    import pyarrow.parquet as pq
+
+    return pq.read_metadata(str(parquet_path)).num_rows > 0
 
 
 def _refuse_child_tables(tables: set[str], load_info: Any) -> None:

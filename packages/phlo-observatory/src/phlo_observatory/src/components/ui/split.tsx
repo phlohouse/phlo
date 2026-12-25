@@ -357,17 +357,22 @@ export function Lines({
 export function Line({
   mark,
   aside,
+  wraps = false,
   children,
 }: {
   mark?: React.ReactNode
   aside?: React.ReactNode
+  /** It is a sentence, so it is never cut. */
+  wraps?: boolean
   children: React.ReactNode
 }) {
   return (
     <li className="flex min-h-6 min-w-0 items-center gap-2 lg:min-h-5">
       {mark}
       {/* The name gives way first, down to a readable width. Then the value does. */}
-      <span className="min-w-32 flex-auto shrink-[999] truncate">
+      <span
+        className={cn('min-w-32 flex-auto shrink-[999]', !wraps && 'truncate')}
+      >
         {children}
       </span>
       {aside ? (

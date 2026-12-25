@@ -14075,7 +14075,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 313,
+    "http_routes": 314,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14353,6 +14353,7 @@
     "GET /api/v1/jobs",
     "GET /api/v1/jobs/{job_id}",
     "POST /api/v1/jobs/{job_id}/launch",
+    "GET /api/v1/jobs/{job_id}/partitions",
     "GET /api/v1/jobs/{job_id}/patterns",
     "GET /api/v1/jobs/{job_id}/schedules",
     "GET /api/v1/jobs/{job_id}/summary",

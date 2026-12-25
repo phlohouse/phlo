@@ -41,9 +41,20 @@ logger = get_logger(__name__)
 Hours = Annotated[int, Query(ge=1, le=720)]
 RunState = Literal["worked", "failed", "running", "waiting", "cancelled"]
 ReasonKind = Literal[
-    "unreachable", "refused", "stopped", "table", "column", "check", "row", "code", "error"
+    "unreachable",
+    "refused",
+    "stopped",
+    "table",
+    "column",
+    "new_column",
+    "check",
+    "row",
+    "code",
+    "error",
 ]
-TableState = Literal["failed", "held", "retrying", "recovered"]
+# "replaced" is what failed again since, for another reason.
+TableState = Literal["failed", "held", "retrying", "replaced", "recovered"]
+OVER: frozenset[TableState] = frozenset({"replaced", "recovered"})
 TableStanding = Literal["stopped", "late", "never_loaded", "up_to_date"]
 Layer = Literal["bronze", "silver", "gold"]
 # A table in the lakehouse, or files that an export writes and sends out of it.
@@ -72,6 +83,13 @@ USUAL_AT_LEAST = 3
 # -- wire models -------------------------------------------------------------------------
 
 
+class MissingPart(WireModel):
+    """A day or other partition that a table still lacks, with the run that shows its latest try."""
+
+    partition: str
+    run_id: str
+
+
 class ReasonTable(WireModel):
     """One table a reason stopped, with the run that shows its latest try."""
 
@@ -82,6 +100,8 @@ class ReasonTable(WireModel):
     run_id: str
     failed_at: AwareDatetime
     last_worked_at: AwareDatetime | None = None
+    # Which days it lacks, for a table that loads by day. Other days can have loaded since.
+    missing: list[MissingPart]
     layer: Layer | None = None
     description: str | None = None
     # Times it was queried or opened in Observatory in the last seven days.
@@ -101,6 +121,8 @@ class TeamCount(WireModel):
     count: int = Field(ge=0)
     # Those of them that are exported files, and not tables.
     files: int = Field(ge=0)
+    # A few of them, for naming them when there are few.
+    names: list[str]
 
 
 class ActivityBucket(WireModel):
@@ -127,6 +149,8 @@ class FailureReason(WireModel):
     # Tables that still have not loaded since, and those that have.
     stopped_count: int = Field(ge=0)
     recovered_count: int = Field(ge=0)
+    # Those that failed again since for another reason, which says how they are now.
+    replaced_count: int = Field(ge=0)
     # Those that it stopped and that the project no longer has, so nothing waits for them.
     gone_count: int = Field(ge=0)
     # Those of the stopped tables that are being loaded again.
@@ -136,6 +160,9 @@ class FailureReason(WireModel):
     teams: list[TeamCount]
     # A few of the tables, for naming them when there are few.
     affected: list[str]
+    # Days, or other partitions, that the stopped tables lack: a few of them, and how many.
+    missing: list[str]
+    missing_count: int = Field(ge=0)
     # Failed jobs that build no table, or stopped before saying which.
     jobs: list[ReasonJob]
     # The runs of what it stopped, by when they were asked for: all, and those it failed.
@@ -225,6 +252,12 @@ class Table:
     columns: tuple[str, ...] = ()
     reports: tuple[str, ...] = ()
     kind: AssetKind = "table"
+    # It loads one day, or another partition, at a time.
+    partitioned: bool = False
+
+
+# A run's partition, by the names that orchestrators tag it with.
+_PARTITION_TAGS = ("phlo/partition", "dagster/partition")
 
 
 @dataclass(slots=True)
@@ -245,6 +278,12 @@ class SeenRun:
         return STATES[self.run.status]
 
     @property
+    def partition(self) -> str | None:
+        recorded = self.record.partition if self.record is not None else None
+        tagged = (self.run.tags.get(tag) for tag in _PARTITION_TAGS)
+        return recorded or next((partition for partition in tagged if partition), None)
+
+    @property
     def moment(self) -> datetime:
         return self.run.ended_at or self.run.started_at or self.run.created_at
 
@@ -263,6 +302,16 @@ class Stop:
     state: TableState
 
 
+# A table, and the partition of it that a run was for when it loads one at a time.
+Part = tuple[str, str | None]
+
+
+def worst(stops: Iterable[Stop]) -> Stop:
+    """What says most about a table that stopped more than once: what still waits, then the latest."""
+    order: tuple[TableState, ...] = ("recovered", "replaced", "retrying", "held", "failed")
+    return max(stops, key=lambda stop: (order.index(stop.state), stop.seen.moment))
+
+
 @dataclass(slots=True)
 class Scene:
     env: Environment
@@ -271,12 +320,20 @@ class Scene:
     complete: bool
     runs: list[SeenRun]
     tables: dict[str, Table]
+    # How each table that failed is doing now.
     stops: dict[str, Stop] = field(default_factory=dict)
+    # Everything that each reason stopped, by the id of the reason.
+    parts: dict[str, dict[Part, Stop]] = field(default_factory=lambda: defaultdict(dict))
     # Jobs that failed in a run without tables.
     jobs: dict[str, Stop] = field(default_factory=dict)
     last_worked: dict[str, datetime] = field(default_factory=dict)
-    # What failed last and is no longer in the project, by the id of the reason.
+    # What failed and is no longer in the project, by the id of the reason.
     gone: Counter[str] = field(default_factory=Counter)
+
+    def part(self, seen: SeenRun, asset: str) -> Part:
+        """What a run was to load of a table."""
+        known = self.tables.get(asset)
+        return asset, seen.partition if known is not None and known.partitioned else None
 
     def team(self, asset: str) -> str:
         known = self.tables.get(asset)
@@ -301,7 +358,7 @@ class Scene:
     def standing(self, asset: str) -> TableStanding:
         """How a table is doing now."""
         stop = self.stops.get(asset)
-        if stop is not None and stop.state != "recovered":
+        if stop is not None and stop.state not in OVER:
             return "stopped"
         if self.tables[asset].late:
             return "late"
@@ -439,6 +496,7 @@ async def _read_inventory(
             columns=columns[asset.id],
             reports=tuple(asset.reports),
             kind="file" if asset.exported is not None else "table",
+            partitioned=node.get("isPartitioned") is True,
         )
         for asset, node in sorted(zip(assets, nodes, strict=True), key=lambda found: found[0].id)
         if not asset.is_source
@@ -576,46 +634,99 @@ async def _explain(scene: Scene, target: EnvironmentTarget) -> None:
             seen.job_reason = None if seen.tables else reason
 
 
+def _covers(worked: Part, stopped: Part) -> bool:
+    """Whether a load made up for a failed one. Another day of the same table does not."""
+    return worked[0] == stopped[0] and (
+        worked[1] == stopped[1] or worked[1] is None or stopped[1] is None
+    )
+
+
+def _worked(seen: SeenRun) -> Iterable[str]:
+    """The tables that a finished run loaded, which can be some of those it was for."""
+    if seen.state == "worked":
+        return seen.tables
+    if seen.record is not None and seen.state in {"failed", "cancelled"}:
+        return [table.asset for table in seen.record.tables if table.status == "ok"]
+    return ()
+
+
+# What each table still lacks, by table.
+Current = dict[str, dict[Part, Stop]]
+
+
+def _stop(scene: Scene, current: Current, part: Part, stop: Stop) -> None:
+    """Note that a load failed, or had no turn. What it failed for before is over by that."""
+    for stops in scene.parts.values():
+        if (earlier := stops.get(part)) is not None:
+            earlier.state = "replaced"
+    scene.parts[stop.reason.id][part] = current[part[0]][part] = stop
+
+
+def _make_up(scene: Scene, current: Current, loaded: Part) -> None:
+    """Note that a load worked, and which failed ones it makes up for."""
+    for part in [part for part in current[loaded[0]] if _covers(loaded, part)]:
+        del current[part[0]][part]
+        for stops in scene.parts.values():
+            if part in stops:
+                stops[part].state = "recovered"
+
+
 def _follow(scene: Scene) -> None:
     """Say what state each table and job that failed is in now."""
+    current: Current = defaultdict(dict)
     for seen in sorted(scene.runs, key=lambda item: item.moment):
-        state = seen.state
-        worked: Iterable[str] = ()
-        if state == "worked":
-            worked = seen.tables
-        elif seen.record is not None and state in {"failed", "cancelled"}:
-            worked = [table.asset for table in seen.record.tables if table.status == "ok"]
-        for asset in worked:
+        for asset in _worked(seen):
             scene.last_worked[asset] = seen.moment
-            if asset in scene.stops:
-                scene.stops[asset].state = "recovered"
+            _make_up(scene, current, scene.part(seen, asset))
         for asset, reason in seen.held.items():
-            if asset not in scene.stops or scene.stops[asset].state == "recovered":
-                scene.stops[asset] = Stop(reason, seen, "held")
+            part = scene.part(seen, asset)
+            if part not in current[asset]:
+                _stop(scene, current, part, Stop(reason, seen, "held"))
         for asset, reason in seen.reasons.items():
-            scene.stops[asset] = Stop(reason, seen, "failed")
+            _stop(scene, current, scene.part(seen, asset), Stop(reason, seen, "failed"))
         if seen.job_reason is not None:
             scene.jobs[seen.run.job_id] = Stop(seen.job_reason, seen, "failed")
-        elif state == "worked" and seen.run.job_id in scene.jobs:
+        elif seen.state == "worked" and seen.run.job_id in scene.jobs:
             scene.jobs[seen.run.job_id].state = "recovered"
     for seen in scene.runs:
         if seen.state in {"running", "waiting"}:
-            stopped = [scene.stops.get(asset) for asset in seen.tables]
-            for stop in (*stopped, scene.jobs.get(seen.run.job_id)):
-                if (
-                    stop is not None
-                    and stop.state in {"failed", "held"}
-                    and seen.run.created_at >= stop.seen.run.created_at
-                ):
-                    stop.state = "retrying"
+            _retry(scene, seen, current)
 
 
-def _leave_out_gone(scene: Scene) -> None:
-    """Hold nothing against what is no longer in the project, but keep count of it."""
-    for asset, stop in list(scene.stops.items()):
-        if is_gone(scene.tables, stop.seen.run, asset):
-            del scene.stops[asset]
-            scene.gone[stop.reason.id] += 1
+def _retry(scene: Scene, seen: SeenRun, current: Current) -> None:
+    """Note what a run at work, or in line, is loading again."""
+    results = seen.record.tables if seen.record is not None else ()
+    failed_again = {table.asset for table in results if table.status == "failed"}
+    again = [
+        stop
+        for asset in seen.tables
+        if asset not in failed_again
+        for part, stop in current.get(asset, {}).items()
+        if _covers(scene.part(seen, asset), part)
+    ]
+    if (job := scene.jobs.get(seen.run.job_id)) is not None:
+        again.append(job)
+    for stop in again:
+        if stop.state in {"failed", "held"} and seen.run.created_at >= stop.seen.run.created_at:
+            stop.state = "retrying"
+
+
+def _sum_up(scene: Scene) -> None:
+    """Say how each table is, holding nothing against what is no longer in the project."""
+    stops: dict[str, list[Stop]] = defaultdict(list)
+    for reason_id, parts in scene.parts.items():
+        gone = {
+            asset
+            for (asset, _), stop in parts.items()
+            if is_gone(scene.tables, stop.seen.run, asset)
+        }
+        scene.gone[reason_id] += len(gone)
+        for part, stop in list(parts.items()):
+            if part[0] in gone:
+                del parts[part]
+            else:
+                stops[part[0]].append(stop)
+    scene.stops = {asset: worst(found) for asset, found in stops.items()}
 
 
 async def read_scene(
@@ -643,7 +754,7 @@ async def read_scene(
         )
     await _explain(scene, target)
     _follow(scene)
-    _leave_out_gone(scene)
+    _sum_up(scene)
     return scene
 
 
@@ -742,10 +853,31 @@ def count_files(tables: Mapping[str, Table], assets: Iterable[str]) -> int:
 def team_counts(scene: Scene, assets: set[str]) -> list[TeamCount]:
     counts = Counter(scene.team(asset) for asset in assets)
     files = Counter(scene.team(asset) for asset in assets if scene.kind(asset) == "file")
+    names: dict[str, list[str]] = defaultdict(list)
+    for asset in sorted(assets):
+        names[scene.team(asset)].append(asset)
     return [
-        TeamCount(team=team, count=count, files=files[team])
+        TeamCount(team=team, count=count, files=files[team], names=names[team][:LISTED_TABLES])
         for team, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
     ]
+
+
+def _by_table(parts: Mapping[Part, Stop]) -> dict[str, Stop]:
+    stops: dict[str, list[Stop]] = defaultdict(list)
+    for (asset, _), stop in parts.items():
+        stops[asset].append(stop)
+    return {asset: worst(found) for asset, found in stops.items()}
+
+
+def missing_parts(parts: Mapping[Part, Stop], asset: str | None = None) -> dict[str, Stop]:
+    """The partitions that a table, or all of them, still lack, oldest first."""
+    return {
+        partition: stop
+        for (table, partition), stop in sorted(
+            parts.items(), key=lambda item: (item[0][1] or "", item[0][0])
+        )
+        if partition and stop.state not in OVER and asset in {None, table}
+    }
 
 
 def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]:
@@ -756,9 +888,7 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
         for reason in {reason.id: reason for reason in seen.why}.values():
             runs[reason.id].append(seen)
             shown.setdefault(reason.id, reason)
-    stops: dict[str, dict[str, Stop]] = defaultdict(dict)
-    for asset, stop in scene.stops.items():
-        stops[stop.reason.id][asset] = stop
+    stops = {reason_id: _by_table(parts) for reason_id, parts in scene.parts.items()}
     columns = Grid.over(scene)
     by_table: dict[str, dict[str, SeenRun]] = defaultdict(dict)
     by_job: dict[str, dict[str, SeenRun]] = defaultdict(dict)
@@ -770,7 +900,8 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
     for reason_id, failed in runs.items():
         reason, stopped = shown[reason_id], stops.get(reason_id, {})
         moments = [seen.moment for seen in failed]
-        standing = [asset for asset, stop in stopped.items() if stop.state != "recovered"]
+        standing = [asset for asset, stop in stopped.items() if stop.state not in OVER]
+        lacking = list(missing_parts(scene.parts.get(reason_id, {})))
         affected = standing or [
             asset
             for seen in failed
@@ -801,12 +932,15 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     latest_run_id=max(failed, key=lambda seen: seen.moment).run.run_id,
                     run_count=len(failed),
                     stopped_count=len(standing),
-                    recovered_count=len(stopped) - len(standing),
+                    recovered_count=sum(stop.state == "recovered" for stop in stopped.values()),
+                    replaced_count=sum(stop.state == "replaced" for stop in stopped.values()),
                     gone_count=scene.gone[reason_id],
                     retrying_count=sum(stopped[asset].state == "retrying" for asset in standing),
                     never_loaded_count=sum(scene.never_loaded(asset) for asset in standing),
                     teams=team_counts(scene, set(affected)),
                     affected=sorted(set(affected))[:LISTED_TABLES],
+                    missing=lacking[:LISTED_TABLES],
+                    missing_count=len(lacking),
                     jobs=[
                         ReasonJob(job_id=job, state=stop.state, run_id=stop.seen.run.run_id)
                         for job, stop in sorted(its_jobs.items())
