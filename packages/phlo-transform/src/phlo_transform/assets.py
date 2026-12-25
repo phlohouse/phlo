@@ -596,6 +596,8 @@ def _run_models(
         events.finish(error=str(refused), payload=None)
         raise refused
 
+    if invocation.ok:
+        payload = _with_other_tests(workspace, models, payload, adapter, settings, environment)
     status = payload.get("status")
     error = (
         f"phlo-transform run failed (exit {invocation.returncode}, status {status})"
@@ -611,6 +613,44 @@ def _run_models(
         },
         error=error,
     )
+
+
+def _with_other_tests(
+    workspace: TransformWorkspace,
+    models: dict[str, WorkspaceModel],
+    payload: dict[str, Any],
+    adapter: list[str],
+    settings: TransformSettings,
+    environment: dict[str, str | None],
+) -> dict[str, Any]:
+    """The report with the tests that a run leaves out, since they also read a model that the
+    run has nothing to do with. That model's table is there already."""
+    reported = {item.get("test") for item in payload.get("tests") or [] if isinstance(item, dict)}
+    left_out = [
+        test
+        for model in models.values()
+        for test in workspace.tests_for(model.name)
+        if test.name not in reported
+    ]
+    if not left_out:
+        return payload
+    names = sorted({target for test in left_out for target in test.targets})
+    select = [arg for name in names for arg in ("--select", name)]
+    found, _ = run_json(
+        workspace.binary,
+        ["test", *select, *adapter],
+        settings=settings,
+        root=workspace.root,
+        environment=environment,
+    )
+    wanted = {test.name for test in left_out}
+    ran = [item for item in (found or {}).get("tests") or [] if item.get("test") in wanted]
+    failed = any(item.get("status") != "passed" for item in ran)
+    return {
+        **payload,
+        "tests": [*(payload.get("tests") or []), *ran],
+        "status": "failed" if failed else payload.get("status"),
+    }
 
 
 def _run_with_answers(

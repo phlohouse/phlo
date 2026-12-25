@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +106,24 @@ class TransformWorkspace:
     sources: tuple[str, ...]
     source_assets: dict[str, str] = field(default_factory=dict)
     schedules: dict[str, str] = field(default_factory=dict)
+    _tests_of: dict[str, tuple[WorkspaceTest, ...]] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Give each test to one model: the last one that is built of those it reads.
+
+        The others are built before the test can say anything.
+        """
+
+        depends_on = {model.name: model.depends_on for model in self.models}
+        depth: dict[str, int] = {}
+        for name in TopologicalSorter(depends_on).static_order():
+            depth[name] = max((depth[dep] + 1 for dep in depends_on.get(name, ())), default=0)
+        tests_of: dict[str, tuple[WorkspaceTest, ...]] = {}
+        for test in self.tests:
+            if test.targets:
+                last = max(test.targets, key=lambda name: (depth.get(name, 0), name))
+                tests_of[last] = (*tests_of.get(last, ()), test)
+        object.__setattr__(self, "_tests_of", tests_of)
 
     def cron_for(self, model_name: str) -> str | None:
         """Return the cron the project gives a model; the last pattern that fits decides."""
@@ -127,9 +146,9 @@ class TransformWorkspace:
         return next((model for model in self.models if model.name == name), None)
 
     def tests_for(self, model_name: str) -> tuple[WorkspaceTest, ...]:
-        """Return every test that targets a model."""
+        """Return the tests that run once a model is built."""
 
-        return tuple(test for test in self.tests if model_name in test.targets)
+        return self._tests_of.get(model_name, ())
 
     def test_sql(self, test: WorkspaceTest) -> str | None:
         """Return the query in ``tests/`` behind a test, or None when phlo-transform wrote it."""

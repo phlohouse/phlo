@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,7 @@ from phlo_transform.assets import (
 )
 from phlo_transform.binary import Invocation
 from phlo_transform.settings import TransformSettings
+from phlo_transform.workspace import WorkspaceTest
 
 
 def _invocation(returncode: int = 0) -> Invocation:
@@ -337,6 +339,67 @@ def test_missing_test_report_is_a_failure(
     check = next(result for result in results if isinstance(result, CheckResult))
     assert check.passed is False
     assert check.metadata["error"] == "test did not report a result"
+
+
+def _with_a_test_of(workspace, monkeypatch, targets: tuple[str, ...]) -> None:
+    """Add the test ``across``, and two models that have nothing to do with the others."""
+    alone = [
+        replace(workspace.models[0], name=f"analytics.{name}", sources=()) for name in ("a", "b")
+    ]
+    across = WorkspaceTest(id="test://across", name="across", targets=targets)
+    changed = replace(workspace, models=(*workspace.models, *alone), tests=(across,))
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: changed)
+
+
+def test_a_test_of_two_models_runs_once_the_last_one_is_built(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    _with_a_test_of(fake_workspace, monkeypatch, ("analytics.stg_orders", "analytics.orders"))
+    # The engine runs a test when a run has all the models that it reads.
+    monkeypatch.setattr(
+        assets_module,
+        "run_json",
+        lambda *args, **kwargs: (
+            {
+                "status": "passed",
+                "models": [{"model": "analytics.stg_orders", "status": "passed"}],
+                "tests": [],
+            },
+            _invocation(),
+        ),
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    assert [check.name for check in specs["orders"].checks] == ["across"]
+    assert specs["stg_orders"].checks == []
+    results = list(specs["stg_orders"].run.fn(FakeRuntimeContext()))
+    assert [result.status for result in results] == ["success"]
+
+
+@pytest.mark.parametrize("status", ["passed", "failed"])
+def test_a_test_that_also_reads_a_model_outside_the_run_is_run_after_it(
+    tmp_path, monkeypatch, transform_settings, fake_workspace, status
+) -> None:
+    _with_a_test_of(fake_workspace, monkeypatch, ("analytics.a", "analytics.b"))
+    asked: list[list[str]] = []
+
+    def answer(binary, args, **kwargs):
+        asked.append(args)
+        if args[0] == "test":
+            tests = [{"test": "across", "status": status}, {"test": "other", "status": "failed"}]
+            return {"tests": tests}, _invocation(int(status == "failed"))
+        models = [{"model": "analytics.b", "status": "passed"}]
+        return {"status": "passed", "models": models, "tests": []}, _invocation()
+
+    monkeypatch.setattr(assets_module, "run_json", answer)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    result = specs["b"].run.group.fn(FakeRuntimeContext(), frozenset({"b"}))
+
+    assert asked[1][:5] == ["test", "--select", "analytics.a", "--select", "analytics.b"]
+    check = next(item for item in result.outcomes["b"] if isinstance(item, CheckResult))
+    assert check.passed is (status == "passed")
+    assert (result.error is None) is (status == "passed")
 
 
 @pytest.mark.parametrize(
