@@ -9,11 +9,14 @@ wrappers.
 from __future__ import annotations
 
 import os
+import re
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import click
 import pytest
 
+import phlo.cli
 from phlo.cli.authorization import (
     COMMAND_ACTION_MAP,
     COMMAND_RESOURCE_MAP,
@@ -346,6 +349,21 @@ class TestMutationCommandLists:
         unclassified = all_migration - classified
         assert unclassified == set(), f"Unclassified migration commands: {unclassified}"
 
+    def test_every_guarded_command_is_classified(self):
+        """A name that the tables do not have is refused, so none may be missing."""
+        guard = re.compile(r'require_mutation_authorization\(\s*"([^"]+)"')
+        source = Path(phlo.cli.__file__).parent / "commands"
+        guarded = {
+            name for path in source.rglob("*.py") for name in guard.findall(path.read_text())
+        }
+        assert {"authz.sql", "change.live"} <= guarded
+        assert guarded <= READ_COMMANDS | MUTATION_COMMANDS
+
+    def test_an_unclassified_command_is_denied(self):
+        result = CliSurfaceAdapter().enforce_mutation("nobody.listed_this")
+        assert result.variant == "deny"
+        assert result.reason_code == "unknown_command"
+
 
 class TestResourceActionMapping:
     """Tests for command to resource/action mapping."""
@@ -395,6 +413,9 @@ class TestAuthorizationWrappers:
             "backup.create",
             "backup.push",
             "restore",
+            "authz.sql",
+            "change.live",
+            "change.undo",
         ],
     )
     def test_regulated_mutations_enforce_discovered_authorization(
