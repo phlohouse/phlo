@@ -752,7 +752,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         ),
     ),
     *_specs(
-        ("v1_semantic_query",),
+        ("v1_semantic_query", "v1_semantic_by_day"),
         action=CanonicalAction.DATASET_QUERY.value,
         resource_type="project",
         resource_keys=("env",),

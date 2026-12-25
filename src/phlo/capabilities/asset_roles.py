@@ -35,6 +35,9 @@ INGESTION = "ingestion"
 TRANSFORM = "transform"
 FULL_REFRESH_TAG = "phlo/full_refresh"
 PRIVATE_RUN_TAG = "phlo/private_run"
+# Says that nobody wrote the asset's description: its package made one up.
+DESCRIPTION_TAG = "phlo/description"
+GENERATED = "generated"
 UNIQUE_KEY_METADATA = "phlo/unique_key"
 SUPPORTED = "supported"
 # Written by the registry: each table an asset reads, with the assets that write it.
@@ -127,8 +130,10 @@ def tag_list_declares(tags: Iterable[Any] | None, key: str, value: str) -> bool:
 
 __all__ = [
     "ASSET_TYPE_TAG",
+    "DESCRIPTION_TAG",
     "EXTERNAL_DEPS_METADATA_KEY",
     "FULL_REFRESH_TAG",
+    "GENERATED",
     "INGESTION",
     "PRIVATE_RUN_TAG",
     "READS_METADATA",

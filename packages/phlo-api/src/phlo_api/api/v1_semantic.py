@@ -191,6 +191,11 @@ async def v1_semantic_catalog(request: Request, env: Environment) -> SemanticCat
         return SemanticCatalog(
             env=env, configured=False, files=[], models=[], metrics=[], dimensions=[]
         )
+    return catalog_of(layer, env)
+
+
+def catalog_of(layer: SemanticLayer, env: Environment) -> SemanticCatalog:
+    """What ``layer`` defines, and what each metric can be counted by."""
     references = available_dimensions(layer)
     resolved = {reference: resolve_dimension(layer, reference) for reference in references}
     dimensions = [

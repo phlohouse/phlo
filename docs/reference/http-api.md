@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (295)
+## Endpoints (296)
 
 ### action-availability
 
@@ -538,6 +538,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/semantic` | The project's semantic models, metrics and the dimensions each metric can use. |
+| `GET /api/v1/semantic/by-day` | The project's first metrics for each of the last days, and the first of them split up. |
 | `POST /api/v1/semantic/compile` | The SQL a semantic query becomes on the engine, without running it. |
 | `POST /api/v1/semantic/query` | Compute metrics by dimensions on the engine's read-only path. |
 

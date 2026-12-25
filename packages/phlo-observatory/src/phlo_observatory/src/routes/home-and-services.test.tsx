@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { activity } from '@/lib/activity.fixture'
+import { forgetReads } from '@/lib/use-read'
+import { listed, page } from '@/lib/table.fixture'
 import { Route as HomeRoute } from './_app/index'
 import { Route as ServicesRoute } from './_app/services'
 import type * as React from 'react'
@@ -35,12 +37,35 @@ vi.mock('@tanstack/react-router', async (original) => ({
     <a href={to}>{children}</a>
   ),
 }))
+const read = vi.hoisted(() => ({
+  getSemanticByDay: vi.fn(),
+  getTables: vi.fn(),
+  getActivityRuns: vi.fn(),
+  getAlerts: vi.fn(),
+  getBackups: vi.fn(),
+}))
 const never = vi.hoisted(() => () => new Promise(() => undefined))
 vi.mock('@/lib/data/api/activity', async (original) => ({
   ...(await original()),
   getReason: never,
+  getActivityRuns: read.getActivityRuns,
   getActivityLogs: () =>
     Promise.resolve({ entries: [], file_lines: ['first', 'second'] }),
+}))
+vi.mock('@/lib/data/api/semantic', () => ({
+  getSemanticByDay: read.getSemanticByDay,
+}))
+vi.mock('@/lib/data/api/tables', async (original) => ({
+  ...(await original()),
+  getTables: read.getTables,
+}))
+vi.mock('@/lib/data/api/host', async (original) => ({
+  ...(await original()),
+  getAlerts: read.getAlerts,
+}))
+vi.mock('@/lib/data/api/backups', async (original) => ({
+  ...(await original()),
+  getBackups: read.getBackups,
 }))
 vi.mock('@/components/phlo/action-availability', () => ({
   useActionPermission: () => ({ allowed: true }),
@@ -89,8 +114,95 @@ const seen = {
   ],
 }
 
+const load = (rows: number, checks_failed = 0) => ({
+  run_id: `run-${rows}`,
+  state: 'worked' as const,
+  at: '2026-12-22T06:00:00Z',
+  rows,
+  checks_passed: 3,
+  checks_failed,
+})
+const metric = (name: string, values: Array<number>, said?: string) => ({
+  name,
+  label: name,
+  description: null,
+  days: values.map((value, index) => ({ day: `2026-12-2${index}`, value })),
+  said: said ?? null,
+})
+const byDay = (metrics: Array<ReturnType<typeof metric>>, total = 6) => ({
+  found: {
+    env: 'prod',
+    total,
+    today: '2026-12-25',
+    counted_at: '2026-12-25T06:00:00Z',
+    metrics,
+    splits: metrics.length
+      ? [
+          {
+            metric: 'Revenue',
+            label: 'Revenue',
+            dimension: 'customers__city',
+            dimension_label: null,
+            since: '2026-12-15',
+            until: '2026-12-21',
+            parts: [
+              { name: 'Leeds', value: 30.5 },
+              { name: 'York', value: 20 },
+              { name: 'Hull', value: 10 },
+            ],
+          },
+        ]
+      : [],
+  },
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
+  forgetReads()
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+  read.getSemanticByDay.mockResolvedValue(
+    byDay([
+      metric('Revenue', [100.5, 50.25]),
+      metric('Orders', [], 'There is no such column.'),
+    ]),
+  )
+  read.getTables.mockResolvedValue(
+    page({
+      items: [
+        listed({ asset_id: 'steady', loads: [9, 9, 9, 9].map((n) => load(n)) }),
+        listed({
+          asset_id: 'short',
+          loads: [load(90), load(91), load(92), load(12, 1)],
+        }),
+      ],
+    }),
+  )
+  read.getActivityRuns.mockResolvedValue({
+    env: 'prod',
+    total: 1,
+    items: [
+      {
+        run_id: 'run-1',
+        job_id: 'orders',
+        state: 'worked',
+        created_at: '2026-12-22T06:00:00Z',
+        started_at: null,
+        duration_seconds: 38,
+        tables: ['steady'],
+        table_count: 1,
+        teams: ['sales'],
+      },
+    ],
+    next_cursor: null,
+  })
+  read.getAlerts.mockResolvedValue({ on: false, to: null, by_hand: false })
+  read.getBackups.mockResolvedValue({
+    result: { backups: [], schedule: { state: 'off' } },
+  })
   localStorage.clear()
   state.search = { env: 'prod' }
   state.app = { env: 'prod', activity: activity(), services }
@@ -149,6 +261,48 @@ describe('Home', () => {
     state.data = { ...state.data, seen: { seen_at: null, items: [] } }
     show(HomeRoute)
     expect(screen.queryByRole('list', { name: 'Needs someone' })).toBeNull()
+  })
+
+  it('shows the metrics, the loads and the runs of the last day', async () => {
+    state.search = { env: 'prod', pick: 'day' }
+    const { container } = show(HomeRoute)
+    expect(await screen.findByText('50.25')).toBeTruthy()
+    expect(screen.getByText('Down 50% on the day before')).toBeTruthy()
+    expect(screen.getByText(/There is no such column/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'All 6' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Revenue by city' })).toBeTruthy()
+    const loads = await screen.findByRole('table', { name: 'What was loaded' })
+    expect(
+      [...loads.querySelectorAll('tbody tr')].map((row) => row.textContent),
+    ).toEqual([
+      expect.stringMatching(/short.*12 rows, usually 90 to 92.*1 failed/),
+      expect.stringMatching(/steady.*9 rows, as always.*3 passed/),
+    ])
+    expect(await screen.findByText('38 s')).toBeTruthy()
+    expect(await axe(container)).toHaveProperty('violations', [])
+  })
+
+  it('leaves the metrics out for someone who may not query', async () => {
+    state.search = { env: 'prod', pick: 'day' }
+    read.getSemanticByDay.mockResolvedValue({ found: null })
+    show(HomeRoute)
+    await screen.findByRole('table', { name: 'What was loaded' })
+    expect(screen.queryByText('Your metrics')).toBeNull()
+  })
+
+  it('suggests what a project still lacks, and turns alerts on', async () => {
+    const { tables } = activity()
+    state.app = {
+      ...state.app,
+      activity: activity({ tables: { ...tables, without_description: 7 } }),
+    }
+    show(HomeRoute)
+    expect(await screen.findByText('There is no backup yet')).toBeTruthy()
+    expect(screen.getByText('7 tables have no description')).toBeTruthy()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Turn alerts on' }),
+    )
+    expect(screen.getByRole('dialog')).toBeTruthy()
   })
 })
 

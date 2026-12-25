@@ -51,6 +51,8 @@ const listedTableSchema = z.object({
       state: runStateSchema,
       at: z.string(),
       rows: count.nullable(),
+      checks_passed: count,
+      checks_failed: count,
     }),
   ),
 })

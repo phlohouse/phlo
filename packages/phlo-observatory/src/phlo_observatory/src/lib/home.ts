@@ -89,6 +89,10 @@ export function homeRest(view: HomeView) {
     parts.length > 1
       ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
       : parts[0]
+  if (fresh === total && !problems.length)
+    return total === 1
+      ? 'The table is up to date.'
+      : `All ${number(total)} tables are up to date.`
   if (!problems.length) return `${joined}.`
   return `Of the ${stopped ? 'others' : 'tables'}, ${joined}.`
 }

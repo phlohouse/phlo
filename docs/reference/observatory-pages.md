@@ -6,7 +6,13 @@ Your role decides what you can do on a page. [The roles to start with](auth-and-
 
 ## Home
 
-What needs someone now: each problem once, with how many tables it stops. Below it is what will run in the next hour. **Ask a question** opens Query, and **Add data** makes a table from a file.
+What needs someone now: each problem once, with how many tables it stops. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Ask a question** opens Query, and **Add data** makes a table from a file.
+
+**The last 24 hours**, at the top of the list, opens the rest:
+
+- **Your metrics**: the first four [metrics](../guides/define-metrics.md) that have a date, for each of the last 28 days. The first of them is also split up over 7 days. phlo counts them once after a load and keeps the answer until the next one.
+- **What was loaded**: the newest loads, with their rows and checks. A load with less than half the rows of the smallest earlier one, or one and a half times the largest, comes first.
+- **Latest runs**, which a wide screen also shows beside a problem.
 
 [Monitor and debug](../guides/monitor-and-debug.md#7-look-in-the-browser) says how to go from a problem to its cause.
 

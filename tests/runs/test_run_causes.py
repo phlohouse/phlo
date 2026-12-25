@@ -204,6 +204,29 @@ def test_the_index_says_how_many_rows_each_table_was_given(root: Path) -> None:
     }
 
 
+def test_the_index_counts_how_the_checks_of_each_table_went_last(root: Path) -> None:
+    def check(name: str, passed: bool, asset: str = "orders") -> dict[str, Any]:
+        return _event(
+            "quality.check", "r1", asset, attributes={"check_name": name, "passed": passed}
+        )
+
+    _write(
+        root,
+        _event("pipeline.step", "r1", "orders"),
+        _event("pipeline.step", "r1", "customers"),
+        check("id_is_unique", False),
+        check("amount_is_known", True),
+        check("day_is_known", False),
+        # It ran again and passed.
+        check("id_is_unique", True),
+    )
+
+    [record] = RunIndex(root).runs(NOW - timedelta(hours=24), now=NOW).values()
+    tables = {table.asset: table for table in record.tables}
+    assert (tables["orders"].checks_passed, tables["orders"].checks_failed) == (2, 1)
+    assert (tables["customers"].checks_passed, tables["customers"].checks_failed) == (0, 0)
+
+
 def test_a_line_still_being_written_is_read_once_it_is_whole(root: Path) -> None:
     index = RunIndex(root)
     [step, run] = _failed("r1", "raw/orders", "boom")

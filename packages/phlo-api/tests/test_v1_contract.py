@@ -147,6 +147,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/queries/saved",
         "/api/v1/queries/saved/{query_id}",
         "/api/v1/semantic",
+        "/api/v1/semantic/by-day",
         "/api/v1/semantic/compile",
         "/api/v1/semantic/query",
         "/api/v1/connect",

@@ -51,6 +51,7 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
     late: 6,
     never_loaded: 10,
     without_owner: 0,
+    without_description: 0,
     teams: [
       { team: 'shop', tables: 300, stopped: 30, late: 6, never_loaded: 0 },
       { team: 'finance', tables: 200, stopped: 8, late: 0, never_loaded: 10 },

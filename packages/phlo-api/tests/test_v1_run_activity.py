@@ -72,6 +72,7 @@ class Lakehouse:
     def __init__(self, model: Any, root: Any) -> None:
         self.runs: list[Any] = []
         self.root = root
+        self.model = model
         model.list_assets = self.list_assets
         model.list_runs = self.list_runs
         model.get_run = self.get_run
@@ -172,6 +173,31 @@ def _get(http: Any, path: str) -> Any:
     response = http.get(f"/api/v1/{path}{'&' if '?' in path else '?'}env=prod")
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def test_tables_that_nobody_described_are_counted_and_listed(lakehouse) -> None:
+    http, house = lakehouse
+    [wrote, made_up, *rest] = asyncio.run(house.list_assets())
+
+    async def list_assets() -> list[OrchestratorAsset]:
+        return [
+            replace(wrote, description="Each order as it was placed."),
+            replace(
+                made_up,
+                description="Made by the query in models/orders.sql.",
+                tags={"phlo/description": "generated"},
+            ),
+            *rest,
+        ]
+
+    house.model.list_assets = list_assets
+
+    assert _get(http, "run-activity")["tables"]["without_description"] == 5
+    listed = _get(http, "run-activity/tables?described=false")["items"]
+    assert made_up.key[0] in {item["asset_id"] for item in listed}
+    assert [
+        item["asset_id"] for item in _get(http, "run-activity/tables?described=true")["items"]
+    ] == [wrote.key[0]]
 
 
 def test_one_source_that_is_down_is_one_reason(lakehouse) -> None:
