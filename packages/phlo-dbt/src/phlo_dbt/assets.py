@@ -41,6 +41,7 @@ from phlo.capabilities.asset_roles import (
 from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
+from phlo.dbt_manifest import node_table
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
 from phlo.run_evidence.declared import evidence_providers_tag
@@ -68,7 +69,7 @@ from phlo_dbt.seeds import (
 from phlo_dbt.selection import node_selectors
 from phlo_dbt.settings import get_settings
 from phlo_dbt.source_tests import source_test_checks
-from phlo_dbt.sources import named_asset, source_table
+from phlo_dbt.sources import named_asset
 from phlo_dbt.table_checks import dbt_table_checks
 from phlo_dbt.transformer import DbtTransformer, ensure_compiled
 from phlo_dbt.translator import DbtSpecTranslator
@@ -126,7 +127,7 @@ def _source_reads(
         source = sources.get(str(upstream_id))
         if not isinstance(source, Mapping) or named_asset(source):
             continue
-        table = source_table(source)
+        table = node_table(source)
         if table:
             reads[table] = asset_keys.get(str(upstream_id))
     return reads
@@ -180,7 +181,7 @@ def _dbt_transform_metadata(
         source = sources.get(str(unique_source))
         if not isinstance(source, Mapping):
             continue
-        relation = source_table(source) or str(
+        relation = node_table(source) or str(
             source.get("relation_name") or source.get("name") or ""
         )
         if relation and relation not in source_relations:

@@ -13,10 +13,10 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities import AssetCheckSpec, CheckResult, RuntimeContext
+from phlo.dbt_manifest import node_table
 
 from phlo_dbt.asset_checks import dbt_source_checks, extract_dbt_asset_checks
 from phlo_dbt.runtime_config import resolve_dbt_target_name
-from phlo_dbt.sources import source_table
 from phlo_dbt.transformer import DbtTransformer
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -39,7 +39,7 @@ def source_test_checks(
                 project_dir=project_dir,
                 profiles_dir=profiles_dir,
             ),
-            table=source_table(manifest["sources"][source_id]),
+            table=node_table(manifest["sources"][source_id]),
             reader=_first_reader(source_id, manifest["nodes"], translator),
         )
         for unique_id, (source_id, check) in dbt_source_checks(

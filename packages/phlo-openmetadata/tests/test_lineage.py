@@ -21,10 +21,12 @@ def sample_manifest():
         "nodes": {
             "model.project.stg_glucose": {
                 "name": "stg_glucose",
+                "schema": "silver",
                 "depends_on": {"nodes": ["source.project.nightscout.glucose"]},
             },
             "model.project.fct_glucose": {
                 "name": "fct_glucose",
+                "schema": "gold",
                 "depends_on": {"nodes": ["model.project.stg_glucose"]},
             },
             "model.project.mrt_glucose": {
@@ -36,6 +38,7 @@ def sample_manifest():
         "sources": {
             "source.project.nightscout.glucose": {
                 "source_name": "nightscout",
+                "schema": "nightscout",
                 "name": "glucose",
             }
         },
@@ -72,14 +75,14 @@ class TestLineageExtractor:
         extractor.extract_from_dbt_manifest(sample_manifest)
 
         # Check assets were added
-        assert "stg_glucose" in extractor.graph.assets
-        assert "fct_glucose" in extractor.graph.assets
-        assert "mrt_glucose" in extractor.graph.assets
+        assert "silver.stg_glucose" in extractor.graph.assets
+        assert "gold.fct_glucose" in extractor.graph.assets
+        assert "marts.mrt_glucose" in extractor.graph.assets
         assert "nightscout.glucose" in extractor.graph.assets
 
         # Check edges
-        assert "fct_glucose" in extractor.graph.edges.get("stg_glucose", [])
-        assert "mrt_glucose" in extractor.graph.edges.get("fct_glucose", [])
+        assert "gold.fct_glucose" in extractor.graph.edges.get("silver.stg_glucose", [])
+        assert "marts.mrt_glucose" in extractor.graph.edges.get("gold.fct_glucose", [])
 
     def test_extract_from_dbt_manifest_asset_types(self, sample_manifest):
         """Test that asset types are set correctly."""
@@ -87,8 +90,8 @@ class TestLineageExtractor:
         extractor.extract_from_dbt_manifest(sample_manifest)
 
         # Models should be type "transform"
-        assert extractor.graph.assets["stg_glucose"].asset_type == "transform"
-        assert extractor.graph.assets["fct_glucose"].asset_type == "transform"
+        assert extractor.graph.assets["silver.stg_glucose"].asset_type == "transform"
+        assert extractor.graph.assets["gold.fct_glucose"].asset_type == "transform"
 
         # Sources should be type "ingestion"
         assert extractor.graph.assets["nightscout.glucose"].asset_type == "ingestion"
@@ -116,7 +119,7 @@ class TestLineageExtractor:
 
         # Check that we have lineage from source to published table
         assert "nightscout.glucose" in lineage
-        assert "mrt_glucose" in lineage["nightscout.glucose"]
+        assert "marts.mrt_glucose" in lineage["nightscout.glucose"]
 
     def test_build_publishing_lineage_no_published_models(self):
         """Test when no published models exist."""
@@ -150,9 +153,9 @@ class TestLineageExtractor:
         assert stats["edges_published"] == 3
         assert stats["failed"] == 0
         assert {call.args for call in om_client.create_lineage.call_args_list} == {
-            ("nightscout.glucose", "stg_glucose"),
-            ("stg_glucose", "fct_glucose"),
-            ("fct_glucose", "mrt_glucose"),
+            ("nightscout.glucose", "silver.stg_glucose"),
+            ("silver.stg_glucose", "gold.fct_glucose"),
+            ("gold.fct_glucose", "marts.mrt_glucose"),
         }
 
     def test_publish_to_openmetadata_skip_edges(self, sample_manifest):
@@ -189,11 +192,11 @@ class TestLineageExtractor:
         extractor = LineageExtractor()
         extractor.extract_from_dbt_manifest(sample_manifest)
 
-        impact = extractor.get_impact_analysis("stg_glucose")
+        impact = extractor.get_impact_analysis("silver.stg_glucose")
 
         # Changing stg_glucose should impact fct_glucose and mrt_glucose
-        assert "fct_glucose" in impact["affected_assets"]
-        assert "mrt_glucose" in impact["affected_assets"]
+        assert "gold.fct_glucose" in impact["affected_assets"]
+        assert "marts.mrt_glucose" in impact["affected_assets"]
         assert impact["total_affected"] == 2
 
     def test_get_impact_analysis_no_downstream(self, sample_manifest):
@@ -202,7 +205,7 @@ class TestLineageExtractor:
         extractor.extract_from_dbt_manifest(sample_manifest)
 
         # Leaf node has no downstream impact
-        impact = extractor.get_impact_analysis("mrt_glucose")
+        impact = extractor.get_impact_analysis("marts.mrt_glucose")
 
         assert impact["total_affected"] == 0
 
@@ -215,13 +218,13 @@ class TestLineageExtractor:
 
         payload = json.loads(json_output)
         assert set(payload["assets"]) == {
-            "stg_glucose",
-            "fct_glucose",
-            "mrt_glucose",
+            "silver.stg_glucose",
+            "gold.fct_glucose",
+            "marts.mrt_glucose",
             "nightscout.glucose",
         }
-        assert payload["assets"]["fct_glucose"]["type"] == "transform"
-        assert payload["edges"]["stg_glucose"] == ["fct_glucose"]
+        assert payload["assets"]["gold.fct_glucose"]["type"] == "transform"
+        assert payload["edges"]["silver.stg_glucose"] == ["gold.fct_glucose"]
 
     def test_export_lineage_dot(self, sample_manifest):
         """DOT export must carry every node and each manifest edge exactly once."""
@@ -231,7 +234,12 @@ class TestLineageExtractor:
         dot_output = extractor.export_lineage(format_type="dot")
 
         assert dot_output.startswith("digraph")
-        for model in ("nightscout.glucose", "stg_glucose", "fct_glucose", "mrt_glucose"):
+        for model in (
+            "nightscout.glucose",
+            "silver.stg_glucose",
+            "gold.fct_glucose",
+            "marts.mrt_glucose",
+        ):
             assert model in dot_output
         assert dot_output.count("->") == 3
 
@@ -242,7 +250,12 @@ class TestLineageExtractor:
 
         mermaid_output = extractor.export_lineage(format_type="mermaid")
 
-        for model in ("nightscout.glucose", "stg_glucose", "fct_glucose", "mrt_glucose"):
+        for model in (
+            "nightscout.glucose",
+            "silver.stg_glucose",
+            "gold.fct_glucose",
+            "marts.mrt_glucose",
+        ):
             assert model in mermaid_output
         assert mermaid_output.count("-->") == 3
 
@@ -281,43 +294,37 @@ class TestLineageExtractor:
         assert len(extractor.graph.assets) == 0
 
 
-def test_manifest_missing_and_unnamed_dependencies(monkeypatch):
-    """Missing, unnamed and non-model dependencies never invent lineage edges."""
-    from phlo_openmetadata import lineage
-
-    logger = Mock()
-    monkeypatch.setattr(lineage, "logger", logger)
+def test_edges_are_between_tables_so_not_with_an_ephemeral_model_or_a_missing_node():
     extractor = LineageExtractor()
     extractor.extract_from_dbt_manifest(
         {
             "nodes": {
-                "model.p.child": {
+                "model.p.child.v2": {
                     "name": "child",
-                    "depends_on": {
-                        "nodes": [
-                            "model.p.missing",
-                            "model.p.unnamed",
-                            "source.p.missing",
-                            "source.p.unnamed",
-                            "source.p.partial",
-                            "seed.p.seed",
-                        ]
-                    },
+                    "version": 2,
+                    "alias": "child_v2",
+                    "schema": "marts",
+                    "depends_on": {"nodes": ["model.p.missing", "model.p.step", "seed.p.seed"]},
                 },
-                "model.p.unnamed": {},
-                "seed.p.seed": {"name": "seed"},
+                "model.p.step": {
+                    "name": "step",
+                    "schema": "marts",
+                    "config": {"materialized": "ephemeral"},
+                    "depends_on": {"nodes": ["source.p.raw.events"]},
+                },
+                "seed.p.seed": {"name": "seed", "schema": "ref"},
             },
-            "sources": {"source.p.unnamed": {}, "source.p.partial": {"name": "raw"}},
+            "sources": {
+                "source.p.raw.events": {"name": "events", "identifier": "ev", "schema": "raw"}
+            },
         }
     )
-    assert set(extractor.graph.assets) == {"child", "raw"}
-    assert extractor.graph.edges.get("raw") == ["child"]
-    assert not extractor.graph.edges.get("child")
-    events = [call.args[0] for call in logger.warning.call_args_list]
-    assert events.count("dbt_model_name_missing") == 2
-    assert "dbt_source_name_missing" in events
-    assert "dbt_dependency_node_missing" in events
-    assert "dbt_source_node_missing" in events
+
+    assert set(extractor.graph.assets) == {"marts.child_v2", "ref.seed", "raw.ev"}
+    assert dict(extractor.graph.edges) == {
+        "raw.ev": ["marts.child_v2"],
+        "ref.seed": ["marts.child_v2"],
+    }
 
 
 def test_manifest_extraction_logs_and_reraises_invalid_nodes(monkeypatch):

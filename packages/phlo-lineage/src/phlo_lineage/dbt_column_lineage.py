@@ -49,6 +49,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from phlo.dbt_manifest import node_table, tables_read
 from phlo.logging import get_logger
 
 from phlo_lineage.store import ColumnLineage
@@ -56,26 +57,8 @@ from phlo_lineage.store import ColumnLineage
 logger = get_logger(__name__)
 
 
-def _resolve_asset_name(node: dict[str, Any]) -> str:
-    """Derive a qualified asset name from a dbt node dictionary.
-
-    Prefers schema + alias, then schema + name, then bare name; returns
-    "schema.name" when a (non-None) schema is present. A None schema is not
-    handled, only an empty string.
-
-    Example:
-        >>> node = {"schema": "silver", "alias": "stg_orders", "name": "staging_orders"}
-        >>> _resolve_asset_name(node)
-        'silver.stg_orders'
-        >>>
-        >>> node = {"schema": "", "name": "raw_orders"}
-        >>> _resolve_asset_name(node)
-        'raw_orders'
-
-    """
-    schema = node.get("schema", "")
-    name = node.get("alias") or node.get("name", "")
-    return f"{schema}.{name}" if schema else name
+def _is_built(node: dict[str, Any]) -> bool:
+    return node.get("resource_type") in {"model", "seed", "snapshot"}
 
 
 def _get_node_columns(node: dict[str, Any]) -> set[str]:
@@ -128,16 +111,18 @@ def extract_column_lineage(manifest: dict[str, Any]) -> list[ColumnLineage]:
 
     model_nodes = {key: node for key, node in nodes.items() if node.get("resource_type") == "model"}
 
+    tables = {node_table(node): node for node in nodes.values() if _is_built(node)}
+
     logger.info(
         "column_lineage_extraction_started",
         model_count=len(model_nodes),
     )
 
     for node_key, node in model_nodes.items():
-        target_asset = _resolve_asset_name(node)
+        target_asset = node_table(node)
         target_columns = _get_node_columns(node)
 
-        if not target_columns:
+        if target_asset is None or not target_columns:
             logger.debug(
                 "column_lineage_no_columns",
                 node_key=node_key,
@@ -145,14 +130,11 @@ def extract_column_lineage(manifest: dict[str, Any]) -> list[ColumnLineage]:
             )
             continue
 
-        upstream_keys: list[str] = node.get("depends_on", {}).get("nodes", [])
-
-        for upstream_key in upstream_keys:
-            upstream_node = nodes.get(upstream_key)
+        for source_asset in tables_read(manifest, node_key):
+            upstream_node = tables.get(source_asset)
             if upstream_node is None:
                 continue
 
-            source_asset = _resolve_asset_name(upstream_node)
             source_columns = _get_node_columns(upstream_node)
 
             shared = target_columns & source_columns
