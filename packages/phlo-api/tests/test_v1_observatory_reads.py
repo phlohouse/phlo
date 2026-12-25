@@ -497,6 +497,8 @@ class _Table:
             ),
         }
         self._snapshots = {
+            # In the same millisecond as the next one.
+            100: SimpleNamespace(snapshot_id=100, schema_id=2, timestamp_ms=1000),
             101: SimpleNamespace(snapshot_id=101, schema_id=1, timestamp_ms=1000),
             202: SimpleNamespace(snapshot_id=202, schema_id=2, timestamp_ms=9000),
         }

@@ -52,11 +52,23 @@ def test_a_creation_that_is_undone_gives_its_key_back() -> None:
     kept, _ = authority.create_service_account(name="other")
     keyed = {"name": "scheduler", "idempotency_key": "one", "actor_subject": "admin-id"}
     account, token = authority.create_service_account(**keyed)
+    asked = SignatureRequest(
+        signer_subject="admin-id",
+        meaning=SignatureMeaning.APPROVED,
+        action="admin.role.change",
+        record_type="member",
+        record_id="alice-id",
+        record_version="2",
+    )
+    signature = SignatureRecord.from_request(asked, authentication_assurance="mfa")
+    signed = {"idempotency_key": "two", "request_digest": "digest"}
+    authority.save_signature_idempotent(signature, **signed)
     authority.discard_service_account(account.subject)
 
     assert [item.subject for item in authority.service_accounts()] == [kept.subject]
     assert authority.authenticate_service_token(token) is None
     assert authority.create_service_account(**keyed)[0].name == "scheduler"
+    assert authority.save_signature_idempotent(signature, **signed) == signature
 
 
 def test_signatures_are_actor_action_target_version_bound_and_single_use() -> None:

@@ -179,8 +179,11 @@ class IdentityAuthority:
 
         def discard(state: dict[str, Any]) -> dict[str, Any]:
             state["service_accounts"].pop(subject, None)
+            # Signatures keep their keys here too, without a subject.
             state["operations"] = {
-                key: item for key, item in state["operations"].items() if item["subject"] != subject
+                key: item
+                for key, item in state["operations"].items()
+                if item.get("subject") != subject
             }
             return state
 

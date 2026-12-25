@@ -11,7 +11,7 @@ from sqlglot import exp, parse, parse_one
 from sqlglot.errors import OptimizeError, SqlglotError
 from sqlglot.optimizer.scope import traverse_scope
 
-from phlo_api.assistant.asking import Asking, read_sql, sql_is_there
+from phlo_api.assistant.asking import ERROR_TEXT, Asking, read_sql, sql_is_there
 from phlo_api.assistant.schema_text import (
     KnownTable,
     has_it_all,
@@ -82,7 +82,7 @@ async def fix_sql(asking: Asking) -> dict[str, Any]:
     error = (given.get("error") or "").strip()
     asked = "The query engine does not take it. Put it right."
     if error and asking.assistant.settings.show_errors:
-        asking.show("the error")
+        asking.show(ERROR_TEXT)
         asked = f"It failed with this error: {error[:2000]}\nPut it right."
     return await _written(asking, asked, given["sql"], search=given["sql"], broken=True)
 

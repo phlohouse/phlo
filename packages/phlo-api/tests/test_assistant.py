@@ -346,10 +346,10 @@ def test_an_error_goes_out_only_when_it_may(ask: Callable[..., Any]) -> None:
     fixed = "Fixed.\n```sql\nselect city from gold.daily_sales\n```"
     given = {"sql": "select cty from gold.daily_sales", "error": "bad value 'Ada'"}
     kept, sent = Model([fixed]), Model([fixed])
-    assert "the error" not in ask(sql.fix_sql, kept, **given)["shown"]
+    assert "the error text" not in ask(sql.fix_sql, kept, **given)["shown"]
     assert "Ada" not in kept.seen
     found = ask(sql.fix_sql, sent, **given, settings={"show_errors": True})
-    assert "the error" in found["shown"]
+    assert "the error text" in found["shown"]
     assert "Ada" in sent.seen
 
 

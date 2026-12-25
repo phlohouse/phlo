@@ -559,7 +559,8 @@ def _schema_versions(
             snapshot = table.snapshot_by_id(version)
         else:
             until = version.timestamp() * 1000
-            there = [item for item in table.snapshots() if item.timestamp_ms <= until]
+            # The newest comes first, also of two in the same millisecond.
+            there = [item for item in reversed(table.snapshots()) if item.timestamp_ms <= until]
             snapshot = max(there, key=lambda item: item.timestamp_ms, default=None)
         schema = schemas.get(snapshot.schema_id) if snapshot is not None else None
         if snapshot is None or schema is None:
