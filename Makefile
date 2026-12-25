@@ -6,7 +6,7 @@ SHELL := /bin/bash
 OBSERVATORY_DIR ?= packages/phlo-observatory/src/phlo_observatory
 NPM_OBSERVATORY := npm --prefix $(OBSERVATORY_DIR)
 TY_CHECK_SCOPE := src/phlo $(wildcard packages/*/src)
-CHECK_CMD := scripts/run-parallel \
+CHECK_CMD = scripts/run-parallel \
 	"support manifest" "python3 scripts/validate_support_manifest.py" \
 	"version drift" "python3 scripts/check_version_drift.py" \
 	"example locks" "$(MAKE) check-example-locks" \
