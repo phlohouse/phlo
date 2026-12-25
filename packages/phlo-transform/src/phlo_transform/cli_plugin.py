@@ -9,9 +9,11 @@ the CLI cannot drift from the engine's compiler or planner.
 from __future__ import annotations
 
 import json
+from collections.abc import Generator, Iterator
 from pathlib import Path
 
 import click
+from phlo.ai_functions.in_models import ModelTexts, engine_reader
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.cli.starts_runs import starts_runs
@@ -27,6 +29,7 @@ from phlo.plugins.base import cli_command_plugin_class
 from phlo_transform.assets import adapter_invocation
 from phlo_transform.authorization import get_transform_adapter
 from phlo_transform.binary import (
+    Invocation,
     binary_version,
     find_binary,
     install_binary,
@@ -39,6 +42,13 @@ from phlo_transform.contract import (
     contract_text,
     existing_columns,
     model_columns,
+)
+from phlo_transform.model_answers import (
+    one_report,
+    planned_models,
+    runs_with_answers,
+    uses_ai_functions,
+    with_model_answers,
 )
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.translate import translate_dbt_project
@@ -78,8 +88,11 @@ def _forward(
     as_json: bool,
     include_adapter: bool = False,
     adapter_override: str | None = None,
+    ref: str | None = None,
+    partition_key: str | None = None,
 ) -> None:
     environment: dict[str, str | None] = {}
+    adapter: list[str] = []
     if include_adapter:
         effective = (
             settings.model_copy(update={"adapter": adapter_override})
@@ -89,8 +102,50 @@ def _forward(
         adapter, environment = adapter_invocation(
             None, effective, infer=False, discover=True, binary=workspace.binary
         )
-        args = [*args, *adapter]
-    invocation = run_cli(
+    asks = command in {"plan", "run"} and any(
+        uses_ai_functions(workspace, model) for model in workspace.models
+    )
+    if asks and adapter:
+        runs: Iterator[tuple[TransformWorkspace, list[str]]] = _with_answers(
+            workspace,
+            command,
+            args,
+            adapter,
+            settings=settings,
+            environment=environment,
+            ref=ref,
+            partition_key=partition_key,
+        )
+    else:
+        runs = iter([(workspace, [*args, *adapter])])
+    said: list[str] = []
+    for place, given in runs:
+        invocation = _engine(place, command, given, settings, as_json, environment)
+        if invocation.stdout:
+            said.append(invocation.stdout.rstrip())
+            if not as_json:
+                click.echo(said[-1])
+        if invocation.stderr:
+            click.echo(invocation.stderr.rstrip(), err=True)
+        if not invocation.ok:
+            break
+    if as_json and len(said) > 1:
+        click.echo(json.dumps(one_report([json.loads(report) for report in said]), indent=2))
+    elif as_json and said:
+        click.echo(said[0])
+    if not invocation.ok:
+        raise SystemExit(invocation.returncode)
+
+
+def _engine(
+    workspace: TransformWorkspace,
+    command: str,
+    args: list[str],
+    settings: TransformSettings,
+    as_json: bool,
+    environment: dict[str, str | None],
+) -> Invocation:
+    return run_cli(
         workspace.binary,
         [command, *args],
         settings=settings,
@@ -98,12 +153,45 @@ def _forward(
         extra_args=["--json"] if as_json else None,
         environment=environment,
     )
-    if invocation.stdout:
-        click.echo(invocation.stdout.rstrip())
-    if invocation.stderr:
-        click.echo(invocation.stderr.rstrip(), err=True)
-    if not invocation.ok:
-        raise SystemExit(invocation.returncode)
+
+
+def _with_answers(
+    workspace: TransformWorkspace,
+    command: str,
+    args: list[str],
+    adapter: list[str],
+    *,
+    settings: TransformSettings,
+    environment: dict[str, str | None],
+    ref: str | None,
+    partition_key: str | None,
+) -> Generator[tuple[TransformWorkspace, list[str]]]:
+    """Where to run the engine, and with what, when a model uses the ``ai_`` functions."""
+    texts = ModelTexts(_project_root(), engine_reader(ref=ref), ask=command == "run", say=_say)
+    if command == "run":
+        yield from runs_with_answers(
+            workspace,
+            args,
+            adapter,
+            texts,
+            settings=settings,
+            environment=environment,
+            partition_key=partition_key,
+        )
+        return
+    given = [*args, *adapter]
+    with with_model_answers(
+        workspace,
+        planned_models(workspace, given, settings=settings, environment=environment),
+        texts,
+        dialect=adapter[adapter.index("--adapter") + 1],
+        partition_key=partition_key,
+    ) as answered:
+        yield answered, given
+
+
+def _say(words: str) -> None:
+    click.echo(words, err=True)
 
 
 @click.group("transform")
@@ -189,6 +277,8 @@ def plan_cmd(
         as_json=as_json,
         include_adapter=True,
         adapter_override=adapter,
+        ref=ref,
+        partition_key=partition_key,
     )
 
 
@@ -241,6 +331,8 @@ def run_cmd(
         as_json=as_json,
         include_adapter=True,
         adapter_override=adapter,
+        ref=ref,
+        partition_key=partition_key,
     )
 
 

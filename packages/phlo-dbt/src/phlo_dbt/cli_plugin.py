@@ -21,6 +21,7 @@ Composes dbt commands from phlo.cli infrastructure/output helpers and phlo.plugi
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -235,6 +236,7 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
     """
     from phlo.application.discovery import discover_resources
 
+    from phlo_dbt.model_answers import answers_environment, dbt_command
     from phlo_dbt.settings import get_settings
     from phlo_dbt.transformer import resolve_dbt_executable
 
@@ -251,7 +253,7 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
         ensure_dbt_profile(profiles_dir, target=target, project_dir=project_dir)
 
         cmd = [
-            resolve_dbt_executable(),
+            *dbt_command(resolve_dbt_executable(), project_dir),
             subcommand,
             "--profiles-dir",
             str(profiles_dir),
@@ -270,7 +272,9 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
             select=select_expr,
         )
         try:
-            result = subprocess.run(cmd, cwd=str(project_dir), check=False)
+            result = subprocess.run(
+                cmd, cwd=str(project_dir), check=False, env={**os.environ, **answers_environment()}
+            )
         except FileNotFoundError:
             click.echo("Error: dbt command not found", err=True)
             sys.exit(1)

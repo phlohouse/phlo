@@ -3,7 +3,7 @@
 No engine knows these functions. For each call phlo reads the different texts
 that the call would see, gets an answer for each, and joins the answers in::
 
-    WITH phlo_answers_1(phlo_key, phlo_answer) AS (VALUES (...))
+    WITH phlo_answers_1 AS (SELECT '...' AS phlo_key, 'delivery' AS phlo_answer UNION ALL ...)
     SELECT phlo_answers_1.phlo_answer AS topic FROM reviews
     LEFT JOIN phlo_answers_1 ON phlo_answers_1.phlo_key = <hash of body>
 
@@ -239,19 +239,20 @@ class _Rewriting:
         """Keep ``answers`` for the WITH of the whole query, and name them."""
         self._tables += 1
         name = f"phlo_answers_{self._tables}"
-        rows = [
-            exp.Tuple(expressions=[exp.Literal.string(key), _literal(answer)])
-            for key, answer in (answers or {"": None}).items()
-        ]
-        # The first row says the types, also when no text has an answer.
-        rows[0] = exp.Tuple(expressions=[exp.cast(cell, "varchar") for cell in rows[0].expressions])
-        columns = [exp.to_identifier(_KEY), exp.to_identifier(_ANSWER)]
-        self._ctes.append(
-            exp.CTE(
-                this=exp.Values(expressions=rows),
-                alias=exp.TableAlias(this=exp.to_identifier(name), columns=columns),
-            )
+        # In a fixed order, so that the same answers make the same statement.
+        (key, first), *others = sorted((answers or {"": None}).items())
+        # The first row names the columns and says their types, also when no text has an answer.
+        rows: exp.Query = exp.select(
+            exp.cast(exp.Literal.string(key), "varchar").as_(_KEY),
+            exp.cast(_literal(first), "varchar").as_(_ANSWER),
         )
+        if others:
+            values = exp.values([(key, _literal(answer)) for key, answer in others], "phlo_more")
+            values.args["alias"].set(
+                "columns", [exp.to_identifier(_KEY), exp.to_identifier(_ANSWER)]
+            )
+            rows = exp.union(rows, exp.select("*").from_(values), distinct=False)
+        self._ctes.append(exp.CTE(this=rows, alias=exp.TableAlias(this=exp.to_identifier(name))))
         return name
 
     def _add_ctes(self, query: exp.Query) -> None:

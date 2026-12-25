@@ -19,6 +19,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from phlo_dbt.model_answers import dbt_command
+
 MODULE = "phlo_dbt.exec_env"
 
 
@@ -59,6 +61,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     prepare_profile_env(
         project_dir=Path(args.project_dir) if args.project_dir else None, target=args.target
     )
+    if command[0] == "dbt" and args.project_dir:
+        command[:1] = dbt_command(command[0], Path(args.project_dir))
     sys.stdout.flush()
     os.execvp(command[0], command)
 

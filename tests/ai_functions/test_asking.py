@@ -149,7 +149,7 @@ def test_the_model_only_gets_the_text_the_question_and_the_shape(shop):
 
 def test_extract_can_find_nothing_and_that_is_kept(shop):
     sql = "SELECT id, ai_extract(body, 'the thing') AS thing FROM reviews WHERE id < 3 ORDER BY id"
-    shop.model.says = {"came late": '{"answer": null}', "cup in pieces": '{"answer": " cup "}'}
+    shop.model.says = {"came late": '{"answer": "None"}', "cup in pieces": '{"answer": " cup "}'}
     assert shop.run(sql) == ([(1, None), (2, "cup")], None)
     shop.model.asked.clear()
     assert shop.run(sql) == ([(1, None), (2, "cup")], None)
