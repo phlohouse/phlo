@@ -26,7 +26,7 @@ from phlo.plugins.object_store import (
     s3_client_access,
 )
 
-from phlo_nessie.settings import get_settings
+from phlo_nessie.settings import get_settings, ref_segment
 
 logger = get_logger(__name__)
 
@@ -52,7 +52,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
         # A store that is not S3 configures PyIceberg's file access itself.
         return {
             "type": "rest",
-            "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref}",
+            "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref_segment(ref)}",
             "warehouse": "warehouse",
             **clients.pyiceberg_properties(),
             **tls,
@@ -67,7 +67,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
     )
     return {
         "type": "rest",
-        "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref}",
+        "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref_segment(ref)}",
         # Nessie REST catalog endpoints expect the configured warehouse identifier,
         # not its physical S3 location.  The local Nessie service names it "warehouse".
         "warehouse": "warehouse",

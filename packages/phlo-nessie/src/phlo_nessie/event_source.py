@@ -14,6 +14,8 @@ import httpx
 from phlo.capabilities import RefProbe
 from phlo.config.env import project_env_value
 
+from phlo_nessie.settings import ref_segment
+
 
 @asynccontextmanager
 async def _http_client() -> AsyncGenerator[httpx.AsyncClient, None]:
@@ -31,7 +33,7 @@ class NessieRefHealthSource:
         started = monotonic()
         try:
             async with _http_client() as client:
-                response = await client.get(f"{url.rstrip('/')}/trees/{ref}", timeout=5.0)
+                response = await client.get(f"{url.rstrip('/')}/trees/{ref_segment(ref)}", timeout=5.0)
             if response.status_code == 404:
                 status = "unhealthy"
             else:

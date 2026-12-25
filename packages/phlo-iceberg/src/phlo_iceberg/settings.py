@@ -39,7 +39,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
@@ -265,7 +265,7 @@ class IcebergSettings(BaseConfig):
             # PyIceberg's file access itself.
             store_config: dict[str, Any] = {
                 "type": "rest",
-                "uri": f"{catalog_uri}/{ref}",
+                "uri": f"{catalog_uri}/{quote(ref, safe='')}",
                 "warehouse": "warehouse",
                 **clients.pyiceberg_properties(),
             }
@@ -275,7 +275,7 @@ class IcebergSettings(BaseConfig):
         access = self.s3_access()
         config: dict[str, Any] = {
             "type": "rest",
-            "uri": f"{catalog_uri}/{ref}",
+            "uri": f"{catalog_uri}/{quote(ref, safe='')}",
             # Nessie's REST catalog uses its configured warehouse identifier here;
             # the physical S3 location remains iceberg_warehouse_path for storage.
             "warehouse": "warehouse",

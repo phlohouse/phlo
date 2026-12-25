@@ -9,12 +9,11 @@ from __future__ import annotations
 import click
 import requests
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import command_failed_error
 
 from phlo_polaris.authorization import get_polaris_cli_adapter
 
 
-@click.command(name="polaris")
+@click.command(name="polaris", context_settings={"ignore_unknown_options": True})
 @click.argument("polaris_args", nargs=-1, type=click.UNPROCESSED)
 @click.pass_context
 def polaris_group(ctx: click.Context, polaris_args: tuple[str, ...]) -> None:
@@ -52,7 +51,7 @@ def _status() -> None:
     try:
         catalogs = client.list_catalogs()
     except requests.RequestException as exc:
-        command_failed_error(f"Could not list Polaris catalogs: {exc}")
+        raise click.ClickException(f"Could not list Polaris catalogs: {exc}") from exc
     for catalog in catalogs:
         click.echo(f"  - {catalog.get('name', '?')}")
 
@@ -63,7 +62,7 @@ def _bootstrap() -> None:
 
     code = bootstrap()
     if code != 0:
-        command_failed_error("Polaris bootstrap failed")
+        raise click.ClickException("Polaris bootstrap failed")
     click.echo("Polaris bootstrap complete")
 
 
@@ -73,7 +72,7 @@ def _migrate_from_nessie(*, confirm: bool) -> None:
     try:
         entries = plan_migration()
     except Exception as exc:
-        command_failed_error(f"Could inventory the Nessie source catalog: {exc}")
+        raise click.ClickException(f"Could not inventory the Nessie source catalog: {exc}") from exc
     click.echo(f"Migration plan: {len(entries)} table(s)")
     for entry in entries:
         click.echo(f"  - {entry.namespace}.{entry.table_name}")
@@ -87,6 +86,12 @@ def _migrate_from_nessie(*, confirm: bool) -> None:
     results = import_tables(entries)
     registered = sum(1 for result in results if result.get("registered"))
     click.echo(f"Registered {registered}/{len(results)} table(s) in Polaris")
+    failed = [result for result in results if not result.get("registered")]
+    if failed:
+        raise click.ClickException(
+            "Not registered: "
+            + "; ".join(f"{r['namespace']}.{r['table']} ({r.get('error')})" for r in failed)
+        )
 
 
 @click.command(name="polaris-status")
