@@ -117,7 +117,7 @@ function Nothing({ look }: { look: UpgradesLook | null }) {
   if (!look.result) return <NotSeen what="the upgrades" look={look} />
   const { not_possible: why, by_hand: commands } = look.result
   return (
-    <div className="flex max-w-xl flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <EmptyState title="phlo cannot upgrade this lakehouse from here">
         {why}
       </EmptyState>

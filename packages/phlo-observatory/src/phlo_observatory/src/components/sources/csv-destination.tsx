@@ -300,7 +300,7 @@ function DestinationSetup({
   const { table, setTable, busy, receipt, action } = state
   return (
     <div className="space-y-4">
-      <p className="max-w-prose text-[13px] text-muted-foreground">
+      <p className="text-[13px] text-muted-foreground">
         Prepare a new bronze table on a separate candidate branch. Your saved
         column review will be locked for this load. The base reference stays
         separate; nothing is scheduled or merged.
@@ -382,19 +382,19 @@ function CandidateProgress({
         ]}
       />
       {waiting ? (
-        <Said className="max-w-prose">
+        <Said>
           {receipt.status === 'queued'
             ? 'The load has been submitted.'
             : 'The load is running.'}{' '}
           Check its status to read the candidate rows after the run succeeds.
         </Said>
       ) : receipt.status === 'failed' ? (
-        <p className="max-w-prose text-[13px] text-bad-ink">
+        <p className="text-[13px] text-bad-ink">
           The previous run failed. Prepare a new verified plan, then confirm the
           retry. No retry starts automatically.
         </p>
       ) : (
-        <p className="max-w-prose text-[13px] text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           {receipt.plan_hash
             ? 'The load plan is ready for your confirmation.'
             : 'The destination is prepared. Estimate the one-off load before confirming it.'}{' '}
