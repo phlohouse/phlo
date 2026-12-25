@@ -11,7 +11,7 @@ export function ByAdmins({
   helperRuns: boolean
 }) {
   return (
-    <ListPad className="flex max-w-2xl flex-col gap-2.5">
+    <ListPad className="flex flex-col gap-2.5">
       <FromATerminal command={command} helperRuns={helperRuns} />
       <Said>Only admins can do this. It is recorded in the audit log.</Said>
     </ListPad>
