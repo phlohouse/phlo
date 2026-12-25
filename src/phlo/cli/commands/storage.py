@@ -17,7 +17,14 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import echo_forwarded_json, json_envelope, json_option, report, user_error
+from phlo.cli.output import (
+    echo_forwarded_json,
+    json_envelope,
+    json_option,
+    only_looks,
+    report,
+    user_error,
+)
 from phlo.exceptions import PhloConfigError
 from phlo.storage.dropped import LOOK_BACK_DAYS
 from phlo.storage.lake import KEEP_DAYS
@@ -117,6 +124,7 @@ def _print_tables(lake: dict[str, Any]) -> None:
 )
 @click.option("--local", is_flag=True, help="Only the tables, measured in this process.")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@only_looks
 def show_cmd(keep_days: int, local: bool, output_json: bool) -> None:
     """Show what takes up space: the disk, every table, and what lies beside them."""
     lake = _tables(keep_days, local=local)
@@ -241,6 +249,7 @@ def _minute(moment: str) -> str:
 @_ref_option
 @_local_option
 @json_option
+@only_looks
 def dropped_cmd(days: int, ref: str | None, local: bool, output_json: bool) -> None:
     """List the tables that were dropped and can be brought back.
 

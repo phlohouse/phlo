@@ -46,7 +46,7 @@ from phlo.application.discovery import discover_capabilities
 from phlo.cli.authorization import CliPrincipalResolver
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope, user_error
+from phlo.cli.output import json_envelope, only_looks, user_error
 from phlo.config.process import get_process_settings
 from phlo.dataset.migration import (
     LegacyOverlayError,
@@ -88,6 +88,7 @@ def dataset_group() -> None:
     help="Override the store mode (default: durable; memory is the explicit test mode).",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit the canonical projection as JSON.")
+@only_looks
 def show_cmd(
     dataset_id: str, action: str | None, store_mode: str | None, output_json: bool
 ) -> None:
@@ -118,6 +119,7 @@ def show_cmd(
     help="Override the store mode (default: durable; memory is the explicit test mode).",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit canonical projections as JSON.")
+@only_looks
 def list_cmd(store_mode: str | None, output_json: bool) -> None:
     """List canonical projections for every governed table."""
     authority = _authority(store_mode)

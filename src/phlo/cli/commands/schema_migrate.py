@@ -34,7 +34,14 @@ from phlo.capabilities.resolver import (
 from phlo.capabilities.specs import SchemaMigrationPlan, SchemaMigrationSpec
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import confirm_action, echo_json, json_envelope, json_option, user_error
+from phlo.cli.output import (
+    confirm_action,
+    echo_json,
+    json_envelope,
+    json_option,
+    only_looks,
+    user_error,
+)
 from phlo.logging import get_logger
 from phlo.schema_migration import artifacts
 from phlo.schema_migration.instructions import (
@@ -528,6 +535,7 @@ def schema_migrate_group() -> None:
 @click.option(
     "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
 )
+@only_looks
 def diff(
     table_name: str,
     schema_class: str | None,
@@ -724,6 +732,7 @@ def apply(
 @click.option(
     "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
 )
+@only_looks
 def history(table_name: str, limit: int, fmt: str) -> None:
     """Show schema version history for a table.
 
