@@ -187,7 +187,8 @@ class TextQuestions:
             for worker in workers:
                 worker.cancel()
             await asyncio.gather(*workers, return_exceptions=True)
-        if not batch.found:
+        # One that answers, but not readably, leaves NULL and a warning instead.
+        if not batch.found and batch.failed_in_a_row:
             raise ModelUnavailable(self.why)
         return batch.found
 

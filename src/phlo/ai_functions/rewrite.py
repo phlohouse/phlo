@@ -148,16 +148,29 @@ class _Rewriting:
             texts = texts.limit(count)
             texts = exp.select(_KEY, _TEXT).from_(texts.subquery("phlo_texts"))
         texts = texts.distinct()
-        for cte in reversed(_visible_ctes(select, texts)):
+        ctes = _visible_ctes(select, texts)
+        if select.args.get("sample") or any(_is_drawn(part) for part in (rows, *ctes)):
+            raise ReadOnlyQueryInvalid(
+                "A sample has other rows each time that it is read, so phlo cannot tell which "
+                "texts the ai_ function sees. Write ORDER BY random() LIMIT 100 in the SELECT "
+                "with the function, or save the sample as a table first."
+            )
+        for cte in reversed(ctes):
             _add_cte(texts, cte.copy())
         return None if has_call(texts) else texts
 
     def _refuse_correlated(self, select: exp.Select) -> None:
+        around_it = _names_around(select)
         for scope in traverse_scope(self.query):
             if scope.expression is not select:
                 continue
             # A name without a table can be a column of this SELECT. The engine knows.
-            around = [column for column in scope.external_columns if column.table]
+            # One with a name that nothing around it has is a field of a column.
+            around = [
+                column
+                for column in scope.external_columns
+                if column.table and column.table.lower() in around_it
+            ]
             if around:
                 column = around[0].sql(dialect=self._dialect)
                 raise ReadOnlyQueryInvalid(
@@ -438,6 +451,30 @@ def _visible_ctes(select: exp.Select, texts: exp.Query) -> list[exp.CTE]:
     return kept
 
 
+def _names_around(select: exp.Select) -> set[str]:
+    """What the tables of every SELECT around ``select`` are called."""
+    names: set[str] = set()
+    node = select.parent
+    while node is not None:
+        if isinstance(node, exp.Select):
+            sources = [node.args.get("from_"), *(node.args.get("joins") or ())]
+            sources += node.args.get("laterals") or ()
+            names |= {part.this.alias_or_name.lower() for part in sources if part is not None}
+            names |= {part.alias_or_name.lower() for part in sources if part is not None}
+        node = node.parent
+    return names
+
+
+def _is_drawn(rows: exp.Expr) -> bool:
+    """Whether chance decides which rows these are."""
+    if rows.find(exp.TableSample) is not None:
+        return True
+    decides = (exp.Where, exp.Order, exp.Join, exp.Having, exp.Qualify)
+    return any(
+        found.find_ancestor(*decides) is not None for found in rows.find_all(exp.Rand, exp.Randn)
+    )
+
+
 def _holds(cte: exp.CTE, select: exp.Select) -> bool:
     node: exp.Expr | None = select
     while node is not None:
@@ -467,7 +504,8 @@ def _is_grouped(call: Call, select: exp.Select) -> bool:
         if isinstance(node, exp.AggFunc):
             return False
         node = node.parent
-    by = [_meant(item, select) for item in group.expressions]
+    # A name can be a column of the result or one of the table, and engines differ in which.
+    by = [*group.expressions, *(_meant(item, select) for item in group.expressions)]
     names = {item.name.lower() for item in by if isinstance(item, exp.Column)}
     return call.text in by or all(
         column.name.lower() in names for column in call.text.find_all(exp.Column)

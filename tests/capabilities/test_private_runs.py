@@ -64,7 +64,7 @@ def test_a_child_that_dies_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
         "run",
         lambda command, **_: subprocess.CompletedProcess(command, 1, "ImportError: no shop\n", ""),
     )
-    with pytest.raises(RuntimeError, match="ImportError: no shop"):
+    with pytest.raises(PhloConfigError, match="ImportError: no shop"):
         _run(ref=REF)
 
 

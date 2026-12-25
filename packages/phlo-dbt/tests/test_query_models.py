@@ -80,3 +80,28 @@ def test_refusals(project: Path, tmp_path_factory: pytest.TempPathFactory) -> No
         _plan(project, sql="DELETE FROM lake.silver.t")
     with pytest.raises(ModelPromotionInvalid, match="no dbt project"):
         _plan(tmp_path_factory.mktemp("empty"))
+
+
+def test_only_tables_of_the_lakehouse_become_refs(project: Path) -> None:
+    (project / "workflows/transforms/dbt/models/orders.sql").write_text("select 1")
+
+    def body(sql: str) -> str:
+        return " ".join(_plan(project, sql=sql)[0].content.split("\n\n", 1)[1].split())
+
+    # A WITH has the name of a model, and reads a source of the same name.
+    assert body("WITH orders AS (SELECT * FROM bronze.orders) SELECT * FROM orders") == (
+        "WITH orders AS ( SELECT * FROM {{ source('raw', 'orders') }} ) SELECT * FROM orders"
+    )
+    assert "FROM {{ ref('orders') }} )" in body(
+        "WITH orders AS (SELECT * FROM orders) SELECT * FROM orders"
+    )
+    assert body('SELECT * FROM lake.gold."My table"').endswith('FROM gold."My table"')
+
+
+def test_braces_in_a_query_are_no_template_of_dbt(project: Path) -> None:
+    from jinja2 import Template
+
+    sql = "SELECT * FROM gold.t WHERE note LIKE '%{{ env_var(1) }}%' OR note LIKE '{%{#'"
+    content = _plan(project, sql=sql)[0].content.split("\n\n", 1)[1]
+    assert "'%{{ env_var(1) }}%'" in Template(content).render()
+    assert "'{%{#'" in Template(content).render()

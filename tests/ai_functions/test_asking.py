@@ -172,6 +172,15 @@ def test_an_answer_that_cannot_be_read_is_null_with_a_warning_and_asked_again(sh
     assert shop.model.texts == ["cup in pieces"]
 
 
+def test_the_only_new_text_can_be_unreadable_without_stopping_the_query(shop):
+    shop.run()
+    shop.lake.execute("INSERT INTO reviews VALUES (9, 'gibberish')")
+    shop.model.says = {"gibberish": "sorry"}
+    rows, warning = shop.run()
+    assert rows[-1] == (9, None) and rows[0] == (1, "Late")
+    assert warning is not None and warning.startswith("1 text has no answer, and NULL instead.")
+
+
 def test_a_model_that_is_gone_stops_the_query_and_keeps_what_there_is(shop):
     shop.lake.execute("INSERT INTO reviews SELECT i, 'cup ' || i FROM range(10, 40) AS r(i)")
     shop.model.says = {f"cup {i}": ModelUnavailable("Nothing answers.") for i in range(10, 40)}

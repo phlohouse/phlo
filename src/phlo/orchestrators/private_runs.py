@@ -21,6 +21,7 @@ from typing import Any
 
 from phlo.capabilities.interfaces import PrivateRunAsset, PrivateRunResult
 from phlo.capabilities.refs import is_try_ref
+from phlo.exceptions import PhloConfigError
 
 _LAST_LINES = 15
 
@@ -62,8 +63,10 @@ def run_in_child(
         )
         if not result.is_file():
             lines = [line for line in finished.stdout.splitlines() if line.strip()]
-            raise RuntimeError(
-                f"{orchestrator} could not run the assets:\n" + "\n".join(lines[-_LAST_LINES:])
+            raise PhloConfigError(
+                message=f"{orchestrator} could not run the assets:\n"
+                + "\n".join(lines[-_LAST_LINES:]),
+                suggestions=["The live tables were not touched"],
             )
         payload = json.loads(result.read_text(encoding="utf-8"))
     next_scheduled = payload["next_scheduled"]
