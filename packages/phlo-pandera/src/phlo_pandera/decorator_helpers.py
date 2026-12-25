@@ -27,11 +27,15 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import re
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import Any
 
 import pandas as pd
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
+from phlo.helpers.lineage import PHLO_PARTITION_COLUMN
 from phlo.helpers.sql import quote_identifier
 from phlo.hooks.emitters import (
     QualityResultEventContext,
@@ -57,8 +61,9 @@ from phlo_pandera.checks import (
 from phlo_pandera.contract import QualityCheckContract
 from phlo_pandera.dataset_constraints import DatasetConstraintCheck
 from phlo_pandera.evidence import EVIDENCE_PROVIDER
-from phlo_pandera.partitioning import PartitionScope
+from phlo_pandera.partitioning import PartitionScope, apply_partition_scope, scope_condition
 from phlo_pandera.query_engines import load_frame, query_engine_name, resolve_query_engine
+from phlo_pandera.reconciliation import CheckedTable, SourceComparison
 
 logger = get_logger(__name__)
 
@@ -90,7 +95,6 @@ class QueryCheckRunner:
                 check.timestamp_column
                 for check in checks
                 if type(check) is FreshnessCheck
-                and check.require_timestamps
                 and check.timestamp_column in schema.attrs["timestamp_columns"]
             )
         )
@@ -130,9 +134,12 @@ class QueryCheckRunner:
         """Push built-ins down, sharing one frame only for unsupported checks."""
         if isinstance(check, DatasetConstraintCheck):
             return check.execute_query(query=self.query, scope=self.scope, fetch=self.fetch)
+        if isinstance(check, SourceComparison):
+            return check.compare(
+                CheckedTable(self.row_count, self._rows), scope=self.scope, fetch=self.fetch
+            )
         if (
             type(check) is FreshnessCheck
-            and check.require_timestamps
             and check.timestamp_column in self._freshness_columns
             and self._frame is None
         ):
@@ -164,9 +171,33 @@ class QueryCheckRunner:
                 is_nan=self.is_nan,
                 fetch=self.fetch,
             )
+        return check.execute(self._rows(), runtime)
+
+    def _rows(self) -> pd.DataFrame:
+        """All rows under check, read once."""
         if self._frame is None:
             self._frame = self.fetch(self.query)
-        return check.execute(self._frame, runtime)
+        return self._frame
+
+
+def scope_query(
+    runtime: RuntimeContext, query: str, backend: str | None, scope: PartitionScope
+) -> tuple[str, PartitionScope]:
+    """Return ``query`` for the days in ``scope``, and the scope that was used.
+
+    Loads add ``_phlo_partition_date``; a table that a model builds does not
+    have it unless the model keeps it, and is then checked as a whole.
+    """
+    if (
+        scope_condition(scope)
+        and scope.partition_column == PHLO_PARTITION_COLUMN
+        and re.fullmatch(r"SELECT \* FROM \S+", query)
+    ):
+        _, engine = resolve_query_engine(runtime, backend)
+        columns = load_frame(engine, f"{query} LIMIT 0").columns
+        if PHLO_PARTITION_COLUMN not in {str(column).lower() for column in columns}:
+            scope = replace(scope, full_table=True)
+    return apply_partition_scope(query, scope=scope), scope
 
 
 def _make_emitters(
@@ -316,6 +347,54 @@ def _build_metadata(df: Any, check_results: list[QualityCheckResult]) -> dict[st
     return metadata
 
 
+def tell_apart(
+    checks: Sequence[QualityCheck], results: Sequence[QualityCheckResult]
+) -> list[QualityCheckResult]:
+    """Name results after their own check where several share a metric name.
+
+    Results are kept by name, so of two ranges on one table only one would show.
+    """
+    shared = Counter(result.metric_name for result in results)
+    seen: Counter[str] = Counter()
+    named = []
+    for check, result in zip(checks, results, strict=True):
+        name = result.metric_name if shared[result.metric_name] == 1 else check.name
+        seen[name] += 1
+        if seen[name] > 1:
+            name = f"{name}_{seen[name]}"
+        named.append(replace(result, metric_name=name))
+    return named
+
+
+def failed_share(check_results: list[QualityCheckResult], row_count: int) -> float:
+    """The share of rows that fail the check that most rows fail.
+
+    A failure that is not about single rows, such as a missing column or a
+    total that differs, counts as all of them.
+    """
+    shares = [
+        min(rows / row_count, 1.0) if row_count and (rows := _failed_rows(result)) else 1.0
+        for result in check_results
+        if not result.passed
+    ]
+    return max(shares, default=0.0)
+
+
+def _failed_rows(result: QualityCheckResult) -> int:
+    """How many rows failed, or 0 when the check does not say."""
+    for key in (
+        "failed_rows",
+        "failure_count",
+        "duplicate_count",
+        "out_of_range",
+        "non_match_count",
+    ):
+        value = (result.metadata or {}).get(key)
+        if isinstance(value, int):
+            return value
+    return 0
+
+
 def _estimate_failed_count(check_results: list[QualityCheckResult]) -> int:
     """Estimate total failed rows from check-result metadata (failed_rows,
     failure_count, duplicate_count, out_of_range, non_match_count), falling
@@ -328,25 +407,8 @@ def _estimate_failed_count(check_results: list[QualityCheckResult]) -> int:
         ```
 
     """
-    failed_count = 0
-    for result in check_results:
-        if result.passed:
-            continue
-        metadata = result.metadata or {}
-        for key in (
-            "failed_rows",
-            "failure_count",
-            "duplicate_count",
-            "out_of_range",
-            "non_match_count",
-        ):
-            value = metadata.get(key)
-            if isinstance(value, int):
-                failed_count += value
-                break
-    if failed_count > 0:
-        return failed_count
-    return sum(1 for r in check_results if not r.passed)
+    failed = [result for result in check_results if not result.passed]
+    return sum(map(_failed_rows, failed)) or len(failed)
 
 
 def _collect_failure_sample(check_results: list[QualityCheckResult]) -> list[dict[str, Any]]:

@@ -33,7 +33,6 @@ class CustomerDimensionsSchema(PhloSchema):
         NullCheck(columns=["station_id", "temperature"]),
         RangeCheck(column="temperature", min_value=-50, max_value=60),
     ],
-    group="weather",
 )
 def weather_quality_basic():
     """Quality checks for weather observations."""
@@ -54,7 +53,6 @@ def weather_quality_basic():
         # At least 100 readings expected
         CountCheck(min_rows=100),
     ],
-    group="sensors",
     blocking=True,
 )
 def sensor_quality_comprehensive():
@@ -72,7 +70,6 @@ def sensor_quality_comprehensive():
         # Allow up to 0.5% duplicates
         UniqueCheck(columns=["customer_id"], allow_threshold=0.005),
     ],
-    group="crm",
     warn_threshold=0.3,  # Warn if more than 30% of checks fail
 )
 def customer_quality_permissive():
@@ -95,7 +92,6 @@ def customer_quality_permissive():
             sql="SELECT (end_date >= start_date) AS is_valid FROM data",
         ),
     ],
-    group="payments",
 )
 def transaction_quality_custom():
     """Quality checks for transactions with custom SQL validation."""
@@ -107,7 +103,6 @@ def transaction_quality_custom():
     checks=[
         SchemaCheck(schema=CustomerDimensionsSchema),
     ],
-    group="dimensions",
     blocking=True,
 )
 def customer_dims_quality_schema():
@@ -122,7 +117,6 @@ def customer_dims_quality_schema():
         RangeCheck(column="reading_value", min_value=0, max_value=1000),
         FreshnessCheck(timestamp_column="timestamp", max_age_hours=24),
     ],
-    group="telemetry",
     blocking=True,
 )
 def telemetry_quality_partitioned():
@@ -136,7 +130,6 @@ def telemetry_quality_partitioned():
         NullCheck(columns=["id", "value"]),
         CountCheck(min_rows=1, max_rows=1000),
     ],
-    group="testing",
     backend="duckdb",
 )
 def test_quality_duckdb():
@@ -165,7 +158,6 @@ def test_quality_duckdb():
         # Uniqueness
         UniqueCheck(columns=["order_id", "line_item_number"]),
     ],
-    group="sales",
     warn_threshold=0.1,  # Warn if more than 10% fail
 )
 def order_quality_business_rules():

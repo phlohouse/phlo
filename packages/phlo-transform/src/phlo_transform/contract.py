@@ -16,8 +16,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import sqlglot
 from phlo.cli.output import user_error
 from phlo.config.workspace_files import CONTRACTS, read_workspace_document, workspace_file_names
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
 
 from phlo_transform.binary import run_json
 from phlo_transform.settings import TransformSettings
@@ -71,13 +74,24 @@ def model_columns(
     )
     if report is None:
         raise user_error(f"the engine could not explain {model.name}: {invocation.stderr.strip()}")
-    compiled = report["model"]["model"]["columns"]
+    detail = report["model"]["model"]
+    compiled = detail["columns"]
     columns = {str(column["name"]): contract_type(column["data_type"]) for column in compiled}
-    if columns and all(columns.values()):
+    # Without its sources' columns the engine cannot list what `select *` returns.
+    partial = not columns or (bool(detail.get("limitations")) and _has_star(detail.get("sql")))
+    if not partial and all(columns.values()):
         return columns
     built = _built_columns(model.relation) if model.relation else {}
-    # Without its sources' columns the engine cannot list what `select *` returns.
-    return {name: columns.get(name) or built.get(name) for name in (columns or built)}
+    return {name: columns.get(name) or built.get(name) for name in (built if partial else columns)}
+
+
+def _has_star(sql: str | None) -> bool:
+    """Whether a query has `*` or `t.*` in a select list."""
+    try:
+        query = sqlglot.parse_one(sql or "")
+    except SqlglotError:
+        return False
+    return any(not isinstance(star.parent, exp.Func) for star in query.find_all(exp.Star))
 
 
 def contract_type(name: str) -> str | None:

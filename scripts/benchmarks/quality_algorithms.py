@@ -127,27 +127,28 @@ def grouped(paths: list[Path], _optimized: bool, rows: int, _batch_size: int) ->
     """Compare matching groups and one deliberate late mismatch."""
     import numpy as np
     import pandas as pd
-    from phlo_pandera.reconciliation import AggregateSpec, MultiAggregateConsistencyCheck
+    from phlo_pandera.partitioning import PartitionScope
+    from phlo_pandera.reconciliation import (
+        AggregateSpec,
+        CheckedTable,
+        MultiAggregateConsistencyCheck,
+    )
 
     keys = np.arange(rows, dtype=np.int64) % 100_000
     values = np.ones(rows, dtype=np.int64)
     values[-1] = 2
     frame = pd.DataFrame({"group": keys, "total": values})
-    context = SimpleNamespace(
-        resources={
-            "trino": SimpleNamespace(
-                execute_query=lambda _query: [(index, 1) for index in range(100_000)]
-            )
-        },
-        partition_key=None,
-    )
     check = MultiAggregateConsistencyCheck(
         source_table="source",
         group_by=["group"],
         aggregates=[AggregateSpec(name="total", expression="SUM(value)", target_column="total")],
     )
     started = time.perf_counter()
-    result = check.execute(frame, context)
+    result = check.compare(
+        CheckedTable(rows, lambda: frame),
+        scope=PartitionScope(None, "", None, full_table=True),
+        fetch=lambda _query: pd.DataFrame({"group": range(100_000), "total": 1}),
+    )
     seconds = time.perf_counter() - started
     assert not result.passed and result.metric_value["mismatches"] == 1
     return {"seconds": seconds, "total": rows, "mismatches": 1}

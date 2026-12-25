@@ -56,12 +56,22 @@ class PhloSchema(DataFrameModel):
 logger = get_logger(__name__)
 
 
+def _flat_test(test: Any) -> Any:
+    """A test with what dbt lets people write under ``arguments:`` next to its other keys."""
+    if not isinstance(test, dict):
+        return test
+    return {
+        name: {**config, **(config.get("arguments") or {})} if isinstance(config, dict) else config
+        for name, config in test.items()
+    }
+
+
 def _parse_dbt_tests(data_tests: list[Any]) -> dict[str, Any]:
     """Parse dbt data_tests into Pandera Field kwargs."""
     kwargs: dict[str, Any] = {}
     accepted_values: list[Any] | None = None
 
-    for test in data_tests:
+    for test in map(_flat_test, data_tests):
         if isinstance(test, str):
             # Simple test like "not_null" or "unique"
             if test == "not_null":
@@ -101,7 +111,7 @@ def _infer_type(column_name: str, data_tests: list[Any]) -> type:
         return datetime
 
     # Check accepted_values for type hints
-    for test in data_tests:
+    for test in map(_flat_test, data_tests):
         if isinstance(test, dict):
             if "accepted_values" in test:
                 values = test["accepted_values"].get("values", [])

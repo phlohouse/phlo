@@ -6,11 +6,17 @@ stable asset check names so specs and run results refer to the same identity.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+import pytest
+
 from phlo_dbt.asset_checks import (
     dbt_asset_check_index,
     dbt_asset_check_names,
     dbt_asset_check_specs,
+    dbt_asset_outcomes,
     extract_dbt_asset_checks,
+    seeds_read_by_tests,
 )
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -250,3 +256,105 @@ def test_a_failed_data_test_shows_its_rows(monkeypatch) -> None:
 
     assert text is not None
     assert text.endswith("\nRows that failed not_null_id (first 1 of 12):\n  id=7")
+
+
+def _outcomes(manifest: dict, results: list[dict], selected: set[str]) -> dict:
+    return dbt_asset_outcomes(
+        run_results={"results": results},
+        manifest=manifest,
+        selected=frozenset(selected),
+        translator=DbtSpecTranslator(),
+        runtime=SimpleNamespace(partition_key=None, run_id="run"),
+        target="dev",
+        error=None,
+    )
+
+
+@pytest.mark.parametrize("tags", [[], ["blocking"]])
+def test_a_test_that_dbt_only_warns_about_blocks_only_with_the_tag(tags) -> None:
+    manifest = {
+        "nodes": {
+            "model.p.orders": {"resource_type": "model", "name": "orders"},
+            "test.p.not_null": {
+                "resource_type": "test",
+                "name": "not_null_orders_id",
+                "config": {"severity": "warn"},
+                "tags": tags,
+                "test_metadata": {"name": "not_null"},
+                "attached_node": "model.p.orders",
+            },
+        }
+    }
+
+    (spec,) = dbt_asset_check_specs(manifest, translator=DbtSpecTranslator())
+    outcomes = _outcomes(
+        manifest,
+        [
+            {"unique_id": "model.p.orders", "status": "success"},
+            {"unique_id": "test.p.not_null", "status": "warn", "failures": 1},
+        ],
+        {"orders"},
+    )
+
+    (check,) = [item for item in outcomes["orders"] if hasattr(item, "passed")]
+    (built,) = [item for item in outcomes["orders"] if not hasattr(item, "passed")]
+    assert spec.blocking is bool(tags)
+    assert (check.passed, check.severity) == (False, spec.severity)
+    assert built.status == ("failure" if tags else "success")
+
+
+def test_an_ephemeral_model_succeeds_without_a_dbt_result() -> None:
+    manifest = {
+        "nodes": {
+            "model.p.eph": {
+                "resource_type": "model",
+                "name": "eph",
+                "config": {"materialized": "ephemeral"},
+            }
+        }
+    }
+
+    result = _outcomes(manifest, [], {"eph"})["eph"][-1]
+
+    assert (result.status, result.metadata["dbt_status"]) == ("success", "ephemeral")
+
+
+def _model(name: str, *reads: str, kind: str = "model") -> dict:
+    return {"resource_type": kind, "name": name, "depends_on": {"nodes": list(reads)}}
+
+
+def test_a_test_of_two_models_belongs_to_the_one_built_last() -> None:
+    """It fails when it runs after the first one, before the other is there."""
+    manifest = {
+        "nodes": {
+            "model.p.stg": _model("stg"),
+            "model.p.mid": _model("mid", "model.p.stg"),
+            "model.p.mart": _model("mart", "model.p.mid"),
+            "test.p.totals": _model("totals", "model.p.stg", "model.p.mart", kind="test"),
+        }
+    }
+
+    (spec,) = dbt_asset_check_specs(manifest, translator=DbtSpecTranslator())
+
+    assert spec.asset_key == "mart"
+
+
+def test_seeds_that_a_models_tests_read_are_known() -> None:
+    manifest = {
+        "nodes": {
+            "seed.p.countries": _model("countries", kind="seed"),
+            "model.p.orders": _model("orders"),
+            "test.p.related": {
+                **_model("related", "seed.p.countries", "model.p.orders", kind="test"),
+                "attached_node": "model.p.orders",
+            },
+            "test.p.of_seed": {
+                **_model("of_seed", "seed.p.countries", kind="test"),
+                "attached_node": "seed.p.countries",
+            },
+        }
+    }
+
+    assert seeds_read_by_tests(manifest, translator=DbtSpecTranslator()) == {
+        "orders": ["countries"]
+    }

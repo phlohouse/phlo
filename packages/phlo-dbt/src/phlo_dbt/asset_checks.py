@@ -95,6 +95,9 @@ def dbt_asset_outcomes(
         node = by_id.get(uid, {})
         if uid in unchanged and not node:
             node = {"status": "success", "dbt_status": UNCHANGED_SEED_STATUS}
+        elif not node and run_results is not None and _is_ephemeral(props):
+            # dbt reports nothing for it: its SQL runs inside the models that read it.
+            node = {"status": "success", "dbt_status": "ephemeral"}
         failed_unit_tests = [
             by_id[test_id]
             for test_id in unit_tests_by_asset.get(key, [])
@@ -126,6 +129,7 @@ def dbt_asset_outcomes(
             or bool(missing_tests)
             or any(
                 check.metadata.get("status") in {"fail", "error", "runtime error"}
+                or (check.metadata.get("status") == "warn" and check.severity == "error")
                 for check in owned
             )
         )
@@ -157,6 +161,11 @@ def dbt_asset_outcomes(
             ),
         ]
     return outcomes
+
+
+def _is_ephemeral(props: Mapping[str, Any]) -> bool:
+    config = props.get("config")
+    return isinstance(config, Mapping) and config.get("materialized") == "ephemeral"
 
 
 def _rows_written(node: Mapping[str, Any]) -> dict[str, int]:
@@ -273,13 +282,15 @@ def _dbt_check_name(test_type: str, target: str, identity: str) -> str:
     )
 
 
-def _severity_for_dbt_test(*, test_type: str | None, tags: Iterable[str] | None) -> str:
+def _severity_for_dbt_test(
+    *, test_type: str | None, tags: Iterable[str] | None, configured: str | None = None
+) -> str:
     """Map dbt test metadata to a Phlo severity label.
 
-    Explicit tags take precedence over test-type defaults: ``blocking`` forces
-    ``error`` and ``warn``/``anomaly`` forces ``warn``. Without tags, structural
-    integrity tests (not_null, unique, relationships) default to ``error`` and
-    every other test type warns.
+    Explicit tags take precedence: ``blocking`` forces ``error`` and
+    ``warn``/``anomaly`` forces ``warn``. Then ``severity: warn`` in the test's
+    own config makes it warn. Otherwise structural integrity tests (not_null,
+    unique, relationships) are ``error`` and every other test type warns.
     """
     warn_tags = {"warn", "anomaly"}
     blocking_tags = {"blocking"}
@@ -288,7 +299,7 @@ def _severity_for_dbt_test(*, test_type: str | None, tags: Iterable[str] | None)
     normalized_test_type = (test_type or "").strip().lower()
     if normalized_tags & blocking_tags:
         return "error"
-    if normalized_tags & warn_tags:
+    if normalized_tags & warn_tags or (configured or "").strip().lower() == "warn":
         return "warn"
     if normalized_test_type in blocking_test_types:
         return "error"
@@ -369,6 +380,11 @@ def extract_dbt_asset_checks(
         elif status == "fail":
             severity_label = _severity_for_dbt_test(test_type=resolved.test_type, tags=tags)
             severity = severity_label or "error"
+        elif status == "warn":
+            # dbt says a warning is all this is, unless a tag says that it blocks.
+            severity = _severity_for_dbt_test(
+                test_type=resolved.test_type, tags=tags, configured="warn"
+            )
         else:
             severity = "error"
 
@@ -467,7 +483,11 @@ def dbt_asset_check_index(
             )
             continue
         seen.add(identity)
-        severity = _severity_for_dbt_test(test_type=resolved.test_type, tags=_dbt_tags(test_props))
+        severity = _severity_for_dbt_test(
+            test_type=resolved.test_type,
+            tags=_dbt_tags(test_props),
+            configured=_configured_severity(test_props),
+        )
         specs.append(
             AssetCheckSpec(
                 name=resolved.check_name,
@@ -523,6 +543,33 @@ def _unit_tests_by_asset(
             continue
         owned.setdefault(asset_key, []).append((str(unique_id), props))
     return owned
+
+
+def seeds_read_by_tests(
+    manifest: Mapping[str, Any], *, translator: DbtSpecTranslator
+) -> dict[str, list[str]]:
+    """Map each asset to the other seeds that its tests read, such as a relationship's ``to``.
+
+    The tests of an asset run right after it, so those seeds have to be loaded
+    before it. dbt sees to that inside one build, but seeds are built apart from
+    models.
+    """
+    nodes = _manifest_nodes(manifest)
+    found: dict[str, list[str]] = {}
+    for unique_id, props in nodes.items():
+        if not unique_id.startswith("test.") or not isinstance(props, Mapping):
+            continue
+        parents = [nodes.get(parent) for parent in _parents(props)]
+        seeds = [
+            translator.get_asset_key(parent)
+            for parent in parents
+            if isinstance(parent, Mapping) and parent.get("resource_type") == "seed"
+        ]
+        test = _resolve_dbt_test(manifest, unique_id, props, translator) if seeds else None
+        if test is not None and nodes[test.target_unique_id].get("resource_type") != "seed":
+            known = found.setdefault(test.asset_key, [])
+            known.extend(seed for seed in seeds if seed not in known)
+    return found
 
 
 def dbt_asset_check_names(
@@ -603,9 +650,7 @@ def _resolve_dbt_test(
             depends_on = dependency_fallback.get("depends_on") or {}
         depends_nodes = depends_on.get("nodes") if isinstance(depends_on, Mapping) else []
         target_unique_id = (
-            _first_str(depends_nodes, prefix="model.")
-            if isinstance(depends_nodes, Iterable)
-            else None
+            _last_built_model(depends_nodes, nodes) if isinstance(depends_nodes, Iterable) else None
         ) or (_first_str(depends_nodes) if isinstance(depends_nodes, Iterable) else None)
     if target_unique_id is None:
         return None
@@ -639,17 +684,32 @@ def _resolve_dbt_test(
     )
 
 
-def _first_str(values: Iterable[object], prefix: str | None = None) -> str | None:
-    """Return the first string entry in ``values``, optionally filtered by
-    ``prefix``; ``None`` when nothing matches.
+def _first_str(values: Iterable[object]) -> str | None:
+    """Return the first string entry in ``values``; ``None`` when there is none."""
+    return next((value for value in values if isinstance(value, str)), None)
+
+
+def _last_built_model(values: Iterable[object], nodes: Mapping[str, Any]) -> str | None:
+    """Return the first model in ``values`` that no other model in it is built from.
+
+    A test that compares a model with one further on can only run after both.
     """
-    for value in values:
-        if not isinstance(value, str):
-            continue
-        if prefix is not None and not value.startswith(prefix):
-            continue
-        return value
-    return None
+    models = [item for item in values if isinstance(item, str) and item.startswith("model.")]
+    if len(models) < 2:
+        return next(iter(models), None)
+    read: set[str] = set()
+    following = [parent for model in models for parent in _parents(nodes.get(model))]
+    while following:
+        if (parent := following.pop()) not in read:
+            read.add(parent)
+            following.extend(_parents(nodes.get(parent)))
+    return next((model for model in models if model not in read), models[0])
+
+
+def _parents(props: object) -> list[str]:
+    depends_on = props.get("depends_on") if isinstance(props, Mapping) else None
+    parents = depends_on.get("nodes") if isinstance(depends_on, Mapping) else None
+    return [parent for parent in parents or () if isinstance(parent, str)]
 
 
 def _dbt_test_type(test_props: Mapping[str, Any], *, fallback_unique_id: str) -> str:
@@ -679,6 +739,13 @@ def _dbt_tags(test_props: Mapping[str, Any]) -> set[str]:
         if isinstance(tag, str) and tag.strip():
             normalized.add(tag.strip())
     return normalized
+
+
+def _configured_severity(test_props: Mapping[str, Any]) -> str | None:
+    """Return the ``severity`` in the test's dbt config, if it has one."""
+    config = test_props.get("config")
+    severity = config.get("severity") if isinstance(config, Mapping) else None
+    return severity if isinstance(severity, str) else None
 
 
 def _dbt_compiled_sql(test_props: Mapping[str, Any]) -> str | None:

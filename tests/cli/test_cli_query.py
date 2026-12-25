@@ -13,6 +13,7 @@ from click.testing import CliRunner
 from phlo.capabilities import resolver
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
 from phlo.cli.main import cli
+from phlo.exceptions import PhloCapabilitySetupError
 
 LAYER = """
 semantic_models:
@@ -133,6 +134,52 @@ def test_sql_reaches_the_client_service_as_one_argument(engine: Engine, monkeypa
     result = _run("--env", "prod", "--", "-- top orders\nselect 1")
     assert result.exit_code == 0, result.output
     assert sent == [(["query"], ["--env", "prod", "--", "-- top orders\nselect 1"])]
+
+
+def test_numbers_that_json_does_not_have_are_text(engine: Engine, monkeypatch) -> None:
+    async def run(sql, **options):
+        rows = [{"a": float("inf"), "b": [float("nan")], "c": 1.5}]
+        return {"columns": [{"name": "a", "type": "double"}], "rows": rows, "has_more": False}
+
+    monkeypatch.setattr(engine, "run", run)
+
+    def refuse(name: str) -> None:
+        raise AssertionError(f"{name} is not JSON")
+
+    result = _run("select 1", "--json")
+    rows = json.loads(result.output, parse_constant=refuse)["data"]["rows"]
+    assert rows == [{"a": "inf", "b": ["nan"], "c": 1.5}]
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["-m", "revenue", "--limit", "5000"],
+        ["--sql", "SELECT revenue FROM semantic.metrics LIMIT 5000"],
+    ],
+)
+def test_a_semantic_query_gives_as_many_rows_as_it_asks_for(engine: Engine, options) -> None:
+    Path("semantic").mkdir()
+    Path("semantic/shop.yml").write_text(LAYER, encoding="utf-8")
+
+    result = CliRunner().invoke(cli, ["semantic", "query", *options])
+
+    assert result.exit_code == 0, result.output
+    assert engine.ran[0][1] == 5000
+
+
+def test_a_project_with_a_broken_asset_can_still_be_queried(engine: Engine, monkeypatch) -> None:
+    def discover() -> None:
+        raise PhloCapabilitySetupError("dbt", "model orders has a mistake", required=True)
+
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", discover)
+
+    result = _run("select 1", "--json")
+
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.output)
+    assert document["data"]["rows"]
+    assert "model orders has a mistake" in document["warnings"][0]
 
 
 def test_a_user_without_a_name_can_query(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:

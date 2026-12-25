@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -50,6 +51,19 @@ def test_check_forwards_json_flag(monkeypatch: pytest.MonkeyPatch, cli_env: Path
     assert result.exit_code == 0
     assert calls == [(["check"], ["--json"])]
     assert result.output.strip() == '{"ok": true}'
+
+
+def test_check_reports_two_models_with_one_asset_name(
+    monkeypatch: pytest.MonkeyPatch, cli_env: Path, fake_workspace
+) -> None:
+    twin = replace(fake_workspace.models[0], name="gold.orders")
+    changed = replace(fake_workspace, models=(*fake_workspace.models, twin))
+    monkeypatch.setattr(cli_plugin, "_require_workspace", lambda settings: changed)
+
+    result = CliRunner().invoke(cli_plugin.transform_group, ["check"])
+
+    assert result.exit_code != 0
+    assert "asset key collision: 'orders'" in str(result.exception)
 
 
 def test_run_forwards_selection_and_exit_code(
@@ -111,6 +125,21 @@ def test_use_writes_project_marker(monkeypatch: pytest.MonkeyPatch, cli_env: Pat
     # The project can run on any orchestrator, so the advice names none.
     assert "phlo services restart" in result.output
     assert "agster" not in result.output
+
+
+@pytest.mark.parametrize("choice", ["dbt", "--unset"])
+def test_use_refuses_a_choice_that_the_project_settings_overrule(
+    monkeypatch: pytest.MonkeyPatch, cli_env: Path, choice: str
+) -> None:
+    monkeypatch.setattr("phlo.plugins.discovery.discover_plugins", lambda **kwargs: None)
+    monkeypatch.setattr("phlo.plugins.discovery.get_global_registry", lambda: _Registry())
+    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "phlo-transform")
+
+    result = CliRunner().invoke(cli_plugin.transform_group, ["use", choice])
+
+    assert result.exit_code != 0
+    assert "PHLO_TRANSFORMATION_PROVIDER is 'phlo-transform'" in result.output
+    assert not (cli_env / ".phlo" / "transformation-provider").exists()
 
 
 def test_use_rejects_uninstalled_provider(monkeypatch: pytest.MonkeyPatch, cli_env: Path) -> None:

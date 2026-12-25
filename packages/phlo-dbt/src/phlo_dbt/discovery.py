@@ -111,13 +111,35 @@ def read_dbt_project_name(project_dir: str | Path) -> str:
 
 def model_folders(project_dir: Path) -> list[Path]:
     """The folders a dbt project keeps its models in (``model-paths``)."""
+    return _folders(project_dir, {"model-paths": "models"})
+
+
+def resource_folders(project_dir: Path) -> list[Path]:
+    """Every folder with files that dbt reads when it parses the project."""
+    return _folders(
+        project_dir,
+        {
+            "model-paths": "models",
+            "macro-paths": "macros",
+            "seed-paths": "seeds",
+            "snapshot-paths": "snapshots",
+            "test-paths": "tests",
+            "analysis-paths": "analyses",
+        },
+    )
+
+
+def _folders(project_dir: Path, defaults: Mapping[str, str]) -> list[Path]:
     try:
         payload = load_yaml((project_dir / "dbt_project.yml").read_text(encoding="utf-8"))
     except (OSError, ValueError, YAMLError):
         return []
-    named = payload.get("model-paths") if isinstance(payload, Mapping) else None
-    paths = named if isinstance(named, list) else ["models"]
-    return [project_dir / path for path in paths if isinstance(path, str)]
+    folders: list[Path] = []
+    for setting, default in defaults.items():
+        named = payload.get(setting) if isinstance(payload, Mapping) else None
+        paths = named if isinstance(named, list) else [default]
+        folders.extend(project_dir / path for path in paths if isinstance(path, str))
+    return folders
 
 
 def get_dbt_project_dir() -> Path:

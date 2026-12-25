@@ -43,7 +43,7 @@ from phlo.capabilities.interfaces import (
     RefQueryCatalogManager,
     SessionQueryEngine,
 )
-from phlo.capabilities.refs import is_try_ref
+from phlo.capabilities.refs import is_owned_ref, is_try_ref
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
@@ -116,7 +116,8 @@ def _asset_key(model: WorkspaceModel, mode: str) -> str:
     return model.leaf_name if mode == "leaf" else model.name
 
 
-def _key_map(workspace: TransformWorkspace, mode: str) -> dict[str, str]:
+def asset_keys(workspace: TransformWorkspace, mode: str) -> dict[str, str]:
+    """Return the asset key of each model, refusing two models with one key."""
     keys: dict[str, str] = {}
     owners: dict[str, str] = {}
     for model in workspace.models:
@@ -224,27 +225,48 @@ def _engine_session(resolution: Any, copy: str | None = None) -> EngineSession |
     return provider.engine_session(read_only=False, ref=copy)
 
 
+def _branch_catalog(resolution: Any, ref: str, live: str | None) -> str:
+    """Return the catalog in which the query engine sees the branch ``ref``."""
+    provider = resolution.provider
+    if is_owned_ref(ref) and isinstance(provider, RefQueryCatalogManager):
+        return provider.provision_ref_query_catalog(ref)
+    catalog = None
+    if callable(getattr(provider, "for_ref", None)):
+        try:
+            catalog = provider.for_ref(ref).engine_session(read_only=False).catalog
+        except (PhloConfigError, ValueError):
+            logger.debug("phlo_transform_branch_refused", ref=ref, exc_info=True)
+    if catalog is None or catalog == live:
+        # A run would change the live tables, and name only its state after the branch.
+        raise PhloConfigError(
+            message=f"The {resolution.name!r} query engine has no branch {ref!r}, "
+            "so a run would change the live tables",
+            suggestions=["Leave out --ref", "To build a model in a copy first, use `phlo try`"],
+        )
+    return catalog
+
+
 def _run_catalog(
     runtime: RuntimeContext | None,
     settings: TransformSettings,
     resolution: Any,
     session: EngineSession | None,
+    ref: str | None,
 ) -> tuple[str | None, str | None]:
-    """Return the target catalog and environment ref for a service-engine run."""
+    """Return the target catalog and environment ref for a service-engine run.
 
-    ref: str | None = None
+    ``ref`` is the one that a person named; a run brings its own.
+    """
+
     if runtime is not None:
-        routing = routing_from_context(runtime)
-        ref = routing.ref
+        ref = routing_from_context(runtime).ref
     if is_try_ref(ref) and session is not None:
         # The session is on the copy already. Its state is a copy too, kept
         # under the live environment, so there is no other one to name.
         return session.catalog, None
     catalog = settings.trino_catalog or (session.catalog if session is not None else None)
     if ref and ref != "main" and session is not None:
-        provider = getattr(resolution, "provider", None)
-        if isinstance(provider, RefQueryCatalogManager):
-            catalog = provider.provision_ref_query_catalog(ref)
+        catalog = _branch_catalog(resolution, ref, session.catalog)
     return catalog, ref
 
 
@@ -339,6 +361,7 @@ def adapter_invocation(
     infer: bool = True,
     discover: bool = False,
     binary: Path | None = None,
+    ref: str | None = None,
 ) -> tuple[list[str], dict[str, str | None]]:
     """Return the binary's adapter flags and the environment that carries secrets.
 
@@ -349,7 +372,8 @@ def adapter_invocation(
     Passwords and setup SQL travel in the environment, never on the command
     line. ``infer`` is False for CLI calls where the engine's own default and
     error guidance should apply when nothing at all is configured. With
-    ``binary``, the adapter must be one the binary reports it ships.
+    ``binary``, the adapter must be one the binary reports it ships. ``ref`` is
+    the branch that a person asked for, which the query engine must have.
     """
 
     copy = private_copy(runtime)
@@ -363,6 +387,9 @@ def adapter_invocation(
     )
     if copy is not None:
         refuse_without_copy(settings, adapter, session)
+    if ref and ref != "main" and session is not None and adapter != "trino":
+        # The other adapters take no catalog of a branch, so this always refuses.
+        _branch_catalog(resolution, ref, session.catalog)
     if adapter is None:
         return [], {}
 
@@ -388,7 +415,7 @@ def adapter_invocation(
 
     endpoint = settings.trino_endpoint or (session.endpoint if session is not None else None)
     args = ["--adapter", "trino", "--trino-endpoint", endpoint or DEFAULT_TRINO_ENDPOINT]
-    catalog, ref = _run_catalog(runtime, settings, resolution, session)
+    catalog, ref = _run_catalog(runtime, settings, resolution, session, ref)
     if catalog:
         args.extend(["--catalog", catalog])
         args.extend(["--trino-catalog", catalog])
@@ -472,7 +499,7 @@ def _column_lineage_metadata(
     if not isinstance(columns, list):
         return {}
 
-    keys = _key_map(workspace, settings.asset_key_mode)
+    keys = asset_keys(workspace, settings.asset_key)
     lineage: dict[str, list[Any]] = {}
     for column in columns:
         if not isinstance(column, dict):
@@ -564,7 +591,7 @@ def _run_models(
     if copy is not None:
         environment.update(state_environment(workspace))
     args.extend(["--jobs", str(settings.jobs)])
-    events = RunEvents(workspace, models, runtime, _key_map(workspace, settings.asset_key_mode))
+    events = RunEvents(workspace, models, runtime, asset_keys(workspace, settings.asset_key))
     events.start()
     try:
         if reads_answers(workspace, [model.name for model in models.values()]):
@@ -599,6 +626,8 @@ def _run_models(
         events.finish(error=str(refused), payload=None)
         raise refused
 
+    if invocation.ok:
+        payload = _with_other_tests(workspace, models, payload, adapter, settings, environment)
     status = payload.get("status")
     error = (
         f"phlo-transform run failed (exit {invocation.returncode}, status {status})"
@@ -614,6 +643,44 @@ def _run_models(
         },
         error=error,
     )
+
+
+def _with_other_tests(
+    workspace: TransformWorkspace,
+    models: dict[str, WorkspaceModel],
+    payload: dict[str, Any],
+    adapter: list[str],
+    settings: TransformSettings,
+    environment: dict[str, str | None],
+) -> dict[str, Any]:
+    """The report with the tests that a run leaves out, since they also read a model that the
+    run has nothing to do with. That model's table is there already."""
+    reported = {item.get("test") for item in payload.get("tests") or [] if isinstance(item, dict)}
+    left_out = [
+        test
+        for model in models.values()
+        for test in workspace.tests_for(model.name)
+        if test.name not in reported
+    ]
+    if not left_out:
+        return payload
+    names = sorted({target for test in left_out for target in test.targets})
+    select = [arg for name in names for arg in ("--select", name)]
+    found, _ = run_json(
+        workspace.binary,
+        ["test", *select, *adapter],
+        settings=settings,
+        root=workspace.root,
+        environment=environment,
+    )
+    wanted = {test.name for test in left_out}
+    ran = [item for item in (found or {}).get("tests") or [] if item.get("test") in wanted]
+    failed = any(item.get("status") != "passed" for item in ran)
+    return {
+        **payload,
+        "tests": [*(payload.get("tests") or []), *ran],
+        "status": "failed" if failed else payload.get("status"),
+    }
 
 
 def _run_with_answers(
@@ -801,8 +868,8 @@ def build_workspace_asset_specs(
     workspace = load_workspace(project_root, settings)
     if workspace is None:
         return []
-    mode = settings.asset_key_mode
-    keys = _key_map(workspace, mode)
+    mode = settings.asset_key
+    keys = asset_keys(workspace, mode)
     models = {keys[model.name]: model for model in workspace.models}
 
     def _group_runner(runtime: RuntimeContext, selected: frozenset[str]) -> RunGroupResult:
@@ -817,7 +884,8 @@ def build_workspace_asset_specs(
     # an earlier Dagster step before its descendants can execute. So must the
     # parents of a model whose texts phlo reads before it runs the engine.
     graph = {
-        key: {keys[dep] for dep in model.depends_on if dep in keys} for key, model in models.items()
+        key: {keys[dep] for dep in workspace.built_before(model.name) if dep in keys}
+        for key, model in models.items()
     }
     asking = {key for key, model in models.items() if uses_ai_functions(workspace, model)}
     stages: dict[str, int] = {}
@@ -845,7 +913,7 @@ def build_workspace_asset_specs(
     specs: list[AssetSpec] = []
     for model in workspace.models:
         key = keys[model.name]
-        deps = [keys[dep] for dep in model.depends_on if dep in keys]
+        deps = [keys[dep] for dep in workspace.built_before(model.name) if dep in keys]
         source_assets = [
             workspace.source_assets[source]
             for source in model.sources
@@ -953,6 +1021,7 @@ def build_transform_asset_specs(project_root: Path | None = None) -> list[AssetS
 __all__ = [
     "adapter_args",
     "adapter_invocation",
+    "asset_keys",
     "build_transform_asset_specs",
     "build_workspace_asset_specs",
     "has_dbt_project",

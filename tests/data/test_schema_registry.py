@@ -482,3 +482,9 @@ class TestSchemaRegistryPersistence:
         assert snapshot.source == "materialization"
         cursor.execute.assert_called_once()
         assert cursor.execute.call_args.args[1] == ("raw.users", 1)
+
+
+def test_a_field_without_nullable_or_default_may_be_null() -> None:
+    (field,) = deserialize_schema('{"fields": [{"name": "id", "dtype": "int64"}]}').fields
+
+    assert (field.nullable, field.default) == (True, None)

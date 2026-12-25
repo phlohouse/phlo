@@ -9,7 +9,8 @@ policies, partition semantics, and metadata keys across different check types
 Contract Overview:
 
 Naming Convention:
-    - Pandera schema contract check name: ``pandera_contract``
+    - Pandera schema contract check name: ``pandera_contract`` for the schema of a load,
+      ``pandera_contract_<function>`` for the ``SchemaCheck`` of a quality function
     - dbt test check name: ``dbt__<test_type>__<target>``
     - Quality check names are derived from the check class or user-provided name
 

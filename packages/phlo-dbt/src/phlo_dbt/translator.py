@@ -245,8 +245,8 @@ class DbtSpecTranslator:
         Sources yield the asset key named in meta, else "{source_name}.{name}".
         Which asset really writes an unnamed source is known only once every
         provider has registered its assets: see ``phlo_dbt.sources``. Other
-        resources use their own name, prefixed with the configured key prefix
-        when one is set.
+        resources use their own name, with its version for a versioned model,
+        prefixed with the configured key prefix when one is set.
         """
         resource_type = dbt_resource_props.get("resource_type")
         is_source = resource_type == "source" or (
@@ -259,6 +259,9 @@ class DbtSpecTranslator:
             return named_asset(dbt_resource_props) or f"{source_name}.{table_name}"
 
         name = str(dbt_resource_props["name"])
+        # Each version of a model is a table of its own, which dbt names like this.
+        if (version := dbt_resource_props.get("version")) is not None:
+            name = f"{name}_v{version}"
         if self._key_prefix:
             return f"{self._key_prefix}.{name}"
         return name

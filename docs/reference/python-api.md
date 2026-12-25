@@ -183,7 +183,6 @@ The same with check classes, which have more options. It comes from the `phlo-pa
 | `table` | required | The table to check. |
 | `checks` | required | A list of [check classes](quality-checks.md#check-classes). |
 | `asset_key` | the asset that writes the table | The asset that the check belongs to. |
-| `group` | none | The group that it is shown in. |
 | `blocking` | `True` | A failure stops the run. |
 | `warn_threshold` | `0.0` | Up to this share of bad rows is a warning. |
 | `partition_aware` | `True` | Checks the day that was just loaded. |

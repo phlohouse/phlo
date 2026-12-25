@@ -112,3 +112,10 @@ def test_query_runs_in_the_rendered_query_engine_client(
 
     (phlo_dir / "docker-compose.yml").write_text("services:\n  orchestrator: {}\n")
     assert query_client.query_client_service(phlo_dir) is None
+
+
+def test_sql_and_options_together_are_refused(project: Path) -> None:
+    sql = "SELECT revenue FROM semantic.metrics"
+    for more in (["--limit", "1"], ["-w", "status = 'x'"], ["--limit", "0"]):
+        result = _run("compile", "--dialect", "duckdb", "--sql", sql, *more)
+        assert result.exit_code == 2 and "either --sql" in result.output

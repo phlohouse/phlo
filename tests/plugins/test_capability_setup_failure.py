@@ -7,7 +7,8 @@ from typing import Any
 import pytest
 
 from phlo.application import discovery
-from phlo.exceptions import PhloCapabilitySetupError
+from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloCapabilitySetupError, PhloDiscoveryError
 
 
 class _Registry:
@@ -43,3 +44,22 @@ def test_optional_setup_failure_is_skipped(monkeypatch: pytest.MonkeyPatch) -> N
     count = discovery._register_capabilities_for_plugin_type(_Registry(object()), "asset_provider")
 
     assert count == 1
+
+
+def test_two_providers_cannot_have_an_asset_with_one_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The second would take the place of the first, which then never runs."""
+    asset = AssetSpec(key="orders", group="shop", description=None)
+    monkeypatch.setattr(discovery, "iter_provider_capabilities", lambda _: [("asset", [asset])])
+    monkeypatch.setattr(discovery, "register_capability", lambda *_: None)
+    owners = {"orders": "loads"}
+
+    with pytest.raises(PhloDiscoveryError, match="'orders': one from loads, one from broken"):
+        discovery._register_capabilities_for_plugin_type(
+            _Registry(object()), "asset_provider", owners
+        )
+
+    # One provider can offer its assets under two plugin types.
+    owners = {"orders": "broken"}
+    assert discovery._register_capabilities_for_plugin_type(
+        _Registry(object()), "asset_provider", owners
+    )

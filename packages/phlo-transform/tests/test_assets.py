@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,7 @@ from phlo_transform.assets import (
 )
 from phlo_transform.binary import Invocation
 from phlo_transform.settings import TransformSettings
+from phlo_transform.workspace import WorkspaceTest
 
 
 def _invocation(returncode: int = 0) -> Invocation:
@@ -347,6 +349,69 @@ def test_missing_test_report_is_a_failure(
     assert check.metadata["error"] == "test did not report a result"
 
 
+def _with_a_test_of(workspace, monkeypatch, targets: tuple[str, ...]) -> None:
+    """Add the test ``across``, and two models that have nothing to do with the others."""
+    alone = [
+        replace(workspace.models[0], name=f"analytics.{name}", sources=()) for name in ("a", "b")
+    ]
+    across = WorkspaceTest(id="test://across", name="across", targets=targets)
+    changed = replace(workspace, models=(*workspace.models, *alone), tests=(across,))
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: changed)
+
+
+def test_a_test_of_two_models_runs_once_the_last_one_is_built(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    _with_a_test_of(fake_workspace, monkeypatch, ("analytics.stg_orders", "analytics.orders"))
+    # The engine runs a test when a run has all the models that it reads.
+    monkeypatch.setattr(
+        assets_module,
+        "run_json",
+        lambda *args, **kwargs: (
+            {
+                "status": "passed",
+                "models": [{"model": "analytics.stg_orders", "status": "passed"}],
+                "tests": [],
+            },
+            _invocation(),
+        ),
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    assert [check.name for check in specs["orders"].checks] == ["across"]
+    assert specs["stg_orders"].checks == []
+    results = list(specs["stg_orders"].run.fn(FakeRuntimeContext()))
+    assert [result.status for result in results] == ["success"]
+
+
+@pytest.mark.parametrize("status", ["passed", "failed"])
+def test_a_test_that_also_reads_a_model_outside_the_run_is_run_after_it(
+    tmp_path, monkeypatch, transform_settings, fake_workspace, status
+) -> None:
+    _with_a_test_of(fake_workspace, monkeypatch, ("analytics.a", "analytics.b"))
+    asked: list[list[str]] = []
+
+    def answer(binary, args, **kwargs):
+        asked.append(args)
+        if args[0] == "test":
+            tests = [{"test": "across", "status": status}, {"test": "other", "status": "failed"}]
+            return {"tests": tests}, _invocation(int(status == "failed"))
+        models = [{"model": "analytics.b", "status": "passed"}]
+        return {"status": "passed", "models": models, "tests": []}, _invocation()
+
+    monkeypatch.setattr(assets_module, "run_json", answer)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    # Nothing in the SQL of `b` reads `a`, but its test does.
+    assert "a" in specs["b"].deps
+    result = specs["b"].run.group.fn(FakeRuntimeContext(), frozenset({"b"}))
+
+    assert asked[1][:5] == ["test", "--select", "analytics.a", "--select", "analytics.b"]
+    check = next(item for item in result.outcomes["b"] if isinstance(item, CheckResult))
+    assert check.passed is (status == "passed")
+    assert (result.error is None) is (status == "passed")
+
+
 @pytest.mark.parametrize(
     ("model_status", "test_status", "expected"),
     [
@@ -508,6 +573,24 @@ class _RefSessionEngine(_SessionEngine):
     def drop_ref_query_catalog(self, ref: str) -> None:
         """Match the query-engine ref catalog protocol."""
 
+    def for_ref(self, ref: str) -> _SessionEngine:
+        catalog = self.provision_ref_query_catalog(ref)
+        return _SessionEngine(replace(self.session, catalog=catalog))
+
+
+class _OneBranchEngine(_SessionEngine):
+    """An engine that reads the live tables whatever ref it is given."""
+
+    def for_ref(self, ref: str) -> _OneBranchEngine:
+        return self
+
+
+class _CopiesOnlyEngine(_SessionEngine):
+    """An engine that knows only the copies phlo makes."""
+
+    def for_ref(self, ref: str) -> _CopiesOnlyEngine:
+        raise ValueError(f"{ref!r} is not a private copy phlo made")
+
 
 def _resolution(name: str, provider: object):
     from types import SimpleNamespace
@@ -535,6 +618,34 @@ def test_adapter_args_provision_the_runtime_ref_catalog(
     assert "--catalog" in args
     assert args[args.index("--catalog") + 1] == "phlo_ci_pr-1"
     assert args[args.index("--environment") + 1] == "ci/pr-1"
+
+
+def test_a_named_branch_builds_into_its_own_catalog(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = EngineSession(dialect="trino", endpoint="http://trino:8080", catalog="iceberg")
+    _use_engine(monkeypatch, _resolution("trino", _RefSessionEngine(session)))
+
+    args, _ = adapter_invocation(None, TransformSettings(_project_root=tmp_path), ref="dev")
+
+    assert args[args.index("--catalog") + 1] == "phlo_dev"
+    assert args[args.index("--environment") + 1] == "dev"
+
+
+@pytest.mark.parametrize("engine", [_SessionEngine, _OneBranchEngine, _CopiesOnlyEngine])
+@pytest.mark.parametrize("dialect", ["duckdb", "trino"])
+def test_a_named_branch_never_builds_into_the_live_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, engine: type[_SessionEngine], dialect: str
+) -> None:
+    session = EngineSession(dialect=dialect, catalog="lake", setup_sql=("ATTACH 'x' AS lake",))
+    _use_engine(monkeypatch, _resolution("any-engine", engine(session)))
+    settings = TransformSettings(_project_root=tmp_path)
+
+    with pytest.raises(PhloConfigError, match="has no branch 'dev'"):
+        adapter_invocation(None, settings, ref="dev")
+    args, _ = adapter_invocation(None, settings, ref="main")
+
+    assert args[:2] == ["--adapter", dialect]
 
 
 def test_adapter_args_use_the_engine_catalog_without_a_ref(

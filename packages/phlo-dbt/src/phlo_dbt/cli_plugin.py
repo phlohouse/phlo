@@ -24,6 +24,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,7 @@ from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.cli_adopt import adopt_cmd, portability_cmd
 from phlo_dbt.cli_publishing import publishing
 from phlo_dbt.exec_env import exec_command
+from phlo_dbt.hooks import declares_packages
 from phlo_dbt.runtime_config import DEFAULT_DBT_TARGET, ensure_dbt_profile
 
 DBT_PROJECT_HELP = (
@@ -169,13 +171,19 @@ def _run_dbt_in_container(
         # Credentials live in the service's secret_env file, not its environment,
         # and the profile refers to some of them by variables the exec_env
         # wrapper sets inside the container.
-        cmd = [
+        in_container = [
             *compose_cmd,
             "exec",
             "-T",
             # As the host user, so dbt's target/ in the project stays writable (#1542).
             *host_identity_exec_args(exec_service_name),
             exec_service_name,
+        ]
+        if subcommand == "compile" and declares_packages(project_dir):
+            deps = ["dbt", "deps", *dbt_cmd[2:6]]
+            _install_packages([*in_container, *with_secret_env(deps)])
+        cmd = [
+            *in_container,
             *with_secret_env(exec_command(dbt_cmd, project_dir=container_project, target=target)),
         ]
 
@@ -197,6 +205,18 @@ def _run_dbt_in_container(
             _import_lineage_after_run(subcommand=subcommand, project_dir=project_dir, logger=logger)
         worst_returncode = max(worst_returncode, result.returncode)
     sys.exit(worst_returncode)
+
+
+def _install_packages(command: list[str], cwd: str | None = None) -> None:
+    """Install the packages that a dbt project declares; dbt reads no model without them.
+
+    A failure is only reported: packages that are there already may do, and dbt
+    says so if they do not.
+    """
+    click.echo("Installing the project's dbt packages...")
+    with suppress(FileNotFoundError):  # Without dbt or docker, the command itself says so.
+        if subprocess.run(command, cwd=cwd, check=False).returncode != 0:
+            click.echo("The dbt packages could not be installed.", err=True)
 
 
 def _import_lineage_after_run(
@@ -252,6 +272,11 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
         profiles_dir = settings.dbt_profiles_path_for(project_dir)
         ensure_dbt_profile(profiles_dir, target=target, project_dir=project_dir)
 
+        if subcommand == "compile" and declares_packages(project_dir):
+            _install_packages(
+                [resolve_dbt_executable(), "deps", "--profiles-dir", str(profiles_dir)],
+                cwd=str(project_dir),
+            )
         cmd = [
             *dbt_command(resolve_dbt_executable(), project_dir),
             subcommand,

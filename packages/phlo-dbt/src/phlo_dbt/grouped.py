@@ -24,6 +24,7 @@ from phlo_dbt.seeds import (
     seed_record_key,
     unchanged_seeds,
 )
+from phlo_dbt.selection import node_selectors
 from phlo_dbt.transformer import DbtTransformer
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -39,7 +40,66 @@ def run_dbt_group(
     tests: dict[str, tuple[str, ...]],
     translator: DbtSpecTranslator,
 ) -> RunGroupResult:
-    """Build selected models and owned tests using one isolated dbt invocation."""
+    """Build selected models and owned tests using one isolated dbt invocation.
+
+    ``--full-refresh`` counts for everything that dbt builds, so an asset that the
+    run rebuilds in full gets an invocation of its own, between what it reads and
+    the rest. Nothing more is built after an invocation that failed.
+    """
+    refreshed = runtime.tags.get("phlo/full_refresh_asset")
+    outcomes: dict[str, Any] = {}
+    for part in _parts(selected, refreshed, manifest["nodes"], asset_keys):
+        built = _build_part(
+            runtime,
+            part,
+            full_refresh=part == {refreshed},
+            project_dir=project_dir,
+            profiles_dir=profiles_dir,
+            manifest=manifest,
+            asset_keys=asset_keys,
+            tests=tests,
+            translator=translator,
+        )
+        outcomes.update(built.outcomes)
+        if built.error is not None:
+            return RunGroupResult(outcomes=outcomes, error=built.error)
+    return RunGroupResult(outcomes=outcomes, error=None)
+
+
+def _parts(
+    selected: frozenset[str],
+    refreshed: str | None,
+    nodes: Mapping[str, Any],
+    asset_keys: Mapping[str, str],
+) -> list[frozenset[str]]:
+    """What is built together, in order: all of it, unless one asset is rebuilt in full."""
+    if refreshed not in selected:
+        return [selected]
+    before: set[str] = set()
+    following = [uid for uid, key in asset_keys.items() if key == refreshed and uid in nodes]
+    while following:
+        read = (nodes.get(following.pop()) or {}).get("depends_on") or {}
+        for parent in read.get("nodes") or ():
+            if parent in nodes and asset_keys.get(parent) not in before:
+                before.add(asset_keys[parent])
+                following.append(parent)
+    first = frozenset(before) & selected
+    parts = (first, frozenset({refreshed}), selected - first - {refreshed})
+    return [part for part in parts if part]
+
+
+def _build_part(
+    runtime: RuntimeContext,
+    selected: frozenset[str],
+    *,
+    full_refresh: bool,
+    project_dir: Path,
+    profiles_dir: Path,
+    manifest: Mapping[str, Any],
+    asset_keys: dict[str, str],
+    tests: dict[str, tuple[str, ...]],
+    translator: DbtSpecTranslator,
+) -> RunGroupResult:
     nodes = {
         uid: props
         for uid, props in manifest["nodes"].items()
@@ -48,14 +108,18 @@ def run_dbt_group(
     }
     refuse_live_writes(runtime, manifest, nodes, project_dir=project_dir, profiles_dir=profiles_dir)
     target = resolve_dbt_target_name(runtime)
-    unchanged = unchanged_seeds(project_dir, seed_record_key(runtime, target), nodes)
+    unchanged = (
+        set()
+        if full_refresh
+        else unchanged_seeds(project_dir, seed_record_key(runtime, target), nodes, runtime)
+    )
     for uid in sorted(unchanged):
         report_unchanged_seed(nodes[uid]["name"])
     selectors = [
         name
-        for uid, props in nodes.items()
+        for uid, selector in zip(nodes, node_selectors(manifest["nodes"], nodes), strict=True)
         for name in (
-            *(() if uid in unchanged else (props["name"],)),
+            *(() if uid in unchanged else (selector,)),
             *tests.get(asset_keys[uid], ()),
         )
     ]
@@ -85,7 +149,7 @@ def run_dbt_group(
         parameters={
             "select": selectors,
             "indirect_selection": "empty",
-            "full_refresh": False,
+            "full_refresh": full_refresh,
             "execution_key": "group_"
             + sha256("\n".join(sorted(selected)).encode()).hexdigest()[:16],
         },

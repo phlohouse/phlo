@@ -4305,8 +4305,9 @@ Supports `--json`.
 ~~~text
 Check a Pandera schema file.
 
-Checks DataFrameModel syntax, field descriptions, constraints, and type
-annotations; exits 0 when valid and 1 when issues are found.
+Exits 0 when every DataFrameModel in the file builds a schema, and 1 when
+one does not. Missing descriptions and constraints are suggestions: they
+are listed, and do not make a schema invalid.
 
 Example:
     ```bash
@@ -4327,8 +4328,8 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `SCHEMA_FILE` | Required. |  |
-| `--check-constraints`, `--no-check-constraints` | Check that constraints are defined. | `true` |
-| `--check-descriptions`, `--no-check-descriptions` | Check that fields have descriptions. | `true` |
+| `--check-constraints`, `--no-check-constraints` | Suggest constraints for number columns without any. | `true` |
+| `--check-descriptions`, `--no-check-descriptions` | Suggest descriptions for columns without one. | `true` |
 | `--json` | Return a structured result. |  |
 
 ## `phlo secrets`

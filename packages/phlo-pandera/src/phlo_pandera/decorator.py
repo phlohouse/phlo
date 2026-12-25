@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from phlo.capabilities import (
     AssetCheckSpec,
@@ -20,12 +21,12 @@ from phlo.capabilities import (
 from phlo.capabilities.registry import check_asset_key
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_sla
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
-from phlo_pandera.checks import FreshnessCheck, QualityCheck, QualityCheckResult
+from phlo_pandera.checks import QualityCheck, QualityCheckResult
 from phlo_pandera.checks_extra import SchemaCheck
 from phlo_pandera.contract import PANDERA_CONTRACT_CHECK_NAME, QualityCheckContract
-from phlo_pandera.dataset_constraints import DatasetConstraintCheck
 from phlo_pandera.decorator_helpers import (
     QueryCheckRunner,
     _build_metadata,
@@ -35,6 +36,9 @@ from phlo_pandera.decorator_helpers import (
     _load_data,
     _make_emitters,
     _repro_sql,
+    failed_share,
+    scope_query,
+    tell_apart,
 )
 from phlo_pandera.helpers import freshness_check_from_sla
 from phlo_pandera.partitioning import PartitionScope, apply_partition_scope, get_partition_key
@@ -48,7 +52,6 @@ def phlo_pandera(
     table: str,
     checks: list[QualityCheck],
     asset_key: str | None = None,
-    group: str | None = None,
     blocking: bool = True,
     partition_aware: bool = True,
     warn_threshold: float = 0.0,
@@ -131,6 +134,7 @@ def phlo_pandera(
 
         _register_schema_checks(
             schema_checks,
+            func,
             sql_query,
             asset_key_value,
             full_table,
@@ -139,6 +143,7 @@ def phlo_pandera(
             rolling_window_days,
             table,
             contract_tags,
+            blocking,
             bind_table,
         )
 
@@ -204,6 +209,7 @@ def _register_quality_checks(
                 logger.info("validating_partition", partition_key=partition_key)
 
             try:
+                final_query, scope = scope_query(runtime, sql_query, backend, scope)
                 df = QueryCheckRunner(runtime, final_query, backend, non_schema_checks, scope=scope)
             except Exception as exc:
                 # The run log shows only this message, so it carries the reason.
@@ -244,14 +250,8 @@ def _register_quality_checks(
                     },
                 )
 
-            # Preserve the empty-partition skip for legacy checks. An explicit
-            # freshness promise or dataset constraint must evaluate empty data.
             checks_to_run = [
-                check
-                for check in non_schema_checks
-                if not df.empty
-                or isinstance(check, DatasetConstraintCheck)
-                or (isinstance(check, FreshnessCheck) and check.require_timestamps)
+                check for check in non_schema_checks if not df.empty or check.checks_empty_data()
             ]
             if not checks_to_run:
                 logger.warning("No rows returned; marking check as skipped.")
@@ -321,6 +321,7 @@ def _register_quality_checks(
                     )
                     all_passed = False
 
+            check_results = tell_apart(checks_to_run, check_results)
             metadata = _build_metadata(df, check_results)
             contract = QualityCheckContract(
                 source="phlo",
@@ -335,7 +336,7 @@ def _register_quality_checks(
 
             passed_count = sum(1 for r in check_results if r.passed)
             failed_count = sum(1 for r in check_results if not r.passed)
-            failure_fraction = failed_count / len(check_results) if check_results else 0.0
+            failure_fraction = failed_share(check_results, len(df))
 
             summary = f"{passed_count}/{len(check_results)} quality checks passed"
             if failed_count > 0:
@@ -351,6 +352,7 @@ def _register_quality_checks(
                 passed=all_passed,
                 failure_fraction=failure_fraction,
                 warn_threshold=warn_threshold,
+                blocking=blocking,
             )
             if severity == "warn":
                 logger.warning(
@@ -432,11 +434,38 @@ def _register_quality_checks(
             tags=dict(contract_tags),
             table=bind_table,
         )
-        register_capability("check", quality_spec)
+        _register_check(quality_spec, func)
+
+
+# The file that declared each check's function, kept with the function itself.
+_DECLARED_IN: WeakKeyDictionary[Callable, str] = WeakKeyDictionary()
+
+
+def _register_check(spec: AssetCheckSpec, func: Callable) -> None:
+    """Register a check, unless another file's function already has its name on that table.
+
+    The later one would take the place of the first, which would then never run.
+    A module that is imported again replaces its own checks.
+    """
+    source = getattr(getattr(func, "__code__", None), "co_filename", None)
+    if source and spec.fn is not None:
+        _DECLARED_IN[spec.fn] = source
+    for existing in get_capability_registry().list("check"):
+        if (existing.asset_key, existing.name) != (spec.asset_key, spec.name):
+            continue
+        other = _DECLARED_IN.get(existing.fn) if existing.fn is not None else None
+        if source and other and other != source:
+            raise PhloConfigError(
+                message=f"Two checks of {spec.asset_key} are named {spec.name!r}, "
+                f"in {other} and {source}",
+                suggestions=["Give one of the two functions another name"],
+            )
+    register_capability("check", spec)
 
 
 def _register_schema_checks(
     schema_checks: list[SchemaCheck],
+    func: Callable,
     sql_query: str,
     asset_key_value: str,
     full_table: bool,
@@ -445,9 +474,12 @@ def _register_schema_checks(
     rolling_window_days: int | None,
     table: str,
     contract_tags: dict[str, str],
+    blocking: bool,
     bind_table: str | None,
 ) -> None:
     if schema_checks:
+        # A load's own schema check has the plain name, and both must run.
+        check_name = f"{PANDERA_CONTRACT_CHECK_NAME}_{getattr(func, '__name__', 'quality_check')}"
 
         def pandera_contract_check(runtime: RuntimeContext) -> CheckResult:
             """Run schema-based checks against the scoped partition and emit a CheckResult."""
@@ -468,6 +500,7 @@ def _register_schema_checks(
                 logger.info("validating_partition", partition_key=partition_key)
 
             try:
+                final_query, scope = scope_query(runtime, sql_query, backend, scope)
                 df = _load_data(runtime, final_query, backend)
             except Exception as exc:
                 # The run log shows only this message, so it carries the reason.
@@ -496,7 +529,7 @@ def _register_schema_checks(
                 event_metadata = _contract_metadata(contract)
                 event_metadata.update({"reason": "query_failed", "error": str(exc), "table": table})
                 emitter.emit_result(
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     passed=False,
                     severity="error",
                     check_type="pandera",
@@ -504,7 +537,7 @@ def _register_schema_checks(
                 )
                 return CheckResult(
                     passed=False,
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     asset_key=bound_key,
                     severity="error",
                     metadata={
@@ -530,7 +563,7 @@ def _register_schema_checks(
                 event_metadata["note"] = "no_data"
                 event_metadata["table"] = table
                 emitter.emit_result(
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     passed=True,
                     check_type="pandera",
                     metadata=event_metadata,
@@ -543,7 +576,7 @@ def _register_schema_checks(
                 )
                 return CheckResult(
                     passed=True,
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     asset_key=bound_key,
                     metadata={
                         **contract.to_metadata(),
@@ -577,12 +610,12 @@ def _register_schema_checks(
                 repro_sql=_repro_sql(final_query),
                 sample=failures,
             )
-            severity = severity_for_pandera_contract(passed=all_passed)
+            severity = severity_for_pandera_contract(passed=all_passed, blocking=blocking)
             event_metadata = _contract_metadata(contract)
             event_metadata["schemas"] = schema_names
             event_metadata["table"] = table
             emitter.emit_result(
-                check_name=PANDERA_CONTRACT_CHECK_NAME,
+                check_name=check_name,
                 passed=all_passed,
                 severity=severity,
                 check_type="pandera",
@@ -608,22 +641,22 @@ def _register_schema_checks(
             )
             return CheckResult(
                 passed=all_passed,
-                check_name=PANDERA_CONTRACT_CHECK_NAME,
+                check_name=check_name,
                 asset_key=bound_key,
                 severity=severity,
                 metadata={**contract.to_metadata(), "schemas": schema_names},
             )
 
         pandera_spec = AssetCheckSpec(
-            name=PANDERA_CONTRACT_CHECK_NAME,
+            name=check_name,
             asset_key=asset_key_value,
             fn=pandera_contract_check,
-            blocking=True,
+            blocking=blocking,
             description="Every row fits the table's description",
             tags=dict(contract_tags),
             table=bind_table,
         )
-        register_capability("check", pandera_spec)
+        _register_check(pandera_spec, func)
 
 
 def get_quality_checks() -> list[AssetCheckSpec]:

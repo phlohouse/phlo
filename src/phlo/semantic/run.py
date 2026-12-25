@@ -112,13 +112,16 @@ async def run_semantic_query(
     query: SemanticQuery,
     engine: SemanticEngine,
     *,
-    row_limit: int = DEFAULT_ROW_LIMIT,
+    row_limit: int | None = None,
     should_cancel: Callable[[], bool] | None = None,
 ) -> tuple[CompiledQuery, dict[str, Any]]:
     """Compile, validate and run; return the compiled query and the engine's rows.
 
+    Without a ``row_limit`` the query's own LIMIT counts, up to the most rows there can be.
     The rows are ``{"columns": [{"name", "type"}], "rows": [...], "has_more": bool}``.
     """
+    if row_limit is None:
+        row_limit = min(query.limit or DEFAULT_ROW_LIMIT, MAX_ROW_LIMIT)
     if not 1 <= row_limit <= MAX_ROW_LIMIT:
         raise ValueError(f"row limit must be between 1 and {MAX_ROW_LIMIT}")
     compiled, sql = compile_for(layer, query, engine)

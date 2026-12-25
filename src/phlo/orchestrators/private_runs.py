@@ -64,7 +64,9 @@ def run_in_child(
         if not result.is_file():
             lines = [line for line in finished.stdout.splitlines() if line.strip()]
             raise PhloInfrastructureError(
-                f"{orchestrator} could not run the assets:\n" + "\n".join(lines[-_LAST_LINES:])
+                message=f"{orchestrator} could not run the assets:\n"
+                + "\n".join(lines[-_LAST_LINES:]),
+                suggestions=["The live tables were not touched"],
             )
         payload = json.loads(result.read_text(encoding="utf-8"))
     next_scheduled = payload["next_scheduled"]

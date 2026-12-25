@@ -10,6 +10,7 @@ import importlib
 import importlib.util
 import os
 import sys
+from collections.abc import Collection
 from importlib import import_module
 from pathlib import Path
 
@@ -186,37 +187,41 @@ def discover_pandera_schemas(
     return schemas
 
 
-def classify_schema_change(old_schema: dict, new_schema: dict) -> tuple[str, list[str]]:
-    """Compare column sets and types; returns (SAFE|WARNING|BREAKING, detail messages)."""
-    old_cols = set(old_schema.keys())
-    new_cols = set(new_schema.keys())
+def classify_schema_change(
+    old_schema: dict[str, str],
+    new_schema: dict[str, str],
+    *,
+    old_nullable: Collection[str] = (),
+    new_nullable: Collection[str] | None = None,
+) -> tuple[str, list[str]]:
+    """Compare columns, types and nulls; returns (SAFE|BREAKING, detail messages).
 
-    added = new_cols - old_cols
-    removed = old_cols - new_cols
-    changed = old_cols & new_cols
+    The schemas map each column to its type. ``old_nullable`` and
+    ``new_nullable`` name the columns that take nulls; without the latter only
+    names and types are compared.
+    """
+    added = sorted(new_schema.keys() - old_schema.keys())
+    removed = sorted(old_schema.keys() - new_schema.keys())
+    kept = sorted(old_schema.keys() & new_schema.keys())
+    retyped = [
+        f"{col}: {old_schema[col]} -> {new_schema[col]}"
+        for col in kept
+        if old_schema[col] != new_schema[col]
+    ]
+    compared = new_nullable is not None
+    takes_nulls = set(new_nullable or ())
+    needs_value = [col for col in added if compared and col not in takes_nulls]
+    tightened = [col for col in kept if compared and col in old_nullable and col not in takes_nulls]
+    relaxed = [col for col in kept if compared and col not in old_nullable and col in takes_nulls]
 
-    details = []
-    severity = "SAFE"
-
-    if removed:
-        details.append(f"Removed columns: {', '.join(removed)}")
-        severity = "BREAKING"
-
-    type_changes = []
-    for col in changed:
-        if old_schema[col] != new_schema[col]:
-            type_changes.append(f"{col}: {old_schema[col]} -> {new_schema[col]}")
-
-    if type_changes:
-        details.append(f"Type changes: {', '.join(type_changes)}")
-        severity = "BREAKING"
-
-    if added:
-        details.append(f"Added columns: {', '.join(added)}")
-        if severity == "SAFE":
-            severity = "SAFE"
-
-    if not details:
-        details.append("No changes detected")
-
-    return severity, details
+    changes = [
+        ("Removed columns", removed),
+        ("Type changes", retyped),
+        ("Added columns", added),
+        ("Added columns that refuse nulls, which older rows have", needs_value),
+        ("No longer accepts nulls", tightened),
+        ("Now accepts nulls", relaxed),
+    ]
+    details = [f"{what}: {', '.join(columns)}" for what, columns in changes if columns]
+    severity = "BREAKING" if removed or retyped or needs_value or tightened else "SAFE"
+    return severity, details or ["No changes detected"]

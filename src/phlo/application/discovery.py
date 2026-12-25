@@ -32,7 +32,8 @@ from phlo.capabilities.registry import (
     register_capability,
 )
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
-from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
+from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError, PhloDiscoveryError
 from phlo.logging_context import get_logger
 from phlo.model_providers.defaults import register_default_model_providers
 from phlo.plugins.discovery._plugin_loading import discover_plugins
@@ -152,8 +153,9 @@ def _discover_capabilities(authentication: bool) -> None:
 
     registry = get_global_registry()
 
+    owners: dict[str, str] = {}
     provider_counts = {
-        plugin_type: _register_capabilities_for_plugin_type(registry, plugin_type)
+        plugin_type: _register_capabilities_for_plugin_type(registry, plugin_type, owners)
         for plugin_type in (
             "resource_provider",
             "asset_provider",
@@ -178,7 +180,20 @@ def _discover_capabilities(authentication: bool) -> None:
     )
 
 
-def _register_capabilities_for_plugin_type(registry: Any, plugin_type: str) -> int:
+def _refuse_taken_name(asset: AssetSpec, provider: str, owners: dict[str, str]) -> None:
+    """Refuse an asset with the name of another provider's: only one of them would ever run."""
+    owner = owners.setdefault(asset.key, provider)
+    if owner != provider:
+        raise PhloDiscoveryError(
+            message=f"Two assets are called '{asset.key}': one from {owner}, one from {provider}",
+            suggestions=["Rename one of them. A model is named after its file"],
+        )
+
+
+def _register_capabilities_for_plugin_type(
+    registry: Any, plugin_type: str, owners: dict[str, str] | None = None
+) -> int:
+    """Register what the providers of one type offer. ``owners`` says which one has which asset."""
     provider_count = 0
     for name in registry.list(plugin_type):
         plugin = registry.get(plugin_type, name)
@@ -188,7 +203,11 @@ def _register_capabilities_for_plugin_type(registry: Any, plugin_type: str) -> i
         try:
             for family, specs in iter_provider_capabilities(plugin):
                 for spec in specs:
+                    if family == "asset" and owners is not None:
+                        _refuse_taken_name(spec, name, owners)
                     register_capability(family, spec)
+        except PhloDiscoveryError:
+            raise
         except PhloCapabilitySetupError as exc:
             if exc.required:
                 # The project uses this provider (a dbt project is there) but it

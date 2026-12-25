@@ -110,6 +110,18 @@ def test_run_returns_bounded_rows(attachment: EngineAttachment) -> None:
     assert result["has_more"] is True
 
 
+def test_a_time_zone_is_part_of_the_type(attachment: EngineAttachment) -> None:
+    result = asyncio.run(
+        QUERY.run(
+            "SELECT now() AS at, localtimestamp AS here", scope="lake", limit=1, budget=_budget()
+        )
+    )
+    assert [column["type"] for column in result["columns"]] == [
+        "timestamp with time zone",
+        "timestamp",
+    ]
+
+
 def test_run_has_no_file_access(attachment: EngineAttachment, tmp_path) -> None:
     secret = tmp_path / "secret.csv"
     secret.write_text("a\n1\n")
