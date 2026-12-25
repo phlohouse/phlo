@@ -32,7 +32,7 @@
 | Environment layers and personal overrides | `.phlo/.env`, `.phlo/.env.local`, `.phlo/overrides/.env`, and the git-ignored `.phlo/overrides/compose.yaml` and `.phlo/compose.local.yaml` | Replaced exactly |
 | Project runtime state | Every read-write bind mount inside the project, for example `notebooks/` and Nessie or Observatory state directories, and every path a service names in its `phlo.backup.state` label: a DuckLake project's catalogue and data on disk (`.phlo/ducklake`) and phlo-transform's engine state (`.phlo/transform`). Packages declare these through the `phlo.project_state` entry point, and `phlo services init` writes the label | Replaced exactly |
 
-Excluded: the project root itself, `.phlo/logs`, `.phlo/backups`, and generated files listed in `.phlo/upgrade-baseline.json`, which `phlo services init` recreates. Read-only mounts and paths outside the project are not captured, and neither is data a service keeps inside its container instead of on a volume. A symlinked state path fails the backup rather than being followed.
+Excluded: the project root itself, `.phlo/logs`, `.phlo/backups`, and generated files listed in `.phlo/upgrade-baseline.json`, which `phlo services init` recreates. Read-only mounts and paths outside the project are not captured, and neither is data a service keeps inside its container instead of on a volume. A symlinked state path fails the backup rather than being followed, and so does a link inside the state that is absolute or leads outside the project, because a restore could not extract it.
 
 Secrets travel with the data on purpose: database passwords and object-store keys are stored inside the volumes they protect, so a restore must bring back the matching secrets. Encrypted secrets stay encrypted in the set. Before it stops anything, restore checks that an age key on this machine opens the backup's secrets, and refuses otherwise. Restoring a set made before the project encrypted its secrets puts the plaintext file back and removes the encrypted one.
 
@@ -96,7 +96,7 @@ A restore runs in this order:
 3. Replace secrets, environment layers and project state paths.
 4. Replace each volume's contents.
 5. Start PostgreSQL, restore roles, then drop and restore every database.
-6. Reconcile: exact row counts for every table, volume content digests and file digests must match the manifest.
+6. Reconcile: exact row counts for every table (counted in the same PostgreSQL snapshot that the dump reads), volume content digests and file digests must match the manifest.
 7. Recreate the services that were running with `docker compose up -d --wait`, so they read the restored secrets. With `--no-restart`, leave the stack stopped.
 
 Restore is in place. PostgreSQL ends up holding exactly the backed-up databases, so a database created after the backup is dropped. A volume or project path that was absent at backup time is emptied or removed. A volume or path that the backup does not know about, for example from a service added later, is left alone.
@@ -116,7 +116,7 @@ With a `backup.remote` block in `phlo.yaml` (see [configuration](configuration.m
 - One object per file under `<prefix>/<backup id>/`, `manifest.json` last. A set without a manifest is an interrupted upload and is not listed.
 - `encryption` sends the server-side encryption header on every upload and the upload then reads the manifest object back; if the store does not report encryption, Phlo warns. `sse-s3` works on AWS S3 and on MinIO with a KMS key configured (`MINIO_KMS_SECRET_KEY`); a store with no key rejects the upload and Phlo says so. `sse-kms` needs `key_id` and an `https` endpoint.
 - `object_lock` creates a missing bucket with object lock enabled, sets its default retention, and sets retention on every uploaded object. Object lock can be turned on only when a bucket is created. If the bucket already exists without it, Phlo warns, explains the fix (create a new bucket with object lock and point `bucket` at it) and uploads without retention. It never creates a different bucket for you and never refuses.
-- Pointing the endpoint at the project's own MinIO, or at this host, is allowed; Phlo warns that the backup shares the machine with the data.
+- Pointing the endpoint at the project's own object store (any service that provides the `object_store` role), or at this host, is allowed; Phlo warns that the backup shares the machine with the data.
 - Phlo deletes remote sets only when `backup.retention.remote` is `true` (or `phlo backup prune --remote`). A set whose objects are still under object-lock retention is reported as `locked` and kept; it does not fail the run. In a versioned bucket a delete adds delete markers, so the locked versions stay until their retention ends and a lifecycle rule removes non-current versions.
 - A failed upload leaves the local set in place and exits non-zero; `phlo backup push <id>` retries it.
 
@@ -139,7 +139,7 @@ backup:
     remote: false     # true also prunes backup.remote
 ```
 
-A set is kept when any rule keeps it. Whatever the rules say, pruning never deletes the newest readable set, a set whose manifest cannot be read, or a set a saved upgrade can still roll back to. `phlo backup run` prunes after each backup; `phlo backup prune` shows the plan and deletes with `--apply`. Without a policy nothing is ever deleted.
+A set is kept when any rule keeps it. Whatever the rules say, pruning never deletes the newest whole set, a set whose manifest cannot be read, or a set a saved upgrade can still roll back to. `phlo backup run` prunes after each backup; `phlo backup prune` shows the plan and deletes with `--apply`. Without a policy nothing is ever deleted. A set whose last check found damage does not count towards `keep_last`, and with `--apply` the newest kept set is read back before older ones go. In a bucket, only sets whose manifest names this project are considered.
 
 ## Point-in-time recovery (opt-in)
 

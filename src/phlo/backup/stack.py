@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Iterable, Sequence
+import tempfile
+from collections.abc import Generator, Iterable, Sequence
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
@@ -60,6 +62,48 @@ class StackModel:
 
     services: dict[str, ServiceSpec]
     volumes: dict[str, str]
+
+
+class Session:
+    """A command in a service's container that stays open: write lines, read its answers."""
+
+    def __init__(
+        self, process: subprocess.Popen[bytes], said: IO[bytes], cmd: Sequence[str]
+    ) -> None:
+        """Wrap ``process``, whose errors go to the file ``said``."""
+        self._process = process
+        self._said = said
+        self._cmd = cmd
+
+    def send(self, text: str) -> None:
+        """Write ``text`` to the command."""
+        assert self._process.stdin is not None
+        try:
+            self._process.stdin.write(text.encode())
+            self._process.stdin.flush()
+        except OSError as exc:
+            raise self._ended() from exc
+
+    def read_until(self, marker: str) -> list[str]:
+        """The non-empty lines the command prints before the line ``marker``."""
+        assert self._process.stdout is not None
+        lines: list[str] = []
+        for raw in self._process.stdout:
+            line = raw.decode().rstrip("\r\n")
+            if line == marker:
+                return lines
+            if line:
+                lines.append(line)
+        raise self._ended()
+
+    def _ended(self) -> StackError:
+        code = self._process.wait()
+        self._said.seek(0)
+        detail = self._said.read().decode("utf-8", errors="replace").strip()
+        return StackError(
+            f"command ended early (exit {code}): {_describe(self._cmd)}"
+            + (f"\n{detail[-2000:]}" if detail else "")
+        )
 
 
 def _settings(project_dir: Path) -> dict[str, Any]:
@@ -244,6 +288,35 @@ class ComposeStack:
             stdout=stdout,
             timeout=timeout,
         )
+
+    @contextmanager
+    def session(self, service: str, command: Sequence[str]) -> Generator[Session]:
+        """Keep ``command`` open inside the service's running container for the block."""
+        cmd = self.compose_cmd("exec", "-T", service, *command, all_profiles=True)
+        with tempfile.TemporaryFile() as said:
+            try:
+                process = subprocess.Popen(
+                    cmd,
+                    cwd=self.project_dir,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=said,
+                )
+            except FileNotFoundError as exc:
+                raise StackError(f"{cmd[0]} is not installed or not on PATH") from exc
+            try:
+                yield Session(process, said, cmd)
+            finally:
+                # The end of its input ends the command.
+                for stream in (process.stdin, process.stdout):
+                    if stream is not None:
+                        with suppress(OSError):
+                            stream.close()
+                try:
+                    process.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
 
     # -- volumes ----------------------------------------------------------
 
