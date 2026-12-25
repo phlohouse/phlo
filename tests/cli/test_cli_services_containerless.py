@@ -235,6 +235,24 @@ def test_a_start_after_an_update_puts_roles_where_phlo_now_reads_them(project: P
     assert (project / "access" / "roles.yaml").read_text() == "roles: {admin: {}}\n"
 
 
+def test_a_service_that_was_too_slow_to_add_starts_with_more_time(project: Path, services) -> None:
+    """What the message says to do works, although a failed add takes the service out again."""
+    command = services["store"].dev["command"]
+    services["store"].dev["command"] = [sys.executable, "-c", "import time; time.sleep(60)"]
+    assert _phlo("services", "add", "store", "--no-start").exit_code == 0
+
+    slow = _phlo("services", "start", "--ready-timeout", "1")
+
+    assert slow.exit_code != 0
+    assert "did not answer within 1 s" in slow.output
+    assert "phlo services start --ready-timeout 600 (add a new service with --no-start" in (
+        slow.output
+    )
+    services["store"].dev["command"] = command
+    assert _phlo("services", "start", "--ready-timeout", "600").exit_code == 0
+    assert _running() == {"store"}
+
+
 def test_a_failed_add_puts_moved_roles_back(project: Path, services) -> None:
     assert _phlo("services", "add", "store").exit_code == 0
     old = project / ".phlo" / "authorization"

@@ -188,7 +188,8 @@ class NativeProcessManager:
                 click.echo(
                     f"    {service.name} still ran, but did not answer within "
                     f"{self.start_seconds:g} s, so it was stopped. On a slow computer, allow "
-                    f"longer: phlo services start --ready-timeout {longer:g}",
+                    f"longer: phlo services start --ready-timeout {longer:g} "
+                    "(add a new service with --no-start first).",
                     err=True,
                 )
             await self.stop_service(service.name)
