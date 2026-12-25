@@ -8,7 +8,7 @@ from typing import Any
 
 
 def finite(value: Any) -> Any:
-    """Write infinity and NaN in ``value``, also inside lists, as words. JSON has no numbers for them."""
+    """Write infinity and NaN in ``value``, also in lists, as words. JSON has no such numbers."""
     if isinstance(value, float) and not math.isfinite(value):
         return "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
     if isinstance(value, dict):
