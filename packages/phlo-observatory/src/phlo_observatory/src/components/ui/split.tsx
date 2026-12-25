@@ -361,9 +361,12 @@ export function Line({
   return (
     <li className="flex min-h-6 min-w-0 items-center gap-2 lg:min-h-5">
       {mark}
-      <span className="min-w-0 truncate">{children}</span>
+      {/* The name gives way first, down to a readable width. Then the value does. */}
+      <span className="min-w-32 flex-auto shrink-[999] truncate">
+        {children}
+      </span>
       {aside ? (
-        <span className="ml-auto min-w-0 truncate text-text-3">{aside}</span>
+        <span className="min-w-0 truncate text-text-3">{aside}</span>
       ) : null}
     </li>
   )
