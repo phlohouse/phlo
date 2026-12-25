@@ -38,6 +38,7 @@ def translate_dbt_project(
     check_only: bool = False,
     overwrite: bool = False,
     verify: bool = False,
+    as_json: bool = False,
 ) -> Invocation:
     """Run ``translate --from dbt`` against the project's dbt project."""
 
@@ -57,7 +58,7 @@ def translate_dbt_project(
     if not check_only and out is None:
         raise ValueError("translate needs an output directory or check_only=True")
     binary = require_binary(project_root, settings)
-    args = ["translate", "--from", "dbt"]
+    args = [*(["--json"] if as_json else []), "translate", "--from", "dbt"]
     if check_only:
         args.append("--check")
     if out is not None:

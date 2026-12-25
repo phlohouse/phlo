@@ -116,7 +116,8 @@ def _asset_key(model: WorkspaceModel, mode: str) -> str:
     return model.leaf_name if mode == "leaf" else model.name
 
 
-def _key_map(workspace: TransformWorkspace, mode: str) -> dict[str, str]:
+def asset_keys(workspace: TransformWorkspace, mode: str) -> dict[str, str]:
+    """Return the asset key of each model, refusing two models with one key."""
     keys: dict[str, str] = {}
     owners: dict[str, str] = {}
     for model in workspace.models:
@@ -469,7 +470,7 @@ def _column_lineage_metadata(
     if not isinstance(columns, list):
         return {}
 
-    keys = _key_map(workspace, settings.asset_key_mode)
+    keys = asset_keys(workspace, settings.asset_key)
     lineage: dict[str, list[Any]] = {}
     for column in columns:
         if not isinstance(column, dict):
@@ -561,7 +562,7 @@ def _run_models(
     if copy is not None:
         environment.update(state_environment(workspace))
     args.extend(["--jobs", str(settings.jobs)])
-    events = RunEvents(workspace, models, runtime, _key_map(workspace, settings.asset_key_mode))
+    events = RunEvents(workspace, models, runtime, asset_keys(workspace, settings.asset_key))
     events.start()
     try:
         if reads_answers(workspace, [model.name for model in models.values()]):
@@ -596,6 +597,8 @@ def _run_models(
         events.finish(error=str(refused), payload=None)
         raise refused
 
+    if invocation.ok:
+        payload = _with_other_tests(workspace, models, payload, adapter, settings, environment)
     status = payload.get("status")
     error = (
         f"phlo-transform run failed (exit {invocation.returncode}, status {status})"
@@ -611,6 +614,44 @@ def _run_models(
         },
         error=error,
     )
+
+
+def _with_other_tests(
+    workspace: TransformWorkspace,
+    models: dict[str, WorkspaceModel],
+    payload: dict[str, Any],
+    adapter: list[str],
+    settings: TransformSettings,
+    environment: dict[str, str | None],
+) -> dict[str, Any]:
+    """The report with the tests that a run leaves out, since they also read a model that the
+    run has nothing to do with. That model's table is there already."""
+    reported = {item.get("test") for item in payload.get("tests") or [] if isinstance(item, dict)}
+    left_out = [
+        test
+        for model in models.values()
+        for test in workspace.tests_for(model.name)
+        if test.name not in reported
+    ]
+    if not left_out:
+        return payload
+    names = sorted({target for test in left_out for target in test.targets})
+    select = [arg for name in names for arg in ("--select", name)]
+    found, _ = run_json(
+        workspace.binary,
+        ["test", *select, *adapter],
+        settings=settings,
+        root=workspace.root,
+        environment=environment,
+    )
+    wanted = {test.name for test in left_out}
+    ran = [item for item in (found or {}).get("tests") or [] if item.get("test") in wanted]
+    failed = any(item.get("status") != "passed" for item in ran)
+    return {
+        **payload,
+        "tests": [*(payload.get("tests") or []), *ran],
+        "status": "failed" if failed else payload.get("status"),
+    }
 
 
 def _run_with_answers(
@@ -798,8 +839,8 @@ def build_workspace_asset_specs(
     workspace = load_workspace(project_root, settings)
     if workspace is None:
         return []
-    mode = settings.asset_key_mode
-    keys = _key_map(workspace, mode)
+    mode = settings.asset_key
+    keys = asset_keys(workspace, mode)
     models = {keys[model.name]: model for model in workspace.models}
 
     def _group_runner(runtime: RuntimeContext, selected: frozenset[str]) -> RunGroupResult:
@@ -950,6 +991,7 @@ def build_transform_asset_specs(project_root: Path | None = None) -> list[AssetS
 __all__ = [
     "adapter_args",
     "adapter_invocation",
+    "asset_keys",
     "build_transform_asset_specs",
     "build_workspace_asset_specs",
     "has_dbt_project",

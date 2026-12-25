@@ -118,6 +118,8 @@ def test_setup_statements_register_secrets_before_attaching() -> None:
         'LOAD "ducklake"',
         'INSTALL "postgres"',
         'LOAD "postgres"',
+        'INSTALL "icu"',
+        'LOAD "icu"',
         "CREATE OR REPLACE TEMPORARY SECRET \"phlo_lake_0\" (TYPE s3, KEY_ID 'k', SECRET 'it''s')",
         "ATTACH 'ducklake:postgres:dbname=lake' AS \"lake\"",
         'USE "lake"."raw"',
@@ -276,13 +278,13 @@ def test_with_tls_duckdb_trusts_the_stacks_ca_bundle(tmp_path, monkeypatch) -> N
         EngineAttachment(alias="lake", path="warehouse", extensions=("iceberg",)),
         extension_directory="/ext",
     )
-    assert statements[3:6] == (
+    assert statements[5:8] == (
         'INSTALL "httpfs"',
         'LOAD "httpfs"',
         f"SET ca_cert_file = '{tmp_path / 'ca-bundle.crt'}'",
     )
     # Before the catalogue is attached over HTTPS.
-    assert statements.index(statements[5]) < statements.index("ATTACH 'warehouse' AS \"lake\"")
+    assert statements.index(statements[7]) < statements.index("ATTACH 'warehouse' AS \"lake\"")
 
 
 def test_without_tls_duckdb_keeps_its_own_ca_list(monkeypatch) -> None:

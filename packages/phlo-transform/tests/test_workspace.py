@@ -15,6 +15,7 @@ from phlo_transform.workspace import (
     WorkspaceModel,
     discover_workspaces,
     find_workspace,
+    load_source_assets,
     load_workspace,
 )
 
@@ -80,8 +81,6 @@ def test_load_workspace_parses_models_tests_and_sources(
 
 
 def test_source_asset_bindings_are_read_from_the_workspace(tmp_path: Path) -> None:
-    from phlo_transform.workspace import load_source_assets
-
     root = tmp_path / "workspace"
     root.mkdir()
     (root / "phlo.toml").write_text(
@@ -136,6 +135,25 @@ def test_a_schedule_that_would_start_nothing_is_refused(
 ) -> None:
     with pytest.raises(PhloCapabilitySetupError, match=problem):
         _scheduled_workspace(tmp_path, monkeypatch, list_payload, schedules)
+
+
+@pytest.mark.parametrize(
+    ("lines", "problem"),
+    [
+        (
+            '[phlo_transform.schedule]\n"*" = "0 6 * * *"',
+            r"\[phlo_transform.schedule\].*nothing reads",
+        ),
+        ('[phlo_transform.sources]\nraw.orders = "sling_orders"', "raw: name the asset in quotes"),
+    ],
+)
+def test_a_line_of_phlos_own_that_would_do_nothing_is_refused(
+    tmp_path: Path, lines: str, problem: str
+) -> None:
+    (tmp_path / "phlo.toml").write_text(f"[transform]\n\n{lines}\n")
+
+    with pytest.raises(PhloCapabilitySetupError, match=problem):
+        load_source_assets(tmp_path)
 
 
 def test_load_workspace_without_binary_returns_none(

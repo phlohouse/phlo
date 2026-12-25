@@ -17,7 +17,7 @@ from phlo.ai_functions.in_models import ModelTexts, engine_reader
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.cli.starts_runs import starts_runs
-from phlo.config.env import resolve_project_root
+from phlo.config.env import load_project_env, resolve_project_root
 from phlo.config.transformation import (
     KNOWN_PROVIDERS,
     active_transformation_provider,
@@ -26,7 +26,7 @@ from phlo.config.transformation import (
 )
 from phlo.plugins.base import cli_command_plugin_class
 
-from phlo_transform.assets import adapter_invocation
+from phlo_transform.assets import adapter_invocation, asset_keys
 from phlo_transform.authorization import get_transform_adapter
 from phlo_transform.binary import (
     Invocation,
@@ -69,12 +69,11 @@ def _require_workspace(settings: TransformSettings) -> TransformWorkspace:
     if workspace is None:
         raise user_error(
             "no phlo-transform workspace found",
-            missing=project_root / "workflows" / "transforms",
+            missing=project_root / "phlo.toml",
             details=[
-                "Create a workspace with: phlo-transform init",
-                "Or set PHLO_TRANSFORM_ROOT to an existing workspace",
+                "Create phlo.toml with the line [transform] in it, and put models in transforms/",
+                "Or set PHLO_TRANSFORM_ROOT to the folder that has one",
             ],
-            run="phlo-transform init",
         )
     return workspace
 
@@ -233,7 +232,9 @@ def install_cmd(output_json: bool, from_source: bool, force: bool) -> None:
 def check_cmd(as_json: bool) -> None:
     """Compile the workspace and print diagnostics."""
     settings = _settings()
-    _forward(_require_workspace(settings), "check", [], settings=settings, as_json=as_json)
+    workspace = _require_workspace(settings)
+    asset_keys(workspace, settings.asset_key)
+    _forward(workspace, "check", [], settings=settings, as_json=as_json)
 
 
 @transform_group.command("plan")
@@ -494,14 +495,8 @@ def translate_cmd(
         check_only=check_only,
         overwrite=overwrite,
         verify=verify,
+        as_json=as_json,
     )
-    if as_json:
-        click.echo(invocation.stdout.rstrip())
-        if invocation.stderr:
-            click.echo(invocation.stderr.rstrip(), err=True)
-        if not invocation.ok:
-            raise SystemExit(invocation.returncode)
-        return
     click.echo(invocation.stdout.rstrip())
     if invocation.stderr:
         click.echo(invocation.stderr.rstrip(), err=True)
@@ -519,6 +514,7 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     if unset == bool(provider):
         raise user_error("choose one provider or pass --unset", run="phlo transform use dbt")
     if unset:
+        _refuse_when_set_elsewhere(None)
         set_active_transformation_provider(None)
         if output_json:
             echo_json({"provider": None})
@@ -539,6 +535,7 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
                 f"Known names: {', '.join(KNOWN_PROVIDERS)}",
             ],
         )
+    _refuse_when_set_elsewhere(canonical)
     path = set_active_transformation_provider(canonical, _project_root())
     if output_json:
         echo_json({"provider": canonical, "written": str(path)})
@@ -546,7 +543,21 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     click.echo(f"Active transformation provider: {canonical}")
     click.echo(f"Wrote {path}")
     click.echo(
-        "Restart Dagster (phlo services restart --service dagster-code) for the orchestrated graph to reload."
+        "A running stack reloads its assets after: phlo services restart --service dagster-code"
+    )
+
+
+def _refuse_when_set_elsewhere(provider: str | None) -> None:
+    """Refuse a choice that ``PHLO_TRANSFORMATION_PROVIDER`` would overrule."""
+    configured = load_project_env(_project_root()).get("PHLO_TRANSFORMATION_PROVIDER")
+    if not configured or normalise_provider(configured) == provider:
+        return
+    raise user_error(
+        f"PHLO_TRANSFORMATION_PROVIDER is '{configured}', which counts before this choice",
+        details=[
+            f"Set it to '{provider}'" if provider else "Take it out",
+            "It is in phlo.yaml (under env), .phlo/.env, .phlo/.env.local or the shell",
+        ],
     )
 
 
@@ -568,7 +579,7 @@ def status_cmd(as_json: bool) -> None:
         "binary": str(binary) if binary else None,
         "binary_version": binary_version(binary, settings) if binary else None,
         "adapter": settings.adapter,
-        "asset_key_mode": settings.asset_key_mode,
+        "asset_key_mode": settings.asset_key,
         "models": len(workspace.models) if workspace else 0,
         "tests": len(workspace.tests) if workspace else 0,
     }

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
+from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from phlo_transform.settings import TransformSettings
 logger = get_logger(__name__)
 
 WORKSPACE_MARKER = "phlo.toml"
+_PROVIDER_TABLES = ("sources", "schedules")
 _SKIPPED_PARTS = {".phlo", ".venv", "dbt_packages", "node_modules", "target"}
 
 
@@ -105,6 +107,24 @@ class TransformWorkspace:
     sources: tuple[str, ...]
     source_assets: dict[str, str] = field(default_factory=dict)
     schedules: dict[str, str] = field(default_factory=dict)
+    _tests_of: dict[str, tuple[WorkspaceTest, ...]] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """Give each test to one model: the last one that is built of those it reads.
+
+        The others are built before the test can say anything.
+        """
+
+        depends_on = {model.name: model.depends_on for model in self.models}
+        depth: dict[str, int] = {}
+        for name in TopologicalSorter(depends_on).static_order():
+            depth[name] = max((depth[dep] + 1 for dep in depends_on.get(name, ())), default=0)
+        tests_of: dict[str, tuple[WorkspaceTest, ...]] = {}
+        for test in self.tests:
+            if test.targets:
+                last = max(test.targets, key=lambda name: (depth.get(name, 0), name))
+                tests_of[last] = (*tests_of.get(last, ()), test)
+        object.__setattr__(self, "_tests_of", tests_of)
 
     def cron_for(self, model_name: str) -> str | None:
         """Return the cron the project gives a model; the last pattern that fits decides."""
@@ -127,9 +147,9 @@ class TransformWorkspace:
         return next((model for model in self.models if model.name == name), None)
 
     def tests_for(self, model_name: str) -> tuple[WorkspaceTest, ...]:
-        """Return every test that targets a model."""
+        """Return the tests that run once a model is built."""
 
-        return tuple(test for test in self.tests if model_name in test.targets)
+        return self._tests_of.get(model_name, ())
 
     def test_sql(self, test: WorkspaceTest) -> str | None:
         """Return the query in ``tests/`` behind a test, or None when phlo-transform wrote it."""
@@ -214,7 +234,26 @@ def load_source_assets(root: Path) -> dict[str, str]:
     """
 
     sources = _provider_table(root, "sources")
-    return {str(source): asset for source, asset in sources.items() if isinstance(asset, str)}
+    if wrong := [source for source, asset in sources.items() if not isinstance(asset, str)]:
+        raise _unusable(
+            root,
+            "sources",
+            [f"{source}: name the asset in quotes" for source in wrong],
+            'Write a line such as "raw.orders" = "my_asset", with the table in quotes too',
+        )
+    return dict(sources)
+
+
+def _unusable(
+    root: Path, table: str, problems: list[str], suggestion: str
+) -> PhloCapabilitySetupError:
+    return PhloCapabilitySetupError(
+        capability="transform",
+        required=True,
+        message=f"[phlo_transform.{table}] in {root / WORKSPACE_MARKER} cannot be used: "
+        + "; ".join(problems),
+        suggestions=[suggestion],
+    )
 
 
 def _provider_table(root: Path, name: str) -> dict[str, Any]:
@@ -230,6 +269,13 @@ def _provider_table(root: Path, name: str) -> dict[str, Any]:
         )
         return {}
     section = payload.get("phlo_transform")
+    if isinstance(section, dict) and (unknown := sorted(section.keys() - _PROVIDER_TABLES)):
+        raise _unusable(
+            root,
+            unknown[0],
+            ["nothing reads it"],
+            f"Phlo reads {' and '.join(f'[phlo_transform.{known}]' for known in _PROVIDER_TABLES)}",
+        )
     table = section.get(name) if isinstance(section, dict) else None
     return table if isinstance(table, dict) else {}
 
@@ -251,13 +297,7 @@ def load_schedules(root: Path, models: tuple[WorkspaceModel, ...]) -> dict[str, 
         if not any(fnmatchcase(model.name, pattern) for model in models):
             problems.append(f"{pattern}: no model has a name like this")
     if problems:
-        raise PhloCapabilitySetupError(
-            capability="transform",
-            required=True,
-            message=f"[phlo_transform.schedules] in {root / WORKSPACE_MARKER} cannot be used: "
-            + "; ".join(problems),
-            suggestions=['Write a line such as "gold.*" = "0 6 * * *"'],
-        )
+        raise _unusable(root, "schedules", problems, 'Write a line such as "gold.*" = "0 6 * * *"')
     return {str(pattern): str(cron) for pattern, cron in schedules.items()}
 
 
@@ -362,8 +402,7 @@ def load_workspace(
                 + (f": {detail[-1]}" if detail else "")
             ),
             suggestions=[
-                f"Run: phlo-transform --root {root} check",
-                "Fix the reported diagnostics and retry",
+                "Fix what it names, then run: phlo transform check",
             ],
         )
     sources = tuple(
