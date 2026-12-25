@@ -9,6 +9,7 @@ without naming one.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -303,6 +304,19 @@ def adopt_cmd(
     _print_report(report, root)
 
 
+def _compiled_databases(project: Path) -> set[str]:
+    """The databases that dbt writes for ``ref()`` where the project chooses none."""
+    try:
+        manifest = json.loads((project / "target" / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {
+        node["database"]
+        for node in manifest.get("nodes", {}).values()
+        if node.get("database") and not node.get("config", {}).get("database")
+    }
+
+
 @click.command("portability")
 @click.argument("paths", nargs=-1, type=click.Path(exists=True, path_type=Path))
 @click.option(
@@ -346,6 +360,7 @@ def portability_cmd(
     selected = list(paths)
     inherited: dict[Path, dict[str, Any]] = {}
     hooks_of: tuple[Path, dict[str, Any]] | None = None
+    catalogs = _compiled_databases(get_settings().dbt_project_path) if compiled else set()
     if not selected:
         project = get_settings().dbt_project_path
         if compiled:
@@ -374,6 +389,7 @@ def portability_cmd(
             write=write,
             known=known_functions(write),
             inherited=inherited,
+            catalogs=catalogs,
         )
         if hooks_of is not None:
             issues.extend(project_hook_issues(*hooks_of, read=read_dialect, write=write))

@@ -361,3 +361,28 @@ def test_a_local_dbt_command_writes_the_profile_for_the_selected_engine(
     CliRunner().invoke(dbt_group, ["compile", "--local"])
 
     assert happened == ["discover", "profile"]
+
+
+def test_dbt_compile_installs_declared_packages_first(monkeypatch, tmp_path) -> None:
+    """Without them dbt reads no model, and no other phlo command installs them here."""
+    (tmp_path / "packages.yml").write_text("packages: [{local: ../shared}]\n", encoding="utf-8")
+    monkeypatch.setattr("phlo.application.discovery.discover_resources", lambda: None)
+    monkeypatch.setattr("phlo_dbt.cli_plugin.ensure_dbt_profile", lambda *_args, **_kw: None)
+    monkeypatch.setattr("phlo_dbt.cli_plugin._activated_dbt_projects", lambda: [tmp_path])
+    monkeypatch.setattr(
+        dbt_settings,
+        "get_settings",
+        lambda: SimpleNamespace(dbt_profiles_path_for=lambda _project: tmp_path),
+    )
+    ran: list[str] = []
+
+    def run(cmd, cwd=None, check=False, env=None):
+        ran.append(next(word for word in cmd if word in {"deps", "compile"}))
+        return CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr("phlo_dbt.cli_plugin.subprocess", SimpleNamespace(run=run))
+
+    result = CliRunner().invoke(dbt_group, ["compile", "--local"])
+
+    assert result.exit_code == 0, result.output
+    assert ran == ["deps", "compile"]

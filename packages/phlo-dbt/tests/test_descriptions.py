@@ -66,3 +66,17 @@ def test_a_model_without_a_file_gets_one(folder: Path) -> None:
 def test_a_model_of_another_tool_is_not_dbts(folder: Path) -> None:
     other = WordsFor("gold.a", "a", "transforms/a.sql", description="A.")
     assert plan_descriptions(folder.parents[1], [folder], other) is None
+
+
+def test_words_about_a_version_go_to_the_model_it_is_of(folder: Path) -> None:
+    (folder / "orders.sql").rename(folder / "orders_v2.sql")
+    (folder / "schema.yml").write_text(
+        "version: 2\nmodels:\n  - name: orders\n    versions: [{v: 1}, {v: 2}]\n"
+    )
+    said = WordsFor("marts.orders_v2", "orders_v2", "dbt/models/orders_v2.sql", description="Each.")
+
+    planned = plan_descriptions(folder.parents[1], [folder], said)
+
+    assert planned is not None
+    assert planned[0].path == "dbt/models/schema.yml"
+    assert "  - name: orders\n" in planned[0].content and "Each." in planned[0].content

@@ -43,6 +43,7 @@ from phlo.yaml_writer import dump_yaml
 
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.settings import get_settings
+from phlo_dbt.translator import DbtSpecTranslator
 
 logger = get_logger(__name__)
 
@@ -85,7 +86,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def _load_manifest_models(manifest_path: Path) -> dict[str, dict[str, Any]]:
-    """Load dbt models from ``manifest.json``, keyed by model name.
+    """Load dbt models from ``manifest.json``, keyed by the asset that builds each.
 
     Raises: click.ClickException when file read or JSON parsing fails.
     """
@@ -106,6 +107,7 @@ def _load_manifest_models(manifest_path: Path) -> dict[str, dict[str, Any]]:
         )
         raise click.ClickException(f"Invalid JSON in manifest: {manifest_path}") from e
 
+    translator = DbtSpecTranslator()
     models: dict[str, dict[str, Any]] = {}
     for unique_id, node in (manifest.get("nodes") or {}).items():
         if not isinstance(unique_id, str) or not unique_id.startswith("model."):
@@ -114,7 +116,7 @@ def _load_manifest_models(manifest_path: Path) -> dict[str, dict[str, Any]]:
             continue
         name = node.get("name")
         if isinstance(name, str) and name:
-            models[name] = node
+            models[translator.get_asset_key(node)] = node
     return models
 
 
