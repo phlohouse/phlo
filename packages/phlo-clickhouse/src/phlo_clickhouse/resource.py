@@ -58,6 +58,13 @@ _RETENTION_HISTORY_DETAIL = (
 )
 
 
+def plain_type(column_type: str) -> str:
+    """The type inside ``Nullable(...)`` and ``LowCardinality(...)``."""
+    while column_type.startswith(_TYPE_WRAPPERS):
+        column_type = column_type.split("(", 1)[1][:-1]
+    return column_type
+
+
 def _refuse_ref(ref: str | None) -> None:
     if ref not in (None, "", "main"):
         raise PhloConfigError(
@@ -338,19 +345,28 @@ class ClickHouseResource(TableStore):
 
         return self.command(sql)
 
+    def columns(self, table_name: str) -> list[tuple[str, str]] | None:
+        """Return the name and ClickHouse type of each column, or None without a table.
+
+        ``EXISTS`` fails without permission to see the table, where the system
+        tables would show nothing, so a hidden table never looks absent.
+        """
+        database, table = self.escaped_name(table_name)
+        if not int(self.command(f"EXISTS TABLE {database}.{table}")):
+            return None
+        rows = self.query(f"DESCRIBE TABLE {database}.{table}").rows
+        return [(str(row[0]), str(row[1])) for row in rows]
+
     def observe_table_state(
         self, *, table_name: str, override_ref: str | None = None
     ) -> TableStateObservation:
         """Report whether the table exists and a hash of its columns.
 
-        ``EXISTS`` fails without permission to see the table, where the system
-        tables would show nothing, so a hidden table never looks absent.
         ClickHouse keeps no table versions, so there is no revision.
         """
-        database, table = self.escaped_name(table_name)
-        if not int(self.command(f"EXISTS TABLE {database}.{table}")):
+        columns = self.columns(table_name)
+        if columns is None:
             return TableStateObservation(state="absent")
-        columns = [list(row[:2]) for row in self.query(f"DESCRIBE TABLE {database}.{table}").rows]
         return TableStateObservation(
             state="present",
             schema_hash=hashlib.sha256(
@@ -675,8 +691,7 @@ class ClickHouseResource(TableStore):
                 suggestions=["Name an existing date or timestamp column"],
             )
         column_type = types[column]
-        while column_type.startswith(_TYPE_WRAPPERS):
-            column_type = column_type.split("(", 1)[1][:-1]
+        column_type = plain_type(column_type)
         moment = cutoff.astimezone(UTC)
         if column_type.startswith("DateTime"):
             literal = f"toDateTime64('{moment.replace(tzinfo=None).isoformat(sep=' ')}', 6, 'UTC')"

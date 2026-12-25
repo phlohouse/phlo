@@ -102,15 +102,6 @@ _ICEBERG_TYPE_MAP: dict[type[IcebergType], str] = {
     BinaryType: "binary",
 }
 
-_SYSTEM_METADATA_FIELDS = {
-    "_dlt_load_id",
-    "_dlt_id",
-    "_phlo_ingested_at",
-    "_phlo_row_id",
-    "_phlo_partition_date",
-    "_phlo_run_id",
-}
-
 
 def _iceberg_promotes(current: str, desired: str) -> bool:
     """Whether Iceberg can change a column's type in place."""
@@ -284,20 +275,14 @@ class IcebergSchemaMigrator:
         table = catalog.load_table(table_name)
         current_schema = table.schema()
 
-        # Metadata columns (_dlt_*, _phlo_*) are injected by the ingestion
-        # pipeline and never appear in user-supplied schemas, so exclude them
-        # or every diff would report them as dropped.
-        current_fields: list[FieldSpec] = []
-        for f in current_schema.fields:
-            if f.name in _SYSTEM_METADATA_FIELDS:
-                continue
-            current_fields.append(
-                FieldSpec(
-                    name=f.name,
-                    dtype=_iceberg_type_to_dtype(f.field_type),
-                    nullable=f.required is False,
-                )
+        current_fields = [
+            FieldSpec(
+                name=f.name,
+                dtype=_iceberg_type_to_dtype(f.field_type),
+                nullable=f.required is False,
             )
+            for f in current_schema.fields
+        ]
 
         plan = plan_schema_migration(
             table_name=table_name,
