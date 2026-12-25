@@ -46,7 +46,7 @@ __all__ = [
 ]
 
 # Recovery follows the kind it recovers from; a test always goes out.
-_FOLLOWS = {"service_recovered": "service_unhealthy"}
+_FOLLOWS = {"service_recovered": "service_unhealthy", "computer_recovered": "computer_low"}
 
 
 # The project secret that `phlo alerts on` keeps the address in.
@@ -375,6 +375,11 @@ def collect_source_events(
         events.extend(found)
     if config is not None and "check_failed" in config.events:
         found, new_state["late_files"] = late_file_events(root, state.get("late_files") or {})
+        events.extend(found)
+    if config is not None and "computer_low" in config.events:
+        from phlo.alerts.computer import computer_events
+
+        found, new_state["computer"] = computer_events(root, state.get("computer") or {})
         events.extend(found)
     _ensure_discovered()
     for spec in get_capability_registry().list("alert_source"):

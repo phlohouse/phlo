@@ -892,7 +892,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="project",
     ),
     *_specs(
-        ("get_services", "v1_host_services"),
+        ("get_services", "v1_host_services", "v1_host_health"),
         action=CanonicalAction.SERVICE_READ.value,
         resource_type="service",
     ),

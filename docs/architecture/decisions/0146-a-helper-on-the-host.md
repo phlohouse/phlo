@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-23).
+Accepted (2026-12-23). Amended by [ADR 0189](0189-say-when-the-computer-runs-short.md), which has the helper read the whole computer, and keep a reading every five minutes.
 
 - Decision owner: Phlo project maintainers
 - Applies to `phlo.hostjobs`, `phlo helper`, the `helper` setting in `phlo.yaml`, `/api/v1/host-jobs`, `/api/v1/host-services`, `/api/v1/alerts`, the `host` resource type, `phlo alerts on` and `phlo alerts off`, and Observatory's Services page.

@@ -1070,6 +1070,32 @@ export function startApiFixture({
           },
         ],
       },
+      '/api/v1/host-health': {
+        seen_at: '2026-10-19T11:00:00Z',
+        mark: 'warn',
+        machines: [
+          {
+            id: 'computer',
+            mark: 'warn',
+            cores: 8,
+            memory: {
+              total_bytes: 17179869184,
+              used_bytes: 9663676416,
+              mark: 'ok',
+            },
+            processor: { percent: 21.4, mark: 'ok' },
+            disks: [
+              {
+                id: 'project',
+                total_bytes: 500000000000,
+                free_bytes: 31000000000,
+                mark: 'warn',
+              },
+            ],
+            history: [],
+          },
+        ],
+      },
       '/api/v1/semantic/by-day': semanticByDay(env),
       '/api/v1/alerts': { on: false, to: null, by_hand: false },
       '/api/v1/sources': {

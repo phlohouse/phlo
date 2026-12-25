@@ -307,8 +307,10 @@ def test_a_puddle_runs_only_added_tools_in_containers() -> None:
             project.phlo("restore", backup, "--confirm", backup, timeout=600)
             assert tables() == seen
 
-            # The API reaches the notebooks' container from outside of it.
-            project.phlo("services", "add", "notebooks", timeout=1800)
+            # The API reaches the notebooks' container from outside of it. The kernels'
+            # image is built from this checkout, as the released one can be older.
+            project.add("notebooks")
+            project.start("phlo-notebook-kernels", build=True, ready_timeout=900)
             assert _count_in_a_notebook(project) == "45"
             project.phlo("services", "remove", "notebooks", "--yes", timeout=300)
             project.phlo("services", "remove", "pgweb", "--yes", timeout=300)

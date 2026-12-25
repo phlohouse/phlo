@@ -5,7 +5,7 @@ from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from phlo.hostjobs import store, usage
+from phlo.hostjobs import health, store, usage
 from security_test_support import authenticated_client
 
 from phlo_api.api import operation_controls
@@ -136,6 +136,40 @@ def test_the_services_are_read_once_someone_looks(root):
     seen.seen_at = now - timedelta(hours=1)
     store.write_private(file, seen.model_dump_json())
     assert client.get("/api/v1/host-services").json()["items"] == []
+
+
+def test_everyone_who_sees_the_services_sees_how_full_the_computer_is(root):
+    client = authenticated_client("viewer")
+    nothing = {"seen_at": None, "mark": "unknown", "machines": []}
+    assert client.get("/api/v1/host-health", params={"look": False}).json() == nothing
+    assert not (root / usage._MARK).exists()
+    assert client.get("/api/v1/host-health").json() == nothing
+    assert (root / usage._MARK).exists()
+    now = datetime.now(UTC)
+    computer = health.Machine(
+        id="computer",
+        cores=8,
+        memory=health.Memory(total_bytes=16, used_bytes=6, mark="ok"),
+        processor=health.Processor(),
+        disks=[health.Disk(id="project", total_bytes=500, free_bytes=20, mark="warn")],
+    )
+    seen = health.Health(seen_at=now, machines=[computer])
+    health.keep_health(root, seen)
+    point = {"at": now.isoformat(), "memory_bytes": 7, "free_bytes": {"project": 20}}
+    reading = {"at": now.isoformat(), "machines": {"computer": point}}
+    store.write_private(root / store.RECORDS / "services-history.jsonl", json.dumps(reading))
+    answer = client.get("/api/v1/host-health").json()
+    [machine] = answer["machines"]
+    assert (answer["mark"], machine["mark"], machine["processor"]["percent"]) == (
+        "warn",
+        "warn",
+        None,
+    )
+    [past] = machine["history"]
+    assert (past["memory_bytes"], past["free_bytes"]) == (7, {"project": 20})
+    seen.seen_at = now - timedelta(hours=1)
+    health.keep_health(root, seen)
+    assert client.get("/api/v1/host-health").json() == nothing
 
 
 def test_a_look_waits_for_the_host_and_then_has_its_answer(root):

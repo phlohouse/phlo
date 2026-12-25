@@ -86,6 +86,50 @@ const servicesSchema = z.object({
 })
 export type HostServices = z.infer<typeof servicesSchema>
 
+/** Fine, getting full, as good as full, or not known. phlo decides, so every page says the same. */
+export const healthMarkSchema = z.enum(['ok', 'warn', 'bad', 'unknown'])
+const healthSchema = z.object({
+  seen_at: z.string().nullable(),
+  mark: healthMarkSchema,
+  /** The computer first. There is a second one where containers run in a virtual machine. */
+  machines: z.array(
+    z.object({
+      id: z.enum(['computer', 'containers']),
+      mark: healthMarkSchema,
+      cores: z.number().nullable(),
+      memory: z.object({
+        total_bytes: z.number().nullable(),
+        used_bytes: z.number().nullable(),
+        mark: healthMarkSchema,
+      }),
+      processor: z.object({
+        /** Of all cores together, so 100 is everything there is. */
+        percent: z.number().nullable(),
+        mark: healthMarkSchema,
+      }),
+      disks: z.array(
+        z.object({
+          /** The disk with the project, or the one where containers keep their data. */
+          id: z.enum(['project', 'containers']),
+          total_bytes: z.number().nullable(),
+          free_bytes: z.number().nullable(),
+          mark: healthMarkSchema,
+        }),
+      ),
+      /** The last 24 hours by half hour, oldest first. */
+      history: z.array(
+        z.object({
+          at: z.string(),
+          memory_bytes: z.number().nullable(),
+          cpu_percent: z.number().nullable(),
+          free_bytes: z.record(z.string(), z.number()),
+        }),
+      ),
+    }),
+  ),
+})
+export type HostHealth = z.infer<typeof healthSchema>
+
 const alertsSchema = z.object({
   on: z.boolean(),
   to: z.string().nullable(),
@@ -117,6 +161,22 @@ export const getHostServices = createServerFn({ method: 'GET' })
     )
     return read.state === 'available' ? read.data : { seen_at: null, items: [] }
   })
+
+const nothingSeen: HostHealth = { seen_at: null, mark: 'unknown', machines: [] }
+
+/** How full the lakehouse's computer is. `look` has it read every few seconds from now on. */
+export async function readHostHealth(
+  env: z.infer<typeof environmentSchema>,
+  look: boolean,
+) {
+  const read = await optionalRead(
+    phloApi(`api/v1/host-health?look=${look}`, healthSchema, { env }),
+  )
+  return read.state === 'available' ? read.data : nothingSeen
+}
+export const getHostHealth = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) => readHostHealth(env, true))
 
 /** The answer, or null for someone who may not see it. */
 export async function forAdmins<T>(answer: Promise<T>): Promise<T | null> {

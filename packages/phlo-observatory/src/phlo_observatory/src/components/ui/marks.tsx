@@ -67,6 +67,27 @@ export const StateMark = ({ tone }: { tone: MarkTone }) => (
   />
 )
 
+const fills: Record<MarkTone, string> = {
+  ok: 'bg-bar',
+  now: 'bg-bar',
+  none: 'bg-bar',
+  warn: 'bg-warn',
+  bad: 'bg-bad',
+}
+
+/** How full something is, from 0 to 1. The number stands beside it in words. */
+export const Meter = ({ share, tone }: { share: number; tone: MarkTone }) => (
+  <span
+    aria-hidden
+    className="block h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-line"
+  >
+    <span
+      className={cn('block h-full', fills[tone])}
+      style={{ width: `${100 * Math.min(1, Math.max(0, share))}%` }}
+    />
+  </span>
+)
+
 export type SpanBar = {
   name: string
   /** Where it starts and how long it is, as shares of the whole. Null when it did not run. */

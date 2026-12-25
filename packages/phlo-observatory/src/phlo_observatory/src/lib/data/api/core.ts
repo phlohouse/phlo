@@ -1,6 +1,7 @@
 /** Server functions for data shared by the app shell. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { readHostHealth } from './host'
 import { incidentSchema } from './incidents'
 import { readActivity } from './activity'
 import { getActionAvailability } from './action-availability'
@@ -116,6 +117,7 @@ export const getShell = createServerFn({ method: 'GET' })
       availability,
       extensions,
       adminSettings,
+      health,
     ] = await Promise.all([
       optionalPermittedRead(readActivity(env, '24h')),
       optionalPermittedRead(
@@ -143,6 +145,8 @@ export const getShell = createServerFn({ method: 'GET' })
       optionalPermittedRead(
         phloApi('api/v1/admin/settings', adminSettingsSchema),
       ),
+      // Every page asks, so this must not keep the computer looking all day.
+      optionalPermittedRead(readHostHealth(env, false)),
     ])
     const featureState =
       adminSettings.state === 'available'
@@ -158,6 +162,7 @@ export const getShell = createServerFn({ method: 'GET' })
       activity: activity.state === 'available' ? activity.data : null,
       services:
         serviceList.state === 'available' ? serviceList.data.items : null,
+      health: health.state === 'available' ? health.data : null,
       panelErrors: [activity, serviceList, incidents].flatMap(
         (result, index) =>
           result.state === 'unavailable' && !result.denied

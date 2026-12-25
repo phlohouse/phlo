@@ -9,6 +9,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
+from phlo.hostjobs.health import disk_mark
 from phlo.infrastructure.container_backend import ContainerBackend
 from phlo.infrastructure.container_disk import ContainerDisk, DiskUse, SharedUse
 from phlo.yaml_reader import load_yaml
@@ -47,10 +48,10 @@ def folder_bytes(path: Path) -> int:
     return total
 
 
-def disk(path: Path) -> dict[str, int]:
-    """How large the disk that holds ``path`` is, and what is left of it."""
+def disk(path: Path) -> dict[str, Any]:
+    """How large the disk that holds ``path`` is, what is left of it, and whether that is enough."""
     total, _used, free = shutil.disk_usage(path)
-    return {"total_bytes": total, "free_bytes": free}
+    return {"total_bytes": total, "free_bytes": free, "mark": disk_mark(free, total)}
 
 
 def _volume_owners(phlo_dir: Path) -> dict[str, str]:

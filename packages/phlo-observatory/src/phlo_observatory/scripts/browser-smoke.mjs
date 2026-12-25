@@ -267,6 +267,9 @@ async function lookAfter() {
   await press('Close')
   await browser('wait', '--text', 'There is nothing to gain')
   await capture('01zc-tidied')
+  await browser('open', `${base}/system-health?env=staging`)
+  await browser('wait', '--text', '31 GB free of 500 GB')
+  await capture('01zd-system-health')
   await typeInTerminal()
   const asked = fixture.requests
     .filter(

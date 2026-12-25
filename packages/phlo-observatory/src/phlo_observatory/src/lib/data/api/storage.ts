@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { phloApi } from './client'
-import { forAdmins, inEnv, lookSchema } from './host'
+import { forAdmins, healthMarkSchema, inEnv, lookSchema } from './host'
 
 const tableSchema = z.object({
   table: z.string(),
@@ -39,7 +39,11 @@ const placeSchema = z.object({
 export type Place = z.infer<typeof placeSchema>
 
 const storageSchema = z.object({
-  disk: z.object({ total_bytes: z.number(), free_bytes: z.number() }),
+  disk: z.object({
+    total_bytes: z.number(),
+    free_bytes: z.number(),
+    mark: healthMarkSchema,
+  }),
   places: z.array(placeSchema),
   problems: z.array(z.string()),
   // Why there are no tables to show, or the tables.

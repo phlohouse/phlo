@@ -735,7 +735,7 @@ class KernelRegistry:
             record.message = f"The kernel did not start: {exc}"[:2000]
             if self._folder(record.id).exists():
                 self._save(record)
-            raise
+            raise KernelsUnavailable(record.message) from exc
         record.state = "ready"
         record.message = None
         record.execution_count = 0

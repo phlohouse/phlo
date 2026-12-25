@@ -135,8 +135,31 @@ export function QuickActionsButton() {
 }
 
 /** What needs someone's attention in an area, how many, and the page that shows it. */
-export type NavBadge = { count: number; says: string; page: NavPage['to'] }
-export type NavBadges = Partial<Record<NavAreaId, NavBadge>>
+export type NavBadge = {
+  count: number
+  tone: 'bad' | 'warn'
+  says: string
+  page: NavPage['to']
+}
+/** Only what needs someone, so an area that is fine has none. */
+export type NavBadges = Partial<Record<NavAreaId, Array<NavBadge>>>
+
+/** One number for all that needs someone in an area. */
+export const ofWholeArea = (badges: Array<NavBadge> = []) =>
+  badges.length
+    ? {
+        count: badges.reduce((sum, { count }) => sum + count, 0),
+        tone: badges.some(({ tone }) => tone === 'bad')
+          ? ('bad' as const)
+          : ('warn' as const),
+        says: badges.map(({ says }) => says).join(', '),
+      }
+    : null
+
+export const badgeTones = {
+  bad: 'bg-bad text-white',
+  warn: 'bg-warn-wash text-warn-ink',
+}
 
 /** Where someone is in the menu. */
 export function useCurrentPage(menu: Array<NavArea>) {
@@ -170,11 +193,14 @@ export function NavPageLink({
   )
 }
 
-function CountBadge({ count, says }: NavBadge) {
+function CountBadge({ count, tone, says }: Omit<NavBadge, 'page'>) {
   return (
     <span
       title={says}
-      className="ml-auto rounded-[5px] bg-bad px-1.5 py-px text-xs text-white"
+      className={cn(
+        'ml-auto rounded-[5px] px-1.5 py-px text-xs',
+        badgeTones[tone],
+      )}
     >
       <span aria-hidden>{count}</span>
       <span className="sr-only">{says}</span>
@@ -192,21 +218,19 @@ function Area({
   area,
   env,
   current,
-  badge,
+  badges = [],
 }: {
   area: NavArea
   env: Env
   current: ReturnType<typeof useCurrentPage>
-  badge?: NavBadge
+  badges?: Array<NavBadge>
 }) {
   const first = area.pages[0]
   if (!first) return null
   const here = current?.area === area.id
   const alone = area.pages.length === 1
-  const needed = badge && badge.count > 0 ? badge : undefined
-  // With the pages in sight, the number sits beside the one it is about.
-  const beside =
-    here && !alone && area.pages.some((page) => page.to === needed?.page)
+  // With the pages in sight, each number sits beside the one it is about.
+  const needed = here && !alone ? null : ofWholeArea(badges)
   return (
     <li>
       <NavPageLink
@@ -221,12 +245,13 @@ function Area({
       >
         <area.Icon className="size-4 shrink-0" strokeWidth={1.7} />
         {area.label}
-        {needed && !beside ? <CountBadge {...needed} /> : null}
+        {needed ? <CountBadge {...needed} /> : null}
       </NavPageLink>
       {here && !alone ? (
         <ul className="my-1 ml-[17px] flex list-none flex-col gap-0.5 border-l border-border p-0 pl-2">
           {area.pages.map((page) => {
             const on = current.page === pageKey(page)
+            const badge = badges.find(({ page: about }) => about === page.to)
             return (
               <li key={pageKey(page)}>
                 <NavPageLink
@@ -236,7 +261,7 @@ function Area({
                   className={cn(subCls, on && onCls)}
                 >
                   <span className="min-w-0 truncate">{page.label}</span>
-                  {needed?.page === page.to ? <CountBadge {...needed} /> : null}
+                  {badge ? <CountBadge {...badge} /> : null}
                 </NavPageLink>
               </li>
             )
@@ -327,7 +352,7 @@ export function Sidebar({
               area={area}
               env={env}
               current={current}
-              badge={badges[area.id]}
+              badges={badges[area.id]}
             />
           ))}
         </ul>
