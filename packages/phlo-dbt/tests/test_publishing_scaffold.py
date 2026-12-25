@@ -152,3 +152,23 @@ def test_scaffold_command_maps_tables_to_schema(
         ]
         == expected_table
     )
+
+
+def test_scaffold_names_the_asset_of_each_version(tmp_path: Path) -> None:
+    from click.testing import CliRunner
+
+    from phlo_dbt.cli_publishing import publishing
+
+    manifest = tmp_path / "manifest.json"
+    nodes = {
+        f"model.test.mrt_a.v{version}": {"name": "mrt_a", "version": version} for version in (1, 2)
+    }
+    manifest.write_text(json.dumps({"nodes": nodes}))
+    options = ["--manifest", str(manifest), "--source", "demo", "--dry-run"]
+
+    result = CliRunner().invoke(publishing, ["scaffold", *options])
+
+    assert result.exit_code == 0, result.output
+    entry = yaml.safe_load(result.output)["publishing"]["demo"]
+    assert entry["dependencies"] == ["mrt_a_v1", "mrt_a_v2"]
+    assert entry["tables"] == {"mrt_a_v1": "ref:mrt_a_v1", "mrt_a_v2": "ref:mrt_a_v2"}

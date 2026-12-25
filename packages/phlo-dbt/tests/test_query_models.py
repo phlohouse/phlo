@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -105,3 +106,45 @@ def test_braces_in_a_query_are_no_template_of_dbt(project: Path) -> None:
     content = _plan(project, sql=sql)[0].content.split("\n\n", 1)[1]
     assert "'%{{ env_var(1) }}%'" in Template(content).render()
     assert "'{%{#'" in Template(content).render()
+
+
+def test_only_what_dbt_builds_becomes_a_ref(project: Path) -> None:
+    dbt = project / "workflows/transforms/dbt"
+    for name in ("orders", "dim_v2", "sales"):
+        (dbt / f"models/{name}.sql").write_text("select 1")
+
+    def node(name: str, table: str, file: str, **more: object) -> dict:
+        return {
+            "resource_type": "model",
+            "name": name,
+            "schema": "gold",
+            "alias": table,
+            "relation_name": f"lake.gold.{table}",
+            "original_file_path": f"models/{file}.sql",
+            **more,
+        }
+
+    nodes = [
+        node("orders", "orders", "orders"),
+        node("dim", "dim_v2", "dim_v2", version=2),
+        node("sales", "renamed", "sales"),
+    ]
+    (dbt / "target").mkdir()
+    (dbt / "target/manifest.json").write_text(
+        json.dumps({"nodes": {str(index): item for index, item in enumerate(nodes)}})
+    )
+
+    def model(sql: str) -> str:
+        body = _plan(project, sql=sql)[0].content.split("\n\n", 1)[1]
+        return " ".join(body.split())
+
+    assert model("SELECT * FROM gold.orders") == "SELECT * FROM {{ ref('orders') }}"
+    assert model("SELECT * FROM gold.dim_v2") == "SELECT * FROM {{ ref('dim', v=2) }}"
+    assert model("SELECT * FROM gold.renamed") == "SELECT * FROM {{ ref('sales') }}"
+    # Tables called like a model, that are not it.
+    assert model("SELECT * FROM raw.orders") == "SELECT * FROM raw.orders"
+    assert model("SELECT * FROM bronze.orders") == "SELECT * FROM {{ source('raw', 'orders') }}"
+    assert (
+        model("WITH orders AS (SELECT 1 AS id) SELECT * FROM orders")
+        == "WITH orders AS ( SELECT 1 AS id ) SELECT * FROM orders"
+    )

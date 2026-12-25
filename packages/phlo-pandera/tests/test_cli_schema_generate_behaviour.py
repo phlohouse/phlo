@@ -376,3 +376,27 @@ def test_rejects_sources_without_a_partition_date_parameter(sources) -> None:
 
     assert result.exit_code != 0
     assert "expected (partition_date: str)" in result.output
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        "class RawOrders:\n    order_id: str\n",
+        '"""Shop."""\n\nfrom __future__ import annotations\n\nfrom pandera.pandas import Field\n',
+    ],
+)
+def test_update_imports_the_types_the_class_needs(sources, existing: str) -> None:
+    @_ingestion(table_name="orders", unique_key="order_id")
+    def orders(partition_date: str):
+        return [{"order_id": 1, "at": datetime(2025, 1, 1, tzinfo=UTC), "price": Decimal("1.5")}]
+
+    sources.orders = orders
+    out_file = Path("workflows/schemas/shop.py")
+    out_file.parent.mkdir(parents=True)
+    out_file.write_text(existing)
+
+    result = _generate("--from", f"{MODULE}:orders", "--domain", "shop", "--update")
+
+    assert result.exit_code == 0, result.output
+    module = _import_generated(out_file.read_text())
+    assert set(module.RawOrders.to_schema().columns) == {"order_id", "at", "price"}

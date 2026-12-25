@@ -78,9 +78,15 @@ def query_cmd(
         ReadOnlyQueryRejected,
         ReadOnlyQueryUnavailable,
     )
+    from phlo.exceptions import PhloCapabilitySetupError
     from phlo.semantic.run import list_tables, resolve_semantic_engine, run_sql
 
-    discover_capabilities()
+    try:
+        discover_capabilities()
+    except PhloCapabilitySetupError as exc:
+        # Assets that do not load, such as a dbt model with a mistake in it, are
+        # no reason to keep people from their tables. The engines come first.
+        click.echo(f"Warning: a part of the project does not load. {exc.message}", err=True)
     statement = warning = None
     try:
         selected = resolve_semantic_engine(env, engine)

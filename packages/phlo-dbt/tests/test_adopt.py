@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -185,6 +186,30 @@ def test_portability_checks_several_engines(tmp_path: Path) -> None:
     assert result.exit_code == 1
     assert "Trino: 1 statement(s) to change" in result.output
     assert "Snowflake: all 1 SQL file(s) run unchanged." in result.output
+
+
+def test_portability_of_compiled_sql_accepts_the_database_dbt_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Compiled SQL always names a database; only one that a person chose is a problem."""
+    compiled = tmp_path / "target" / "compiled"
+    compiled.mkdir(parents=True)
+    node = {"database": "lake", "config": {"database": None}}
+    manifest = {"nodes": {"model.shop.orders": node}}
+    (tmp_path / "target" / "manifest.json").write_text(json.dumps(manifest))
+    (compiled / "orders.sql").write_text('select id from "lake"."raw"."orders"\n')
+    monkeypatch.setattr(
+        "phlo_dbt.settings.get_settings", lambda: SimpleNamespace(dbt_project_path=tmp_path)
+    )
+    command = ["--compiled", "--from", "duckdb", "--to", "duckdb"]
+
+    accepted = CliRunner().invoke(cli_adopt.portability_cmd, command)
+    (compiled / "orders.sql").write_text("select id from other.raw.orders\n")
+    refused = CliRunner().invoke(cli_adopt.portability_cmd, command)
+
+    assert accepted.exit_code == 0, accepted.output
+    assert refused.exit_code == 1
+    assert "names a database directly" in refused.output
 
 
 def test_portability_json(tmp_path: Path) -> None:

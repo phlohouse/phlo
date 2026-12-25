@@ -2,8 +2,8 @@
 
 The model belongs in ``workflows/transforms/dbt/models/queries/<name>.sql`` with
 a small ``.yml`` describing where it came from. Tables the SQL reads become
-``ref()`` when the project already has a dbt model of that name, ``source()``
-when a dbt source declares them, and plain ``schema.table`` otherwise, so the
+``ref()`` when dbt builds them, ``source()`` when a dbt source declares them,
+and plain ``schema.table`` otherwise, so the
 model keeps its lineage wherever dbt can see it. Nothing is overwritten: an
 existing model of the same name is a conflict.
 
@@ -13,6 +13,7 @@ can plan a promotion without loading dbt.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -25,6 +26,7 @@ from phlo.capabilities.model_promotion import (
     PromotedFile,
 )
 from phlo.capabilities.read_only_query import unreadable_sql
+from phlo.sql_changes import is_cte
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
@@ -38,6 +40,23 @@ _MODEL = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 def _models(project: Path) -> set[str]:
     root = project / DBT_ROOT / "models"
     return {file.stem for file in root.rglob("*.sql")} if root.is_dir() else set()
+
+
+def _built(project: Path) -> tuple[dict[tuple[str, str], str], set[str]]:
+    """What dbt's manifest says it builds: (schema, table) -> ref, and the names in it."""
+    try:
+        manifest = json.loads((project / DBT_ROOT / "target/manifest.json").read_text())
+        nodes = [node for node in manifest["nodes"].values() if node.get("relation_name")]
+    except (OSError, ValueError, KeyError, AttributeError):
+        return {}, set()
+    refs: dict[tuple[str, str], str] = {}
+    for node in nodes:
+        if node.get("resource_type") in {"model", "seed", "snapshot"}:
+            version = node.get("version")
+            which = "" if version is None else f", v={version!r}"
+            table = (str(node["schema"]).lower(), str(node.get("alias") or node["name"]).lower())
+            refs[table] = f"{{{{ ref('{node['name']}'{which}) }}}}"
+    return refs, {Path(str(node.get("original_file_path"))).stem for node in nodes}
 
 
 def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
@@ -62,25 +81,6 @@ def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
     return found
 
 
-def _is_part(table: Any) -> bool:
-    """Whether ``table`` is a WITH of the query, and no table of the lakehouse."""
-    if table.db:
-        return False
-    node, inside = table.parent, None
-    while node is not None:
-        around = node.args.get("with_")
-        for cte in around.expressions if around else ():
-            if cte is inside and not around.args.get("recursive"):
-                # It reads a table of its own name, and those after it are not there yet.
-                break
-            if cte.alias.lower() == table.name.lower():
-                return True
-        if node.key == "cte":
-            inside = node
-        node = node.parent
-    return False
-
-
 def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     """Rewrite table references for dbt and return the model body."""
     from sqlglot import exp, parse_one
@@ -93,22 +93,26 @@ def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
     if not isinstance(statement, exp.Query):
         raise ModelPromotionInvalid("Only a read-only query can become a model.")
     models, sources = _models(project), _sources(project)
-    parts = {id(table) for table in statement.find_all(exp.Table) if _is_part(table)}
+    built, known = _built(project)
     replacements: dict[str, str] = {}
     for index, table in enumerate(list(statement.find_all(exp.Table))):
         reference = table.args.get("catalog")
         if reference is not None and reference.name != catalog:
             raise ModelPromotionInvalid("The SQL reads a catalog outside this environment.")
         schema, name = table.db.lower(), table.name.lower()
-        if not name or id(table) in parts:
+        if not name or is_cte(table):
             continue
-        # A source names the schema too, so it is the closer match of the two.
-        if (schema, name) in sources:
+        if (schema, name) in built:
+            jinja = built[(schema, name)]
+        elif (schema, name) in sources:
             source, source_table = sources[(schema, name)]
             jinja = f"{{{{ source('{source}', '{source_table}') }}}}"
-        elif name in models:
+        elif name in models and not (schema and name in known):
+            # Not in the manifest yet, or the SQL leaves out where it is. A model
+            # that dbt builds in another schema is not this table.
             jinja = f"{{{{ ref('{name}') }}}}"
         else:
+            # Not dbt's: it stays as written, without the catalog.
             table.set("catalog", None)
             continue
         token = f"__phlo_ref_{index}__"
@@ -131,8 +135,8 @@ class DbtModelPromotion:
 
     label = "dbt"
     notes = (
-        "Tables become ref() when the project has a dbt model of that name, source() "
-        "when a source declares them, and stay as schema.table otherwise."
+        "Tables become ref() when dbt builds them, source() when a source declares "
+        "them, and stay as schema.table otherwise."
     )
 
     def plan(

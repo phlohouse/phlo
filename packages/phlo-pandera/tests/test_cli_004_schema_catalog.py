@@ -9,6 +9,7 @@ Tests cover:
 
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -514,6 +515,19 @@ class TestClassifySchemaChange:
         assert classification == "BREAKING"
         assert any("Type changes" in detail for detail in details)
 
+    def test_nulls_decide_whether_a_change_breaks(self):
+        """A column may start to allow nulls, not stop; and a new one must allow them."""
+        ids = {"id": "int"}
+        both = {"id": "int", "name": "str"}
+
+        assert classify_schema_change(ids, ids, old_nullable=["id"], new_nullable=[]) == (
+            "BREAKING",
+            ["No longer accepts nulls: id"],
+        )
+        assert classify_schema_change(ids, ids, new_nullable=["id"])[0] == "SAFE"
+        assert classify_schema_change(ids, both, new_nullable=[])[0] == "BREAKING"
+        assert classify_schema_change(ids, both, new_nullable=["name"])[0] == "SAFE"
+
     def test_no_change(self):
         """Test classification when schemas are identical."""
         schema = {"id": "int", "name": "str"}
@@ -522,3 +536,66 @@ class TestClassifySchemaChange:
 
         assert classification == "SAFE"
         assert "No changes" in " ".join(details)
+
+
+SHOP_SCHEMA = """
+from datetime import datetime
+
+from pandera.pandas import Field
+
+from phlo_pandera.schemas import PhloSchema
+
+
+class ShopOrders(PhloSchema):
+    order_id: int = Field(ge=1, description="Number on the receipt")
+    note: str | None = Field(nullable=True)
+    bought_at: datetime
+"""
+
+
+@pytest.fixture
+def shop(tmp_path: Path) -> dict[str, str]:
+    folder = tmp_path / "schemas"
+    folder.mkdir()
+    (folder / "shop_orders.py").write_text(SHOP_SCHEMA)
+    return {"PHLO_SCHEMA_SEARCH_PATHS": str(tmp_path)}
+
+
+def test_schema_inspect_says_what_the_schema_says(shop) -> None:
+    result = CliRunner().invoke(cli, ["schema", "inspect", "ShopOrders", "--json"], env=shop)
+
+    assert result.exit_code == 0, result.output
+    fields = {field["name"]: field for field in json.loads(result.output)["data"]["fields"]}
+    assert fields["order_id"]["description"] == "Number on the receipt"
+    assert fields["order_id"]["constraints"] == ["greater_than_or_equal_to(1)"]
+    assert (fields["order_id"]["nullable"], fields["note"]["nullable"]) == (False, True)
+
+
+def test_schema_inspect_iceberg_has_the_types_phlo_creates(shop) -> None:
+    result = CliRunner().invoke(cli, ["schema", "inspect", "ShopOrders", "--iceberg"], env=shop)
+
+    shown = " ".join(re.sub(r"[^\w:]", " ", result.output).split())
+    shown = re.sub(r" \d+ ", " ", shown.partition("Iceberg Schema")[2])
+    assert "order_id: type: long required: true" in shown
+    assert "note: type: string required: false" in shown
+    assert "bought_at: type: timestamptz required: true" in shown
+
+
+def test_schema_diff_sees_a_column_that_stops_taking_nulls(shop, tmp_path: Path) -> None:
+    old = tmp_path / "old.py"
+    old.write_text(SHOP_SCHEMA.replace("bought_at: datetime", "bought_at: datetime | None"))
+
+    result = CliRunner().invoke(
+        cli, ["schema", "diff", "ShopOrders", "--old", str(old), "--json"], env=shop
+    )
+
+    data = json.loads(result.output)["data"]
+    assert data["classification"] == "BREAKING"
+    assert data["details"] == ["No longer accepts nulls: bought_at"]
+
+
+def test_schema_diff_says_why_it_cannot_read_the_old_schema(shop) -> None:
+    result = CliRunner().invoke(cli, ["schema", "diff", "ShopOrders", "--old", "nope"], env=shop)
+
+    assert result.exit_code != 0
+    assert "Reason:" in result.output

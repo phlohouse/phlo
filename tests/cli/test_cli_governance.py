@@ -249,6 +249,13 @@ def test_governance_check_bad_module_is_clean_error(tmp_path: Path) -> None:
     assert "Traceback" not in result.output
 
 
+def test_governance_check_missing_module_is_clean_error() -> None:
+    result = CliRunner().invoke(governance_group, ["check", "--module", "no_such.workflow"])
+
+    assert result.exit_code == 1
+    assert "Could not load governance module: no_such.workflow" in result.output
+
+
 def test_governance_group_is_registered_on_root_cli() -> None:
     result = CliRunner().invoke(cli, ["governance", "check", "--json"])
 

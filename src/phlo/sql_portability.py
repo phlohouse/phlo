@@ -171,8 +171,10 @@ _JINJA_CONFIG_START = re.compile(r"\{\{-?\s*config\s*\(")
 _JINJA_CONFIG_END = re.compile(r"\s*-?\}\}")
 _JINJA_RELATION = re.compile(r"\{\{-?\s*(?:(?:ref|source)\s*\(.*?\)|this)\s*-?\}\}", re.DOTALL)
 _JINJA_EXPRESSION = re.compile(r"\{\{.*?\}\}", re.DOTALL)
+_JINJA_KEPT = re.compile(rf"{_JINJA_COMMENT.pattern}|{_JINJA_EXPRESSION.pattern}", re.DOTALL)
 _PLACEHOLDER = "phlo_jinja_{}_"
-_PLACEHOLDER_RE = re.compile(r"\bphlo_jinja_(\d+)_\b")
+_COMMENT_PLACEHOLDER = "/* phlo_comment_{}_ */"
+_PLACEHOLDER_RE = re.compile(r"/\* phlo_comment_(\d+)_ \*/|\bphlo_jinja_(\d+)_\b")
 _STRATEGY = re.compile(r"\bincremental_strategy\s*=\s*(?:'([^']*)'|\"([^\"]*)\"|\S)")
 _MATERIALIZED = re.compile(r"\bmaterialized\s*=\s*['\"]([^'\"]+)['\"]")
 _UNIQUE_KEY = re.compile(r"\bunique_key\s*=")
@@ -218,10 +220,16 @@ def config_call_spans(sql: str) -> list[tuple[int, int]]:
 
     Parentheses and quotes are balanced, so a value that holds Jinja of its
     own (``post_hook="delete from {{ ref('log') }}"``) stays inside its call.
+    A call inside a ``{# #}`` comment is none.
     """
     spans: list[tuple[int, int]] = []
+    comments = [comment.span() for comment in _JINJA_COMMENT.finditer(sql)]
     position = 0
     while match := _JINJA_CONFIG_START.search(sql, position):
+        commented = next((end for start, end in comments if start < match.start() < end), None)
+        if commented is not None:
+            position = commented
+            continue
         depth, quote, index = 1, "", match.end()
         while index < len(sql) and depth:
             char = sql[index]
@@ -383,6 +391,10 @@ def _render(tree: exp.Expr, dialect: str, *, pretty: bool = False) -> str:
     return tree.sql(dialect=dialect, unsupported_level=ErrorLevel.RAISE, pretty=pretty)
 
 
+# sqlglot writes a quote in a string as \' for engines that read both \' and ''.
+_ESCAPED_QUOTE = re.compile(r"(?<!\\)((?:\\\\)*)\\'")
+
+
 def _shown(sql: str) -> str:
     """The target form as shown to people: placeholders read as the dbt call they stand for."""
     return sql.replace("phlo_relation", "{{ ref(...) }}")
@@ -435,7 +447,7 @@ def _called_names(sql: str, read: str) -> dict[int, set[str]]:
     return found
 
 
-def _syntax_issues(tree: exp.Expr, write: str) -> list[str]:
+def _syntax_issues(tree: exp.Expr, write: str, catalogs: Collection[str] = ()) -> list[str]:
     """Syntax in ``tree`` that ``write`` lacks or reads differently."""
     reasons: list[str] = []
     if write not in _STAR_MODIFIERS:
@@ -468,7 +480,7 @@ def _syntax_issues(tree: exp.Expr, write: str) -> list[str]:
             )
             break
     for table in tree.find_all(exp.Table):
-        if table.args.get("catalog") is not None:
+        if table.catalog and table.catalog not in catalogs:
             reasons.append(
                 f"names a database directly ({table.sql()}); "
                 "use source() or ref() so the lakehouse catalogue is used"
@@ -560,8 +572,12 @@ def _statement_issues(
     write: str,
     called: Collection[str] = (),
     known: Collection[str] = (),
+    escapes_quotes: bool = False,
+    catalogs: Collection[str] = (),
 ) -> list[PortabilityIssue]:
-    issues = [PortabilityIssue(source, index, reason) for reason in _syntax_issues(tree, write)]
+    issues = [
+        PortabilityIssue(source, index, reason) for reason in _syntax_issues(tree, write, catalogs)
+    ]
     if _divides_whole_numbers(tree, read, write):
         issues.append(
             PortabilityIssue(
@@ -606,14 +622,17 @@ def _statement_issues(
         return issues
     try:
         with _quiet_sqlglot():
-            reparsed = sqlglot.parse_one(_render(tree, read), read=write)
+            written = _render(tree, read)
+            if not escapes_quotes:
+                written = _ESCAPED_QUOTE.sub(r"\1''", written)
+            reparsed = sqlglot.parse_one(written, read=write)
         if isinstance(reparsed, exp.Command) and not isinstance(tree, exp.Command):
             raise ParseError("only read as an opaque command")
         _drop_added_quotes(reparsed, tree)
         # Reported by _syntax_issues; the read dialect may also drop a precision given.
         _keep_microseconds(reparsed, write)
         as_written = _render(reparsed, write)
-    except (ParseError, UnsupportedError):
+    except SqlglotError:
         issues.append(
             PortabilityIssue(
                 source,
@@ -757,12 +776,14 @@ def check_sql(
     source: str = "<sql>",
     known: Collection[str] = (),
     inherited: Mapping[str, Any] | None = None,
+    catalogs: Collection[str] = (),
 ) -> list[PortabilityIssue]:
     """Return the statements in ``sql`` (written for ``read``) that would not run
     the same way on ``write``.
 
     ``inherited`` is the model's dbt config from outside the file (see
     ``incremental_settings``), so a strategy set in properties is seen.
+    ``catalogs`` are databases that the SQL may name, as compiled SQL does.
     """
     issues = _config_issues(sql, source, read, write, inherited or {})
     issues.extend(_config_hook_issues(sql, read=read, write=write, source=source))
@@ -793,6 +814,8 @@ def check_sql(
                 write=write,
                 called=called.get(index, set()),
                 known=known,
+                escapes_quotes="\\'" in sql,
+                catalogs=catalogs,
             )
         )
     return issues
@@ -836,22 +859,23 @@ def _protect_jinja(sql: str) -> tuple[str, list[str], list[str]]:
     """Swap ``{{ }}`` expressions for placeholders and lift out ``config()`` calls."""
     configs = config_calls(sql)
     sql = replace_config_calls(sql, lambda _call: "")
-    sql = _JINJA_COMMENT.sub(lambda match: "/*" + match.group(0)[2:-2] + "*/", sql)
     expressions: list[str] = []
 
     def swap(match: re.Match[str]) -> str:
         expressions.append(match.group(0))
-        return _PLACEHOLDER.format(len(expressions) - 1)
+        # A Jinja comment stays one: as a SQL comment, dbt would run the calls in it.
+        kind = _COMMENT_PLACEHOLDER if match.group(0).startswith("{#") else _PLACEHOLDER
+        return kind.format(len(expressions) - 1)
 
-    return _JINJA_EXPRESSION.sub(swap, sql), expressions, configs
+    return _JINJA_KEPT.sub(swap, sql), expressions, configs
 
 
 def _restore_jinja(sql: str, expressions: Sequence[str]) -> str | None:
     """Put the expressions back; ``None`` when a rewrite lost or copied one."""
-    seen = [int(number) for number in _PLACEHOLDER_RE.findall(sql)]
+    seen = [int(comment or expression) for comment, expression in _PLACEHOLDER_RE.findall(sql)]
     if sorted(seen) != list(range(len(expressions))):
         return None
-    return _PLACEHOLDER_RE.sub(lambda match: expressions[int(match.group(1))], sql)
+    return _PLACEHOLDER_RE.sub(lambda match: expressions[int(match[1] or match[2])], sql)
 
 
 def _ported_configs(
@@ -962,10 +986,12 @@ def check_paths(
     write: str,
     known: Collection[str] = (),
     inherited: Mapping[Path, Mapping[str, Any]] | None = None,
+    catalogs: Collection[str] = (),
 ) -> tuple[int, list[PortabilityIssue]]:
     """Check every ``.sql`` file under ``paths``; return (files checked, issues).
 
     ``inherited`` maps a model file to its dbt config from outside the file.
+    ``catalogs`` are databases that the SQL may name (see ``check_sql``).
     """
     files = sql_files(paths)
     issues: list[PortabilityIssue] = []
@@ -978,6 +1004,7 @@ def check_paths(
                 source=str(file),
                 known=known,
                 inherited=(inherited or {}).get(file),
+                catalogs=catalogs,
             )
         )
     return len(files), issues

@@ -87,6 +87,8 @@ def emit_build_artifacts(
     """Record the build's dbt artifacts for the run; never raises."""
     if not project_id or not run_id:
         return
+    # One run can hold several builds, and a build can be tried again.
+    build = asset_key or artifact_path.name
     artifacts = []
     for name in _ARTIFACT_FILES:
         path = artifact_path / name
@@ -95,14 +97,14 @@ def emit_build_artifacts(
             continue
         artifacts.append(
             {
-                "artifact_id": f"{attempt}:dbt:{asset_key or 'run'}:{name}",
+                "artifact_id": f"{attempt}:dbt:{build}:{name}:{checksum[:12]}",
                 "artifact_kind": f"dbt_{name.removesuffix('.json')}",
                 "uri": path.resolve().as_uri(),
                 "content_type": "application/json",
                 "checksum": checksum,
                 "resource_identity": {
                     "resource_type": "dbt_artifact",
-                    "resource_id": f"{asset_key or 'run'}:{name}",
+                    "resource_id": f"{build}:{name}",
                     "tenant": project_id,
                     "attributes": {},
                 },

@@ -68,8 +68,18 @@ def _entries(folder: Path, name: str) -> Iterator[tuple[Path, int, dict[str, Any
             continue
         models = data.get("models") if isinstance(data, dict) else None
         for index, entry in enumerate(models if isinstance(models, list) else []):
-            if isinstance(entry, dict) and entry.get("name") == name:
+            if isinstance(entry, dict) and name in _files_of(entry):
                 yield path, index, entry
+
+
+def _files_of(entry: dict[str, Any]) -> set[str]:
+    """The names, without ``.sql``, of the files that hold the model of ``entry``."""
+    name = str(entry.get("name"))
+    versions = [version for version in entry.get("versions") or () if isinstance(version, dict)]
+    return {
+        name,
+        *(str(version.get("defined_in") or f"{name}_v{version.get('v')}") for version in versions),
+    }
 
 
 __all__ = ["plan_descriptions"]

@@ -13,6 +13,7 @@ from click.testing import CliRunner
 from phlo.capabilities import resolver
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
 from phlo.cli.main import cli
+from phlo.exceptions import PhloCapabilitySetupError
 
 LAYER = """
 semantic_models:
@@ -165,3 +166,17 @@ def test_a_semantic_query_gives_as_many_rows_as_it_asks_for(engine: Engine, opti
 
     assert result.exit_code == 0, result.output
     assert engine.ran[0][1] == 5000
+
+
+def test_a_project_with_a_broken_asset_can_still_be_queried(engine: Engine, monkeypatch) -> None:
+    def discover() -> None:
+        raise PhloCapabilitySetupError("dbt", "model orders has a mistake", required=True)
+
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", discover)
+
+    result = _run("select 1", "--json")
+
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.output)
+    assert document["data"]["rows"]
+    assert "model orders has a mistake" in document["warnings"][0]
