@@ -276,6 +276,8 @@ A *scope* says how much the token may do. Give the least that works:
 | `project:write` | Changing the project's files: new workflows and models. |
 | `admin` | All of the above. |
 
+Such a token works beside your sign-in service, but not in regulated mode. Its subject has the roles that `roles.yaml` gives it. Without one there, `admin` counts as the role admin, `lakehouse:operate` and `project:write` as developer, and `lakehouse:read` as analyst. Your rules for that role then decide, and the scope is the most that the token may do.
+
 A sign-in token that names one of these scopes can do no more than it says, also when the person has a role that allows more. Without such a scope, the person's roles and your rules decide.
 
 Changes are limited in how often they can happen, and are recorded in `.phlo/audit/operations.jsonl`. A program that sends the same `Idempotency-Key` twice does the work only once.
@@ -289,7 +291,7 @@ api:
 
 The API then records every refusal and every change in the `compliance_audit_log` table in PostgreSQL. Each record is signed, so that a later edit shows. Looking at data is not recorded. A change that cannot be recorded does not happen: the API answers `503` with `audit_unavailable`.
 
-Read the log in Observatory, or from `GET /api/v1/admin/audit`.
+Read the log in Observatory, or from `GET /api/v1/admin/audit/records?surface=phlo-api`.
 
 ## Ask for a second sign-in step
 

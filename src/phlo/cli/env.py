@@ -15,7 +15,10 @@ import yaml
 from phlo.cli.output import echo_json, json_option
 from phlo.config.project_file import read_project_document
 from phlo.config.project_secrets import read_project_secrets
-from phlo.infrastructure.container_backend import project_container_host_identity
+from phlo.infrastructure.container_backend import (
+    ContainerRuntimeUnavailable,
+    project_container_host_identity,
+)
 from phlo.logging import get_logger
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.discovery.services import (
@@ -81,7 +84,11 @@ def export_env(include_secrets: bool, output: Path | None, _format: str, output_
         )
 
     services_to_install = _select_services(discovery, all_services, config)
-    composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
+    try:
+        host_identity = project_container_host_identity()
+    except ContainerRuntimeUnavailable as exc:
+        raise click.ClickException(str(exc)) from None
+    composer = ComposeGenerator(discovery, host_identity=host_identity)
 
     env_content = composer.generate_env(services_to_install, env_overrides=env_overrides)
 

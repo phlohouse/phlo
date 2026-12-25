@@ -549,16 +549,20 @@ def test_what_others_looked_for_stays_theirs() -> None:
     asked = [
         (query.format("York"), "ada", 1),
         (query.format("Leeds"), "bob", 4),
+        (query.format("Hull"), "bob", 1),
+        (query.format("Hull"), "cy", 1),
         # Not often enough, not of a known table, and no work.
         ("select max(revenue) from gold.daily_sales", "bob", 1),
         ("select count(*) from hr.pay", "bob", 9),
         ("select * from gold.daily_sales", "bob", 9),
     ]
     (habit,) = model_ideas._group(asked, "duckdb", known, "ada")
-    assert (habit.times, habit.people) == (5, {"ada", "bob"})
+    assert (habit.times, habit.people) == (7, {"ada", "bob", "cy"})
     shown = "\n".join(habit.wordings)
     assert "York" in shown
     assert "Leeds" not in shown
+    # Two others who asked the same thing do not make it common knowledge.
+    assert "Hull" not in shown
 
 
 def test_metrics_are_checked_one_by_one(
@@ -653,6 +657,27 @@ def test_a_fix_changes_only_what_is_there_once(ask: Callable[..., Any]) -> None:
     model = Model([_answer(cause="", fix="", edits=[])])
     ask(explain_failure, model, _failed_run(), run_id="r1", settings={"show_errors": True})
     assert "Ada" in model.seen
+
+
+def test_the_log_goes_without_the_error_when_errors_stay_here(ask: Callable[..., Any]) -> None:
+    looks = _failed_run()
+    said = [("info", "Reading orders"), ("warning", "Again: 'Ada'"), ("error", "Bad 'Ada'")]
+    looks.answers["runs/r1/lines"] = {
+        "first_error": 3,
+        "items": [
+            {"number": number, "level": level, "text": text}
+            for number, (level, text) in enumerate([*said, ("info", "for 'Ada'")], start=1)
+        ],
+    }
+    model = Model([_answer(cause="", fix="", edits=[])])
+    ask(explain_failure, model, looks, run_id="r1", settings={"show_logs": True})
+    assert "Reading orders" in model.seen
+    assert "Ada" not in model.seen
+
+    model = Model([_answer(cause="", fix="", edits=[])])
+    shown = {"show_logs": True, "show_errors": True}
+    ask(explain_failure, model, looks, run_id="r1", settings=shown)
+    assert "Bad 'Ada'" in model.seen
 
 
 def test_the_table_that_failed_need_not_be_the_one_that_is_wrong(ask: Callable[..., Any]) -> None:

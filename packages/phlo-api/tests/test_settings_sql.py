@@ -7,10 +7,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from phlo.capabilities import AuthResult
 from phlo.rbac.statements import StatementInvalid
 
 from phlo_api import own_sql, settings_sql
-from phlo_api.errors import ConflictError
+from phlo_api.errors import ConflictError, ForbiddenError
 from phlo_api.sql_access import QueryDeniedError
 
 _FILES = [{"path": "phlo.yaml", "before": "name: shop\n", "after": "name: shop\ntimezone: x\n"}]
@@ -127,6 +128,15 @@ def test_the_host_can_refuse(host) -> None:
 def test_statements_that_do_not_go_together(host, sql: str, said: str) -> None:
     with pytest.raises(StatementInvalid, match=said):
         _run(sql)
+
+
+def test_the_second_factor_is_needed_to_stop_asking_for_it(host, monkeypatch) -> None:
+    nobody = AuthResult(authenticated=False, reason_code="no_session")
+    monkeypatch.setattr("phlo_api.second_factor.needs_second_factor", lambda: True)
+    monkeypatch.setattr("phlo_api.second_factor.authenticate_request", lambda _request: nobody)
+    with pytest.raises(ForbiddenError, match="second factor"):
+        _run("ALTER LAKEHOUSE SET api.second_factor = false")
+    assert not host.asked
 
 
 def test_only_an_administrator_sees_or_changes_settings(host) -> None:

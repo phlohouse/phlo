@@ -277,10 +277,14 @@ def held_roles(request: Request) -> tuple[str, ...]:
 def every_role(actor: AuthPrincipal) -> tuple[str, ...]:
     """The roles that ``actor`` has now, without the choice of one of them."""
     attributes = {k: v for k, v in actor.attributes.items() if k != ROLE_IN_USE}
-    everything = replace(actor, attributes=attributes)
+    return roles_in_use(replace(actor, attributes=attributes))
+
+
+def roles_in_use(actor: AuthPrincipal) -> tuple[str, ...]:
+    """The project's roles that count for ``actor`` now, not the groups they signed in with."""
     if is_regulated():
-        return EnforcementContext.get_instance().canonicalize(everything).roles
-    return _canonical_principal(everything).roles
+        return EnforcementContext.get_instance().canonicalize(actor).roles
+    return _canonical_principal(actor).roles
 
 
 def role_bridge() -> IdentityBridge:

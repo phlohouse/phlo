@@ -362,3 +362,17 @@ def test_revert_with_errors(runner, monkeypatch, tmp_path):
     assert result.exit_code == 1
     assert "Errors: 1" in result.output
     assert "revert failed" in result.output
+
+
+def test_validate_asks_the_query_engine_too(runner, monkeypatch, tmp_path):
+    _patch(monkeypatch, loader=_FakeLoader(valid=True))
+
+    def refuse(settings):
+        assert "access_policies" in settings
+        raise ValueError("access_policies: the engine cannot enforce allow-lists")
+
+    monkeypatch.setattr("phlo.cli.commands.authz.check_access_policies", refuse)
+    (tmp_path / "phlo.yaml").write_text("name: shop\naccess_policies: []\n")
+    result = runner.invoke(authz_group, ["validate", "--path", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "cannot enforce allow-lists" in result.output

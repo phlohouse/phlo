@@ -20,6 +20,7 @@ from security_test_support import authenticated_client
 
 from phlo_api.api import v1_upload_ingestion as ingestion
 from phlo_api.observatory_api import dagster
+from phlo_api.sql_access import QueryDeniedError
 
 
 @pytest.fixture
@@ -1171,6 +1172,18 @@ def test_csv_reconciliation_historical_review_and_handoff_never_launch_or_promot
         == "9007199254740993"
     )
     assert client.post(path + "/candidate/plan?env=sandbox", json={}).status_code == 409
+
+    # Reviewing shows rows, so it takes the right to query the table that they go into.
+    def refuse(relations):
+        assert relations == [receipt["relation"]]
+        raise QueryDeniedError("You may not query it.", code="table_query_denied")
+
+    monkeypatch.setattr(
+        ingestion, "access_of", lambda _request, _env: SimpleNamespace(require_read=refuse)
+    )
+    for method, rest in (("GET", "/candidate/review"), ("POST", "/candidate/reconcile")):
+        answer = client.request(method, path + rest + "?env=sandbox")
+        assert answer.status_code == 403, answer.text
 
 
 def test_an_upload_carries_on_while_other_tables_load_into_the_base(candidate, monkeypatch):

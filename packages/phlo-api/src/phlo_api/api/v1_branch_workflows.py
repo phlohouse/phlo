@@ -28,6 +28,7 @@ from pydantic import Field
 
 from phlo_api.access_sql import project_backend
 from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.authorization import roles_in_use
 from phlo_api.api.operation_controls import (
     MutationDeferred,
     MutationRejected,
@@ -962,7 +963,7 @@ def _event(
             surface="phlo-api",
             actor_subject=actor.subject,
             actor_type=actor.principal_type,
-            actor_roles=actor.groups,
+            actor_roles=roles_in_use(actor),
             authentication_source=actor.issuer or "phlo-authentication",
             action=action,
             resource_type="branch",

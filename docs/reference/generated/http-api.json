@@ -1071,7 +1071,7 @@
     },
     {
       "deprecated": false,
-      "description": "Get the parsed phlo.yaml configuration.",
+      "description": "Read phlo.yaml. Secrets that are written out in it are hidden.",
       "method": "GET",
       "operation_id": "v1_get_config_api_v1_config_get",
       "path": "/api/v1/config",

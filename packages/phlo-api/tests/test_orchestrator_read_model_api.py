@@ -395,3 +395,25 @@ def test_a_source_loaded_day_by_day_says_when_and_how_many_rows(airflowish, monk
         "main",
     )
     assert [(row.run_id, row.rows_inserted) for row in rows] == [(RUN_ID, 2)]
+
+
+def test_a_partition_that_is_not_there_is_refused(airflowish):
+    http, model = airflowish
+
+    def check(day: str, dry_run: bool = True):
+        return http.post(
+            "/api/v1/assets/orders/materialize?env=prod",
+            json={
+                "idempotency_key": f"check-{day}-{dry_run}",
+                "job_name": "phlo_orders",
+                "dry_run": dry_run,
+                "partition_key": day,
+            },
+        )
+
+    assert check("2026-12-16").status_code == 200
+    for dry_run in (True, False):
+        refused = check("1999-01-01", dry_run)
+        assert refused.status_code == 422, refused.text
+        assert "no partition 1999-01-01" in refused.text
+    assert model.launched == []

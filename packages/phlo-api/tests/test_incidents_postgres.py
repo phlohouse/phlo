@@ -286,6 +286,23 @@ def test_incident_transactions_group_concurrent_signals_and_isolate_environments
             )
         assert stale.value.status_code == 409
 
+        # The same trouble after somebody resolved it opens the incident again.
+        with incidents._transaction() as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE phlo.incident SET status='resolved' WHERE incident_id=%s", (first.id,)
+            )
+        told_again = incidents.create_incident(request, payload, "late-retry", "prod")
+        assert (told_again.status, told_again.version) == ("resolved", 2)
+        back = incidents.create_incident(
+            request,
+            payload.model_copy(update={"evidence_id": "dagster:run-3:orders.pk"}),
+            "back-1",
+            "prod",
+        )
+        assert (back.id, back.status, back.version) == (first.id, "open", 3)
+        timeline = incidents.incident_timeline(request, first.id, "prod")
+        assert [event.kind for event in timeline.items][-1] == "reopened"
+
         subscription = incidents.subscribe_incident(request, first.id, "sub-1", "prod", True)
         assert subscription == {"incident_id": first.id, "subscribed": True}
         assert (

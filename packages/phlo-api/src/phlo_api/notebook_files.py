@@ -123,8 +123,9 @@ def notebook_root(project: Path) -> Path:
 
 def resolve_notebook_path(project: Path, path: str) -> Path:
     """Map a request path such as ``market/trials.ipynb`` to a file in the notebooks folder."""
-    if not path or "\\" in path or path.startswith("/"):
-        raise NotebookPathError("Give a path relative to the notebooks folder.")
+    # One spelling for each notebook: its outputs and runs are kept under this name.
+    if not path or "\\" in path or path.startswith("/") or str(PurePosixPath(path)) != path:
+        raise NotebookPathError("Give a path relative to the notebooks folder, such as a/b.ipynb.")
     parts = PurePosixPath(path).parts
     if not parts or any(not _SEGMENT.fullmatch(part) for part in parts):
         raise NotebookPathError("Notebook paths use letters, digits, '_', '-' and '.' only.")
@@ -134,6 +135,13 @@ def resolve_notebook_path(project: Path, path: str) -> Path:
     target = (root / PurePosixPath(*parts)).resolve()
     if root not in target.parents:
         raise NotebookPathError("Notebook paths must stay inside the notebooks folder.")
+    if target.is_dir():
+        raise NotebookPathError(f"{path} is a folder.")
+    for folder in target.parents:
+        if folder == root:
+            break
+        if folder.exists() and not folder.is_dir():
+            raise NotebookPathError(f"{folder.name} is a notebook, not a folder.")
     return target
 
 
