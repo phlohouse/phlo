@@ -136,6 +136,7 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/admin/packages/{package_name}/install-plan"): "v1_manifest",
     ("POST", "/api/v1/admin/packages/{package_name}/install"): "v1_manifest",
     ("POST", "/api/v1/admin/access"): "v1_manifest",
+    ("POST", "/api/v1/admin/personal-data/looks"): "v1_manifest",
     ("POST", "/api/v1/admin/service-accounts"): "v1_manifest",
     ("DELETE", "/api/v1/admin/service-accounts/{subject}"): "v1_manifest",
     ("POST", "/api/v1/signatures"): "v1_manifest",

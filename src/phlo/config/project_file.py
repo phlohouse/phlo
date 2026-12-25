@@ -36,7 +36,7 @@ _FORMAT = SplitFormat(
     suffixes=(".yaml", ".yml"),
     parse=load_yaml,
     always=(f"{ACCESS_TABLES}/**/*.yaml", f"{ACCESS_TABLES}/**/*.yml"),
-    joined=("access_policies",),
+    joined=("access_policies", "not_personal_data"),
 )
 
 

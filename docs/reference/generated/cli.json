@@ -1,5 +1,5 @@
 {
-  "command_count": 306,
+  "command_count": 307,
   "commands": [
     {
       "capabilities": {
@@ -554,6 +554,93 @@
       "kind": "group",
       "package": "phlo",
       "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo authz personal-data",
+      "description": "Find columns that look like personal data and are not hidden from anyone.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "tables",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Go by the names of the columns; read no values.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "names_only",
+          "nargs": 1,
+          "options": [
+            "--names-only"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Environment to read (default: the project's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Run in this process instead of the query engine client service.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {

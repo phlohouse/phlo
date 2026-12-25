@@ -35,6 +35,7 @@ from phlo.plugins.observatory_settings import get_operational_settings
 from phlo.sql_changes import names_without_schema, read_change
 from phlo.table_checks import TableCheck
 
+from phlo_api import engine_columns
 from phlo_api.api.operation_controls import audit_operation
 from phlo_api.checks_after_change import CheckView, TableChecks, checks_said
 from phlo_api.dropped_tables import bring_back, drop_just_made
@@ -245,6 +246,9 @@ async def make_change(
         planned.audit("failed")
         raise
     planned.rows = done.rows
+    if planned.change.kind not in _CHANGES_ROWS:
+        # A table came, went or got other columns, and pages should know right away.
+        engine_columns.forget()
     planned.audit("made")
     if planned.change.kind == "drop_table":
         planned.drop_id = await drop_just_made(planned.change.target, planned.nessie_ref)

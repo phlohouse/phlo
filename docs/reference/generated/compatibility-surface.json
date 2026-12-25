@@ -425,6 +425,82 @@
       "parameters": []
     },
     {
+      "command": "phlo authz personal-data",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "tables",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "names_only",
+          "nargs": 1,
+          "options": [
+            "--names-only"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo authz plan",
       "package": "phlo",
       "parameters": [
@@ -13995,11 +14071,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 250,
+    "cli_commands": 251,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 311,
+    "http_routes": 313,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14124,6 +14200,8 @@
     "POST /api/v1/admin/packages/{package_name}/install",
     "POST /api/v1/admin/packages/{package_name}/install-plan",
     "GET /api/v1/admin/permissions",
+    "GET /api/v1/admin/personal-data",
+    "POST /api/v1/admin/personal-data/looks",
     "GET /api/v1/admin/roles",
     "GET /api/v1/admin/service-accounts",
     "POST /api/v1/admin/service-accounts",

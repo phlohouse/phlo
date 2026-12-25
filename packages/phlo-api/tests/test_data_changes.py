@@ -296,6 +296,16 @@ def test_a_table_made_by_hand_can_become_a_model(client):
     assert owned["change"]["query"] is None
 
 
+def test_a_new_table_counts_right_away_where_columns_are_listed(client, monkeypatch):
+    forgotten = []
+    monkeypatch.setattr(data_changes.engine_columns, "forget", lambda: forgotten.append(True))
+
+    _run(client, "INSERT INTO gold.a VALUES (1)")
+    assert forgotten == []
+    _run(client, "CREATE TABLE gold.new AS SELECT id FROM gold.items")
+    assert forgotten == [True]
+
+
 @pytest.mark.parametrize(
     ("sql", "status", "why"),
     [

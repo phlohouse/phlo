@@ -46,7 +46,7 @@ export type AccessAsk =
   | { what: 'drop-role'; role: AdminRoleView }
 
 type Catalog = AdminAccess['roleCatalog']
-type Common = {
+export type Common = {
   catalog: Catalog
   onClose: () => void
   onDone: () => void
@@ -436,7 +436,7 @@ function RoleChoice({
 }
 
 /** Shows the SQL that does it, runs it, and says what someone may not expect of it. */
-function SqlDialog({
+export function SqlDialog({
   sql,
   children,
   ...dialog

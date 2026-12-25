@@ -11,7 +11,7 @@ specs are drained into the governance surface.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from phlo._flow_authoring import (
@@ -22,8 +22,10 @@ from phlo._flow_authoring import (
     contract_metadata,
     normalize_asset_deps,
 )
+from phlo.capabilities.registry import register_capability
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
+from phlo.row_counts import row_count_check
 from phlo.wap_approval import approval_tags
 
 
@@ -129,14 +131,18 @@ def observe(
     group: str = "observe",
     description: str | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Register operational health checks for a table or asset."""
+    """Register operational health checks for a table or asset.
+
+    ``row_count_change`` compares each load with the one before. Its ``warn`` and
+    ``fail`` are shares: ``{"warn": 0.3}`` warns when the table grows or shrinks by
+    more than 30%.
+    """
 
     def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         key = asset_key("observe", table)
         checks: list[AssetCheckSpec] = []
-        # These checks carry fn=None: they are declarative specs (thresholds in
-        # metadata/description) that the runtime adapter evaluates, not callables
-        # executed here. Both are advisory -- blocking=False, warning severity.
+        # What the governance surface lists. The check of the row count itself is
+        # registered below, on the asset that writes the table.
         if freshness_hours is not None:
             checks.append(
                 AssetCheckSpec(
@@ -150,17 +156,9 @@ def observe(
                 )
             )
         if row_count_change is not None:
-            checks.append(
-                AssetCheckSpec(
-                    name="row_count_change",
-                    asset_key=key,
-                    fn=None,
-                    blocking=False,
-                    description=f"Watch row-count movement for {table}.",
-                    severity="warning",
-                    tags={"check_type": "volume"},
-                )
-            )
+            running = row_count_check(table, row_count_change)
+            register_capability("check", running)
+            checks.append(replace(running, asset_key=key, fn=None, table=None))
 
         append_asset(
             _OBSERVE_ASSETS,

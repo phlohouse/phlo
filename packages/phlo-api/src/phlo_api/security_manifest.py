@@ -198,6 +198,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_terminals",
             "v1_assistant_record",
             "v1_assistant_models",
+            "v1_personal_data",
+            "v1_personal_data_look",
         ),
         action=CanonicalAction.ADMIN_READ.value,
         resource_type="admin",

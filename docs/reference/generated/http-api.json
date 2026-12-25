@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 311,
+  "endpoint_count": 313,
   "endpoints": [
     {
       "deprecated": false,
@@ -103,6 +103,28 @@
       "summary": "V1 Admin Permissions",
       "tags": [
         "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "List columns that look like personal data and that nobody has decided about.",
+      "method": "GET",
+      "operation_id": "v1_personal_data_api_v1_admin_personal_data_get",
+      "path": "/api/v1/admin/personal-data",
+      "summary": "V1 Personal Data",
+      "tags": [
+        "v1 personal data"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Look for personal data in some values of one table, or begin to do so for all of them.",
+      "method": "POST",
+      "operation_id": "v1_personal_data_look_api_v1_admin_personal_data_looks_post",
+      "path": "/api/v1/admin/personal-data/looks",
+      "summary": "V1 Personal Data Look",
+      "tags": [
+        "v1 personal data"
       ]
     },
     {

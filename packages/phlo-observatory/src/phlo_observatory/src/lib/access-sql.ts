@@ -15,6 +15,46 @@ const text = (words: string) => `'${words.replaceAll("'", "''")}'`
 export const hideSql = (relation: string, column: string) =>
   `ALTER TABLE ${relation} ALTER COLUMN ${plain(column)}\n  SET MASK '***' EXCEPT ROLE admin;`
 
+const relationOf = (name: string) => name.split('.').map(plain).join('.')
+
+const eachColumn = (
+  name: string,
+  columns: ReadonlyArray<string>,
+  does: string,
+) =>
+  columns
+    .map(
+      (column) =>
+        `ALTER TABLE ${relationOf(name)} ALTER COLUMN ${plain(column)} ${does};`,
+    )
+    .join('\n')
+
+/** Hides columns, each behind its own mask, from everyone without one of the roles. */
+export const hideColumnsSql = (
+  columns: ReadonlyArray<{ table: string; column: string; mask: string }>,
+  roles: ReadonlyArray<string>,
+) =>
+  roles.length
+    ? columns
+        .map(({ table: name, column, mask }) =>
+          eachColumn(
+            name,
+            [column],
+            `SET MASK ${mask} EXCEPT ROLE ${roles.map(plain).join(', ')}`,
+          ),
+        )
+        .join('\n')
+    : ''
+
+export const notPersonalSql = (name: string, columns: ReadonlyArray<string>) =>
+  eachColumn(name, columns, 'SET NOT PERSONAL DATA')
+
+/** Has phlo suggest a column again. */
+export const maybePersonalSql = (
+  name: string,
+  columns: ReadonlyArray<string>,
+) => eachColumn(name, columns, 'DROP NOT PERSONAL DATA')
+
 export type Receiver = { kind: 'user' | 'service'; subject: string }
 
 const receiver = ({ kind, subject }: Receiver) =>

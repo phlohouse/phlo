@@ -711,6 +711,10 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
         target_hash_before="target-before",
     )
 
+    row_counts = tmp_path / ".phlo" / "state" / "row-counts"
+    (row_counts / branch).mkdir(parents=True)
+    (row_counts / branch / "raw.orders.json").write_text('{"rows": 120}')
+
     check_record = SimpleNamespace(
         storage_id=42,
         event_log_entry=SimpleNamespace(
@@ -838,6 +842,8 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
         (tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json").read_text()
     )
     assert manifest["status"] == "promoted"
+    assert [folder.name for folder in row_counts.iterdir()] == ["main"]
+    assert (row_counts / "main" / "raw.orders.json").read_text() == '{"rows": 120}'
     instance.add_run_tags.assert_called_once_with(dagster_run_id, {"phlo/wap_promoted": "true"})
     assert not (tmp_path / ".phlo" / "wap-reports" / f"{dagster_run_id}.json").exists()
     quality_rows = store.list_quality_results("project-promote", logical_run_id, attempt=1)

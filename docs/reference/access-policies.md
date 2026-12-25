@@ -22,8 +22,41 @@ After the first, only people with the role `finance` see the addresses. After th
 | `ALTER TABLE ... ALTER COLUMN email DROP MASK` | Shows the column again, to everyone. Add `FOR ROLE analyst` to show it only to them. |
 | `ALTER TABLE ... DROP ROW FILTER` | Shows all rows again. |
 | `SHOW MASKS`, `SHOW ROW FILTERS ON sales.customers` | Lists what is hidden, and from whom. |
+| `SHOW PERSONAL DATA`, `SHOW PERSONAL DATA ON sales.customers` | Lists columns that [look like personal data](#find-personal-data), with the SQL that hides each. |
+| `ALTER TABLE ... ALTER COLUMN email SET NOT PERSONAL DATA` | Keeps Phlo from suggesting that column. `DROP NOT PERSONAL DATA` takes it back. |
 
 `FOR` and `EXCEPT` take roles and people, as in `FOR ROLE analyst, viewer AND USER ben`. Phlo writes the rule to a file in `access/tables/` and keeps your comments. On the Query page and in notebooks, it first tries the SQL on the table, so a wrong column name is refused.
+
+## Find personal data
+
+Phlo suggests which columns to hide. It hides nothing by itself: you decide about each column.
+
+- **In Observatory**, an administrator opens **Personal data** under **Lakehouse**. **Look at every table** reads some values of each. The tab **Who can see it** of a table has the suggestions for that table.
+- **With SQL**, `SHOW PERSONAL DATA ON sales.customers` looks at one table, and `ON SCHEMA sales` lists a schema.
+- **In a terminal**, `uv run phlo authz personal-data` looks at every table. Name tables or schemas to look at fewer.
+
+For each column you then hide it, or say that it is not personal data. Phlo stops suggesting it either way.
+
+Phlo goes by the column's name and by up to 1,000 rows of the table. Until it has read values, it goes by names alone. Values can also overrule a name: a column `email` with codes in it is not suggested.
+
+| Phlo looks for | By |
+| --- | --- |
+| Email addresses, IP addresses, phone numbers, card numbers, IBANs and UK postcodes | The values, whatever the column is called |
+| Dates of birth, names of people, addresses, other postcodes, user names, bank account and national ID numbers | The name, checked against the values |
+| Health, religion, salary and similar facts about a person | The name |
+
+- **It can miss some.** A name of a person in a column `ref_2` looks like any other word, and personal data may be only in later rows. Names in other languages than English are mostly not recognised. An empty list does not prove that there is none.
+- **It keeps no values.** Phlo stores the kind of data and how many values fit, and shows only that. The values stay between Phlo and your query engine, and no language model sees them.
+- Only administrators see the suggestions. They count for tables that they may read.
+- The suggested rule shows `***` in place of text and nothing in place of a number or date, to everyone except administrators. Change the roles, or the SQL, before you run it.
+
+What is not personal data is a list beside the rules, which you can also write yourself:
+
+```yaml
+# access/tables/sales.templates.yaml
+not_personal_data:
+  - sales.templates.email      # schema.table.column
+```
 
 ## Where the rules go
 

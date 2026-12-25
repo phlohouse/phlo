@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (311)
+## Endpoints (313)
 
 ### action-availability
 
@@ -41,6 +41,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/admin/packages/{package_name}/install` | Install a package, following a plan that you confirmed. |
 | `POST /api/v1/admin/packages/{package_name}/install-plan` | Say what installing a package would change, without installing it. |
 | `GET /api/v1/admin/permissions` | List what you are allowed to do. |
+| `GET /api/v1/admin/personal-data` | List columns that look like personal data and that nobody has decided about. |
+| `POST /api/v1/admin/personal-data/looks` | Look for personal data in some values of one table, or begin to do so for all of them. |
 | `GET /api/v1/admin/roles` | List the roles, what each one allows, and who has it in roles.yaml. |
 | `GET /api/v1/admin/service-accounts` | List the accounts that programs use. |
 | `POST /api/v1/admin/service-accounts` | Make an account for a program. Its token is shown once. |

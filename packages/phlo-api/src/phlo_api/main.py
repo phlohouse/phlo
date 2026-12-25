@@ -183,6 +183,7 @@ _ROUTERS = [
     ("phlo_api.api.v1_connect", "/api/v1"),
     ("phlo_api.api.v1_changes", "/api/v1"),
     ("phlo_api.api.v1_descriptions", "/api/v1"),
+    ("phlo_api.api.v1_personal_data", "/api/v1"),
     ("phlo_api.api.v1_assistant", "/api/v1"),
     ("phlo_api.api.v1_notebooks", "/api/v1"),
     ("phlo_api.api.v1_authoring", "/api/v1"),

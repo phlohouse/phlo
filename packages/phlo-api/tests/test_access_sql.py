@@ -206,6 +206,8 @@ def test_a_column_is_hidden_once_the_engine_can_show_the_mask(client, lake, monk
     assert "no column emial" in client.post("/api/v1/admin/access", json=body).text
     lake.who = "ben"
     assert "Only an administrator" in str(_run(client, "SHOW MASKS")["refused"])
+    denied = str(_run(client, "SHOW PERSONAL DATA")["refused"])
+    assert "Only someone who may see who has access" in denied
 
 
 def test_others_see_only_their_own_access_and_change_none(client, lake) -> None:
