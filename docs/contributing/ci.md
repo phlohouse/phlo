@@ -314,13 +314,8 @@ comment on, one issue per workflow (`ci: nightly is failing`,
 next green scheduled run, or a green manual run on `main`, closes the issue
 with a link to that run; nobody closes it by hand.
 
-**macOS** (`macos.yml`) runs once a day, apart from Nightly: the workspace tests,
-a puddle without containers and the course on Apple Silicon, and a lake and a pond through
-Colima on Intel. GitHub often has no Mac free and cancels a job after 15 minutes
-of waiting, so **macOS, ask again** (`macos-ask-again.yml`) asks for those jobs
-again each hour. Only a real failure opens an issue
-(`ci: daily macOS run is failing`). Only the schedule can start it, and
-no pull request, Nightly or release check uses a Mac.
+No workflow uses a macOS runner, because GitHub often has none free. To check a
+change on a Mac, run the tests on one.
 
 ### Release
 

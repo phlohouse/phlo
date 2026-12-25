@@ -258,9 +258,9 @@ def test_release_smoke_evidence_survives_a_rerun_of_only_the_failed_jobs() -> No
     assert "run_attempt" not in download["with"]["pattern"]
 
 
-def test_only_the_macos_workflow_waits_for_a_mac() -> None:
+def test_no_workflow_waits_for_a_mac() -> None:
     """GitHub often has no Mac free, which left Nightly red with nothing broken."""
     for path in WORKFLOW_ROOT.glob("*.yml"):
         for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items():
             runners = [job.get("runs-on"), job.get("strategy")]
-            assert path.name == "macos.yml" or "macos" not in str(runners), f"{path.name}: {name}"
+            assert "macos" not in str(runners), f"{path.name}: {name}"

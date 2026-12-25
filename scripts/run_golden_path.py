@@ -225,8 +225,6 @@ class GoldenPathRun:
     dagster_port: int = 3000
     # Which OBJECT_STORES entry the core stack runs on.
     object_store: str = "minio"
-    # Seconds the lake's services may take to become ready; phlo's own default when unset.
-    ready_timeout: int | None = None
 
     @property
     def phlo_dir(self) -> Path:
@@ -261,9 +259,6 @@ class GoldenPathRun:
         start_args = ["services", "start"]
         for svc in services:
             start_args.extend(["--service", svc])
-        if self.ready_timeout:
-            start_args.extend(["--ready-timeout", str(self.ready_timeout)])
-            timeout += self.ready_timeout
         self.phlo(start_args, timeout=timeout)
 
     def install_plugin(self, plugin: str) -> bool:
@@ -384,11 +379,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Skip preflight checks (not recommended)",
     )
     parser.add_argument(
-        "--ready-timeout",
-        type=int,
-        help="With --stack lake: seconds its services may take to become ready, for a slow machine",
-    )
-    parser.add_argument(
         "--partition-date",
         default=None,
         help="Partition date for ingestion/transform (YYYY-MM-DD). Default: yesterday.",
@@ -447,7 +437,6 @@ def _new_run(args: argparse.Namespace) -> GoldenPathRun:
         project_name=project_name,
         project_dir=project_dir,
         phlo_source=Path(__file__).resolve().parents[1],
-        ready_timeout=args.ready_timeout,
     )
 
 

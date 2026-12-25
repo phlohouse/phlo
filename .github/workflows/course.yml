@@ -6,7 +6,6 @@ name: Course
 # server of chapter 5. Each time a reader would look at Observatory, every page of it
 # is used in a browser. Only here is phlo installed from a Git repository. Nightly calls
 # it, and so do pull requests that change the pages or what such an install builds.
-# macos.yml does the same chapters on a Mac, except the server.
 
 on:
   workflow_call:
