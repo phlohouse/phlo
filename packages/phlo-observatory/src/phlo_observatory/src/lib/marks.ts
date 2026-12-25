@@ -172,7 +172,10 @@ const slots = 48
 const slotSeconds = 1800
 
 /** A place for each half hour of the last day, empty where nobody looked. */
-export function serviceSlots(history: Array<Point>, now: string) {
+export function daySlots<T extends { at: string }>(
+  history: Array<T>,
+  now: string,
+) {
   const last = Math.floor(Date.parse(now) / 1000 / slotSeconds)
   const at = new Map(
     history.map((point) => [
@@ -200,7 +203,7 @@ export function serviceMarks(
   zone: string,
   now: string,
 ): Array<Mark> {
-  const halves = serviceSlots(history, now)
+  const halves = daySlots(history, now)
   return Array.from({ length: slots / 2 }, (_, hour) => {
     const two = halves
       .slice(2 * hour, 2 * hour + 2)

@@ -13790,7 +13790,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 293,
+    "http_routes": 294,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14024,6 +14024,7 @@
     "POST /api/v1/file-tables/{table}/practice",
     "PUT /api/v1/file-tables/{table}/schedule",
     "POST /api/v1/file-tables/{table}/set-aside",
+    "GET /api/v1/host-health",
     "GET /api/v1/host-jobs",
     "POST /api/v1/host-jobs",
     "GET /api/v1/host-jobs/{job_id}",

@@ -28,7 +28,6 @@ import { getStorage } from '@/lib/data/api/storage'
 import {
   aboutPlace,
   aboutTable,
-  isNearlyFull,
   isUntidy,
   lakeOf,
   tidyDays,
@@ -191,8 +190,8 @@ function Top({ found, above }: Omit<Shown, 'helperRuns'>) {
   return (
     <>
       {above}
-      {isNearlyFull(found) ? (
-        <Notice tone="warn" strip>
+      {['warn', 'bad'].includes(found.disk.mark) ? (
+        <Notice tone={found.disk.mark === 'bad' ? 'bad' : 'warn'} strip>
           The disk is nearly full. Loads fail when nothing is left.
         </Notice>
       ) : null}

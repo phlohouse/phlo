@@ -300,6 +300,28 @@ uv run phlo helper status
 
 This says whether the helper is running, what the pages asked for lately and how it went. To do without the helper, set `helper: false` in `phlo.yaml`. The page then shows you the command instead.
 
+### See whether the computer runs short
+
+**Lakehouse**, **System health** shows how much memory, processor and disk the lakehouse's computer has left. Pick a line to see the last day and which services use the most. The same helper reads the numbers, on every stack.
+
+The menu shows a mark beside **System health** when little is left:
+
+| | Getting short | As good as full |
+| --- | --- | --- |
+| Memory | Less than a tenth is left, and less than 4 GB | Less than 3% is left, and less than 1 GB |
+| Disk | Less than a tenth is left, and less than 50 GB | Less than 3% is left, and less than 10 GB |
+
+A processor that is busy for half an hour gets a mark on the page only. It makes loads slower, and does not stop them.
+
+**On a Mac, Docker runs in a virtual machine** with memory and a disk of its own. It can be full while the Mac has plenty, so the page then shows two machines: the lakehouse's computer and the containers' machine. If the second one runs short, give it more in the settings of Docker Desktop, or with Colima:
+
+```bash
+colima stop
+colima start --memory 12 --disk 100
+```
+
+A number that Phlo cannot read says "Not known". To hear about it without looking, [turn alerts on](send-alerts.md).
+
 ### Open a terminal in the browser
 
 Observatory can give administrators a terminal on the computer that runs Phlo, under **Build**, **Terminal**. It is off until you turn it on. In the project's folder on that computer, run:

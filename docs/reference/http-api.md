@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (293)
+## Endpoints (294)
 
 ### action-availability
 
@@ -241,6 +241,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /health` | Say whether the API is running. |
+
+### host-health
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/host-health` | How much memory, processor and disk is left, now and over the last 24 hours. |
 
 ### host-jobs
 

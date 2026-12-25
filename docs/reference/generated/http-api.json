@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 293,
+  "endpoint_count": 294,
   "endpoints": [
     {
       "deprecated": false,
@@ -1292,6 +1292,17 @@
       "summary": "V1 File Table Set Aside",
       "tags": [
         "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "How much memory, processor and disk is left, now and over the last 24 hours.",
+      "method": "GET",
+      "operation_id": "v1_host_health_api_v1_host_health_get",
+      "path": "/api/v1/host-health",
+      "summary": "V1 Host Health",
+      "tags": [
+        "v1 host jobs"
       ]
     },
     {

@@ -99,7 +99,11 @@ const tableSize = (table, bytes, files, old) => ({
   small_files: files >= 10 && bytes / files < 16 * 1024 ** 2,
 })
 
-const disk = { total_bytes: 500_000_000_000, free_bytes: 61_000_000_000 }
+const disk = {
+  total_bytes: 500_000_000_000,
+  free_bytes: 31_000_000_000,
+  mark: 'warn',
+}
 const place = (id, kind, title, bytes, more = {}) => ({
   id,
   kind,

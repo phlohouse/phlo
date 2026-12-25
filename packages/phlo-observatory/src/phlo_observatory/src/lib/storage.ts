@@ -32,10 +32,6 @@ export function aboutTable({ files, old_bytes, small_files }: TableSize) {
     .join(', ')
 }
 
-/** Less than a tenth left: loads start to fail when nothing is. */
-export const isNearlyFull = ({ disk }: Storage) =>
-  disk.free_bytes < disk.total_bytes / 10
-
 const about: Record<Place['kind'], (place: Place) => string> = {
   service: () => 'What this service keeps',
   backups: () => 'Copies you can go back to',

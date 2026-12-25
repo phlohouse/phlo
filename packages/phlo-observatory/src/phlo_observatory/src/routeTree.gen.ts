@@ -29,6 +29,7 @@ import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
 import { Route as AppStorageRouteImport } from './routes/_app/storage'
+import { Route as AppSystemHealthRouteImport } from './routes/_app/system-health'
 import { Route as AppTerminalRouteImport } from './routes/_app/terminal'
 import { Route as AppToolsRouteImport } from './routes/_app/tools'
 import { Route as IoTerminalsRouteImport } from './routes/io.terminals'
@@ -156,6 +157,11 @@ const AppStagingRoute = AppStagingRouteImport.update({
 const AppStorageRoute = AppStorageRouteImport.update({
   id: '/storage',
   path: '/storage',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSystemHealthRoute = AppSystemHealthRouteImport.update({
+  id: '/system-health',
+  path: '/system-health',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTerminalRoute = AppTerminalRouteImport.update({
@@ -326,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/storage': typeof AppStorageRoute
+  '/system-health': typeof AppSystemHealthRoute
   '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
   '/io/terminals': typeof IoTerminalsRouteWithChildren
@@ -375,6 +382,7 @@ export interface FileRoutesByTo {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/storage': typeof AppStorageRoute
+  '/system-health': typeof AppSystemHealthRoute
   '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
   '/io/terminals': typeof IoTerminalsRouteWithChildren
@@ -427,6 +435,7 @@ export interface FileRoutesById {
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
   '/_app/storage': typeof AppStorageRoute
+  '/_app/system-health': typeof AppSystemHealthRoute
   '/_app/terminal': typeof AppTerminalRoute
   '/_app/tools': typeof AppToolsRoute
   '/io/terminals': typeof IoTerminalsRouteWithChildren
@@ -480,6 +489,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/storage'
+    | '/system-health'
     | '/terminal'
     | '/tools'
     | '/io/terminals'
@@ -529,6 +539,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/storage'
+    | '/system-health'
     | '/terminal'
     | '/tools'
     | '/io/terminals'
@@ -580,6 +591,7 @@ export interface FileRouteTypes {
     | '/_app/sources'
     | '/_app/staging'
     | '/_app/storage'
+    | '/_app/system-health'
     | '/_app/terminal'
     | '/_app/tools'
     | '/io/terminals'
@@ -758,6 +770,13 @@ declare module '@tanstack/react-router' {
       path: '/storage'
       fullPath: '/storage'
       preLoaderRoute: typeof AppStorageRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/system-health': {
+      id: '/_app/system-health'
+      path: '/system-health'
+      fullPath: '/system-health'
+      preLoaderRoute: typeof AppSystemHealthRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/terminal': {
@@ -984,6 +1003,7 @@ interface AppRouteChildren {
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
   AppStorageRoute: typeof AppStorageRoute
+  AppSystemHealthRoute: typeof AppSystemHealthRoute
   AppTerminalRoute: typeof AppTerminalRoute
   AppToolsRoute: typeof AppToolsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -1032,6 +1052,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,
   AppStorageRoute: AppStorageRoute,
+  AppSystemHealthRoute: AppSystemHealthRoute,
   AppTerminalRoute: AppTerminalRoute,
   AppToolsRoute: AppToolsRoute,
   AppIndexRoute: AppIndexRoute,

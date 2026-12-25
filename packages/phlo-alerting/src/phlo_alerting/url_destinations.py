@@ -111,7 +111,7 @@ class PagerDutyDestination:
             raise ValueError("a PagerDuty URL looks like pagerduty://<routing key>")
 
     def send(self, url: str, event: AlertEvent) -> None:
-        recovered = event.kind == "service_recovered"
+        recovered = event.kind in ("service_recovered", "computer_recovered")
         payload: dict[str, Any] = {
             "routing_key": unquote(urlsplit(url).netloc),
             "event_action": "resolve" if recovered else "trigger",
