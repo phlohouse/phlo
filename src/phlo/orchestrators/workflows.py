@@ -110,10 +110,11 @@ def _warn_of_checks_without_an_asset(checks: list[AssetCheckSpec], keys: set[str
     from phlo.row_counts import CHECK_NAME
 
     for check in checks:
-        if check.table and check.asset_key not in keys and check.name != CHECK_NAME:
+        if check.asset_key not in keys and check.name != CHECK_NAME:
             logger.warning(
-                "A check runs with no asset: no single asset writes the table it reads",
+                "A check runs with no asset: no single asset writes its table, or has its name",
                 check=check.name,
+                asset=check.asset_key,
                 table=check.table,
             )
 

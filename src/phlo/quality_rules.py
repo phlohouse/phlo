@@ -79,18 +79,17 @@ def grain(*columns: str) -> QualityRule:
     return QualityRule("grain", list(columns), {})
 
 
-def _constraint_relation_sql(relation: str | LogicalRelation) -> str:
+def table_name(relation: LogicalRelation) -> str:
+    """Return the ``schema.table`` of a reference, without the catalog it may name as well."""
+    if relation.table:
+        return ".".join(part for part in (relation.schema, relation.table) if part)
+    return relation.relation or relation.asset_key
+
+
+def constraint_relation_sql(relation: str | LogicalRelation) -> str:
     """Render a relation within the runtime connection's selected catalog/ref."""
     if isinstance(relation, LogicalRelation):
-        if not relation.is_resolved:
-            raise ValueError(
-                f"Unresolved constraint relation: no loaded asset is called {relation.asset_key!r}. "
-                "Import the module that declares it first, or name the table, as in 'raw.orders'"
-            )
-        if relation.relation:
-            relation = relation.relation
-        else:
-            relation = ".".join(part for part in (relation.schema, relation.table) if part)
+        relation = table_name(relation.resolved())
     parts = relation.split(".")
     if not relation or len(parts) > 2 or any(not part for part in parts):
         raise ValueError("Constraint relations require table or schema.table, not a pinned catalog")
@@ -117,8 +116,7 @@ def reconcile_aggregate(
     overrides its source column. SUM/AVG/MIN/MAX of empty or all-null scopes
     fail, even on both sides; COUNT(column) returns zero and may match zero.
     Missing relations/columns and non-finite aggregates fail. Tolerance is an
-    inclusive absolute difference. Logical references must already resolve;
-    their schema/table use the runtime connection's catalog, never a pinned ref.
+    inclusive absolute difference. The schema/table of logical references use the runtime connection's catalog, never a pinned ref.
     """
     if aggregate not in {"sum", "avg", "min", "max", "count"}:
         raise ValueError(f"Unsupported reconciliation aggregate: {aggregate}")
@@ -131,7 +129,10 @@ def reconcile_aggregate(
         [target_column],
         {
             "name": name,
-            "source": _constraint_relation_sql(source),
+            # An asset that is not loaded yet is looked up when the check runs.
+            "source": source
+            if isinstance(source, LogicalRelation) and not source.is_resolved
+            else constraint_relation_sql(source),
             "source_column": source_column,
             "aggregate": aggregate,
             "source_filters": dict(source_filters or {}),
