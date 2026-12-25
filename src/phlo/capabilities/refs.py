@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
+from typing import Any
+
+from phlo.exceptions import PhloConfigError
 
 WAP_REF_PREFIX = "pipeline-run-"
 TRY_REF_PREFIX = "try-"
@@ -32,6 +35,27 @@ def is_try_ref(ref: str | None) -> bool:
 def is_owned_ref(ref: str | None) -> bool:
     """Whether phlo made ``ref`` for one run, so its query catalog is phlo's to manage."""
     return is_wap_ref(ref) or is_try_ref(ref)
+
+
+def engine_on_ref(engine: Any, name: str, ref: str | None) -> Any:
+    """Return the query engine ``engine`` reading ``ref``, the branch or copy a run works on.
+
+    An engine without refs reads as it is. It refuses a try, whose tables only
+    exist in the copy: a check there would read the live tables and seem to pass.
+    """
+    if not ref:
+        return engine
+    if callable(getattr(engine, "for_ref", None)):
+        return engine.for_ref(ref)
+    if is_try_ref(ref):
+        raise PhloConfigError(
+            message=(
+                f"The {name!r} query engine cannot read the private copy {ref!r}, "
+                "and would read the live tables instead"
+            ),
+            suggestions=["Use the project's own query engine for this check, or leave it out"],
+        )
+    return engine
 
 
 def new_try_ref(name: str, created_at: datetime) -> str:
@@ -60,6 +84,7 @@ def try_ref_created_at(ref: str) -> datetime | None:
 __all__ = [
     "TRY_REF_PREFIX",
     "WAP_REF_PREFIX",
+    "engine_on_ref",
     "is_owned_ref",
     "is_try_ref",
     "is_wap_ref",

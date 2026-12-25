@@ -50,6 +50,7 @@ from phlo.capabilities.specs import (
     EventSourceSpec,
     EvidenceProfileContributionSpec,
     ExportDestinationSpec,
+    FreshnessLimitSpec,
     GovernanceBackendSpec,
     LineageSinkSpec,
     MaintenanceExecutorSpec,
@@ -95,6 +96,11 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=AssetCheckSpec,
         key=lambda spec: (spec.asset_key, spec.name),
         provider_method="get_checks",
+    ),
+    "freshness_limit": CapabilityFamilyDefinition(
+        name="freshness_limit",
+        spec_type=FreshnessLimitSpec,
+        key=lambda spec: spec.table.lower(),
     ),
     "resource": CapabilityFamilyDefinition(
         name="resource",
@@ -506,6 +512,19 @@ def _bind_schedules(assets: list[AssetSpec]) -> list[AssetSpec]:
     return bind_schedules(assets, load_schedules_config().cron)
 
 
+def _bind_freshness_limits(
+    assets: list[AssetSpec], limits: list[FreshnessLimitSpec], writers: _TableWriters
+) -> list[AssetSpec]:
+    """Give each limit to every asset that writes its table, which is late once one of them is."""
+    if not limits:
+        return assets
+    from phlo.orchestrators.asset_schedules import bind_freshness_limits
+
+    return bind_freshness_limits(
+        assets, [(key, limit.hours) for limit in limits for key in writers.of(limit.table)]
+    )
+
+
 def _bind_check(check: AssetCheckSpec, writers: _TableWriters) -> AssetCheckSpec:
     if check.table is None:
         return check
@@ -601,9 +620,11 @@ class CapabilityRegistry:
         capability_family(family)
         with self._lock:
             specs = self._specs.families[family].list()
+            limits = self._specs.families["freshness_limit"].list()
         if family == "asset":
             writers = _TableWriters(specs)
-            return _bind_schedules([_bind_reads(spec, writers) for spec in specs])
+            assets = _bind_schedules([_bind_reads(spec, writers) for spec in specs])
+            return _bind_freshness_limits(assets, limits, writers)
         if family == "check":
             writers = self.table_writers()
             return [_bind_check(spec, writers) for spec in specs]

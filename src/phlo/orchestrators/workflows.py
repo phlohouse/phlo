@@ -14,11 +14,14 @@ import textwrap
 import traceback
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.exceptions import PhloDiscoveryError
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from phlo.capabilities.registry import CapabilityRegistry
 
 logger = get_logger(__name__)
 
@@ -57,6 +60,20 @@ def clear_capability_registries() -> None:
             )
 
 
+def warn_unwatched_freshness(registry: CapabilityRegistry) -> None:
+    """Say so when no asset writes a table whose age is limited, so nothing knows its age.
+
+    Not an error: a provider may not have listed its assets yet, such as dbt
+    before its first parse.
+    """
+    writers = registry.table_writers()
+    for limit in registry.list("freshness_limit"):
+        if not writers.of(limit.table):
+            logger.warning(
+                "freshness_hours is not watched: no asset writes the table", table=limit.table
+            )
+
+
 def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> WorkflowSpecs:
     """Import the project's workflows and return the specs they registered."""
     from phlo.application.discovery import discover_capabilities
@@ -79,6 +96,7 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     checks = list(registry.list("check"))
     validate_external_asset_references(assets)
     validate_watched_tables(checks, {asset.key for asset in assets})
+    warn_unwatched_freshness(registry)
     return WorkflowSpecs(
         assets=assets,
         checks=checks,

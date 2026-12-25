@@ -46,6 +46,13 @@ def orders(partition_date: str): ...
 
 This load runs once a day. So it warns after 26 hours: a day, and two hours for a slow morning. Do not set it to exactly 24. Then it warns every time a load takes a minute longer than yesterday.
 
+A model has no decorator to put this on. Name its table in a file under `workflows/` instead, with the hours until it is late:
+
+```python
+@phlo.observe(table="gold.daily_sales", freshness_hours=26)
+def daily_sales_are_recent(): ...
+```
+
 For the second, add a rule on a time in the data:
 
 ```python

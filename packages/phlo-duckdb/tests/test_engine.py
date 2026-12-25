@@ -361,6 +361,19 @@ def test_a_private_copy_is_read_next_to_the_live_tables(attachment: EngineAttach
         db.query(f'SELECT * FROM "{catalog}".raw.events')
 
 
+def test_an_engine_on_a_private_copy_reads_it_under_the_live_name(
+    attachment: EngineAttachment,
+) -> None:
+    _copy(attachment)
+    db = DuckDBEngine()
+    copy = db.for_ref(REF)
+    for table in ("raw.events", "lake.raw.events"):
+        assert copy.query(f"SELECT count(*) FROM {table}").rows == [(0,)]
+        assert copy.execute(f"SELECT count(*) FROM {table}") == [(0,)]
+        assert db.query(f"SELECT count(*) FROM {table}").rows == [(3,)]
+    assert copy.preview("raw.events", limit=5).columns == ["id", "note"]
+
+
 def test_only_copies_phlo_made_get_a_catalog(attachment: EngineAttachment) -> None:
     db = DuckDBEngine()
     for manage in (db.provision_ref_query_catalog, db.drop_ref_query_catalog):

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.export_destinations import TableLoadingDestination
 from phlo.capabilities.interfaces import QueryRows, TabularQueryEngine
+from phlo.capabilities.refs import engine_on_ref
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
@@ -109,10 +110,7 @@ def _engine(runtime: RuntimeContext) -> TabularQueryEngine:
             message="Exporting a table needs a query engine, and none is selected",
             suggestions=["Set capabilities.defaults.query_engine in phlo.yaml"],
         )
-    engine: Any = found.provider
-    ref = routing_from_context(runtime).ref
-    if ref and hasattr(engine, "for_ref"):
-        engine = engine.for_ref(ref)
+    engine: Any = engine_on_ref(found.provider, found.name, routing_from_context(runtime).ref)
     if not isinstance(engine, TabularQueryEngine):
         raise PhloConfigError(
             message=f"The {found.name!r} query engine cannot export a table",

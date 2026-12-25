@@ -682,19 +682,24 @@ def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
                 spec.run.cron, cron_timezone=project_timezone().key
             )
 
-    freshness_policy = None
-    if spec.run and spec.run.freshness_hours:
-        freshness_policy = dg.FreshnessPolicy.time_window(
-            warn_window=timedelta(hours=spec.run.freshness_hours[0]),
-            fail_window=timedelta(hours=spec.run.freshness_hours[1]),
-        )
     return {
         "partitions_def": partitions_def,
         "op_tags": op_tags or None,
         "retry_policy": retry_policy,
         "automation_condition": automation_condition,
-        "freshness_policy": freshness_policy,
+        "freshness_policy": _freshness_policy(spec),
     }
+
+
+def _freshness_policy(spec: AssetSpec) -> dg.FreshnessPolicy | None:
+    if spec.run is None or not spec.run.freshness_hours:
+        return None
+    warn, fail = spec.run.freshness_hours
+    return dg.FreshnessPolicy.time_window(
+        fail_window=timedelta(hours=fail),
+        # Dagster refuses a warning that comes no earlier than the failure.
+        warn_window=timedelta(hours=warn) if warn < fail else None,
+    )
 
 
 def _watch_sensor_name(key: str) -> str:
@@ -850,6 +855,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
             tags=spec.tags,
             metadata=_convert_metadata(spec.metadata),
             skippable=True,
+            freshness_policy=_freshness_policy(spec),
         )
         for spec in members
     ]

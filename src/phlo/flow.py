@@ -23,7 +23,7 @@ from phlo._flow_authoring import (
     normalize_asset_deps,
 )
 from phlo.capabilities.registry import register_capability
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, FreshnessLimitSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.row_counts import row_count_check
 from phlo.wap_approval import approval_tags
@@ -133,24 +133,31 @@ def observe(
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register operational health checks for a table or asset.
 
+    ``freshness_hours`` is how old the table may get. After that many hours without
+    a load it is late, which sends an alert when the project has ``alerts:``.
     ``row_count_change`` compares each load with the one before. Its ``warn`` and
     ``fail`` are shares: ``{"warn": 0.3}`` warns when the table grows or shrinks by
     more than 30%.
     """
 
+    if freshness_hours is not None and (type(freshness_hours) is not int or freshness_hours < 1):
+        raise ValueError("freshness_hours must be a whole number of hours, 1 or more")
+
     def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
         key = asset_key("observe", table)
         checks: list[AssetCheckSpec] = []
-        # What the governance surface lists. The check of the row count itself is
-        # registered below, on the asset that writes the table.
+        # What the governance surface lists. What does the work is registered beside
+        # it, for the asset that writes the table.
         if freshness_hours is not None:
+            limit = FreshnessLimitSpec(table=table, hours=freshness_hours)
+            register_capability("freshness_limit", limit)
             checks.append(
                 AssetCheckSpec(
                     name="freshness_hours",
                     asset_key=key,
                     fn=None,
                     blocking=False,
-                    description=f"Warn when {table} is older than {freshness_hours} hours.",
+                    description=f"{table} is late after {freshness_hours} hours without a load.",
                     severity="warning",
                     tags={"check_type": "freshness"},
                 )

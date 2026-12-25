@@ -25,6 +25,7 @@ from typing import Any
 
 import pandas as pd
 from phlo.capabilities import QueryRows, RuntimeContext, TabularQueryEngine
+from phlo.capabilities.refs import engine_on_ref
 from phlo.capabilities.resolver import (
     FAMILY_DEFAULT_CAPABILITIES,
     configured_capability_name,
@@ -143,9 +144,7 @@ def resolve_query_engine(
             f"{_install_hint(engine_name)}, or set backend= or "
             "capabilities.defaults.query_engine in phlo.yaml"
         )
-    ref = routing_from_context(runtime).ref
-    if ref and hasattr(engine, "for_ref"):
-        engine = engine.for_ref(ref)
+    engine = engine_on_ref(engine, engine_name, routing_from_context(runtime).ref)
     if isinstance(engine, TabularQueryEngine):
         return engine_name, engine
     if not hasattr(engine, "cursor") and not hasattr(engine, "execute"):
