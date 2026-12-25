@@ -37,6 +37,7 @@ __all__ = [
     "rendered",
     "running",
     "stack",
+    "with_addresses_here",
 ]
 
 _ROLE_VALUE = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\.([A-Za-z0-9_]+)\??\s*\}\}")
@@ -80,7 +81,15 @@ def reached_from_here(root: Path, env: Mapping[str, str]) -> dict[str, str]:
         return dict(env)
     known = ServiceDiscovery().discover()
     tools = [known[name] for name in names(root)]
-    return {key: _here(value, tools, found, env) for key, value in env.items()}
+    return with_addresses_here(env, tools, found)
+
+
+def with_addresses_here(
+    env: Mapping[str, str], tools: Iterable[ServiceDefinition], rendered: Mapping[str, Any]
+) -> dict[str, str]:
+    """``env`` with the address of each of these tools as a process of this computer reaches it."""
+    tools = list(tools)
+    return {key: _here(value, tools, rendered, env) for key, value in env.items()}
 
 
 def handed_to(
@@ -118,8 +127,10 @@ def _here(
     def published(name: str, container_port: str) -> str | None:
         for entry in rendered.get(name, {}).get("ports") or ():
             port = ServicePort.parse(entry)
-            if port.container_port == int(container_port):
-                return f"127.0.0.1:{env.get(port.env_var or '') or port.host_port}"
+            here = env.get(port.env_var or "") or port.host_port
+            # Without a fixed port, only the engine knows which one it took.
+            if port.container_port == int(container_port) and here:
+                return f"127.0.0.1:{here}"
         return None
 
     for tool in tools:

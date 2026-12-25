@@ -38,6 +38,7 @@ from phlo.cli.commands.services.tool_containers import (
     names,
     rendered,
     running,
+    with_addresses_here,
 )
 from phlo.cli.commands.services.utils import PlannedStack
 from phlo.cli.infrastructure.compose import compose_base_cmd
@@ -282,7 +283,15 @@ def restarts(
     One that runs the project's code also needs a restart to see new ``packages``.
     """
     known = ServiceDiscovery().discover()
-    was, will = (parse_dotenv(stack.env) for stack in (before, after))
+    # As processes get them: where a tool is differs once it runs, though its setting does not.
+    was, will = (
+        with_addresses_here(
+            parse_dotenv(stack.env),
+            containers_in(stack.services),
+            stack.rendered() if stack.compose else {},
+        )
+        for stack in (before, after)
+    )
     secrets_was, secrets_will = (parse_dotenv(stack.env_local) for stack in (before, after))
     changed = {name for name in was.keys() | will.keys() if was.get(name) != will.get(name)}
     changed |= secrets_was.keys() ^ secrets_will.keys()

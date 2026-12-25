@@ -399,7 +399,11 @@ def start(
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:
-        _watch_native_services(services, root)
+        _watch_native_services(
+            services,
+            root,
+            stop_others=lambda: container_tools.stop(root, tools) if tools else None,
+        )
 
 
 def _move_access_files(root: Path) -> None:

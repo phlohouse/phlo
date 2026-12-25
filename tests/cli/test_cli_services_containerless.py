@@ -10,6 +10,7 @@ import json
 import socket
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -491,6 +492,46 @@ def test_a_tool_runs_in_a_container_beside_the_processes(project: Path, engine: 
     assert removed.exit_code == 0, removed.output
     assert engine.up == set() and _running() == {"store", "screen", "runner"}
     assert not (project / ".phlo" / "docker-compose.yml").exists()
+
+
+def test_a_process_that_only_names_a_tool_restarts_with_it(
+    project: Path, engine: _Engine, services
+) -> None:
+    services["notes"] = replace(services["notes"], client_settings={})
+    _phlo("services", "add", "screen")
+    before = _pids(project)
+    _phlo("services", "add", "notes")
+    with_tool = _pids(project)
+    _phlo("services", "remove", "notes", "--yes")
+    after = _pids(project)
+    assert before["screen"] != with_tool["screen"] != after["screen"]
+    assert before["store"] == with_tool["store"] == after["store"]
+
+
+def test_a_port_that_the_engine_picks_is_not_guessed(services) -> None:
+    notes = ServiceDefinition.from_dict(
+        {"name": "notes", "description": "notes", "category": "core"}, None
+    )
+    here = tool_containers.with_addresses_here(
+        {"URL": "http://notes:80"}, [notes], {"notes": {"ports": ["127.0.0.1::80"]}}
+    )
+    assert here == {"URL": "http://notes:80"}
+
+
+def test_ctrl_c_stops_the_tools_that_were_started_too(
+    project: Path, engine: _Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _phlo("services", "add", "notes", "--no-start")
+    _phlo("services", "add", "store", "--no-start")
+
+    def interrupted(_seconds: float) -> None:
+        assert _running() == {"store", "notes"}
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(processes, "time", SimpleNamespace(sleep=interrupted, time=time.time))
+    done = _phlo("services", "start", "--no-detach")
+    assert done.exit_code == 0, done.output
+    assert engine.up == set() and _running() == set()
 
 
 def test_a_tool_reaches_a_process_by_its_service_name(project: Path, engine: _Engine) -> None:

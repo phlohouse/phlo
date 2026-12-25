@@ -311,11 +311,18 @@ def _report_native_start(
         raise click.ClickException(f"native services failed to start: {', '.join(failed)}")
 
 
-def _watch_native_services(native_to_start: list[ServiceDefinition], project_root: Path) -> None:
+def _watch_native_services(
+    native_to_start: list[ServiceDefinition],
+    project_root: Path,
+    *,
+    stop_others: Callable[[], object] = lambda: None,
+) -> None:
     def _stop_and_exit(_signum=None, _frame=None) -> None:
         """Stop native services for this invocation and exit cleanly."""
         click.echo("\nStopping native services...")
-        _stop_native_processes(project_root, [svc.name for svc in native_to_start])
+        stop_others()
+        if native_to_start:  # No names would mean all of them.
+            _stop_native_processes(project_root, [svc.name for svc in native_to_start])
         raise SystemExit(0)
 
     old_sigterm = signal.signal(signal.SIGTERM, _stop_and_exit)
