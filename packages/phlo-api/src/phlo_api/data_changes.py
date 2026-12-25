@@ -14,7 +14,7 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 
-from phlo.ai_functions import Asker, OnProgress, Stopped, fetch_with, with_answers
+from phlo.ai_functions.statements import Asker, OnProgress, Stopped, fetch_with, with_answers
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,
     ReadOnlyQueryInvalid,

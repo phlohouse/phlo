@@ -228,6 +228,7 @@ def test_a_notebook_cell_shows_how_far_it_is_and_has_more_time(lake, model, data
         run_cell(
             # Reason: a SQL cell needs only this much of the registry.
             Registry(),  # ty: ignore[invalid-argument-type]
+            # Reason: and no session, because it asks nothing of the kernel.
             None,  # ty: ignore[invalid-argument-type]
             CellWork("sql", f"CREATE TABLE gold.topics AS {TOPICS}", None),
             env="prod",

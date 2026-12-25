@@ -16,7 +16,7 @@ from typing import Any
 import sqlglot
 from sqlglot import exp
 
-from phlo.ai_functions import (
+from phlo.ai_functions.statements import (
     Asker,
     OnProgress,
     WithAnswers,

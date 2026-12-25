@@ -14,8 +14,8 @@ import duckdb
 import pytest
 import yaml
 
-from phlo.ai_functions import Asker, Stopped, with_answers, without_asking
 from phlo.ai_functions.answers import AnswerStore
+from phlo.ai_functions.statements import Asker, Stopped, with_answers, without_asking
 from phlo.asks import AskStore, month_start
 from phlo.capabilities import clear_capabilities, register_capability
 from phlo.capabilities.model_providers import (

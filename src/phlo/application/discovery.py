@@ -34,7 +34,7 @@ from phlo.capabilities.registry import (
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging_context import get_logger
-from phlo.model_providers import register_default_model_providers
+from phlo.model_providers.defaults import register_default_model_providers
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery.registry import get_global_registry
 

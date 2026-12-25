@@ -27,7 +27,7 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
-from phlo.ai_functions import Asker, OnProgress, fetch_with, with_answers
+from phlo.ai_functions.statements import Asker, OnProgress, fetch_with, with_answers
 from phlo.capabilities import AuthPrincipal
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,

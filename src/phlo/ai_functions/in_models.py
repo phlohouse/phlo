@@ -17,8 +17,14 @@ from typing import Any
 import sqlglot
 from sqlglot import exp
 
-from phlo.ai_functions import Asker, OnProgress, WithAnswers, with_answers, without_asking
 from phlo.ai_functions.calls import mentions_a_function
+from phlo.ai_functions.statements import (
+    Asker,
+    OnProgress,
+    WithAnswers,
+    with_answers,
+    without_asking,
+)
 from phlo.capabilities.interfaces import RefQueryCatalogManager, TabularQueryEngine
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
 from phlo.capabilities.refs import is_owned_ref

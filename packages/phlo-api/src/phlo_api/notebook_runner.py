@@ -25,7 +25,7 @@ from typing import Any
 from uuid import uuid4
 
 from croniter import croniter
-from phlo.ai_functions import mentions_a_function
+from phlo.ai_functions.statements import mentions_a_function
 from phlo.config.project import project_timezone
 
 from phlo_api import notebook_files as files

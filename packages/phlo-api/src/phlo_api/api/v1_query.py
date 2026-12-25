@@ -16,7 +16,13 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from phlo.ai_functions import Asker, WithAnswers, fetch_with, with_answers, without_asking
+from phlo.ai_functions.statements import (
+    Asker,
+    WithAnswers,
+    fetch_with,
+    with_answers,
+    without_asking,
+)
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
     ReadOnlyCatalogRelations,
