@@ -348,14 +348,14 @@ KINDS: dict[str, HostJobKind] = {
             name="changes.live",
             title="Put a change live",
             details=AChange,
-            command=lambda details: Command(["change", "live", details.change, "--json"]),
+            command=lambda details: Command(["change", "live", details.change, "--yes", "--json"]),
             own_route=True,
         ),
         HostJobKind(
             name="changes.undo",
             title="Undo a change",
             details=AChange,
-            command=lambda details: Command(["change", "undo", details.change, "--json"]),
+            command=lambda details: Command(["change", "undo", details.change, "--yes", "--json"]),
             own_route=True,
         ),
         HostJobKind(

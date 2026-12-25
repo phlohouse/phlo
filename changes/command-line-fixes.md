@@ -8,3 +8,9 @@
 - phlo: `phlo authz plan`, `sync` and `verify` refuse a `--backend` that does not exist.
 - phlo: `phlo authz sync` counts the grants that it took away, too.
 - phlo: `phlo authz sql` refuses statements together with `--stdin`. It ignored them.
+- phlo: `phlo change live` and `phlo change undo` with `--json` ask for `--yes`, like every
+  command that replaces something. They went ahead without it.
+
+### Security
+- phlo: with regulated mode on, `phlo authz sql`, `phlo change live` and `phlo change undo` ask
+  whether the person may do that. They let everybody through.
