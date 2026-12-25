@@ -81,6 +81,8 @@ from phlo.capabilities.interfaces import (
     EngineAttachment,
     LakeSize,
     MaintenanceExecutor,
+    TableColumn,
+    TableDetails,
     TableExport,
     TableStateObservation,
     TableStoreSupport,
@@ -956,6 +958,26 @@ class IcebergResource:
             table
             for namespace in self.list_namespaces(ref=ref)
             for table in self.list_tables(namespace=namespace, ref=ref)
+        )
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table on the ref is made of (``TableInventory``)."""
+        table = self.get_catalog(override_ref=override_ref).load_table(table_name)
+        schema = table.schema()
+        snapshot = table.current_snapshot()
+        return TableDetails(
+            columns=tuple(
+                TableColumn(field.name, str(field.field_type), field.required)
+                for field in schema.fields
+            ),
+            location=table.location(),
+            snapshot_id=snapshot.snapshot_id if snapshot else None,
+            format_version=table.format_version,
+            partitioning=tuple(
+                (schema.find_column_name(part.source_id) or part.name, str(part.transform))
+                for part in table.spec().fields
+            ),
+            properties=dict(table.properties),
         )
 
     def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:

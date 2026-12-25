@@ -202,6 +202,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.settings:settings_group",
         "See what you can choose in phlo.yaml, and change it.",
     ),
+    "tables": (
+        "phlo.cli.commands.tables:tables_group",
+        "List and inspect the project's tables.",
+    ),
     "services": (
         "phlo.cli.commands.services:_register_commands",
         "Manage Phlo infrastructure services (Docker).",

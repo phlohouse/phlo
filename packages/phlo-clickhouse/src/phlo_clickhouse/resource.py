@@ -37,6 +37,8 @@ from phlo.capabilities.interfaces import (
     EngineSession,
     QueryPreviewResult,
     QueryRows,
+    TableColumn,
+    TableDetails,
     TableStateObservation,
     TableStore,
 )
@@ -56,6 +58,11 @@ _TYPE_WRAPPERS = ("Nullable(", "LowCardinality(")
 _RETENTION_HISTORY_DETAIL = (
     "ClickHouse keeps no table history: the retention delete already removed the rows from disk"
 )
+
+
+def takes_nulls(column_type: str) -> bool:
+    """Whether a column of this ClickHouse type can be null."""
+    return column_type.startswith(("Nullable(", "LowCardinality(Nullable("))
 
 
 def plain_type(column_type: str) -> str:
@@ -373,6 +380,37 @@ class ClickHouseResource(TableStore):
                 json.dumps(columns, separators=(",", ":")).encode()
             ).hexdigest(),
             metadata={"table_store": "clickhouse"},
+        )
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table that the user may see as ``database.table``."""
+        _refuse_ref(override_ref)
+        rows = self.execute(
+            "SELECT database, name FROM system.tables WHERE NOT is_temporary "
+            "AND engine NOT LIKE '%View' AND lower(database) NOT IN "
+            "('system', 'information_schema') ORDER BY database, name"
+        )
+        return [f"{database}.{table}" for database, table in rows]
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table is made of (``TableInventory``)."""
+        _refuse_ref(override_ref)
+        database, _, table = table_name.partition(".")
+        [[engine, partition_key, sorting_key]] = self.execute(
+            "SELECT engine, partition_key, sorting_key FROM system.tables "
+            "WHERE database = %s AND name = %s",
+            [database, table],
+        )
+        return TableDetails(
+            columns=tuple(
+                TableColumn(name, kind, not takes_nulls(kind))
+                for name, kind in self.columns(table_name) or []
+            ),
+            partitioning=((partition_key, "identity"),) if partition_key else (),
+            properties={
+                "engine": engine,
+                **({"sorting key": sorting_key} if sorting_key else {}),
+            },
         )
 
     def append_parquet(

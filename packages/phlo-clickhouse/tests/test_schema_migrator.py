@@ -119,3 +119,17 @@ def test_a_table_that_is_not_there_and_a_history_that_is_never_kept() -> None:
         _migrate(Server(None))
     with pytest.raises(ValueError, match="keeps no versions"):
         ClickHouseSchemaMigrator(Server([])).get_schema_history(table_name="raw.orders")
+
+
+def test_a_table_is_described_with_its_engine_and_keys(monkeypatch) -> None:
+    server = Server([("id", "Int64"), ("town", "LowCardinality(Nullable(String))")])
+    monkeypatch.setattr(server, "execute", lambda *_args: [["MergeTree", "toYYYYMM(day)", "id"]])
+
+    details = server.describe_table(table_name="raw.orders")
+
+    assert [(column.name, column.required) for column in details.columns] == [
+        ("id", True),
+        ("town", False),
+    ]
+    assert details.partitioning == (("toYYYYMM(day)", "identity"),)
+    assert details.properties == {"engine": "MergeTree", "sorting key": "id"}

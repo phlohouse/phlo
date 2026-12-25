@@ -32,6 +32,8 @@ from phlo.capabilities.interfaces import (
     DroppedTable,
     EngineAttachment,
     LakeSize,
+    TableColumn,
+    TableDetails,
     TableExport,
     TableStateObservation,
     TableStoreSupport,
@@ -875,6 +877,26 @@ class DuckLakeResource:
                 [self.catalog_name],
             ).fetchall()
         return [f"{namespace}.{table}" for namespace, table in rows]
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table is made of (``TableInventory``)."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            columns = conn.execute(
+                "SELECT column_name, data_type, is_nullable FROM information_schema.columns "
+                "WHERE table_catalog = ? AND table_schema = ? AND table_name = ? "
+                "ORDER BY ordinal_position",
+                [self.catalog_name, name.namespace, name.table],
+            ).fetchall()
+            return TableDetails(
+                columns=tuple(
+                    TableColumn(column, kind, nullable == "NO")
+                    for column, kind, nullable in columns
+                ),
+                snapshot_id=_latest_table_snapshot(conn, self.settings, name),
+                partitioning=tuple(_table_partition_spec(conn, self.settings, name)),
+            )
 
     def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
         """Return the table's exact row count."""

@@ -122,7 +122,8 @@ uv run phlo materialize "+by_name"
 ## Query your tables
 
 ```bash
-uv run phlo duckdb tables
+uv run phlo tables list
+uv run phlo tables history raw.events
 uv run phlo duckdb query "select * from raw.events limit 10"
 ```
 

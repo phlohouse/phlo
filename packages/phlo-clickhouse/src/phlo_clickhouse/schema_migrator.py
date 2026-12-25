@@ -20,7 +20,7 @@ from phlo.schema_migration.sql_migrator import (
     refused_type_change,
 )
 
-from phlo_clickhouse.resource import ClickHouseResource, plain_type
+from phlo_clickhouse.resource import ClickHouseResource, plain_type, takes_nulls
 
 # As ClickHouseResource makes them for a load.
 _TYPES = {
@@ -72,7 +72,7 @@ class ClickHouseSchemaMigrator(SqlSchemaMigrator):
             return None
         return NormalizedSchema(
             fields=[
-                FieldSpec(name, _dtype(plain_type(kind)), nullable=_takes_nulls(kind))
+                FieldSpec(name, _dtype(plain_type(kind)), nullable=takes_nulls(kind))
                 for name, kind in columns
             ]
         )
@@ -119,7 +119,7 @@ class ClickHouseSchemaMigrator(SqlSchemaMigrator):
             elif change.change_type == "drop":
                 others.append(f"DROP COLUMN {self._quoted(name)}")
             elif change.change_type == "widen_type":
-                modified[name] = _column_type(new, nullable=_takes_nulls(types[name]))
+                modified[name] = _column_type(new, nullable=takes_nulls(types[name]))
             else:
                 relaxed = change.change_type == "nullability_relaxed"
                 modified[name] = _wrapped(modified.get(name, types[name]), nullable=relaxed)
@@ -149,10 +149,6 @@ def _dtype(kind: str) -> str:
     if size := re.fullmatch(r"Decimal\((\d+), (\d+)\)", kind):
         return f"decimal({size[1]},{size[2]})"
     return _DTYPES.get(kind, kind)
-
-
-def _takes_nulls(kind: str) -> bool:
-    return kind.startswith(("Nullable(", "LowCardinality(Nullable("))
 
 
 def _column_type(dtype: str, *, nullable: bool) -> str:

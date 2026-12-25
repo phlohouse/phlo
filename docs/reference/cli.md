@@ -66,7 +66,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo status`](#phlo-status) | Show the state of assets, jobs and services. |
 | [`phlo storage`](#phlo-storage) | See what takes up space, and get some back. |
 | [`phlo support`](#phlo-support) | Inspect the bundled, offline support contract. |
-| [`phlo tables`](#phlo-tables) | List and inspect the lakehouse's Iceberg tables (Nessie-backed). |
+| [`phlo tables`](#phlo-tables) | List and inspect the project's tables. |
 | [`phlo test`](#phlo-test) | Run tests for Phlo workflows. |
 | [`phlo transform`](#phlo-transform) | Phlo Transform workspace commands (check, plan, run, test, lineage). |
 | [`phlo trino`](#phlo-trino) | Run the Trino shell or a Trino-specific helper command. |
@@ -5601,18 +5601,24 @@ Supports `--json`.
 
 ## `phlo tables`
 
-List and inspect the lakehouse's Iceberg tables (Nessie-backed).
+List and inspect the project's tables.
 
 ```console
-phlo tables COMMAND [ARGS]...
+phlo tables [OPTIONS] COMMAND [ARGS]...
 ```
+
+| Parameter | Description | Default |
+| --- | --- | --- |
+| `--json` | Return a structured result. |  |
+| `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
 
 ## `phlo tables history`
 
 ```text
 Show the versions of a table, newest first.
 
-Each write makes a version. To read an old one, make a branch at its commit.
+Each write makes a version. Where the catalogue has branches, each version has a
+commit: to read an old one, make a branch there.
 
 Examples:
     phlo tables history raw.events
@@ -5629,12 +5635,12 @@ Supports `--json`.
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
 | `--limit` `INTEGER RANGE` | Number of versions to show. | `10` |
-| `--ref` `TEXT` | Nessie branch/tag reference. | `main` |
-| `--json` | Return a structured result. | `table` |
+| `--ref` `TEXT` | Branch or tag to read (default: main). |  |
+| `--json` | Return a structured result. |  |
 
 ## `phlo tables inspect`
 
-Show detailed table metadata.
+Show the columns of a table, and how the store keeps it.
 
 ```console
 phlo tables inspect [OPTIONS] TABLE_NAME
@@ -5645,12 +5651,12 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
-| `--ref` `TEXT` | Nessie branch/tag reference. | `main` |
+| `--ref` `TEXT` | Branch or tag to read (default: main). |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo tables list`
 
-List all Iceberg tables in the catalog.
+List the tables of the project.
 
 ```console
 phlo tables list [OPTIONS]
@@ -5660,9 +5666,9 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--namespace` `TEXT` | Filter by namespace (e.g., raw, bronze). |  |
-| `--ref` `TEXT` | Nessie branch/tag reference. | `main` |
-| `--json` | Return a structured result. | `table` |
+| `--namespace` `TEXT` | Only this namespace, for example raw. |  |
+| `--ref` `TEXT` | Branch or tag to read (default: main). |  |
+| `--json` | Return a structured result. |  |
 
 ## `phlo test`
 
