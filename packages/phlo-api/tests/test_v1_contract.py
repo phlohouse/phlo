@@ -282,6 +282,8 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/admin/roles",
         "/api/v1/admin/permissions",
         "/api/v1/admin/access",
+        "/api/v1/admin/personal-data",
+        "/api/v1/admin/personal-data/looks",
         "/api/v1/admin/packages/{package_name}/install-plan",
         "/api/v1/admin/packages/{package_name}/install",
         "/api/v1/admin/service-accounts",

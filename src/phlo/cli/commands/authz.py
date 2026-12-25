@@ -22,6 +22,7 @@ import click
 from phlo.application.access_policies import change_while_running, plan_access_change
 from phlo.application.discovery import discover_capabilities
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.personal_data import personal_data
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.project import as_current_format
 from phlo.logging import get_logger
@@ -73,6 +74,9 @@ def authz_group():
     _ensure_capabilities_discovered()
 
 
+authz_group.add_command(personal_data)
+
+
 @authz_group.command("sql")
 @click.argument("statements", required=False)
 @click.option("--stdin", "from_stdin", is_flag=True, help="Read the statements from standard input")
@@ -114,6 +118,14 @@ def access_sql(  # noqa: PLR0913 # reason: one parameter per option
         if shows:
             if len(asked) > 1:
                 raise StatementInvalid("Run SHOW by itself.")
+            if shows[0].what == "personal":
+                about = shows[0].tables.pattern if shows[0].tables else "*"
+                click.get_current_context().invoke(
+                    personal_data,
+                    tables=() if about == "*" else (about,),
+                    output_json=output_json,
+                )
+                return
             shown = (
                 show_hidden(project_policies(root), shows[0].tables)
                 if shows[0].what == "masks"

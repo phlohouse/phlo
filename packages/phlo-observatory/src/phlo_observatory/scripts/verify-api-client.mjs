@@ -262,6 +262,7 @@ try {
     )
     checkPage('/settings', env, 'Settings')
     checkPage('/people', env, 'People and access')
+    checkPage('/personal-data', env, 'Personal data')
     checkPage('/settings/audit-log', env, 'Audit log')
   }
   browser('set', 'viewport', '390', '844', '2')

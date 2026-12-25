@@ -110,6 +110,9 @@ class AccessWork:
     notes: list[str] = field(default_factory=list)
     # What is to be hidden, to try before anyone relies on it.
     hides: list[Mask | RowFilter] = field(default_factory=list)
+    # Where to look for personal data, which only the running statement can answer.
+    looks: Show | None = None
+    access: DataAccess | None = None
 
     @property
     def changes(self) -> bool:
@@ -198,7 +201,16 @@ def plan_access_sql(
     if shows:
         if len(statements) > 1:
             raise StatementInvalid("Run SHOW by itself.")
-        work.answer = _shown(shows[0], actor, access)
+        if shows[0].what == "personal":
+            if not access.may_see_access():
+                raise QueryDeniedError(
+                    "Only someone who may see who has access can look for personal data."
+                    + access.said_role(),
+                    code="access_show_denied",
+                )
+            work.looks, work.access = shows[0], access
+        else:
+            work.answer = _shown(shows[0], actor, access)
         return work
     if any(isinstance(one, SettingsStatement) for one in statements):
         raise StatementInvalid("Change settings and access one after the other, not together.")
