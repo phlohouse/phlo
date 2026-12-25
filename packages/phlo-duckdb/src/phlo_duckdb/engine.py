@@ -227,7 +227,9 @@ def setup_statements(attachment: EngineAttachment, *, extension_directory: str) 
     if attachment.prepare:
         attachment.prepare()
     statements = [f"SET extension_directory = {quote_literal(extension_directory)}"]
-    for name in attachment.extensions:
+    # Python's DuckDB has icu built in and other programs may not: without it
+    # `now() - interval 1 day` is an error, and DuckDB does not load it for that by itself.
+    for name in dict.fromkeys((*attachment.extensions, "icu")):
         statements.extend([f"INSTALL {quote_identifier(name)}", f"LOAD {quote_identifier(name)}"])
     statements.extend(tls_ca_statements())
     statements.extend(

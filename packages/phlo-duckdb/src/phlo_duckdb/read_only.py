@@ -52,7 +52,7 @@ def _neutral_type(name: str) -> str:
     """DuckDB type name as the SQL name notebooks understand."""
     lowered = name.strip().lower()
     if lowered.startswith("timestamp"):
-        return "timestamp"
+        return "timestamp with time zone" if "with time zone" in lowered else "timestamp"
     if lowered in {"varchar", "text", "string"}:
         return "varchar"
     return lowered
