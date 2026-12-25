@@ -209,6 +209,7 @@ function Bar({
 export function ColumnBars({
   label,
   bars,
+  top = 0,
   ticks = [],
   tone = 'primary',
   picked,
@@ -217,6 +218,8 @@ export function ColumnBars({
 }: {
   label: string
   bars: ReadonlyArray<ColumnBar>
+  /** What a full bar stands for, such as 100%. Without it, the largest value. */
+  top?: number
   ticks?: ReadonlyArray<Tick>
   tone?: keyof typeof tones
   picked?: number
@@ -225,6 +228,7 @@ export function ColumnBars({
 }) {
   const most = Math.max(
     1e-9,
+    top,
     ...bars.map(({ value, bad }) => Math.max(value, bad ?? 0)),
   )
   const drawn = bars.map((bar, index) => {
