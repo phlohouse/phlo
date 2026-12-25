@@ -54,8 +54,8 @@ from phlo.table_checks import TableCheck, not_empty, table_checks_metadata, uniq
 from phlo.wap_approval import model_approval
 
 from phlo_transform.binary import Invocation, binary_capabilities, require_feature, run_json
+from phlo_transform.evidence import BUILT, RunEvents
 from phlo_transform.evidence import PROVIDER as EVIDENCE_PROVIDER
-from phlo_transform.evidence import RunEvents
 from phlo_transform.model_answers import (
     one_report,
     reads_answers,
@@ -162,7 +162,7 @@ def _check_specs(
         AssetCheckSpec(
             name=_check_name(test.name),
             asset_key=key,
-            blocking=True,
+            blocking=not test.warns,
             description=_check_words(test.name),
         )
         for test in workspace.tests_for(model.name)
@@ -170,14 +170,17 @@ def _check_specs(
 
 
 def _table_checks(workspace: TransformWorkspace, model: WorkspaceModel) -> list[TableCheck]:
-    """The model's tests as SQL, to run again when a person changes its table by hand."""
+    """The model's tests as SQL, to run again when a person changes its table by hand.
+
+    A failure takes the change back, so a test that only warns is not one of them.
+    """
     if model.relation is None:
         return []
     checks = [not_empty(model.relation, column) for column in model.key]
     if model.key:
         checks.append(unique(model.relation, model.key))
     for test in workspace.tests_for(model.name):
-        sql = workspace.test_sql(test)
+        sql = workspace.test_sql(test) if test.targets and not test.warns else None
         if sql is not None:
             checks.append(TableCheck(_check_name(test.name), f"The test {test.name}", sql))
     return checks
@@ -325,6 +328,22 @@ def _resolve_adapter(
     return adapter, session
 
 
+def planned_adapter(settings: TransformSettings, binary: Path | None) -> str | None:
+    """Return the engine adapter that a run would use, or None when nothing decides it.
+
+    Raises ``PhloCapabilitySetupError`` for one that the engine does not have.
+    """
+
+    resolution = _query_engine_resolution(None, discover=True)
+    adapters = (
+        binary_capabilities(binary, settings).adapters if binary is not None else DEFAULT_ADAPTERS
+    )
+    adapter, _ = _resolve_adapter(
+        settings, resolution, _engine_session(resolution), infer=False, adapters=adapters
+    )
+    return adapter
+
+
 def _env_name(dialect: str, setting: str) -> str:
     return f"PHLO_{dialect}_{setting}".upper().replace("-", "_")
 
@@ -435,6 +454,8 @@ def _failure_detail(payload: dict[str, Any]) -> str:
     for entry in (*(payload.get("models") or ()), *(payload.get("tests") or ())):
         if not isinstance(entry, dict):
             continue
+        if entry.get("test") and entry.get("status") == "blocked":
+            continue  # It says which model failed, which that model says itself.
         failure = entry.get("failure")
         message = failure.get("message") if isinstance(failure, dict) else None
         if isinstance(message, str) and message.strip():
@@ -541,7 +562,14 @@ def _run_model(
     outcomes = list(result.outcomes[key])
     if result.error:
         outcomes = [
-            replace(outcome, status="failure")
+            replace(
+                outcome,
+                status="failure",
+                metadata={
+                    **outcome.metadata,
+                    "error": outcome.metadata.get("error") or result.error,
+                },
+            )
             if isinstance(outcome, MaterializeResult)
             else outcome
             for outcome in outcomes
@@ -555,7 +583,36 @@ def _run_models(
     settings: TransformSettings,
     runtime: RuntimeContext | None,
 ) -> RunGroupResult:
-    """Run selected models once, preserving node outcomes and invocation errors."""
+    """Run selected models once, preserving node outcomes and invocation errors.
+
+    The engine refuses a run that needs a model that it cannot build, so that model
+    and those that read it fail here, and the others run without them.
+    """
+    refused = {
+        key: _model_results(
+            workspace,
+            model,
+            key,
+            settings,
+            {"models": [{"model": model.name, "status": "blocked", "failure": reason}]},
+        )
+        for key, model in models.items()
+        if (reason := workspace.why_not_built(model.name))
+    }
+    models = {key: model for key, model in models.items() if key not in refused}
+    if refused and not models:
+        return RunGroupResult(outcomes=refused)
+    result = _run_buildable(workspace, models, settings, runtime)
+    return replace(result, outcomes={**refused, **result.outcomes})
+
+
+def _run_buildable(
+    workspace: TransformWorkspace,
+    models: dict[str, WorkspaceModel],
+    settings: TransformSettings,
+    runtime: RuntimeContext | None,
+) -> RunGroupResult:
+    """Run models that the engine can build."""
     copy = private_copy(runtime)
     if copy is not None:
         workspace = isolated_workspace(workspace, copy, models.values(), settings)
@@ -657,7 +714,7 @@ def _with_other_tests(
         test
         for model in models.values()
         for test in workspace.tests_for(model.name)
-        if test.name not in reported
+        if test.targets and test.name not in reported
     ]
     if not left_out:
         return payload
@@ -672,7 +729,7 @@ def _with_other_tests(
     )
     wanted = {test.name for test in left_out}
     ran = [item for item in (found or {}).get("tests") or [] if item.get("test") in wanted]
-    failed = any(item.get("status") != "passed" for item in ran)
+    failed = any(item.get("status") not in _HELD for item in ran)
     return {
         **payload,
         "tests": [*(payload.get("tests") or []), *ran],
@@ -727,8 +784,11 @@ def _partition_date(partition_key: str) -> str:
     return partition_key.strip()[:10]
 
 
-# How a model ends when its table is what its SQL says.
-_BUILT = frozenset({"passed", "skipped", "cached"})
+_DONE = BUILT | {"inlined"}
+# How a test ends that did not look at anything.
+_NOT_RUN = frozenset({"not_reported", "blocked", "cancelled"})
+# How a test ends when nothing has to stop for it.
+_HELD = frozenset({"passed", "warned"})
 
 
 def _said(failure: object) -> object:
@@ -740,13 +800,13 @@ def _failure_text(
     status: str, model_report: dict, results: list[MaterializeResult | CheckResult]
 ) -> dict[str, str]:
     """The failed result's ``error``: the model's own failure, else its failed tests."""
-    if status not in _BUILT:
+    if status not in _DONE:
         reason = _said(model_report.get("failure"))
         return {"error": str(reason or f"the engine reported status {status!r}")}
     failed = [
         f"{result.check_name} failed ({result.metadata.get('error') or result.metadata['status']})"
         for result in results
-        if isinstance(result, CheckResult) and not result.passed
+        if isinstance(result, CheckResult) and not result.passed and result.severity == "error"
     ]
     rows = "".join(
         rows_text(
@@ -755,7 +815,7 @@ def _failure_text(
             result.metadata.get("row_count"),
         )
         for result in results
-        if isinstance(result, CheckResult) and not result.passed
+        if isinstance(result, CheckResult) and not result.passed and result.severity == "error"
     )
     return {"error": "; ".join(failed) + rows} if failed else {}
 
@@ -782,19 +842,22 @@ def _model_results(
         ),
         {},
     )
-    status = str(model_report.get("status") or "not_reported")
+    # An ephemeral model has no table: the engine puts its SQL in the models that read
+    # it, and has nothing to report of it.
+    inlined = model.materialization == "ephemeral"
+    status = str(model_report.get("status") or ("inlined" if inlined else "not_reported"))
     test_results = {
         str(item.get("test")): item
         for item in payload.get("tests") or []
         if isinstance(item, dict) and item.get("test")
     }
     lineage_metadata = _column_lineage_metadata(workspace, model, settings)
-    built = status in _BUILT
+    built = status in _DONE
 
     results: list[MaterializeResult | CheckResult] = []
     for test in workspace.tests_for(model.name):
         outcome = test_results.get(test.name)
-        passed = outcome is not None and str(outcome.get("status")) == "passed"
+        ended = str(outcome.get("status")) if outcome else "not_reported"
         rows = (
             failed_rows(outcome.get("sql"), resolve_project_root(None))
             if outcome is not None and published
@@ -804,11 +867,11 @@ def _model_results(
             CheckResult(
                 check_name=_check_name(test.name),
                 asset_key=key,
-                passed=passed,
-                severity="error",
+                passed=ended == "passed",
+                severity="warn" if ended == "warned" else "error",
                 metadata={
                     "test": test.name,
-                    "status": str(outcome.get("status")) if outcome else "not_reported",
+                    "status": ended,
                     "row_count": outcome.get("row_count") if outcome else None,
                     "error": (
                         _said(outcome.get("failure") or outcome.get("error"))
@@ -816,7 +879,7 @@ def _model_results(
                         else "test did not report a result"
                     ),
                     **({"failed_rows": rows} if rows else {}),
-                    **({} if built else {"not_run": True}),
+                    **({"not_run": True} if ended in _NOT_RUN else {}),
                 },
             )
         )
@@ -826,7 +889,11 @@ def _model_results(
             status=(
                 "success"
                 if built
-                and all(result.passed for result in results if isinstance(result, CheckResult))
+                and all(
+                    result.passed or result.severity == "warn"
+                    for result in results
+                    if isinstance(result, CheckResult)
+                )
                 else "failure"
             ),
             metadata={
@@ -877,21 +944,24 @@ def build_workspace_asset_specs(
             runtime,
         )
 
-    # Native tests run after all builds, so a checked parent must finish in
-    # an earlier Dagster step before its descendants can execute. So must the
+    # Tests that can stop something run after all builds, so a checked parent must
+    # finish in an earlier step before its descendants can execute. (Tests of
+    # sources run before the builds, and the engine stops the readers.) So must the
     # parents of a model whose texts phlo reads before it runs the engine.
     graph = {
         key: {keys[dep] for dep in workspace.built_before(model.name) if dep in keys}
         for key, model in models.items()
     }
     asking = {key for key, model in models.items() if uses_ai_functions(workspace, model)}
+    stopping = {
+        key
+        for key, model in models.items()
+        if any(test.targets and not test.warns for test in workspace.tests_for(model.name))
+    }
     stages: dict[str, int] = {}
     for key in TopologicalSorter(graph).static_order():
         stages[key] = max(
-            (
-                stages[dep] + (key in asking or bool(workspace.tests_for(models[dep].name)))
-                for dep in graph[key]
-            ),
+            (stages[dep] + (key in asking or dep in stopping) for dep in graph[key]),
             default=0,
         )
 
@@ -910,6 +980,7 @@ def build_workspace_asset_specs(
     specs: list[AssetSpec] = []
     for model in workspace.models:
         key = keys[model.name]
+        reason = workspace.why_not_built(model.name)
         deps = [keys[dep] for dep in workspace.built_before(model.name) if dep in keys]
         source_assets = [
             workspace.source_assets[source]
@@ -966,6 +1037,7 @@ def build_workspace_asset_specs(
                     "transform_materialization": model.materialization,
                     "transform_version": model.version,
                     "transform_path": model.path,
+                    **({"transform_problem": reason} if reason else {}),
                     "transform_tags": list(model.tags),
                     "transform_test_names": [test.name for test in workspace.tests_for(model.name)],
                     "transform_sources": list(model.sources),

@@ -84,6 +84,17 @@ uv run phlo materialize orders
 
 Each model is one asset, named after its file. Each file in the `tests/` folder becomes a check on the model it tests, or on the last one to be built if it reads several. The run fails when a model or a test fails.
 
+Not every problem has to stop the run. Put `-- @warn` at the top of a test, and the rows that it finds are a warning: the check shows them, and the models after it are built. A test that cannot run fails, with that line or without.
+
+```sql
+-- @warn
+select * from analytics.orders where amount > 10000
+```
+
+A test that reads only tables that no model builds, such as `raw.orders`, runs before the models that read them, and none of those is built when it fails. It is a check on the first of them. If no model reads the table, Phlo says so in its log, and `phlo transform test` still runs the test.
+
+A model with a mistake in it stops only itself and the models that read it. Its run fails and says what the mistake is, and the other models are built. `phlo transform check` and a `phlo transform run` of everything fail until it is right.
+
 In Observatory, the **Models** page lists every model by team, with its SQL, its columns, its checks and what depends on it. You can [change a model there](change-a-model.md).
 
 To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset.

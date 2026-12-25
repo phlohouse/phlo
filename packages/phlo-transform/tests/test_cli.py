@@ -180,6 +180,43 @@ def test_status_reports_active_provider_and_counts(
     assert payload["models"] == 0
 
 
+def test_status_shows_the_adapter_that_the_query_engine_decides(
+    monkeypatch: pytest.MonkeyPatch, cli_env: Path
+) -> None:
+    from types import SimpleNamespace
+
+    from phlo.capabilities.interfaces import EngineSession
+
+    class _Engine:
+        def engine_session(self, *, read_only: bool = True) -> EngineSession:
+            return EngineSession(dialect="duckdb", setup_sql=("SELECT 1",))
+
+    monkeypatch.setattr(cli_plugin, "find_binary", lambda root, settings: None)
+    monkeypatch.setattr(cli_plugin, "load_workspace", lambda root, settings, require=True: None)
+    monkeypatch.setattr(
+        "phlo_transform.assets.resolve_capability",
+        lambda kind, runtime=None: SimpleNamespace(name="any", provider=_Engine()),
+    )
+    monkeypatch.delenv("PHLO_TRANSFORM_ADAPTER", raising=False)
+    status = CliRunner().invoke(cli_plugin.transform_group, ["status", "--json"])
+    assert json.loads(status.output)["adapter"] == "duckdb"
+
+    monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "nope")
+    status = CliRunner().invoke(cli_plugin.transform_group, ["status", "--json"])
+    assert "no adapter for adapter 'nope'" in json.loads(status.output)["adapter"]
+
+
+def test_check_refuses_an_adapter_that_the_engine_does_not_have(
+    monkeypatch: pytest.MonkeyPatch, cli_env: Path, fake_workspace
+) -> None:
+    monkeypatch.setattr(cli_plugin, "load_workspace", lambda *args, **kwargs: fake_workspace)
+    monkeypatch.setattr(cli_plugin, "_forward", lambda *args, **kwargs: None)
+    monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "nope")
+    refused = CliRunner().invoke(cli_plugin.transform_group, ["check"])
+    assert refused.exit_code != 0
+    assert "no adapter for adapter 'nope'" in str(refused.exception)
+
+
 def test_translate_check_forwards_to_the_engine(
     monkeypatch: pytest.MonkeyPatch, cli_env: Path
 ) -> None:

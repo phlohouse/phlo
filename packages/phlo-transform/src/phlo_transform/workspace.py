@@ -9,7 +9,7 @@ the asset provider never parses SQL itself.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
 from graphlib import TopologicalSorter
 from pathlib import Path
@@ -49,6 +49,8 @@ class WorkspaceModel:
     incremental_columns: tuple[str, ...] = ()
     key: tuple[str, ...] = ()
     owner: str | None = None
+    # Why the engine cannot build the model as it is written.
+    problem: str | None = None
 
     @property
     def partition_column(self) -> str | None:
@@ -89,11 +91,18 @@ class WorkspaceModel:
 
 @dataclass(frozen=True, slots=True)
 class WorkspaceTest:
-    """One workspace test and the models it targets."""
+    """One workspace test and what it reads.
+
+    A test without ``targets`` reads only sources. The engine runs it before the
+    models that read them, and builds none of those when it fails. Rows that
+    break a test that ``warns`` stop nothing.
+    """
 
     id: str
     name: str
     targets: tuple[str, ...]
+    sources: tuple[str, ...] = ()
+    warns: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,23 +116,57 @@ class TransformWorkspace:
     sources: tuple[str, ...]
     source_assets: dict[str, str] = field(default_factory=dict)
     schedules: dict[str, str] = field(default_factory=dict)
+    # What is wrong with the workspace itself, not with one model. Nothing runs until it is fixed.
+    problems: tuple[str, ...] = ()
+    _broken_behind: dict[str, str] = field(init=False, repr=False, compare=False)
     _tests_of: dict[str, tuple[WorkspaceTest, ...]] = field(init=False, repr=False, compare=False)
     _built_before: dict[str, tuple[str, ...]] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        """Give each test to one model, which is built after the others that it reads."""
+        """Give each test to one model, which is built after the others that it reads.
 
+        A test that reads only sources goes to the first model that reads one of them.
+        """
+
+        named = {model.name: model for model in self.models}
         depends_on = {model.name: model.depends_on for model in self.models}
         depth: dict[str, int] = {}
+        reads: dict[str, set[str]] = {}
+        broken_behind: dict[str, str] = {}
         for name in TopologicalSorter(depends_on).static_order():
-            depth[name] = max((depth[dep] + 1 for dep in depends_on.get(name, ())), default=0)
+            parents = depends_on.get(name, ())
+            depth[name] = max((depth[dep] + 1 for dep in parents), default=0)
+            if (model := named.get(name)) is None:
+                continue
+            reads[name] = set(model.sources)
+            for dep in parents:
+                if dep in named and named[dep].materialization == "ephemeral":
+                    reads[name] |= reads[dep]
+            behind = next((broken_behind[dep] for dep in parents if dep in broken_behind), None)
+            if broken := name if model.problem else behind:
+                broken_behind[name] = broken
+        object.__setattr__(self, "_broken_behind", broken_behind)
+
+        def order(name: str) -> tuple[bool, int, str]:
+            # A model that can be built does not wait for one that cannot.
+            return name in broken_behind, depth.get(name, 0), name
+
         tests_of: dict[str, tuple[WorkspaceTest, ...]] = {}
         for test in self.tests:
+            readers = [
+                name
+                for name, sources in reads.items()
+                if sources.intersection(test.sources) and named[name].materialization != "ephemeral"
+            ]
             if test.targets:
-                last = max(test.targets, key=lambda name: (depth.get(name, 0), name))
-                tests_of[last] = (*tests_of.get(last, ()), test)
+                owner = max(test.targets, key=order)
+            elif readers:
+                owner = min(readers, key=order)
+            else:
+                continue
+            tests_of[owner] = (*tests_of.get(owner, ()), test)
         object.__setattr__(self, "_tests_of", tests_of)
-        # Every step leads to a later model by depth and name, so they cannot form a circle.
+        # Every step leads to a later model in that order, so they cannot form a circle.
         built_before = {
             model.name: tuple(
                 sorted(
@@ -163,8 +206,23 @@ class TransformWorkspace:
 
         return self._built_before.get(model_name, ())
 
+    def why_not_built(self, model_name: str) -> str | None:
+        """Return why the engine cannot build a model, or None when it can.
+
+        It is broken itself, or it reads one that is, directly or through others.
+        """
+
+        broken = self._broken_behind.get(model_name)
+        if broken is None:
+            return None
+        found = self.model(broken)
+        problem = f"cannot be built: {found.problem if found else 'it is not known'}"
+        if broken == model_name:
+            return f"{model_name} {problem}"
+        return f"{model_name} reads {broken}, which {problem}"
+
     def tests_for(self, model_name: str) -> tuple[WorkspaceTest, ...]:
-        """Return the tests that run once a model is built."""
+        """Return the tests that are checks of a model."""
 
         return self._tests_of.get(model_name, ())
 
@@ -350,9 +408,17 @@ def _parse_models(payload: dict) -> tuple[WorkspaceModel, ...]:
                 ),
                 key=tuple(str(column) for column in key) if isinstance(key, list) else (),
                 owner=str(raw["owner"]) if raw.get("owner") else None,
+                problem=str(raw["problem"]) if raw.get("problem") else None,
             )
         )
-    return tuple(models)
+    # Broken models can form a circle, which no order of assets can hold.
+    broken = {model.name for model in models if model.problem}
+    return tuple(
+        replace(model, depends_on=tuple(dep for dep in model.depends_on if dep not in broken))
+        if model.problem
+        else model
+        for model in models
+    )
 
 
 def _parse_tests(payload: dict) -> tuple[WorkspaceTest, ...]:
@@ -368,21 +434,45 @@ def _parse_tests(payload: dict) -> tuple[WorkspaceTest, ...]:
                 id=str(raw.get("id") or f"test://{name}"),
                 name=name,
                 targets=tuple(str(target) for target in raw.get("targets") or []),
+                sources=tuple(str(source) for source in raw.get("sources") or []),
+                warns=bool(raw.get("warns")),
             )
         )
     return tuple(tests)
 
 
-def reported_errors(payload: dict[str, Any]) -> list[str]:
-    """What the engine found wrong with a workspace, each with its file or model."""
+def reported_errors(payload: dict[str, Any], *, of_models: bool = True) -> list[str]:
+    """What the engine found wrong with a workspace, each with its file or model.
+
+    Without ``of_models``, only what is not the fault of one model.
+    """
     found = (
         f"{item.get('path') or 'workspace'}: {item.get('message')}"
         for item in payload.get("diagnostics") or ()
-        if isinstance(item, dict) and item.get("severity") == "error"
+        if isinstance(item, dict)
+        and item.get("severity") == "error"
+        and (of_models or not item.get("models"))
     )
     # A column that is used twice in a model is reported twice, in the same words.
     said = [str(payload["error"])] if payload.get("error") else []
     return list(dict.fromkeys([*said, *found]))
+
+
+def _warn_of_what_does_not_run(workspace: TransformWorkspace) -> None:
+    if workspace.problems:
+        logger.warning("phlo_transform_workspace_has_errors", errors=list(workspace.problems))
+    for model in workspace.models:
+        if reason := workspace.why_not_built(model.name):
+            logger.warning("phlo_transform_model_cannot_be_built", model=model.name, reason=reason)
+    checks = {test.id for model in workspace.models for test in workspace.tests_for(model.name)}
+    for test in workspace.tests:
+        if test.id not in checks:
+            logger.warning(
+                "phlo_transform_test_has_no_model",
+                test=test.name,
+                reads=list(test.sources),
+                hint="No model reads these. Run the test with: phlo transform test",
+            )
 
 
 def load_workspace(
@@ -436,7 +526,9 @@ def load_workspace(
         sources=sources,
         source_assets=load_source_assets(root),
         schedules=load_schedules(root, models),
+        problems=tuple(reported_errors(payload, of_models=False)),
     )
+    _warn_of_what_does_not_run(workspace)
     logger.info(
         "phlo_transform_workspace_loaded",
         workspace_root=str(root),

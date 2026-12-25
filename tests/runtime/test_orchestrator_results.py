@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -95,3 +96,21 @@ def test_what_went_wrong_with_the_asset_comes_before_its_checks() -> None:
         ],
     )
     assert failures == ["There is no table order", "blocking check unique failed"]
+
+
+def test_a_check_that_did_not_run_does_not_say_that_it_failed() -> None:
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        checks=[AssetCheckSpec(name="unique", asset_key="orders", blocking=True)],
+    )
+    runtime: Any = SimpleNamespace(partition_key=None, run_id="run-1", tags={}, attempt=1)
+    not_run = CheckResult("unique", "orders", passed=False, metadata={"not_run": True})
+    failed = MaterializeResult(status="failure", metadata={"error": "There is no table order"})
+
+    def failures(*results: object) -> list[str]:
+        return summarise_results("test", spec, runtime, results)[1]
+
+    assert failures(not_run, failed) == ["There is no table order"]
+    assert failures(not_run) == ["blocking check unique did not run"]

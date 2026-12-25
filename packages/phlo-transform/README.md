@@ -30,7 +30,7 @@ workflows/transforms/native/
   contracts/orders.toml
   transforms/stg_orders.sql
   transforms/orders.sql
-  tests/generated/...
+  tests/no_negative_orders.sql
 ```
 
 ```toml
@@ -75,6 +75,19 @@ healthy siblings. Missing model or test evidence also fails the asset. An
 invocation failure fails the Dagster step after it emits successful outcomes.
 Unchanged and cached models succeed when their owned tests pass.
 
+A test with `-- @warn` in its header becomes a check that does not block. Rows
+that it returns are a failed check with severity `warn`, on an asset that
+succeeded. A test that reads only sources is a check of the first model that
+reads one of them; the engine runs it before the models, and builds none that
+read the source when it fails.
+
+A model that does not compile is an asset like any other. Its run fails with the
+engine's message, and so do runs of the models that read it, which carry the
+reason as `transform_problem`. The engine is not asked to build them, so the
+other models of the group are built. An error that belongs to no model, such as
+a test that does not parse, stops every run, since the engine refuses them all.
+An ephemeral model succeeds without a table.
+
 The engine can include upstream dependencies in its plan, even for a subset
 selection. Phlo emits materialisations and checks only for requested assets.
 Per-model `explain` commands still supply column-lineage metadata; grouping
@@ -87,9 +100,9 @@ with checks on every model therefore retains separate invocations. Explicit
 execution policies keep individual runners, as does a graph that would become
 cyclic after grouping.
 
-Native `phlo/full_refresh_asset` requests fail explicitly. The engine's `--force`
-rebuilds a plan but does not replace existing incremental data. Use an
-engine-supported replacement plan for that operation, not a forced append.
+A `phlo/full_refresh_asset` request rebuilds that model from scratch with the
+engine's `--full-refresh`. The engine's `--force` rebuilds a plan but does not
+replace existing incremental data.
 
 A group is one Dagster step, so its retries repeat the selected models.
 Existing asset selections and schedules need no changes. Set
@@ -113,7 +126,7 @@ for dbt projects alike: see
 ## CLI
 
 ```bash
-phlo transform status                       # active provider, workspace, counts
+phlo transform status                       # provider, workspace, adapter, broken models
 phlo transform check                        # compile and diagnose
 phlo transform plan --select analytics.orders
 phlo transform run --select analytics.orders --force
@@ -166,5 +179,4 @@ environment; earlier sources are overridden by later ones.
 
 ## Support status
 
-This package is `outside_v1` / `development_only` in the support manifest: it is
-production-shaped and tested, but not part of the v1 support contract.
+This package is part of blessed core in the support manifest, next to dbt.

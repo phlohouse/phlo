@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import click
+from phlo.orchestrators.execution import failure_detail
 
 
 class LaunchPrinter:
@@ -38,11 +39,9 @@ class LaunchPrinter:
         if kind == "attempt_failed" and record["attempt"] > 0:
             return [f"  {record['unit']}: attempt {record['attempt']} failed: {record['message']}"]
         if kind == "check" and not record["passed"]:
-            effect = "failed" if record["blocked"] else "failed (not blocking)"
-            why = f": {record['message']}" if record["message"] else ""
-            return [f"  {record['asset']}: check {record['check']} {effect}{why}"]
+            return [_check(record, blocked=record["blocked"], message=record["message"])]
         if kind == "finished":
-            return [_finished(record)]
+            return [*_failed_checks(record), _finished(record)]
         if kind == "wap_waiting":
             return [f"Waiting for earlier runs of these assets: {', '.join(record['waiting_for'])}"]
         if kind == "wap_staged":
@@ -77,6 +76,22 @@ def outcome_lines(outcome: dict[str, Any] | None) -> list[str]:
 
 def _count(number: int, noun: str) -> str:
     return f"{number} {noun}" + ("" if number == 1 else "s")
+
+
+def _failed_checks(record: dict[str, Any]) -> list[str]:
+    """The checks that ran with the step and failed. They block nothing, or it had failed."""
+    return [
+        _check(check, blocked=False, message=failure_detail(check["metadata"]))
+        for result in record.get("results") or []
+        for check in result["checks"]
+        if not check["passed"]
+    ]
+
+
+def _check(check: Mapping[str, Any], *, blocked: bool, message: str | None) -> str:
+    effect = "failed" if blocked else "failed (not blocking)"
+    why = f": {message}" if message else ""
+    return f"  {check['asset']}: check {check['check']} {effect}{why}"
 
 
 def _finished(record: dict[str, Any]) -> str:

@@ -24,9 +24,10 @@ from phlo.config.transformation import (
     normalise_provider,
     set_active_transformation_provider,
 )
+from phlo.exceptions import PhloCapabilitySetupError
 from phlo.plugins.base import cli_command_plugin_class
 
-from phlo_transform.assets import adapter_invocation, asset_keys
+from phlo_transform.assets import adapter_invocation, asset_keys, planned_adapter
 from phlo_transform.authorization import get_transform_adapter
 from phlo_transform.binary import (
     Invocation,
@@ -234,6 +235,7 @@ def check_cmd(as_json: bool) -> None:
     settings = _settings()
     workspace = _require_workspace(settings)
     asset_keys(workspace, settings.asset_key)
+    planned_adapter(settings, workspace.binary)
     _forward(workspace, "check", [], settings=settings, as_json=as_json)
 
 
@@ -572,6 +574,10 @@ def status_cmd(as_json: bool) -> None:
     settings = _settings(project_root)
     binary = find_binary(project_root, settings)
     workspace = load_workspace(project_root, settings, require=False)
+    try:
+        adapter = planned_adapter(settings, binary)
+    except PhloCapabilitySetupError as refused:
+        adapter = f"none: {refused.message}"
     payload = {
         "active_provider": active_transformation_provider(project_root),
         "provider_active": bool(workspace) and provider_is_active(project_root),
@@ -579,16 +585,22 @@ def status_cmd(as_json: bool) -> None:
         "workspace": str(workspace.root) if workspace else None,
         "binary": str(binary) if binary else None,
         "binary_version": binary_version(binary, settings) if binary else None,
-        "adapter": settings.adapter,
+        "adapter": adapter,
         "asset_key_mode": settings.asset_key,
         "models": len(workspace.models) if workspace else 0,
+        "models_that_cannot_be_built": [
+            model.name for model in workspace.models if workspace.why_not_built(model.name)
+        ]
+        if workspace
+        else [],
         "tests": len(workspace.tests) if workspace else 0,
     }
     if as_json:
         click.echo(json.dumps(payload, indent=2, sort_keys=True))
         return
     for label, value in payload.items():
-        click.echo(f"{label}: {value if value is not None else '-'}")
+        text = ", ".join(value) if isinstance(value, list) else value
+        click.echo(f"{label}: {'-' if text in (None, '') else text}")
 
 
 def _selection_args(
