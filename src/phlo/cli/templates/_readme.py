@@ -38,3 +38,8 @@ SERVICES_README_COMMANDS = (
 DAGSTER_README_LINE = (
     "Dagster is available at http://localhost:10006 when the default stack is running."
 )
+
+# The line of the project's tree about its SQL models, for each transformation engine.
+DBT_README_LINE = "│   └── transforms/dbt/ # dbt transformation models when enabled"
+TRANSFORM_README_LINE = """│   └── NAME/transforms/ # SQL models of one workflow
+├── transforms/        # SQL models"""

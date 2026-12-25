@@ -12499,7 +12499,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "An age public key (age1...) that may decrypt; repeat for several. Default: this machine's key, created if missing.",
+          "help": "Another age public key (age1...) that may decrypt; repeat for several. This machine's key always can, and is created if missing.",
           "is_flag": false,
           "kind": "option",
           "multiple": true,

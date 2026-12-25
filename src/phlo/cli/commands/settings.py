@@ -76,7 +76,8 @@ def list_settings(output_json: bool) -> None:
         if item["group"] != group:
             group = item["group"]
             click.echo(f"{'' if item is found[0] else chr(10)}{_GROUPS[group]}")
-        click.echo(f"  {item['title']}: {_label(item)}")
+        missing = "" if item["ready"] else f", once {item['needs']} is set"
+        click.echo(f"  {item['title']}: {_label(item)}{missing}")
         click.echo(f"    {item['name']}={_written(item['value'])}")
 
 

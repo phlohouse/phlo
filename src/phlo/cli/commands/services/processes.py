@@ -249,7 +249,7 @@ def _load_native_env_overrides(project_root: Path) -> dict[str, str]:
     A variable exported in the shell wins over the project's files, as it does in Compose.
     """
     env_values: dict[str, str] = {}
-    for _, values in project_env_layers(project_root / ".phlo", strip_quotes=True):
+    for _, values in project_env_layers(project_root / ".phlo"):
         for key, value in values.items():
             env_values[key.strip()] = os.environ.get(key.strip(), value)
     return env_values

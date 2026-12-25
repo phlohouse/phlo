@@ -267,6 +267,7 @@ def test_a_service_that_runs_as_a_process_restarts_as_one(
         (("env.ENGINE_RUNS=0",), "env.ENGINE_RUNS is 1 or more"),
         (("changes.review=sometimes",), "changes.review"),
         (("wap.enabled=[",), "cannot be read as a value"),
+        (("wap.enabled=n",), "wap.enabled is true or false"),
     ],
 )
 def test_what_cannot_be_is_refused_before_anything_changes(

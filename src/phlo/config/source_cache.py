@@ -50,6 +50,7 @@ _env_cache: dict[tuple[Any, ...], tuple[dict[str, str | None], bool]] = {}
 _dotenv_cache: OrderedDict[tuple[Any, ...], dict[str, str | None]] = OrderedDict()
 _field_cache: OrderedDict[tuple[Any, ...], tuple[Any, Any]] = OrderedDict()
 _installed = False
+_fallback: Callable[[], Mapping[str, str]] | None = None
 
 
 def _environ_data() -> Mapping[Any, Any] | None:
@@ -87,12 +88,43 @@ def _file_identity(path: Path) -> tuple[Any, ...] | None:
     return (info.st_ino, info.st_dev, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
+def fall_back_on(values: Callable[[], Mapping[str, str]] | None) -> None:
+    """Give settings that read only the process environment the project's ``env:`` too.
+
+    In a service, phlo puts ``env:`` of phlo.yaml in the environment. A command that someone
+    types has only their shell's, so without this it would go by other settings than the
+    service. The environment wins, and models that read the project's files do without.
+    ``values`` returns the same object for as long as nothing changed.
+    """
+    global _fallback
+    _fallback = values
+
+
+def _fallback_for(source: EnvSettingsSource) -> Mapping[str, str]:
+    if (
+        _fallback is None
+        or type(source) is not EnvSettingsSource
+        or getattr(source.settings_cls, "reads_project_files", False)
+    ):
+        return {}
+    return _fallback()
+
+
+def _with_fallback(
+    source: EnvSettingsSource, values: dict[str, str | None]
+) -> dict[str, str | None]:
+    for name, value in _fallback_for(source).items():
+        if not (source.env_ignore_empty and value == ""):
+            values.setdefault(name if source.case_sensitive else name.lower(), value)
+    return values
+
+
 def _cached_load_env_vars(original: Callable[[Any], Mapping[str, str | None]]) -> Any:
     @functools.wraps(original)
     def _load_env_vars(self: EnvSettingsSource) -> Mapping[str, str | None]:
         generation = environ_generation()
         if generation is None:
-            return original(self)
+            return _with_fallback(self, dict(original(self)))
         key = (
             generation,
             self.case_sensitive,
@@ -112,7 +144,7 @@ def _cached_load_env_vars(original: Callable[[Any], Mapping[str, str | None]]) -
                     _env_cache[key] = cached
         values, case_sensitive = cached
         self.case_sensitive = case_sensitive
-        return dict(values)
+        return _with_fallback(self, dict(values))
 
     return _load_env_vars
 
@@ -225,7 +257,7 @@ def per_environment[T](factory: Callable[[], T]) -> Callable[[], T]:
     caller that changes its result, lists included, cannot change what another
     caller sees.
     """
-    slot: list[tuple[int, T]] = []
+    slot: list[tuple[tuple[int, Mapping[str, str] | None], T]] = []
 
     @functools.wraps(factory)
     def build() -> T:
@@ -233,8 +265,10 @@ def per_environment[T](factory: Callable[[], T]) -> Callable[[], T]:
         if generation is None:
             return factory()
         current = slot[0] if slot else None
-        if current is None or current[0] != generation:
-            current = (generation, factory())
+        # The project's values are the same object for as long as nothing changed.
+        project = _fallback() if _fallback is not None else None
+        if current is None or current[0][0] != generation or current[0][1] is not project:
+            current = ((generation, project), factory())
             slot[:] = [current]
         value = current[1]
         copy = getattr(value, "model_copy", None)

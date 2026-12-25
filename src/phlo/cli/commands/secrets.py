@@ -225,11 +225,13 @@ def secrets_exec(command: tuple[str, ...]) -> None:
     phlo_dir = _phlo_dir()
     values = _guard(lambda: store.read_project_secrets(phlo_dir))
     environment = {**values, **os.environ}
-    environment[PROJECT_SECRETS_VARIABLE] = _guard(lambda: store.render_dotenv(values))
+    environment[PROJECT_SECRETS_VARIABLE] = _guard(lambda: store.render_runtime_secrets(values))
     try:
         completed = subprocess.run(list(command), env=environment, check=False)
     except FileNotFoundError as exc:
         raise click.ClickException(f"{command[0]}: command not found") from exc
+    except OSError as exc:
+        raise click.ClickException(f"{command[0]} cannot be run: {exc.strerror}") from exc
     sys.exit(completed.returncode)
 
 
@@ -338,8 +340,8 @@ def _compose_reads_plaintext_file(phlo_dir: Path) -> bool:
     "--recipient",
     "recipients",
     multiple=True,
-    help="An age public key (age1...) that may decrypt; repeat for several. "
-    "Default: this machine's key, created if missing.",
+    help="Another age public key (age1...) that may decrypt; repeat for several. "
+    "This machine's key always can, and is created if missing.",
 )
 @json_option
 @require_mutation_authorization("secrets.encrypt")
@@ -354,9 +356,7 @@ def secrets_encrypt(recipients: tuple[str, ...], output_json: bool) -> None:
             run="phlo services init --force",
             reason_code="compose_outdated",
         )
-    created: Path | None = None
-    if not recipients:
-        _, created = _guard(store.own_recipient)
+    _, created = _guard(store.own_recipient)
     path = _guard(lambda: store.encrypt_project_secrets(phlo_dir, recipients))
     if output_json:
         echo_json(

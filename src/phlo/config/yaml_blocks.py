@@ -40,18 +40,31 @@ def render_changes(text: str, updated: Mapping[str, Any]) -> str:
         return _dump(updated)
     if original == dict(updated):
         return text
-    lines = text.splitlines()
+    mark = "\ufeff" if text.startswith("\ufeff") else ""
+    lines = text.removeprefix(mark).splitlines()
+    start = _content_start(lines)
+    above, lines = lines[:start], lines[start:]
     try:
         edited = _edit_mapping(lines, 0, len(lines), 0, original, updated)
     except _CannotEdit:
         return _dump(updated)
-    result = "\n".join(edited).rstrip("\n") + "\n"
+    result = mark + "\n".join([*above, *edited]).rstrip("\n") + "\n"
     try:
         if (load_yaml(result) or {}) == dict(updated):
             return result
     except yaml.YAMLError:
         pass
     return _dump(updated)
+
+
+def _content_start(lines: list[str]) -> int:
+    """The line below ``---``, which may start a document, or the first one without it."""
+    for at, line in enumerate(lines):
+        if line.split("#", 1)[0].rstrip() == "---":
+            return at + 1
+        if line.strip() and not line.startswith(("#", "%")):
+            return 0
+    return 0
 
 
 class _CannotEdit(Exception):
@@ -195,7 +208,23 @@ def _edit_value(
             return [head, *_edit_list(lines[first + 1 : last], old, new)]
         except _CannotEdit:
             return _render(key, new, indent)
-    return _render(key, new, indent)
+    rendered = _render(key, new, indent)
+    if len(rendered) == 1 or rendered[0].endswith(":"):
+        rendered[0] += _comment_after(head, only_key=not after_colon)
+    return rendered
+
+
+def _comment_after(line: str, *, only_key: bool) -> str:
+    """The comment at the end of a ``key: value`` line, with the spaces before it."""
+    try:
+        written = [token for token in yaml.scan(line) if isinstance(token, yaml.ScalarToken)]
+    except yaml.YAMLError:
+        return ""  # The value goes on below, or is not a plain one.
+    if len(written) != (1 if only_key else 2):
+        return ""
+    rest = line[written[-1].end_mark.column :]
+    rest = rest.lstrip(" ").removeprefix(":") if only_key else rest
+    return rest if rest.lstrip().startswith("#") else ""
 
 
 def _edit_list(lines: list[str], old: list[Any], new: list[Any]) -> list[str]:

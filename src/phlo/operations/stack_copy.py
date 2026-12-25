@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities.interfaces import TableExport
+from phlo.exceptions import PhloConfigError
 from phlo.operations.stack_move import COPY_RESULT, EXPORT_FOLDER, MoveRecord, move_folder
 from phlo.operations.table_migration import (
     TableMigrationResult,
@@ -86,7 +87,13 @@ def import_into_new_stack(root: Path, move_id: str, *, replace: bool) -> dict[st
 
 def _record(root: Path, move_id: str) -> tuple[MoveRecord, Path]:
     folder = move_folder(root, move_id)
-    return MoveRecord(**json.loads((folder / "move.json").read_text(encoding="utf-8"))), folder
+    try:
+        saved = (folder / "move.json").read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise PhloConfigError(
+            f"This project has no move called {move_id}. `phlo migrate stack` starts one."
+        ) from exc
+    return MoveRecord(**json.loads(saved)), folder
 
 
 def _describe(export: TableExport, directory: Path) -> None:

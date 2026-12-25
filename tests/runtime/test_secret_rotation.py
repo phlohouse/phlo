@@ -386,7 +386,7 @@ def test_an_interrupted_rotation_rolls_back_from_its_record(root, calls):
 
 
 def test_encrypted_secrets_rotate_under_a_new_data_key(root, calls, key_file):
-    store.write_project_secrets(root / ".phlo", {"KEY": "old"})
+    store.write_project_secrets(root / ".phlo", {"KEY": "old"}, encrypt=True)
     before = (root / ".phlo" / "secrets.sops.env").read_text()
 
     rotation.rotate(

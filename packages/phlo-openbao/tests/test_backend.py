@@ -295,3 +295,17 @@ def test_against_a_real_openbao_server(tmp_path, monkeypatch):
     assert backend.read(context) == {"A": "2"}
     assert backend.revision(context) == "2"
     assert backend.read_revision(context, "1") == {"A": "1"}
+
+
+def test_a_change_made_after_the_read_is_not_overwritten(server, tmp_path, monkeypatch):
+    monkeypatch.setenv("BAO_TOKEN", TOKEN)
+    backend = OpenBaoSecretBackend(transport=httpx.MockTransport(server))
+    context = _context(tmp_path)
+    backend.write(context, {"A": "1"})
+    values = backend.read(context)
+    server.entries["phlo/demo"].append({"A": "1", "B": "someone else"})
+
+    with pytest.raises(SecretBackendError, match="changed while phlo was writing"):
+        backend.write(context, {**values, "C": "mine"})
+    assert backend.write(context, {**backend.read(context), "C": "mine"}) is None
+    assert server.entries["phlo/demo"][-1] == {"A": "1", "B": "someone else", "C": "mine"}

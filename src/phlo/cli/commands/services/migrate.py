@@ -11,7 +11,8 @@ import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_phlo_dir
-from phlo.cli.output import echo_json, json_option, missing_compose_file_error
+from phlo.cli.output import echo_json, json_option, missing_compose_file_error, no_containers_error
+from phlo.config.project import runs_without_containers
 from phlo.plugins.compose.artifacts import (
     render_shared_gitignore,
     shared_artifact_files,
@@ -110,6 +111,8 @@ def migrate_cmd(dry_run: bool, includes: tuple[str, ...], output_json: bool = Fa
     """
     # Unlike other compose commands, migrate accepts a missing .phlo/.env so a
     # project holding only .phlo/.env.local can still move it to secrets/.env.
+    if runs_without_containers(Path.cwd()):
+        raise no_containers_error()
     state = ensure_phlo_dir()
     project = state.parent
     base = state / "docker-compose.yml"

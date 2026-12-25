@@ -26,4 +26,6 @@ def yaml_line(value: str, *, flow: bool = False) -> str:
 
 def dump_yaml(data: Any, *, sort_keys: bool = False) -> str:
     """Render plain Python values as a YAML document, in block style."""
-    return yaml.dump(data, Dumper=_Dumper, default_flow_style=False, sort_keys=sort_keys)
+    return yaml.dump(
+        data, Dumper=_Dumper, default_flow_style=False, allow_unicode=True, sort_keys=sort_keys
+    )

@@ -110,6 +110,8 @@ class OpenBaoSecretBackend:
         self._transport = transport
         self._tokens: dict[tuple[str, ...], str] = {}
         self._lock = threading.Lock()
+        # The version each entry had when this process last read or wrote it.
+        self._seen: dict[str, int] = {}
 
     # -- settings -----------------------------------------------------------
 
@@ -339,6 +341,12 @@ class OpenBaoSecretBackend:
         version = int((data.get("metadata") or {}).get("version") or 0)
         return version, {str(k): str(v) for k, v in (data.get("data") or {}).items()}
 
+    def _overwritten(self, context: SecretBackendContext) -> SecretBackendError:
+        return SecretBackendError(
+            f"{self.describe(context)} changed while phlo was writing it (another machine "
+            "or person wrote a new version). Nothing was overwritten; run the command again."
+        )
+
     @staticmethod
     def _json(response: httpx.Response) -> dict[str, Any]:
         try:
@@ -348,13 +356,19 @@ class OpenBaoSecretBackend:
         return body if isinstance(body, dict) else {}
 
     def read(self, context: SecretBackendContext) -> dict[str, str]:
-        return self._latest(context)[1]
+        version, values = self._latest(context)
+        self._seen[self._data_url(context)] = version
+        return values
 
     def write(self, context: SecretBackendContext, values: Mapping[str, str]) -> None:
         version, current = self._latest(context)
         wanted = {str(k): str(v) for k, v in values.items()}
         if version and current == wanted:
+            self._seen[self._data_url(context)] = version
             return
+        # What is written was worked out from the version read, not from the newest one.
+        if self._seen.get(self._data_url(context), version) != version:
+            raise self._overwritten(context)
         response = self._call(
             context,
             "POST",
@@ -362,13 +376,11 @@ class OpenBaoSecretBackend:
             json={"data": wanted, "options": {"cas": version}},
         )
         if response.status_code in (200, 204):
+            self._seen[self._data_url(context)] = version + 1
             return
         errors = self._errors(response)
         if "check-and-set" in errors:
-            raise SecretBackendError(
-                f"{self.describe(context)} changed while phlo was writing it (another machine "
-                "or person wrote a new version). Nothing was overwritten; run the command again."
-            )
+            raise self._overwritten(context)
         raise SecretBackendError(f"OpenBao could not write {self.describe(context)}: {errors}")
 
     def revision(self, context: SecretBackendContext) -> str | None:

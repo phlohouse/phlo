@@ -264,3 +264,16 @@ def test_the_api_keeps_its_records_in_its_own_database(
         if value:
             monkeypatch.setenv(name, value)
     assert get_process_settings().api_database_url == used
+
+
+def test_a_shell_variable_with_the_name_of_a_setting_is_not_the_setting(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("settings:\n  path: incoming/\n  user: loader\n")
+    monkeypatch.setenv("USER", "somebody")
+    monkeypatch.setenv("PHLO_SETTINGS__USER", "chosen")
+    monkeypatch.chdir(tmp_path)
+
+    config = workflow_settings()
+
+    assert (config.path, config.user) == ("incoming/", "chosen")

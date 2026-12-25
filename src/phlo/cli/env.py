@@ -86,7 +86,7 @@ def export_env(include_secrets: bool, output: Path | None, _format: str, output_
     env_content = composer.generate_env(services_to_install, env_overrides=env_overrides)
 
     if include_secrets:
-        existing_env_local = read_project_secrets(Path.cwd() / ".phlo", strip_quotes=False)
+        existing_env_local = read_project_secrets(Path.cwd() / ".phlo", as_written=True)
         env_local_content = composer.generate_env_local(
             services_to_install,
             env_overrides=env_overrides,

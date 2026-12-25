@@ -29,6 +29,7 @@ from weakref import WeakSet
 import click
 
 from phlo.cli.output import json_envelope, user_error
+from phlo.cli.unreachable import unreachable
 from phlo.config.secrets import MissingSecretError
 from phlo.hostjobs.lines import JSON_LINES_ENV
 
@@ -547,6 +548,10 @@ class _InvocationBoundary(click.Command):
                 raise
             click.echo("Cancelled.", err=True)
             ctx.exit(CANCELLED_EXIT_CODE)
+        except Exception as exc:
+            if ctx.parent is None and (said := unreachable(exc)) is not None:
+                raise said from exc
+            raise
 
     def _execute_json(self, args, prog_name, complete_var, extra):
         from phlo.config.project import ProjectConfigError
