@@ -105,8 +105,9 @@ export function EnvSwitcher({
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="truncate font-medium">{item.env}</span>
               <span className="text-[12.5px] text-muted-foreground">
-                {item.status === 'available' ? 'Available' : 'Unavailable'} API
-                environment
+                {item.status === 'available'
+                  ? 'Works now'
+                  : 'Can’t be reached now'}
               </span>
             </span>
             {env === item.env ? (

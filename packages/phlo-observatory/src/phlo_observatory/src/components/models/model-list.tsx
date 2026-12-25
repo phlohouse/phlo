@@ -28,7 +28,8 @@ function Line({
   env: Env
   model: PickModel
   on: boolean
-  changing: boolean
+  /** Whether there is an open change to it, and whether it is only one's own. */
+  changing?: 'you' | 'someone'
 }) {
   return (
     <li>
@@ -48,8 +49,20 @@ function Line({
         </span>
         {changing ? (
           <>
-            <Dot tone="info" />
-            <span className="sr-only">Someone is changing it</span>
+            <span
+              title={
+                changing === 'you'
+                  ? 'You are changing it'
+                  : 'Someone is changing it'
+              }
+            >
+              <Dot tone="info" />
+            </span>
+            <span className="sr-only">
+              {changing === 'you'
+                ? 'You are changing it'
+                : 'Someone is changing it'}
+            </span>
           </>
         ) : null}
       </Link>
@@ -79,7 +92,11 @@ export function ModelList({
       )
   }, [env, picked, lately])
   const teams = React.useMemo(() => modelTeams(models), [models])
-  const changing = new Set(changes.filter(isOpen).map((change) => change.model))
+  const unfinished = changes.filter(isOpen)
+  const others = new Set(
+    unfinished.filter(({ mine }) => !mine).map(({ model }) => model),
+  )
+  const changing = new Set(unfinished.map((change) => change.model))
   const words = typed.trim().toLowerCase()
   const line = (model: PickModel) => (
     <Line
@@ -87,7 +104,13 @@ export function ModelList({
       env={env}
       model={model}
       on={model.model === picked}
-      changing={changing.has(model.model)}
+      changing={
+        others.has(model.model)
+          ? 'someone'
+          : changing.has(model.model)
+            ? 'you'
+            : undefined
+      }
     />
   )
   const found = words

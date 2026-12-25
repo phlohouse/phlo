@@ -14,6 +14,8 @@ import {
   SquareIcon,
   Trash2Icon,
 } from 'lucide-react'
+import { CommandLine } from '@/components/activity/command-line'
+import { commandsIn } from '@/lib/commands'
 import { KernelMenu } from '@/components/notebooks/kernel-menu'
 import { NotebookRolePicker } from '@/components/phlo/role-picker'
 import { NotebookTabs } from '@/components/notebooks/notebook-tabs'
@@ -253,16 +255,40 @@ export function NotebookHeader({
 }
 
 /** What stands in the way of saving or running, in a line below the header. */
+/** Why nothing runs here, with the command that changes that as one that can run. */
+function Blocked({ why, canEdit }: { why: string; canEdit: boolean }) {
+  const command = commandsIn(why).at(0)
+  const still = canEdit
+    ? 'You can still read and change it.'
+    : 'You can still read it.'
+  if (!command)
+    return (
+      <>
+        {why} {/still|can read/.test(why) ? null : still}
+      </>
+    )
+  return (
+    <>
+      {why.replace(/[^.]*$/, '').trim()} {still} Add them with:
+      <div className="mt-1.5 max-w-[640px]">
+        <CommandLine command={command} />
+      </div>
+    </>
+  )
+}
+
 export function NotebookNotices({
   saveState,
   saveError,
   runBlocked,
+  canEdit,
   message,
   onReload,
 }: {
   saveState: 'idle' | 'saving' | 'conflict' | 'error'
   saveError: string | null
   runBlocked?: string
+  canEdit: boolean
   message: string | null
   onReload: () => void
 }) {
@@ -284,8 +310,7 @@ export function NotebookNotices({
       ) : null}
       {runBlocked ? (
         <Notice strip tone="warn" id="notebook-run-blocked">
-          {runBlocked}{' '}
-          {/still/.test(runBlocked) ? null : 'You can still read it.'}
+          <Blocked why={runBlocked} canEdit={canEdit} />
         </Notice>
       ) : (
         <Notice strip tone="quiet">

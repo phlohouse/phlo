@@ -269,6 +269,16 @@ export const getNotebookWorkspace = createServerFn({ method: 'GET' })
     }
   })
 
+/** Where the project's notebooks are, to find one by its name. */
+export const getNotebookPaths = createServerFn({ method: 'GET' })
+  .validator(envInput)
+  .handler(async ({ data: { env } }) => {
+    const list = await phloApi(`/api/v1/notebooks?env=${env}`, listSchema, {
+      env,
+    })
+    return list.items.map(({ path }) => path)
+  })
+
 /** Saves cells and packages. A changed file on disk comes back as a conflict, never an overwrite. */
 export const saveNotebook = createServerFn({ method: 'POST' })
   .validator(

@@ -14,6 +14,8 @@ const FIRST_SIZE = { columns: 120, rows: 30 }
 type Shared = {
   /** What the API says about terminals: null for someone who may have none. */
   access: Terminals | null | undefined
+  /** Why nobody could say whether there are terminals. */
+  unknown: string | null
   look: () => Promise<void>
   tabs: Array<Tab>
   active: Tab | undefined
@@ -79,6 +81,7 @@ function useTabs() {
 export function TerminalsProvider({ children }: { children: React.ReactNode }) {
   const { tabs, active, pick, add, remove, ended } = useTabs()
   const [access, setAccess] = React.useState<Terminals | null>()
+  const [unknown, setUnknown] = React.useState<string | null>(null)
   const [opening, setOpening] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const [docked, setDocked] = React.useState(false)
@@ -89,10 +92,12 @@ export function TerminalsProvider({ children }: { children: React.ReactNode }) {
     try {
       const found = await getTerminals()
       setAccess(found)
+      setUnknown(null)
       if (found?.on) add(found.items.map(({ id }) => id))
-    } catch {
-      // No terminal is no reason to disturb any other page.
+    } catch (reason) {
+      // No terminal is no reason to disturb any other page. Its own page says why.
       setAccess(null)
+      setUnknown(errorWords(reason))
     }
   }, [add])
   React.useEffect(() => void look(), [look])
@@ -119,6 +124,7 @@ export function TerminalsProvider({ children }: { children: React.ReactNode }) {
 
   const shared: Shared = {
     access,
+    unknown,
     look,
     tabs,
     active,
@@ -129,11 +135,14 @@ export function TerminalsProvider({ children }: { children: React.ReactNode }) {
     open,
     close: (id) => {
       remove(id)
+      // One that was too many may be the one that is gone now.
+      setError(null)
       hideAfterLast()
       void closeTerminal(id).catch(() => undefined)
     },
     ended: (id, reason) => {
       ended(id, reason)
+      setError(null)
       if (reason === null) hideAfterLast()
     },
     typeIn: (text) => {
