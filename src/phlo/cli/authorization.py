@@ -12,7 +12,7 @@ Principal resolution strategy:
 Mutation commands (require authorization):
 - services init/start/stop/add/remove/reset/exec/restart
 - plugin create/install/update
-- authz sync/revert
+- authz sync
 - migrate run/write and schema migration write/apply commands
 - init
 
@@ -62,7 +62,6 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "plugin.install",
         "plugin.update",
         "authz.sync",
-        "authz.revert",
         "migrate.decorators_2026_05",
         "migrate.run",
         "schema_migrate.apply",
@@ -166,7 +165,6 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "plugin.install": "plugin",
     "plugin.update": "plugin",
     "authz.sync": "rbac_policy",
-    "authz.revert": "rbac_policy",
     "migrate.decorators_2026_05": "source_code",
     "migrate.run": "migration",
     "schema_migrate.apply": "schema",
@@ -234,7 +232,6 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "plugin.install": "plugin.install",
     "plugin.update": "plugin.update",
     "authz.sync": "rbac.sync",
-    "authz.revert": "rbac.revert",
     "migrate.decorators_2026_05": "source_code.migrate",
     "migrate.run": "migration.run",
     "schema_migrate.apply": "schema.migrate",

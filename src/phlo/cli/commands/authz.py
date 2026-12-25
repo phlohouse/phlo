@@ -1,8 +1,8 @@
 """CLI commands for RBAC authorization management.
 
-Exposes the validate/plan/sync/verify/revert workflow over RBACConfigLoader
-and SyncController. Mutating commands (real sync, any revert) are gated by
-require_mutation_authorization; read-only commands run unauthenticated.
+Exposes the validate/plan/sync/verify workflow over RBACConfigLoader and
+SyncController. A real sync is gated by require_mutation_authorization;
+read-only commands run unauthenticated.
 
 Imported by phlo.cli.main to expose the `phlo authz` command group; covered by tests/cli.
 Drives phlo.rbac sync over phlo.application.discovery with mutation authorization wrappers.
@@ -32,6 +32,7 @@ from phlo.config.project import as_current_format
 from phlo.logging import get_logger
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.files import AccessPlan, AccessRefused, write_access
+from phlo.rbac.registry import COMPILER_REGISTRY
 from phlo.rbac.show import Answer, answer, show_hidden
 from phlo.rbac.statements import (
     Mask,
@@ -71,7 +72,6 @@ def authz_group():
     - Validating RBAC configuration
     - Planning and applying policy changes to backends
     - Verifying backend state matches desired state
-    - Reverting applied changes
 
     For more information, see Spec 0017: RBAC Core Services Enforcement.
     """
@@ -110,6 +110,8 @@ def access_sql(  # noqa: PLR0913 # reason: one parameter per option
         phlo authz sql "ALTER TABLE gold.customers ALTER COLUMN email SET MASK '***' EXCEPT ROLE finance"
         phlo authz sql "SHOW USERS"
     """
+    if from_stdin and statements:
+        raise click.UsageError("Give the statements or --stdin, not both.")
     sql = sys.stdin.read() if from_stdin else statements
     if not sql:
         raise click.UsageError("Give the statements, or --stdin to read them.")
@@ -298,15 +300,11 @@ def validate(path, output_json):
 @click.option(
     "--backend",
     multiple=True,
+    type=click.Choice(sorted(COMPILER_REGISTRY)),
     help="Specific backends to plan for (default: all).",
 )
-@click.option(
-    "--environment",
-    default="development",
-    help="Environment name (development, staging, production).",
-)
 @json_option
-def plan(path, backend, environment, output_json):
+def plan(path, backend, output_json):
     """Create a sync plan without applying changes.
 
     This shows what changes would be made to each backend without actually
@@ -321,9 +319,10 @@ def plan(path, backend, environment, output_json):
     backends = list(backend) if backend else None
 
     try:
-        plans = controller.plan(backends=backends, environment=environment)
+        plans = controller.plan(backends=backends)
     except Exception as e:
         _failed(f"Planning failed: {e}", output_json)
+    exit_code = 1 if any(item.errors for item in plans.values()) else 0
 
     if output_json:
         echo_json(
@@ -345,11 +344,7 @@ def plan(path, backend, environment, output_json):
                 }
             }
         )
-        sys.exit(0)
-
-    if not plans:
-        click.echo("No plans generated.")
-        sys.exit(0)
+        sys.exit(exit_code)
 
     for backend_name, plan in plans.items():
         click.echo(f"\n=== {backend_name} ===")
@@ -367,7 +362,7 @@ def plan(path, backend, environment, output_json):
             for error in plan.errors:
                 click.echo(f"  - {error}")
 
-    sys.exit(0)
+    sys.exit(exit_code)
 
 
 @authz_group.command()
@@ -380,12 +375,8 @@ def plan(path, backend, environment, output_json):
 @click.option(
     "--backend",
     multiple=True,
+    type=click.Choice(sorted(COMPILER_REGISTRY)),
     help="Specific backends to sync (default: all).",
-)
-@click.option(
-    "--environment",
-    default="development",
-    help="Environment name (development, staging, production).",
 )
 @click.option(
     "--dry-run",
@@ -396,11 +387,11 @@ def plan(path, backend, environment, output_json):
 # Dry-run applies nothing, so it is exempt from mutation authorization;
 # only a real sync requires it.
 @require_mutation_authorization("authz.sync", when=lambda params: not params.get("dry_run"))
-def sync(path, backend, environment, dry_run, output_json):
+def sync(path, backend, dry_run, output_json):
     """Synchronize RBAC policies to backend-native enforcement.
 
     This compiles canonical RBAC policies into backend-specific artifacts
-    and applies them to the target backends (Trino, PostgreSQL, Hasura, etc.).
+    and applies them to the target backends (Trino, PostgreSQL, MinIO, Nessie).
 
     Exit code 0 means sync succeeded. Non-zero means failures occurred.
     """
@@ -413,7 +404,6 @@ def sync(path, backend, environment, dry_run, output_json):
     try:
         results = controller.sync(
             backends=backends,
-            environment=environment,
             dry_run=dry_run,
         )
     except Exception as e:
@@ -436,10 +426,6 @@ def sync(path, backend, environment, dry_run, output_json):
             }
         )
         sys.exit(0 if all(item.success for item in results.values()) else 1)
-
-    if not results:
-        click.echo("No sync results.")
-        sys.exit(0)
 
     has_failures = False
 
@@ -496,15 +482,11 @@ def _verify_result(results: dict) -> dict:
 @click.option(
     "--backend",
     multiple=True,
+    type=click.Choice(sorted(COMPILER_REGISTRY)),
     help="Specific backends to verify (default: all).",
 )
-@click.option(
-    "--environment",
-    default="development",
-    help="Environment name (development, staging, production).",
-)
 @json_option
-def verify(path, backend, environment, output_json):
+def verify(path, backend, output_json):
     """Verify backend state matches desired RBAC state.
 
     Compares the current state of each backend against the desired state
@@ -519,7 +501,7 @@ def verify(path, backend, environment, output_json):
     backends = list(backend) if backend else None
 
     try:
-        results = controller.verify(backends=backends, environment=environment)
+        results = controller.verify(backends=backends)
     except Exception as e:
         _failed(f"Verification failed: {e}", output_json)
 
@@ -562,77 +544,5 @@ def verify(path, backend, environment, output_json):
             has_drift = True
 
     if has_drift:
-        sys.exit(1)
-    sys.exit(0)
-
-
-@authz_group.command()
-@click.argument("revert_ids", nargs=-1, required=True)
-@click.option(
-    "--path",
-    type=click.Path(exists=True, file_okay=False, dir_okay=True, path_type=Path),
-    default=None,
-    help="The project whose access/ folder has the roles and policies (default: this folder).",
-)
-@click.option(
-    "--backend",
-    multiple=True,
-    help="Specific backends to revert (default: all).",
-)
-@click.option(
-    "--environment",
-    default="development",
-    help="Environment name (development, staging, production).",
-)
-@json_option
-@require_mutation_authorization("authz.revert")
-def revert(path, revert_ids, backend, environment, output_json):
-    """Revert previously applied policy changes.
-
-    Takes one or more revert IDs from a previous sync operation and
-    attempts to undo those changes.
-
-    Exit code 0 means revert succeeded. Non-zero means failures occurred.
-    """
-
-    loader = RBACConfigLoader(path)
-    controller = SyncController(loader=loader)
-
-    backends = list(backend) if backend else None
-
-    try:
-        results = controller.revert(
-            revert_ids=list(revert_ids),
-            backends=backends,
-            environment=environment,
-        )
-    except Exception as e:
-        _failed(f"Revert failed: {e}", output_json)
-
-    if output_json:
-        echo_json(
-            {
-                "backends": {
-                    name: {"reverted": len(ids), "errors": list(errors)}
-                    for name, (ids, errors) in results.items()
-                }
-            }
-        )
-        sys.exit(1 if any(errors for _, errors in results.values()) else 0)
-
-    has_failures = False
-
-    for backend_name, (success_ids, errors) in results.items():
-        click.echo(f"\n=== {backend_name} ===")
-        click.echo(f"Reverted: {len(success_ids)}")
-        click.echo(f"Errors: {len(errors)}")
-
-        if errors:
-            click.echo("\nErrors:")
-            for error in errors:
-                click.echo(f"  - {error}")
-            has_failures = True
-
-    if has_failures:
         sys.exit(1)
     sys.exit(0)

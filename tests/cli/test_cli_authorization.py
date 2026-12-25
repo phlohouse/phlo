@@ -318,7 +318,6 @@ class TestMutationCommandLists:
         """All authz subcommands are classified."""
         all_authz = {
             "authz.sync",
-            "authz.revert",
             "authz.validate",
             "authz.plan",
             "authz.verify",
@@ -373,7 +372,7 @@ class TestResourceActionMapping:
 
     def test_authz_commands_resource_mapping(self):
         """Authz commands map to rbac_policy resource."""
-        for cmd in ["authz.sync", "authz.revert"]:
+        for cmd in ["authz.sync"]:
             assert COMMAND_RESOURCE_MAP[cmd] == "rbac_policy"
 
     def test_action_format(self):

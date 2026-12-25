@@ -139,7 +139,6 @@ A pattern such as `env=sandbox` or `env=sandbox|*` is about Observatory and the 
 | `uv run phlo authz plan` | Shows what would change in services that keep their own users, such as Trino. |
 | `uv run phlo authz sync` | Makes those changes. |
 | `uv run phlo authz verify` | Checks that they still match. |
-| `uv run phlo authz revert` | Undoes what `sync` did. |
 
 ### Rules for some tables
 

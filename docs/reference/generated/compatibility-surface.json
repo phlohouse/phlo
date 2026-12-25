@@ -520,6 +520,12 @@
           "type": "directory"
         },
         {
+          "choices": [
+            "minio",
+            "nessie",
+            "postgres",
+            "trino"
+          ],
           "default": "Sentinel.UNSET",
           "envvar": null,
           "is_flag": false,
@@ -532,98 +538,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo authz revert",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "revert_ids",
-          "nargs": -1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "path",
-          "nargs": 1,
-          "options": [
-            "--path"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "directory"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "backend",
-          "nargs": 1,
-          "options": [
-            "--backend"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": false,
@@ -753,6 +668,12 @@
           "type": "directory"
         },
         {
+          "choices": [
+            "minio",
+            "nessie",
+            "postgres",
+            "trino"
+          ],
           "default": "Sentinel.UNSET",
           "envvar": null,
           "is_flag": false,
@@ -765,22 +686,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": false,
@@ -870,6 +776,12 @@
           "type": "directory"
         },
         {
+          "choices": [
+            "minio",
+            "nessie",
+            "postgres",
+            "trino"
+          ],
           "default": "Sentinel.UNSET",
           "envvar": null,
           "is_flag": false,
@@ -882,22 +794,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "development",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": false,
@@ -14071,7 +13968,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 251,
+    "cli_commands": 250,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
