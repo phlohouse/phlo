@@ -62,8 +62,8 @@ const upgradesSchema = lookSchema(
     release: z.string().nullable(),
     // Why phlo cannot upgrade this lakehouse by itself.
     not_possible: z.string().nullable(),
-    // What to run in a terminal instead.
-    by_hand: z.array(z.string()).default([]),
+    // Upgrades it in one step instead, where there are no containers to plan for.
+    command: z.string().nullable(),
     looked: z.object({ at: z.string(), newest: z.string() }).nullable(),
     plan: planSchema.nullable(),
     upgrades: z.array(upgradeSchema),

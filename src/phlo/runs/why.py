@@ -253,6 +253,7 @@ def _effect(tree: RunTree, good: list[RunTree], asset: str | None) -> list[str]:
 def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answer:
     """Build the answer for one run, about one asset when one was named."""
     tree = build_run_tree(summary.run_id, services.run_events(root, summary.run_id))
+    whole = tree
     cut_off = False
     # An asset without a result may still be at work, or have been stopped.
     pending = tree.status in {"running", "cancelled"}
@@ -318,9 +319,12 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
     answer.last_good_at = good[0].ended_at if good else ""
     answer.effect = _effect(tree, good, asset)
     answer.next_steps = [(f"phlo logs --run {short}", "the full run")]
-    if diff is not None:
+    # That compares the whole run, which may have no earlier good run where this asset has one.
+    if good if tree is whole else earlier_good_runs(root, whole):
         answer.next_steps.append((f"phlo logs --run {short} --diff", "against the last good run"))
-    target = asset or (",".join(tree.steps[0].assets) if tree.steps else None)
+    # What failed, not what merely ran first.
+    again = next((step for step in tree.steps if step.failed), None) or next(iter(tree.steps), None)
+    target = asset or (",".join(again.assets) if again else None)
     if target:
         key = tree.partitions.get(target) or (tree.partition if "," in target else None)
         partition = f" --partition {key}" if key else ""

@@ -4,6 +4,7 @@ import {
   createSourceWorkflow,
   sourceWorkflowInputSchema,
 } from '@/lib/data/api/sources'
+import { CommandsIn } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
 import { Said } from '@/components/ui/notice'
@@ -147,6 +148,7 @@ export function SourceKindForm({ kind }: { kind: SourceKind }) {
               <li key={step}>{step}</li>
             ))}
           </ol>
+          <CommandsIn text={result.next_steps.join('\n')} />
         </div>
       ) : review ? (
         <div className="flex flex-col gap-3 text-[13px]">

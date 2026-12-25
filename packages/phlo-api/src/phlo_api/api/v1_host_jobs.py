@@ -8,14 +8,23 @@ administrator may ask or look, and only for what is on the list there.
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 import re
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from phlo.alerts import alerts_by_hand, alerts_setting
+from phlo.config.env import load_project_env
 from phlo.hostjobs import health, store, usage
+from phlo.hostjobs.helper import JOB_ENV
 from phlo.hostjobs.kinds import UnknownHostJob, kind_of
+from phlo.logging import get_logger
+from phlo.plugins.discovery.services import ServiceDiscovery
 from pydantic import AwareDatetime, Field
 
 from phlo_api.api.operation_controls import (
@@ -30,8 +39,10 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
+from phlo_api.settings import ApiDeploymentSettings
 from phlo_api.v1_contract import WireModel
 
+logger = get_logger(__name__)
 router = APIRouter(tags=["v1 host jobs"])
 
 _ID = re.compile(r"[0-9a-f]{32}")
@@ -319,6 +330,70 @@ async def v1_host_look(
         "said": answer.said if answer else None,
         "result": answer.result if answer else None,
     }
+
+
+_HELPER_STARTS_WITHIN = 30.0
+
+
+def can_start_helper() -> bool:
+    """Whether the API is on the lakehouse's computer itself, where the helper has to run."""
+    return ApiDeploymentSettings().on_host
+
+
+def _start_helper(root: Path) -> str | None:
+    """Start it as someone in the project's folder would. Why it did not work, or None."""
+    api = ServiceDiscovery().get_service("phlo-api")
+    # Without what is the API's own, which the helper's commands would take for theirs, and
+    # without the project's settings and secrets. They read those from its files, where a
+    # change counts at once; what the API started with would win over them.
+    own = {
+        JOB_ENV,
+        *((api.dev or {}).get("environment") or {} if api else {}),
+        *load_project_env(root, include_os=False),
+    }
+    environment = {name: value for name, value in os.environ.items() if name not in own}
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "phlo", "helper", "start", "--json"],
+            cwd=root,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=_HELPER_STARTS_WITHIN,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        logger.warning("host_helper_not_started", error=str(exc))
+        return "It did not start in time."
+    if done.returncode == 0:
+        return None
+    logger.warning("host_helper_not_started", said=done.stderr[-2000:])
+    try:
+        return " ".join(json.loads(done.stderr[done.stderr.index("{") :])["errors"])
+    except (ValueError, KeyError, TypeError):
+        return "Its log in .phlo/host-jobs says why."
+
+
+@router.post("/host-helper", response_model=HostHelper)
+async def v1_host_helper_start(request: Request) -> dict[str, Any]:
+    """Start the process on the host that does what pages ask for.
+
+    Only an API that runs on that computer itself can. One in a container cannot reach it.
+    """
+    auth = require_scope(request, "admin")
+    enforce_rate_limit(auth["subject"], "host_jobs.ask")
+    if not can_start_helper():
+        raise ConflictError(
+            "The API runs in a container, so it cannot start anything on the lakehouse's computer. "
+            "Run `phlo helper start` there."
+        )
+    root = project_root()
+    audit_operation(
+        operation="host_helper.start", target="helper", dry_run=False, auth=auth, payload={}
+    )
+    if why := await asyncio.to_thread(_start_helper, root):
+        raise ConflictError(f"phlo's helper did not start. {why}")
+    return _helper(await asyncio.to_thread(store.helper_state, root))
 
 
 async def require_helper() -> None:

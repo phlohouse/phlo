@@ -23,7 +23,7 @@ from phlo.compliance.signatures.service import SignatureService, SignatureServic
 from phlo.compliance.signatures.step_up import project_challenge, what_signing_needs
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.process import get_process_settings
-from phlo.config.project import get_environment_targets
+from phlo.config.project import get_environment_targets, runs_without_containers
 from phlo.identity.authority import (
     IdentityAuthority,
     IdentityConflictError,
@@ -117,6 +117,8 @@ class RoleCatalog(WireModel):
     programs: bool
     # Whether a change has to say why.
     needs_reason: bool
+    # Whether phlo can add a sign-in page itself: it is a container, so not without them.
+    sign_in_page: bool
     subjects: list[RoleSubjectView]
     items: list[RoleView]
 
@@ -489,6 +491,7 @@ def v1_admin_roles(request: Request) -> RoleCatalog:
         changes=changing_access(request, access_of(request, "")),
         programs=_keeps_tokens(),
         needs_reason=is_regulated(),
+        sign_in_page=not runs_without_containers(),
         subjects=[
             RoleSubjectView(subject=subject, kind=kind, roles=roles)
             for kind, subjects in (("user", assigned.users), ("service", assigned.services))

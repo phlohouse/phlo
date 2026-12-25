@@ -123,6 +123,7 @@ export function SecretPane({
         <ByAdmins
           command={`phlo secrets rotate ${secret.name}`}
           helperRuns={helperRuns}
+          onRun={() => onAsk({ what: 'swap', secrets: [secret] })}
         />
       ) : null}
     </>

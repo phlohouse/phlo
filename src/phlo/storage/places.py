@@ -99,6 +99,7 @@ class _Places:
                 "parts": sorted(parts, key=lambda part: -part["bytes"]),
                 "unused_bytes": None,
                 "command": None,
+                "runs": None,
             }
             for (kind, title), parts in self._parts.items()
         ]
@@ -115,7 +116,8 @@ def _shared(name: str, title: str, use: SharedUse | None) -> list[dict[str, Any]
             "bytes": use.bytes,
             "parts": [],
             "unused_bytes": use.unused_bytes,
-            "command": use.command,
+            "command": f"phlo storage clear computer:{name}",
+            "runs": use.command,
         }
     ]
 
@@ -151,7 +153,8 @@ def places(
     listed = found.listed()
     for place in listed:
         if runtime is not None and place["kind"] == "leftover":
-            place["command"] = f"{runtime.name} volume rm {place['parts'][0]['name']}"
+            place["command"] = f"phlo storage clear {place['id']}"
+            place["runs"] = f"{runtime.name} volume rm {place['parts'][0]['name']}"
     if use is not None:
         listed += _shared("images", "Container images", use.images)
         listed += _shared("build-cache", "Build cache", use.build_cache)

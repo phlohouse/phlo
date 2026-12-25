@@ -119,7 +119,7 @@ const places = [
   place('images', 'computer', 'Container images', 30_000_000_000, {
     parts: [],
     unused_bytes: 11_000_000_000,
-    command: 'docker image prune --all',
+    command: 'phlo storage clear computer:images',
   }),
   place('minio', 'service', 'minio', 21_000_000_000),
 ]
@@ -152,6 +152,7 @@ export function hostAnswers() {
   const upgrades = {
     release: '0.20.0',
     not_possible: null,
+    command: null,
     looked: null,
     plan: null,
     upgrades: [],

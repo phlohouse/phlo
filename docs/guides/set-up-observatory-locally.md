@@ -133,7 +133,7 @@ env:
 
 Databases, Trino and Nessie are not web pages, so this sign-in does not cover them. They have their own generated passwords and are reachable only from your machine.
 
-If your project already runs without sign-in, add it with the upgrade command. The first command saves a plan, shows what will change and prints a code. Put that code in place of `TOKEN`:
+If your project already runs without sign-in, add it with the upgrade command. The first command saves a plan, shows what will change and prints the second command with its code in place of `TOKEN`. In Observatory, **Lakehouse**, **People and access** runs the same three:
 
 ```bash
 uv run phlo services upgrade --auth --output upgrade-plan.json

@@ -286,7 +286,7 @@ Then open `http://localhost:3001`:
 - Open a run to read its log across the whole page. It opens at the error. You can search it, show only the problems, or follow it while it runs.
 - **Runs → Logs** is `phlo logs` in the browser. It reads every run and service together, hides what they always write, and counts lines that say the same thing.
 
-The command to do the same in a terminal is next to each problem and run.
+The command to do the same in a terminal is next to each problem and run. [Run it from the page](#run-a-command-from-the-page) or copy it.
 
 Dagster at `http://localhost:10006` shows the steps, schedules and asset checks. `phlo services ports` lists the address of everything that is running.
 
@@ -322,6 +322,21 @@ colima start --memory 12 --disk 100
 
 A number that Phlo cannot read says "Not known". To hear about it without looking, [turn alerts on](send-alerts.md).
 
+### Run a command from the page
+
+Where a page of Observatory shows a command, an administrator can press the **Run it** button beside it. The helper runs the command in the project's folder on the lakehouse's computer, and the page shows what it says. If the answer names another command, that one has the same button.
+
+- A command that only reads runs at once. One that changes, sends or deletes something says so first, and waits for you to choose **Run it**.
+- The command goes on if you close the page. `uv run phlo helper status` lists it.
+- Terminals can stay off for this. The page cannot run a command of your own, only those that Phlo shows.
+
+These have only a copy button, because the page would hand out a password or a shell:
+
+- `phlo secrets get` and `phlo connect --show-secrets`
+- `phlo settings set terminal.enabled=true`
+
+`phlo helper start` has the button too in a project without containers. In other projects Observatory runs in a container, and cannot start a program outside it.
+
 ### Open a terminal in the browser
 
 Observatory can give administrators a terminal on the computer that runs Phlo, under **Build**, **Terminal**. It is off until you turn it on. In the project's folder on that computer, run:
@@ -334,6 +349,7 @@ A terminal is a real shell of the person who started Phlo, and it can do everyth
 
 **Warning:** in a project without sign-in, everyone who can open Observatory gets this shell. [Turn on sign-in](secure-the-stack.md#sign-in-for-the-web-pages) before other machines can reach it.
 
+- It opens in the project's folder with the project's Python environment active, so `phlo` and `python` work as they are, without `uv run`. Your own shell settings still count. This is for bash, zsh, fish and sh.
 - **Keep it below other pages** keeps the terminal in sight while you go through Observatory. Commands on other pages then have a button that types them for you. You press Enter.
 - What runs in a terminal goes on when you close the page, and is there when you come back. After half an hour without you, it ends.
 - You see only your own terminals. The audit log says who opened one and when, not what they typed.

@@ -93,6 +93,7 @@ export function PlanPane({
       <ByAdmins
         command={`phlo upgrade apply ${plan.token}`}
         helperRuns={helperRuns}
+        onRun={disabled || blocked ? null : onStart}
       />
     </>
   )

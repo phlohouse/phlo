@@ -1,5 +1,5 @@
 {
-  "field_count": 411,
+  "field_count": 412,
   "model_count": 61,
   "models": [
     {
@@ -1638,6 +1638,17 @@
             "PHLO_NOTEBOOK_SCHEDULES"
           ],
           "name": "notebook_schedules",
+          "required": false
+        },
+        {
+          "alias": "PHLO_API_ON_HOST",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "The API runs on the lakehouse's computer itself, not in a container, so it can start phlo's helper. Phlo sets this.",
+          "environment_names": [
+            "PHLO_API_ON_HOST"
+          ],
+          "name": "on_host",
           "required": false
         },
         {

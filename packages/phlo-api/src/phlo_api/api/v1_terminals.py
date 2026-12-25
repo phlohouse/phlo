@@ -27,6 +27,7 @@ from phlo_api.api.operation_controls import (
     project_root,
     require_scope,
 )
+from phlo_api.api.v1_host_jobs import can_start_helper
 from phlo_api.errors import ConflictError, ForbiddenError, NotFoundError
 from phlo_api.v1_contract import WireModel
 
@@ -60,6 +61,8 @@ class Terminals(WireModel):
     on: bool
     # Whether the process on the host is there to open one.
     helper_running: bool
+    # Whether the API can start that process. One in a container cannot.
+    can_start_helper: bool
     # Whether people sign in. Without that, whoever reaches this page gets the shell.
     signed_in: bool
     # Those of the person who asks.
@@ -126,6 +129,7 @@ async def v1_terminals(request: Request) -> dict[str, Any]:
     return {
         "on": on,
         "helper_running": bool(state and state.is_there),
+        "can_start_helper": can_start_helper(),
         "signed_in": _signed_in(auth),
         "items": [
             {"id": one.id, "opened_at": one.opened_at}

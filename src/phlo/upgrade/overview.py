@@ -23,12 +23,7 @@ from phlo.upgrade.engine import (
 )
 
 _LOOKED = "looked.json"
-_WITHOUT_CONTAINERS = (
-    "uv run phlo services stop",
-    "uv lock --upgrade",
-    "uv sync",
-    "uv run phlo services start",
-)
+_WITHOUT_CONTAINERS = "phlo upgrade packages"
 _SHOWN = 20
 # An upgrade in one of these states changed the lakehouse, so it can be undone.
 _CAN_GO_BACK = frozenset({"applied", "failed", "interrupted", "rollback_failed"})
@@ -49,8 +44,7 @@ def overview(project_dir: Path, stack: Stack | None = None) -> dict[str, Any]:
     without_containers = runs_without_containers(root)
     if without_containers:
         not_possible = (
-            "It runs without containers, so an upgrade is new packages and a restart. "
-            "Run these in the project's folder."
+            "It runs without containers, so an upgrade is a backup, new packages and a restart."
         )
     else:
         try:
@@ -63,7 +57,7 @@ def overview(project_dir: Path, stack: Stack | None = None) -> dict[str, Any]:
     return {
         "release": release,
         "not_possible": not_possible,
-        "by_hand": list(_WITHOUT_CONTAINERS) if without_containers else [],
+        "command": _WITHOUT_CONTAINERS if without_containers else None,
         "looked": _looked(root),
         "plan": {**_what_changes(plan), "not_answering": _not_answering(plan, stack)}
         if plan

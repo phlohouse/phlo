@@ -7,6 +7,7 @@ import {
   SearchXIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { CommandsIn } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
@@ -142,6 +143,7 @@ export function PanelUnavailable({
         {title} {status}
       </div>
       <p className="m-0 whitespace-pre-wrap">{message}</p>
+      <CommandsIn text={message} />
       <Button
         data-check="check-again"
         variant="outline"

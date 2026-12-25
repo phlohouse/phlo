@@ -126,3 +126,53 @@ def test_a_stack_without_containers_works_in_this_process(
     (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
     monkeypatch.chdir(tmp_path)
     assert orchestrator_command(["phlo", "storage", "show"]) is None
+
+
+@pytest.fixture
+def clearing(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """What the container runtime was asked to delete; it refuses a volume that is in use."""
+    ran: list[list[str]] = []
+
+    def run(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        ran.append(command)
+        failed = "in-use" in command[-1]
+        return subprocess.CompletedProcess(
+            command, int(failed), "Total: 1 GB\n", "volume is in use"
+        )
+
+    places = [
+        {"id": "computer:images", "title": "Container images", "runs": "docker image prune --all"},
+        {"id": "leftover:old", "title": "old", "runs": "docker volume rm shop_old"},
+        {"id": "leftover:in-use", "title": "in-use", "runs": "docker volume rm in-use"},
+        {"id": "service:postgres", "title": "postgres", "runs": None},
+    ]
+    monkeypatch.setattr(storage, "_places", lambda: {**PLACES, "places": places})
+    monkeypatch.setattr(storage.subprocess, "run", run)
+    return ran
+
+
+def _clear(*words: str, **how: Any) -> Any:
+    return CliRunner().invoke(storage.storage_group, ["clear", *words], **how)
+
+
+def test_clearing_deletes_the_place_and_nothing_asks_twice(clearing: list[list[str]]) -> None:
+    assert "Deleted: Container images." in _clear("computer:images", "--yes").output
+    assert json.loads(_clear("leftover:old", "--yes", "--json").output)["data"]["place"]
+    assert clearing == [
+        ["docker", "image", "prune", "--all", "--force"],
+        ["docker", "volume", "rm", "shop_old"],
+    ]
+
+
+@pytest.mark.parametrize("place", ["service:postgres", "leftover:nothing"])
+def test_only_what_nothing_uses_is_cleared(clearing: list[list[str]], place: str) -> None:
+    result = _clear(place, "--yes")
+    assert (result.exit_code, "nothing to delete" in result.output) == (1, True)
+    assert not clearing
+
+
+def test_clearing_asks_first_and_says_why_it_failed(clearing: list[list[str]]) -> None:
+    assert _clear("leftover:old", input="n\n").exit_code == 130
+    assert not clearing
+    failed = _clear("leftover:in-use", "--yes")
+    assert (failed.exit_code, "volume is in use" in failed.output) == (1, True)
