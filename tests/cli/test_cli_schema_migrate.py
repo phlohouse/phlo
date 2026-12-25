@@ -1248,3 +1248,21 @@ def test_native_schemas_are_discovered_once_per_refresh() -> None:
     schema_migrate_commands._native_schemas(provider)
     schema_migrate_commands._native_schemas(provider)
     assert len(calls) == 3
+
+
+def test_discover_schema_for_table_prefers_the_schema_named_after_it(monkeypatch) -> None:
+    class EventsArchiveSchema:
+        pass
+
+    class EventsSchema:
+        pass
+
+    discovery = SimpleNamespace(
+        discover_schemas=lambda: {
+            "EventsArchiveSchema": EventsArchiveSchema,
+            "EventsSchema": EventsSchema,
+        }
+    )
+    monkeypatch.setattr(schema_migrate_commands, "_resolve_extractor", lambda: discovery)
+
+    assert schema_migrate_commands._discover_schema_for_table("raw.events") is EventsSchema

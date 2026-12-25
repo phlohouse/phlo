@@ -125,7 +125,12 @@ def _load_modules(modules: tuple[str, ...]) -> None:
         if path.exists() or module.endswith(".py"):
             _load_module_from_path(path)
         else:
-            importlib.import_module(module)
+            try:
+                importlib.import_module(module)
+            except Exception as exc:
+                raise click.ClickException(
+                    f"Could not load governance module: {module}: {exc}"
+                ) from exc
 
 
 def _load_module_from_path(path: Path) -> None:

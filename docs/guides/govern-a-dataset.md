@@ -21,6 +21,7 @@ from phlo.contracts import Consumer, SLA
     consumers=[Consumer(name="analytics", usage="daily reporting")],
     sla=SLA(freshness_hours=24),
 )
+@phlo.access(table="dlt_events", roles=["analyst"])
 @phlo.publish(table="dlt_events", audience=["analytics"], owner="data-platform")
 def governed_events():
     """Describe the dlt_events governance surface."""
@@ -33,6 +34,7 @@ def governed_events():
 | `consumers` | Who uses it, and for what. |
 | `sla` | What users can expect. Here, data that is at most 24 hours old. |
 | `audience` | Who it is published for. |
+| `roles` | Who should be able to read it. A published table needs this. |
 
 This code does not load anything. It only describes the table.
 

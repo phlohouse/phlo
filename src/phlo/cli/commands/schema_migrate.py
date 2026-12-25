@@ -143,15 +143,14 @@ def _discover_schema_for_table(table_name: str) -> Any:
         return None
     schemas = _native_schemas(provider)
 
-    short_name = table_name.split(".")[-1] if "." in table_name else table_name
-
-    for name, schema_cls in schemas.items():
-        cls_lower = name.lower().replace("_", "")
-        table_lower = short_name.lower().replace("_", "")
-        if cls_lower == table_lower or table_lower in cls_lower:
-            return schema_cls
-
-    return None
+    table = table_name.split(".")[-1].lower().replace("_", "")
+    named = {name.lower().replace("_", ""): schema_cls for name, schema_cls in schemas.items()}
+    # The class that is called what the table is, before one whose name only holds
+    # it: raw.events is EventsSchema's, not EventsArchiveSchema's.
+    for exact in (table, f"{table}schema", f"raw{table}", f"raw{table}schema"):
+        if exact in named:
+            return named[exact]
+    return next((schema_cls for name, schema_cls in named.items() if table in name), None)
 
 
 def _resolve_desired_schema(

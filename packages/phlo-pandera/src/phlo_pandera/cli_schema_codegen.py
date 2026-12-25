@@ -211,6 +211,10 @@ def _ensure_imports_in_module(content: str, import_lines: list[str]) -> str:
         and first_node.end_lineno is not None
     ):
         insert_after = first_node.end_lineno
+    for node in tree.body:
+        # Python takes no other import before a __future__ import.
+        if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+            insert_after = node.end_lineno or insert_after
 
     lines = content.splitlines()
     existing = set(lines)
@@ -370,6 +374,7 @@ def _write_schema_module(
     schema_class: str,
     update: bool,
     overwrite: bool,
+    annotation_imports: set[str],
 ) -> str:
     """Write a new module, overwrite it, or update one class in place.
 
@@ -398,6 +403,7 @@ def _write_schema_module(
         "from __future__ import annotations",
         "from pandera.pandas import Field",
         "from phlo_pandera.schemas import PhloSchema",
+        *sorted(annotation_imports),
     ]
     existing = _ensure_imports_in_module(existing, required_imports)
 
@@ -531,7 +537,9 @@ def generate(
     if overwrite and update:
         raise click.ClickException("Use only one of --update or --overwrite.")
 
-    action = _write_schema_module(output_path, module_code, schema_class, update, overwrite)
+    action = _write_schema_module(
+        output_path, module_code, schema_class, update, overwrite, imports
+    )
     if output_json:
         echo_json({"class": schema_class, "action": action.lower(), "written": str(output_path)})
     else:
