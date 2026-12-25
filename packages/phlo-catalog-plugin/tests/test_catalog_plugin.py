@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 from click.testing import CliRunner
 from phlo.hooks.events import (
     HookCorrelation,
@@ -166,6 +167,37 @@ def test_cli_export_yaml_and_status(monkeypatch) -> None:
     res_yaml = runner.invoke(catalog_group, ["export-yaml"])
     assert res_yaml.exit_code == 0
     assert "version: 1" in res_yaml.output
+
+
+@pytest.mark.parametrize("command", ["status", "sync", "export-yaml"])
+def test_cli_says_in_one_line_why_the_catalogue_was_not_asked(monkeypatch, command) -> None:
+    from phlo_catalog_plugin import cli as catalog_cli
+
+    monkeypatch.setattr(catalog_cli, "_load_project_assets", dict)
+    monkeypatch.setattr(catalog_cli, "_discover_table_store_assets", lambda **_: [])
+    answers = {"refused": httpx.Response(401, text="no token"), "gone": httpx.ConnectError("down")}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        found = answers[request.url.host]
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+    monkeypatch.setattr(
+        catalog_cli,
+        "_client_from_options",
+        lambda url, token: CatalogClient(
+            url, client=httpx.Client(transport=httpx.MockTransport(answer))
+        ),
+    )
+
+    gone = CliRunner().invoke(catalog_group, [command, "--url", "http://gone"])
+    refused = CliRunner().invoke(catalog_group, [command, "--url", "http://refused"])
+
+    assert gone.exit_code == refused.exit_code == 1
+    assert "phlo-catalog does not answer at http://gone: down" in gone.output
+    assert "phlo-catalog at http://refused answered 401 Unauthorized" in refused.output
+    assert "no token" in refused.output
 
 
 def test_observatory_extension_declares_nav_route_and_packaged_asset() -> None:

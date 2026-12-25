@@ -12,6 +12,10 @@
   command that replaces something. They went ahead without it.
 - phlo: `phlo restore BACKUP --service NAME` is refused. It ignored the name and would have restored
   everything.
+- phlo: `phlo try run MODEL --partition` says when the model has no partitions, or when the value is
+  not a day. It showed a Python traceback, or built nothing for the day `banana`.
+- phlo-catalog-plugin: `phlo catalog status`, `sync` and `export-yaml` say in one line that the
+  service does not answer, or why it refused.
 
 ### Security
 - phlo: with regulated mode on, `phlo authz sql`, `phlo change live` and `phlo change undo` ask
