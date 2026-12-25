@@ -570,6 +570,26 @@ def test_groups_preserve_external_dependencies_and_individual_policies():
     assert definitions.resolve_assets_def("last").op.retry_policy.max_retries == 2
 
 
+def test_a_table_with_one_freshness_limit_stays_in_its_group():
+    group = RunGroupSpec(name="project", fn=lambda runtime, selected: RunGroupResult({}))
+    first = AssetSpec(
+        key="first", group=None, description=None, run=RunSpec(fn=lambda runtime: [], group=group)
+    )
+    watched = replace(first, key="watched", run=replace(first.run, freshness_hours=(24, 24)))
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=[first, watched], checks=[], resources=[]
+    )
+    assert len(definitions.assets) == 1
+    group_def = definitions.resolve_assets_def("watched")
+    policies = {
+        key.to_user_string(): group_def.get_asset_spec(key).freshness_policy
+        for key in group_def.keys
+    }
+    # Dagster takes no warning that comes at the same moment as the failure.
+    limit = dg.FreshnessPolicy.time_window(fail_window=timedelta(hours=24))
+    assert policies == {"first": None, "watched": limit}
+
+
 def test_cross_project_groups_do_not_contract_an_acyclic_graph_into_a_cycle():
     groups = [
         RunGroupSpec(name=name, fn=lambda runtime, selected: RunGroupResult({}))

@@ -244,7 +244,7 @@ These say something about a table for other people. They do not write data, and 
 | `table` | `str` | required | Published table. |
 | `audience` | `list[str] \| None` | `None` | Intended audience. |
 | `owner` | `str \| None` | `None` | Owner. |
-| `freshness_hours` | `int \| None` | `None` | Freshness expectation. |
+| `freshness_hours` | `int \| None` | `None` | Freshness expectation, listed with the dataset. Nothing checks it; use [`observe`](#observe) for that. |
 | `depends_on` | `list[AssetDependency] \| None` | `None` | Asset dependencies. |
 | `group` | `str` | `"publish"` | Asset group. |
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Consumers. |
@@ -262,7 +262,7 @@ def daily_sales() -> None: ...
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `table` | `str` | required | Observed table. |
-| `freshness_hours` | `int \| None` | `None` | Warning freshness threshold. |
+| `freshness_hours` | `int \| None` | `None` | The table is late after this many hours without a load. See below. |
 | `row_count_change` | `dict[str, float] \| None` | `None` | How much the number of rows may change from one load to the next, as a share. See below. |
 | `depends_on` | `list[AssetDependency] \| None` | `None` | Asset dependencies. |
 | `group` | `str` | `"observe"` | Asset group. |
@@ -276,6 +276,11 @@ def daily_sales() -> None: ...
 )
 def daily_sales_observation() -> None: ...
 ```
+
+With `freshness_hours`, the table counts as late when nothing has loaded it for that many hours. Observatory shows it as late, and with [alerts](../guides/send-alerts.md) on you get a message. It never fails a run.
+
+- It works for every table that an asset writes, also a dbt or Phlo Transform model. If no asset writes the table, Phlo logs a warning. If several do, the table is late when one of them is.
+- If the asset has a `freshness_hours` of its own, the shorter time holds.
 
 With `row_count_change`, Phlo counts the rows of the table after each load and compares them with the load before. Here a table that grows or shrinks by more than 30% gets a warning, and one that changes by more than 60% fails the run. You can give `warn`, `fail` or both.
 

@@ -173,6 +173,11 @@ def table_store_attachment(
                 "(for example trino)",
             ],
         )
+    if attachment is None and ref:
+        raise PhloConfigError(
+            message=f"DuckDB cannot read {ref!r} of the {resolution.name!r} table store",
+            suggestions=["Use a query engine that reads it (for example trino)"],
+        )
     if attachment is None:
         raise PhloConfigError(
             message=f"The {resolution.name!r} table store cannot be attached to DuckDB",
@@ -381,10 +386,20 @@ class DuckDBEngine:
     # ``preview`` applies access_policies itself (see phlo_duckdb.access_policies).
     previews_apply_access_policies = True
 
-    def __init__(self, *, read_only: bool = False) -> None:
+    def __init__(self, *, read_only: bool = False, ref: str | None = None) -> None:
         self.read_only = read_only
+        # The private copy this engine reads in place of the live tables.
+        self.ref = ref
         # Catalog name of each private copy this process reads next to the live tables.
         self._ref_catalogs: dict[str, str] = {}
+
+    def for_ref(self, ref: str) -> DuckDBEngine:
+        """Return an engine on ``ref``, with only that attached.
+
+        A private copy goes by the live catalog's name, so a query written for
+        the live tables reads the copy, whether or not it names the catalog.
+        """
+        return DuckDBEngine(read_only=self.read_only, ref=ref)
 
     def provision_ref_query_catalog(self, ref: str) -> str:
         """Attach the private copy ``ref`` to this engine's queries, read only.
@@ -407,14 +422,14 @@ class DuckDBEngine:
     @property
     def catalog(self) -> str:
         """Return the catalog name the table store is attached under."""
-        return table_store_attachment(read_only=True).alias
+        return table_store_attachment(read_only=True, ref=self.ref).alias
 
     @contextmanager
     def connect(
         self, *, read_only: bool | None = None
     ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
         attachment = table_store_attachment(
-            read_only=self.read_only if read_only is None else read_only
+            read_only=self.read_only if read_only is None else read_only, ref=self.ref
         )
         with take_turn(attachment):
             conn = open_connection(attachment)
@@ -433,7 +448,7 @@ class DuckDBEngine:
         A DuckDB is kept only when nothing but SELECTs ran in it: those cannot
         leave a setting, a table or another database behind for the next read.
         """
-        attachment = table_store_attachment(read_only=True)
+        attachment = table_store_attachment(read_only=True, ref=self.ref)
         if attachment.filesystems:
             # They stay registered, and may hold credentials.
             with self.connect(read_only=True) as conn:
@@ -567,7 +582,7 @@ class DuckDBEngine:
         private copy (``ref``) only the copy is attached, under the live
         catalog's name, so nothing in the session can reach the live tables.
         """
-        attachment = table_store_attachment(read_only=read_only, ref=ref)
+        attachment = table_store_attachment(read_only=read_only, ref=ref or self.ref)
         return EngineSession(
             dialect=ENGINE_NAME,
             catalog=attachment.alias,
@@ -591,7 +606,7 @@ class DuckDBEngine:
         For a private copy (``ref``) only the copy is attached, under the live
         catalog's name: whatever a model names, it cannot reach the live tables.
         """
-        attachment = table_store_attachment(read_only=False, ref=ref)
+        attachment = table_store_attachment(read_only=False, ref=ref or self.ref)
         settings = get_settings()
         options = {
             key: value

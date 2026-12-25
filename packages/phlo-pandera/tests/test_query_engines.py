@@ -9,6 +9,7 @@ import pytest
 from phlo.capabilities import QueryRows, TabularQueryEngine
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.specs import QueryEngineSpec
+from phlo.exceptions import PhloConfigError
 
 from phlo_pandera.query_engines import CursorQueryEngine, load_frame, resolve_query_engine
 
@@ -87,6 +88,33 @@ def test_local_duckdb_runs_without_a_plugin() -> None:
     assert frame.attrs["floating_columns"] == {"d"}
     assert frame.attrs["timestamp_columns"] == {"t"}
     assert engine.is_nan("d") == "isnan(d)"
+
+
+TRY = "try-orders-1-20261225120000"
+
+
+def test_a_check_in_a_try_reads_the_private_copy(registered_engine) -> None:
+    runtime = _runtime()
+    runtime.tags = {"phlo/ref": TRY}
+    asked = []
+    registered_engine.for_ref = lambda ref: asked.append(ref) or registered_engine
+
+    resolve_query_engine(runtime, "column-store")
+
+    assert asked == [TRY]
+
+
+@pytest.mark.usefixtures("registered_engine")
+@pytest.mark.parametrize("resources", [{}, {"column-store": duckdb.connect()}])
+def test_a_check_in_a_try_refuses_an_engine_that_would_read_the_live_tables(resources) -> None:
+    runtime = _runtime(**resources)
+    runtime.tags = {"phlo/ref": TRY}
+
+    with pytest.raises(PhloConfigError, match="cannot read the private copy"):
+        resolve_query_engine(runtime, "column-store")
+
+    runtime.tags = {"phlo/ref": "main"}
+    assert resolve_query_engine(runtime, "column-store")
 
 
 def test_unknown_engine_fails_closed_with_install_hint() -> None:

@@ -50,9 +50,10 @@ def freshness_events(
             warn_hours, fail_hours = window
             if materialized is not None and now - materialized <= timedelta(hours=fail_hours):
                 continue
+            warned = f" (warning after {warn_hours})" if warn_hours < fail_hours else ""
             message = (
-                f"{spec.key} should materialize at least every {fail_hours} hours "
-                f"(warning after {warn_hours}); it last materialized {when}."
+                f"{spec.key} should materialize at least every {fail_hours} hours{warned}; "
+                f"it last materialized {when}."
             )
             details = {"freshness_hours": fail_hours}
         elif spec.run.cron and spec.run.isolated_write is None and spec.key not in stopped:

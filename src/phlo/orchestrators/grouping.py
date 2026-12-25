@@ -37,7 +37,6 @@ def _eligible(spec: AssetSpec) -> bool:
                 run.max_retries,
                 run.retry_delay_seconds,
                 run.cron,
-                run.freshness_hours,
                 run.isolated_write,
                 run.watch,
             )

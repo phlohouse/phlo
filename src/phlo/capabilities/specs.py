@@ -239,6 +239,17 @@ class RunSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class FreshnessLimitSpec:
+    """How old a table may get, declared apart from the asset that writes it.
+
+    The capability registry gives the limit to that asset's ``RunSpec.freshness_hours``.
+    """
+
+    table: str
+    hours: int
+
+
+@dataclass(frozen=True, slots=True)
 class AssetCheckSpec:
     """Check spec for assets, with optional execution function."""
 

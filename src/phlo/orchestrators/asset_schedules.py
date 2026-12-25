@@ -7,7 +7,7 @@ scheduled asset is late.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta, tzinfo
 
@@ -42,6 +42,29 @@ def bind_schedules(assets: Sequence[AssetSpec], default: str | None) -> list[Ass
         ):
             return spec
         return replace(spec, run=replace(run, cron=default))
+
+    return [bound(spec) for spec in assets]
+
+
+def bind_freshness_limits(
+    assets: Sequence[AssetSpec], limits: Iterable[tuple[str, int]]
+) -> list[AssetSpec]:
+    """Give each ``(asset key, hours)`` limit to its asset. The stricter one holds.
+
+    An asset keeps its own ``freshness_hours`` where those are shorter. A limit
+    has one number, so the asset is late from there on, without a warning before.
+    """
+    hours: dict[str, int] = {}
+    for key, limit in limits:
+        hours[key] = min(limit, hours.get(key, limit))
+
+    def bound(spec: AssetSpec) -> AssetSpec:
+        limit = hours.get(spec.key)
+        if limit is None or spec.run is None:
+            return spec
+        warn, fail = spec.run.freshness_hours or (limit, limit)
+        window = (min(warn, limit), min(fail, limit))
+        return replace(spec, run=replace(spec.run, freshness_hours=window))
 
     return [bound(spec) for spec in assets]
 

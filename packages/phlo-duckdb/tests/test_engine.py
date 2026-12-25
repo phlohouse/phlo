@@ -144,6 +144,25 @@ def test_table_store_that_cannot_attach_is_refused(monkeypatch: pytest.MonkeyPat
         engine.table_store_attachment(read_only=True)
 
 
+def test_a_branch_the_store_cannot_attach_is_refused_and_not_read_from_the_live_tables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import phlo.capabilities as capabilities
+
+    class IcebergLike:
+        def engine_attachment(
+            self, engine: str, *, read_only: bool = False, ref: str | None = None
+        ) -> EngineAttachment | None:
+            return None if ref else EngineAttachment(alias="iceberg", path=":memory:")
+
+    monkeypatch.setattr(
+        capabilities, "resolve_capability", lambda *a, **k: _Resolution(IcebergLike(), "iceberg")
+    )
+    staged = DuckDBEngine().for_ref("pipeline-run-1")
+    with pytest.raises(PhloConfigError, match="cannot read 'pipeline-run-1' of the 'iceberg'"):
+        staged.query("SELECT 1")
+
+
 def test_missing_table_store_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     import phlo.application.discovery as discovery
     import phlo.capabilities as capabilities
@@ -359,6 +378,19 @@ def test_a_private_copy_is_read_next_to_the_live_tables(attachment: EngineAttach
     db.drop_ref_query_catalog(REF)
     with pytest.raises(Exception, match=catalog):
         db.query(f'SELECT * FROM "{catalog}".raw.events')
+
+
+def test_an_engine_on_a_private_copy_reads_it_under_the_live_name(
+    attachment: EngineAttachment,
+) -> None:
+    _copy(attachment)
+    db = DuckDBEngine()
+    copy = db.for_ref(REF)
+    for table in ("raw.events", "lake.raw.events"):
+        assert copy.query(f"SELECT count(*) FROM {table}").rows == [(0,)]
+        assert copy.execute(f"SELECT count(*) FROM {table}") == [(0,)]
+        assert db.query(f"SELECT count(*) FROM {table}").rows == [(3,)]
+    assert copy.preview("raw.events", limit=5).columns == ["id", "note"]
 
 
 def test_only_copies_phlo_made_get_a_catalog(attachment: EngineAttachment) -> None:

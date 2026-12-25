@@ -418,7 +418,7 @@ def test_a_query_inside_a_run_on_a_branch_reads_that_branch(monkeypatch) -> None
 
     monkeypatch.setattr(
         "phlo.helpers.io.resolve_capability",
-        lambda *args, **kwargs: SimpleNamespace(provider=Engine()),
+        lambda *args, **kwargs: SimpleNamespace(name="test", provider=Engine()),
     )
     run = SimpleNamespace(tags={"phlo/ref": "pipeline-run-1"}, resources={})
 
