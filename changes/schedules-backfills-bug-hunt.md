@@ -16,10 +16,16 @@
 - phlo-dbos: do not call a launch interrupted that the worker has yet to start
 - phlo-dbos: start a schedule that comes back to the project at its next time, not with a missed one
 - phlo-dbos: end the worker when the command that started it is killed
-- phlo-dbos: read the workflows from `PHLO_WORKFLOWS_PATH`, as Dagster and Airflow do
+- phlo-dbos: read the workflows from `PHLO_WORKFLOWS_PATH`, as Dagster does
 - phlo-airflow: give the checks of a group's assets names of their own; two with the same name
   kept every DAG from loading
 - phlo-airflow: build the day that a schedule was due for in runs that start after midnight
+- phlo-airflow: end a load as soon as its run is cancelled, from Observatory or with Ctrl-C on
+  `phlo materialize`, which left it running; it went on and wrote its rows. `phlo logs` now shows
+  it as cancelled, and it sends no alert
+- phlo-airflow: keep a task alive when a log line has a field called `target` or `msg`; an alert that
+  could not be delivered ended the alert job and was sent twice later
+- phlo-airflow: read the workflows from `PHLO_WORKFLOWS_PATH`
 - phlo-dagster, phlo-dbos, phlo-airflow: retry at once with `retry_delay_seconds=0`, and on DBOS wait
   longer than an hour when the asset says so
 

@@ -491,7 +491,8 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
     work = session.work(run, unit)
     if work["assets"]:
         with session.writing(work["assets"], ", ".join(work["assets"])):
-            state = _build(session, run, unit, work)
+            built = _build(session, run, unit, work)
+        state = FAILED if state == FAILED else built
     return state
 
 

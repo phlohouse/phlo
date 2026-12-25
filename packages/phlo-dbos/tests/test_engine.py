@@ -303,6 +303,26 @@ def test_days_are_not_built_on_a_table_that_failed_before_them(shop, asset):
     assert shop.states(launch) == {"prices": "failed", "sales": "skipped"}
 
 
+def test_a_group_that_lacks_what_failed_before_it_has_not_built_the_day(shop, asset):
+    """The rest of the group was built, and the day counted as done."""
+
+    def fail(_runtime):
+        raise RuntimeError("no such file")
+
+    daily = PartitionSpec(kind="daily")
+    group = _group({"plain": "success"})
+    shop.add(
+        asset("prices", body=fail),
+        asset("priced", ("prices",), group=group, partitions=daily),
+        asset("plain", group=group, partitions=daily),
+    )
+    launch = shop.plan("prices", "priced", "plain", partitions=("2026-12-01",), keep_going=True)
+    assert shop.run(launch) == "failed"
+    [day] = [run for run in shop.store.runs_of(launch) if run["partition_key"]]
+    assert day["state"] == "failed"
+    assert shop.states(launch) == {"prices": "failed", "priced": "skipped", "plain": "success"}
+
+
 def test_a_retry_waits_as_long_as_the_asset_says(shop, asset):
     shop.add(
         asset("at_once", max_retries=1, retry_delay_seconds=0),

@@ -69,7 +69,6 @@ from phlo_airflow.wap import BATCH_TAG
 DEFAULT_API_URL = "http://airflow:8080"
 RUN_ID_SEPARATOR = "~"
 LOCATION = "airflow"
-CANCEL_NOTE_PREFIX = "Cancelled by phlo"
 _PAGE = 100
 _EVENT_SCAN_LIMIT = 1000
 _LOG_BYTES = 256 * 1024
@@ -761,7 +760,7 @@ class AirflowReadModel:
 
     async def cancel(self, run_id: str, *, reason: str | None = None) -> OrchestratorRun:
         dag_id, dag_run_id = split_run_id(run_id)
-        note = CANCEL_NOTE_PREFIX + (f": {reason}" if reason else "")
+        note = naming.CANCEL_NOTE_PREFIX + (f": {reason}" if reason else "")
         path = f"/dags/{quote(dag_id, safe='')}/dagRuns/{quote(dag_run_id, safe='')}"
         row = await self._client.request("PATCH", path, json={"state": "failed"})
         if row is None:
@@ -857,7 +856,7 @@ def _run(row: Mapping[str, Any], default_ref: str | None) -> OrchestratorRun:
     if status is None:
         raise OrchestratorInvalid(f"Airflow returned an unknown run state {state!r}.")
     note = row.get("note")
-    if status == "FAILURE" and isinstance(note, str) and note.startswith(CANCEL_NOTE_PREFIX):
+    if status == "FAILURE" and isinstance(note, str) and note.startswith(naming.CANCEL_NOTE_PREFIX):
         status = "CANCELED"
     conf = _mapping(row.get("conf"))
     declared = _mapping(conf.get("tags"))

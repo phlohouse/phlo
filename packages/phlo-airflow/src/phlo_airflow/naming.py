@@ -65,6 +65,8 @@ def asset_uri(asset_key: str) -> str:
 
 
 MATERIALIZE_TASK = "materialize"
+# The note of a run that phlo cancelled, which Airflow itself knows only as failed.
+CANCEL_NOTE_PREFIX = "Cancelled by phlo"
 # The XCom of a materialize task that wrote its data and then failed on a check.
 FAILED_WRITES_XCOM_KEY = "phlo_failed_writes"
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import threading
 import time
-from types import SimpleNamespace
 
 import pytest
 import sqlalchemy as sa
@@ -129,20 +128,23 @@ def test_only_the_projects_own_files_count_as_a_change(tmp_path, folder):
     assert project_files(tmp_path) != before
 
 
-def test_a_worker_whose_command_was_killed_ends(tmp_path, monkeypatch, capsys):
+def test_a_worker_whose_command_was_killed_ends(monkeypatch, capsys):
     """It stayed, kept the next worker out, and nothing showed that it ran."""
     parents = iter([100, 100, 1])
     monkeypatch.setattr(worker.os, "getppid", lambda: next(parents))
     monkeypatch.setattr(worker, "TICK_SECONDS", 0.0)
-    idle = SimpleNamespace(tick=lambda: None)
-    folder = tmp_path / "workflows"
-    assert (
-        worker._tick_until_changed(
-            tmp_path, folder, project_files(tmp_path, folder), threading.Event(), idle, idle
-        )
-        == 0
-    )
+    stopping = threading.Event()
+    worker._stop_without(100, stopping)
+    assert stopping.wait(5)
     assert "is gone" in capsys.readouterr().out
+
+
+def test_a_worker_whose_command_was_killed_while_it_started_ends(monkeypatch):
+    """Its parent is another process before it first looks."""
+    monkeypatch.setattr(worker.os, "getppid", lambda: 1)
+    stopping = threading.Event()
+    worker._stop_without(100, stopping)
+    assert stopping.wait(5)
 
 
 def test_a_workflows_folder_with_another_name_is_watched(tmp_path):

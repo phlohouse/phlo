@@ -352,3 +352,39 @@ def test_a_contract_that_fails_before_the_error_is_recorded():
     assert context["ti"].xcom_push["phlo_checks__orders"] == [
         {"check": "contract", "passed": False, "severity": "error"}
     ]
+
+
+@pytest.mark.parametrize(("state", "cancelled"), [("failed", True), ("running", False)])
+def test_a_load_that_airflow_stops_ends_at_once(monkeypatch, state, cancelled):
+    """The plain operator carried on, so a cancelled run still wrote its rows."""
+    from phlo_airflow import alerting, run_end
+    from phlo_airflow.operators import PhloTask
+
+    ends: list = []
+    sent: list = []
+    monkeypatch.setattr(run_end.telemetry, "emit", lambda name, **kw: ends.append(kw["outcome"]))
+    monkeypatch.setattr(alerting, "send", sent.extend)
+    wrote: list = []
+
+    def load(_runtime):
+        PhloTask(task_id="materialize", python_callable=load).on_kill()
+        wrote.append(1)
+
+    context = _context()
+    context["ti"].get_dagrun_state = lambda _dag_id, _run_id: state
+    with pytest.raises(KeyboardInterrupt) as stopped:
+        execution.run_asset(_spec(load), {}, **context)
+    alerting.task_failed({**context, "exception": stopped.value})
+    assert wrote == []
+    assert ends == (["cancelled"] if cancelled else [])
+    assert [event.kind for event in sent] == ([] if cancelled else ["run_failed"])
+
+
+def test_a_cancelled_run_is_told_with_a_severity_that_events_have():
+    """An unknown one raised out of sight, and the run stayed running in phlo logs."""
+    from observe_core.models import Outcome, Severity
+
+    from phlo_airflow import run_end
+
+    for outcome, severity in run_end._SEVERITY.items():
+        assert Outcome(outcome) and Severity(severity)

@@ -405,8 +405,10 @@ def _event(
     cursor: Any, incident_id: str, env: Environment, actor: str, kind: str, payload: dict[str, Any]
 ) -> None:
     safe_payload = redact_payload(payload)
+    # now() is the same for a whole transaction, which would leave its events in no order.
     cursor.execute(
-        "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload) VALUES (%s,%s,%s,%s,%s,%s)",
+        "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload,occurred_at)"
+        " VALUES (%s,%s,%s,%s,%s,%s,clock_timestamp())",
         (uuid4().hex, incident_id, env, actor, kind, json.dumps(safe_payload, default=str)),
     )
 
@@ -891,7 +893,7 @@ def create_incident(
                     severity,owner,asset_ids,description,notify_qa,pause_downstream,origin)
                VALUES (%s,%s,%s,%s,%s,'open',%s,%s,%s,%s,%s,%s,%s)
                ON CONFLICT(env,asset_id,kind) WHERE origin='signal'
-               DO UPDATE SET updated_at=now() RETURNING incident_id""",
+               DO UPDATE SET updated_at=now() RETURNING incident_id,status""",
             (
                 incident_id,
                 env,
@@ -907,7 +909,7 @@ def create_incident(
                 "manual" if body.evidence_id.startswith("manual:") else "signal",
             ),
         )
-        incident_id = cur.fetchone()[0]
+        incident_id, status = cur.fetchone()
         cur.execute(
             "INSERT INTO phlo.incident_signal(env,evidence_id,incident_id,payload_sha256) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING incident_id",
             (env, body.evidence_id, incident_id, signal_digest),
@@ -933,6 +935,14 @@ def create_incident(
                 "signal",
                 {"kind": body.kind, "evidence": body.evidence},
             )
+            if status == "resolved":
+                # New evidence of a problem that somebody closed: it is back.
+                cur.execute(
+                    """UPDATE phlo.incident SET status='open',version=version+1
+                       WHERE incident_id=%s""",
+                    (incident_id,),
+                )
+                _event(cur, incident_id, env, actor, "reopened", {"evidence_id": body.evidence_id})
         cur.execute(
             f"SELECT {_INCIDENT_COLUMNS} FROM phlo.incident WHERE incident_id=%s",
             (incident_id,),

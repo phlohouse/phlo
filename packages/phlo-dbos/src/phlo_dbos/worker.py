@@ -63,7 +63,7 @@ def supervise() -> int:
             signal.signal(getattr(signal, name), stop)
     while True:
         child = subprocess.Popen(
-            [sys.executable, "-m", "phlo_dbos.worker"],
+            [sys.executable, "-m", "phlo_dbos.worker", str(os.getpid())],
             env={**os.environ, "PYTHONUNBUFFERED": "1"},
             # Ctrl-C reaches this process only, which then stops the child.
             start_new_session=True,
@@ -257,7 +257,24 @@ def _open_store(settings: Any, stopping: threading.Event) -> Any:
         return store
 
 
-def main() -> int:
+def _stop_without(supervisor: int, stopping: threading.Event) -> None:
+    """Stop once the command that started this worker is gone, whatever it waits for by then.
+
+    Killed outright, the command stops nothing. Left behind, this process would
+    keep the next worker out, and nothing would show that it runs.
+    """
+
+    def watch() -> None:
+        while os.getppid() == supervisor:
+            if stopping.wait(TICK_SECONDS):
+                return
+        _say("The command that started this worker is gone")
+        stopping.set()
+
+    threading.Thread(target=watch, name="phlo-worker-supervisor", daemon=True).start()
+
+
+def main(supervisor: int | None = None) -> int:
     """One version of the project: load it, then tick until it changes or we are stopped."""
     from phlo.config.env import resolve_project_root
 
@@ -272,6 +289,8 @@ def main() -> int:
     for name in ("SIGINT", "SIGTERM", "SIGHUP"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda _number, _frame: stopping.set())
+    if supervisor is not None:
+        _stop_without(supervisor, stopping)
     root = resolve_project_root(None)
     if current_hold(root) is not None:
         # The code in the folder is changing: a version loaded now could be half of each.
@@ -351,13 +370,7 @@ def _tick_until_changed(
     schedules: Any,
     launcher: Launcher,
 ) -> int:
-    supervisor = os.getppid()
     while not stopping.wait(TICK_SECONDS):
-        if os.getppid() != supervisor:
-            # It was killed outright. Left behind, this process would keep the
-            # next worker out, and nothing would show that it runs.
-            _say("The command that started this worker is gone")
-            return 0
         hold = current_hold(root)
         if hold is not None:
             return _hold(root, hold, stopping, schedules, launcher)
@@ -375,7 +388,7 @@ def _tick_until_changed(
 
 
 if __name__ == "__main__":
-    code = main()
+    code = main(int(sys.argv[1]) if len(sys.argv) > 1 else None)
     sys.stdout.flush()
     # A watch poll that hangs must not keep the worker from ending.
     os._exit(code)

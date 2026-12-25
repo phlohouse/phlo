@@ -129,18 +129,20 @@ def _check_tasks(
     checks: list[AssetCheckSpec],
     resources: Mapping[str, Any],
 ) -> None:
-    from airflow.providers.standard.operators.python import PythonOperator
+    from phlo_airflow.operators import PhloTask
 
     for check in checks:
         if check.fn is None:
             continue
-        task = PythonOperator(
+        task = PhloTask(
             task_id=naming.check_task_id(check.asset_key, check.name),
             python_callable=functools.partial(
                 execution.run_check, check, specs.get(check.asset_key), resources
             ),
             dag=dag,
             on_failure_callback=alerting.task_failed,
+            # Alerts and Airflow show this in place of the id, which also holds the asset.
+            task_display_name=f"{check.asset_key}: {check.name}",
             doc_md=check.description,
         )
         upstream >> task
@@ -153,7 +155,7 @@ def _asset_dag(
     *,
     started_elsewhere: bool,
 ) -> Any:
-    from airflow.providers.standard.operators.python import PythonOperator
+    from phlo_airflow.operators import PhloTask
 
     dag = _dag(
         naming.asset_dag_id(spec.key),
@@ -161,7 +163,7 @@ def _asset_dag(
         description=spec.description,
         tags=[naming.ASSET_TAG, spec.group or "", *sorted(spec.kinds)],
     )
-    materialize = PythonOperator(
+    materialize = PhloTask(
         task_id=naming.MATERIALIZE_TASK,
         python_callable=functools.partial(execution.run_asset, spec, resources),
         outlets=_outlets([spec], dag.dag_id, checks),
@@ -179,7 +181,7 @@ def _group_dag(
     checks: list[AssetCheckSpec],
     resources: Mapping[str, Any],
 ) -> Any:
-    from airflow.providers.standard.operators.python import PythonOperator
+    from phlo_airflow.operators import PhloTask
 
     first = members[0]
     assert first.run is not None and first.run.group is not None
@@ -191,7 +193,7 @@ def _group_dag(
         description=f"Runs {', '.join(keys)} together ({group.name}).",
         tags=[naming.ASSET_TAG, first.group or "", *sorted(first.kinds)],
     )
-    materialize = PythonOperator(
+    materialize = PhloTask(
         task_id=naming.MATERIALIZE_TASK,
         python_callable=functools.partial(execution.run_group, group, members, resources),
         outlets=_outlets(members, dag.dag_id, checks),
