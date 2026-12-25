@@ -38,6 +38,7 @@ from phlo.capabilities.asset_roles import (
     TRANSFORM,
     UNIQUE_KEY_METADATA,
 )
+from phlo.capabilities.full_refresh import full_refresh_parts, is_full_refresh
 from phlo.capabilities.interfaces import (
     EngineSession,
     RefQueryCatalogManager,
@@ -79,8 +80,6 @@ from phlo_transform.workspace import (
 logger = get_logger(__name__)
 
 DEFAULT_TRINO_ENDPOINT = "http://localhost:8080"
-# Run tag naming the one asset a run should rebuild from scratch.
-FULL_REFRESH_RUN_TAG = "phlo/full_refresh_asset"
 
 
 def has_dbt_project(project_root: Path) -> bool:
@@ -555,14 +554,17 @@ def _run_models(
     settings: TransformSettings,
     runtime: RuntimeContext | None,
 ) -> RunGroupResult:
-    """Run selected models once, preserving node outcomes and invocation errors."""
+    """Run selected models once, preserving node outcomes and invocation errors.
+
+    A run rebuilds all of them from scratch, or none.
+    """
     copy = private_copy(runtime)
     if copy is not None:
         workspace = isolated_workspace(workspace, copy, models.values(), settings)
     args = ["run"]
     for model in models.values():
         args.extend(["--select", model.name])
-    full_refresh = runtime is not None and runtime.tags.get(FULL_REFRESH_RUN_TAG) in models
+    full_refresh = runtime is not None and any(is_full_refresh(runtime.tags, key) for key in models)
     partition_key = runtime.partition_key if runtime is not None else None
     partitioned = [model.name for model in models.values() if model.partition_column]
     if full_refresh:
@@ -870,12 +872,18 @@ def build_workspace_asset_specs(
     models = {keys[model.name]: model for model in workspace.models}
 
     def _group_runner(runtime: RuntimeContext, selected: frozenset[str]) -> RunGroupResult:
-        return _run_models(
-            workspace,
-            {key: model for key, model in models.items() if key in selected},
-            settings,
-            runtime,
-        )
+        outcomes: dict[str, Any] = {}
+        for part, _full_refresh in full_refresh_parts(selected, runtime.tags, graph):
+            built = _run_models(
+                workspace,
+                {key: model for key, model in models.items() if key in part},
+                settings,
+                runtime,
+            )
+            outcomes.update(built.outcomes)
+            if built.error is not None:
+                return RunGroupResult(outcomes=outcomes, error=built.error)
+        return RunGroupResult(outcomes=outcomes, error=None)
 
     # Native tests run after all builds, so a checked parent must finish in
     # an earlier Dagster step before its descendants can execute. So must the

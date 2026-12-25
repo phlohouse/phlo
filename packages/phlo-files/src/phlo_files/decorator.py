@@ -24,6 +24,8 @@ from datetime import timedelta
 from typing import Any, Literal, cast
 
 from phlo.capabilities import AssetSpec, RunResult, RuntimeContext, WatchSpec
+from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED
+from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.capabilities.interfaces import TableStateObserver
 from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import resolve_runtime_ref
@@ -36,7 +38,6 @@ from phlo_files.source import CATALOGUE_SCHEMA, CONTENT_SCHEMA, FilesSource, Fil
 
 _FILE_ASSETS: list[AssetSpec] = []
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,62}$")
-FULL_REFRESH_TAG = "phlo/full_refresh_asset"
 
 
 def get_file_assets() -> list[AssetSpec]:
@@ -361,7 +362,7 @@ def _own(
     inner = spec.run.fn
 
     def run(runtime: RuntimeContext) -> Iterator[RunResult]:
-        refresh[part] = runtime.tags.get(FULL_REFRESH_TAG) == spec.key or _table_missing(
+        refresh[part] = is_full_refresh(runtime.tags, spec.key) or _table_missing(
             runtime, spec.metadata.get("phlo/relation")
         )
         succeeded = False
@@ -377,7 +378,7 @@ def _own(
     return replace(
         spec,
         kinds={"files", "table_store"},
-        tags={**spec.tags, "source": "files", "phlo/full_refresh": "supported"},
+        tags={**spec.tags, "source": "files", FULL_REFRESH_TAG: SUPPORTED},
         metadata={**spec.metadata, **metadata, "files/table": part},
         deps=[*spec.deps, *(deps or [])],
         run=replace(spec.run, fn=run, watch=watch),

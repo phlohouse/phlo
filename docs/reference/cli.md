@@ -2996,6 +2996,7 @@ Supports `--json`.
 | `--no-default-partition` | Do not default the partition to the latest complete day when --partition is omitted. |  |
 | `--select` `TEXT` | Asset selector expression. |  |
 | `--no-contract-refresh` | Skip automatic schema contract refresh before materialization. |  |
+| `--full-refresh` | Rebuild the selected tables from scratch instead of adding to them. |  |
 | `--dry-run` | Show command without executing. |  |
 | `--json` | Emit a structured result. |  |
 | `--environment` `TEXT` | Configured WAP environment, otherwise default_environment. |  |

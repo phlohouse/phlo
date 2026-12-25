@@ -38,6 +38,7 @@ from phlo.capabilities.asset_roles import (
     TRANSFORM,
     UNIQUE_KEY_METADATA,
 )
+from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
@@ -224,7 +225,7 @@ def _run_dbt_model(
         )
     target = resolve_dbt_target_name(runtime)
     partition_key = runtime.partition_key
-    full_refresh = runtime.tags.get("phlo/full_refresh_asset") == asset_key
+    full_refresh = is_full_refresh(runtime.tags, asset_key)
     nodes = manifest.get("nodes") or {}
     node = {unique_id: nodes[unique_id]} if unique_id is not None and unique_id in nodes else {}
     unchanged = (

@@ -18,6 +18,7 @@ from typing import Any
 import click
 from phlo.cli.backfill import Backfill, backfill_command
 from phlo.cli.contract import PhloCommand
+from phlo.cli.full_refresh import full_refresh_option, rebuild_words, refuse_full_refresh_of_a_day
 from phlo.cli.output import json_envelope, service_unavailable_error
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
@@ -144,6 +145,7 @@ def _cause_lines(run_id: str) -> list[str]:
     help="Skip automatic schema contract refresh before materialization",
 )
 @click.option("--tag", "tags", multiple=True, help="Run tag KEY=VALUE (repeatable)")
+@full_refresh_option
 @click.option(
     "--wait",
     is_flag=True,
@@ -168,6 +170,7 @@ def materialize(
     select: str | None,
     no_contract_refresh: bool,
     tags: tuple[str, ...],
+    full_refresh: bool,
     wait: bool,
     timeout: float,
     dry_run: bool,
@@ -182,7 +185,8 @@ def materialize(
     if not selection:
         raise click.UsageError("Provide ASSET_NAME or --select.")
     partitions = parse_partitions(partition, partition_range)
-    if not partitions and not no_default_partition:
+    refuse_full_refresh_of_a_day(full_refresh, partitions)
+    if not partitions and not no_default_partition and not full_refresh:
         from phlo.orchestrators.partition_keys import last_daily_partition_key
 
         default_key = last_daily_partition_key()
@@ -191,6 +195,7 @@ def materialize(
         selection,
         partitions,
         tags=tags,
+        full_refresh=full_refresh,
         timeout=timeout,
         keep_going=keep_going,
         no_contract_refresh=no_contract_refresh,
@@ -213,6 +218,7 @@ def _run(
     wait: bool,
     dry_run: bool,
     output_json: bool,
+    full_refresh: bool = False,
     ended: list[tuple[str | None, bool]] | None = None,
 ) -> int:
     """Run the DAGs in the scheduler and report; ``ended`` receives each run's day and success."""
@@ -221,6 +227,7 @@ def _run(
             selection,
             partitions,
             tags=tags,
+            full_refresh=full_refresh,
             timeout=timeout,
             keep_going=keep_going,
             no_contract_refresh=no_contract_refresh,
@@ -228,7 +235,9 @@ def _run(
         )
     )
     if dry_run:
-        _show_dry_run(selection, partitions, command, output_json=output_json)
+        _show_dry_run(
+            selection, partitions, command, full_refresh=full_refresh, output_json=output_json
+        )
         return 0
 
     collector = _RunEvents(selection, output_json=output_json)
@@ -324,6 +333,7 @@ def _runs_argv(
     keep_going: bool,
     no_contract_refresh: bool,
     wait: bool = False,
+    full_refresh: bool = False,
 ) -> list[str]:
     """The ``phlo_airflow.runs materialize`` command run inside the scheduler."""
     child = ["python", "-m", "phlo_airflow.runs", "materialize", selection]
@@ -340,6 +350,8 @@ def _runs_argv(
         child.append("--no-contract-refresh")
     if wait:
         child.append("--wait")
+    if full_refresh:
+        child.append("--full-refresh")
     if user := _launched_by():
         child += ["--launched-by", user]
     return child
@@ -366,17 +378,29 @@ def _launched_by() -> str | None:
 
 
 def _show_dry_run(
-    selection: str, partitions: list[str], command: list[str], *, output_json: bool
+    selection: str,
+    partitions: list[str],
+    command: list[str],
+    *,
+    full_refresh: bool,
+    output_json: bool,
 ) -> None:
     if output_json:
         click.echo(
             json_envelope(
-                data={"selection": selection, "partitions": partitions, "argv": command},
+                data={
+                    "selection": selection,
+                    "partitions": partitions,
+                    "full_refresh": full_refresh,
+                    "argv": command,
+                },
                 status="planned",
                 reason_code="materialization_planned",
             )
         )
     else:
+        if full_refresh:
+            click.echo(rebuild_words(selection))
         click.echo("Dry run - would execute:\n")
         click.echo(" ".join(command))
 
@@ -411,6 +435,9 @@ class _RunEvents:
     def _print(self, kind: str, record: dict[str, Any]) -> None:
         if kind == "plan":
             click.echo(f"Materializing {self.selection} ({len(record['runs'])} run(s))...")
+            if record.get("full_refresh"):
+                assets = [asset for run in record["runs"] for asset in run["assets"]]
+                click.echo(f"Rebuilding from scratch: {', '.join(assets)}")
         elif kind == "started":
             where = f" [{record['partition']}]" if record.get("partition") else ""
             click.echo(f"\n{', '.join(record['assets'])}{where}: started {record['run_id']}")
