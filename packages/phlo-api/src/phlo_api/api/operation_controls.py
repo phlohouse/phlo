@@ -31,6 +31,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException, Request
 from phlo.application.discovery import require_capability
+from phlo.audit.events import AuditEventType, AuditPersistenceError, CanonicalAuditEvent
 from phlo.config.process import get_process_settings as get_core_process_settings
 from phlo.operations.journal import RATE_BUCKET_CAP, OperationExclusionConflict
 from phlo.plugins.observatory_settings import (
@@ -38,9 +39,10 @@ from phlo.plugins.observatory_settings import (
     StorageUnavailableError,
     get_operational_settings,
 )
-from phlo.security.mode import requires_http_authorization
+from phlo.security.enforcement import EnforcementContext
+from phlo.security.mode import audit_enabled, requires_http_authorization
 
-from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
+from phlo_api.api.authentication import CURRENT_PRINCIPAL, CURRENT_ROLE, get_request_principal
 from phlo_api.api.authorization import get_authorization_mode
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.settings import get_deployment_settings, get_process_settings
@@ -327,8 +329,15 @@ def audit_operation(
     auth: dict[str, Any],
     payload: dict[str, Any] | None = None,
     result: dict[str, Any] | None = None,
+    seal: bool = True,
 ) -> None:
-    """Append an API-side mutation audit record through the shared file writer."""
+    """Write down what was done: in the project's journal, and in the audit log where that is on.
+
+    The audit log gets the operation, its target and how it went, and never the payload,
+    which can hold SQL or what somebody typed. So ``target`` names a thing, not its value.
+    ``seal`` is off for what only read, and where the caller puts a fuller event in the
+    audit log itself.
+    """
     audit_dir = project_root() / ".phlo" / "audit"
     audit_dir.mkdir(parents=True, exist_ok=True)
     audit_path = audit_dir / "operations.jsonl"
@@ -346,6 +355,39 @@ def audit_operation(
         "result": result or {},
     }
     _append_audit_record(audit_path, record)
+    if seal and not dry_run and audit_enabled():
+        outcome = (result or {}).get("outcome")
+        _seal_operation(
+            operation, target, auth["subject"], outcome if isinstance(outcome, str) else ""
+        )
+
+
+def _seal_operation(operation: str, target: str, subject: str, outcome: str) -> None:
+    principal = CURRENT_PRINCIPAL.get()
+    # What the host does is named after what it changes, such as secrets.set.
+    operation = operation.removeprefix("host_jobs.")
+    kind, named, _ = operation.partition(".")
+    event = CanonicalAuditEvent(
+        event_type=AuditEventType.MUTATION,
+        surface="phlo-api",
+        actor_subject=subject,
+        actor_type=principal.principal_type if principal else "unknown",
+        actor_roles=principal.groups if principal else (),
+        authentication_source=(principal.issuer if principal else None) or "phlo-authentication",
+        action=operation,
+        resource_type=kind if named else "project",
+        resource_id=target,
+        decision="allow",
+        reason_code="operation_recorded",
+        outcome=outcome,
+    )
+    try:
+        EnforcementContext.get_instance().audit_emitter.emit(event, require_durable=True)
+    except AuditPersistenceError as exc:
+        raise BackendUnavailableError(
+            "phlo could not write this in the audit log. Look whether it was done before you "
+            "try again."
+        ) from exc
 
 
 @contextmanager

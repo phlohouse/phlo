@@ -55,6 +55,8 @@ export const Route = createFileRoute('/_app')({
       promotionSource: discovery.promotion_source_environment ?? null,
       // Whose clock schedules go by, and whose midnight starts a day.
       projectZone: discovery.timezone,
+      // Whether refusals and changes go into the audit log.
+      audited: discovery.audited,
     }
   },
   loaderDeps: ({ search }) => ({ env: search.env }),

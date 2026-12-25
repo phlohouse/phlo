@@ -178,6 +178,22 @@ class TamperEvidentAuditSink:
                 self._surface_state[surface] = (new_seq, sealed.record_hash)
 
 
+@dataclass(frozen=True)
+class AuditSearch:
+    """Which records someone looks for. What is None does not narrow it."""
+
+    since: datetime | None = None
+    until: datetime | None = None
+    event_type: str | None = None
+    decision: str | None = None
+    actor_subject: str | None = None
+    action: str | None = None
+    resource_id: str | None = None
+    signed_only: bool = False
+    text: str | None = None
+    """Anywhere in the event, whatever the case of its letters."""
+
+
 class AuditStore:
     """Protocol for audit storage backends."""
 
@@ -201,6 +217,29 @@ class AuditStore:
     ) -> list[SealedAuditRecord]:
         """Return sealed records for a surface between exclusive sequence
         bounds, capped at ``limit``; subclasses must implement."""
+        raise NotImplementedError
+
+    def search(
+        self,
+        surface: str,
+        wanted: AuditSearch,
+        *,
+        after: int | None = None,
+        before: int | None = None,
+        limit: int = 1000,
+        newest_first: bool = False,
+    ) -> list[SealedAuditRecord]:
+        """Return the sealed records that ``wanted`` describes, looking through the whole
+        log; subclasses must implement."""
+        raise NotImplementedError
+
+    def count(self, surface: str, wanted: AuditSearch) -> int:
+        """Return how many records ``wanted`` describes; subclasses must implement."""
+        raise NotImplementedError
+
+    def named(self, surface: str, wanted: AuditSearch) -> tuple[list[str], list[str]]:
+        """Return who did something and what was done in the records that ``wanted``
+        describes, each name once; subclasses must implement."""
         raise NotImplementedError
 
     def verify_chain(

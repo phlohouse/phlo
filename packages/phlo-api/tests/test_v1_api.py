@@ -202,6 +202,7 @@ def test_identity_and_environment_scoped_services(client):
         "default_environment": "prod",
         "promotion_source_environment": "staging",
         "timezone": "UTC",
+        "audited": False,
         "items": [
             {"env": "prod", "status": "available"},
             {"env": "staging", "status": "available"},
@@ -358,7 +359,7 @@ def test_me_uses_regulated_canonical_roles(client):
 
     monkeypatch.setattr(v1, "is_regulated", lambda: True)
     monkeypatch.setattr(v1.EnforcementContext, "get_instance", lambda: Context())
-    monkeypatch.setattr(v1, "enforce", lambda **kwargs: EnforcementResult.allow())
+    monkeypatch.setattr(v1, "would_allow", lambda *_args: EnforcementResult.allow())
     response = http.get("/api/v1/me")
     assert response.status_code == 200
     assert response.json()["roles"] == ["auditor"]
@@ -379,6 +380,7 @@ def test_missing_sources_do_not_report_healthy_or_empty(client):
         "default_environment": "prod",
         "promotion_source_environment": "staging",
         "timezone": "UTC",
+        "audited": False,
         "items": [
             {"env": "prod", "status": "unavailable"},
             {"env": "staging", "status": "unavailable"},
@@ -431,6 +433,7 @@ def test_single_configured_environment_keeps_unavailable_default_and_denies_unkn
         "default_environment": "sandbox",
         "promotion_source_environment": None,
         "timezone": "UTC",
+        "audited": False,
     }
     assert set(http.get("/api/v1/me").json()["permissions"]) == {"sandbox"}
     assert http.get("/api/v1/services?env=prod").status_code == 422

@@ -205,18 +205,16 @@ def test_readers_and_anonymous_cannot_create_products(setup_products):
 def test_removed_or_unauthorized_members_do_not_expose_canonical_metadata(
     setup_products, monkeypatch
 ):
-    from fastapi import HTTPException
-
     client = authenticated_client("operator")
     assert client.post("/api/v1/data-products?env=sandbox", json=setup_products).status_code == 201
-    real_enforce = products.enforce_http_operation
+    real_may = products.may_http_operation
 
     async def deny_member(request, spec, path_params):
         if path_params.get("asset_id") == "silver/qc_results":
-            raise HTTPException(403, "Denied")
-        return await real_enforce(request, spec, path_params)
+            return False
+        return await real_may(request, spec, path_params)
 
-    monkeypatch.setattr(products, "enforce_http_operation", deny_member)
+    monkeypatch.setattr(products, "may_http_operation", deny_member)
     result = (
         authenticated_client("viewer")
         .get("/api/v1/data-products/batch-record-cgt04?env=sandbox")

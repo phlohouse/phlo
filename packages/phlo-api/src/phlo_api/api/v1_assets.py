@@ -2121,6 +2121,7 @@ async def v1_asset_preview(
             auth={"subject": principal.subject, "scopes": []},
             payload={"env": env, "asset_id": asset_id, "nessie_ref": target.nessie_ref},
             result={"returned_row_count": len(preview.rows), "has_more": preview.has_more},
+            seal=False,
         )
     except (OSError, ValueError, TypeError, KeyError) as exc:
         raise BackendUnavailableError("Preview access could not be recorded.") from exc

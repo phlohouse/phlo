@@ -59,6 +59,7 @@ export const getEnvironments = createServerFn({ method: 'GET' })
           default_environment: environmentSchema.nullable().optional(),
           promotion_source_environment: environmentSchema.nullable().optional(),
           timezone: z.string(),
+          audited: z.boolean(),
         }),
       ),
       phloApi(

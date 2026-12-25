@@ -57,6 +57,8 @@ logger = get_logger(__name__)
 ROLE_HEADER = "x-phlo-role"
 # The same for what a request does later, such as writing its audit record.
 CURRENT_ROLE: ContextVar[str | None] = ContextVar("phlo_role_in_use", default=None)
+# Who sent the request, for the same.
+CURRENT_PRINCIPAL: ContextVar[AuthPrincipal | None] = ContextVar("phlo_principal", default=None)
 _AUTHENTICATION_PROVIDER_ENV = "PHLO_AUTHENTICATION_PROVIDER"
 
 

@@ -22,7 +22,7 @@ from phlo.alerts import alerts_by_hand, alerts_setting
 from phlo.config.env import load_project_env
 from phlo.hostjobs import health, store, usage
 from phlo.hostjobs.helper import JOB_ENV
-from phlo.hostjobs.kinds import KINDS, UnknownHostJob, kind_of
+from phlo.hostjobs.kinds import KINDS, UnknownHostJob, checked, kind_of, shown
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 from pydantic import AwareDatetime, Field
@@ -409,23 +409,32 @@ async def require_helper() -> None:
         )
 
 
-async def ask_host(auth: dict[str, Any], kind: str, details: dict[str, Any]) -> dict[str, Any]:
-    """Ask the host for something on the list, for someone who may."""
+async def ask_host(
+    auth: dict[str, Any], kind: str, details: dict[str, Any], *, seal: bool = True
+) -> dict[str, Any]:
+    """Ask the host for something on the list, for someone who may.
+
+    ``seal`` is off where the caller puts a fuller event in the audit log itself.
+    """
     enforce_rate_limit(auth["subject"], "host_jobs.ask")
     await require_helper()
     root = project_root()
     try:
-        job = await asyncio.to_thread(store.ask, root, kind, details, auth["subject"])
+        listed, fitting = checked(kind, details)
     except UnknownHostJob as exc:
         raise UnprocessableInputError(str(exc)) from exc
-    audit_operation(
-        operation=f"host_jobs.{job.kind}",
-        target=job.id,
+    # Written down first, so nothing starts that the audit log does not have.
+    await asyncio.to_thread(
+        audit_operation,
+        operation=f"host_jobs.{listed.name}",
+        target=fitting.names_it or "project",
         dry_run=False,
         auth=auth,
-        payload=job.details,
+        payload=shown(fitting),
+        result={"outcome": "asked"},
+        seal=seal and not listed.looks,
     )
-    return job_wire(job)
+    return job_wire(await asyncio.to_thread(store.ask, root, kind, details, auth["subject"]))
 
 
 async def finished_on_host(
