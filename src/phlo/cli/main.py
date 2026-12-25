@@ -7,9 +7,11 @@ covered extensively by the CLI and integration test suites.
 """
 
 import os
+import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterable
 from importlib.metadata import version
 from pathlib import Path
@@ -25,9 +27,10 @@ from phlo.cli.commands.commands import commands_cmd
 from phlo.cli.commands.doctor import doctor_cmd
 from phlo.cli.commands.support import support_group
 from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
-from phlo.cli.lazy import LazyPhloGroup
+from phlo.cli.lazy import COMMAND_LINE, LazyPhloGroup
 from phlo.cli.output import echo_json, is_interactive, json_envelope, json_option, user_error
 from phlo.cli.python_support import NEWEST_SUPPORTED
+from phlo.cli.templates.existing import put_project
 from phlo.cli.templates.models import TemplateRenderContext
 from phlo.cli.templates.registry import get_template, missing_required_packages
 from phlo.cli.templates.registry import list_templates as get_project_templates
@@ -52,7 +55,37 @@ def cli(ctx: click.Context, no_color: bool) -> None:
     """
     if no_color or os.environ.get("NO_COLOR"):
         disable_color(ctx)
+    _refuse_below_the_project(ctx)
     setup_logging()
+
+
+# These do not read the project they run in.
+_ANYWHERE = frozenset({"init", "help", "commands", "support", "mcp"})
+
+
+def _refuse_below_the_project(ctx: click.Context) -> None:
+    """Stop in a folder inside a project: from there, its settings and tables look missing."""
+    from phlo.config.env import resolve_project_root
+    from phlo.config.project_file import PROJECT_FILE
+
+    words = ctx.meta.get(COMMAND_LINE, [])
+    if (
+        ctx.invoked_subcommand in _ANYWHERE
+        or words[:2] == ["plugin", "create"]
+        or any(word in HELP_OPTION_NAMES for word in words)
+    ):
+        return
+    here = resolve_project_root()
+    if (here / PROJECT_FILE).exists() or here != Path.cwd().resolve():
+        return
+    root = next((above for above in here.parents if (above / PROJECT_FILE).is_file()), None)
+    if root is not None:
+        raise user_error(
+            f"This folder is inside the project {root.name}. phlo runs from the folder "
+            f"with {PROJECT_FILE}.",
+            run=f"cd {shlex.quote(str(root))}",
+            reason_code="below_the_project",
+        )
 
 
 @click.command("help")
@@ -392,7 +425,7 @@ def test(
         sys.exit(1)
 
 
-def _display_created_structure(project_dir: Path, selected_template) -> None:
+def _display_created_structure(project_dir: Path, selected_template, notes: list[str]) -> None:
     click.echo("Created structure:")
     click.echo(f"  {project_dir}/")
     click.echo("  ├── phlo.yaml            # Project configuration")
@@ -418,6 +451,8 @@ def _display_created_structure(project_dir: Path, selected_template) -> None:
         click.echo("  Template additions:")
         for path in extra_paths:
             click.echo(f"    - {path}")
+    for note in notes:
+        click.echo(f"  {note}")
 
 
 def _available_service_count() -> int:
@@ -632,23 +667,24 @@ def init(
         )
     if wap is None and can_wap and is_interactive():
         wap = _ask_for_wap()
-    # Snapshot for rollback: a failed render must not leave a half-built project.
-    project_existed = project_dir.exists()
-    before = set(project_dir.rglob("*")) if project_existed else set()
-
-    # Create project structure
+    # Made somewhere else first: a template that fails leaves nothing behind, and what
+    # someone wrote in the folder can be compared with what phlo would write.
+    notes: list[str] = []
     try:
-        selected_template = _create_project_structure(
-            project_dir,
-            project_metadata_name,
-            template,
-            stack,
-            transform,
-            object_store,
-            region,
-            orchestrator=orchestrator,
-            wap=bool(wap),
-        )
+        with tempfile.TemporaryDirectory(prefix="phlo-init-") as folder:
+            made = Path(folder) / "project"
+            selected_template = _create_project_structure(
+                made,
+                project_metadata_name,
+                template,
+                stack,
+                transform,
+                object_store,
+                region,
+                orchestrator=orchestrator,
+                wap=bool(wap),
+            )
+            notes = put_project(made, project_dir)
         next_steps = _with_object_store_steps(
             _render_next_steps(selected_template, orchestrator, stack), object_store
         )
@@ -666,6 +702,7 @@ def init(
                         "orchestrator": orchestrator,
                         "wap": bool(wap),
                         "generated_paths": list(selected_template.metadata.generated_paths),
+                        "notes": notes,
                         "next_steps": (
                             [f"cd {project_dir}", *next_steps]
                             if project_dir != Path.cwd()
@@ -678,7 +715,7 @@ def init(
 
         click.echo(f"\nSuccessfully initialized Phlo project: {project_dir}\n")
         click.echo(f"Stack: {stack}. {STACKS[stack].description}\n")
-        _display_created_structure(project_dir, selected_template)
+        _display_created_structure(project_dir, selected_template, notes)
 
         click.echo("\nNext steps:")
         step_number = 1
@@ -694,42 +731,14 @@ def init(
         )
 
     except click.ClickException:
-        _rollback_failed_init(project_dir, project_existed, before)
         raise
     except Exception as e:
-        _rollback_failed_init(project_dir, project_existed, before)
         logger.exception(
             "project_initialization_failed",
             project_dir=str(project_dir),
             error=str(e),
         )
         raise click.ClickException("could not initialize project") from e
-
-
-def _rollback_failed_init(project_dir: Path, project_existed: bool, before: set[Path]) -> None:
-    """Best-effort removal of paths a failed render created.
-
-    A directory ``init`` created itself is removed wholesale; inside a
-    pre-existing directory only newly created paths go, deepest first, and
-    pre-existing content is never touched. All errors are swallowed: rollback
-    must not mask the render failure being reported.
-    """
-    try:
-        if not project_existed:
-            if project_dir.is_dir():
-                shutil.rmtree(project_dir, ignore_errors=True)
-            return
-        after = set(project_dir.rglob("*"))
-        for path in sorted(after - before, key=lambda item: len(item.parts), reverse=True):
-            try:
-                if path.is_file() or path.is_symlink():
-                    path.unlink(missing_ok=True)
-                elif path.is_dir():
-                    path.rmdir()
-            except OSError:
-                pass
-    except OSError:
-        pass
 
 
 def _check_object_store_options(stack: str, object_store: str | None, region: str | None) -> None:
@@ -882,15 +891,23 @@ def _is_settings_store_unavailable(exc: BaseException) -> bool:
 def main():
     """Main entry point for CLI."""
     from phlo.cli.launcher_link import stop_with_launcher
+    from phlo.config.env import use_project_env_in_commands
     from phlo.config.project import ProjectConfigError
     from phlo.config.project_file import ProjectFileError
     from phlo.config.project_secrets import ProjectSecretsError
+    from phlo.config.source_cache import fall_back_on
     from phlo.exceptions import PhloError
 
+    use_project_env_in_commands()
     # Forwarded into the stack by another phlo command: stop when it does.
     stop_with_launcher()
     try:
         cli()
+    except BrokenPipeError:
+        # Whoever read the output stopped, as `| head` does. Python would complain once
+        # more about the text that is left when it exits.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(1)
     except (ProjectConfigError, ProjectFileError, ProjectSecretsError) as exc:
         # Raised below a command (for example while Compose is prepared) when
         # phlo.yaml or the project's secrets cannot be read; say why instead of
@@ -913,6 +930,8 @@ def main():
             err=True,
         )
         sys.exit(1)
+    finally:
+        fall_back_on(None)
 
 
 if __name__ == "__main__":

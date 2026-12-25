@@ -40,6 +40,23 @@ def get_registered_service_plugins() -> dict[str, Any]:
     }
 
 
+def plugin_service_definition(name: str, plugin: Any) -> ServiceDefinition:
+    """The definition a service plugin gives; its name is the plugin's unless it says another."""
+    source_path = resolve_plugin_source_path(plugin)
+    try:
+        data = plugin.service_definition
+        if isinstance(data, dict):
+            data = {"name": name, **data}
+        return ServiceDefinition.from_dict(data, source_path)
+    except (KeyError, ValueError) as exc:
+        reason = f"it has no {exc}" if isinstance(exc, KeyError) else str(exc)
+        raise ServiceManifestError(
+            f"invalid plugin service definition ({reason})",
+            service_name=name,
+            source_path=source_path,
+        ) from exc
+
+
 def _companion_manifests(
     source_path: Path | None,
     existing_names: set[str],
@@ -115,14 +132,7 @@ class ServiceManifestResolver:
         names: set[str] = set()
         for name, plugin in get_registered_service_plugins().items():
             source_path = resolve_plugin_source_path(plugin)
-            try:
-                definition = ServiceDefinition.from_dict(plugin.service_definition, source_path)
-            except (KeyError, ValueError) as exc:
-                raise ServiceManifestError(
-                    "invalid plugin service definition",
-                    service_name=name,
-                    source_path=source_path,
-                ) from exc
+            definition = plugin_service_definition(name, plugin)
             definition.file_validator = plugin.validate_service_file
             definition.file_generator = plugin.generate_service_files
             generate_provides = getattr(plugin, "generate_provides", None)

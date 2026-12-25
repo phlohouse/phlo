@@ -38,6 +38,8 @@ def put(text: str, path: Sequence[Step], value: str) -> str:
         start, end = _start(now).index, _end(now)
         block = isinstance(now, yaml.ScalarNode) and now.style in ("|", ">")
         said = yaml_line(value, flow=True) if holder.flow_style else yaml_line(value)
+        # ``description:`` with nothing after it has no space for a value either.
+        said = f" {said}" if text[start - 1 : start] == ":" else said
         changed = text[:start] + said + ("\n" if block else "") + text[end:]
     elif holder.flow_style:
         at = _end(holder.value[-1][1]) if holder.value else _start(holder).index + 1
@@ -46,6 +48,8 @@ def put(text: str, path: Sequence[Step], value: str) -> str:
             f"{text[:at]}{comma}{yaml_line(str(key))}: {yaml_line(value, flow=True)}{text[at:]}"
         )
     else:
+        if not holder.value:
+            raise YamlNotEditable("There is nothing there to add it to.")
         # After the first key, which says what the rest is about.
         line = f"{' ' * _start(holder).column}{yaml_line(str(key))}: {yaml_line(value)}\n"
         changed = _insert(text, _end(holder.value[0][1]), line)
@@ -98,7 +102,7 @@ def _find(text: str, path: Sequence[Step]) -> yaml.Node:
         if isinstance(node, yaml.MappingNode):
             node = next((value for name, value in node.value if name.value == step), None)
         elif isinstance(node, yaml.SequenceNode) and isinstance(step, int):
-            node = node.value[step]
+            node = node.value[step] if -len(node.value) <= step < len(node.value) else None
         else:
             node = None
     if node is None:

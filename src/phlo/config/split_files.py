@@ -128,8 +128,9 @@ class SplitFormat:
                 f"{self.main}: `{INCLUDE}` is a list of files, such as "
                 f'["config/*{self.suffixes[0]}"]'
             )
-        for pattern in listed:
-            path = PurePosixPath(pattern)
+        # ``./config/a.yaml`` is the same file as ``config/a.yaml``.
+        paths = [PurePosixPath(pattern) for pattern in listed]
+        for pattern, path in zip(listed, paths, strict=True):
             if (
                 path.is_absolute()
                 or ".." in path.parts
@@ -140,7 +141,7 @@ class SplitFormat:
                     f"{self.main}: `{INCLUDE}` names {pattern}; name {self.suffixes[0]} files in "
                     f"this project, such as config/*{self.suffixes[0]}"
                 )
-        return listed
+        return [path.as_posix() for path in paths]
 
     def document(self, name: str, text: str) -> dict[str, Any]:
         """One file by itself. An empty one holds nothing."""

@@ -71,18 +71,11 @@ def decorators_2026_05(
     if check and write:
         raise click.UsageError("Use either --check or --write, not both.")
 
-    changed: list[tuple[Path, str, str]] = []
-    for file_path in _iter_python_files(path):
-        source = file_path.read_text(encoding="utf-8")
-        try:
-            migrated = migrate_decorators_2026_05_source(source)
-        except RuntimeError as exc:
-            raise click.ClickException(str(exc)) from exc
-        if not migrated.changed:
-            continue
-        changed.append((file_path, source, migrated.code))
-        if write:
-            file_path.write_text(migrated.code, encoding="utf-8")
+    changed = _migrated_files(path)
+    if write:
+        # Once all of them are read: a bad file leaves none half migrated.
+        for file_path, _, code in changed:
+            file_path.write_bytes(code.encode("utf-8"))
 
     if output_json:
         echo_json(
@@ -145,6 +138,25 @@ def decorators_2026_05(
         return
 
     console.print("[green]No decorators 2026-05 migrations needed.[/green]")
+
+
+def _migrated_files(path: Path) -> list[tuple[Path, str, str]]:
+    """Each file that needs the migration, with its source before and after."""
+    changed: list[tuple[Path, str, str]] = []
+    for file_path in _iter_python_files(path):
+        try:
+            source = file_path.read_bytes().decode("utf-8")
+            migrated = migrate_decorators_2026_05_source(source)
+        except RuntimeError as exc:
+            raise click.ClickException(str(exc)) from exc
+        except (UnicodeDecodeError, SyntaxError) as exc:
+            raise user_error(
+                f"{file_path} is not Python that can be read, so no file was changed: {exc}",
+                reason_code="unreadable_python",
+            ) from exc
+        if migrated.changed:
+            changed.append((file_path, source, migrated.code))
+    return changed
 
 
 def _iter_python_files(path: Path) -> list[Path]:

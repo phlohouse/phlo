@@ -48,18 +48,21 @@ class CsvSourceAdapter:
             raise ValueError("source.path is required for csv source")
 
         csv_path = Path(source.path)
-        # Excel starts its UTF-8 files with a byte order mark, which utf-8-sig skips.
+        # Excel starts its UTF-8 files with a mark that is no part of the first name.
         with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
-            reader = csv.DictReader(handle)
+            reader = csv.reader(handle)
+            header = _header(csv_path, next(reader, []))
             buffer: list[dict[str, Any]] = []
             for row in reader:
-                if None in row:
+                if not row:
+                    continue
+                if len(row) != len(header):
                     raise ValueError(
-                        f"{csv_path}, line {reader.line_num}: the row has more values than the "
-                        f"header has columns ({len(reader.fieldnames or [])}). A value that holds "
-                        "a comma needs quotes around it."
+                        f"{csv_path}, line {reader.line_num}: the row has {len(row)} values and "
+                        f"the header has {len(header)} names. A comma inside a value needs "
+                        "quotes around that value."
                     )
-                buffer.append(dict(row))
+                buffer.append(dict(zip(header, row, strict=True)))
                 if len(buffer) >= chunk_size:
                     yield buffer
                     buffer = []
@@ -81,6 +84,15 @@ class CsvSourceAdapter:
         with csv_path.open("r", encoding="utf-8", newline="") as handle:
             line_count = sum(1 for _ in handle)
         return max(0, line_count - 1)
+
+
+def _header(csv_path: Path, names: list[str]) -> list[str]:
+    if not names:
+        raise ValueError(f"{csv_path} is empty. The first line has to name the columns.")
+    twice = sorted({name for name in names if names.count(name) > 1})
+    if twice:
+        raise ValueError(f"{csv_path} names a column more than once: {', '.join(twice)}")
+    return names
 
 
 _BUILTIN_ADAPTERS: dict[str, SourceAdapter] = {

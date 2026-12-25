@@ -4,18 +4,24 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from importlib import metadata as importlib_metadata
 from importlib import resources
 from pathlib import Path
 from time import time as _time
 from typing import Any
 
 import httpx
+from packaging.utils import canonicalize_name
 
 from phlo.config.settings import get_settings
 from phlo.logging import get_logger
 from phlo.plugins.discovery.tool_card import ToolCard
-from phlo.plugins.registry_models import RegistryDocument, RegistryPayloadError, parse_registry
+from phlo.plugins.project_install import release_versions
+from phlo.plugins.registry_models import (
+    RegistryDocument,
+    RegistryPayloadError,
+    RegistryServiceEntry,
+    parse_registry,
+)
 
 logger = get_logger(__name__)
 
@@ -51,20 +57,19 @@ class _RegistryCache:
 _REGISTRY_CACHE = _RegistryCache()
 
 
-def _plugin_version(package: str) -> str:
-    try:
-        return importlib_metadata.version(package)
-    except importlib_metadata.PackageNotFoundError:
-        return ""
+def _available_version(entry: RegistryServiceEntry, released: dict[str, str]) -> str:
+    """The version an install gives: the one released with this phlo, or the registry's own."""
+    return released.get(canonicalize_name(entry.package)) or entry.version
 
 
 def _normalize_registry(registry: RegistryDocument) -> list[RegistryPlugin]:
+    released = release_versions()[1]
     return [
         RegistryPlugin(
             name=name,
             type=info.type,
             package=info.package,
-            version=_plugin_version(info.package),
+            version=_available_version(info, released),
             description=info.description,
             author=info.author,
             homepage=info.homepage,

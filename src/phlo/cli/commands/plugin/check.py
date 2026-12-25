@@ -35,6 +35,11 @@ from phlo.plugins.base.service import ServicePlugin
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery._plugin_queries import validate_plugins
 from phlo.plugins.discovery._service_loading import resolve_plugin_source_path
+from phlo.plugins.discovery.service_manifest import (
+    ServiceManifestError,
+    get_registered_service_plugins,
+    plugin_service_definition,
+)
 from phlo.plugins.discovery.services import ServiceDiscovery
 
 logger = get_logger(__name__)
@@ -875,6 +880,27 @@ def _lint_generated_dockerfiles(
     return failures
 
 
+def _add_failures(results: dict[str, Any], failures: list[dict[str, str]]) -> None:
+    """Count plugins that did not load, and services phlo cannot read, as invalid."""
+    reasons: dict[str, str] = {}
+    for failure in failures:
+        plugin_id = f"{failure['plugin_type']}:{failure['plugin_name']}"
+        reasons[plugin_id] = f"{failure['error_type']}: {failure['error']}"
+    for name, plugin in get_registered_service_plugins().items():
+        try:
+            plugin_service_definition(name, plugin)
+        except ServiceManifestError as exc:
+            reasons[f"service:{name}"] = str(exc)
+    results["valid"] = [name for name in results.get("valid", []) if name not in reasons]
+    results["invalid"] = list(dict.fromkeys([*results.get("invalid", []), *reasons]))
+    results["reasons"] = reasons
+
+
+def _invalid_plugin(plugin_id: str, reasons: dict[str, str]) -> str:
+    reason = reasons.get(plugin_id)
+    return f"Invalid plugin: {plugin_id}" + (f" ({reason})" if reason else "")
+
+
 def _render_plugin_check_results(validation_results: dict[str, Any], containers: bool) -> None:
     valid = validation_results.get("valid", [])
     invalid = validation_results.get("invalid", [])
@@ -893,6 +919,8 @@ def _render_plugin_check_results(validation_results: dict[str, Any], containers:
         console.print(f"\n[red]✗ Invalid Plugins: {len(invalid)}[/red]")
         for plugin_id in invalid:
             console.print(f"  [red]✗[/red] {plugin_id}")
+            if reason := validation_results.get("reasons", {}).get(plugin_id):
+                console.print(Text(f"    {reason}"))
         sys.exit(1)
 
     console.print("\n[green]All plugins are valid![/green]")
@@ -972,10 +1000,12 @@ def check_cmd(
             console.print("Validating plugins...")
 
         # First discover plugins
-        discover_plugins(auto_register=True)
+        failures: list[dict[str, str]] = []
+        discover_plugins(auto_register=True, failure_level="debug", failure_sink=failures)
 
         # Then validate
         validation_results: dict[str, Any] = {**validate_plugins()}
+        _add_failures(validation_results, failures)
 
         if containers:
             validation_results["containers"] = check_generated_containers(
@@ -990,7 +1020,9 @@ def check_cmd(
                     data=validation_results,
                     status="error" if invalid else "success",
                     reason_code="plugin_validation_failed" if invalid else None,
-                    errors=[f"Invalid plugin: {name}" for name in invalid],
+                    errors=[
+                        _invalid_plugin(name, validation_results["reasons"]) for name in invalid
+                    ],
                 )
             )
             if invalid:

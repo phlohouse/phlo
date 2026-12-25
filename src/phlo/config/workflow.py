@@ -80,12 +80,19 @@ def _env_overrides(
     namespace: str | None,
     field_names: set[str],
 ) -> dict[str, str]:
-    env = load_project_env(project_root)
-    normalized_env = {_normalized_key(key): value for key, value in env.items()}
+    normalized_env = {
+        _normalized_key(key): value for key, value in load_project_env(project_root).items()
+    }
+    # A setting's own name counts in the project's files. A shell has a PATH, a USER and
+    # many more that have nothing to do with a setting called the same.
+    own_env = {
+        _normalized_key(key): value
+        for key, value in load_project_env(project_root, include_os=False).items()
+    }
     overrides: dict[str, str] = {}
 
     for field_name in field_names:
-        candidates = [field_name, f"phlo_settings__{field_name}"]
+        candidates = [f"phlo_settings__{field_name}"]
         if namespace:
             normalized_namespace = _normalized_key(namespace)
             candidates.extend(
@@ -94,6 +101,8 @@ def _env_overrides(
                     f"phlo_settings__{normalized_namespace}__{field_name}",
                 ]
             )
+        if field_name in own_env:
+            overrides[field_name] = own_env[field_name]
         # Candidates are ordered least to most qualified, and later matches
         # overwrite earlier ones: the fully qualified
         # phlo_settings__<namespace>__<field> spelling wins when present.
@@ -147,8 +156,10 @@ def workflow_settings[SchemaT: BaseModel](
     Defaults are read from the root ``settings`` block in ``phlo.yaml``. When a
     namespace is supplied, ``settings.<namespace>`` and
     ``workflows.<namespace>.settings`` are overlaid on top of shared settings.
-    Local values from ``.phlo/.env``, ``.phlo/.env.local``, and OS environment
-    variables override committed defaults.
+    The project's environment files override committed defaults, by the setting's own name
+    or as ``PHLO_SETTINGS__<NAME>``. OS environment variables do too, but only as
+    ``PHLO_SETTINGS__<NAME>``, ``PHLO_SETTINGS__<NAMESPACE>__<NAME>`` or
+    ``<NAMESPACE>_<NAME>``.
     """
     root = project_root or Path.cwd()
     project_config = load_project_config(root)

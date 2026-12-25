@@ -25,18 +25,20 @@ from phlo.config.split_files import (
     share_out,
 )
 from phlo.config.yaml_blocks import render_changes
-from phlo.yaml_reader import load_yaml
+from phlo.yaml_reader import load_yaml_once
 
 PROJECT_FILE = "phlo.yaml"
 FORMAT_KEY = "format_version"
 # Who may read which tables, usually one file per table.
 ACCESS_TABLES = "access/tables"
+# Each file can add rules of its own to these.
+JOINED_LISTS = ("access_policies", "not_personal_data")
 _FORMAT = SplitFormat(
     main=PROJECT_FILE,
     suffixes=(".yaml", ".yml"),
-    parse=load_yaml,
+    parse=load_yaml_once,
     always=(f"{ACCESS_TABLES}/**/*.yaml", f"{ACCESS_TABLES}/**/*.yml"),
-    joined=("access_policies", "not_personal_data"),
+    joined=JOINED_LISTS,
 )
 
 
@@ -138,13 +140,20 @@ def _document(name: str, text: str) -> dict[str, Any]:
 
 def read_files(files: Files) -> ProjectFiles:
     """Read a project's settings from wherever its files are."""
-    return ProjectFiles.parse({name: files.read(name) for name in names_in(files)})
+    return ProjectFiles.parse({name: _text(files, name) for name in names_in(files)})
+
+
+def _text(files: Files, name: str) -> str:
+    try:
+        return files.read(name)
+    except UnicodeDecodeError as exc:
+        raise ProjectFileError(f"{name} is not UTF-8 text. Save it as UTF-8.") from exc
 
 
 def names_in(files: Files) -> list[str]:
     """phlo.yaml and the files it includes. Raises ProjectFileError for a wrong list."""
     try:
-        others = _FORMAT.names(_document(PROJECT_FILE, files.read(PROJECT_FILE)), files)
+        others = _FORMAT.names(_document(PROJECT_FILE, _text(files, PROJECT_FILE)), files)
     except SplitError as exc:
         raise ProjectFileError(str(exc)) from exc
     return [PROJECT_FILE, *others]
@@ -198,7 +207,10 @@ def write_changes(root: Path, changes: Iterable[FileChange]) -> None:
     refuse_edited_meanwhile(root, changes)
     try:
         for change in changes:
-            (root / change.path).write_text(change.after, encoding="utf-8")
+            path = root / change.path
+            # An editor on Windows ends lines with both characters; that stays.
+            newline = "\r\n" if path.is_file() and b"\r\n" in path.read_bytes() else "\n"
+            path.write_text(change.after, encoding="utf-8", newline=newline)
     except OSError:
         for change in changes:
             # A file that cannot be written was not changed either.

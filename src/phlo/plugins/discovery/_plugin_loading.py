@@ -132,10 +132,31 @@ def discover_plugins(
     return result
 
 
-def _has_expected_type(entry_point: Any, plugin: object, plugin_type: str, *, strict: bool) -> bool:
-    """Check the loaded object is a Plugin of the family's type; log or raise when not."""
+def _has_expected_type(
+    entry_point: Any,
+    plugin: object,
+    plugin_type: str,
+    failure_sink: list[dict[str, str]] | None,
+    *,
+    strict: bool,
+) -> bool:
+    """Check the loaded object is a Plugin of the family's type; report or raise when not."""
+
+    def report(reason: str, error: str) -> None:
+        if failure_sink is not None:
+            failure_sink.append(
+                {
+                    "plugin_name": entry_point.name,
+                    "entry_point": entry_point.value,
+                    "plugin_type": plugin_type,
+                    "error": error,
+                    "error_type": reason,
+                }
+            )
+
     if not isinstance(plugin, Plugin):
         logger.error("plugin_invalid_base_class", plugin_name=entry_point.name)
+        report("invalid_base_class", f"{type(plugin).__name__} is not a phlo plugin")
         if strict:
             raise PluginDiscoveryError(
                 plugin_name=entry_point.name,
@@ -151,6 +172,10 @@ def _has_expected_type(entry_point: Any, plugin: object, plugin_type: str, *, st
             plugin_name=entry_point.name,
             expected_type=expected_type.__name__,
             actual_type=type(plugin).__name__,
+        )
+        report(
+            "incorrect_type",
+            f"{type(plugin).__name__} is not a {expected_type.__name__}, which this group needs",
         )
         if strict:
             raise PluginDiscoveryError(
@@ -281,7 +306,9 @@ def _load_plugins(
                         else plugin_candidate
                     )
 
-                    if not _has_expected_type(entry_point, plugin, current_type, strict=strict):
+                    if not _has_expected_type(
+                        entry_point, plugin, current_type, failure_sink, strict=strict
+                    ):
                         continue
 
                     if _plugin_api_refused(

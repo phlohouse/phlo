@@ -41,7 +41,9 @@ def phlo_dir(tmp_path) -> Path:
 
 
 def test_a_new_project_gets_encrypted_secrets_and_a_private_key(key_file, phlo_dir):
-    path = store.write_project_secrets(phlo_dir, {"POSTGRES_PASSWORD": "pw-1", "TOKEN": "t"})
+    path = store.write_project_secrets(
+        phlo_dir, {"POSTGRES_PASSWORD": "pw-1", "TOKEN": "t"}, encrypt=True
+    )
 
     assert path == phlo_dir / "secrets.sops.env"
     assert "pw-1" not in path.read_text()
@@ -59,7 +61,7 @@ def test_an_existing_key_is_reused_not_replaced(key_file, phlo_dir):
     key_file.parent.mkdir(parents=True)
     key_file.write_text(f"# existing\n{identity}\n")
 
-    store.write_project_secrets(phlo_dir, {"A": "1"})
+    store.write_project_secrets(phlo_dir, {"A": "1"}, encrypt=True)
 
     assert key_file.read_text() == f"# existing\n{identity}\n"
     assert store.project_recipients(phlo_dir) == [str(identity.to_public())]
@@ -68,10 +70,10 @@ def test_an_existing_key_is_reused_not_replaced(key_file, phlo_dir):
 def test_rewriting_unchanged_secrets_keeps_the_file_and_a_change_touches_one_line(
     key_file, phlo_dir
 ):
-    path = store.write_project_secrets(phlo_dir, {"A": "1", "B": "2"})
+    path = store.write_project_secrets(phlo_dir, {"A": "1", "B": "2"}, encrypt=True)
     before = path.read_bytes()
 
-    store.write_project_secrets(phlo_dir, {"A": "1", "B": "2"})
+    store.write_project_secrets(phlo_dir, {"A": "1", "B": "2"}, encrypt=True)
     assert path.read_bytes() == before
 
     store.update_project_secrets(phlo_dir, {"B": "3"})
@@ -84,23 +86,23 @@ def test_rewriting_unchanged_secrets_keeps_the_file_and_a_change_touches_one_lin
 
 def test_the_same_secrets_in_another_order_keep_the_committed_file(key_file, phlo_dir):
     """Windows discovers plugins in another order; the shared layout must not change."""
-    path = store.write_project_secrets(phlo_dir, {"A": "1", "B": "2", "C": "3"})
+    path = store.write_project_secrets(phlo_dir, {"A": "1", "B": "2", "C": "3"}, encrypt=True)
     before = path.read_bytes()
 
-    store.write_project_secrets(phlo_dir, {"C": "3", "A": "1", "B": "2"})
+    store.write_project_secrets(phlo_dir, {"C": "3", "A": "1", "B": "2"}, encrypt=True)
 
     assert path.read_bytes() == before
 
 
 def test_secrets_layer_is_decrypted_with_the_secrets_precedence(key_file, phlo_dir):
     (phlo_dir / "overrides" / ".env").write_text("SHARED=default\nONLY_DEFAULT=x\n")
-    store.write_project_secrets(phlo_dir, {"SHARED": "secret"})
+    store.write_project_secrets(phlo_dir, {"SHARED": "secret"}, encrypt=True)
 
     assert store.project_env_values(phlo_dir) == {"SHARED": "secret", "ONLY_DEFAULT": "x"}
 
 
 def test_both_forms_at_once_are_refused(key_file, phlo_dir):
-    store.write_project_secrets(phlo_dir, {"A": "1"})
+    store.write_project_secrets(phlo_dir, {"A": "1"}, encrypt=True)
     (phlo_dir / "secrets" / ".env").write_text("A=2\n")
 
     with pytest.raises(store.ProjectSecretsError, match="both exist"):
@@ -110,7 +112,7 @@ def test_both_forms_at_once_are_refused(key_file, phlo_dir):
 def test_without_the_key_reading_fails_closed_and_says_how_to_fix_it(
     key_file, phlo_dir, monkeypatch, tmp_path
 ):
-    store.write_project_secrets(phlo_dir, {"A": "1"})
+    store.write_project_secrets(phlo_dir, {"A": "1"}, encrypt=True)
     recipient = store.project_recipients(phlo_dir)[0]
     monkeypatch.setenv("SOPS_AGE_KEY_FILE", str(tmp_path / "elsewhere" / "keys.txt"))
 
@@ -123,7 +125,7 @@ def test_without_the_key_reading_fails_closed_and_says_how_to_fix_it(
 
 
 def test_a_tampered_file_is_refused(key_file, phlo_dir):
-    path = store.write_project_secrets(phlo_dir, {"A": "1", "B": "2"})
+    path = store.write_project_secrets(phlo_dir, {"A": "1", "B": "2"}, encrypt=True)
     lines = path.read_text().splitlines()
     a_value = lines[0].split("=", 1)[1]
     b_value = lines[1].split("=", 1)[1]
@@ -161,7 +163,7 @@ def test_legacy_layout_cannot_be_encrypted(key_file, tmp_path):
 
 
 def test_recipients_can_be_added_and_removed_with_key_rotation(key_file, phlo_dir, monkeypatch):
-    store.write_project_secrets(phlo_dir, {"A": "1"})
+    store.write_project_secrets(phlo_dir, {"A": "1"}, encrypt=True)
     mine = store.project_recipients(phlo_dir)[0]
     teammate = x25519.Identity.generate()
 
@@ -194,7 +196,7 @@ def test_recipients_can_be_added_and_removed_with_key_rotation(key_file, phlo_di
 
 
 def test_inside_a_container_the_delivered_file_is_read(key_file, phlo_dir, monkeypatch, tmp_path):
-    store.write_project_secrets(phlo_dir, {"A": "from-file"})
+    store.write_project_secrets(phlo_dir, {"A": "from-file"}, encrypt=True)
     delivered = tmp_path / "run" / "phlo-project-secrets.env"
     delivered.parent.mkdir()
     delivered.write_text("A=delivered\n")
@@ -216,7 +218,7 @@ def test_settings_read_encrypted_secrets_below_the_process_environment(
         minio_root_password: str = Field(default="")
 
     store.write_project_secrets(
-        phlo_dir, {"POSTGRES_PASSWORD": "from-secrets", "MINIO_ROOT_PASSWORD": "m"}
+        phlo_dir, {"POSTGRES_PASSWORD": "from-secrets", "MINIO_ROOT_PASSWORD": "m"}, encrypt=True
     )
     (phlo_dir / "overrides" / ".env").write_text("POSTGRES_PASSWORD=from-defaults\n")
     monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
@@ -239,7 +241,7 @@ def test_without_the_key_settings_load_and_the_cli_explains(
     class _Settings(BaseConfig):
         postgres_password: str = Field(default="")
 
-    store.write_project_secrets(phlo_dir, {"POSTGRES_PASSWORD": "from-secrets"})
+    store.write_project_secrets(phlo_dir, {"POSTGRES_PASSWORD": "from-secrets"}, encrypt=True)
     monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
     monkeypatch.setenv("SOPS_AGE_KEY_FILE", str(tmp_path / "elsewhere" / "keys.txt"))
     monkeypatch.chdir(phlo_dir.parent)
@@ -267,7 +269,9 @@ def test_compose_gets_decrypted_secrets_through_its_environment(key_file, phlo_d
 
     (phlo_dir / "docker-compose.yml").write_text("services: {}\n")
     (phlo_dir / "overrides" / ".env").write_text("PHLO_ENVIRONMENT=development\n")
-    store.write_project_secrets(phlo_dir, {"POSTGRES_PASSWORD": "pw", "SHELL_WINS": "file"})
+    store.write_project_secrets(
+        phlo_dir, {"POSTGRES_PASSWORD": "pw", "SHELL_WINS": "file"}, encrypt=True
+    )
     monkeypatch.setenv("SHELL_WINS", "shell")
     monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
     monkeypatch.setattr(container_backend, "_exported_secrets", {})
@@ -294,7 +298,7 @@ def test_restore_refuses_a_backup_whose_secrets_this_machine_cannot_open(
 ):
     from phlo.backup import project_files
 
-    store.write_project_secrets(phlo_dir, {"A": "1"})
+    store.write_project_secrets(phlo_dir, {"A": "1"}, encrypt=True)
     source = tmp_path / "backup"
     source.mkdir()
     with tarfile.open(source / project_files.ARCHIVE_NAME, "w:gz") as tar:
@@ -317,7 +321,7 @@ def test_restoring_a_pre_encryption_backup_drops_the_encrypted_file(key_file, ph
         tar.add(phlo_dir / "secrets", arcname=".phlo/secrets")
     evidence = {"paths": [{"path": ".phlo/secrets", "kind": "dir"}]}
     (phlo_dir / "secrets" / ".env").unlink()
-    store.write_project_secrets(phlo_dir, {"A": "new"})
+    store.write_project_secrets(phlo_dir, {"A": "new"}, encrypt=True)
 
     project_files.restore(project, source, evidence)
 
@@ -410,3 +414,45 @@ def test_encrypt_refuses_a_compose_file_that_reads_the_plaintext_file(
     assert result.exit_code != 0
     assert "services init --force" in result.output
     assert store.secrets_form(phlo_dir) == "plaintext"
+
+
+def test_encrypting_for_a_colleague_keeps_this_machine_and_earlier_readers(key_file, phlo_dir):
+    first, second = (str(x25519.Identity.generate().to_public()) for _ in range(2))
+    (phlo_dir / "secrets" / ".env").write_text("A=1\n")
+
+    store.encrypt_project_secrets(phlo_dir, [first])
+    own = store.own_recipient()[0]
+    assert store.project_recipients(phlo_dir) == [own, first]
+    assert store.read_project_secrets(phlo_dir) == {"A": "1"}
+
+    store.encrypt_project_secrets(phlo_dir, [second])
+    assert store.project_recipients(phlo_dir) == [own, first, second]
+
+
+def test_a_value_stays_as_it_is_and_comments_stay(key_file, phlo_dir):
+    path = phlo_dir / "secrets" / ".env"
+    path.write_text("# From the vault\nOLD=1  # rotate me\n")
+
+    store.update_project_secrets(phlo_dir, {"NEW": " a$b #c\"'"})
+
+    assert store.read_project_secrets(phlo_dir) == {"OLD": "1", "NEW": " a$b #c\"'"}
+    assert path.read_text().startswith("# From the vault\nOLD=1  # rotate me\n")
+    assert store.secrets_form(phlo_dir) == "plaintext"
+
+
+@pytest.mark.parametrize("encrypt", [True, False])
+def test_a_value_of_several_lines_is_refused_in_every_form(key_file, phlo_dir, encrypt):
+    with pytest.raises(store.ProjectSecretsError, match="more than one line"):
+        store.write_project_secrets(phlo_dir, {"KEY": "a\nb"}, encrypt=encrypt)
+
+
+def test_changes_at_the_same_time_are_all_kept(key_file, phlo_dir):
+    code = (
+        "import sys; from pathlib import Path; from phlo.config import project_secrets as s; "
+        "s.update_project_secrets(Path(sys.argv[1]), {sys.argv[2]: 'x'})"
+    )
+    running = [
+        subprocess.Popen([sys.executable, "-c", code, str(phlo_dir), f"K{at}"]) for at in range(5)
+    ]
+    assert [process.wait(60) for process in running] == [0] * 5
+    assert sorted(store.read_project_secrets(phlo_dir)) == [f"K{at}" for at in range(5)]

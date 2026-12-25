@@ -305,7 +305,7 @@ def _show_written(tables: list[dict[str, Any]], live: LiveVersion) -> None:
 
 
 def _status(root: Path, output_json: bool) -> None:
-    from phlo.deploy.engine import read_versions, unfinished
+    from phlo.deploy.engine import read_versions, unfinished, version_before
     from phlo.deploy.hold import current_hold, deploy_at_work
     from phlo.runs.code_version import read_code_version
 
@@ -349,7 +349,8 @@ def _status(root: Path, output_json: bool) -> None:
         click.echo("Before it:")
         for item in reversed(versions.before[-5:]):
             click.echo(f"  {item.label}" + (f"  live since {_when(item.at)}" if item.at else ""))
-        click.echo(f"Return to {versions.before[-1].label} with: phlo deploy --back")
+    if back := version_before(root, versions):
+        click.echo(f"Return to {back.label} with: phlo deploy --back")
 
 
 def _status_data(

@@ -38,7 +38,7 @@ def _load_env_files() -> None:
     """
     phlo_dir = Path.cwd() / ".phlo"
     # project_env_layers decrypts the secrets layer when it is encrypted.
-    for index, (_, values) in enumerate(project_env_layers(phlo_dir, strip_quotes=True)):
+    for index, (_, values) in enumerate(project_env_layers(phlo_dir)):
         for key, value in values.items():
             if index > 0:
                 os.environ[key] = value

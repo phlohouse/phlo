@@ -20,6 +20,7 @@ from phlo.cli.commands.plugin.utils import (
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, user_error
 from phlo.logging import get_logger
+from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery._plugin_queries import get_plugin_info, list_plugins
 
 logger = get_logger(__name__)
@@ -59,14 +60,15 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
         phlo plugin inspect github --json
     """
     try:
+        discover_plugins(auto_register=True)
         all_plugins = list_plugins()
 
         plugin_type_provided = bool(plugin_type)
         detected_type: str | None = None
+        requested = _plugin_name_key(plugin_name)
 
         if not plugin_type_provided:
             for ptype_key, names in all_plugins.items():
-                requested = _plugin_name_key(plugin_name)
                 if any(requested == _plugin_name_key(name) for name in names):
                     detected_type = ptype_key
                     plugin_name = next(
@@ -87,6 +89,14 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
         if plugin_type_provided:
             display_type = normalize_plugin_type(plugin_type)
             internal_type = PLUGIN_TYPE_MAP[display_type]
+            plugin_name = next(
+                (
+                    name
+                    for name in all_plugins.get(internal_type, [])
+                    if requested == _plugin_name_key(name)
+                ),
+                plugin_name,
+            )
         else:
             internal_type = detected_type
             display_type = detected_type

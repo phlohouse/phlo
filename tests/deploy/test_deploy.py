@@ -290,3 +290,25 @@ def test_tables_written_since_a_version_went_live(
     written = engine.written_since(repository.root, "2026-12-23T09:00:00+00:00")
     assert [(item.asset, item.runs) for item in written] == [("daily", 1), ("orders", 2)]
     assert written[1].last_at == "2026-12-23T11:00:00Z"
+
+
+def test_status_names_the_version_that_going_back_returns_to(
+    repository: Repository, services: Services, deployment: Deployment
+) -> None:
+    live = engine.LiveVersion(repository.git("rev-parse", "v1"), "v1", "", None)
+    versions = engine.Versions(live=live, before=[], log=[])
+    target = engine.version_before(repository.root, versions)
+    assert target is not None and target.name == "v1"
+
+
+def test_a_copy_finds_the_packages_beside_the_project(tmp_path: Path) -> None:
+    lock = tmp_path / "copy" / "uv.lock"
+    lock.parent.mkdir()
+    lock.write_text(
+        'source = { editable = "../shared" }\nsource = { directory = "vendor/x" }\n', "utf-8"
+    )
+    engine._point_at_neighbours(tmp_path / "shop", lock)
+    assert lock.read_text("utf-8") == (
+        f'source = {{ editable = "{(tmp_path / "shared").as_posix()}" }}\n'
+        'source = { directory = "vendor/x" }\n'
+    )
