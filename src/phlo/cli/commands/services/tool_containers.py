@@ -87,7 +87,7 @@ def reached_from_here(root: Path, env: Mapping[str, str]) -> dict[str, str]:
 def with_addresses_here(
     env: Mapping[str, str], tools: Iterable[ServiceDefinition], rendered: Mapping[str, Any]
 ) -> dict[str, str]:
-    """``env`` with the address of each of these tools as a process of this computer reaches it."""
+    """The settings in ``env``, with each tool's address as a process of this computer reaches it."""
     tools = list(tools)
     return {key: _here(value, tools, rendered, env) for key, value in env.items()}
 
