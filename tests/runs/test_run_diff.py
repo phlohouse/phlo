@@ -305,6 +305,21 @@ def test_why_answers_for_the_named_asset_not_its_neighbour(tmp_path: Path) -> No
     broken = explain(root, *(find_subject(root, "dlt_orders") or ()))
     assert broken.status == "failed" and broken.headline.startswith("dlt_orders has failed")
 
+    # Only this asset has an earlier good run, so nothing offers to compare the whole run.
+    (tmp_path / "both").mkdir()
+    both = _project(
+        tmp_path / "both",
+        _other_asset(_good("earlier", 8, 100), "dlt_orders"),
+        [*_good(run, 9, 100)[:-1], *failing_neighbour, _bad(run, 9, 1)[-1]],
+    )
+    alone = explain(both, *(find_subject(both, "dlt_orders") or ()))
+    assert alone.diff is not None
+    assert not any("--diff" in command for command, _ in alone.next_steps)
+
+    # What to try again is what failed, not what ran first.
+    whole = explain(root, *(find_subject(root, "last-failed") or ()))
+    assert whole.next_steps[-1] == ("phlo materialize dlt_orders", "try again")
+
 
 def test_a_run_that_did_more_is_still_a_baseline_for_one_asset(tmp_path: Path) -> None:
     """One asset run alone compares with a job that ran it among others."""

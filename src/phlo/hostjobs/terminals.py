@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import shutil
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -198,8 +199,14 @@ def keep(root: Path, terminal: Terminal) -> None:
     store.write_private(root / SAID / f"{terminal.id}.json", terminal.model_dump_json(indent=2))
 
 
+def startup_folder(root: Path, terminal_id: str) -> Path:
+    """Where the startup files of one shell are."""
+    return root / SAID / f"{terminal_id}.start"
+
+
 def forget(root: Path, terminal_id: str) -> None:
     """Delete what was typed and said. That it was open, and for whom, stays."""
+    shutil.rmtree(startup_folder(root, terminal_id), ignore_errors=True)
     for path in (root / SAID).glob(f"{terminal_id}.*.out"):
         path.unlink(missing_ok=True)
     with contextlib.suppress(OSError), held_folder(root, ASKED) as (base, folder):

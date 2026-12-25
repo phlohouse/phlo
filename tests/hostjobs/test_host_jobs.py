@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+import click
 import pytest
 from pydantic import SecretStr
 
@@ -440,3 +441,91 @@ def test_an_answer_is_not_a_line_of_the_log_while_the_job_runs(root: Path) -> No
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text('Trying...\n{"data": null, "errors": ["It is refused."]}\n')
     assert store.lines(root, "a-job") == ["Trying..."]
+
+
+def test_what_a_person_reads_is_the_answer(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(
+        kinds.KINDS,
+        "read",
+        kinds.HostJobKind(
+            name="read",
+            title="Read",
+            details=kinds.Services,
+            command=lambda details: kinds.Command(["say", *details.services]),
+            alone=False,
+            prints=True,
+        ),
+    )
+    job = store.ask(root, "read", {"services": ["orders"]}, "ada")
+    _work(root)
+    done = store.find(root, job.id)
+    assert (done.state, done.result) == ("done", None)
+    lines = store.lines(root, job.id)
+    assert {"working on it", "Something said first"} <= set(lines)
+    assert not list((root / store.RECORDS).glob("*.answer"))
+
+
+@pytest.mark.parametrize(
+    ("kind", "details", "words"),
+    [
+        ("runs.log", {"run": "4e09d3ba"}, "logs --run 4e09d3ba --no-color"),
+        ("runs.diff", {"run": "4e09d3ba"}, "logs --run 4e09d3ba --diff --no-color"),
+        ("runs.debug", {"run": "4e09d3ba"}, "logs --run 4e09d3ba --verbose --no-color"),
+        ("runs.again", {"asset": "shop/orders"}, "materialize shop/orders"),
+        ("tries.show", {"name": "orders-1"}, "try inspect orders-1"),
+        ("runs.why", {"subject": "shop/orders"}, "why shop/orders --no-color"),
+        ("changes.show", {"change": "orders-1"}, "change show orders-1"),
+        ("models.try", {"model": "orders"}, "try run orders"),
+        ("exports.deliver", {"asset": "daily"}, "exports deliver daily"),
+        (
+            "storage.clear",
+            {"place": "leftover:superset-home"},
+            "storage clear leftover:superset-home --yes",
+        ),
+        (
+            "sign_in.apply",
+            {"token": "a" * 64},
+            f"services upgrade --auth --apply upgrade-plan.json --confirm {'a' * 64}",
+        ),
+    ],
+)
+def test_a_shown_command_runs_as_it_is_shown(kind: str, details: dict, words: str) -> None:
+    entry, fitting = kinds.checked(kind, details)
+    assert entry.prints and entry.command(fitting).arguments == words.split()
+    [name] = details
+    for bad in ("--all", "a b", "a;b", "$(x)", ""):
+        with pytest.raises(kinds.UnknownHostJob):
+            kinds.checked(kind, {name: bad})
+
+
+def test_every_command_a_page_may_run_is_one_that_phlo_has(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.cli.main import cli
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "upgrade-plan.json").touch()
+
+    fits = {
+        kinds.ARun: {"run": "a"},
+        kinds.ASubject: {"subject": "a"},
+        kinds.AChange: {"change": "a"},
+        kinds.AModel: {"model": "a"},
+        kinds.AnAsset: {"asset": "a"},
+        kinds.ALoad: {"asset": "a", "partition": "2025-03-10"},
+        kinds.ATryName: {"name": "a-1"},
+        kinds.AStoragePlace: {"place": "computer:images"},
+        kinds.AReviewedPlan: {"token": "a" * 64},
+        kinds.Nothing: {},
+    }
+    for entry in kinds.KINDS.values():
+        if not entry.prints:
+            continue
+        words = entry.command(entry.details.model_validate(fits[entry.details])).arguments
+        command, context = cli, None
+        while hasattr(command, "commands") or hasattr(command, "get_command"):
+            context = click.Context(command, parent=context)
+            command = command.get_command(context, words.pop(0))
+            assert command, entry.name
+        if "--help" not in words:
+            command.make_context(entry.name, words, parent=context)

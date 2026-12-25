@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
-import { HostProgress } from '@/components/host/change-dialog'
+import { FromATerminal, HostProgress } from '@/components/host/change-dialog'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
 import { UpgradeDialog } from '@/components/host/upgrade-changes'
@@ -29,7 +29,6 @@ import { done, headline, outcome, when } from '@/lib/upgrades'
 import { useHostJob } from '@/lib/use-host-job'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
-import { CommandLine } from '@/components/activity/command-line'
 import type { UpgradeAsk } from '@/components/host/upgrade-changes'
 import type { Env } from '@/lib/data/types'
 import type { Upgrades, UpgradesLook } from '@/lib/data/api/upgrades'
@@ -87,7 +86,7 @@ function UpgradesPage() {
         />
       ) : (
         <PageBody>
-          <Nothing look={look} />
+          <Nothing look={look} onAsk={setAsk} />
         </PageBody>
       )}
       {ask ? (
@@ -107,7 +106,13 @@ function UpgradesPage() {
   )
 }
 
-function Nothing({ look }: { look: UpgradesLook | null }) {
+function Nothing({
+  look,
+  onAsk,
+}: {
+  look: UpgradesLook | null
+  onAsk: (ask: UpgradeAsk) => void
+}) {
   if (!look)
     return (
       <EmptyState title="Only admins see the upgrades">
@@ -115,18 +120,37 @@ function Nothing({ look }: { look: UpgradesLook | null }) {
       </EmptyState>
     )
   if (!look.result) return <NotSeen what="the upgrades" look={look} />
-  const { not_possible: why, by_hand: commands } = look.result
+  const { not_possible: why, command } = look.result
+  const upgrade =
+    command && look.helper.running
+      ? () => onAsk({ what: 'packages', command })
+      : null
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <EmptyState title="phlo cannot upgrade this lakehouse from here">
+      <EmptyState
+        title={
+          command
+            ? 'Upgrade to the newest phlo'
+            : 'phlo cannot upgrade this lakehouse from here'
+        }
+      >
         {why}
       </EmptyState>
-      {commands.length ? (
-        <CommandLine
-          command={commands.join('\n')}
-          prompt=""
-          what="the commands"
-        />
+      {command ? (
+        <>
+          <Button
+            className="self-center"
+            disabled={!upgrade}
+            onClick={() => upgrade?.()}
+          >
+            Upgrade
+          </Button>
+          <FromATerminal
+            command={command}
+            helperRuns={look.helper.running}
+            onRun={upgrade}
+          />
+        </>
       ) : null}
     </div>
   )

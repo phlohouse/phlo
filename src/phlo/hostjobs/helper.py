@@ -38,6 +38,7 @@ _LOOK_EVERY = 0.5
 _SAY_EVERY = 5.0
 _SIDE_BY_SIDE = 3
 _KEPT_JOBS = 300
+_WIDE = "110"
 _WARNING = "Warning: "
 
 
@@ -177,13 +178,16 @@ class Helper:
         folder = self.root / store.RECORDS
         answer = folder / f"{job.id}.answer"
         log = _private(folder / f"{job.id}.log")
+        environment = {**os.environ, JOB_ENV: job.id, "NO_COLOR": "1"}
+        # What a person reads goes among the lines as it comes, as wide as the page shows it.
+        environment |= {"COLUMNS": _WIDE} if kind.prints else {JSON_LINES_ENV: "1"}
         with _private(answer) as output:
             process = subprocess.Popen(
                 [sys.executable, "-m", "phlo", *command.arguments],
                 cwd=self.root,
-                env={**os.environ, JOB_ENV: job.id, JSON_LINES_ENV: "1", "NO_COLOR": "1"},
+                env=environment,
                 stdin=subprocess.PIPE,
-                stdout=output,
+                stdout=log if kind.prints else output,
                 stderr=log,
             )
         with contextlib.suppress(BrokenPipeError):
@@ -202,7 +206,11 @@ class Helper:
             self._running.remove(running)
             running.log.close()
             job = running.job
-            answer = _answer(running.answer) or self._answer_among_the_lines(job)
+            answer = (
+                {}
+                if running.kind.prints
+                else _answer(running.answer) or self._answer_among_the_lines(job)
+            )
             job.finished_at, job.version = datetime.now(UTC), self.version
             job.state = "done" if code == 0 else "failed"
             job.result = answer.get("data")

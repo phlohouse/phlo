@@ -117,6 +117,7 @@ def test_nothing_opens_while_they_are_off(root):
     assert client.get(WHERE).json() == {
         "on": False,
         "helper_running": True,
+        "can_start_helper": False,
         "signed_in": True,
         "items": [],
     }

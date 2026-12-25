@@ -7,7 +7,9 @@ import type { Upgrade, UpgradePlan } from '@/lib/data/api/upgrades'
 import type { Env } from '@/lib/data/types'
 
 export type UpgradeAsk =
-  { what: 'apply'; plan: UpgradePlan } | { what: 'back'; upgrade: Upgrade }
+  | { what: 'apply'; plan: UpgradePlan }
+  | { what: 'back'; upgrade: Upgrade }
+  | { what: 'packages'; command: string }
 
 export function UpgradeDialog({
   ask,
@@ -22,7 +24,11 @@ export function UpgradeDialog({
   onDone: () => void
 }) {
   const change =
-    ask.what === 'apply' ? apply(ask.plan) : back(ask.upgrade, zone)
+    ask.what === 'apply'
+      ? apply(ask.plan)
+      : ask.what === 'back'
+        ? back(ask.upgrade, zone)
+        : packages(ask.command)
   return <HostChangeDialog change={change} {...common} />
 }
 
@@ -48,6 +54,23 @@ const apply = ({
   action: 'Upgrade now',
   doing: 'Upgrading',
   done: `This lakehouse runs phlo ${to} now. Every table has the rows it had.`,
+})
+
+const packages = (command: string): HostChange => ({
+  kind: 'upgrades.packages',
+  details: {},
+  title: 'Upgrade phlo',
+  changes: [
+    'phlo makes a backup, installs the newest packages that the project accepts, and starts the services with them.',
+    'Everything stops for a minute or so, these pages too. A run that is going on now is cut off.',
+    'If a step does not work, phlo puts the packages of before back.',
+    'If there is nothing newer, nothing changes.',
+  ],
+  stays: ['Your tables, and who can see what in them.'],
+  command,
+  action: 'Upgrade now',
+  doing: 'Upgrading',
+  done: 'This lakehouse has the newest packages now.',
 })
 
 function back(

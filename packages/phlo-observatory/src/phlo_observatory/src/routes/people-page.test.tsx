@@ -19,6 +19,7 @@ const state: { access: AdminAccess; now: string; pick?: string } = {
       changes: 'possible',
       programs: true,
       needs_reason: false,
+      sign_in_page: true,
       subjects: [],
       items: ['admin', 'analyst', 'finance', 'operator', 'viewer'].map(
         (name) => ({
@@ -85,6 +86,7 @@ afterEach(() => {
   Object.assign(state.access.roleCatalog, {
     changes: 'possible',
     needs_reason: false,
+    sign_in_page: true,
     subjects: [],
   })
 })
@@ -142,6 +144,18 @@ describe('people and access', () => {
       false,
     )
     expect(await axe(document.body)).toHaveProperty('violations', [])
+  })
+
+  it('does not offer a sign-in page where phlo cannot add one', () => {
+    Object.assign(state.access.roleCatalog, { changes: 'no_sign_in' })
+    open()
+    expect(screen.getByText('Ask people to sign in')).toBeTruthy()
+    expect(document.body.textContent).toContain('services upgrade --auth')
+    cleanup()
+    state.access.roleCatalog.sign_in_page = false
+    open()
+    expect(document.body.textContent).not.toContain('services upgrade --auth')
+    expect(document.body.textContent).toContain('runs without containers')
   })
 
   it('changes nothing for someone who may not', () => {

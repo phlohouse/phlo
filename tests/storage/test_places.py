@@ -58,7 +58,11 @@ def test_folders_and_volumes_are_named_after_what_they_hold(tmp_path: Path) -> N
         "Everything else phlo keeps": compose + 7,
     }
     [left] = [place for place in report["places"] if place["kind"] == "leftover"]
-    assert left["command"] == "docker volume rm shop_superset-home"
+    assert left["command"] == "phlo storage clear leftover:superset-home"
+    assert left["runs"] == "docker volume rm shop_superset-home"
+    [shared] = [place for place in report["places"] if place["kind"] == "computer"]
+    assert shared["command"] == "phlo storage clear computer:images"
+    assert shared["runs"] == "docker image prune --all"
     assert report["disk"]["total_bytes"] >= report["disk"]["free_bytes"] > 0
     assert report["problems"] == []
 

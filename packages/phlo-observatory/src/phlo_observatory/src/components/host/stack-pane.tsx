@@ -88,6 +88,7 @@ export function StackPane({
       <ByAdmins
         command={`phlo migrate stack ${stack.name}`}
         helperRuns={helperRuns}
+        onRun={why === null ? onMove : null}
       />
     </>
   )

@@ -38,6 +38,7 @@ export function terminalAnswers() {
       json(200, {
         on: true,
         helper_running: true,
+        can_start_helper: false,
         signed_in: true,
         items: [...open].map(([key, { opened_at }]) => ({
           id: key,

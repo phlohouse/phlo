@@ -1,4 +1,5 @@
 /** One backup: whether it is whole, and what going back to it means. */
+import { CommandLine } from '@/components/activity/command-line'
 import { Bullets } from '@/components/host/change-dialog'
 import { Button } from '@/components/ui/button'
 import { FactStrip, Facts } from '@/components/ui/facts'
@@ -97,13 +98,12 @@ export function BackupPane({
       ) : null}
       <Block title="From a terminal">
         <Facts
-          items={[
-            ['Name', <code key="name">{backup.backup_id}</code>],
-            [
-              'Check',
-              <code key="check">phlo backup verify {backup.backup_id}</code>,
-            ],
-          ]}
+          className="mb-2"
+          items={[['Name', <code key="name">{backup.backup_id}</code>]]}
+        />
+        <CommandLine
+          command={`phlo backup verify ${backup.backup_id}`}
+          onRun={readable ? () => onAsk({ what: 'check', backup }) : null}
         />
       </Block>
     </>

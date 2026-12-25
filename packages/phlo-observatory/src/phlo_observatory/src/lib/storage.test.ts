@@ -44,7 +44,7 @@ test('what everyone on the computer shares says how much of it is unused', () =>
     bytes: 30_000_000_000,
     parts: [],
     unused_bytes: 9_000_000_000,
-    command: 'docker image prune --all',
+    command: 'phlo storage clear computer:images',
   }
   expect(aboutPlace(images)).toBe('9 GB of it is not used now')
   expect(aboutPlace({ ...images, unused_bytes: 0 })).toBe('All of it is in use')

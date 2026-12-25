@@ -18,6 +18,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
+import { commandsIn } from '@/lib/commands'
+import { useRunner } from '@/lib/use-runs'
 import { cn } from '@/lib/utils'
 import type { KernelPhase } from '@/components/notebooks/use-kernel'
 import type { KernelView } from '@/lib/data/api/notebooks'
@@ -69,6 +71,7 @@ export function KernelMenu({
       () => setOthers([]),
     )
   }, [env])
+  const runner = useRunner()
   const running = phase === 'idle' || phase === 'busy'
   const elsewhere = (others ?? []).filter((kernel) => kernel.id !== kernelId)
 
@@ -88,9 +91,19 @@ export function KernelMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64">
         {phase === 'disabled' ? (
-          <DropdownMenuLabel className="text-xs font-normal whitespace-normal text-muted-foreground">
-            {blocked}
-          </DropdownMenuLabel>
+          <>
+            <DropdownMenuLabel className="text-xs font-normal whitespace-normal text-muted-foreground">
+              {blocked}
+            </DropdownMenuLabel>
+            {commandsIn(blocked ?? '').map((command) => {
+              const run = runner(command)
+              return run ? (
+                <DropdownMenuItem key={command} onClick={() => void run()}>
+                  <PlayIcon /> Run {command}
+                </DropdownMenuItem>
+              ) : null
+            })}
+          </>
         ) : (
           <>
             <DropdownMenuLabel>This notebook</DropdownMenuLabel>
