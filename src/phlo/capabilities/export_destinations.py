@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
@@ -371,7 +372,13 @@ def _digits_would_change(values: Any, *, whole: bool) -> bool:
     pc: Any = pyarrow.compute
 
     pattern = r"^-?0[0-9]" if whole else r"^-?(0[0-9]|[0-9]{16,}$)"
-    return bool(pc.any(pc.match_substring_regex(values, pattern)).as_py())
+    if pc.any(pc.match_substring_regex(values, pattern)).as_py():
+        return True
+    if whole:
+        return False
+    # 0.30000000000000004 is a float as it is; 12345678901234567.89 would be rounded.
+    long = values.filter(pc.match_substring_regex(values, r"[0-9.]{17,}")).to_pylist()
+    return any(Decimal(text) != Decimal(repr(float(text))) for text in long)
 
 
 __all__ = [

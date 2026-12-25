@@ -225,11 +225,11 @@ class ClickHouseTableDestination:
                     skipped=tuple(skipped),
                     already_delivered=True,
                 )
-            # A delivery that failed half way left a row without a checksum, naming the
+            # A delivery of the same files that failed half way left a row naming the
             # tables that have the run's rows. Appending those again would double them.
-            counts: dict[str, int] = (
-                json.loads(previous[0][1]) if previous and mode == "append" else {}
-            )
+            unfinished = f"unfinished:{checksum}"
+            resumes = mode == "append" and bool(previous) and previous[0][0] == unfinished
+            counts: dict[str, int] = json.loads(previous[0][1]) if resumes else {}
             for number, ((item, _), (db, table)) in enumerate(zip(loads, tables, strict=True), 1):
                 if f"{db}.{table}" not in counts:
                     counts[f"{db}.{table}"] = _load(
@@ -241,7 +241,7 @@ class ClickHouseTableDestination:
                         [
                             delivery.export,
                             delivery.run_id,
-                            checksum if number == len(loads) else "",
+                            checksum if number == len(loads) else unfinished,
                             json.dumps(counts),
                         ]
                     ],

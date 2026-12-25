@@ -165,6 +165,7 @@ class DelimitedParser(_Base):
             "delimited",
             frozenset({".csv", ".tsv", ".tab"}),
             frozenset({"text/csv", "text/tab-separated-values"}),
+            version="2",
         )
 
     def parse(self, data: bytes, file: FileInfo) -> Parsed:
@@ -220,6 +221,7 @@ class JsonParser(_Base):
             "json",
             frozenset({".json", ".jsonl", ".ndjson"}),
             frozenset({"application/json", "application/x-ndjson"}),
+            version="2",
         )
 
     def parse(self, data: bytes, file: FileInfo) -> Parsed:
@@ -537,7 +539,7 @@ class EmailParser(_Base):
     """Email messages (.eml): headers, the body as text and attachments as child files."""
 
     def __init__(self) -> None:
-        super().__init__("email", frozenset({".eml"}), frozenset({"message/rfc822"}))
+        super().__init__("email", frozenset({".eml"}), frozenset({"message/rfc822"}), version="2")
 
     def parse(self, data: bytes, file: FileInfo) -> Parsed:
         message = email.message_from_bytes(data, policy=email.policy.default)

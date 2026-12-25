@@ -561,6 +561,20 @@ def test_a_csv_keeps_digits_that_are_no_number(tmp_path):
     assert table.column("note").to_pylist()[2] == "NA"
 
 
+@pytest.mark.parametrize(
+    ("values", "kept"),
+    [
+        (["0.30000000000000004", "1.5"], "double"),
+        (["12345678901234567.89", "1.5"], "string"),
+        (["0.12345678901234567891", ""], "string"),
+    ],
+)
+def test_a_csv_keeps_fractions_that_a_float_would_round(tmp_path, values, kept):
+    path = tmp_path / "a.csv"
+    path.write_text("\n".join(["n,x", *(f"{value},1" for value in values)]) + "\n")
+    assert str(read_arrow(path).schema.field("n").type) == kept
+
+
 def test_read_arrow_gives_uuids_as_text(tmp_path):
     import uuid
 

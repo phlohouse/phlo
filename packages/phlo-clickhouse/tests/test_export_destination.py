@@ -128,3 +128,8 @@ def test_an_append_that_failed_half_way_does_not_add_rows_twice(
     assert not ClickHouseTableDestination().deliver(target, delivery).already_delivered
     assert server.inserted == ["sales_a", "sales_b"]
     assert ClickHouseTableDestination().deliver(target, delivery).already_delivered
+
+    # Other files under the same run are new rows, not the rest of the delivery before.
+    changed = ExportDelivery("sales", "run-1", "key", tuple(files[:1]), {"rows": 2})
+    assert not ClickHouseTableDestination().deliver(target, changed).already_delivered
+    assert server.inserted == ["sales_a", "sales_b", "sales_a"]

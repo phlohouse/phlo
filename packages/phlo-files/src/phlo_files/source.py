@@ -208,6 +208,12 @@ class FilesSource:
         location = self.open()
         try:
             listing = self.listed(location)
+            opened = [
+                item.path
+                for item in listing
+                if catalogue.get(item.path, {}).get("version") == UNREADABLE
+                and _can_read(location, item.path)
+            ]
         finally:
             location.close()
         known = {
@@ -223,6 +229,7 @@ class FilesSource:
         )
         if any(self._read_differently(item, catalogue) for item in listing if item.path in known):
             behind.append("parsers")
+        behind += opened
         if current == known and not behind:
             return None
         digest = hashlib.sha256(_json([sorted(current.items()), behind]).encode()).hexdigest()
@@ -393,6 +400,8 @@ class FilesSource:
         ``max_file_bytes`` was changed, since the file was catalogued.
         """
         before = previous[item.path]
+        if before.get("version") == UNREADABLE:
+            return False
         if before.get("status") == TOO_LARGE:
             return item.size is not None and item.size <= self.config.max_file_bytes
         if item.size is not None and item.size > self.config.max_file_bytes:
@@ -420,9 +429,9 @@ class FilesSource:
         if parser is None:
             # Its parser was removed. What was read stays.
             return False
-        # State written before parser versions were kept says nothing about them.
+        # State written before parser versions were kept is from their first one.
         return parser.name != entry.get("parser") or parser.version != entry.get(
-            "parser_version", parser.version
+            "parser_version", "1"
         )
 
     def _hook_metadata(self, info: FileInfo, metadata: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -650,6 +659,15 @@ class FilesSource:
             "record": record,
             "extracted_at": _now(),
         }
+
+
+def _can_read(location: Location, path: str) -> bool:
+    """Whether a file that was closed to phlo has been opened; its times don't show that."""
+    try:
+        location.read(path)
+    except OSError:
+        return False
+    return True
 
 
 def _reading(entry: Mapping[str, Any]) -> str:

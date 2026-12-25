@@ -290,7 +290,11 @@ def test_one_closed_file_does_not_keep_the_others_out(project, monkeypatch):
     rows = catalogue(src)
     assert (rows["notes.txt"]["status"], rows["app.log"]["status"]) == ("error", PARSED)
     assert catalogue(src) == {}
+    content(src)
+    # A watcher starts a run once the file opens, though its time and size stay the same.
+    assert src.change_key() is None
     closed.clear()
+    assert src.change_key() is not None
     assert catalogue(src)["notes.txt"]["status"] == PARSED
 
 
@@ -300,3 +304,14 @@ def test_a_file_that_goes_away_during_the_run_is_left_out(project, monkeypatch):
 
     monkeypatch.setattr(FsspecLocation, "read", gone)
     assert catalogue(source(project, include=["notes.txt"])) == {}
+
+
+def test_state_from_before_parser_versions_is_read_by_the_newer_parsers(project):
+    src = source(project, include=["people.csv", "notes.txt"])
+    catalogue(src), content(src)
+    state = src._state("catalogue")
+    entries = state.load()
+    for entry in entries.values():
+        del entry["parser_version"]
+    state.save(entries)
+    assert set(catalogue(src)) == {"people.csv"}

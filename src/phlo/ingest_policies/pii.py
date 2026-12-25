@@ -248,6 +248,58 @@ def _row_transform(
     return row
 
 
+def _arrow_transform(
+    actions: Mapping[str, str],
+    transforms: Mapping[str, Callable[[Any], Any]],
+    column_name: Callable[[str], str],
+) -> Callable[[Any, str], Any]:
+    """Build the function for an Arrow table; its second argument is the outer field's name."""
+
+    def arrow(table: Any, prefix: str) -> Any:
+        import pyarrow as pa
+
+        data = pa.Table.from_batches([table]) if isinstance(table, pa.RecordBatch) else table
+        for name in data.column_names:
+            column = prefix + column_name(name)
+            action = actions.get(column)
+            inside = f"{column}__"
+            index = data.column_names.index(name)
+            if action == "drop":
+                data = data.remove_column(index)
+            elif action is not None:
+                values = [transforms[action](v) for v in data.column(index).to_pylist()]
+                data = data.set_column(index, name, pa.array(values, pa.string()))
+            elif pa.types.is_struct(data.schema.field(index).type) and any(
+                known.startswith(inside) for known in actions
+            ):
+                data = _set_struct(data, index, lambda fields, inside=inside: arrow(fields, inside))
+        return data
+
+    return arrow
+
+
+def _set_struct(data: Any, index: int, change: Callable[[Any], Any]) -> Any:
+    """Change the fields of one struct column, which reach ``change`` as a table."""
+    import pyarrow as pa
+
+    name = data.column_names[index]
+    whole = pa.concat_arrays(data.column(index).chunks) if len(data) else None
+    if whole is None:
+        whole = pa.array([], data.schema.field(index).type)
+    fields = change(pa.table(whole.flatten(), names=[item.name for item in whole.type]))
+    if not fields.column_names:
+        return data.remove_column(index)
+    changed = pa.StructArray.from_arrays(
+        [
+            pa.concat_arrays(item.chunks) if item.num_chunks else pa.array([], item.type)
+            for item in fields.columns
+        ],
+        names=fields.column_names,
+        mask=whole.is_null(),
+    )
+    return data.set_column(index, name, changed)
+
+
 def make_item_transform(
     policy: Mapping[str, str],
     key: bytes,
@@ -268,20 +320,14 @@ def make_item_transform(
     }
 
     row = _row_transform(actions, transforms, column_name)
+    arrow = _arrow_transform(actions, transforms, column_name)
 
     def action_for(name: Any) -> str | None:
         return actions.get(column_name(name)) if isinstance(name, str) else None
 
-    def arrow(table: Any) -> Any:
-        import pyarrow as pa
-
-        data = pa.Table.from_batches([table]) if isinstance(table, pa.RecordBatch) else table
-        data = data.drop_columns([c for c in data.column_names if action_for(c) == "drop"])
-        for index, column in enumerate(data.column_names):
-            if (action := action_for(column)) is not None:
-                values = [transforms[action](v) for v in data.column(index).to_pylist()]
-                data = data.set_column(index, column, pa.array(values, pa.string()))
-        return data
+    def nested(name: Any) -> str | None:
+        inside = f"{column_name(name)}__" if isinstance(name, str) else ""
+        return inside if inside and any(c.startswith(inside) for c in actions) else None
 
     def frame(df: Any) -> Any:
         import pandas as pd
@@ -294,6 +340,12 @@ def make_item_transform(
                     index=result.index,
                     dtype=object,
                 )
+            elif (inside := nested(column)) is not None:
+                result[column] = pd.Series(
+                    [row(v, inside) if isinstance(v, dict) else v for v in result[column]],
+                    index=result.index,
+                    dtype=object,
+                )
         return result
 
     def transform(item: Any) -> Any:
@@ -303,7 +355,7 @@ def make_item_transform(
             return [transform(entry) for entry in item]
         module = type(item).__module__
         if module.startswith("pyarrow"):
-            return arrow(item)
+            return arrow(item, "")
         if module.startswith("pandas"):
             return frame(item)
         raise PhloConfigError(

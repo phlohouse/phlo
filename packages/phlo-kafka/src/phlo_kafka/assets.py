@@ -89,6 +89,9 @@ class KafkaConsumerConfig:
         return get_settings().dead_letter_topic(self.topic_pattern)
 
 
+_PROMOTE_FAILED = "promote failed"
+
+
 def _validate_consumer_config(config: KafkaConsumerConfig) -> None:
     if not config.unique_key:
         raise PhloConfigError(
@@ -245,14 +248,10 @@ def ingest_batch(
             "dead_lettered": dead_lettered,
         }
 
-    # Before the merge, so that a message is never both committed and lost.
-    try:
-        _dead_letter(config, unusable, dead_letter_sink)
-    except Exception as exc:
-        checkpoint_adapter.fail(
-            checkpoint_id=checkpoint.checkpoint_id, reason=f"dead-letter failed: {exc}"
-        )
-        raise
+    # A batch whose promotion failed has sent its unusable messages already.
+    unusable_sent = checkpoint.status == "failed" and (checkpoint.failure_reason or "").startswith(
+        _PROMOTE_FAILED
+    )
 
     # Stage: idempotent unique-key merge into the candidate (snapshot
     # strategy) or the destination (legacy table-store path).
@@ -269,6 +268,17 @@ def ingest_batch(
         checkpoint_id=checkpoint.checkpoint_id,
         snapshot_id=snapshot_id if snapshot_id is not None else "unknown",
     )
+
+    # After the merge, which can be repeated, so that a retry sends nothing twice, and
+    # before the commit, so that no message is lost.
+    if not unusable_sent:
+        try:
+            _dead_letter(config, unusable, dead_letter_sink)
+        except Exception as exc:
+            checkpoint_adapter.fail(
+                checkpoint_id=checkpoint.checkpoint_id, reason=f"dead-letter failed: {exc}"
+            )
+            raise
 
     # Promote: advance the release pointer when a promoter is configured.
     release_id: Any = checkpoint.checkpoint_id
@@ -294,7 +304,7 @@ def ingest_batch(
             )
         except Exception as exc:
             checkpoint_adapter.fail(
-                checkpoint_id=checkpoint.checkpoint_id, reason=f"promote failed: {exc}"
+                checkpoint_id=checkpoint.checkpoint_id, reason=f"{_PROMOTE_FAILED}: {exc}"
             )
             raise
 

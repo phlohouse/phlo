@@ -760,3 +760,22 @@ def test_a_composite_key_is_refused_before_anything_is_read() -> None:
 def test_a_pattern_of_topics_has_a_dead_letter_topic_with_a_valid_name() -> None:
     config = KafkaConsumerConfig("orders", "raw", "^orders-.*", "raw.orders", ["id"])
     assert config.resolved_dead_letter_topic() == "orders.dlq"
+
+
+def test_a_retry_after_a_failed_write_sends_no_message_twice() -> None:
+    store, sent, writes = DurableStore(), [], []
+
+    def stager(checkpoint_id, rows):
+        writes.append(rows)
+        if len(writes) == 1:
+            raise RuntimeError("the table store is away")
+        return {"snapshot_id": 1, "rows_merged": len(rows)}
+
+    records = [{"event_id": "e1"}, {"n": 2}]
+    with pytest.raises(RuntimeError, match="away"):
+        _ingest(store, records, sink=lambda topic, rows: sent.extend(rows), stager=stager)
+    assert sent == []
+    assert _ingest(store, records, sink=lambda topic, rows: sent.extend(rows), stager=stager)[
+        "dead_lettered"
+    ]
+    assert sent == [{"n": 2}]
