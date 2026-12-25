@@ -45,6 +45,7 @@ from phlo_api.observatory_api.dagster import (
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.sql_access import access_of
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 CSV candidate ingestion"])
@@ -258,6 +259,12 @@ def _save(receipt: CandidateReceipt, *, previous: CandidateReceipt | None) -> Ca
 
     mutate_collection(project_root(), _COLLECTION, update, require_known_state=True)
     return receipt
+
+
+async def _may_see_rows(request: Request, receipt: CandidateReceipt) -> None:
+    """The caller may query the table that the file goes into."""
+    await _permission(request, "v1_asset_preview", env=receipt.env)
+    await asyncio.to_thread(access_of(request, receipt.env).require_read, [receipt.relation])
 
 
 async def _permission(request: Request, name: str, **params: str) -> None:
@@ -659,7 +666,7 @@ async def v1_csv_candidate_preview(
     _target(request, env)
     async with candidate_lock(env, upload_id):
         record, receipt = _receipt(request, env, upload_id)
-        await _permission(request, "v1_asset_preview", asset_id=receipt.asset_id)
+        await _may_see_rows(request, receipt)
         if not receipt.run_id:
             raise ConflictError("No candidate load has been launched.")
         status, run_snapshot = await _run(receipt)
@@ -702,7 +709,7 @@ async def v1_csv_candidate_preview(
 
 async def _candidate_review(request: Request, env: Environment, upload_id: str) -> dict[str, Any]:
     record, receipt = _receipt(request, env, upload_id)
-    await _permission(request, "v1_asset_preview", asset_id=receipt.asset_id)
+    await _may_see_rows(request, receipt)
     evidence = await candidate_evidence(
         receipt.candidate_binding,
         expected_hash=receipt.candidate_hash if receipt.loaded else None,

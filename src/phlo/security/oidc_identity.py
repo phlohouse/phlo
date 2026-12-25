@@ -178,7 +178,11 @@ class OIDCIdentityValidator:
                 "sub": subject,
                 "groups": list(groups),
                 "scopes": list(scopes),
-                **{key: claims[key] for key in ("auth_time", "amr") if key in claims},
+                **{
+                    key: claims[key]
+                    for key in ("auth_time", "amr", "email_verified")
+                    if key in claims
+                },
             },
             attributes={"authentication_source": "oidc", "oidc_audience": self.audience},
         )

@@ -355,7 +355,7 @@ def test_report_metadata_accepts_only_explicit_string_arrays(entry_type):
 
 
 def test_preview_filters_use_selected_ref_schema_and_return_executed_sql(
-    client, monkeypatch, tmp_path
+    client, monkeypatch, tmp_path, data_access
 ):
     http, *_ = client
     calls = []
@@ -396,6 +396,7 @@ def test_preview_filters_use_selected_ref_schema_and_return_executed_sql(
     monkeypatch.setattr(v1_assets, "_graphql", graphql)
     monkeypatch.setattr(v1_assets, "_iceberg_schema", schema)
     monkeypatch.setattr(v1_assets, "execute_preview", preview)
+    monkeypatch.setattr(v1_assets, "access_of", lambda _request, env: data_access(env=env))
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED", "1")
     monkeypatch.setenv("PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING", "test-only")
@@ -504,9 +505,10 @@ def test_detail_preserves_column_lineage_and_scoped_transitive_report_evidence(c
 
 
 def test_duplicate_keys_read_and_rollback_use_requested_definition_and_ref(
-    rollback_data, monkeypatch
+    rollback_data, monkeypatch, data_access
 ):
     http, catalogs, snapshots, payload, _, _ = rollback_data
+    monkeypatch.setattr(v1_assets, "access_of", lambda _request, env: data_access(env=env))
     monkeypatch.setenv(
         "PHLO_V1_ENVIRONMENTS",
         json.dumps(

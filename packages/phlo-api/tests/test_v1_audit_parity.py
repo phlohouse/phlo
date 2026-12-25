@@ -89,8 +89,11 @@ def test_generated_check_policy_reaches_real_runtime(policy, severity, blocking)
         connection.close()
 
 
-def test_proposal_dry_run_scope_coverage_and_stale_publication(client, tmp_path, monkeypatch):
+def test_proposal_dry_run_scope_coverage_and_stale_publication(
+    client, tmp_path, monkeypatch, data_access
+):
     http, decisions, *_ = client
+    monkeypatch.setattr(v1_assets, "access_of", lambda _request, env: data_access(env=env))
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "required")
     monkeypatch.setenv("PHLO_V1_ACTIONS_SINGLE_REPLICA", "1")
@@ -177,7 +180,7 @@ def test_proposal_dry_run_scope_coverage_and_stale_publication(client, tmp_path,
     assert queried == [
         ('SELECT * FROM "test_catalog"."warehouse"."orders" LIMIT 101', "test_catalog", 100)
     ]
-    assert any(action == "asset.read" for action, *_ in decisions)
+    assert any(action == "dataset.query" for action, *_ in decisions)
     connection.execute("DELETE FROM warehouse.orders WHERE id >= 4")
     connection.execute("UPDATE warehouse.orders SET amount = 24 WHERE id = 2")
     execution = http.post(url + "/test?env=prod", headers=headers).json()
