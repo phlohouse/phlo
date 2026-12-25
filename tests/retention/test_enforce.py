@@ -253,6 +253,20 @@ def test_the_report_counts_removed_files_only_when_the_store_reports_them() -> N
     assert "(0 expired, 13 unreferenced file(s) to remove)" in planned
 
 
+def test_expiry_that_is_blocked_fails_the_run() -> None:
+    """The deleted rows can still be read from old versions, so the job must not pass."""
+
+    class Blocked(FakeStore):
+        def expire_history(self, **_: Any):
+            return {"status": "blocked", "snapshots_expired": 0, "detail": "too many files"}
+
+    _register("fmt", Blocked(_rows()), supports_row_delete=True, supports_snapshot_expiry=True)
+    report = run_retention([_policy(snapshots=timedelta(days=30))], now=NOW)
+
+    assert report.failed is True
+    assert report.outcomes[0].detail == "too many files"
+
+
 def test_snapshot_expiry_rounds_up_sub_second_durations() -> None:
     recorded_hours: list[int] = []
 

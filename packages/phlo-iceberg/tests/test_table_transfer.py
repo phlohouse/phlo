@@ -8,7 +8,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from phlo.capabilities import TableTransferStore
+from phlo.capabilities import TableExport, TableTransferStore
 from phlo.exceptions import PhloConfigError
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.schema import Schema
@@ -101,3 +101,55 @@ def test_empty_table_exports_one_empty_file(catalog, tmp_path: Path) -> None:
         "rows_deleted": 7,
     }
     assert store.count_rows(table_name="raw.items") == 0
+
+
+def test_replacing_keeps_the_old_rows_when_the_export_cannot_load(catalog, tmp_path: Path) -> None:
+    store = IcebergResource(ref="main")
+    changed = pa.schema([pa.field("id", pa.string())])
+    path = tmp_path / "changed.parquet"
+    pq.write_table(pa.Table.from_pylist([{"id": "x"}], schema=changed), path)
+    export = TableExport(
+        table_name="raw.items",
+        schema=changed,
+        files=(path,),
+        rows=1,
+        partition_spec=(("id", "bucket[16]"),),
+    )
+    with pytest.raises(ValueError, match="Unknown transform"):
+        store.import_table(export=export, replace=True)
+    broken = dataclasses.replace(export, partition_spec=(), files=(tmp_path / "missing",))
+    with pytest.raises(Exception):  # noqa: B017  # reason: any failure to read must keep the rows
+        store.import_table(export=broken, replace=True)
+    assert store.count_rows(table_name="raw.items") == 7
+    assert store.list_table_names() == ["raw.empty", "raw.items"]
+
+
+@pytest.mark.parametrize(
+    "columns",
+    [
+        [pa.field("id", pa.int64(), nullable=False)],
+        [
+            pa.field("id", pa.int64(), nullable=False),
+            pa.field("kind", pa.string()),
+            pa.field("added", pa.string()),
+        ],
+    ],
+    ids=["a column less", "a column more"],
+)
+def test_replacing_takes_the_columns_of_the_export(catalog, tmp_path: Path, columns) -> None:
+    store = IcebergResource(ref="main")
+    schema = pa.schema(columns)
+    path = tmp_path / "part.parquet"
+    row = {"id": 1, "kind": "a", "added": "b"}
+    pq.write_table(
+        pa.Table.from_pylist([{name: row[name] for name in schema.names}], schema=schema), path
+    )
+    export = TableExport(
+        table_name="raw.items", schema=schema, files=(path,), rows=1, partition_spec=()
+    )
+    assert store.import_table(export=export, replace=True) == {
+        "rows_inserted": 1,
+        "rows_deleted": 7,
+    }
+    assert store.observe_table_schema(table_name="raw.items").names == schema.names
+    assert store.list_table_names() == ["raw.empty", "raw.items"]

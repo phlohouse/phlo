@@ -24,11 +24,11 @@ A wrong option raises `PhloConfigError` when Phlo reads your workflow, before an
 | `pii` | Yes | Yes | No |
 | `retention` | Yes | Yes | Yes |
 
-With `pii` or `on_schema_change`, Sling writes to a temporary file first. Phlo applies the option there and then writes the table. `tgt_conn` and `tgt_object` are ignored in that case.
+With `pii` or `on_schema_change`, Sling writes to a temporary file first. Phlo applies the option there and then writes the table. `tgt_conn` and `tgt_object` are ignored in that case, and the key can have only one column.
 
 ## Keep every version
 
-`merge_strategy="history"` adds a row for each version of a thing and never changes one that is there.
+`merge_strategy="history"` adds a row for each version of a thing and never changes one that is there. It needs Iceberg as the table format.
 
 ```python
 import phlo
@@ -110,11 +110,20 @@ In all three, Phlo puts the columns in the table's order and fills missing optio
 | Conversion | Allowed |
 | --- | --- |
 | A small whole number to a bigger type | Yes |
-| A whole number to a decimal type | Only if no digit is lost |
+| A whole number to a floating-point type | Only if no digit is lost |
+| A number to a `Decimal` column | Only if no digit is lost |
 | A number to a smaller type | No, even if the values would fit |
-| A decimal number to a whole number | No |
+| A floating-point number to a whole number | No |
 | Text to a number | No |
 | A time that would lose precision | No |
+
+In Iceberg, a `Decimal` field in your schema becomes a `decimal(38, 9)` column. For another size, use Pandera's own type, which also makes the checks look at the decimal places:
+
+```python
+from pandera.engines.pandas_engine import Decimal
+
+amount: Decimal = Field(dtype_kwargs={"precision": 10, "scale": 2})
+```
 
 A new column and the rows that use it are written together. If the load fails, the column is not added either.
 
@@ -180,7 +189,8 @@ pii = {"email": "hash", "phone": "redact", "date_of_birth": "drop"}
 - The code is made with a secret key, `PHLO_PII_HASH_KEY`, which must have at least 32 characters. `phlo services init` makes one, and on a puddle the first load that needs it does. Where phlo cannot make it, the load stops before it reads the source, and you set it with `phlo secrets set`. If you change the key, the codes change too.
 - Empty values stay empty.
 - You cannot drop the key column, or a column that your schema still lists.
-- A column that is not in the data is ignored.
+- Name columns as they are called in the table. `email` also covers a source field called `Email`. With dlt, `address__city` covers `city` inside `address`.
+- With dlt, a column that is not in the data is ignored. With Sling, it stops the load.
 
 [ADR 0081](../architecture/decisions/0081-opt-in-pii-pseudonymisation-at-ingest.md) records why it works this way.
 

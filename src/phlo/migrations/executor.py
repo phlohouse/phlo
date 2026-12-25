@@ -209,6 +209,17 @@ class MigrationExecutor:
                     metrics={"chunk_rows": len(mapped)},
                 )
 
+            if (
+                chunks_processed == 0
+                and table_store is not None
+                and spec.destination.write_mode == "overwrite"
+            ):
+                _empty_destination(
+                    table_store,
+                    table_name=spec.destination.table,
+                    schema_policy=spec.destination.schema_policy,
+                )
+
             if quality_schema is not None:
                 validation_passed = True
                 emitter.emit(
@@ -249,6 +260,26 @@ class MigrationExecutor:
             return result
         except Exception as exc:
             duration_seconds = time.perf_counter() - started_at
+            _append_history(
+                MigrationResult(
+                    name=spec.name,
+                    status="failed",
+                    rows_read=rows_read,
+                    rows_written=rows_written,
+                    rows_rejected=rows_rejected,
+                    chunks_processed=chunks_processed,
+                    duration_seconds=duration_seconds,
+                    validation_passed=validation_passed,
+                    metadata={
+                        "destination_table": spec.destination.table,
+                        "source_type": spec.source.type,
+                        "write_mode": spec.destination.write_mode,
+                        "dry_run": dry_run,
+                        "timestamp": datetime.now(UTC).isoformat(),
+                        "error": str(exc),
+                    },
+                )
+            )
             emitter.emit(
                 status="failed",
                 rows_read=rows_read,
@@ -434,6 +465,30 @@ def _parse_text_columns(table: Any, target_schema: Any) -> Any:
     return table
 
 
+def _empty_destination(table_store: Any, *, table_name: str, schema_policy: str) -> None:
+    """Overwrite a table with a source that has no rows: its rows go, its columns stay."""
+    existing = (
+        table_store.observe_table_schema(table_name=table_name)
+        if isinstance(table_store, TableSchemaObserver)
+        else None
+    )
+    if existing is None:
+        raise MigrationExecutionError(
+            f"The source has no rows, so {table_name} was not overwritten: it does not exist, or "
+            "the table store cannot tell its columns."
+        )
+    _write_chunk_to_table_store(
+        table_store=table_store,
+        table_name=table_name,
+        write_mode="overwrite",
+        unique_key=None,
+        chunk=[],
+        first_chunk=True,
+        schema_policy=schema_policy,
+        target_schema=existing,
+    )
+
+
 def _write_chunk_to_table_store(
     *,
     table_store: Any,
@@ -506,7 +561,11 @@ def _stage_chunk_parquet(chunk: list[dict[str, Any]], target_schema: Any = None)
             "pyarrow is required for non-dry-run migration writes"
         ) from exc
 
-    table = pa.Table.from_pylist(chunk)
+    table = (
+        pa.Table.from_pylist(chunk)
+        if chunk or target_schema is None
+        else target_schema.empty_table()
+    )
     if target_schema is not None:
         table = _parse_text_columns(table, target_schema)
     with tempfile.NamedTemporaryFile(

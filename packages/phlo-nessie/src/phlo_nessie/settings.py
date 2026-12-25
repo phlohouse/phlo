@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
@@ -73,6 +74,11 @@ class NessieSettings(BaseConfig):
     def nessie_iceberg_rest_uri(self) -> str:
         """Return the Nessie Iceberg REST catalog URI."""
         return f"{self.nessie_scheme()}://{self.nessie_host}:{self.nessie_port}/iceberg"
+
+
+def ref_segment(ref: str) -> str:
+    """Return a branch or tag name as one URL path segment (``feature/x`` keeps its slash)."""
+    return quote(ref, safe="")
 
 
 @project_root_cached

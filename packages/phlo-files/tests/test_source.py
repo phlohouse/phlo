@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pytest
 
+from phlo_files.locations import FsspecLocation
 from phlo_files.parsers import builtin_parsers
-from phlo_files.parsing import ParserRegistry
+from phlo_files.parsing import Parsed, ParserRegistry, Part
 from phlo_files.source import (
     CATALOGUE_SCHEMA,
     CONTENT_SCHEMA,
@@ -232,3 +233,85 @@ def test_missing_folder_fails_clearly(tmp_path):
     src = FilesSource(FilesSourceConfig(name="x", location="nowhere"), root=tmp_path)
     with pytest.raises(PhloConfigError, match="does not exist"):
         list(src.catalogue_rows())
+
+
+class _Blob:
+    """A parser another package adds for a format nothing read before."""
+
+    name = "blob"
+    extensions = frozenset({".bin"})
+    media_types: frozenset[str] = frozenset()
+    priority = 0
+
+    def __init__(self, version: str) -> None:
+        self.version = version
+
+    def parse(self, data, file):
+        return Parsed(parts=[Part("text", "body", 1, text=f"read by {self.version}")])
+
+
+def test_files_are_read_again_when_another_parser_reads_them(project):
+    def with_parser(version: str) -> FilesSource:
+        config = FilesSourceConfig(name="docs", location="inbox")
+        registry = ParserRegistry([*builtin_parsers(), _Blob(version)])
+        return FilesSource(config, registry=registry, root=project)
+
+    before = source(project)
+    catalogue(before), content(before)
+    assert before.change_key() is None
+    for version in ("1", "2"):
+        now = with_parser(version)
+        assert now.change_key() is not None
+        assert set(catalogue(now)) == {"blob.bin"}
+        assert [row["text"] for row in content(now)] == [f"read by {version}"]
+        assert now.change_key() is None
+
+
+def test_a_file_that_was_too_large_is_read_once_the_limit_allows_it(project):
+    small = source(project, max_file_bytes=5, include=["notes.txt"])
+    assert catalogue(small)["notes.txt"]["status"] == TOO_LARGE
+    assert small.change_key() is None
+    larger = source(project, include=["notes.txt"])
+    assert larger.change_key() is not None
+    assert catalogue(larger)["notes.txt"]["status"] == PARSED
+
+
+def test_one_closed_file_does_not_keep_the_others_out(project, monkeypatch):
+    read = FsspecLocation.read
+    closed = {"notes.txt"}
+
+    def guarded(self, path):
+        if path in closed:
+            raise PermissionError(path)
+        return read(self, path)
+
+    monkeypatch.setattr(FsspecLocation, "read", guarded)
+    src = source(project, include=["notes.txt", "app.log"])
+    rows = catalogue(src)
+    assert (rows["notes.txt"]["status"], rows["app.log"]["status"]) == ("error", PARSED)
+    assert catalogue(src) == {}
+    content(src)
+    # A watcher starts a run once the file opens, though its time and size stay the same.
+    assert src.change_key() is None
+    closed.clear()
+    assert src.change_key() is not None
+    assert catalogue(src)["notes.txt"]["status"] == PARSED
+
+
+def test_a_file_that_goes_away_during_the_run_is_left_out(project, monkeypatch):
+    def gone(self, path):
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(FsspecLocation, "read", gone)
+    assert catalogue(source(project, include=["notes.txt"])) == {}
+
+
+def test_state_from_before_parser_versions_is_read_by_the_newer_parsers(project):
+    src = source(project, include=["people.csv", "notes.txt"])
+    catalogue(src), content(src)
+    state = src._state("catalogue")
+    entries = state.load()
+    for entry in entries.values():
+        del entry["parser_version"]
+    state.save(entries)
+    assert set(catalogue(src)) == {"people.csv"}

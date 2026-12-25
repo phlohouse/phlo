@@ -29,6 +29,7 @@ See Also:
 
 from __future__ import annotations
 
+import contextlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -352,6 +353,47 @@ def evaluate_pandera_contract_parquet_files(
     )
 
 
+_NULLABLE_DTYPES = {
+    "int64": "Int64",
+    "int32": "Int32",
+    "int16": "Int16",
+    "int8": "Int8",
+    "uint64": "UInt64",
+    "uint32": "UInt32",
+    "uint16": "UInt16",
+    "uint8": "UInt8",
+    "bool": "boolean",
+}
+
+
+def _holding_empty_values(df: pd.DataFrame, schema: Any) -> tuple[pd.DataFrame, Any]:
+    """Return the frame and contract with nullable whole-number and boolean columns readable.
+
+    Pandas turns an integer or boolean column that has an empty value into another
+    type, so the contract refused what it allows. Those columns are checked in the
+    pandas type that holds empty values.
+    """
+    dtypes: dict[str, str] = {}
+    for name, column in schema.columns.items():
+        if not column.nullable or name not in df.columns or not df[name].isna().any():
+            continue
+        declared = str(column.dtype)
+        dtype = _NULLABLE_DTYPES.get(declared)
+        if dtype is None and declared not in _NULLABLE_DTYPES.values():
+            continue
+        dtypes[name] = dtype or declared
+    converted: dict[str, pd.Series] = {}
+    for name, dtype in dtypes.items():
+        # A fraction or a text stays as it is, and fails the contract.
+        with contextlib.suppress(TypeError, ValueError):
+            converted[name] = df[name].astype(cast(Any, dtype))
+    if not converted:
+        return df, schema
+    return df.assign(**converted), schema.update_columns(
+        {name: {"dtype": dtypes[name]} for name in converted}
+    )
+
+
 def _frame_for_contract(df: pd.DataFrame, schema: Any) -> pd.DataFrame:
     """``df`` with missing nullable columns added and datetime text parsed; never changes ``df``."""
     missing_nullable = [
@@ -416,9 +458,10 @@ def reject_failing_rows(
     for frame in contract_frames(
         parquet_paths, schema_class=schema_class, mode=mode, batch_size=batch_size
     ):
-        validated = _frame_for_contract(frame, schema_class.to_schema())
+        contract = schema_class.to_schema()
+        validated, contract = _holding_empty_values(_frame_for_contract(frame, contract), contract)
         try:
-            schema_class.validate(validated, lazy=True)
+            contract.validate(validated, lazy=True)
         except _pandera_schema_errors() as err:
             for case in cast(Any, err).failure_cases.to_dict("records"):
                 if pd.isna(case["index"]):
@@ -518,9 +561,9 @@ def evaluate_pandera_contract(
 
     """
     schema = schema_class.to_schema()
-    validated_df = _frame_for_contract(df, schema)
+    validated_df, schema = _holding_empty_values(_frame_for_contract(df, schema), schema)
     try:
-        schema_class.validate(validated_df, lazy=True)
+        schema.validate(validated_df, lazy=True)
     except _pandera_schema_errors() as err:
         failure_cases = cast(Any, err).failure_cases
         sample = failure_cases.head(20).to_dict(orient="records")

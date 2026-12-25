@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 from dataclasses import dataclass
+from email.message import EmailMessage
 
 import pytest
 
@@ -253,3 +255,44 @@ def test_parser_classes_from_entry_points_are_instantiated(monkeypatch):
 
     [parser] = parsing._load_entry_point(EntryPoint())
     assert isinstance(parser, FancyCsv)
+
+
+def test_values_keep_the_characters_that_look_like_line_ends():
+    _, _, parts = parse("events.jsonl", '{"note": "a\u2028b"}\r\n{"note": "c\x85d"}\n'.encode())
+    assert [part.record for part in parts] == [{"note": "a\u2028b"}, {"note": "c\x85d"}]
+
+
+def test_not_a_number_becomes_null_in_a_record():
+    _, _, parts = parse("events.jsonl", b'{"litres": NaN, "all": [Infinity, 1.5]}\n')
+    assert [part.record for part in parts] == [{"litres": None, "all": [None, 1.5]}]
+
+
+def test_csv_with_long_cells_and_old_mac_line_endings():
+    _, _, parts = parse("long.csv", b"id,note\n1," + b"x" * 200_000)
+    assert len((parts[0].record or {})["note"]) == 200_000
+    _, _, parts = parse("mac.csv", b"id,note\r1,a\r2,b\r")
+    assert [part.record for part in parts] == [{"id": "1", "note": "a"}, {"id": "2", "note": "b"}]
+
+
+def test_a_gzip_file_is_read_as_what_it_holds():
+    name, parsed, parts = parse("people.csv.gz", gzip.compress(b"id\n1\n"))
+    assert (name, parts) == ("gzip", [])
+    assert [(child.name, child.data) for child in parsed.children] == [("people.csv", b"id\n1\n")]
+
+
+def test_a_forwarded_message_is_a_child_file():
+    inner = EmailMessage()
+    inner["Subject"] = "the original"
+    inner.set_content("hello")
+    outer = EmailMessage()
+    outer.set_content("see below")
+    outer.add_attachment(inner)
+    _, parsed, _ = parse("forward.eml", bytes(outer))
+    (child,) = parsed.children
+    name, original, parts = parse(child.name, child.data)
+    assert (name, original.metadata["subject"], parts[0].text) == ("email", "the original", "hello")
+
+
+def test_a_message_in_an_unknown_encoding_is_still_read():
+    raw = b"Subject: x\r\nContent-Type: text/plain; charset=made-up\r\n\r\nhello\r\n"
+    assert [part.text for part in parse("odd.eml", raw)[2]] == ["hello"]

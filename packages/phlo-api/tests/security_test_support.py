@@ -91,7 +91,9 @@ class _HeaderAuthenticationProvider:
 
 def _backend() -> DefaultAuthorizationPolicyBackend:
     policies: list[dict[str, Any]] = []
-    for role, actions in _ACTIONS_BY_PRINCIPAL.items():
+    # A token of PHLO_API_TOKENS that may change things counts as a developer.
+    actions_by_role = {**_ACTIONS_BY_PRINCIPAL, "developer": _OPERATOR_ACTIONS}
+    for role, actions in actions_by_role.items():
         for action in actions:
             policies.append(
                 {

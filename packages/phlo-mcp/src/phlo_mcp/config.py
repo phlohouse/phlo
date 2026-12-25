@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from phlo.config.env import load_project_env, resolve_project_root
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -57,10 +58,11 @@ class McpSettings(BaseSettings):
         validation_alias="PHLO_MCP_TRANSPORT",
         description="How agents reach the MCP server: stdio, sse or streamable-http.",
     )
-    api_base_url: str = Field(
-        _DEFAULT_API_BASE_URL,
+    api_base_url: str | None = Field(
+        None,
         validation_alias="PHLO_MCP_API_BASE_URL",
-        description="Address of the API that the MCP server uses.",
+        description="Address of the API that the MCP server uses. Without it, the API of this "
+        "computer at the project's PHLO_API_PORT, or at port 4000.",
     )
     api_token: str | None = Field(
         None,
@@ -101,11 +103,17 @@ class McpSettings(BaseSettings):
         )
 
 
+def _project_api() -> str:
+    """Where the API of the project in this folder is, on the port that the project gives it."""
+    port = load_project_env(resolve_project_root()).get("PHLO_API_PORT")
+    return f"http://127.0.0.1:{port}" if port else _DEFAULT_API_BASE_URL
+
+
 def config_from_env() -> McpConfig:
     """Load MCP configuration from environment variables."""
     settings = McpSettings()
     return McpConfig(
-        api_base_url=settings.api_base_url.rstrip("/"),
+        api_base_url=(settings.api_base_url or _project_api()).rstrip("/"),
         api_token=settings.api_token or None,
         enable_write_tools=settings.enable_write_tools,
         transport=settings.transport,

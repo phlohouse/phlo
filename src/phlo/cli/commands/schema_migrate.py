@@ -10,6 +10,7 @@ Builds migrations on phlo.schema_migration planning and phlo.application.discove
 from __future__ import annotations
 
 import json
+import re
 import sys
 from collections.abc import Callable
 from contextvars import ContextVar
@@ -142,16 +143,69 @@ def _discover_schema_for_table(table_name: str) -> Any:
     if provider is None:
         return None
     schemas = _native_schemas(provider)
+    namespace, _, short_name = table_name.rpartition(".")
+    table = "".join(_words(short_name))
+    extra = _NAME_EXTRAS | set(_words(namespace))
 
-    short_name = table_name.split(".")[-1] if "." in table_name else table_name
+    def cores(name: str) -> set[str]:
+        """The name without none, some or all of what a class adds around its table's name."""
+        words = _words(name)
+        return {
+            "".join(words[start:end])
+            for start in range(len(words))
+            for end in range(start + 1, len(words) + 1)
+            if extra.issuperset([*words[:start], *words[end:]])
+        }
 
-    for name, schema_cls in schemas.items():
-        cls_lower = name.lower().replace("_", "")
-        table_lower = short_name.lower().replace("_", "")
-        if cls_lower == table_lower or table_lower in cls_lower:
-            return schema_cls
-
+    # The closest kind of match wins: the same name, then the same name with
+    # something around it (RawOrdersSchema), then one of them in the plural.
+    for matches in (
+        [name for name in schemas if "".join(_words(name)) == table],
+        [name for name in schemas if table in cores(name)],
+        [name for name in schemas if _singular(table) in {_singular(core) for core in cores(name)}],
+    ):
+        if len(matches) > 1:
+            raise click.ClickException(
+                f"More than one quality schema fits {table_name}: {', '.join(sorted(matches))}. "
+                "Name the one to use with --schema-class."
+            )
+        if matches:
+            return schemas[matches[0]]
     return None
+
+
+# What a class name adds to its table's name, at the start or the end.
+_NAME_EXTRAS = frozenset(
+    {
+        "raw",
+        "bronze",
+        "silver",
+        "gold",
+        "stg",
+        "staging",
+        "schema",
+        "model",
+        "table",
+        "contract",
+        "fact",
+        "fct",
+        "dim",
+        "mart",
+    }
+)
+
+
+def _words(name: str) -> list[str]:
+    """``RawOrderLines`` and ``raw_order_lines`` as their words, in lower case."""
+    return [
+        word.lower() for word in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+|[^\W\d_]+", name)
+    ]
+
+
+def _singular(text: str) -> str:
+    if text.endswith("ies"):
+        return text[:-3] + "y"
+    return text[:-1] if text.endswith("s") else text
 
 
 def _resolve_desired_schema(
@@ -168,7 +222,9 @@ def _resolve_desired_schema(
 
     native_schema = _find_native_schema(table_name, schema_class)
     if native_schema is None:
-        raise click.ClickException(f"No quality schema found for table: {table_name}")
+        raise click.ClickException(
+            f"No quality schema found for table: {table_name}. Name one with --schema-class."
+        )
 
     desired = extractor.extract(native_schema)
     return selected, desired, native_schema
@@ -210,15 +266,17 @@ def _ensure_plan_supported(migrator: Any, plan: SchemaMigrationPlan) -> None:
         return
     supported = migrator.supported_changes()
     unsupported = sorted(
-        {change.change_type for change in plan.changes if change.change_type not in supported}
+        f"{change.change_type} of {change.field_name}"
+        for change in plan.changes
+        if change.change_type not in supported
     )
     if not unsupported:
         return
     rendered = ", ".join(unsupported)
-    raise click.ClickException(
+    raise user_error(
         "Schema migration plan contains unsupported change type(s) for the selected "
-        f"schema migrator: {rendered}. Use a provider that supports them, or change the "
-        "migration YAML/CLI flags."
+        f"schema migrator: {rendered}. The plan says what to do instead.",
+        run="phlo migrate schema plan",
     )
 
 

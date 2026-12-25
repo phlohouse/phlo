@@ -31,6 +31,8 @@ from phlo.config.env import load_project_env
 from phlo.config.tls import http_scheme, ssl_context
 from phlo.logging import get_logger
 
+from phlo_nessie.settings import ref_segment
+
 logger = get_logger(__name__)
 # The warehouse name Nessie is configured with; its location is the object store's.
 _DEFAULT_WAREHOUSE = "warehouse"
@@ -154,7 +156,7 @@ def _get_ref_log(base_url: str, ref: str) -> list[dict[str, Any]]:
         >>> print(log[0].get("commitMeta", {}).get("message"))
 
     """
-    payload = _get_json(f"{base_url}/api/v1/trees/tree/{ref}/log?maxRecords=1")
+    payload = _get_json(f"{base_url}/api/v1/trees/tree/{ref_segment(ref)}/log?maxRecords=1")
     log_entries = payload.get("logEntries", [])
     return log_entries if isinstance(log_entries, list) else []
 
@@ -167,7 +169,9 @@ def _get_iceberg_prefix(base_url: str, ref: str) -> str:
         'main'
 
     """
-    config = _get_json(f"{base_url}/iceberg/{ref}/v1/config?warehouse={_DEFAULT_WAREHOUSE}")
+    config = _get_json(
+        f"{base_url}/iceberg/{ref_segment(ref)}/v1/config?warehouse={_DEFAULT_WAREHOUSE}"
+    )
     defaults = config.get("defaults", {})
     prefix = defaults.get("prefix") if isinstance(defaults, dict) else None
     if not isinstance(prefix, str) or not prefix:
@@ -184,7 +188,7 @@ def _delete_namespace_if_present(base_url: str, prefix: str, namespace: str) -> 
         ... )
 
     """
-    namespace_url = f"{base_url}/iceberg/v1/{prefix}/namespaces/{namespace}"
+    namespace_url = f"{base_url}/iceberg/v1/{prefix}/namespaces/{ref_segment(namespace)}"
     try:
         _delete(namespace_url)
     except HTTPError as exc:
@@ -220,7 +224,7 @@ def _ensure_bootstrap_commit(base_url: str, ref: str) -> None:
     )
     _delete_namespace_if_present(base_url, prefix, namespace)
     _post_json(namespace_url, {"namespace": [namespace]})
-    _delete(f"{namespace_url}/{namespace}")
+    _delete(f"{namespace_url}/{ref_segment(namespace)}")
     logger.info(
         "nessie_hooks_bootstrap_commit_completed",
         base_url=base_url,

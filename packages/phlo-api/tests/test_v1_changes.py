@@ -8,6 +8,7 @@ from collections import OrderedDict
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 import security_test_support
@@ -16,11 +17,13 @@ from phlo.capabilities.model_promotion import PromotedFile
 from phlo.changes import live, model_files, records
 from phlo.hostjobs import store
 from phlo.rbac.models import CanonicalAction
+from phlo.security.enforcement import EnforcementContext
 from phlo.tries.compare import TableComparison
 from phlo.tries.records import TryRecord, reserve_name, write_record
 from security_test_support import authenticated_client
 from test_v1_transform import _node
 
+from phlo_api import security_manifest
 from phlo_api.api import operation_controls, v1_assets, v1_changes
 
 MODEL = "customer_dimension"
@@ -74,6 +77,10 @@ def test_a_change_is_written_beside_the_model(root: Path) -> None:
     client = authenticated_client("operator")
     source = client.get(f"/api/v1/transform/models/{MODEL}/source?env=dev").json()
     assert (source["path"], source["sql"], source["fixed_because"]) == (FILE, BEFORE, None)
+
+    # The lists show the engine's own name for a model too.
+    by_name = client.get("/api/v1/transform/models/customer360.customer_dimension/source?env=dev")
+    assert by_name.json() == source
 
     same = client.post("/api/v1/changes?env=dev", json={"model": MODEL, "sql": BEFORE})
     assert same.status_code == 422
@@ -171,7 +178,9 @@ def test_the_host_is_asked_and_its_answer_shown(root: Path) -> None:
     assert client.post(f"{base}/undo?env=dev").status_code == 202
 
 
-def test_a_try_is_shown_with_its_change(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_try_is_shown_with_its_change(
+    root: Path, monkeypatch: pytest.MonkeyPatch, data_access
+) -> None:
     client = authenticated_client("operator")
     change = _write(client)
     digest = records.get(root, change["id"]).digest
@@ -198,6 +207,18 @@ def test_a_try_is_shown_with_its_change(root: Path, monkeypatch: pytest.MonkeyPa
     assert client.get(url).json()["added"] == [{"id": 3}]
     other = _write(client)
     assert client.get(url.replace(change["id"], other["id"])).status_code == 404
+
+    # Someone whose role is about other tables sees none of its rows, and that is on record.
+    recorded: list[dict[str, Any]] = []
+    emitter = SimpleNamespace(emit_authorization=lambda **what: recorded.append(what))
+    monkeypatch.setattr(security_manifest, "audit_enabled", lambda: True)
+    monkeypatch.setattr(EnforcementContext.get_instance(), "_audit_emitter", emitter)
+    access = data_access(("analyst", "dataset.query", "raw.*"), env="dev")
+    monkeypatch.setattr(v1_changes, "access_of", lambda _request, _env: access)
+    assert client.get(url).status_code == 403
+    assert [(item["decision"], item["reason_code"]) for item in recorded] == [
+        ("deny", "table_query_denied")
+    ]
 
 
 def test_a_query_becomes_a_new_model_in_a_change(

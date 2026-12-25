@@ -3694,9 +3694,9 @@
       "fields": [
         {
           "alias": "PHLO_MCP_API_BASE_URL",
-          "annotation": "<class 'str'>",
-          "default": "http://127.0.0.1:4000",
-          "description": "Address of the API that the MCP server uses.",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Address of the API that the MCP server uses. Without it, the API of this computer at the project's PHLO_API_PORT, or at port 4000.",
           "environment_names": [
             "PHLO_MCP_API_BASE_URL"
           ],

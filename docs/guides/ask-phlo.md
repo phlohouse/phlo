@@ -138,7 +138,7 @@ You can edit these files yourself and commit them. If you [require a review](cha
 | Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden |
 | Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model of your own gets them when you use one. A hosted model does only with `send_texts` |
 | The error of a failed run or query | Only with `show_errors`. An error can hold a value from a row |
-| The last lines of a failed run's log | Only with `show_logs` |
+| The last lines of a failed run's log | Only with `show_logs`. Without `show_errors` they stop before the error, and warnings are left out |
 
 An administrator sees every question, who asked it and the exact text that was sent, under **Settings**, **Ask phlo and drafts**, **See what people asked**. Phlo deletes the text after `keep_days`.
 

@@ -6,9 +6,10 @@ project's query engine, access policies, masking, limits and audit apply.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from mcp.server.mcpserver import MCPServer
+from pydantic import Field
 
 from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
@@ -79,8 +80,10 @@ def _register_query_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: M
 
     @mcp.tool()
     @trace_tool
-    def run_query(env: Environment, sql: str, row_limit: int = 100) -> dict[str, Any]:
-        """Run one read-only SELECT on the lakehouse and return up to 100 rows.
+    def run_query(
+        env: Environment, sql: str, row_limit: Annotated[int, Field(ge=1, le=1000)] = 100
+    ) -> dict[str, Any]:
+        """Run one read-only SELECT on the lakehouse and return its first rows.
 
         Write it in the dialect that list_query_tables gives. SELECT ... FROM
         semantic.metrics reads the metrics from list_metrics. Anything that

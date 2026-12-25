@@ -529,3 +529,59 @@ def test_a_held_export_whose_delivery_fails_is_retried_on_the_next_release(proje
     destination.fail = False
     assert release_wap_exports("cron-abc", project) == {"survey": "released"}
     assert len(destination.deliveries) == 1
+
+
+def test_a_csv_keeps_digits_that_are_no_number(tmp_path):
+    """A postcode or a long account number read as a number would lose digits."""
+    path = tmp_path / "a.csv"
+    path.write_text(
+        "id,zip,account,price,ratio,note\n"
+        '1,01069,12345678901234567890,0.50,-0.5,"two\nlines"\n'
+        "2,,,,,\n"
+        "0,99999,5,12,3,NA\n"
+    )
+    table = read_arrow(path)
+    assert {field.name: str(field.type) for field in table.schema} == {
+        "id": "int64",
+        "zip": "string",
+        "account": "string",
+        "price": "double",
+        "ratio": "double",
+        "note": "string",
+    }
+    assert table.to_pylist()[0] == {
+        "id": 1,
+        "zip": "01069",
+        "account": "12345678901234567890",
+        "price": 0.5,
+        "ratio": -0.5,
+        "note": "two\nlines",
+    }
+    assert table.column("zip").to_pylist() == ["01069", None, "99999"]
+    assert table.column("note").to_pylist()[2] == "NA"
+
+
+@pytest.mark.parametrize(
+    ("values", "kept"),
+    [
+        (["0.30000000000000004", "1.5"], "double"),
+        (["12345678901234567.89", "1.5"], "string"),
+        (["0.12345678901234567891", ""], "string"),
+    ],
+)
+def test_a_csv_keeps_fractions_that_a_float_would_round(tmp_path, values, kept):
+    path = tmp_path / "a.csv"
+    path.write_text("\n".join(["n,x", *(f"{value},1" for value in values)]) + "\n")
+    assert str(read_arrow(path).schema.field("n").type) == kept
+
+
+def test_read_arrow_gives_uuids_as_text(tmp_path):
+    import uuid
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    value = uuid.UUID(int=7)
+    column = pa.array([value.bytes, None], pa.uuid())
+    pq.write_table(pa.table({"id": column}), tmp_path / "a.parquet")
+    assert read_arrow(tmp_path / "a.parquet").to_pydict() == {"id": [str(value), None]}

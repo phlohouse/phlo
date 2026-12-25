@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
-from phlo.capabilities import AssetSpec, IngestionSupport, MaterializeResult, PartitionSpec, RunSpec
+from phlo.capabilities import AssetSpec, IngestionSupport, MaterializeResult, RunSpec
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import resolve_ingest_policies
@@ -102,6 +102,7 @@ def _build_asset_run(
                 "airbyte_job_id": evidence["job_id"],
                 "airbyte_connection_id": evidence["connection_id"],
                 "airbyte_status": evidence["status"],
+                "airbyte_joined_running_sync": evidence.get("joined_running_sync", False),
                 "output_tables": tables,
                 "airbyte_started_at": evidence.get("started_at"),
                 "airbyte_ended_at": evidence.get("ended_at"),
@@ -205,7 +206,7 @@ def phlo_airbyte_connection(
             "group": group,
             **retention_metadata(retention_policy, tables),
         },
-        partitions=PartitionSpec(kind="daily"),
+        partitions=None,  # Airbyte keeps its own position; no sync belongs to a day.
         resources=set(),
         run=RunSpec(
             fn=_build_asset_run(
@@ -214,7 +215,8 @@ def phlo_airbyte_connection(
                 client_factory=client_factory or signed_in_client,
                 max_runtime_seconds=max_runtime_seconds,
             ),
-            max_runtime_seconds=max_runtime_seconds,
+            # Later than the wait for the sync, whose error says more.
+            max_runtime_seconds=max_runtime_seconds + 120,
             max_retries=max_retries,
             retry_delay_seconds=retry_delay_seconds,
             cron=cron,

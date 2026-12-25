@@ -1338,10 +1338,12 @@ def _verify(ctx: UpgradeContext, journal: UpgradeJournal) -> None:
     changed = [
         f"{table}: {rows} rows before, {after.get(table, 'missing')} after"
         for table, rows in sorted(journal.table_counts.items())
-        if after.get(table) != rows
+        # The project's schedules ran until the stack stopped and run again now,
+        # so more rows are loads that came in. Fewer are rows the upgrade lost.
+        if after.get(table, -1) < rows
     ]
     if changed:
-        raise UpgradeError("tables changed during the upgrade:\n- " + "\n- ".join(changed))
+        raise UpgradeError("tables lost rows during the upgrade:\n- " + "\n- ".join(changed))
 
 
 # --------------------------------------------------------------------------- in place

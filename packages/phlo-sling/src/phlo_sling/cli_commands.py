@@ -76,26 +76,24 @@ def run_command(
 
     Raises: click.UsageError if neither replication file nor source/stream parameters are provided.
     """
-    from phlo_sling.runtime import sling_module
+    from phlo_sling.runtime import run_sling, sling_module
 
-    sling = sling_module()
-    Replication, Sling = sling.Replication, sling.Sling
+    Sling = sling_module().Sling
 
     enforce_surface_mutation_authorization("sling.run", get_sling_adapter)
     apply_sling_connection_env(names=[source, target, *_replication_connections(replication)])
     resolved_mode = mode or get_settings().sling_default_mode
 
     if replication:
-        click.echo(f"Running replication from {replication}")
-        repl = Replication(file_path=replication)
-        repl.run()
+        click.echo(f"Running replication from {replication}", err=True)
+        rows = run_sling(Sling(replication=replication))
         if output_json:
-            echo_json({"replication": replication})
+            echo_json({"replication": replication, "rows": rows or 0})
     elif source and stream:
         if not target:
             raise click.UsageError("Provide --target for ad-hoc runs.")
         resolved_target_object = _resolve_target_object(stream=stream, target_object=target_object)
-        click.echo(f"Replicating {stream} from {source}")
+        click.echo(f"Replicating {stream} from {source}", err=True)
         arguments: dict[str, Any] = {
             "src_conn": source,
             "src_stream": stream,
@@ -106,8 +104,7 @@ def run_command(
         bulk = target_bulk_options(target)
         if bulk:
             arguments["tgt_options"] = bulk
-        config = Sling(**arguments)
-        config.run()
+        rows = run_sling(Sling(**arguments))
         if output_json:
             echo_json(
                 {
@@ -116,6 +113,7 @@ def run_command(
                     "target": target,
                     "object": resolved_target_object,
                     "mode": resolved_mode,
+                    "rows": rows or 0,
                 }
             )
     else:

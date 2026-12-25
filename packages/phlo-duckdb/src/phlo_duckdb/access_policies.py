@@ -257,15 +257,15 @@ def _view_query(sql: str, schema: str, name: str) -> exp.Query:
     return query
 
 
-def _call_columns_by_table(statement: exp.Expr, table: exp.Table) -> None:
+def _call_columns_by_table(statement: exp.Expr, table: exp.Table, schema: str) -> None:
     """Write ``sales.customers.id`` as ``customers.id``, since a subquery has no schema."""
-    if not table.db or table.args.get("alias") is not None:
+    if table.args.get("alias") is not None:
         return
     for column in statement.find_all(exp.Column):
         if (
             column.table.lower() == table.name.lower()
             and column.args.get("db") is not None
-            and column.db.lower() == table.db.lower()
+            and column.db.lower() == schema.lower()
         ):
             column.set("db", None)
             column.set("catalog", None)
@@ -287,7 +287,7 @@ def _rewrite(
         raise AccessPolicyViolation("Views nest too deeply to apply access policies.")
     protected_names = {entry.table_name.lower() for entry in policies.tables} if policies else set()
     applied = False
-    replacements: list[tuple[exp.Table, exp.Expr]] = []
+    replacements: list[tuple[exp.Table, str, exp.Expr]] = []
     for table in list(statement.find_all(exp.Table)):
         if table is target:
             continue
@@ -306,7 +306,9 @@ def _rewrite(
             continue
         entry = policy_for_table(policies, *resolved, catalog=layout.catalog)
         if entry is not None:
-            replacements.append((table, _masked_relation(table, entry, resolved, layout)))
+            replacements.append(
+                (table, resolved[0], _masked_relation(table, entry, resolved, layout))
+            )
             continue
         view_sql = layout.views.get(resolved)
         if view_sql is None or policies is None:
@@ -318,10 +320,10 @@ def _rewrite(
             alias = table.args.get("alias") or exp.TableAlias(
                 this=exp.to_identifier(table.name, quoted=True)
             )
-            replacements.append((table, exp.Subquery(this=body, alias=alias)))
-    for table, replacement in replacements:
+            replacements.append((table, resolved[0], exp.Subquery(this=body, alias=alias)))
+    for table, schema, replacement in replacements:
         applied = True
-        _call_columns_by_table(statement, table)
+        _call_columns_by_table(statement, table, schema)
         if table is statement:
             statement = replacement
         else:

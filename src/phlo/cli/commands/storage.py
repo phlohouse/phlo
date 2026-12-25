@@ -155,7 +155,7 @@ def _print_tidied(report: dict[str, Any]) -> None:
 
 def _in_service(name: str, *words: str, output_json: bool) -> int | None:
     """Run this command where the project's work runs; None when that is this process."""
-    from phlo.cli.commands.in_service import orchestrator_command
+    from phlo.cli.commands.in_service import not_running_hint, orchestrator_command
 
     child = ["phlo", "storage", name, *words, "--local", *(["--json"] if output_json else [])]
     command = orchestrator_command(child)
@@ -166,7 +166,7 @@ def _in_service(name: str, *words: str, output_json: bool) -> int | None:
         echo_forwarded_json(answer.stdout, answer.stderr)
     else:
         click.echo(answer.stdout, nl=False)
-        click.echo(answer.stderr, nl=False, err=True)
+        click.echo(answer.stderr + not_running_hint(answer.stderr), nl=False, err=True)
     return answer.returncode
 
 

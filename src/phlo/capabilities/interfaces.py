@@ -37,6 +37,11 @@ class TableStoreSupport:
     supports_vacuum: bool = False
     schema_policies: frozenset[str] = frozenset()
     supports_history: bool = False
+    # ``merge_parquet`` also takes a list of columns that identify a row together.
+    supports_composite_merge_key: bool = False
+    # Plans compaction, snapshot expiry and orphan cleanup before it runs them:
+    # MaintenanceTableStore and MaintenanceRetentionStore.
+    supports_planned_maintenance: bool = False
     # Change-merge features (change_detection, soft_delete, current_view).
     merge_policies: frozenset[str] = frozenset()
 
@@ -1529,6 +1534,31 @@ class CatalogTableVersions(Protocol):
         Raises ``ValueError`` when ``ref`` never committed ``snapshot_id`` and
         :class:`StaleTableRevision` when the table is not at
         ``expected_metadata_location`` any more.
+        """
+        ...
+
+
+@runtime_checkable
+class BranchRowWriter(Protocol):
+    """A table store that can write rows to one snapshot branch of a table.
+
+    A catalog that keeps candidates as branches of a table lands their rows
+    through this, so they are typed and matched as in every other load.
+    """
+
+    def merge_rows_into_branch(
+        self,
+        table: Any,
+        rows: list[dict[str, Any]],
+        *,
+        branch: str,
+        unique_key: Sequence[str],
+        table_name: str,
+    ) -> None:
+        """Replace the rows of ``branch`` that have the same key and add the others, in one commit.
+
+        ``table`` is the catalog's own open table. Raises ValueError for rows
+        that do not fit its columns or lack a key.
         """
         ...
 

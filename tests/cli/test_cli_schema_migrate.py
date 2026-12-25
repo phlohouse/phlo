@@ -849,6 +849,32 @@ def test_discover_schema_for_table_uses_schema_discovery_capability(monkeypatch)
     assert resolved is RawContractDemo
 
 
+@pytest.mark.parametrize(
+    ("table", "classes", "found"),
+    [
+        ("raw.orders", ["OrdersArchive", "Orders"], "Orders"),
+        ("raw.orders", ["OrdersArchive", "RawOrdersSchema"], "RawOrdersSchema"),
+        ("raw.orders", ["OrderSchema", "OrderLineSchema"], "OrderSchema"),
+        ("raw.countries", ["CountrySchema"], "CountrySchema"),
+        ("raw.orders", ["OrdersArchive"], None),
+        ("raw.id", ["CustomerIds"], None),
+    ],
+)
+def test_a_table_gets_the_schema_of_its_own_name(monkeypatch, table, classes, found) -> None:
+    discovery = SimpleNamespace(discover_schemas=lambda: {name: name for name in classes})
+    monkeypatch.setattr(schema_migrate_commands, "_resolve_extractor", lambda: discovery)
+    assert schema_migrate_commands._discover_schema_for_table(table) == found
+
+
+def test_two_schemas_that_fit_a_table_are_a_question(monkeypatch) -> None:
+    discovery = SimpleNamespace(
+        discover_schemas=lambda: {"RawOrders": object, "OrdersSchema": object}
+    )
+    monkeypatch.setattr(schema_migrate_commands, "_resolve_extractor", lambda: discovery)
+    with pytest.raises(click.ClickException, match="OrdersSchema, RawOrders"):
+        schema_migrate_commands._discover_schema_for_table("raw.orders")
+
+
 def test_collect_quality_checks_parses_contract_tags(monkeypatch) -> None:
     """Quality check payload includes parsed owner/consumers/sla from tags."""
 

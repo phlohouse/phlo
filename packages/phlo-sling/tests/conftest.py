@@ -22,3 +22,5 @@ def _no_sling_binary_download(
         return
     missing = tmp_path_factory.getbasetemp() / "sling-binary-not-available-in-unit-tests"
     monkeypatch.setenv("SLING_BINARY", str(missing))
+    # The fakes have a run() that answers with a row count, where Phlo runs Sling's command.
+    monkeypatch.setattr("phlo_sling.runtime.run_sling", lambda sling: sling.run())

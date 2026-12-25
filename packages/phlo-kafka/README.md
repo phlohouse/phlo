@@ -20,6 +20,11 @@ incompatible changes halt the consumer, retain the source offsets uncommitted,
 and route the offending records to a dead-letter topic so an explicit schema
 migration is required.
 
+Message values must be JSON objects. A message that is not one, or that has no
+value for the unique key, goes to the dead-letter topic and the rest of the batch
+is written. A message without a value (a deletion marker) is skipped; it does not
+delete the row. When a batch has several messages with one key, the last one wins.
+
 Lineage records the consumed topic/partition/offset ranges with the exact
 output snapshot id.
 
@@ -48,10 +53,17 @@ phlo_kafka_consumer(
     name="events",
     topic_pattern="events",
     destination_table="bronze.events",
-    unique_key=["event_id"],
+    unique_key="event_id",
     group="ingestion",
+    schema={"event_id": "string", "amount": "double"},
+    cron="*/5 * * * *",
 )
 ```
+
+`schema` is optional. It sets column types (`int`, `long`, `float`, `double`,
+`string`, `boolean`, `object` or `array`) and refuses values that do not fit. The
+unique key is one field, except on Polaris with snapshot promotion, where a list
+of fields works too.
 
 ```bash
 phlo kafka status

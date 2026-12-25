@@ -51,6 +51,12 @@ class QueryDeniedError(ForbiddenError):
     """The SQL reads or changes tables that the caller may not."""
 
 
+# The others are about settings or people's access, not about a table.
+TABLE_REFUSALS = frozenset(
+    {"table_query_denied", "table_change_denied", "table_partly_hidden", "table_needs_approval"}
+)
+
+
 @dataclass(frozen=True)
 class DataAccess:
     """What one caller, in the role they work in, may do with an environment's tables."""

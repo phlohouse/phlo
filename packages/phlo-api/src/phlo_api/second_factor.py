@@ -20,7 +20,9 @@ def require_factor_to_change_it(request: Request, changes: Any) -> None:
 
     ``changes`` are written as ``phlo settings set`` takes them.
     """
-    named = {str(change).partition("=")[0] for change in changes or ()}
+    if not isinstance(changes, list | tuple):
+        return  # whoever takes the changes says what is wrong with them
+    named = {str(change).partition("=")[0] for change in changes}
     if _SETTING not in named or not needs_second_factor():
         return
     session = authenticate_request(request).session
