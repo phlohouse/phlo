@@ -219,7 +219,22 @@ def clear(root: Path, already: Collection[str]) -> None:
         _take_away(root, gone)
 
 
-def start(root: Path, wanted: Iterable[str] = ()) -> None:
+def _build(root: Path, services: Iterable[str]) -> None:
+    """Build the images that these services make here, from the files under ``.phlo``."""
+    found = rendered(root)
+    made = [name for name in services if found[name].get("build")]
+    if not made:
+        return
+    click.echo(f"Building {', '.join(made)}...")
+    every = sorted({profile for name in made for profile in found[name].get("profiles") or ()})
+    base = compose_base_cmd(
+        phlo_dir=root / ".phlo", project_name=get_project_name(), profiles=every
+    )
+    if run_compose([*base, "build", *made], capture_output=False).returncode:
+        raise click.ClickException(f"Could not build {', '.join(made)}.")
+
+
+def start(root: Path, wanted: Iterable[str] = (), *, build: bool = False) -> None:
     """Start these tools, or all, with their helpers. Raises NotStarted, or says what lacks."""
     known, found = ServiceDiscovery().discover(), rendered(root)
     wanted = [name for name in wanted if name in found] or names(root)
@@ -231,6 +246,8 @@ def start(root: Path, wanted: Iterable[str] = ()) -> None:
     profiles = tuple(
         sorted({profile for name in services for profile in found[name].get("profiles") or ()})
     )
+    if build:
+        _build(root, services)
     click.echo("")
     click.echo(f"Starting in containers: {', '.join(wanted)}...")
     phlo_dir, project_name = root / ".phlo", get_project_name()

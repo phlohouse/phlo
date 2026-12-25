@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
@@ -346,7 +346,21 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
     return result
 
 
-def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | None = None) -> None:
+def refuse_options(names: Collection[str], options: Mapping[str, object]) -> None:
+    """Refuse the options for containers. ``--build`` is for the tools, when there are any."""
+    given = dict(options)
+    if given.get("--build") and containers_in(_selected(names or _enabled(Path.cwd()))):
+        del given["--build"]
+    processes.refuse_container_options(given)
+
+
+def start(
+    names: Iterable[str] = (),
+    *,
+    detach: bool = True,
+    timeout: float | None = None,
+    build: bool = False,
+) -> None:
     """Start the named services, or all that are enabled, with what they need."""
     root = Path.cwd()
     names = list(names)
@@ -381,7 +395,7 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
     start_with_services(root, {service.name for service in services})
     if tools:
         # After the processes, which they may need, and which run without any engine.
-        container_tools.start(root, tools)
+        container_tools.start(root, tools, build=build)
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:

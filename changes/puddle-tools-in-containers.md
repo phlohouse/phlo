@@ -13,3 +13,4 @@
 - phlo: restoring a backup of a puddle no longer replaces the lock of the running helper, which left several
   helpers running and the pages for changes waiting
 - phlo-postgres: a puddle's PostgreSQL starts again after a backup was restored as root
+- phlo-api: a notebook whose Python cannot start says why, instead of "Internal Server Error"

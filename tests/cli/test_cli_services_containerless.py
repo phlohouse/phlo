@@ -390,7 +390,7 @@ class _Engine:
 
     def __init__(self, root: Path) -> None:
         self.root, self.up, self.missing = root, set[str](), None
-        self.fails = False
+        self.fails, self.built = False, list[list[str]]()
 
     def start(self, *, service_names: list[str], **_kwargs: object) -> None:
         if self.fails:
@@ -398,6 +398,9 @@ class _Engine:
         self.up |= set(service_names)
 
     def compose(self, command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if "build" in command:
+            self.built.append(command[command.index("build") + 1 :])
+            return subprocess.CompletedProcess(command, int(self.fails), "", "")
         assert "down" in command, command
         self.up.clear()
         return subprocess.CompletedProcess(command, 0, "", "")
@@ -542,6 +545,24 @@ def test_without_such_a_tool_nothing_asks_for_an_engine(
     ):
         done = _phlo("services", *command)
         assert done.exit_code == 0, done.output
+
+
+def test_build_makes_the_images_of_tools(project: Path, engine: _Engine, services) -> None:
+    services["notes"] = replace(services["notes"], build={"context": "./notes"})
+    _phlo("services", "add", "notes")
+    assert engine.built == []
+
+    started = _phlo("services", "start", "--build", "--service", "notes")
+    assert started.exit_code == 0, started.output
+    assert _phlo("services", "restart", "--build").exit_code == 0
+    assert engine.built == [["notes"], ["notes"]]
+    # A process has no image to build.
+    refused = _phlo("services", "start", "--build", "--service", "store")
+    assert refused.exit_code == 2 and "--build needs containers" in refused.output
+
+    engine.fails = True
+    failed = _phlo("services", "start", "--build")
+    assert failed.exit_code == 1 and "Could not build notes." in failed.output
 
 
 @pytest.mark.parametrize("clears", [True, False])
