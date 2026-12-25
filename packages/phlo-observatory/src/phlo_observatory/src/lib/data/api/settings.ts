@@ -1,7 +1,7 @@
 /** Translates, validates, and persists Observatory administration settings. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { phloApi } from './client'
+import { PhloApiError, phloApi } from './client'
 import { forAdmins } from './host'
 
 const settingValueSchema = z.union([
@@ -226,16 +226,16 @@ function encode(settings: Settings): Record<string, string | boolean> {
 }
 
 function settingsError(error: unknown): never {
-  const message = error instanceof Error ? error.message : ''
-  if (message.includes('(403)'))
+  const status = error instanceof PhloApiError ? error.status : null
+  if (status === 403)
     throw new Error(
       'Permission denied. An admin session is required to manage settings.',
     )
-  if (message.includes('(401)'))
+  if (status === 401)
     throw new Error('Your authenticated session has expired. Sign in again.')
-  if (message.includes('(409)'))
+  if (status === 409)
     throw new Error(
-      'Settings changed since this page loaded. Reload the saved settings before trying again.',
+      'Someone else changed the settings. This page has them now, with your changes still in it. Look again, then save.',
     )
   throw error
 }

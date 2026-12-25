@@ -387,20 +387,22 @@ def start(
     services = [item for item in services if item.name not in tools]
     show = any(service.name == "observatory" for service in services)
     # Wait for the dashboard before following: following only ends with Ctrl-C.
-    if services:
-        _start_native_processes(
-            services,
-            get_project_name(),
-            uuid4().hex,
-            True,
-            True,
-            lambda _names: None,
-            ready_timeout=timeout,
-        )
     from phlo.cli.commands.helper import start_with_services
 
-    # Observatory asks it for what only this machine can do.
-    start_with_services(root, {service.name for service in services})
+    try:
+        if services:
+            _start_native_processes(
+                services,
+                get_project_name(),
+                uuid4().hex,
+                True,
+                True,
+                lambda _names: None,
+                ready_timeout=timeout,
+            )
+    finally:
+        # Observatory asks it for what only this machine can do, also when a service fails.
+        start_with_services(root, {service.name for service in services})
     if tools:
         # After the processes, which they may need, and which run without any engine.
         container_tools.start(root, tools, build=build)

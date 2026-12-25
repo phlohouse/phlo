@@ -50,6 +50,7 @@ def schedule_report(root: Path, config: BackupConfig) -> dict[str, Any]:
     report = schedule.health(config.schedule, schedule.read_last_run(root))
     report["installed"] = entry.entry is not None
     report["scheduler"] = entry.scheduler
+    report["why_not"] = entry.why_not
     installed = schedule.installed_expression(entry.entry) if entry.scheduler == "cron" else None
     if config.schedule and not entry.entry:
         report["problem"] = (

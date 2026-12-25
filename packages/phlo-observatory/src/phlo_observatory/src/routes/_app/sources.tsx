@@ -8,6 +8,7 @@ import {
 import { UploadIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getSourceKinds, getSources } from '@/lib/data/api/sources'
+import { getBranchesPage } from '@/lib/data/api/branches'
 import { optionalRead } from '@/lib/data/api/client'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
@@ -32,13 +33,15 @@ export const Route = createFileRoute('/_app/sources')({
   validateSearch: z.object({
     tab: z
       .enum(['connected', 'add', 'upload', 'loads', 'retained'])
-      .default('connected'),
-    archived: z.boolean().optional(),
+      .default('connected')
+      .catch('connected'),
+    archived: z.boolean().optional().catch(undefined),
     upload: z
       .string()
       .regex(/^[a-f0-9]{32}$/)
-      .optional(),
-    cursor: z.string().optional(),
+      .optional()
+      .catch(undefined),
+    cursor: z.string().optional().catch(undefined),
     /** The source beside the list. */
     pick: z.string().optional().catch(undefined),
   }),
@@ -49,34 +52,48 @@ export const Route = createFileRoute('/_app/sources')({
     tab: search.tab,
     archived: search.archived,
   }),
-  loader: async ({ deps }) => ({
-    ...(await getSources({ data: { env: deps.env, cursor: deps.cursor } })),
-    kinds: await readSourceKinds(),
-    loads:
-      deps.tab === 'loads' ? await getLoads({ data: { env: deps.env } }) : null,
-    retained:
-      deps.tab === 'retained'
-        ? await listCsvUploads({
-            data: { env: deps.env, include_archived: deps.archived },
+  loader: async ({ deps }) => {
+    // Without branches there is nothing to try a load on: the file becomes a table.
+    if (deps.tab === 'upload' && !(await hasBranches(deps.env)))
+      throw redirect({
+        to: '/file-tables/new',
+        search: { env: deps.env, upload: deps.upload },
+      })
+    return {
+      ...(await getSources({ data: { env: deps.env, cursor: deps.cursor } })),
+      kinds: await readSourceKinds(),
+      loads:
+        deps.tab === 'loads'
+          ? await getLoads({ data: { env: deps.env } })
+          : null,
+      retained:
+        deps.tab === 'retained'
+          ? await listCsvUploads({
+              data: { env: deps.env, include_archived: deps.archived },
+            })
+          : null,
+      upload: deps.upload
+        ? await getCsvUploadForNavigation({
+            data: { env: deps.env, upload_id: deps.upload },
+          }).then((upload) => {
+            if (upload === null)
+              throw redirect({
+                to: '/sources',
+                search: { env: deps.env, tab: 'retained', archived: true },
+              })
+            return upload
           })
         : null,
-    upload: deps.upload
-      ? await getCsvUploadForNavigation({
-          data: { env: deps.env, upload_id: deps.upload },
-        }).then((upload) => {
-          if (upload === null)
-            throw redirect({
-              to: '/sources',
-              search: { env: deps.env, tab: 'retained', archived: true },
-            })
-          return upload
-        })
-      : null,
-  }),
+    }
+  },
   head: () => ({ meta: [{ title: 'Sources · phlo' }] }),
   pendingComponent: PageSkeleton,
   component: SourcesPage,
 })
+async function hasBranches(env: string) {
+  const read = await optionalRead(getBranchesPage({ data: { env } }))
+  return read.state !== 'available' || read.data.branches.length > 0
+}
 function hasUploadKind(kinds: Awaited<ReturnType<typeof readSourceKinds>>) {
   return (
     kinds.state === 'available' &&

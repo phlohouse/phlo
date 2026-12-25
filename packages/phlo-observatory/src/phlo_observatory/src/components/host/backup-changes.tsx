@@ -5,7 +5,7 @@ import { CheckLine } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { cronFor, dailyAt } from '@/lib/backups'
+import { becomes, cronFor, dailyAt } from '@/lib/backups'
 import { getActivityRuns } from '@/lib/data/api/activity'
 import { dayAndClock } from '@/lib/time'
 import { counted, memory } from '@/lib/words'
@@ -108,7 +108,7 @@ function create(found: Backups): HostChange {
     details: {},
     title: 'Back up the lakehouse now',
     changes: [
-      `Tables, run history, settings and passwords are copied, all from the same moment.${
+      `Tables, run history, passwords, settings and who may do what are copied, all from the same moment.${
         size
           ? ` The last backup took ${memory(size, null)}, and ${memory(found.free_bytes, null)} is free.`
           : ''
@@ -172,12 +172,12 @@ function Restore({
         details: { backup: id, keep_current: keep },
         title: `Go back to ${when}`,
         changes: [
-          'Tables, run history, settings and passwords become what they were then, all from the same moment.',
+          ...becomes(backup),
           lost,
           'Everything stops while this goes on, these pages too. They come back when it is done.',
         ],
         stays: [
-          'Files you keep in git, such as models and pipelines.',
+          'Models and pipelines. Those go back with git.',
           'The backups you have.',
         ],
         command: `phlo restore ${id} --confirm ${id}${keep ? ' --keep-current' : ''}`,

@@ -76,6 +76,19 @@ it('follows the change, also while the pages are away', async () => {
   expect(screen.queryByRole('button', { name: /trino/ })).toBeNull()
 })
 
+it('says so when nobody is there to finish it', async () => {
+  api.getHostJob.mockResolvedValue({
+    ...job,
+    state: 'running',
+    left_alone: true,
+  })
+  show()
+  await userEvent.click(screen.getByRole('button', { name: 'Restart trino' }))
+  await screen.findByText(/stopped before this was/, {}, { timeout: 5000 })
+  expect(screen.getByText('uv run phlo helper start')).toBeTruthy()
+  expect(screen.queryByText(/It goes on/)).toBeNull()
+})
+
 it('says why it failed and lets someone try again', async () => {
   api.getHostJob.mockResolvedValue({
     ...job,

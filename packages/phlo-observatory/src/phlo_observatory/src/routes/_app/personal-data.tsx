@@ -36,7 +36,7 @@ import {
 import { ago } from '@/lib/time'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, errorWords, listed } from '@/lib/words'
+import { are, counted, errorWords, listed } from '@/lib/words'
 import type { PersonalAsk } from '@/components/access/personal-data'
 import type { AdminAccess } from '@/lib/data/api/admin'
 import type { PersonalColumn, PersonalData } from '@/lib/data/api/personal-data'
@@ -63,20 +63,39 @@ type Table = {
   table: string
   columns: Array<PersonalColumn>
   cleared: Array<string>
+  hidden: Array<string>
 }
 
 function byTable(found: PersonalData): Array<Table> {
   const tables = new Map<string, Table>()
   const of = (table: string) => {
-    const known = tables.get(table) ?? { table, columns: [], cleared: [] }
+    const known = tables.get(table) ?? {
+      table,
+      columns: [],
+      cleared: [],
+      hidden: [],
+    }
     tables.set(table, known)
     return known
   }
   for (const column of found.columns) of(column.table).columns.push(column)
   for (const { table, column } of found.not_personal)
     of(table).cleared.push(column)
+  for (const { table, column } of found.hidden) of(table).hidden.push(column)
   return [...tables.values()]
 }
+
+const decisions = ({ cleared, hidden }: Table) =>
+  [
+    hidden.length
+      ? `${listed(hidden)} ${are(hidden.length, 'is', 'are')} hidden`
+      : '',
+    cleared.length
+      ? `${listed(cleared)} ${are(cleared.length, 'is', 'are')} not personal data`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(', ')
 
 function PersonalDataPage() {
   const { found, access, now } = Route.useLoaderData()
@@ -210,7 +229,7 @@ function Tables({
     >
       {row.columns.length
         ? listed([...new Set(row.columns.map(({ called }) => called))])
-        : `${listed(row.cleared)} ${row.cleared.length === 1 ? 'is' : 'are'} not personal data`}
+        : decisions(row)}
     </PickLine>
   )
   return (
@@ -283,7 +302,7 @@ function TablePane({
   next?: () => void
   onBack: () => void
 }) {
-  const { table, columns, cleared } = row
+  const { table, columns, cleared, hidden } = row
   return (
     <>
       <PickHeader
@@ -308,31 +327,73 @@ function TablePane({
           />
         </Block>
       ) : null}
+      {hidden.length ? (
+        <Block title="Hidden">
+          <Columns
+            label={`Columns of ${table} that are hidden`}
+            columns={hidden}
+            can={can}
+            does={{
+              words: 'Show it again',
+              names: (column) => `Show ${column} again`,
+            }}
+            onDo={(column) => onAsk({ what: 'show', table, column })}
+          />
+        </Block>
+      ) : null}
       {cleared.length ? (
         <Block title="Not personal data, someone said">
-          <Lines label={`Columns of ${table} that are not personal data`}>
-            {cleared.map((column) => (
-              <Line
-                key={column}
-                aside={
-                  <Button
-                    variant="link"
-                    disabled={!can}
-                    aria-label={`Suggest ${column} again`}
-                    onClick={() =>
-                      onAsk({ what: 'suggest', table, columns: [column] })
-                    }
-                  >
-                    Suggest it again
-                  </Button>
-                }
-              >
-                <span className="font-mono text-[12.5px]">{column}</span>
-              </Line>
-            ))}
-          </Lines>
+          <Columns
+            label={`Columns of ${table} that are not personal data`}
+            columns={cleared}
+            can={can}
+            does={{
+              words: 'Suggest it again',
+              names: (column) => `Suggest ${column} again`,
+            }}
+            onDo={(column) =>
+              onAsk({ what: 'suggest', table, columns: [column] })
+            }
+          />
         </Block>
       ) : null}
     </>
+  )
+}
+
+/** Columns that someone decided about, each with a way to take that back. */
+function Columns({
+  label,
+  columns,
+  can,
+  does,
+  onDo,
+}: {
+  label: string
+  columns: Array<string>
+  can: boolean
+  does: { words: string; names: (column: string) => string }
+  onDo: (column: string) => void
+}) {
+  return (
+    <Lines label={label}>
+      {columns.map((column) => (
+        <Line
+          key={column}
+          aside={
+            <Button
+              variant="link"
+              disabled={!can}
+              aria-label={does.names(column)}
+              onClick={() => onDo(column)}
+            >
+              {does.words}
+            </Button>
+          }
+        >
+          <span className="font-mono text-[12.5px]">{column}</span>
+        </Line>
+      ))}
+    </Lines>
   )
 }

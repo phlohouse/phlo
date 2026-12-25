@@ -270,7 +270,7 @@ function TableList({
                     key={table.table}
                     mark={<StateMark tone={isUntidy(table) ? 'warn' : 'ok'} />}
                     title={table.table}
-                    when={size(whole(table))}
+                    when={whole(table) ? size(whole(table)) : 'No files'}
                     picked={table.table === picking.id}
                     onPick={() => open(table.table)}
                   >

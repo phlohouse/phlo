@@ -14,6 +14,7 @@ from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
 
 from phlo_api import security_manifest
 from phlo_api.api import v1_branch_workflows, v1_jobs
+from phlo_api.api.operation_controls import NothingChanged
 from phlo_api.main import app
 
 
@@ -430,7 +431,10 @@ def _enable_branch_mutations(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
     async def replay(**kwargs):
-        result = await kwargs["execute"]()
+        try:
+            result = await kwargs["execute"]()
+        except NothingChanged as exc:
+            raise exc.error from exc
         if kwargs.get("audit") is not None:
             kwargs["audit"](result)
         return result

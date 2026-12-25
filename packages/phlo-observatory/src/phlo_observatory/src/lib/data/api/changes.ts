@@ -1,7 +1,7 @@
 /** Changes to models: what people wrote, how it went on a copy, what reviewers said, and what is live. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, phloApi, query } from './client'
+import { environmentSchema, orNotFound, phloApi, query } from './client'
 import { jobSchema, jobWithLinesSchema } from './host'
 
 const count = z.number().int().nonnegative()
@@ -162,7 +162,7 @@ export const getChanges = createServerFn({ method: 'GET' })
 
 export const getChange = createServerFn({ method: 'GET' })
   .validator(one)
-  .handler(({ data: { env, id } }) => readChange(env, id))
+  .handler(({ data: { env, id } }) => orNotFound(readChange(env, id)))
 
 /** Keep new SQL for a model. The model itself stays as it is. */
 export const startChange = createServerFn({ method: 'POST' })

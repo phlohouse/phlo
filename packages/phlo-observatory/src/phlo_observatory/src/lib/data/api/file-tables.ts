@@ -1,7 +1,13 @@
 /** Tables made from CSV files: make one, check it, keep it up to date, take it back. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, optionalRead, phloApi, query } from './client'
+import {
+  environmentSchema,
+  optionalRead,
+  orNotFound,
+  phloApi,
+  query,
+} from './client'
 import { getAssetDetail, getAssetPreview } from './assets'
 import { csvUploadInput, uploadSchema } from './uploads'
 
@@ -107,15 +113,15 @@ export const getFileTables = createServerFn({ method: 'GET' })
 
 /** The table's files and rules, and what the lakehouse has of it so far. */
 export const getFileTable = createServerFn({ method: 'GET' })
-  .validator(request)
+  // Any name: one that no table can have is not found, as others are.
+  .validator(z.object({ env: environmentSchema, table: z.string().min(1) }))
   .handler(async ({ data: { env, table } }) => {
-    const file = await phloApi(
-      `api/v1/file-tables/${table}?${query({ env })}`,
-      fileTableSchema,
-      {
-        env,
-        timeoutMs: 30_000,
-      },
+    const file = await orNotFound(
+      phloApi(
+        `api/v1/file-tables/${encodeURIComponent(table)}?${query({ env })}`,
+        fileTableSchema,
+        { env, timeoutMs: 30_000 },
+      ),
     )
     // The orchestrator takes a moment to notice a table that was only just made.
     const known = await optionalRead(
@@ -126,6 +132,7 @@ export const getFileTable = createServerFn({ method: 'GET' })
       file,
       relation: detail?.asset.relation ?? null,
       rows: detail?.asset.row_count ?? null,
+      dropped: detail?.dropped ?? null,
       about: detail && 'about' in detail ? detail.about : null,
     }
   })

@@ -89,7 +89,8 @@ def lake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
         monkeypatch.setattr(module, "get_authorization_backend", lambda: backend)
     monkeypatch.setattr(access_sql, "authenticate_request", signed_in)
 
-    async def ask(auth, kind, details):
+    async def ask(auth, kind, details, *, seal):
+        assert not seal  # The SQL is in the audit log already.
         assert kind == "access.change"
         state.jobs.append({**details, "asked_by": auth["subject"]})
         return {"id": "1"}

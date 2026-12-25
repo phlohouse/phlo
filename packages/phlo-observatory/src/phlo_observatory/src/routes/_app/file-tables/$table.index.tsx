@@ -18,13 +18,14 @@ import {
 import {
   countByKind,
   dateWords,
+  exampleCheck,
   fileTableSummary,
   fromFiles,
   scheduleWords,
   things,
 } from '@/lib/file-tables'
 import { forgetRecent } from '@/lib/recent'
-import { ago, span } from '@/lib/time'
+import { ago, moment, span, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { counted, errorWords, number, sentence } from '@/lib/words'
 import { PageTitle } from '@/components/activity/panel'
@@ -42,6 +43,8 @@ import { FilesLate } from '@/components/file-tables/late'
 import { useLoad } from '@/components/file-tables/use-load'
 import { later } from '@/components/file-tables/later'
 import { RowsGrid } from '@/components/assets/rows'
+import { NoFileTable } from '@/components/file-tables/no-table'
+import { DroppedHere } from '@/components/tables/dropped'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -64,7 +67,7 @@ import type { AssetPreview } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
 
 export const Route = createFileRoute('/_app/file-tables/$table/')({
-  validateSearch: z.object({ run: z.string().optional() }),
+  validateSearch: z.object({ run: z.string().optional().catch(undefined) }),
   loaderDeps: ({ search }) => ({ env: search.env, run: search.run }),
   loader: async ({ params: { table }, deps: { env, run } }) => {
     const [page, story] = await Promise.all([
@@ -91,12 +94,13 @@ export const Route = createFileRoute('/_app/file-tables/$table/')({
   },
   head: ({ params }) => ({ meta: [{ title: `${params.table} · phlo` }] }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: NoFileTable,
   component: FirstTable,
 })
 
 function FirstTable() {
-  const { env, page, story, run, rows } = Route.useLoaderData()
-  const { file, about } = page
+  const { page, story, run, rows } = Route.useLoaderData()
+  const { file } = page
   const state = story?.run.state ?? (run === undefined ? null : 'waiting')
   const going = state === 'running' || state === 'waiting'
   // The table is read again once more after its run, until the catalog knows it.
@@ -109,15 +113,45 @@ function FirstTable() {
         title={<span className="font-mono text-[13px]">{file.table}</span>}
         actions={file.schedule ? undefined : <StepOf step={1} />}
       />
-      {going || settling ? (
-        <Loading file={file} story={story} />
-      ) : state === 'failed' || state === 'cancelled' ? (
-        <NotLoaded env={env} file={file} story={story} />
-      ) : about?.table.updated_at ? (
-        <Loaded env={env} page={page} story={story} rows={rows} />
-      ) : (
-        <NotLoaded env={env} file={file} story={null} />
-      )}
+      {going || settling ? <Loading file={file} story={story} /> : <Settled />}
+    </>
+  )
+}
+
+type Failed = { run?: string; why?: string }
+
+/** The load that failed: the one in the address, or else the table's last one. */
+function failureOf(
+  about: FileTablePage['about'],
+  story: RunStory | null,
+  run: string | undefined,
+): Failed | null {
+  if (run !== undefined)
+    return story?.run.state === 'failed' || story?.run.state === 'cancelled'
+      ? { run, why: story.reason?.title }
+      : null
+  return about?.table.state === 'stopped'
+    ? { run: about.stopped_by?.run_id, why: about.stopped_by?.title }
+    : null
+}
+
+/** How the table is when no load of it is going on. */
+function Settled() {
+  const { env, page, story, run, rows } = Route.useLoaderData()
+  const { file, about, dropped } = page
+  const failed = failureOf(about, story, run)
+  const hasRows = about?.table.updated_at != null
+  if (dropped) return <DroppedHere env={env} dropped={dropped} />
+  if (!failed && hasRows)
+    return <Loaded env={env} page={page} story={story} rows={rows} />
+  return (
+    <>
+      <NotLoaded env={env} file={file} failed={failed} hasRows={hasRows} />
+      {rows ? (
+        <div className="px-3 pb-3 lg:px-4 lg:pb-4">
+          <FirstRows file={file} total={page.rows} rows={rows} />
+        </div>
+      ) : null}
     </>
   )
 }
@@ -163,11 +197,14 @@ function Loading({ file, story }: { file: FileTable; story: RunStory | null }) {
 function NotLoaded({
   env,
   file,
-  story,
+  failed,
+  hasRows,
 }: {
   env: Env
   file: FileTable
-  story: RunStory | null
+  /** The load that failed, with what is known of it. */
+  failed: Failed | null
+  hasRows: boolean
 }) {
   const { doing, error, load } = useLoad(env, file.table)
   const { one, many } = things(file.table)
@@ -176,16 +213,18 @@ function NotLoaded({
     <div className="flex flex-col items-start gap-4 px-3 py-3 lg:p-4">
       <PageTitle
         title={
-          story
+          failed
             ? `${sentence(many)} didn’t load`
             : `${file.table} has not loaded yet`
         }
       >
-        {story
-          ? 'Nothing was saved, so the table is as it was before.'
+        {failed
+          ? hasRows
+            ? 'Nothing was saved, so the table still has the rows of the load before it.'
+            : 'Nothing was saved.'
           : `Its ${counted(file.row_count, one, many)} are ready to go in.`}
       </PageTitle>
-      {story?.reason ? <Notice tone="bad">{story.reason.title}</Notice> : null}
+      {failed?.why ? <Notice tone="bad">{failed.why}</Notice> : null}
       <div className="flex flex-wrap gap-2">
         {wrong ? (
           <Link
@@ -198,20 +237,24 @@ function NotLoaded({
           </Link>
         ) : (
           <Button disabled={doing !== null} onClick={() => void load()}>
-            {doing ? 'Starting the load…' : story ? 'Load it again' : 'Load it'}
+            {doing
+              ? 'Starting the load…'
+              : failed
+                ? 'Load it again'
+                : 'Load it'}
           </Button>
         )}
-        {story ? (
+        {failed?.run ? (
           <Link
             to="/runs/$runId"
-            params={{ runId: story.run.run_id }}
+            params={{ runId: failed.run }}
             search={{ env }}
             className={buttonVariants({ variant: 'outline' })}
           >
             See every step
           </Link>
         ) : null}
-        <TakeBack env={env} file={file} />
+        {hasRows ? null : <Remove env={env} file={file} />}
       </div>
       <Notice tone="bad">{error}</Notice>
     </div>
@@ -219,7 +262,8 @@ function NotLoaded({
 }
 
 function NextStep({ env, file }: { env: Env; file: FileTable }) {
-  const { one, many } = things(file.table)
+  const { many } = things(file.table)
+  const example = exampleCheck(file)
   return file.checks.length ? (
     <NextCard title={`${counted(file.checks.length, 'check')} turned on`}>
       <Quiet className="text-[13px]">
@@ -245,9 +289,8 @@ function NextStep({ env, file }: { env: Env; file: FileTable }) {
   ) : (
     <NextCard title="Next, say what should always be true">
       <Quiet className="text-[13px]">
-        For example, that every {one} has{' '}
-        {file.columns[2]?.name ?? file.columns[0]?.name ?? 'a value'}. phlo
-        checks it each time, so mistakes never reach this table.
+        {example ? `For example, that ${example}. ` : ''}phlo checks it each
+        time, so mistakes never reach this table.
       </Quiet>
       <Link
         to="/file-tables/$table/checks"
@@ -271,13 +314,12 @@ function NextStep({ env, file }: { env: Env; file: FileTable }) {
 
 function About({
   env,
-  file,
-  rows,
+  page: { file, rows, about },
 }: {
   env: Env
-  file: FileTable
-  rows: number | null
+  page: FileTablePage
 }) {
+  const zone = useTimeZone()
   const { me } = getRouteApi('/_app').useLoaderData()
   return (
     <Beside title="About this table">
@@ -309,7 +351,9 @@ function About({
             'New files',
             file.schedule
               ? scheduleWords(file.schedule)
-              : 'Only when you load it',
+              : about?.next_at
+                ? `With the table’s next load, ${moment(about.next_at, zone, about.observed_at)}`
+                : 'Only when you load it',
           ],
         ]}
       />
@@ -326,7 +370,7 @@ function About({
 
 function Loaded({
   env,
-  page: { file, about, rows: tableRows, relation },
+  page,
   story,
   rows,
 }: {
@@ -336,6 +380,7 @@ function Loaded({
   rows: Later<AssetPreview> | null
 }) {
   const { workspaceFeatures } = getRouteApi('/_app').useLoaderData()
+  const { file, about, rows: tableRows, relation } = page
   const took = story?.run.duration_seconds
   const only = file.files.length === 1 && !file.schedule
   const kinds =
@@ -348,12 +393,13 @@ function Loaded({
       next={
         <>
           <NextStep env={env} file={file} />
-          <About env={env} file={file} rows={tableRows} />
+          <About env={env} page={page} />
           <Beside title="Something look wrong?">
             <Quiet>
-              Take it back and nothing is left behind. Your files are kept.
+              You can remove the table, with every load of it. Your files are
+              kept.
             </Quiet>
-            <TakeBack env={env} file={file} />
+            <Remove env={env} file={file} />
           </Beside>
         </>
       }
@@ -370,14 +416,16 @@ function Loaded({
           title={
             only
               ? `Your table ${file.table} is ready`
-              : `${file.table} is up to date`
+              : about?.table.state === 'late'
+                ? `${file.table} is behind`
+                : `${file.table} is up to date`
           }
         >
-          {fileTableSummary(file)}
+          {fileTableSummary(file, tableRows)}
         </PageTitle>
         <FilesLate file={file} />
       </div>
-      {rows ? <FirstRows file={file} rows={rows} /> : null}
+      {rows ? <FirstRows file={file} total={tableRows} rows={rows} /> : null}
       {kinds ? <Kinds env={env} {...kinds} /> : null}
     </WithNext>
   )
@@ -385,11 +433,15 @@ function Loaded({
 
 function FirstRows({
   file,
+  total,
   rows,
 }: {
   file: FileTable
+  /** How many rows the table has, when the lakehouse says. */
+  total: number | null
   rows: Later<AssetPreview>
 }) {
+  const all = total ?? file.row_count
   const [answer, setAnswer] = React.useState<Awaited<typeof rows> | null>(null)
   React.useEffect(() => {
     let wanted = true
@@ -434,9 +486,9 @@ function FirstRows({
         hidden={null}
       />
       <Quiet>
-        {shown.length < file.row_count
-          ? `${shown.length} of ${counted(file.row_count, 'row')}.`
-          : `All ${counted(file.row_count, 'row')}.`}
+        {shown.length < all
+          ? `${shown.length} of ${counted(all, 'row')}.`
+          : `All ${counted(all, 'row')}.`}
       </Quiet>
     </section>
   )
@@ -475,7 +527,7 @@ function Kinds({
   )
 }
 
-function TakeBack({ env, file }: { env: Env; file: FileTable }) {
+function Remove({ env, file }: { env: Env; file: FileTable }) {
   const navigate = useNavigate()
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
@@ -498,7 +550,7 @@ function TakeBack({ env, file }: { env: Env; file: FileTable }) {
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        Undo this load
+        Remove this table
       </Button>
       <Dialog
         open={open}
@@ -506,12 +558,12 @@ function TakeBack({ env, file }: { env: Env; file: FileTable }) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Take {file.table} back?</DialogTitle>
+            <DialogTitle>Remove {file.table}?</DialogTitle>
           </DialogHeader>
           <DialogBody className="flex flex-col gap-3 text-[13px] leading-normal">
             <p className="m-0">
-              The table goes, with its checks and its schedule. Anyone who asks
-              for it no longer finds it.
+              The table goes with every row in it, its checks and its schedule.
+              Anyone who asks for it no longer finds it.
             </p>
             <p className="m-0">
               Your {counted(file.files.length, 'file')} stay in the project,
@@ -532,7 +584,7 @@ function TakeBack({ env, file }: { env: Env; file: FileTable }) {
               disabled={busy}
               onClick={() => void undo()}
             >
-              {busy ? 'Taking it back…' : 'Take it back'}
+              {busy ? 'Removing it…' : 'Remove it'}
             </Button>
           </DialogFooter>
         </DialogContent>

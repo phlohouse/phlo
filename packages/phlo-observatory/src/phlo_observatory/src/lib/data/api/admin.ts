@@ -120,8 +120,11 @@ const auditRecordSchema = z.object({
 const auditPageSchema = z.object({
   surface: z.string(),
   items: z.array(auditRecordSchema),
-  next_after: z.number().int().nullable(),
-  scan_truncated: z.boolean(),
+  next_before: z.number().int().nullable(),
+  total: z.number().int().nonnegative(),
+  actors: z.array(z.string()),
+  actions: z.array(z.string()),
+  recording: z.boolean(),
 })
 const verificationSchema = z.object({
   surface: z.string(),
@@ -236,7 +239,7 @@ const auditFilters = z.object({
   actor_subject: z.string().min(1).optional(),
   action: z.string().min(1).optional(),
   signed_only: z.boolean().optional(),
-  after: z.number().int().nonnegative().optional(),
+  before: z.number().int().positive().optional(),
 })
 function auditQuery(data: z.infer<typeof auditFilters>) {
   const query = new URLSearchParams({ surface: 'phlo-api' })

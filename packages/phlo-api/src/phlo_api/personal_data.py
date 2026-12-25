@@ -74,6 +74,8 @@ class Found:
     suggestions: list[Suggestion]
     # Cleared columns that the tables still have, as table and column.
     cleared: list[tuple[str, str]]
+    # Columns that a rule hides from someone, the same way.
+    hidden: list[tuple[str, str]]
     # Tables that values were read of, out of those that were asked about.
     read: int
     tables: int
@@ -185,6 +187,12 @@ async def found(access: DataAccess, table: str | None = None) -> Found:
             for name, columns in sorted(held.items())
             for column in columns
             if column.lower() in decided.cleared(name)
+        ],
+        hidden=[
+            (name, column)
+            for name, columns in sorted(held.items())
+            for column in columns
+            if column.lower() in decided.hidden(name)
         ],
         read=sum(1 for name in held if name in kept and not kept[name].get("unread")),
         tables=len(held),

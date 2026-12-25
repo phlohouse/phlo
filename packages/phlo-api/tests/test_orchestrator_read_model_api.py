@@ -277,6 +277,28 @@ def test_actions_go_to_the_model(airflowish):
     assert model.run.status == "QUEUED"
 
 
+def test_a_job_says_which_days_it_can_run_for(airflowish, monkeypatch):
+    http, model = airflowish
+    path = "/api/v1/jobs/phlo_orders/partitions?env=prod"
+    listed = http.get(path).json()
+    assert (listed["keys"][-1], listed["default_key"]) == ("2026-12-14", "2026-12-16")
+    launch = {"idempotency_key": "day", "dry_run": False, "confirmed": True}
+    refused = http.post(
+        "/api/v1/jobs/phlo_orders/launch?env=prod", json={**launch, "partition_key": "yesterday"}
+    )
+    assert (refused.status_code, model.launched) == (422, [])
+    started = http.post(
+        "/api/v1/jobs/phlo_orders/launch?env=prod", json={**launch, "idempotency_key": "newest"}
+    )
+    assert started.status_code == 200, started.text
+
+    async def not_listed(asset_key):
+        raise OrchestratorActionRefused("Partitions of kind 'static' are not listed.")
+
+    monkeypatch.setattr(model, "list_partitions", not_listed)
+    assert http.get(path).json()["keys"] is None
+
+
 def test_an_asset_several_jobs_can_run_uses_the_first_of_them(airflowish, monkeypatch):
     http, model = airflowish
     [orders] = asyncio.run(model.list_assets())

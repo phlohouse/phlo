@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (313)
+## Endpoints (315)
 
 ### action-availability
 
@@ -35,8 +35,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/admin/access` | Change who may do what, with statements such as `GRANT ROLE analyst TO USER anna`. |
-| `GET /api/v1/admin/audit/export` | Download the audit records that a search finds. |
-| `GET /api/v1/admin/audit/records` | Search the audit records: who did what, and when. |
+| `GET /api/v1/admin/audit/export` | Download the audit records that a search finds, the oldest first. |
+| `GET /api/v1/admin/audit/records` | Search the audit records: who did what, and when. The newest come first. |
 | `GET /api/v1/admin/audit/verify` | Check that nobody changed the audit records. |
 | `POST /api/v1/admin/packages/{package_name}/install` | Install a package, following a plan that you confirmed. |
 | `POST /api/v1/admin/packages/{package_name}/install-plan` | Say what installing a package would change, without installing it. |
@@ -65,6 +65,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/assets/{asset_id}/audits` | Propose a new quality check as a change to review. Nothing is installed. |
 | `GET /api/v1/assets/{asset_id}/audits/{proposal_id}` | Read a proposed quality check. |
 | `POST /api/v1/assets/{asset_id}/audits/{proposal_id}/pull-request` | Open a draft pull request for a proposed quality check. |
+| `POST /api/v1/assets/{asset_id}/audits/{proposal_id}/save` | Save a proposed quality check in the project. It runs with the table's next load. |
 | `POST /api/v1/assets/{asset_id}/audits/{proposal_id}/test` | Try a proposed quality check on at most 100 real rows. |
 | `POST /api/v1/assets/{asset_id}/backfill` | Start runs for past partitions of one asset. |
 | `GET /api/v1/assets/{asset_id}/checks` | List the quality checks of one asset, with their latest results. |
@@ -345,6 +346,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/jobs` | List the jobs. |
 | `GET /api/v1/jobs/{job_id}` | Describe one job. |
 | `POST /api/v1/jobs/{job_id}/launch` | Start a run of one job. |
+| `GET /api/v1/jobs/{job_id}/partitions` | List the days, or other partitions, that a run of one job can be for. |
 | `GET /api/v1/jobs/{job_id}/patterns` | List failures and slow runs that keep coming back in one job. |
 | `GET /api/v1/jobs/{job_id}/schedules` | List the schedules that start one job. |
 | `GET /api/v1/jobs/{job_id}/summary` | Count the recent runs of one job by result and by how long they took. |
@@ -498,7 +500,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | --- | --- |
 | `POST /api/v1/queries` | Run SQL: a query, or a change to the tables that your role lets you change. |
 | `POST /api/v1/queries/explain` | Show how the engine would run a query, without running it. |
-| `GET /api/v1/queries/history` | List the queries that finished. Their SQL and rows are left out. |
+| `GET /api/v1/queries/history` | List the queries that finished, with your own SQL. That of others is left out. |
 | `GET /api/v1/queries/saved` | List the saved queries. |
 | `POST /api/v1/queries/saved` | Save a query. |
 | `DELETE /api/v1/queries/saved/{query_id}` | Delete a saved query. |
@@ -684,7 +686,7 @@ The 67 `/api/observatory` addresses were removed in `0.20.0` ([ADR 0053](../arch
 | `GET /api/observatory/asset-graph/neighbors` | `GET /api/v1/assets/{asset_id}/neighbors` | The `asset_key` query parameter becomes the path. Requires `env`. |
 | `GET /api/observatory/assets` | `GET /api/v1/assets` | Requires `env`. |
 | `GET /api/observatory/assets/{asset_id}` | `GET /api/v1/assets/{asset_id}` | Requires `env`. |
-| `POST /api/observatory/assets/{asset_id}/backfill` | `POST /api/v1/assets/{asset_id}/backfill` | Requires `env`, `job_name`, `partition_set_name` and an idempotency key. A live backfill requires `confirmed: true`. |
+| `POST /api/observatory/assets/{asset_id}/backfill` | `POST /api/v1/assets/{asset_id}/backfill` | Requires `env`, `job_name` and an idempotency key. A live backfill requires `confirmed: true`. |
 | `GET /api/observatory/assets/{asset_id}/materializations` | `GET /api/v1/assets/{asset_id}/materializations` | Requires `env`. Returns a page with `items` and `next_cursor`. |
 | `POST /api/observatory/assets/{asset_id}/materialize` | `POST /api/v1/assets/{asset_id}/materialize` | Requires `env`, one of the asset's `job_name`s and an idempotency key. |
 | `GET /api/observatory/assets/{asset_id}/partitions` | `GET /api/v1/assets/{asset_id}/partitions` | Requires `env`. Returns a page with `items` and `next_cursor`. |

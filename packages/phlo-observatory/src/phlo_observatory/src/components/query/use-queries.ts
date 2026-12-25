@@ -4,14 +4,16 @@ import { useRouter } from '@tanstack/react-router'
 import { firstRows, nearTables } from '@/lib/pick-tables'
 import { changesRole, keepRole } from '@/lib/data/api/role'
 import { readRoleChange } from '@/lib/data/api/core'
-import { errorWords } from '@/lib/words'
+import { counted, errorWords } from '@/lib/words'
 import {
   applySavedQueryToDraft,
   closeQueryTab,
   isCurrentQueryResponse,
   openQueryTable,
+  restoreQueryDrafts,
   restoreQueryWorkspace,
   storeQueryWorkspace,
+  withQueryTab,
 } from '@/lib/query-workspace'
 import { restoreQueryView } from '@/lib/data/api/query-view'
 import {
@@ -19,14 +21,16 @@ import {
   deleteSavedQuery,
   downloadQueryCsv,
   explainQuery,
-  getQuerySession,
-  saveQuery,
+  followQuery,
+  getSavedQueries,
+  keepQuery,
   submitQuery,
+  submitWholeQuery,
 } from '@/lib/data/api/query'
 import type { PickTable } from '@/lib/pick-tables'
 import type { QuerySession, SavedQuery } from '@/lib/data/api/query'
 import type { QueryView } from '@/lib/data/api/query-view'
-import type { QueryTab } from '@/lib/query-workspace'
+import type { QueryTab, QueryWorkspace } from '@/lib/query-workspace'
 
 export type View = 'results' | 'chart' | 'pivot' | 'plan'
 
@@ -36,6 +40,15 @@ const over = new Set<QuerySession['status']>([
   'cancelled',
 ])
 const freshId = () => `new-${crypto.randomUUID()}`
+/** So often in a row a question about a running query may go unanswered. */
+const mostMisses = 5
+const lost =
+  'phlo’s API started again while this ran, so its answer is gone. Run it again.'
+
+const pause = (ms: number) =>
+  new Promise((resolve) => window.setTimeout(resolve, ms))
+
+const asksForPlan = (sql: string) => /^\s*explain\b/i.test(sql)
 
 /** "Query 3": the first number that no open query has. */
 export function freeTitle(tabs: Array<Pick<QueryTab, 'name'>>) {
@@ -43,9 +56,9 @@ export function freeTitle(tabs: Array<Pick<QueryTab, 'name'>>) {
     if (!tabs.some((tab) => tab.name === `Query ${n}`)) return `Query ${n}`
 }
 
-function firstTab(sql: string | undefined, tables: Array<PickTable>): QueryTab {
+function firstTab(tables: Array<PickTable>): QueryTab {
   const table = nearTables(tables, []).tables.at(0) ?? tables.at(0)
-  return sql === undefined && table
+  return table
     ? {
         id: 'new-initial',
         name: table.name,
@@ -53,13 +66,52 @@ function firstTab(sql: string | undefined, tables: Array<PickTable>): QueryTab {
         mode: 'results',
         table: table.sql,
       }
-    : {
-        id: 'new-initial',
-        name: 'Query 1',
-        sql: sql ?? 'select 1',
-        mode: 'results',
-      }
+    : { id: 'new-initial', name: 'Query 1', sql: 'select 1', mode: 'results' }
 }
+
+const savedTab = (query: SavedQuery): QueryTab => ({
+  id: query.id,
+  name: query.name,
+  sql: query.sql,
+  saved: query,
+  mode: 'results',
+  view: restoreQueryView(query.metadata),
+})
+
+/** What the page starts with: what was open, and what a link asks for in front of it. */
+function begin(
+  open: QueryWorkspace<QueryTab> | undefined,
+  {
+    sql,
+    savedId,
+    saved,
+    tables,
+  }: {
+    sql?: string
+    savedId?: string
+    saved: Array<SavedQuery>
+    tables: Array<PickTable>
+  },
+): QueryWorkspace<QueryTab> {
+  const found = saved.find(({ id }) => id === savedId)
+  if (found)
+    return withQueryTab(open, savedTab(found), (tab) => tab.id === found.id)
+  if (sql !== undefined) {
+    const id = open ? freshId() : 'new-initial'
+    const name = freeTitle(open?.tabs ?? [])
+    return withQueryTab(
+      open,
+      { id, name, sql, link: sql, mode: 'results' },
+      (tab) => tab.link === sql,
+    )
+  }
+  if (open) return open
+  const tab = firstTab(tables)
+  return { tabs: [tab], activeId: tab.id }
+}
+
+/** What someone wrote and did not save. */
+const unsaved = (tab: QueryTab) => Boolean(tab.dirty && tab.sql.trim())
 
 export const isRunning = (tab: QueryTab) =>
   tab.session !== undefined && !over.has(tab.session.status)
@@ -78,11 +130,30 @@ function download(text: string, name: string) {
   URL.revokeObjectURL(url)
 }
 
+/** Runs a query again with all its rows. Null when nobody waits for them any more. */
+async function wholeAnswer(env: string, sql: string, wanted: () => boolean) {
+  let now = await submitWholeQuery({ data: { env, sql } })
+  for (let wait = 300; !over.has(now.status); wait *= 1.3) {
+    await pause(Math.min(wait, 1500))
+    if (!wanted()) {
+      void cancelQuery({ data: { env, id: now.id } })
+      return null
+    }
+    const next = await followQuery({ data: { env, id: now.id } })
+    if (!next) throw new Error(lost)
+    now = next
+  }
+  if (!now.result)
+    throw new Error(now.error ?? 'The rows did not come. Try it again.')
+  return now
+}
+
 export function useQueries({
   env,
   actor,
   cacheKey,
   sql,
+  savedId,
   tables,
   saved: loaded,
   can,
@@ -92,6 +163,8 @@ export function useQueries({
   cacheKey: string
   /** What another page asked to open. */
   sql?: string
+  /** The saved query that another page asked to open. */
+  savedId?: string
   tables: Array<PickTable>
   saved: Array<SavedQuery>
   can: { run: boolean; explain: boolean }
@@ -99,11 +172,10 @@ export function useQueries({
   const router = useRouter()
   const [saved, setSaved] = React.useState(loaded)
   React.useEffect(() => setSaved(loaded), [loaded])
+  const asked = { sql, savedId, saved: loaded, tables }
   const [kept] = React.useState(() => {
-    const before = sql === undefined ? restoreQueryWorkspace(cacheKey) : null
-    if (before) return before
-    const tab = firstTab(sql, tables)
-    return { tabs: [tab], activeId: tab.id }
+    const before = restoreQueryWorkspace(cacheKey)
+    return { ...begin(before, asked), inMemory: before !== undefined }
   })
   const [tabs, setTabs] = React.useState<Array<QueryTab>>(kept.tabs)
   const [activeId, setActiveId] = React.useState(kept.activeId)
@@ -125,10 +197,30 @@ export function useQueries({
     [],
   )
 
+  // The server knows nothing of what this browser kept, so it is put back after the first look.
+  const restored = React.useRef(kept.inMemory)
   React.useEffect(() => {
-    if (sql === undefined)
-      storeQueryWorkspace(cacheKey, actor, { tabs, activeId })
-  }, [actor, cacheKey, sql, tabs, activeId])
+    if (restored.current) return
+    restored.current = true
+    const before = restoreQueryDrafts(cacheKey, actor)
+    if (!before) return
+    const next = begin(before, asked)
+    setTabs(next.tabs)
+    setActiveId(next.activeId)
+  }, [])
+  React.useEffect(
+    () => storeQueryWorkspace(cacheKey, actor, { tabs, activeId }),
+    [actor, cacheKey, tabs, activeId],
+  )
+
+  // A reload keeps the SQL, but nobody can tell it from closing the tab, which does not.
+  const wouldLose = tabs.some(unsaved)
+  React.useEffect(() => {
+    if (!wouldLose) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [wouldLose])
 
   React.useEffect(() => {
     const session = tab.session
@@ -136,10 +228,19 @@ export function useQueries({
     let wanted = true
     let timer: number
     let wait = 150
+    let misses = 0
+    const giveUp = (words: string) =>
+      patch(tab.id, {
+        session: { ...session, status: 'failed', error: words },
+        error: words,
+      })
     const ask = async () => {
       try {
-        const next = await getQuerySession({ data: { env, id: session.id } })
+        const next = await followQuery({ data: { env, id: session.id } })
+        if (!wanted) return
+        if (!next) return giveUp(lost)
         if (!isCurrentQueryResponse(wanted, env, next.env)) return
+        misses = 0
         patch(tab.id, { session: next, error: next.error ?? undefined })
         // Most answers come at once, and the slow ones are asked for less often.
         wait = Math.min(wait * 1.5, 1500)
@@ -148,6 +249,8 @@ export function useQueries({
         else if (next.said) void router.invalidate()
       } catch (error) {
         if (!wanted) return
+        misses += 1
+        if (misses >= mostMisses) return giveUp(errorWords(error))
         patch(tab.id, { error: errorWords(error) })
         timer = window.setTimeout(ask, 1500)
       }
@@ -160,21 +263,41 @@ export function useQueries({
   }, [env, patch, router, tab.id, tab.session?.id])
 
   /** Does one thing at a time with a query, and keeps what went wrong with it. */
-  const withTab = async (id: string, work: () => Promise<void>) => {
+  const withTab = async (
+    id: string,
+    work: () => Promise<void>,
+    wrong: (words: string) => Partial<QueryTab> = (error) => ({ error }),
+  ) => {
     if (busy.current.has(id)) return
     busy.current.add(id)
     setPending((items) => [...items, id])
     try {
       await work()
     } catch (error) {
-      if (mounted.current) patch(id, { error: errorWords(error) })
+      if (mounted.current) patch(id, wrong(errorWords(error)))
     } finally {
       busy.current.delete(id)
       setPending((items) => items.filter((item) => item !== id))
     }
   }
 
-  const start = (item: QueryTab, mode: QueryTab['mode'] = 'results') => {
+  /** Saves, deletes or downloads. The answer on the page stays when that fails. */
+  const around = (id: string, work: () => Promise<void>) => {
+    patch(id, { trouble: undefined })
+    return withTab(id, work, (words) => ({ trouble: { words } }))
+  }
+
+  const start = (item: QueryTab, wanted: QueryTab['mode'] = 'results') => {
+    if (!item.sql.trim()) {
+      patch(item.id, {
+        error: 'Write some SQL first.',
+        session: undefined,
+        said: undefined,
+        submittedSql: item.sql,
+      })
+      return Promise.resolve()
+    }
+    const mode = asksForPlan(item.sql) && can.explain ? 'plan' : wanted
     const mayStart =
       changesRole(item.sql) || (mode === 'plan' ? can.explain : can.run)
     if (!mayStart || isRunning(item)) return Promise.resolve()
@@ -199,6 +322,7 @@ export function useQueries({
         submittedSql: item.sql,
         session: undefined,
         error: undefined,
+        trouble: undefined,
         pinnedIncident: undefined,
       })
       const session = await (mode === 'plan' ? explainQuery : submitQuery)({
@@ -225,15 +349,18 @@ export function useQueries({
 
   const openSaved = (query: SavedQuery) => {
     if (tabs.some((item) => item.id === query.id)) setActiveId(query.id)
-    else
-      add({
-        id: query.id,
-        name: query.name,
-        sql: query.sql,
-        saved: query,
-        mode: 'results',
-        view: restoreQueryView(query.metadata),
-      })
+    else add(savedTab(query))
+  }
+
+  /** Opens SQL from the list of what was asked before. */
+  const openText = (text: string) => {
+    const next = withQueryTab(
+      { tabs, activeId },
+      { id: freshId(), name: freeTitle(tabs), sql: text, mode: 'results' },
+      (item) => item.sql === text,
+    )
+    setTabs(next.tabs)
+    setActiveId(next.activeId)
   }
 
   const shutTab = (id: string) => {
@@ -247,24 +374,43 @@ export function useQueries({
     setActiveId(shut.activeId)
   }
 
-  const save = (name: string) =>
-    withTab(tab.id, async () => {
+  /** Puts a query in the list of saved ones, in the place of what it was before. */
+  const list = (query: SavedQuery) =>
+    setSaved((items) => [
+      ...items.filter((item) => item.id !== query.id),
+      query,
+    ])
+
+  const refused = (now: 'changed' | 'gone') =>
+    patch(tab.id, {
+      trouble: {
+        saved: now,
+        words:
+          now === 'gone'
+            ? 'Not saved. Someone deleted this saved query.'
+            : 'Not saved. Someone else changed this query after you opened it.',
+      },
+    })
+
+  /** Saves the query, or a copy of it that leaves the saved one as it is. */
+  const save = (name: string, copy = false) =>
+    around(tab.id, async () => {
       const draft = { ...tab, name }
-      const query = await saveQuery({
+      const before = copy ? undefined : tab.saved
+      const outcome = await keepQuery({
         data: {
           env,
-          id: tab.saved?.id,
-          version: tab.saved?.version,
+          id: before?.id,
+          version: before?.version,
           name,
           sql: tab.sql,
           view: tab.view,
           idempotencyKey: crypto.randomUUID(),
         },
       })
-      setSaved((items) => [
-        ...items.filter((item) => item.id !== query.id),
-        query,
-      ])
+      if (outcome.state !== 'saved') return refused(outcome.state)
+      const { query } = outcome
+      list(query)
       setTabs((items) =>
         items.map((item) =>
           item.id === tab.id
@@ -275,8 +421,61 @@ export function useQueries({
       setActiveId(query.id)
     })
 
+  /** Gives a query another name, and leaves what was changed in it since unsaved. */
+  const rename = (name: string) => {
+    const before = tab.saved
+    if (!before) {
+      patch(tab.id, { name })
+      return Promise.resolve()
+    }
+    return around(tab.id, async () => {
+      const outcome = await keepQuery({
+        data: {
+          env,
+          id: before.id,
+          version: before.version,
+          name,
+          sql: before.sql,
+          view: restoreQueryView(before.metadata),
+          idempotencyKey: crypto.randomUUID(),
+        },
+      })
+      if (outcome.state !== 'saved') return refused(outcome.state)
+      list(outcome.query)
+      patch(tab.id, { name, saved: outcome.query })
+    })
+  }
+
+  /** Opens what someone else saved, and keeps one's own text beside it. */
+  const openTheirs = () =>
+    around(tab.id, async () => {
+      const now = await getSavedQueries({ data: { env } })
+      setSaved(now)
+      const theirs = now.find(({ id }) => id === tab.saved?.id)
+      if (!theirs) return refused('gone')
+      const mine = freshId()
+      setTabs((items) =>
+        items.flatMap((item) =>
+          item.id === tab.id
+            ? [
+                savedTab(theirs),
+                {
+                  ...item,
+                  id: mine,
+                  name: `${item.name}, my text`,
+                  saved: undefined,
+                  trouble: undefined,
+                  dirty: true,
+                },
+              ]
+            : [item],
+        ),
+      )
+      setActiveId(theirs.id)
+    })
+
   const remove = () =>
-    withTab(tab.id, async () => {
+    around(tab.id, async () => {
       if (!tab.saved) return
       const { id, version } = tab.saved
       await deleteSavedQuery({
@@ -302,13 +501,42 @@ export function useQueries({
     }
   }
 
-  const csv = async () => {
-    if (!tab.session) return
+  /** Puts the rows in a file: the ones on the page, or all that the query has. */
+  const csv = async (whole = false) => {
+    const { name, session, submittedSql } = tab
+    if (!session || tab.fetching) return
+    // Saving can give the tab another id while the rows come.
+    const patchIt = (value: Partial<QueryTab>) =>
+      setTabs((items) =>
+        items.map((item) =>
+          item.session?.id === session.id || item.id === tab.id
+            ? { ...item, ...value }
+            : item,
+        ),
+      )
+    patchIt({ trouble: undefined, fetching: true })
     try {
-      const text = await downloadQueryCsv({ data: { env, id: tab.session.id } })
-      if (mounted.current) download(text, `${tab.name}.csv`)
+      const from =
+        whole && submittedSql
+          ? await wholeAnswer(env, submittedSql, () => mounted.current)
+          : session
+      if (!from) return
+      const text = await downloadQueryCsv({ data: { env, id: from.id } })
+      if (!mounted.current) return
+      download(text, `${name}.csv`)
+      if (whole && from.result?.has_more)
+        patchIt({
+          trouble: {
+            words: `The file has the first ${counted(from.result.rows.length, 'row')}. There are more.`,
+          },
+        })
     } catch (error) {
-      if (mounted.current) patch(tab.id, { error: errorWords(error) })
+      if (mounted.current)
+        patchIt({
+          trouble: { words: `Not downloaded. ${errorWords(error)}` },
+        })
+    } finally {
+      if (mounted.current) patchIt({ fetching: undefined })
     }
   }
 
@@ -336,6 +564,7 @@ export function useQueries({
     run: () => start(tab),
     lookAt,
     openSaved,
+    openText,
     close: () => {
       if (
         !tab.dirty ||
@@ -344,6 +573,9 @@ export function useQueries({
         shutTab(tab.id)
     },
     save,
+    rename,
+    openTheirs,
+    forgive: () => patch(tab.id, { trouble: undefined }),
     remove,
     stop,
     csv,

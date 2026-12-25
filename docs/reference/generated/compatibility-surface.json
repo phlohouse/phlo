@@ -13972,7 +13972,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 313,
+    "http_routes": 315,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14111,6 +14111,7 @@
     "POST /api/v1/assets/{asset_id}/audits",
     "GET /api/v1/assets/{asset_id}/audits/{proposal_id}",
     "POST /api/v1/assets/{asset_id}/audits/{proposal_id}/pull-request",
+    "POST /api/v1/assets/{asset_id}/audits/{proposal_id}/save",
     "POST /api/v1/assets/{asset_id}/audits/{proposal_id}/test",
     "POST /api/v1/assets/{asset_id}/backfill",
     "GET /api/v1/assets/{asset_id}/checks",
@@ -14250,6 +14251,7 @@
     "GET /api/v1/jobs",
     "GET /api/v1/jobs/{job_id}",
     "POST /api/v1/jobs/{job_id}/launch",
+    "GET /api/v1/jobs/{job_id}/partitions",
     "GET /api/v1/jobs/{job_id}/patterns",
     "GET /api/v1/jobs/{job_id}/schedules",
     "GET /api/v1/jobs/{job_id}/summary",

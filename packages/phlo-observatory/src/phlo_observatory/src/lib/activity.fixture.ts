@@ -17,6 +17,7 @@ export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
   run_count: 38,
   stopped_count: 38,
   recovered_count: 0,
+  replaced_count: 0,
   gone_count: 0,
   retrying_count: 0,
   never_loaded_count: 0,
@@ -25,10 +26,12 @@ export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
     failed: hour === 23 ? 38 : 0,
   })),
   teams: [
-    { team: 'shop', count: 30, files: 0 },
-    { team: 'finance', count: 8, files: 0 },
+    { team: 'shop', count: 30, files: 0, names: ['raw/orders'] },
+    { team: 'finance', count: 8, files: 0, names: ['raw/refunds'] },
   ],
   affected: ['raw/orders', 'raw/refunds'],
+  missing: [],
+  missing_count: 0,
   jobs: [],
   ...change,
 })
@@ -67,7 +70,7 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
       subject: 'clicks',
       run_count: 6,
       stopped_count: 6,
-      teams: [{ team: 'marketing', count: 6, files: 0 }],
+      teams: [{ team: 'marketing', count: 6, files: 0, names: ['raw/ads'] }],
       affected: ['raw/ads'],
     }),
     reason({

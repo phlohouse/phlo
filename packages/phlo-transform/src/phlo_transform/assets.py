@@ -144,13 +144,16 @@ def _check_name(test_name: str) -> str:
     return test_name.replace(".", "_").replace(" ", "_")
 
 
-def _check_words(test_name: str) -> str:
+def _check_words(test_name: str, key: tuple[str, ...]) -> str:
     """What a test looks for. The tests that a contract makes are only named after it."""
     made = test_name.rpartition(".generated.")[2] if ".generated." in test_name else ""
     if made.startswith("not_null_"):
         return f"{made.removeprefix('not_null_')} is never empty"
     if made.startswith("unique_"):
-        return f"No two rows have the same {made.removeprefix('unique_')}"
+        columns = made.removeprefix("unique_")
+        if len(key) > 1 and columns == "_".join(sorted(key)):
+            columns = f"{', '.join(key[:-1])} and {key[-1]}"
+        return f"No two rows have the same {columns}"
     return f"The test {test_name}"
 
 
@@ -162,7 +165,7 @@ def _check_specs(
             name=_check_name(test.name),
             asset_key=key,
             blocking=True,
-            description=_check_words(test.name),
+            description=_check_words(test.name, model.key),
         )
         for test in workspace.tests_for(model.name)
     ]

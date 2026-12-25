@@ -691,7 +691,6 @@ class PhloApiClient:
         env: Environment,
         *,
         job_name: str | None = None,
-        partition_set_name: str | None = None,
         dry_run: bool = True,
         confirmed: bool = False,
         selection: Literal["explicit", "latest", "all"] = "explicit",
@@ -704,8 +703,6 @@ class PhloApiClient:
             return job
         payload: dict[str, Any] = {
             "job_name": job,
-            # The name an orchestrator gives a job's partitions unless told otherwise.
-            "partition_set_name": partition_set_name or f"{job}_partition_set",
             "selection": selection,
             "dry_run": dry_run,
             "confirmed": confirmed,

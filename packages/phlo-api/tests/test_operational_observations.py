@@ -22,7 +22,7 @@ from phlo_api.api import v1, v1_assets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.observatory_api import observatory_services, settings
 from phlo_api.observatory_api.observatory_models import ObservatoryHealth
-from phlo_api.v1_contract import EnvironmentTarget
+from phlo_api.v1_contract import EnvironmentTarget, ServiceSnapshot
 
 
 @pytest.fixture
@@ -953,6 +953,52 @@ def test_the_services_of_a_stack_without_containers_are_its_processes(monkeypatc
     file.write_text("name: shop\n")
     clear_config_cache()
     assert v1._process_snapshots(target) == {}
+    clear_config_cache()
+
+
+def test_an_api_that_is_a_process_sees_the_other_processes_of_a_stack_with_containers(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    clear_config_cache()
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    state = tmp_path / ".phlo/native-processes.json"
+    state.parent.mkdir()
+    target = EnvironmentTarget(dagster_location="here", nessie_ref="main", compose_project="shop")
+
+    # Numbers of another machine's processes, as a container reads them.
+    state.write_text(json.dumps({"phlo-api": {"pid": 1}, "web": {"pid": os.getpid()}}))
+    assert v1._process_snapshots(target) == {}
+
+    state.write_text(json.dumps({"phlo-api": {"pid": os.getpid()}, "web": {"pid": os.getpid()}}))
+    assert set(v1._process_snapshots(target)) == {"phlo-api", "web"}
+
+    monkeypatch.setattr(
+        v1,
+        "_recorded_service_snapshots",
+        lambda _target: {
+            "volume-setup": ServiceSnapshot(
+                id="volume-setup",
+                status="inactive",
+                observed_at=None,
+                response_time_seconds=None,
+                reason="completed",
+            )
+        },
+    )
+    monkeypatch.setattr(v1, "load_docker_containers", list)
+    stopped = ("stopped", ObservatoryHealth(state="ok", message=""))
+    monkeypatch.setattr(
+        v1,
+        "scoped_service_observations",
+        lambda *_: {"web": stopped, "volume-setup": stopped, "cache": stopped},
+    )
+    seen = {item.id: item.reason for item in asyncio.run(v1._service_snapshots(target))}
+    assert (seen["web"], seen["volume-setup"], seen["cache"]) == (
+        "process_running",
+        "completed",
+        "docker_stopped_ok",
+    )
     clear_config_cache()
 
 

@@ -34,7 +34,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from phlo.backup import capabilities, folder, pitr, postgres, project_files, volumes
+from phlo.backup import (
+    capabilities,
+    folder,
+    pitr,
+    postgres,
+    project_files,
+    settings_files,
+    volumes,
+)
 from phlo.backup.errors import BackupError
 from phlo.backup.folder import ProjectServices
 from phlo.backup.stack import (
@@ -647,7 +655,11 @@ def _apply_restore(
     fresh_postgres: bool = False,
 ) -> tuple[dict[str, object], dict[str, object], list[str]]:
     progress("Restoring secrets and project state")
-    project_files.restore(project_dir, set_dir / "project", parts["project"])
+    project_files.restore(
+        project_dir,
+        set_dir / "project",
+        settings_files.with_later_files(project_dir, parts["project"]),
+    )
     # Re-read Compose now that the restored env layers are in place.
     stack.reload()
     restored_volumes = volumes.restore(stack, set_dir / "volumes", parts["volumes"], progress)
@@ -790,6 +802,9 @@ def list_backups(project_dir: Path) -> list[dict[str, Any]]:
                 ),
                 "phlo_version": (manifest.get("phlo_versions") or {}).get("phlo"),
                 "size_bytes": size,
+                "has_settings": settings_files.held_by(
+                    (manifest.get("parts") or {}).get("project") or {}
+                ),
                 "readable": True,
             }
         )
@@ -854,6 +869,7 @@ def restore_backup(
         stack = stack or ComposeStack(project_dir)
         running = stack.running_services()
         served = _serving(stack, running)
+        settings_before = settings_files.contents(project_dir)
         if running:
             progress(f"Stopping {', '.join(running)}")
             stack.stop(running)
@@ -870,6 +886,11 @@ def restore_backup(
                 "from the backup each time."
             ) from exc
         warnings = _wait_after_restore(stack, restarted, served, progress)
+        if restarted and settings_files.contents(project_dir) != settings_before:
+            warnings += (
+                "The settings are back as they were then. Run `phlo services start` so that "
+                "every service uses them.",
+            )
     for warning in warnings:
         progress(warning)
     progress(f"Restored backup {backup_id}")

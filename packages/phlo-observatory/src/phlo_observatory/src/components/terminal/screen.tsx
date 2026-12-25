@@ -50,9 +50,12 @@ async function put(
     import('ghostty-web'),
     document.fonts.load(`13px ${font}`),
   ])
-  await ghostty.init()
+  // Each has memory of its own. In shared memory a new screen begins with what stood on
+  // the one before it.
+  const memory = await ghostty.Ghostty.load()
   if (gone.aborted) return
   const screen = new ghostty.Terminal({
+    ghostty: memory,
     fontSize: 13,
     fontFamily: font,
     theme: colours,
@@ -70,7 +73,11 @@ async function put(
       screen.write(content)
       replays = false
     },
-    gap: () => screen.reset(),
+    gap: () => {
+      screen.reset()
+      // It takes the memory of the old one, so its text and what scrolled away go too.
+      screen.write('\x1b[2J\x1b[3J\x1b[H')
+    },
     up: () => told.current.onUp(),
     down: (reason) => told.current.onDown(reason),
     ended: (reason) => told.current.onEnded(reason),

@@ -690,3 +690,13 @@ def test_no_archiving_service_means_no_recovery(tmp_path: Path) -> None:
     stack = _ModelStack(tmp_path, StackModel({"postgres": ServiceSpec("postgres", "pg")}, {}))
     with pytest.raises(pitr.PitrError, match="phlo backup pitr enable"):
         recovery._declared_service(stack, None)
+
+
+def test_a_computer_without_cron_says_so_before_anyone_fills_in_a_time(tmp_path) -> None:
+    def no_crontab(*_args, **_kwargs):
+        raise FileNotFoundError("crontab")
+
+    found = schedule.installed(tmp_path, run=no_crontab, windows=False)
+
+    assert found.entry is None
+    assert "no cron" in (found.why_not or "")

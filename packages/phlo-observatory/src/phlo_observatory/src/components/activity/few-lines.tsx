@@ -12,19 +12,22 @@ import type { Env } from '@/lib/data/types'
 export function FewLines({
   env,
   runId,
+  table,
   title,
   otherwise,
   zone,
 }: {
   env: Env
   runId: string
+  /** Which of its tables the lines are to be about. */
+  table?: string
   title: string
   /** What to show when no line of the run was kept. */
   otherwise: string
   zone: string
 }) {
-  const read = useRead(['few-lines', env, runId], () =>
-    readFewLines(env, runId),
+  const read = useRead(['few-lines', env, runId, table], () =>
+    readFewLines(env, runId, table),
   )
   const items = read.value?.items ?? []
   const many = new Set(items.map(({ source }) => source)).size > 1

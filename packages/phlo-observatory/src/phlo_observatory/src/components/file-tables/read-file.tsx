@@ -88,7 +88,7 @@ function asked(question: Question, rows: number, many: string) {
   const { example, day_first: day, month_first: month, column } = question
   return {
     title: `Is ${example} ${day ? theDay(day) : 'written day first'}?`,
-    says: `Every date in ${column} could be read either way.`,
+    says: `A date such as this one in ${column} can be read either way.`,
     answers: [
       { value: 'day_first' as const, label: 'Yes, day first' },
       {

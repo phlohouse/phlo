@@ -202,6 +202,7 @@ def test_identity_and_environment_scoped_services(client):
         "default_environment": "prod",
         "promotion_source_environment": "staging",
         "timezone": "UTC",
+        "audited": False,
         "items": [
             {"env": "prod", "status": "available"},
             {"env": "staging", "status": "available"},
@@ -358,7 +359,7 @@ def test_me_uses_regulated_canonical_roles(client):
 
     monkeypatch.setattr(v1, "is_regulated", lambda: True)
     monkeypatch.setattr(v1.EnforcementContext, "get_instance", lambda: Context())
-    monkeypatch.setattr(v1, "enforce", lambda **kwargs: EnforcementResult.allow())
+    monkeypatch.setattr(v1, "would_allow", lambda *_args: EnforcementResult.allow())
     response = http.get("/api/v1/me")
     assert response.status_code == 200
     assert response.json()["roles"] == ["auditor"]
@@ -379,6 +380,7 @@ def test_missing_sources_do_not_report_healthy_or_empty(client):
         "default_environment": "prod",
         "promotion_source_environment": "staging",
         "timezone": "UTC",
+        "audited": False,
         "items": [
             {"env": "prod", "status": "unavailable"},
             {"env": "staging", "status": "unavailable"},
@@ -431,6 +433,7 @@ def test_single_configured_environment_keeps_unavailable_default_and_denies_unkn
         "default_environment": "sandbox",
         "promotion_source_environment": None,
         "timezone": "UTC",
+        "audited": False,
     }
     assert set(http.get("/api/v1/me").json()["permissions"]) == {"sandbox"}
     assert http.get("/api/v1/services?env=prod").status_code == 422
@@ -2216,7 +2219,6 @@ def test_backfill_action_requires_bounded_explicit_partitions(client, monkeypatc
         "/api/v1/assets/warehouse/orders/backfill?env=prod",
         json={
             "job_name": "orders_job",
-            "partition_set_name": "daily",
             "partitions": ["2026-09-25"],
             "idempotency_key": "req-2",
         },
@@ -2339,7 +2341,6 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
         "/api/v1/assets/warehouse/prod_orders/backfill?env=prod",
         json={
             "job_name": "orders_job",
-            "partition_set_name": "orders_daily",
             "selection": "latest",
             "idempotency_key": "prod-latest",
         },
@@ -2348,7 +2349,6 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
         "/api/v1/assets/warehouse/stage_orders/backfill?env=staging",
         json={
             "job_name": "orders_job",
-            "partition_set_name": "orders_daily",
             "selection": "latest",
             "idempotency_key": "stage-latest",
         },
@@ -2357,7 +2357,6 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
         "/api/v1/assets/warehouse/prod_orders/backfill?env=prod",
         json={
             "job_name": "orders_job",
-            "partition_set_name": "orders_daily",
             "selection": "latest",
             "idempotency_key": "prod-latest",
         },
@@ -2366,7 +2365,6 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
         "/api/v1/assets/warehouse/prod_orders/backfill?env=prod",
         json={
             "job_name": "orders_job",
-            "partition_set_name": "orders_daily",
             "selection": "all",
             "idempotency_key": "prod-full",
         },
@@ -2395,6 +2393,7 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
     assert provider_calls[1][1]["repository_location_name"] == "testing_jobs"
     assert provider_calls[1][1]["tags"]["phlo/ref"] == "candidate"
     assert provider_calls[2][1]["all_partitions"] is True
+    assert provider_calls[2][1]["partition_set_name"] == "orders_job_partition_set"
     assert provider_calls[2][1]["repository_location_name"] == "production_jobs"
     assert latest_query_variables == [
         {
@@ -2403,10 +2402,12 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
                 "repositoryLocationName": "production_jobs",
             },
             "limit": 1,
+            "cursor": None,
         },
         {
             "selector": {"repositoryName": "stage_repo", "repositoryLocationName": "testing_jobs"},
             "limit": 1,
+            "cursor": None,
         },
         {
             "selector": {
@@ -2414,6 +2415,7 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
                 "repositoryLocationName": "production_jobs",
             },
             "limit": 1,
+            "cursor": None,
         },
     ]
     assert "partitionKeysByDimension" not in v1_assets._OPERATION_NODE_QUERY
@@ -2421,7 +2423,6 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
     endpoint = "/api/v1/assets/warehouse/prod_orders/backfill?env=prod"
     dry_request = {
         "job_name": "orders_job",
-        "partition_set_name": "orders_daily",
         "selection": "all",
         "idempotency_key": "prod-full",
     }
@@ -2552,7 +2553,6 @@ def test_latest_backfill_fails_closed_on_empty_oversized_or_wrong_location(
         "/api/v1/assets/warehouse/orders/backfill?env=prod",
         json={
             "job_name": "orders_job",
-            "partition_set_name": "orders_daily",
             "selection": "latest",
             "idempotency_key": "latest-test",
         },

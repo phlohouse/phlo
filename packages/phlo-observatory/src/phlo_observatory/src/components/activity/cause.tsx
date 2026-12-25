@@ -3,8 +3,8 @@ import { Link, getRouteApi } from '@tanstack/react-router'
 import { getReason, getRunPage } from '@/lib/data/api/activity'
 import { fixesFor } from '@/lib/fixes'
 import { runBars, stepTicks } from '@/lib/marks'
-import { isRetrying, isStanding, overWords } from '@/lib/reasons'
-import { moment, useTimeZone } from '@/lib/time'
+import { isPast, isRetrying, isStanding, overWords } from '@/lib/reasons'
+import { moment, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { formatJobLabel } from '@/lib/utils'
 import {
@@ -73,16 +73,39 @@ export function CausePane({
   )
 }
 
-const waits = (table: ReasonDetail['tables'][number]) =>
-  table.state !== 'recovered'
+const waits = (table: ReasonDetail['tables'][number]) => !isPast(table.state)
 
 const every = (hours: number) =>
   hours === 1 ? 'by hour' : hours === 24 ? 'by day' : `every ${hours} hours`
 
 function standing(reason: ReasonDetail) {
-  if (!isStanding(reason)) return 'ok'
+  if (!isStanding(reason)) return reason.replaced_count ? 'warn' : 'ok'
   return isRetrying(reason) ? 'now' : 'bad'
 }
+
+/** What each failed run is called: by its job, or by the table and day it was for. */
+const runNames = (reason: ReasonDetail) =>
+  new Map([
+    ...reason.jobs.map(
+      (job) => [job.run_id, formatJobLabel(job.job_id)] as const,
+    ),
+    ...reason.tables.map(
+      (table) => [table.run_id, tableName(table.asset_id)] as const,
+    ),
+    ...reason.tables.flatMap((table) =>
+      table.missing.map(
+        ({ partition, run_id: run }) =>
+          [run, `${tableName(table.asset_id)} for ${partition}`] as const,
+      ),
+    ),
+  ])
+
+/** The table that the latest failure is about. One that had no turn says nothing about why. */
+const lastTable = (reason: ReasonDetail) =>
+  reason.tables
+    .filter((table) => table.run_id === reason.latest_run_id)
+    .toSorted((a, b) => +(a.state === 'held') - +(b.state === 'held'))
+    .at(0)?.asset_id
 
 export function CauseView({
   env,
@@ -90,15 +113,8 @@ export function CauseView({
   ...steps
 }: Steps & { env: Env; reason: ReasonDetail }) {
   const zone = useTimeZone()
-  const now = reason.last_failed_at
-  const nameOf = new Map([
-    ...reason.jobs.map(
-      (job) => [job.run_id, formatJobLabel(job.job_id)] as const,
-    ),
-    ...reason.tables.map(
-      (table) => [table.run_id, tableName(table.asset_id)] as const,
-    ),
-  ])
+  const now = reason.observed_at
+  const nameOf = runNames(reason)
   const retries = useRetries({
     env,
     reasonId: reason.id,
@@ -106,7 +122,8 @@ export function CauseView({
     nameOf: (id) => nameOf.get(id) ?? id.slice(0, 8),
   })
   const waiting = reason.tables.filter(waits)
-  const latest = nameOf.get(reason.latest_run_id)
+  const last = lastTable(reason)
+  const latest = last ? tableName(last) : nameOf.get(reason.latest_run_id)
   return (
     <>
       <PickHeader
@@ -139,13 +156,20 @@ export function CauseView({
       <FewLines
         env={env}
         runId={reason.latest_run_id}
+        table={last}
         zone={zone}
-        title={`The last failure${latest ? `, ${latest}` : ''} at ${moment(reason.last_failed_at, zone, now)}`}
+        title={`The last failure${latest ? `, ${latest}` : ''} ${whenWords(reason.last_failed_at, zone, now)}`}
         otherwise={reason.detail}
       />
       {reason.tables.length ? (
         <Block
-          title={waiting.length ? 'What it holds up' : 'What has worked since'}
+          title={
+            waiting.length
+              ? 'What it holds up'
+              : reason.replaced_count
+                ? 'What it held up'
+                : 'What has worked since'
+          }
           flush
           aside={`${number(waiting.length || reason.tables.length)}, most used first`}
         >
@@ -211,13 +235,15 @@ function topFacts(
         ? files
           ? ['Behind', tablesAndFiles(stopped, files)]
           : ['Tables behind', number(stopped)]
-        : [
-            'Worked since',
-            tablesAndFiles(
-              loaded,
-              reason.tables.filter(({ kind }) => kind === 'file').length,
-            ),
-          ],
+        : reason.replaced_count
+          ? ['Fail for another reason', number(reason.replaced_count)]
+          : [
+              'Worked since',
+              tablesAndFiles(
+                loaded,
+                reason.tables.filter(({ kind }) => kind === 'file').length,
+              ),
+            ],
     ['Runs failed', number(reason.run_count)],
     [
       'Teams',
@@ -235,7 +261,9 @@ function topFacts(
           ? 'Running now'
           : isStanding(reason)
             ? 'When you start it'
-            : 'None needed',
+            : reason.replaced_count
+              ? 'See the newer reason'
+              : 'None needed',
     ],
   ]
 }
@@ -251,9 +279,11 @@ function WhatToCheck({ env, reason }: { env: Env; reason: ReasonDetail }) {
   if (!isStanding(reason))
     return (
       <Said>
-        {reason.gone_count
-          ? 'Nothing is left to fix.'
-          : 'Nothing. It works again.'}
+        {reason.replaced_count
+          ? 'Nothing for this reason. Look at the reason it fails for now.'
+          : reason.gone_count
+            ? 'Nothing is left to fix.'
+            : 'Nothing. It works again.'}
       </Said>
     )
   if (isRetrying(reason))
@@ -282,12 +312,14 @@ const jobSays = {
   failed: 'Failed',
   held: 'Failed',
   retrying: 'Running again',
+  replaced: 'Failed',
   recovered: 'Worked since',
 }
 const jobMark = {
   failed: 'bad',
   held: 'bad',
   retrying: 'now',
+  replaced: 'bad',
   recovered: 'ok',
 } as const
 

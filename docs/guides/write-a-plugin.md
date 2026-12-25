@@ -131,6 +131,7 @@ tool:
 | `opens` | Optional. The port of its web page inside the container, in quotes, or a page of Observatory such as `/notebooks`. |
 | `add_as` | Optional. What to type after `phlo services add`, if that is not the service's name. |
 | `no_use_without_containers` | Optional. Why the tool is no use on a puddle, in one or two sentences. People read it on the Tools page. |
+| `needs` | Optional. The providers it cannot work without, such as `{query_engine: trino}`. The Tools page then names only the stacks that have them. |
 
 Leave the block out for a helper, such as a setup job. It then comes and goes with the tool that needs it.
 

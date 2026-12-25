@@ -311,18 +311,20 @@ async def v1_run_lines(
     env: Environment = Query(),
     level: Literal["problems", "info", "debug"] = "info",
     q: Annotated[str | None, Query(max_length=512)] = None,
+    table: Annotated[str | None, Query(max_length=1024)] = None,
     after: Annotated[int, Query(ge=0)] = 0,
     before: Annotated[int | None, Query(ge=1)] = None,
     limit: Annotated[int, Query(ge=1, le=2000)] = 200,
 ) -> RunLines:
     """A run's log lines, by number.
 
-    ``after`` reads on from a line. ``before`` reads the lines leading up to one.
+    ``after`` reads on from a line. ``before`` reads the lines leading up to one. With
+    ``table``, ``first_error`` is the first error of that table when it has one.
     """
     target = _target(
         request,
         env,
-        allowed_query=frozenset({"env", "level", "q", "after", "before", "limit"}),
+        allowed_query=frozenset({"env", "level", "q", "table", "after", "before", "limit"}),
     )
     run, _ = await v1_jobs._scoped_run(run_id, target.dagster_location, target.nessie_ref)
 
@@ -350,6 +352,8 @@ async def v1_run_lines(
     page = [item for item in matching if item[0] > after and (before is None or item[0] < before)]
     page = page[-limit:] if before is not None else page[:limit]
     levels = Counter(line.level for _, line in numbered)
+    wrong = [(number, line.source) for number, line in numbered if line.level == "error"]
+    of_table = [found for found in wrong if found[1] == table]
     return RunLines(
         env=env,
         run_id=run_id,
@@ -358,7 +362,7 @@ async def v1_run_lines(
         errors=levels["error"],
         warnings=levels["warning"],
         matching=len(matching),
-        first_error=next((number for number, line in numbered if line.level == "error"), None),
+        first_error=next((number for number, _ in of_table or wrong), None),
         earlier=sum(number < page[0][0] for number, _ in matching) if page else 0,
         later=sum(number > page[-1][0] for number, _ in matching) if page else 0,
         items=[

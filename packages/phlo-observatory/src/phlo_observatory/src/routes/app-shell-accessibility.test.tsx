@@ -8,6 +8,12 @@ import { activity } from '@/lib/activity.fixture'
 import { Route } from './_app'
 import type * as React from 'react'
 
+let away = false
+vi.mock('@/lib/reach', () => ({
+  answers: () => Promise.resolve(false),
+  useAway: () => null,
+  useComesBack: () => undefined,
+}))
 vi.mock('@tanstack/react-router', () => ({
   getRouteApi: () => ({
     useRouteContext: () => ({
@@ -16,6 +22,7 @@ vi.mock('@tanstack/react-router', () => ({
   }),
   createFileRoute: () => (options: { component?: React.ComponentType }) => ({
     options,
+    useRouteContext: () => ({ away }),
     useLoaderData: () => ({
       env: 'prod',
       panelErrors: [],
@@ -59,7 +66,10 @@ vi.mock('@tanstack/react-router', () => ({
   }) => select({ matches: [], location: { pathname: '/runs' } }),
 }))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  away = false
+})
 
 describe('the AppLayout shell', () => {
   it('exposes the real navigation landmarks and focuses main from its skip link', async () => {
@@ -100,5 +110,22 @@ describe('the AppLayout shell', () => {
     expect(window.location.hash).toBe('#main-content')
     const results = await axe(document.body)
     expect(results.violations).toEqual([])
+  })
+
+  it('keeps the menu and says what is wrong while the API is away', () => {
+    away = true
+    const Shell = Route.options.component
+    if (!Shell) throw new Error('AppLayout is not registered on the route.')
+    render(
+      <ThemeProvider>
+        <Shell />
+      </ThemeProvider>,
+    )
+    expect(
+      screen.getByRole('navigation', { name: 'Primary navigation' }),
+    ).toBeTruthy()
+    expect(screen.getByText(/API is not answering/)).toBeTruthy()
+    expect(screen.getByText('uv run phlo services start')).toBeTruthy()
+    expect(screen.queryByText('Current route content')).toBeNull()
   })
 })

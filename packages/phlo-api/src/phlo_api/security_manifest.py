@@ -22,7 +22,7 @@ from phlo.config.process import get_process_settings
 from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.rbac.models import CanonicalAction
-from phlo.security import enforce, is_regulated
+from phlo.security import enforce, is_regulated, would_allow
 from phlo.security.enforcement import EnforcementContext
 from phlo.security.mode import (
     audit_enabled,
@@ -32,7 +32,7 @@ from phlo.security.mode import (
 from starlette.responses import JSONResponse
 from starlette.routing import Match
 
-from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
+from phlo_api.api.authentication import CURRENT_PRINCIPAL, CURRENT_ROLE, get_request_principal
 from phlo_api.api.authorization import (
     create_decision_context,
     get_authorization_backend,
@@ -333,6 +333,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_asset_audit_proposal",
             "v1_asset_audit_proposal_detail",
             "v1_asset_audit_proposal_test",
+            "v1_asset_audit_proposal_save",
             "v1_asset_audit_proposal_pull_request",
         ),
         action=CanonicalAction.ASSET_MANAGE.value,
@@ -404,6 +405,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         (
             "v1_jobs",
             "v1_job",
+            "v1_job_partitions",
             "v1_job_schedules",
             "v1_runs",
             "v1_job_patterns",
@@ -1396,6 +1398,8 @@ async def _audit_denied_query_attempt(request: Request, spec: OperationSpec) -> 
         auth={"subject": principal.subject if principal is not None else "unknown", "scopes": []},
         payload={"sql_sha256": sha256(sql.encode()).hexdigest() if isinstance(sql, str) else None},
         result={"outcome": "denied"},
+        # The refusal itself is an event there already.
+        seal=False,
     )
 
 
@@ -1427,6 +1431,7 @@ def _require_role_held(request: Request, principal: AuthPrincipal) -> None:
     """Refuse a request that names a role its caller does not have."""
     role = getattr(principal, "attributes", {}).get(ROLE_IN_USE)
     CURRENT_ROLE.set(role)
+    CURRENT_PRINCIPAL.set(principal)
     if role is None:
         return
     try:
@@ -1515,6 +1520,41 @@ async def enforce_http_operation(
     path_params: dict[str, str],
 ) -> None:
     """Authenticate and authorize a classified HTTP operation."""
+    await _check(request, spec, path_params, record=True)
+
+
+async def may_http_operation(
+    request: Request,
+    spec: OperationSpec,
+    path_params: dict[str, str],
+) -> bool:
+    """Whether the caller could do this, for a page that asks before anyone does it.
+
+    Nothing goes into the audit log, because nothing was tried. So it answers only where it
+    cannot stand in for the check of a real change: in a request that changes nothing, or about
+    reading. Anywhere else it raises, whoever asks; use ``enforce_http_operation`` there.
+    """
+    if _requires_durable_audit(spec.action) and request.method not in {"GET", "HEAD"}:
+        raise RuntimeError(
+            f"{spec.operation_name} is a change, and this request may make it: enforce it instead"
+        )
+    try:
+        await _check(request, spec, path_params, record=False)
+    except HTTPException as exc:
+        if exc.status_code == 403:
+            return False
+        raise
+    return True
+
+
+async def _check(
+    request: Request,
+    spec: OperationSpec,
+    path_params: dict[str, str],
+    *,
+    record: bool,
+) -> None:
+    """Refuse what the caller may not do. ``record`` puts the decision in the audit log."""
     if spec.public:
         return
 
@@ -1550,15 +1590,19 @@ async def enforce_http_operation(
         # Core enforce() owns the AuthPrincipal -> canonical Principal bridge.
         # Passing the API-layer Principal here loses groups and fails regulated
         # canonicalization for otherwise valid callers.
-        result = enforce(
-            principal=auth_principal,
-            action=spec.action,
-            resource=resource,
-            context=context,
-            request_id=correlation_id,
-            surface="phlo-api",
-            correlation_id=correlation_id,
-            require_durable_audit=_requires_durable_audit(spec.action),
+        result = (
+            enforce(
+                principal=auth_principal,
+                action=spec.action,
+                resource=resource,
+                context=context,
+                request_id=correlation_id,
+                surface="phlo-api",
+                correlation_id=correlation_id,
+                require_durable_audit=_requires_durable_audit(spec.action),
+            )
+            if record
+            else would_allow(auth_principal, spec.action, resource, context)
         )
         if result.variant == "error":
             raise HTTPException(
@@ -1596,7 +1640,7 @@ async def enforce_http_operation(
         bool(spec.enough_on_a_table)
         and some_table_allows(backend, principal.roles, spec.enough_on_a_table)
     )
-    if audit_enabled():
+    if record and audit_enabled():
         _audit_decision(
             principal,
             spec,

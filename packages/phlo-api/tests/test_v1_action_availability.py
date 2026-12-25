@@ -177,7 +177,7 @@ def test_availability_fails_closed_without_exposing_backend_errors(configured, m
     async def unavailable(*args):
         raise HTTPException(503, "private backend detail")
 
-    monkeypatch.setattr(availability, "enforce_http_operation", unavailable)
+    monkeypatch.setattr(availability, "may_http_operation", unavailable)
     response = authenticated_client("operator").get("/api/v1/action-availability?env=prod")
     assert response.status_code == 200
     assert all(not item["allowed"] for item in response.json()["actions"].values())

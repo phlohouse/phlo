@@ -509,6 +509,7 @@ try {
       ],
       default_environment: 'staging',
       timezone: 'UTC',
+      audited: false,
     },
   })
   await browser('open', `${base}/`)

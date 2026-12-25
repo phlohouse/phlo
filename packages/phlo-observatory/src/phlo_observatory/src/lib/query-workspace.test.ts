@@ -11,6 +11,7 @@ import {
   queryDraftChangedSinceAttempt,
   queryWorkspaceKey,
   renameQueryTab,
+  restoreQueryDrafts,
   restoreQueryWorkspace,
   storeQueryWorkspace,
 } from './query-workspace'
@@ -56,6 +57,44 @@ describe('query workspace', () => {
 
     vi.stubGlobal('window', {})
     expect(restoreQueryWorkspace(key)).toBeUndefined()
+  })
+
+  it('keeps the SQL and never the rows for a reload of the same person', () => {
+    const kept = new Map<string, string>()
+    const sessionStorage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    }
+    vi.stubGlobal('window', {
+      sessionStorage: new Proxy(sessionStorage, {
+        ownKeys: () => [...kept.keys()],
+        getOwnPropertyDescriptor: () => ({
+          enumerable: true,
+          configurable: true,
+        }),
+      }),
+    })
+    const session = { result: { rows: [{ name: 'a private row' }] } }
+    storeQueryWorkspace('key', 'me', {
+      tabs: [
+        {
+          ...tab('one', 'SELECT 42'),
+          dirty: true,
+          session: session as unknown as QueryTab['session'],
+        },
+      ],
+      activeId: 'one',
+    })
+    clearQueryWorkspaces()
+    expect([...kept.values()].join()).not.toContain('a private row')
+    expect(restoreQueryDrafts('key', 'me')).toMatchObject({
+      tabs: [{ sql: 'SELECT 42', dirty: true }],
+      activeId: 'one',
+    })
+    expect(restoreQueryDrafts('key', 'someone else')).toBeUndefined()
+    clearQueryWorkspacesForOtherActors('someone else')
+    expect(kept.size).toBe(0)
   })
 
   it('drops cached SQL for actors other than the authenticated shell identity', () => {

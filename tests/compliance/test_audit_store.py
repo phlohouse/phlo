@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 
 from phlo.audit.events import CanonicalAuditEvent
 from phlo.compliance.audit import GENESIS_HASH, SealedAuditRecord
+from phlo.compliance.audit.sealed import AuditSearch
 from phlo.compliance.audit.store import PostgresAuditStore
 
 
@@ -149,3 +150,20 @@ def test_postgres_audit_store_verify_chain_detects_payload_tampering() -> None:
     assert result.valid is False
     assert result.first_invalid_sequence == 2
     assert result.error_message == "Record hash mismatch at sequence 2"
+
+
+def test_a_search_is_done_by_the_database_and_never_puts_words_in_its_sql() -> None:
+    connection = MagicMock()
+    connection.cursor.return_value.fetchall.return_value = []
+    store = PostgresAuditStore(connection)
+    connection.cursor.return_value.execute.reset_mock()
+
+    store.search(
+        "phlo-api", AuditSearch(actor_subject="o'brien", text="100%"), limit=5, newest_first=True
+    )
+
+    [call] = connection.cursor.return_value.execute.call_args_list
+    sql, params = call.args
+    assert "event_data->>'actor_subject' = %s" in sql
+    assert "ORDER BY sequence_number DESC LIMIT %s" in sql
+    assert params == ("phlo-api", "o'brien", "100%", 5)

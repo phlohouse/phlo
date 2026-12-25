@@ -290,6 +290,14 @@ describe('Phlo API response boundary', () => {
     })
   })
 
+  it('reads a large float, which Python writes as 1e+16, as a number', async () => {
+    const result = await parseApiResponse({
+      response: new Response('{"e":1e+16,"f":10000000000000000.0}'),
+      schema: z.object({ e: z.number(), f: z.number() }),
+    })
+    expect(result).toEqual({ e: 1e16, f: 1e16 })
+  })
+
   it('exposes safe reason and correlation identifiers but never SQL or unsafe IDs', async () => {
     await expect(
       parseApiResponse({

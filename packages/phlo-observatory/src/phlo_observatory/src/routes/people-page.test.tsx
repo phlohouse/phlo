@@ -70,6 +70,16 @@ vi.mock('@tanstack/react-router', () => ({
     <a href={to ?? '/'}>{children}</a>
   ),
   useRouter: () => ({ invalidate: () => Promise.resolve() }),
+  useRouterState: () => 0,
+  useSearch: () => ({ env: 'dev' }),
+}))
+vi.mock('@/lib/data/api/catalog', () => ({
+  getReadable: () =>
+    Promise.resolve({
+      schemas: [{ name: 'gold', tables: ['orders'] }],
+      known: [],
+      truncated: false,
+    }),
 }))
 
 const grace = {
@@ -219,6 +229,7 @@ describe('people and access', () => {
       true,
     )
     await write('Tables it may read', '{Backspace}{Backspace}')
+    expect(await screen.findByText(/There is no a.b now/)).toBeTruthy()
     await press('Make it')
     expect(changeAccess).toHaveBeenLastCalledWith({
       data: {

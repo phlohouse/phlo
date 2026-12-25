@@ -149,19 +149,33 @@ export function headline(
   return ownWords(first, others.length, live)
 }
 
+/** Exported files are neither tried nor written again with a change. */
+export const filesWords = (files: Array<string>) =>
+  files.length
+    ? `The ${files.length === 1 ? 'file' : 'files'} ${listed(files.map(last))} ${are(files.length, 'keeps its', 'keep their')} old rows until the next run.`
+    : ''
+
 /** What stands below the headline. */
-export function downstreamWords(change: Pick<Change, 'model'>, run: ChangeTry) {
+export function downstreamWords(
+  change: Pick<Change, 'model'>,
+  run: ChangeTry,
+  files: Array<string> = [],
+) {
   const [, ...others] = triedTables(change, run)
   const different = others.filter((table) => !table.same).length
   const many = others.length === 1 ? 'table' : counted(others.length, 'table')
   const rest = !others.length
-    ? 'Nothing else is built from it.'
+    ? files.length
+      ? 'No other table is built from it.'
+      : 'Nothing else is built from it.'
     : !different
       ? `The ${many} built from it ${are(others.length, 'stays', 'stay')} the same.`
       : others.length === 1
         ? 'The table built from it changes too.'
         : `${number(different)} of the ${many} built from it ${are(different, 'changes', 'change')}.`
-  return `${rest} Nothing is live yet.`
+  return [rest, filesWords(files), 'Nothing is live yet.']
+    .filter(Boolean)
+    .join(' ')
 }
 
 export type Verdict = {

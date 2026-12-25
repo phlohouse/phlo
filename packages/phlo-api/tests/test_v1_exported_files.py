@@ -150,7 +150,7 @@ def test_an_export_that_fails_is_a_problem_with_a_file(house) -> None:
 
     [reason] = found["reasons"]
     assert reason["stopped_count"] == 1
-    assert reason["teams"] == [{"team": "exports", "count": 1, "files": 1}]
+    assert reason["teams"] == [{"team": "exports", "count": 1, "files": 1, "names": ["sales_file"]}]
     assert found["tables"]["stopped"] == 0
     [stopped] = _get(http, f"run-activity/reasons/{reason['id']}")["tables"]
     assert (stopped["asset_id"], stopped["kind"]) == ("sales_file", "file")

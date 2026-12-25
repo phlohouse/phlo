@@ -209,7 +209,7 @@ class ChangePage(WireModel):
 class NewText(WireModel):
     # The model to change, and its new text.
     model: ModelId
-    sql: _Text = Field(min_length=1)
+    sql: _Text = Field(min_length=1, pattern=r"\S")
 
 
 class NewChange(NewText):
@@ -222,7 +222,7 @@ class NewModel(WireModel):
     """A query that becomes a model of its own."""
 
     name: str = Field(pattern=r"^[a-z_][a-z0-9_]{0,63}$")
-    sql: _Text = Field(min_length=1)
+    sql: _Text = Field(min_length=1, pattern=r"\S")
     note: str = Field(default="", max_length=4000)
     # Where it comes from, for the model's description.
     origin: str | None = Field(default=None, max_length=256, pattern=r"^[^\r\n{}]*$")
@@ -466,7 +466,12 @@ def _view(root: FilePath, change: Change, person: str) -> dict[str, Any]:
         "tries": [_try_view(item, change) for item in tries],
         "live": _step(outcome.live, job) if outcome else None,
         "undone": _step(outcome.undone, job) if outcome else None,
-        "job": {**job_wire(job), "lines": store.lines(root, job.id, 40)} if job else None,
+        "job": {
+            **job_wire(job, store.helper_state(root)),
+            "lines": store.lines(root, job.id, 40),
+        }
+        if job
+        else None,
         "review_required": review_required(root),
         "cannot_approve": _cannot_approve(change, person),
     }

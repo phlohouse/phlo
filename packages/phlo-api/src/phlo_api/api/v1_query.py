@@ -43,8 +43,14 @@ from pydantic import Field
 
 from phlo_api.access_sql import AccessView, AccessWork, try_hiding
 from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
-from phlo_api.api.operation_controls import audit_operation, project_root, replay_or_execute
+from phlo_api.api.operation_controls import (
+    MutationDeferred,
+    audit_operation,
+    project_root,
+    replay_or_execute,
+)
 from phlo_api.api.v1 import _target, _targets
+from phlo_api.api.v1_query_looks import explained_query, look_sql, read_look
 from phlo_api.api.v1_query_sql import bound_workspace_query
 from phlo_api.api.v1_semantic import rewrite_query_sql
 from phlo_api.data_changes import (
@@ -65,6 +71,7 @@ from phlo_api.errors import (
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.own_sql import OwnWork, plan_own_sql, run_own_sql
+from phlo_api.plain_values import csv_cell, finite
 from phlo_api.settings import get_deployment_settings
 from phlo_api.sql_access import QueryDeniedError, access_of
 from phlo_api.sql_statements import StatementInvalid, refuse_own_statement, refuse_to_explain
@@ -75,11 +82,13 @@ logger = get_logger(__name__)
 _QUERY_COLLECTION = "v1_saved_queries"
 _QUERY_LIMIT = 100
 _QUERY_SESSION_LIMIT = 500
+# What a page can show. A download may ask for more, within the same size and time.
 _MAX_QUERY_ROWS = 1000
+_MAX_DOWNLOAD_ROWS = 100_000
 _MAX_CATALOG_TABLES = 5000
 # Someone waits for these, so they get longer than a page's own reads.
 _QUERY_BUDGET = ReadOnlyQueryBudget(
-    rows=_MAX_QUERY_ROWS, response_bytes=2 * 1024 * 1024, seconds=120, admission_wait=10
+    rows=_MAX_DOWNLOAD_ROWS, response_bytes=2 * 1024 * 1024, seconds=120, admission_wait=10
 )
 
 
@@ -204,7 +213,12 @@ class QueryEngines(WireModel):
 
 class QueryRequest(WireModel):
     sql: str = Field(min_length=1, max_length=64 * 1024)
-    row_limit: int = Field(default=100, ge=1, le=_MAX_QUERY_ROWS)
+    row_limit: int = Field(
+        default=100,
+        ge=1,
+        le=_MAX_DOWNLOAD_ROWS,
+        description=f"A page shows up to {_MAX_QUERY_ROWS} rows. Ask for more to download them.",
+    )
     engine: str | None = Field(
         default=None,
         max_length=64,
@@ -256,6 +270,8 @@ class QueryHistoryItem(WireModel):
     engine: str = "trino"
     sql_hash: str
     completed_at: datetime
+    asked_by: str
+    sql: str | None = Field(description="The SQL as you typed it. The SQL of others is left out.")
 
 
 class QueryHistoryPage(WireModel):
@@ -328,8 +344,11 @@ class QuerySession:
         engine_name: str | None = None,
         change: PlannedChange | None = None,
         access: OwnWork | None = None,
+        typed: str | None = None,
     ) -> None:
         self.id = query_id
+        # What someone wrote. ``sql`` is what the engine made of it.
+        self.typed = typed
         self.access = access
         self.change = change
         # What was kept about a change that an earlier process of the API made.
@@ -510,6 +529,8 @@ def _audit_query(
         auth=auth,
         payload={"sql_sha256": hashlib.sha256(sql.encode()).hexdigest()},
         result={"outcome": outcome},
+        # A change to the data is recorded as one, by what makes it.
+        seal=False,
     )
 
 
@@ -679,6 +700,7 @@ async def _execute_session(session: QuerySession) -> None:
             )
         if session.cancel_requested:
             raise asyncio.CancelledError
+        session.result = finite(session.result)
         await _keep_execution(session, workspace, executed)
         session.status = "completed"
     except asyncio.CancelledError:
@@ -690,7 +712,7 @@ async def _execute_session(session: QuerySession) -> None:
             str(exc)
             if session.change is not None
             else f"The query took longer than {_QUERY_BUDGET.seconds:.0f} seconds, or its answer is too "
-            "big to show. Ask for fewer columns or rows."
+            "big. Ask for fewer columns or rows."
         )
     except ReadOnlyQueryRejected as exc:
         session.status = "cancelled" if session.cancel_requested else "failed"
@@ -735,12 +757,12 @@ async def _keep_execution(session: QuerySession, workspace: Workspace, executed:
             result=result,
             provider_query_id=session.provider_query_id,
             engine=workspace.engine_name,
+            typed=session.typed,
         )
     except Exception:
-        if session.change is None:
-            raise
-        # The change is made. Calling it failed would have someone make it twice.
-        logger.warning("change_not_kept", query=session.id, exc_info=True)
+        # The answer is there, or the change is made. It only cannot be shown again later, which
+        # ``evidence_available`` tells.
+        logger.warning("query_not_kept", query=session.id, exc_info=True)
         return
     session.evidence_available = True
 
@@ -765,14 +787,17 @@ def _load_saved() -> list[SavedQuery]:
 
 
 def _validate_saved_sql(sql: str, workspace: Workspace) -> str:
+    """Return the SQL as it was typed, once it is known to be a query or a change."""
     try:
         change = read_change(sql, dialect=workspace.engine.sql_dialect, catalog=workspace.scope)
         # Whoever runs a saved change needs to be allowed to make it, at that moment.
-        return change.sql if change else workspace.engine.validate(sql, workspace.scope)
+        if change is None:
+            workspace.engine.validate(sql, workspace.scope)
     except ReadOnlyQueryInvalid as exc:
         raise HTTPException(
             status_code=422, detail={"error": "invalid_query", "message": str(exc)}
         ) from exc
+    return sql
 
 
 def _check_engine(workspace: Workspace, payload: QueryRequest) -> None:
@@ -813,6 +838,39 @@ def _audit_saved(
         payload=payload,
         result=result,
     )
+
+
+def _saved_query_gone() -> MutationDeferred:
+    return MutationDeferred(
+        status_code=404,
+        detail={"error": "saved_query_not_found", "message": "Someone deleted this saved query."},
+    )
+
+
+def _saved_query_stale() -> MutationDeferred:
+    return MutationDeferred(
+        status_code=409,
+        detail={
+            "error": "stale_saved_query",
+            "message": "Someone else changed this saved query after you opened it.",
+        },
+    )
+
+
+def _free_name(name: str, saved: list[SavedQuery], env: str, nessie_ref: str) -> str:
+    """Refuse a name that another query in the same list has."""
+    if any(
+        item.env == env and item.nessie_ref == nessie_ref and item.name.lower() == name.lower()
+        for item in saved
+    ):
+        raise MutationDeferred(
+            status_code=409,
+            detail={
+                "error": "saved_query_name_taken",
+                "message": "There is a saved query with this name already.",
+            },
+        )
+    return name
 
 
 def _saved_name(value: str) -> str:
@@ -1054,7 +1112,7 @@ async def v1_query_catalog_sample(
         schema_name=schema,
         table=table,
         columns=[CatalogSampleColumn.model_validate(column) for column in result["columns"]],
-        rows=result["rows"],
+        rows=finite(result["rows"]),
         has_more=result["has_more"],
     )
 
@@ -1151,7 +1209,7 @@ async def v1_query_history(
     env: Environment,
     limit: int = Query(default=50, ge=1, le=100),
 ) -> QueryHistoryPage:
-    """List the queries that finished. Their SQL and rows are left out."""
+    """List the queries that finished, with your own SQL. That of others is left out."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit"}))
     if not get_process_settings().api_database_url:
         return QueryHistoryPage(
@@ -1163,7 +1221,9 @@ async def v1_query_history(
         )
     from phlo_api.incidents import list_query_executions
 
-    records = await asyncio.to_thread(list_query_executions, env, target.nessie_ref, limit + 1)
+    records = await asyncio.to_thread(
+        list_query_executions, env, target.nessie_ref, limit + 1, reader=_actor(request)
+    )
     return QueryHistoryPage(
         env=env,
         status="partial",
@@ -1190,6 +1250,10 @@ async def _checked_sql(
     """A query that this person may run, or the change to tables that it makes."""
     from phlo_api.api.v1_assets import declared_tables
 
+    look = read_look(payload.sql, dialect=workspace.engine.sql_dialect, scope=workspace.scope)
+    if look is not None:
+        relations = await _visible(request, env, workspace)
+        return await look_sql(look, relations, partial(_catalog_read, workspace)), None
     sql = rewrite_query_sql(payload.sql, workspace.engine)
     target = _targets()[env]
     change = await plan_change(
@@ -1219,6 +1283,8 @@ async def v1_query_submit(
     sql, change = payload.sql, None
     try:
         refuse_own_statement(payload.sql)
+        if explained_query(payload.sql, workspace.engine.sql_dialect) is not None:
+            return await v1_query_explain(request, env, payload)
         _check_engine(workspace, payload)
         access = _own_work(request, env, payload)
         if isinstance(access, AccessWork):
@@ -1249,6 +1315,7 @@ async def v1_query_submit(
         row_limit=payload.row_limit,
         change=change,
         access=access,
+        typed=payload.sql,
     )
     _remember_session(session)
     return _query_view(session)
@@ -1262,12 +1329,11 @@ async def v1_query_explain(
     workspace = _prepare_query_attempt(request, env, operation="query.explain", sql=payload.sql)
     nessie_ref = workspace.nessie_ref
     try:
-        refuse_to_explain(payload.sql)
+        asked = explained_query(payload.sql, workspace.engine.sql_dialect) or payload.sql
+        refuse_to_explain(asked)
         _check_engine(workspace, payload)
         _check_explain(workspace)
-        sql = workspace.engine.validate(
-            rewrite_query_sql(payload.sql, workspace.engine), workspace.scope
-        )
+        sql = workspace.engine.validate(rewrite_query_sql(asked, workspace.engine), workspace.scope)
         _require_tables(request, env, workspace, sql)
     except (ReadOnlyQueryInvalid, QueryDeniedError) as exc:
         _audit_query(
@@ -1292,6 +1358,7 @@ async def v1_query_explain(
         workspace=workspace,
         row_limit=payload.row_limit,
         explain=True,
+        typed=payload.sql,
     )
     _remember_session(session)
     return _query_view(session)
@@ -1356,7 +1423,7 @@ async def v1_query_csv(query_id: str, request: Request, env: Environment) -> Res
     columns = session.result["columns"]
     writer.writerow([column["name"] for column in columns])
     for row in session.result["rows"]:
-        writer.writerow([row[column["name"]] for column in columns])
+        writer.writerow([csv_cell(row[column["name"]]) for column in columns])
     data = output.getvalue().encode("utf-8")
     if len(data) > _QUERY_BUDGET.response_bytes:
         raise HTTPException(status_code=413, detail={"error": "csv_limit_exceeded"})
@@ -1404,7 +1471,15 @@ async def v1_saved_query_create(
         def append(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             saved = [SavedQuery.model_validate_json(json.dumps(value)) for value in items]
             if len(saved) >= _QUERY_LIMIT:
-                raise HTTPException(status_code=409, detail={"error": "saved_query_limit_reached"})
+                raise MutationDeferred(
+                    status_code=409,
+                    detail={
+                        "error": "saved_query_limit_reached",
+                        "message": f"There are {_QUERY_LIMIT} saved queries, which is the most. "
+                        "Delete one first.",
+                    },
+                )
+            _free_name(item.name, saved, env, nessie_ref)
             return [*items, item.model_dump(mode="json")]
 
         mutate_collection(project_root(), _QUERY_COLLECTION, append)
@@ -1436,17 +1511,20 @@ async def v1_saved_query_update(
     workspace = _workspace(request, env)
     nessie_ref = workspace.nessie_ref
     sql = _validate_saved_sql(payload.sql, workspace)
+    name = _saved_name(payload.name)
 
     def update(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         saved = [SavedQuery.model_validate_json(json.dumps(item)) for item in items]
         current = next((item for item in saved if item.id == query_id), None)
         if current is None or current.env != payload.env or current.nessie_ref != nessie_ref:
-            raise HTTPException(status_code=404, detail={"error": "saved_query_not_found"})
+            raise _saved_query_gone()
         if current.version != payload.expected_version:
-            raise HTTPException(status_code=409, detail={"error": "stale_saved_query"})
+            raise _saved_query_stale()
+        if name != current.name:
+            _free_name(name, [item for item in saved if item is not current], env, nessie_ref)
         replacement = current.model_copy(
             update={
-                "name": _saved_name(payload.name),
+                "name": name,
                 "sql": sql,
                 "metadata": safe_metadata(payload.metadata),
                 "version": current.version + 1,
@@ -1493,9 +1571,9 @@ async def v1_saved_query_delete(
         saved = [SavedQuery.model_validate_json(json.dumps(item)) for item in items]
         current = next((item for item in saved if item.id == query_id), None)
         if current is None or current.env != payload.env or current.nessie_ref != nessie_ref:
-            raise HTTPException(status_code=404, detail={"error": "saved_query_not_found"})
+            raise _saved_query_gone()
         if current.version != payload.expected_version:
-            raise HTTPException(status_code=409, detail={"error": "stale_saved_query"})
+            raise _saved_query_stale()
         return [item.model_dump(mode="json") for item in saved if item.id != query_id]
 
     def execute_delete() -> dict[str, Any]:

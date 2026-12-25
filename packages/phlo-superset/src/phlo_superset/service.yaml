@@ -10,6 +10,7 @@ tool:
   keeps: Your dashboards are kept, and are back when you add it again.
   opens: "8088"
   no_use_without_containers: It asks Trino for its charts, and this lakehouse answers with DuckDB instead.
+  needs: {query_engine: trino}
 
 image: apache/superset:6.1.0@sha256:fb3464528ec7076f91195f0ff7835755aa023e281f1bb78a84782ce7a36b3705
 
