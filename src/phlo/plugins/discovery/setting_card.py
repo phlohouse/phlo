@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
 # What a setting is about: how pipelines run, how changes go live, what alerts say,
-# questions and notebooks, this computer, or security.
-SettingGroup = Literal["runs", "changes", "alerts", "ask", "machine", "security"]
+# questions and notebooks, the model that helps, this computer, or security.
+SettingGroup = Literal["runs", "changes", "alerts", "ask", "assistant", "machine", "security"]
 
 _KEY = re.compile(r"[a-z][a-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)+")
 _NEEDED = {"key", "title", "group", "default"}
@@ -56,6 +56,8 @@ class SettingCard:
     member: str | None = None
     # It gives pages more power over this computer, so a page that others can open cannot turn it on.
     from_here_only: bool = False
+    # Another setting, and the answers to it with which this one means something.
+    only_when: tuple[str, tuple[Any, ...]] | None = None
 
     @property
     def name(self) -> str:

@@ -15,7 +15,10 @@ async function readPicked(env: string, model: string) {
   ])
   const mine = changes.items.find(
     (change) =>
-      change.mine && !['live', 'undone', 'thrown_away'].includes(change.state),
+      change.mine &&
+      // One that only says what things are has no SQL to go on with.
+      change.builds &&
+      !['live', 'undone', 'thrown_away'].includes(change.state),
   )
   return {
     model,

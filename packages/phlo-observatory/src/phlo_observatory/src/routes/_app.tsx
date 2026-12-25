@@ -6,6 +6,8 @@ import {
   redirect,
   useRouterState,
 } from '@tanstack/react-router'
+import { AssistantProvider } from '@/components/ask/assistant'
+import { ChatPanel } from '@/components/ask/chat'
 import { Fold } from '@/components/ui/fold'
 import { getEnvironments, getShell } from '@/lib/data/api/core'
 import { environmentSearchSchema } from '@/lib/data/api/client'
@@ -113,59 +115,67 @@ function AppLayout() {
       env={env}
       initial={availability}
     >
-      <TerminalsProvider>
-        <RunsProvider env={env}>
-          <CommandPaletteProvider env={env} menu={menu}>
-            <div className="flex h-dvh overflow-hidden bg-background">
-              <a
-                href="#main-content"
-                className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-md bg-card px-4 py-2 font-medium text-foreground focus:translate-y-0 focus:shadow-dialog focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-              >
-                Skip to main content
-              </a>
-              <div className="hidden lg:flex">
-                <Sidebar env={env} menu={menu} badges={badges} identity={me} />
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <MobileTopBar env={env} identity={me} />
-                <MobileAreaPages env={env} menu={menu} />
-                <main
-                  id="main-content"
-                  tabIndex={-1}
-                  className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card outline-none lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border-card"
+      <AssistantProvider env={env}>
+        <TerminalsProvider>
+          <RunsProvider env={env}>
+            <CommandPaletteProvider env={env} menu={menu}>
+              <div className="flex h-dvh overflow-hidden bg-background">
+                <a
+                  href="#main-content"
+                  className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-md bg-card px-4 py-2 font-medium text-foreground focus:translate-y-0 focus:shadow-dialog focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                 >
-                  {panelErrors.length ? (
-                    <Fold
-                      title={
-                        <>
-                          {panelErrors
-                            .map(({ panel }) => `${panel} unavailable`)
-                            .join(' · ')}
-                          . Details and retry
-                        </>
-                      }
-                      className="shrink-0 border-b"
-                    >
-                      <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
-                        {panelErrors.map(({ panel, message }) => (
-                          <PanelUnavailable
-                            key={panel}
-                            title={panel}
-                            message={message}
-                          />
-                        ))}
-                      </div>
-                    </Fold>
-                  ) : null}
-                  <Outlet key={inRole} />
-                  <TerminalDock env={env} />
-                </main>
-                <MobileTabBar env={env} menu={menu} badges={badges} />
+                  Skip to main content
+                </a>
+                <div className="hidden lg:flex">
+                  <Sidebar
+                    env={env}
+                    menu={menu}
+                    badges={badges}
+                    identity={me}
+                  />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <MobileTopBar env={env} identity={me} />
+                  <MobileAreaPages env={env} menu={menu} />
+                  <main
+                    id="main-content"
+                    tabIndex={-1}
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card outline-none lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border-card"
+                  >
+                    {panelErrors.length ? (
+                      <Fold
+                        title={
+                          <>
+                            {panelErrors
+                              .map(({ panel }) => `${panel} unavailable`)
+                              .join(' · ')}
+                            . Details and retry
+                          </>
+                        }
+                        className="shrink-0 border-b"
+                      >
+                        <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
+                          {panelErrors.map(({ panel, message }) => (
+                            <PanelUnavailable
+                              key={panel}
+                              title={panel}
+                              message={message}
+                            />
+                          ))}
+                        </div>
+                      </Fold>
+                    ) : null}
+                    <Outlet key={inRole} />
+                    <TerminalDock env={env} />
+                  </main>
+                  <MobileTabBar env={env} menu={menu} badges={badges} />
+                </div>
+                <ChatPanel />
               </div>
-            </div>
-          </CommandPaletteProvider>
-        </RunsProvider>
-      </TerminalsProvider>
+            </CommandPaletteProvider>
+          </RunsProvider>
+        </TerminalsProvider>
+      </AssistantProvider>
     </ActionAvailabilityProvider>
   )
 }

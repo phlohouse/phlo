@@ -1,20 +1,24 @@
-"""Which files a change may write: the text files in the project's model folders."""
+"""Which files a change may write: the project's models, and what is said about its tables."""
 
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
 
+from phlo import descriptions
 from phlo.capabilities.model_promotion import TRANSFORMATION_PROVIDER_GROUP
 from phlo.changes.records import MAX_FILE_BYTES
 from phlo.config.project_file import is_project_file
 from phlo.exceptions import PhloConfigError
 from phlo.installed_packages import entry_points
 from phlo.logging import get_logger
+from phlo.semantic.definitions import SEMANTIC_DIRECTORY
 
 logger = get_logger(__name__)
 
 # SQL and what describes it. Never Python: the host would run it.
 KINDS = frozenset({".sql", ".yml", ".yaml", ".md"})
+# Folders with only words and metrics, which a project has when it starts using them.
+_WORDS = (descriptions.FOLDER, SEMANTIC_DIRECTORY)
 
 
 def model_folders(root: Path) -> list[Path]:
@@ -50,7 +54,8 @@ def checked_path(root: Path, path: str) -> Path:
     # Not through a link: a try's copy keeps it, and would write where it leads.
     linked = any((root / part).is_symlink() for part in (plain, *plain.parents[:-1]))
     parent = target.parent.resolve()
-    if linked or not any(parent.is_relative_to(folder) for folder in folders):
+    words = plain.parts[0] in _WORDS and plain.suffix in {".yml", ".yaml"}
+    if linked or not (words or any(parent.is_relative_to(folder) for folder in folders)):
         shown = ", ".join(str(folder.relative_to(root.resolve())) for folder in folders)
         raise _refused(path, f"Models are in {shown}" if shown else "This project has no models")
     if is_project_file(root, path):

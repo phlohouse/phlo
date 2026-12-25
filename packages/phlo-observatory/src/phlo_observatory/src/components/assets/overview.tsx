@@ -25,6 +25,7 @@ import {
 } from '@/components/assets/parts'
 import { HiddenNotice, SampleRows } from '@/components/assets/rows'
 import { Mono, toneText } from '@/components/phlo/status'
+import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button } from '@/components/ui/button'
 import { FactStrip, Facts } from '@/components/ui/facts'
 import { Said } from '@/components/ui/notice'
@@ -268,6 +269,7 @@ export function OverviewPage({
 }) {
   const { asset, about, parts, env, onTab, onAddCheck } = props
   const zone = useTimeZone()
+  const canDescribe = useActionPermission('v1_descriptions_save').allowed
   const map = parts.map.value
   const own = asset.columns.filter((column) => !isBookkeeping(column))
   const picking = usePicked(own, ({ name }) => name, chosen, onColumn)
@@ -281,7 +283,20 @@ export function OverviewPage({
       list={
         <>
           <PickHeader title="How it is doing">
-            {asset.description ?? 'Nobody has said what this is yet.'}
+            {asset.description ?? (
+              <>
+                Nobody has said what this is yet.{' '}
+                {canDescribe ? (
+                  <Button
+                    variant="link"
+                    className="text-[length:inherit]"
+                    onClick={() => onTab('columns')}
+                  >
+                    Say what it is
+                  </Button>
+                ) : null}
+              </>
+            )}
           </PickHeader>
           <State {...props} jobs={jobs} />
           <ListStrip title="Columns">{number(own.length)}</ListStrip>

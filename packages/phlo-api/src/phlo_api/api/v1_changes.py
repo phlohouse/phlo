@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import difflib
 import hashlib
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal
@@ -24,7 +25,7 @@ from phlo.capabilities.model_promotion import (
     active_model_promotion,
 )
 from phlo.capabilities.read_only_query import ReadOnlyQueryUnavailable
-from phlo.changes import live, model_files, records
+from phlo.changes import live, model_files, records, words
 from phlo.changes.records import Change, ChangedFile, Outcome, PutLive
 from phlo.config.project import load_project_model
 from phlo.exceptions import PhloConfigError
@@ -36,6 +37,7 @@ from phlo.tries.records import TryRecord, list_records, read_record
 from phlo.tries.session import sample_try
 from pydantic import Field, StringConstraints
 
+from phlo_api import activity
 from phlo_api.api import v1_assets
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
@@ -171,6 +173,8 @@ class ChangeSummary(WireModel):
     state: records.State
     files: int
     new_model: bool
+    # It changes what a table holds, and not only what is said about it.
+    builds: bool
     added: int
     removed: int
     # How its text of now did when it was tried.
@@ -201,10 +205,15 @@ class ChangePage(WireModel):
     review_required: bool
 
 
-class NewChange(WireModel):
+class NewText(WireModel):
     # The model to change, and its new text.
     model: ModelId
     sql: _Text = Field(min_length=1)
+
+
+class NewChange(NewText):
+    # Other models that have to change with it.
+    also: list[NewText] = Field(default_factory=list, max_length=19)
     note: str = Field(default="", max_length=4000)
 
 
@@ -216,6 +225,8 @@ class NewModel(WireModel):
     note: str = Field(default="", max_length=4000)
     # Where it comes from, for the model's description.
     origin: str | None = Field(default=None, max_length=256, pattern=r"^[^\r\n{}]*$")
+    # What its columns are, by name.
+    columns: dict[str, str] = Field(default_factory=dict, max_length=500)
 
 
 class ChangeEdit(WireModel):
@@ -338,7 +349,8 @@ def _summary(
         "mine": change.by == person,
         "state": records.state_of(change, outcome),
         "files": len(change.files),
-        "new_model": _is_new(change),
+        "new_model": _is_new(change) and words.builds(change),
+        "builds": words.builds(change),
         "added": sum(added for added, _ in counts),
         "removed": sum(removed for _, removed in counts),
         "tried": now.status if now else None,
@@ -444,12 +456,12 @@ def _view(root: FilePath, change: Change, person: str) -> dict[str, Any]:
         "live": _step(outcome.live, job) if outcome else None,
         "undone": _step(outcome.undone, job) if outcome else None,
         "job": {**job_wire(job), "lines": store.lines(root, job.id, 40)} if job else None,
-        "review_required": _review_required(root),
+        "review_required": review_required(root),
         "cannot_approve": _cannot_approve(change, person),
     }
 
 
-def _review_required(root: FilePath) -> bool:
+def review_required(root: FilePath) -> bool:
     return load_project_model(root).changes.review == "required"
 
 
@@ -462,7 +474,13 @@ def _forget_when_it_moved(root: FilePath) -> None:
     at = datetime.fromtimestamp(newest).astimezone()
     if _seen.setdefault(str(root), at) != at:
         _seen[str(root)] = at
-        v1_assets.forget_assets()
+        forget_tables()
+
+
+def forget_tables() -> None:
+    """Read the tables and models again on the next request: they have just changed."""
+    v1_assets.forget_assets()
+    activity.forget_tables()
 
 
 def _found(root: FilePath, change_id: str) -> Change:
@@ -495,7 +513,7 @@ async def v1_changes(
                 for item in found[:_LISTED]
             ],
             "total": len(found),
-            "review_required": _review_required(root),
+            "review_required": review_required(root),
         }
 
     return await asyncio.to_thread(look)
@@ -507,7 +525,7 @@ def _is_new(change: Change) -> bool:
 
 def _is_for(change: Change, model: str) -> bool:
     """A new model gets its full name from the provider once it is in the project."""
-    if change.model == model:
+    if model in (change.model, *change.also):
         return True
     return _is_new(change) and short_name(change.model) == short_name(model)
 
@@ -541,9 +559,10 @@ def _audit(auth: dict[str, Any], what: str, change: Change, **said: Any) -> None
     )
 
 
-async def _written(
-    request: Request, model: str, files: list[ChangedFile], note: str
+async def write_change(
+    request: Request, model: str, files: list[ChangedFile], note: str, also: Sequence[str] = ()
 ) -> dict[str, Any]:
+    """Keep a change to the project's files. The files themselves stay as they are."""
     auth, person = require_scope(request, _WRITES), _person(request)
     enforce_rate_limit(auth["subject"], "changes.write")
     root = project_root()
@@ -558,6 +577,7 @@ async def _written(
         change = Change(
             id=records.new_id(root, model),
             model=model,
+            also=list(also),
             note=note.strip(),
             by=person,
             created_at=now,
@@ -576,13 +596,21 @@ async def _written(
 async def v1_change_create(
     request: Request, body: NewChange, env: Environment = Query()
 ) -> dict[str, Any]:
-    """Keep a new text for a model. The model itself stays as it is."""
-    selected = await _selected(request, env, body.model)
-    source = await asyncio.to_thread(_source, selected)
-    if source["sql"] == body.sql:
-        raise UnprocessableInputError("Nothing is different yet.")
-    file = ChangedFile(path=source["path"], before=source["sql"], content=body.sql)
-    return await _written(request, selected.asset_id, [file], body.note)
+    """Keep a new text for a model, or for several at once. The models themselves stay as they are."""
+    texts = [body, *body.also]
+    if len({text.model for text in texts}) != len(texts):
+        raise UnprocessableInputError("Each model can be in a change once.")
+    files = []
+    for text in texts:
+        selected = await _selected(request, env, text.model)
+        source = await asyncio.to_thread(_source, selected)
+        if source["sql"] == text.sql:
+            raise UnprocessableInputError(
+                "Nothing is different yet." if text is body else f"{text.model} is not different."
+            )
+        files.append(ChangedFile(path=source["path"], before=source["sql"], content=text.sql))
+    also = [text.model for text in body.also]
+    return await write_change(request, body.model, files, body.note, also)
 
 
 @router.post("/changes/new-model", response_model=ChangeView, status_code=201)
@@ -611,6 +639,7 @@ async def v1_change_new_model(
             catalog=catalog,
             dialect=engine.sql_dialect,
             about=body.note.strip(),
+            columns=body.columns,
         )
     except ModelPromotionInvalid as exc:
         raise UnprocessableInputError(str(exc)) from exc
@@ -619,7 +648,7 @@ async def v1_change_new_model(
     if any(item.exists for item in planned):
         raise ConflictError(f"There is a model called {body.name} already.")
     files = [ChangedFile(path=item.path, before=None, content=item.content) for item in planned]
-    return await _written(request, body.name, files, body.note)
+    return await write_change(request, body.name, files, body.note)
 
 
 async def _altered(
@@ -769,6 +798,8 @@ async def v1_change_try(
     def check(root: FilePath, change: Change) -> None:
         if records.outcome(root, change.id) or change.thrown_away_at:
             raise ConflictError("This change is finished. Start a new one.")
+        if not words.builds(change):
+            raise ConflictError("It only says something about tables, so there is nothing to try.")
 
     return await _ask_host(request, change_id, "changes.try", check)
 
@@ -779,8 +810,14 @@ async def v1_change_live(
 ) -> dict[str, Any]:
     """Write its files into the project and build the tables it changes."""
 
+    return await put_live(request, change_id)
+
+
+async def put_live(request: Request, change_id: str) -> dict[str, Any]:
+    """Ask the host to put a change live, when it is ready for that."""
+
     def check(root: FilePath, change: Change) -> None:
-        live.check_ready(root, change, review_required=_review_required(root))
+        live.check_ready(root, change, review_required=review_required(root))
 
     return await _ask_host(request, change_id, "changes.live", check)
 

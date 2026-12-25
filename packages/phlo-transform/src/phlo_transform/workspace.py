@@ -318,11 +318,13 @@ def _parse_tests(payload: dict) -> tuple[WorkspaceTest, ...]:
 
 def reported_errors(payload: dict[str, Any]) -> list[str]:
     """What the engine found wrong with a workspace, each with its file or model."""
-    return [
+    found = (
         f"{item.get('path') or 'workspace'}: {item.get('message')}"
         for item in payload.get("diagnostics") or ()
         if isinstance(item, dict) and item.get("severity") == "error"
-    ]
+    )
+    # A column that is used twice in a model is reported twice, in the same words.
+    return list(dict.fromkeys(found))
 
 
 def load_workspace(

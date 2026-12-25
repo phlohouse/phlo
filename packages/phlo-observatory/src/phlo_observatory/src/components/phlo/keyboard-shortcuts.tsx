@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { KeyboardIcon } from 'lucide-react'
+import { useAssistant } from '@/components/ask/assistant'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/separator'
 import {
@@ -30,6 +31,7 @@ const destinations = {
 
 export function KeyboardShortcuts({ env }: { env: Env }) {
   const navigate = useNavigate()
+  const { shows } = useAssistant()
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
   React.useEffect(() => {
@@ -77,6 +79,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       name: 'Everywhere',
       items: [
         ['Search or do', '⌘ / Ctrl K'],
+        ...(shows ? [['Ask phlo', '⌘ / Ctrl J'] as const] : []),
         ['Show keyboard shortcuts', '?'],
         ...Object.entries(destinations).map(([key, value]) => [
           `Go to ${value.label}`,

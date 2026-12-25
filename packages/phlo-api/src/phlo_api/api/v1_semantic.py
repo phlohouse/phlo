@@ -67,13 +67,19 @@ class SemanticMetricView(WireModel):
     dimensions: list[str]
 
 
+class SemanticMeasureView(WireModel):
+    name: str
+    label: str | None = None
+    description: str | None = None
+
+
 class SemanticModelView(WireModel):
     name: str
     table: str
     label: str | None = None
     description: str | None = None
     dimensions: list[str]
-    measures: list[str]
+    measures: list[SemanticMeasureView]
 
 
 class SemanticCatalog(WireModel):
@@ -254,7 +260,12 @@ def catalog_of(layer: SemanticLayer, env: Environment) -> SemanticCatalog:
                 label=model.label,
                 description=model.description,
                 dimensions=[dimension.name for dimension in model.dimensions],
-                measures=[measure.name for measure in model.measures],
+                measures=[
+                    SemanticMeasureView(
+                        name=measure.name, label=measure.label, description=measure.description
+                    )
+                    for measure in model.measures
+                ],
             )
             for model in layer.models
         ],

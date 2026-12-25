@@ -9,6 +9,7 @@ import {
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
+import { AskButton } from '@/components/ask/chat'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import {
   DropdownMenu,
@@ -339,9 +340,12 @@ export function Sidebar({
       className="flex h-full w-[248px] shrink-0 flex-col gap-3 px-2.5 py-3"
     >
       <EnvSwitcher env={env} />
-      <div className="flex items-center gap-2">
-        <QuickActionsButton />
-        <NotificationsButton key={env} env={env} />
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <QuickActionsButton />
+          <NotificationsButton key={env} env={env} />
+        </div>
+        <AskButton />
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">

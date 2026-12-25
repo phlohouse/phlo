@@ -1,6 +1,6 @@
 /** CodeMirror editor for notebook cells: grows with its content, Shift-Enter runs. */
 import * as React from 'react'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import {
   EditorView,
   drawSelection,
@@ -28,7 +28,11 @@ import {
 } from '@codemirror/autocomplete'
 import { PostgreSQL, sql } from '@codemirror/lang-sql'
 import { tags as t } from '@lezer/highlight'
-import { phloHighlight, phloTheme } from '@/components/query/sql-editor'
+import {
+  markNew,
+  phloHighlight,
+  phloTheme,
+} from '@/components/query/sql-editor'
 import { cn } from '@/lib/utils'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import type { StringStream } from '@codemirror/language'
@@ -123,6 +127,7 @@ export function CellEditor({
   label,
   className,
   complete,
+  before,
   readOnly = false,
 }: {
   value: string
@@ -134,6 +139,8 @@ export function CellEditor({
   className?: string
   /** Completions for this cell: the catalog for SQL, the live kernel for Python */
   complete?: CompletionSource
+  /** What it said first. Lines that differ from it are marked. */
+  before?: string
   readOnly?: boolean
 }) {
   const host = React.useRef<HTMLDivElement>(null)
@@ -142,6 +149,8 @@ export function CellEditor({
   const cb = React.useRef({ onChange, onRun, complete })
   cb.current = { onChange, onRun, complete }
   const initial = React.useRef(value)
+  const marks = React.useRef(new Compartment())
+  const firstBefore = React.useRef(before)
 
   React.useEffect(() => {
     if (!host.current) return
@@ -182,6 +191,7 @@ export function CellEditor({
       syntaxHighlighting(extraHighlight),
       phloTheme,
       cellTheme,
+      marks.current.of(markNew(firstBefore.current)),
       language === 'text' ? EditorView.lineWrapping : [],
       EditorView.contentAttributes.of({
         'aria-label': label,
@@ -204,6 +214,13 @@ export function CellEditor({
       view.current = null
     }
   }, [language, label, readOnly])
+
+  React.useEffect(() => {
+    firstBefore.current = before
+    view.current?.dispatch({
+      effects: marks.current.reconfigure(markNew(before)),
+    })
+  }, [before])
 
   React.useEffect(() => {
     initial.current = value

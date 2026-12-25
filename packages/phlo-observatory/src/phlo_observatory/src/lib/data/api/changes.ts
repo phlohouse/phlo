@@ -27,6 +27,8 @@ const summarySchema = z.object({
   ]),
   files: count,
   new_model: z.boolean(),
+  // Whether tables are built again for it. Words alone need nothing.
+  builds: z.boolean(),
   added: count,
   removed: count,
   tried: triedSchema.nullable(),
@@ -164,7 +166,15 @@ export const getChange = createServerFn({ method: 'GET' })
 
 /** Keep new SQL for a model. The model itself stays as it is. */
 export const startChange = createServerFn({ method: 'POST' })
-  .validator(inEnv.extend({ model: z.string(), sql: text, note }))
+  .validator(
+    inEnv.extend({
+      model: z.string(),
+      sql: text,
+      note,
+      // Other models that have to change with it.
+      also: z.array(z.object({ model: z.string(), sql: text })).optional(),
+    }),
+  )
   .handler(({ data: { env, ...body } }) =>
     phloApi(`api/v1/changes?${query({ env })}`, changeSchema, {
       env,
@@ -181,6 +191,7 @@ export const startModel = createServerFn({ method: 'POST' })
       sql: text,
       note,
       origin: z.string().max(256).optional(),
+      columns: z.record(z.string(), z.string()).optional(),
     }),
   )
   .handler(({ data: { env, ...body } }) =>

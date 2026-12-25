@@ -11,6 +11,7 @@ project's active provider for it, and keeps the planned files as a change
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -66,11 +67,12 @@ class ModelPromotion(Protocol):
         catalog: str,
         dialect: str,
         about: str = "",
+        columns: Mapping[str, str] | None = None,
     ) -> list[PromotedFile]:
         """Return the files that would make ``sql`` a model called ``model``.
 
         ``origin`` says where the query comes from, and ``about`` what the table
-        is for, for the model's description.
+        is for, for the model's description. ``columns`` describes its columns.
 
         Raise :class:`ModelPromotionInvalid` or :class:`ModelPromotionConflict`.
         """

@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
+import { AssistantNow, KeyRow, useModelNames } from '@/components/ask/settings'
 import { AdminsOnly } from '@/components/host/admins-only'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
@@ -29,6 +30,7 @@ import {
   settingsSchema,
 } from '@/lib/data/api/settings'
 import {
+  applies,
   choose,
   countUnsaved,
   forFile,
@@ -216,7 +218,7 @@ function Choices({
   draft: Draft
   onDraft: (draft: Draft) => void
 }) {
-  const { shell, readiness } = Route.useLoaderData()
+  const { shell, look, readiness } = Route.useLoaderData()
   const { rows, draft } = list
   const isIn = (row: Row) =>
     show === 'all' ||
@@ -225,9 +227,16 @@ function Choices({
   return (
     <>
       {show === 'all' && !words ? <NotReady readiness={readiness} /> : null}
+      {show === 'assistant' && look?.result ? (
+        <AssistantNow env={shell.env} />
+      ) : null}
       <Groups
         {...list}
-        shown={rows.filter((row) => isIn(row) && matches(row, words))}
+        env={shell.env}
+        shown={rows.filter(
+          (row) =>
+            isIn(row) && matches(row, words) && applies(rows, row, draft),
+        )}
       />
       {show === 'pages' ? (
         <ExtensionSettingsPanels
@@ -397,16 +406,25 @@ function useSave({
 }
 
 function Groups({
+  env,
   rows,
   shown,
   draft,
   onDraft,
 }: {
+  env: string
   rows: Array<Row>
   shown: Array<Row>
   draft: Draft
   onDraft: (draft: Draft) => void
 }) {
+  const provider = rows.find((row) => row.id === 'assistant.provider')
+  const models = useModelNames(
+    env,
+    shown.some((row) => row.id === 'assistant.model'),
+    // What a provider has is known once it is saved who that is.
+    !['assistant.provider', 'assistant.address'].some((id) => id in draft),
+  )
   if (!shown.length && rows.length)
     return (
       <ListPad>
@@ -426,13 +444,20 @@ function Groups({
         <ListStrip title={groupTitles[group]} />
         <ul className="m-0 list-none p-0">
           {members.map((row) => (
-            <SettingRow
-              key={row.id}
-              rows={rows}
-              row={row}
-              draft={draft}
-              onChoose={(value) => onDraft(choose(rows, draft, row, value))}
-            />
+            <React.Fragment key={row.id}>
+              <SettingRow
+                rows={rows}
+                row={row}
+                draft={draft}
+                suggestions={
+                  ['assistant.model', 'assistant.sql_model'].includes(row.id)
+                    ? models
+                    : undefined
+                }
+                onChoose={(value) => onDraft(choose(rows, draft, row, value))}
+              />
+              {row === provider ? <KeyRow env={env} /> : null}
+            </React.Fragment>
           ))}
         </ul>
       </section>

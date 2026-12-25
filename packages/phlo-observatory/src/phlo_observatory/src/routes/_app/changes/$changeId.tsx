@@ -167,18 +167,24 @@ function Title({ change, run }: { change: Change; run: ChangeTry | null }) {
       title={
         run?.current
           ? headline(change, run)
-          : change.new_model
-            ? `A new table, ${name}`
-            : `New SQL for ${name}`
+          : !change.builds
+            ? name === 'semantic'
+              ? 'The project’s metrics'
+              : `What ${name} is`
+            : change.new_model
+              ? `A new table, ${name}`
+              : `New SQL for ${name}`
       }
     >
       {!isOpen(change)
         ? null
         : found
           ? downstreamWords(change, run)
-          : change.new_model
-            ? 'Nothing is live yet.'
-            : 'Nothing is live yet. The live table carries on as it was.'}
+          : !change.builds
+            ? 'Nothing is live yet. No table is built again for it.'
+            : change.new_model
+              ? 'Nothing is live yet.'
+              : 'Nothing is live yet. The live table carries on as it was.'}
     </PageTitle>
   )
 }

@@ -25,6 +25,8 @@ export type Row = {
   placeholder?: string
   /** The setting that has to be on first, and whether it is. */
   needs: { id: string; on: boolean } | null
+  /** It shows only while another setting has one of these values. */
+  onlyWhen: { id: string; values: Array<Value> } | null
   /** What turns it on at the lakehouse's computer, where no page may. */
   command: string | null
   /** Where it is kept: in phlo.yaml, or by this app. */
@@ -35,6 +37,7 @@ export type Row = {
 export type Draft = Record<string, Value>
 
 export const groupTitles: Record<SettingGroup, string> = {
+  assistant: 'Ask phlo and drafts',
   runs: 'Running pipelines',
   tables: 'Fresh and tidy tables',
   changes: 'Changes to models and tables',
@@ -206,12 +209,21 @@ export function rowsOf(
   { branches = true, upkeep = true } = {},
 ): Array<Row> {
   const rows = project.map(
-    ({ name, default: start, needs, ready, choices, ...setting }): Row => ({
+    ({
+      name,
+      default: start,
+      needs,
+      ready,
+      choices,
+      only_when: only,
+      ...setting
+    }): Row => ({
       ...setting,
       choices: choices.length ? choices : null,
       id: name,
       start,
       needs: needs ? { id: needs, on: ready } : null,
+      onlyWhen: only ? { id: only.name, values: only.values } : null,
       kept: 'file',
     }),
   )
@@ -227,6 +239,7 @@ export function rowsOf(
         start: read(emptySettings),
         choices: typeof value === 'boolean' ? onOff : null,
         needs: null,
+        onlyWhen: null,
         command: null,
         kept: 'app',
       })
@@ -244,6 +257,17 @@ export const valueOf = (row: Row, draft: Draft): Value =>
 /** Someone chose something else than what phlo does by itself. */
 export const isChosen = (row: Row, draft: Draft) =>
   !same(valueOf(row, draft), row.start)
+
+/** Whether it means something with what is chosen now. */
+export function applies(rows: Array<Row>, row: Row, draft: Draft) {
+  const { onlyWhen } = row
+  if (!onlyWhen) return true
+  const other = rows.find((one) => one.id === onlyWhen.id)
+  return (
+    !other ||
+    onlyWhen.values.some((value) => same(value, valueOf(other, draft)))
+  )
+}
 
 /** What this one waits for, or null when it can be chosen now. */
 export function waitsFor(rows: Array<Row>, row: Row, draft: Draft) {

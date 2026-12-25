@@ -1250,6 +1250,67 @@ class TerminalConfig(BaseModel):
     )
 
 
+class AssistantConfig(BaseModel):
+    """The language model that Observatory may ask, and what it may be shown."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    enabled: bool = Field(
+        default=False,
+        description="Turns on Ask phlo, and the drafts of descriptions, SQL, models and metrics.",
+    )
+    provider: str = Field(
+        default="own",
+        pattern=r"^[a-z][a-z0-9_-]{0,63}$",
+        description=(
+            "Who answers: `own` for a server that speaks OpenAI's chat completions, such as "
+            "Ollama or vLLM, `openai`, `anthropic`, or one that another package adds."
+        ),
+    )
+    address: str = Field(
+        default="",
+        max_length=2000,
+        pattern=r"^(https?://\S+)?$",
+        description=(
+            "Where your own server is, as the computer that runs Phlo opens it, such as "
+            "`http://localhost:11434/v1`. A hosted provider needs none."
+        ),
+    )
+    model: str = Field(default="", max_length=200, description="The model that answers.")
+    sql_model: str = Field(
+        default="",
+        max_length=200,
+        description=(
+            "Another model of the same provider that writes SQL. Empty means the same model."
+        ),
+    )
+    show_rows: bool = Field(
+        default=False,
+        description=(
+            "Lets the model see rows that the person asking may read. Hidden columns stay hidden."
+        ),
+    )
+    show_errors: bool = Field(
+        default=False, description="Lets the model see the error of a failed run or query."
+    )
+    show_logs: bool = Field(
+        default=False, description="Lets the model see the last lines of a failed run's log."
+    )
+    monthly_limit: int = Field(
+        default=0,
+        ge=0,
+        description=(
+            "The most tokens a month, read and written together. A token is about three "
+            "quarters of a word. 0 means no limit."
+        ),
+    )
+    keep_days: int = Field(
+        default=90,
+        ge=1,
+        le=3650,
+        description="Days that phlo keeps chats, and the record of what the model was sent.",
+    )
+
+
 class ProjectConfig(BaseModel):
     """One parse of core-owned phlo.yaml fields; extension blocks remain opaque."""
 
@@ -1278,6 +1339,8 @@ class ProjectConfig(BaseModel):
     changes: ChangesConfig = Field(default_factory=ChangesConfig)
     # A shell on this machine from a page. Off, because it can do all that its owner can.
     terminal: TerminalConfig = Field(default_factory=TerminalConfig)
+    # A language model that helps in Observatory. Off, and shown no rows, errors or logs.
+    assistant: AssistantConfig = Field(default_factory=AssistantConfig)
     # Opt-in alerting; absent means phlo sends no alerts.
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.

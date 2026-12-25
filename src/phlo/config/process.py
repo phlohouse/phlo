@@ -36,6 +36,12 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         description="Set by phlo for a run on a private copy of the lake; such a run alerts nobody.",
     )
 
+    phlo_host_address: str | None = Field(
+        None,
+        validation_alias="PHLO_HOST_ADDRESS",
+        description="Set by phlo in a container: the name under which it reaches the computer it runs on.",
+    )
+
     @property
     def phlo_environment(self) -> str | None:
         """Project the core Settings declaration without its logging fallbacks."""

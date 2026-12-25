@@ -13,6 +13,17 @@ import yaml
 _Dumper = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
 
 
+def yaml_line(value: str, *, flow: bool = False) -> str:
+    """Render text as one line that YAML reads back as the same text.
+
+    ``flow`` gives a line that also holds between braces, where a comma ends a value.
+    """
+    said = yaml.dump(
+        [value], Dumper=_Dumper, default_flow_style=flow, allow_unicode=True, width=1 << 30
+    ).strip()
+    return said[1:-1] if flow else said.removeprefix("- ")
+
+
 def dump_yaml(data: Any, *, sort_keys: bool = False) -> str:
     """Render plain Python values as a YAML document, in block style."""
     return yaml.dump(data, Dumper=_Dumper, default_flow_style=False, sort_keys=sort_keys)

@@ -11,6 +11,7 @@ import copy
 from collections.abc import Iterable, Mapping
 from typing import Any, get_args
 
+from phlo.capabilities.specs import ModelProviderSpec
 from phlo.config_schema import AlertEventKind
 from phlo.plugins.discovery.services import ServiceDefinition
 from phlo.plugins.discovery.setting_card import (
@@ -174,8 +175,107 @@ _QUERY_AUTH = SettingCard(
 )
 
 
+def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...]:
+    """The model that helps in Observatory. ``phlo.yaml`` is read again for each question."""
+    providers = list(providers)
+    if not providers:
+        return ()
+    elsewhere = tuple(spec.name for spec in providers if spec.provider.address is None)
+
+    def card(key: str, title: str, does: str, default: Any, **more: Any) -> SettingCard:
+        more.setdefault("choices", SWITCH if isinstance(default, bool) else ())
+        return SettingCard(
+            key=f"assistant.{key}",
+            title=title,
+            does=does,
+            group="assistant",
+            default=default,
+            **more,
+        )
+
+    return (
+        card(
+            "enabled",
+            "Let people ask and draft",
+            "Off until you turn it on. Off, none of its buttons show.",
+            False,
+        ),
+        card(
+            "provider",
+            "Who answers",
+            "A model that you run, or a company's. phlo adds none itself.",
+            "own",
+            choices=tuple(SettingChoice(spec.name, spec.provider.title) for spec in providers),
+        ),
+        card(
+            "address",
+            "Its address",
+            "As the lakehouse's computer opens it, such as http://localhost:11434/v1 for Ollama.",
+            "",
+            only_when=("assistant.provider", elsewhere),
+        ),
+        card("model", "Which model", "The chat needs one that can look things up.", ""),
+        card(
+            "sql_model",
+            "Another model for SQL",
+            "Of the same server. Leave it empty to have one model do everything.",
+            "",
+        ),
+        card(
+            "show_rows",
+            "Show it rows",
+            (
+                "Names, types, descriptions and SQL always go to it. Rows stay out until you "
+                "turn this on, and hidden columns never go."
+            ),
+            False,
+        ),
+        card(
+            "show_errors",
+            "Show it errors",
+            "For “Explain further” and “Fix it”. Errors can hold values from a row.",
+            False,
+        ),
+        card(
+            "show_logs",
+            "Show it logs",
+            "The last lines of a failed run. They can hold values too.",
+            False,
+        ),
+        card(
+            "monthly_limit",
+            "Stop after",
+            "It then says so, and starts again on the 1st. 1 million tokens is 750,000 words.",
+            0,
+            choices=(
+                SettingChoice(0, "No limit"),
+                *(
+                    SettingChoice(millions * 1_000_000, f"{millions} million tokens a month")
+                    for millions in (1, 5, 10, 50, 200)
+                ),
+            ),
+        ),
+        card(
+            "keep_days",
+            "Keep what people asked",
+            "With who asked, which model answered and what it was shown. Chats go at the same time.",
+            90,
+            choices=(
+                SettingChoice(30, "For 30 days"),
+                SettingChoice(90, "For 90 days"),
+                SettingChoice(365, "For a year"),
+                SettingChoice(1825, "For 5 years"),
+            ),
+        ),
+    )
+
+
 def settings_of(
-    services: Iterable[ServiceDefinition], *, containers: bool, branches: bool = True
+    services: Iterable[ServiceDefinition],
+    *,
+    containers: bool,
+    branches: bool = True,
+    model_providers: Iterable[ModelProviderSpec] = (),
 ) -> list[SettingCard]:
     """What someone can choose in a project that runs these services.
 
@@ -183,6 +283,7 @@ def settings_of(
     """
     services = list(services)
     found = [card for card in _PROJECT if branches or not card.key.startswith("wap.")]
+    found.extend(_assistant(model_providers))
     if any(service.tls for service in services):
         found.append(_TLS)
     if any(service.query_auth for service in services):

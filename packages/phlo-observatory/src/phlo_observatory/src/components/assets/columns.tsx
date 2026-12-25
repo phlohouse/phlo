@@ -1,6 +1,20 @@
 /** Lists a table's columns, what each holds, where it comes from, and how they have changed. */
+import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { EyeOffIcon } from 'lucide-react'
+import {
+  draftedColumnsSchema,
+  saveDescriptions,
+} from '@/lib/data/api/assistant'
+import { useAsk } from '@/lib/use-ask'
+import { useWording } from '@/lib/use-wording'
+import {
+  DraftBar,
+  SaveWords,
+  Words,
+  useSaveWords,
+} from '@/components/ask/wording'
+import { useActionPermission } from '@/components/phlo/action-availability'
 import { Heading } from '@/components/ui/heading'
 import { isBookkeeping, schemaChanges, typeWords } from '@/lib/table-facts'
 import { counted, tableName } from '@/lib/words'
@@ -43,6 +57,7 @@ const columnTable = (
   asset: ApiAssetDetail,
   hidden: HiddenColumns | null,
   env: Env,
+  words: (column: Column) => React.ReactNode,
 ): Array<TableColumn<Column>> => [
   {
     key: 'name',
@@ -82,10 +97,7 @@ const columnTable = (
     head: 'What it is',
     phone: 'line',
     wrap: true,
-    cell: (column) =>
-      column.description ?? (
-        <span className="text-muted-foreground">Nobody has said yet</span>
-      ),
+    cell: words,
   },
   {
     key: 'from',
@@ -96,6 +108,78 @@ const columnTable = (
     ),
   },
 ]
+
+// No column is called this, so the table itself can be among them.
+const theTable = ''
+
+/** What the table and its columns are, in words, with everything that changes them. */
+function useDescriptions(asset: ApiAssetDetail, env: Env) {
+  const canWrite =
+    useActionPermission('v1_descriptions_save').allowed && !asset.exported
+  const asking = useAsk(env)
+  const wording = useWording()
+  const saving = useSaveWords(wording, ({ [theTable]: table, ...columns }) =>
+    saveDescriptions({
+      data: { env, asset_id: asset.id, description: table, columns },
+    }),
+  )
+  const own = asset.columns.filter((column) => !isBookkeeping(column))
+  const missing = own.filter((column) => !column.description).length
+  const { offer } = wording
+  const result = asking.asked?.result
+  React.useEffect(() => {
+    const drafts = draftedColumnsSchema.safeParse(result)
+    if (!drafts.success) return
+    const { description, columns } = drafts.data
+    offer({
+      ...(description?.text ? { [theTable]: description } : {}),
+      ...Object.fromEntries(columns.map(({ name, ...draft }) => [name, draft])),
+    })
+  }, [result, offer])
+  const shared = { wording, saving, canWrite }
+  return {
+    canWrite,
+    column: (column: Column) => (
+      <Words
+        {...shared}
+        id={column.name}
+        name={column.name}
+        now={column.description}
+        canWrite={canWrite && !isBookkeeping(column)}
+      />
+    ),
+    table: (
+      <Words
+        {...shared}
+        id={theTable}
+        name={`the table ${tableName(asset.id)}`}
+        now={asset.description}
+      />
+    ),
+    bar: canWrite ? (
+      <DraftBar
+        missing={
+          missing
+            ? `${missing} of ${counted(own.length, 'column')} ${missing === 1 ? 'has' : 'have'} no description`
+            : asset.description
+              ? null
+              : 'The table has no description'
+        }
+        asking={asking}
+        wording={wording}
+        saving={saving}
+        onDraft={() =>
+          void asking.ask({
+            kind: 'descriptions',
+            asset_id: asset.id,
+            table: !asset.description,
+          })
+        }
+      />
+    ) : null,
+    save: <SaveWords wording={wording} saving={saving} />,
+  }
+}
 
 export function ColumnsTab({
   asset,
@@ -110,6 +194,7 @@ export function ColumnsTab({
 }) {
   const own = asset.columns.filter((column) => !isBookkeeping(column))
   const tools = asset.columns.filter(isBookkeeping)
+  const words = useDescriptions(asset, env)
   const changes = history ? schemaChanges(history.items) : []
   if (!asset.columns.length)
     return (
@@ -120,53 +205,63 @@ export function ColumnsTab({
       </div>
     )
   return (
-    <div className="grid min-h-0 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:p-4">
-        {hidden?.masks.size ? <HiddenNotice hidden={hidden} /> : null}
-        <DataTable
-          label="Columns"
-          stacks
-          columns={columnTable(asset, hidden, env)}
-          rowKey={(column) => column.name}
-          groups={[
-            { key: 'own', rows: own },
-            ...(tools.length
-              ? [
-                  {
-                    key: 'tools',
-                    title: `${counted(tools.length, 'column')} that phlo and its tools keep for themselves`,
-                    rows: tools,
-                  },
-                ]
-              : []),
-          ]}
-        />
+    <>
+      <div className="grid min-h-0 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:p-4">
+          <section aria-label="What the table is" className="text-[13px]">
+            <Heading level={3} size="small">
+              What the table is
+            </Heading>
+            <div className="mt-0.5 max-w-[90ch]">{words.table}</div>
+          </section>
+          {words.bar}
+          {hidden?.masks.size ? <HiddenNotice hidden={hidden} /> : null}
+          <DataTable
+            label="Columns"
+            stacks
+            columns={columnTable(asset, hidden, env, words.column)}
+            rowKey={(column) => column.name}
+            groups={[
+              { key: 'own', rows: own },
+              ...(tools.length
+                ? [
+                    {
+                      key: 'tools',
+                      title: `${counted(tools.length, 'column')} that phlo and its tools keep for themselves`,
+                      rows: tools,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
+        <SidePanel from="pane">
+          <Heading level={3} size="label">
+            How they changed
+          </Heading>
+          {changes.length ? (
+            <ol className="m-0 list-none p-0">
+              {changes.map((change) => (
+                <li
+                  key={change.id}
+                  className="border-b border-line-soft py-2.5 text-[13px] last:border-0"
+                >
+                  {change.words.map((said) => (
+                    <span key={said} className="block [overflow-wrap:anywhere]">
+                      {said}
+                    </span>
+                  ))}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="m-0 text-[13px] text-text-3">
+              Earlier versions of the columns aren’t kept for this table.
+            </p>
+          )}
+        </SidePanel>
       </div>
-      <SidePanel from="pane">
-        <Heading level={3} size="label">
-          How they changed
-        </Heading>
-        {changes.length ? (
-          <ol className="m-0 list-none p-0">
-            {changes.map((change) => (
-              <li
-                key={change.id}
-                className="border-b border-line-soft py-2.5 text-[13px] last:border-0"
-              >
-                {change.words.map((words) => (
-                  <span key={words} className="block [overflow-wrap:anywhere]">
-                    {words}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="m-0 text-[13px] text-text-3">
-            Earlier versions of the columns aren’t kept for this table.
-          </p>
-        )}
-      </SidePanel>
-    </div>
+      {words.save}
+    </>
   )
 }

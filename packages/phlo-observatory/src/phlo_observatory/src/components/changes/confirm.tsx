@@ -34,6 +34,8 @@ function files(change: Change, step: Step) {
 /** The tables that are built again, as far as a try or the first time told. */
 function builds(change: Change, step: Step) {
   const name = tableOf(change.model)
+  if (!change.builds)
+    return 'No table is built again. Pages show the new text straight away.'
   if (change.new_model)
     return step === 'undo'
       ? `${name} is not built any more. The table itself stays until someone deletes it.`

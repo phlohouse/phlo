@@ -28,6 +28,7 @@
     "add-a-tool",
     "define-metrics",
     "use-notebooks",
+    "ask-phlo",
     "export-files",
     "secure-the-stack",
     "manage-secrets",

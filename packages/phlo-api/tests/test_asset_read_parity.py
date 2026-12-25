@@ -593,7 +593,8 @@ def test_duplicate_keys_read_and_rollback_use_requested_definition_and_ref(
     monkeypatch.setattr(v1_assets, "execute_preview", preview)
     detail = http.get("/api/v1/assets/events?env=staging").json()
     assert detail["description"] == "iot_staging"
-    assert detail["columns"][0]["name"] == "iot_staging"
+    # The table of that ref says which columns there are, not what its definition declares.
+    assert [column["name"] for column in detail["columns"]] == ["id"]
     assert detail["last_run_id"] == "iot_staging"  # Not the newer global prod event.
     assert detail["history_scoped"] is True
     preview_response = http.get("/api/v1/assets/events/preview?env=staging")

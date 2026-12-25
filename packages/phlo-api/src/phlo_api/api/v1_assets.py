@@ -28,6 +28,7 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_WAP_QUEUE,
 )
 from phlo.capabilities.sql_write import person_of
+from phlo.descriptions import described, project_descriptions
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
@@ -1460,6 +1461,10 @@ def _check_definition_scope(
 _nodes: Kept[list[dict[str, Any]]] = Kept(fresh=5, kept=60)
 
 
+# Where a definition keeps what the project's own files say about its columns.
+_COLUMN_WORDS = "_phlo_column_descriptions"
+
+
 def forget_assets() -> None:
     """Read the definitions again on the next request: they have just changed."""
     _nodes.forget()
@@ -1475,8 +1480,59 @@ async def _asset_nodes(
     location = _target(request, env, allowed_query=allowed_query).dagster_location
     if request.scope.get("method") != "GET":
         # What someone changes is checked against the definitions as they are.
-        return await _read_asset_nodes(location)
-    return await _nodes.get(location, lambda: _read_asset_nodes(location))
+        nodes = await _read_asset_nodes(location)
+    else:
+        nodes = await _nodes.get(location, lambda: _read_asset_nodes(location))
+    return await asyncio.to_thread(_with_descriptions, nodes)
+
+
+def _with_descriptions(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The definitions with what the project's ``descriptions/`` say about them."""
+    root = project_root()
+    if not project_descriptions(root):
+        return nodes
+    found = []
+    for node in nodes:
+        said = described(
+            root,
+            _declared_relation(node.get("metadataEntries") or []),
+            "/".join(_key_path(node.get("assetKey"))),
+        )
+        if said is not None:
+            node = {
+                **node,
+                "description": said.description or node.get("description"),
+                _COLUMN_WORDS: said.columns,
+            }
+        found.append(node)
+    return found
+
+
+def _described_columns(node: dict[str, Any], columns: list[AssetColumn]) -> list[AssetColumn]:
+    words = node.get(_COLUMN_WORDS)
+    if not words:
+        return columns
+    return [
+        column.model_copy(
+            update={"description": words.get(column.name.lower(), column.description)}
+        )
+        for column in columns
+    ]
+
+
+def _with_declared_words(
+    columns: list[AssetColumn], declared: list[AssetColumn]
+) -> list[AssetColumn]:
+    """``columns`` as the table has them, with the descriptions that only its definition has."""
+    words = {column.name.lower(): column.description for column in declared if column.description}
+    return [
+        column
+        if column.description
+        else column.model_copy(
+            update={"description": words.get(column.name.lower(), column.description)}
+        )
+        for column in columns
+    ]
 
 
 async def declared_tables(location: str) -> list[DeclaredTable]:
@@ -4394,9 +4450,9 @@ def node_columns(node: dict[str, Any], ref: str) -> tuple[list[AssetColumn], Sch
     latest = _scoped_materialization(node, ref)
     written = _schema_columns((latest.get("metadataEntries") or []) if latest else [])
     if written:
-        return written, "materialization"
+        return _described_columns(node, written), "materialization"
     declared = _schema_columns(node.get("metadataEntries") or [])
-    return declared, "definition" if declared else "unavailable"
+    return _described_columns(node, declared), "definition" if declared else "unavailable"
 
 
 def _column_lineage(entries: list[Any]) -> dict[str, list[ColumnLineageDependency]] | None:
@@ -4479,8 +4535,15 @@ async def v1_asset_detail(
                     or ("catalog_unavailable" if table_metadata_error else "no_observation"),
                 }
             )
-        if not columns and table_metadata.get("columns"):
-            columns = [AssetColumn.model_validate(column) for column in table_metadata["columns"]]
+        # A definition can name only the columns that have checks or descriptions.
+        if schema_source != "materialization" and table_metadata.get("columns"):
+            columns = _with_declared_words(
+                _described_columns(
+                    payload,
+                    [AssetColumn.model_validate(column) for column in table_metadata["columns"]],
+                ),
+                columns,
+            )
             schema_source = "catalog"
             schema_observed_at = datetime.now(UTC)
 

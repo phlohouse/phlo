@@ -6,6 +6,11 @@ import { getAssetDetail } from '@/lib/data/api/assets'
 import { getModelsPage } from '@/lib/data/api/models'
 import { isOpen, pickModels } from '@/lib/models'
 import { counted, tableName } from '@/lib/words'
+import {
+  SuggestModels,
+  SuggestedModels,
+  useModelIdeas,
+} from '@/components/ask/suggested-models'
 import { CommandLine } from '@/components/activity/command-line'
 import { ChecksTab } from '@/components/assets/checks'
 import { ColumnsTab } from '@/components/assets/columns'
@@ -23,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Block, Pane, PickHeader } from '@/components/ui/split'
 import { SideList, SidePanel, SideSection } from '@/components/ui/side'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import type { ModelIdeas } from '@/components/ask/suggested-models'
 import type { PickedModel } from '@/lib/data/api/models'
 import type { ModelSource } from '@/lib/data/api/transform'
 import type { Env } from '@/lib/data/types'
@@ -67,10 +73,16 @@ function ModelsPage() {
     () => pickModels(listed, tables),
     [listed, tables],
   )
+  const ideas = useModelIdeas()
   if (!page.available || !models.length)
-    return (
+    return ideas.open ? (
       <>
         <PageHeader title="Models" />
+        <SuggestedModels ideas={ideas} />
+      </>
+    ) : (
+      <>
+        <PageHeader title="Models" actions={<SuggestModels ideas={ideas} />} />
         <EmptyState
           className="m-4 lg:m-6"
           title="No models yet"
@@ -101,7 +113,11 @@ function ModelsPage() {
           <SideList hides aria-label="Models">
             {list}
           </SideList>
-          <Start env={env} page={page} count={models.length} />
+          {ideas.open ? (
+            <SuggestedModels ideas={ideas} />
+          ) : (
+            <Start env={env} page={page} count={models.length} ideas={ideas} />
+          )}
         </div>
       </>
     )
@@ -181,10 +197,12 @@ function Start({
   env,
   page: { changes, engine },
   count,
+  ideas,
 }: {
   env: Env
   page: Page
   count: number
+  ideas: ModelIdeas
 }) {
   const open = changes.filter(isOpen)
   return (
@@ -205,6 +223,15 @@ function Start({
           empty="Nobody is changing a model now."
         />
       </Block>
+      {ideas.ready ? (
+        <Block title="Worth making into a model">
+          <p className="m-0 mb-2 text-muted-foreground">
+            Look for questions that people keep asking, and draft a table for
+            each.
+          </p>
+          <SuggestModels ideas={ideas} />
+        </Block>
+      ) : null}
     </Pane>
   )
 }

@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 296,
+  "endpoint_count": 309,
   "endpoints": [
     {
       "deprecated": false,
@@ -415,6 +415,116 @@
     },
     {
       "deprecated": false,
+      "description": "Whether Ask phlo is on, who answers, what it may be shown, and how much was asked.",
+      "method": "GET",
+      "operation_id": "v1_assistant_api_v1_assistant_get",
+      "path": "/api/v1/assistant",
+      "summary": "V1 Assistant",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Ask the model for something. Nothing is saved or run for it.",
+      "method": "POST",
+      "operation_id": "v1_assistant_ask_api_v1_assistant_asks_post",
+      "path": "/api/v1/assistant/asks",
+      "summary": "V1 Assistant Ask",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Stop answering one of your questions.",
+      "method": "DELETE",
+      "operation_id": "v1_assistant_stop_api_v1_assistant_asks__ask_id__delete",
+      "path": "/api/v1/assistant/asks/{ask_id}",
+      "summary": "V1 Assistant Stop",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "How far one of your questions is, with the answer so far.",
+      "method": "GET",
+      "operation_id": "v1_assistant_answer_api_v1_assistant_asks__ask_id__get",
+      "path": "/api/v1/assistant/asks/{ask_id}",
+      "summary": "V1 Assistant Answer",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Your own chats, the one you last wrote in first.",
+      "method": "GET",
+      "operation_id": "v1_assistant_chats_api_v1_assistant_chats_get",
+      "path": "/api/v1/assistant/chats",
+      "summary": "V1 Assistant Chats",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Take a chat out of your list. What was asked stays in the project's record.",
+      "method": "DELETE",
+      "operation_id": "v1_assistant_chat_delete_api_v1_assistant_chats__chat_id__delete",
+      "path": "/api/v1/assistant/chats/{chat_id}",
+      "summary": "V1 Assistant Chat Delete",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "One of your own chats.",
+      "method": "GET",
+      "operation_id": "v1_assistant_chat_api_v1_assistant_chats__chat_id__get",
+      "path": "/api/v1/assistant/chats/{chat_id}",
+      "summary": "V1 Assistant Chat",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The models that the chosen provider has.",
+      "method": "GET",
+      "operation_id": "v1_assistant_models_api_v1_assistant_models_get",
+      "path": "/api/v1/assistant/models",
+      "summary": "V1 Assistant Models",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Who asked what, which model answered, and exactly what it was sent.",
+      "method": "GET",
+      "operation_id": "v1_assistant_record_api_v1_assistant_record_get",
+      "path": "/api/v1/assistant/record",
+      "summary": "V1 Assistant Record",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Ask the model one short question, to see that it answers. It need not be turned on.",
+      "method": "POST",
+      "operation_id": "v1_assistant_test_api_v1_assistant_test_post",
+      "path": "/api/v1/assistant/test",
+      "summary": "V1 Assistant Test",
+      "tags": [
+        "v1 assistant"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "Run the same diagnostic engine as `phlo doctor --json`.",
       "method": "GET",
       "operation_id": "v1_run_doctor_api_v1_authoring_doctor_get",
@@ -796,7 +906,7 @@
     },
     {
       "deprecated": false,
-      "description": "Keep a new text for a model. The model itself stays as it is.",
+      "description": "Keep a new text for a model, or for several at once. The models themselves stay as they are.",
       "method": "POST",
       "operation_id": "v1_change_create_api_v1_changes_post",
       "path": "/api/v1/changes",
@@ -1116,6 +1226,17 @@
       "summary": "V1 Datasets",
       "tags": [
         "v1 datasets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Say what a table and its columns are.",
+      "method": "POST",
+      "operation_id": "v1_descriptions_save_api_v1_descriptions_post",
+      "path": "/api/v1/descriptions",
+      "summary": "V1 Descriptions Save",
+      "tags": [
+        "v1 descriptions"
       ]
     },
     {
@@ -2758,6 +2879,28 @@
       "summary": "V1 Semantic Compile",
       "tags": [
         "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Say what semantic models, their parts and metrics are.",
+      "method": "POST",
+      "operation_id": "v1_semantic_descriptions_save_api_v1_semantic_descriptions_post",
+      "path": "/api/v1/semantic/descriptions",
+      "summary": "V1 Semantic Descriptions Save",
+      "tags": [
+        "v1 descriptions"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Keep new metrics for a table as a change, to look at before it goes live.",
+      "method": "POST",
+      "operation_id": "v1_semantic_metrics_add_api_v1_semantic_metrics_post",
+      "path": "/api/v1/semantic/metrics",
+      "summary": "V1 Semantic Metrics Add",
+      "tags": [
+        "v1 descriptions"
       ]
     },
     {

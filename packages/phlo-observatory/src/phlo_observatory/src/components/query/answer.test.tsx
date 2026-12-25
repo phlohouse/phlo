@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { Answer, AnswerBar, KeepBar, answerWords } from './answer'
+import type { SqlWriter } from '@/components/ask/ask-line'
 import type { Queries } from './use-queries'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { QueryTab } from '@/lib/query-workspace'
@@ -69,6 +70,7 @@ const show = (tab: Partial<QueryTab>, canWrite = true) =>
       }
       env="prod"
       canWrite={canWrite}
+      writer={{ ready: false } as SqlWriter}
       picked={null}
       onPick={vi.fn()}
     />,

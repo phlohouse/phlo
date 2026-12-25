@@ -21,11 +21,13 @@ import { getTableVersions } from '@/lib/data/api/assets'
 import { queryRows } from '@/lib/data/api/query'
 import { queryDraftChangedSinceAttempt } from '@/lib/query-workspace'
 import { moment, span, useTimeZone } from '@/lib/time'
+import { FixButton } from '@/components/ask/ask-line'
 import { counted, errorWords, number } from '@/lib/words'
 import { EmptyState } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
 import { Notice, Said } from '@/components/ui/notice'
 import { Segmented } from '@/components/ui/toggle-group'
+import type { SqlWriter } from '@/components/ask/ask-line'
 import type { Queries, View } from '@/components/query/use-queries'
 import type { AssetSnapshots } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
@@ -238,11 +240,26 @@ function Changed({
 }
 
 /** What stands where the answer would be: what went wrong, was done, or to do. */
-function Without({ tab, canWrite }: { tab: QueryTab; canWrite: boolean }) {
+function Without({
+  tab,
+  canWrite,
+  writer,
+}: {
+  tab: QueryTab
+  canWrite: boolean
+  writer: SqlWriter
+}) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
       {tab.error ? (
-        <Notice tone="bad">{tab.error}</Notice>
+        <div className="flex flex-col items-start gap-2.5">
+          <Notice tone="bad" className="w-full">
+            {tab.error}
+          </Notice>
+          {tab.sql.trim() && !queryDraftChangedSinceAttempt(tab) ? (
+            <FixButton writer={writer} error={tab.error} />
+          ) : null}
+        </div>
       ) : tab.said ? (
         <Notice tone="ok">{tab.said}</Notice>
       ) : (
@@ -266,12 +283,14 @@ export function Answer({
   queries,
   env,
   canWrite,
+  writer,
   picked,
   onPick,
 }: {
   queries: Queries
   env: Env
   canWrite: boolean
+  writer: SqlWriter
   /** The row that is shown beside the answer. */
   picked: number | null
   onPick: (at: number) => void
@@ -279,7 +298,8 @@ export function Answer({
   const { tab, isPending, shape } = queries
   const result = tab.session?.result
   if (isPending || isRunning(tab)) return <div className="min-h-0 flex-1" />
-  if (tab.error || !result) return <Without tab={tab} canWrite={canWrite} />
+  if (tab.error || !result)
+    return <Without tab={tab} canWrite={canWrite} writer={writer} />
   if (tab.session?.said)
     return <Changed key={tab.session.id} session={tab.session} env={env} />
   const view = viewOf(tab)

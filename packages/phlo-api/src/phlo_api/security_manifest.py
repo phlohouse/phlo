@@ -196,6 +196,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_host_look",
             "v1_alerts",
             "v1_terminals",
+            "v1_assistant_record",
+            "v1_assistant_models",
         ),
         action=CanonicalAction.ADMIN_READ.value,
         resource_type="admin",
@@ -203,6 +205,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_admin_settings_put",
+            "v1_assistant_test",
             "v1_admin_access_change",
             "v1_admin_service_account_create",
             "v1_signature_create",
@@ -499,6 +502,10 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_change_throw_away",
             "v1_change_try",
             "v1_change_try_delete",
+            # Going live is asked for apart, with the permission for that.
+            "v1_descriptions_save",
+            "v1_semantic_descriptions_save",
+            "v1_semantic_metrics_add",
         ),
         action=CanonicalAction.OBJECT_WRITE.value,
         resource_type="project",
@@ -727,7 +734,20 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="project",
     ),
     *_specs(
-        ("v1_query_result", "v1_query_csv", "v1_saved_queries", "v1_query_history"),
+        (
+            "v1_query_result",
+            "v1_query_csv",
+            "v1_saved_queries",
+            "v1_query_history",
+            # What the model gets to see is read for the person asking, under each read's own rule.
+            "v1_assistant",
+            "v1_assistant_ask",
+            "v1_assistant_answer",
+            "v1_assistant_stop",
+            "v1_assistant_chats",
+            "v1_assistant_chat",
+            "v1_assistant_chat_delete",
+        ),
         action=CanonicalAction.DATASET_READ.value,
         resource_type="project",
         resource_keys=("env",),

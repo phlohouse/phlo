@@ -1516,6 +1516,18 @@ def test_asset_overview_reads_declared_and_ref_scoped_table_evidence(
     ]
     assert catalog_calls == [("raw.directory", ref)]
 
+    # A definition that names one column, for its description, leaves the others to the table.
+    entries = node["metadataEntries"]
+    declared = {"name": "SITE_ID", "type": "unknown", "description": "The site."}
+    node["metadataEntries"] = [*entries, {"label": "x", "schema": {"columns": [declared]}}]
+    half_declared = http.get(f"/api/v1/assets/directory?env={env}").json()
+    assert half_declared["schema_source"] == "catalog"
+    assert [
+        (column["name"], column["type"], column["description"])
+        for column in half_declared["columns"]
+    ] == [("site_id", "string", "The site.")]
+    node["metadataEntries"] = entries
+
     def unavailable_metadata(name, selected_ref):
         raise OSError("catalog unavailable")
 

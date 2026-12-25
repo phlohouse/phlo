@@ -1,0 +1,269 @@
+"""One question to the project's model: what it is shown, what it says, and what that cost."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from phlo.assistant import Assistant
+from phlo.capabilities.model_providers import (
+    ModelAnswer,
+    ModelQuestion,
+    ModelTool,
+    ModelTurn,
+    ModelUnavailable,
+)
+
+from phlo_api.assistant.lookups import Lookups
+from phlo_api.assistant.store import AskStore, month_start
+
+# How often the page can see something new, and how soon a question stops.
+_TOLD_EVERY = 0.4
+_LETTERS_IN_A_TOKEN = 4
+_FENCE = re.compile(r"```[a-zA-Z]*\n?(.*?)(?:```|\Z)", re.DOTALL)
+_BARE = re.compile(r"^\s*(?:select|with)\b", re.IGNORECASE | re.MULTILINE)
+
+
+class Stopped(Exception):
+    """The person who asked does not want the answer any more."""
+
+
+class _EnoughError(Exception):
+    """What was written so far is the whole answer."""
+
+
+@dataclass
+class Asking:
+    """The work on one question, by one of the jobs."""
+
+    id: str
+    assistant: Assistant
+    lookups: Lookups
+    store: AskStore
+    given: Mapping[str, Any]
+    person: str
+    today: str
+    # What earlier questions of the same chat were, oldest first.
+    earlier: Sequence[ModelTurn] = ()
+    said: str = ""
+    read: int = 0
+    wrote: int = 0
+    _sent: list[Any] = field(default_factory=list)
+    _shown: list[str] = field(default_factory=list)
+
+    def show(self, *what: str) -> None:
+        """Note what kinds of things the model gets to see."""
+        self._shown.extend(item for item in what if item not in self._shown)
+
+    @property
+    def shown(self) -> list[str]:
+        """What the model has seen, in words."""
+        return list(self._shown)
+
+    async def doing(self, what: str) -> None:
+        """Say what is happening now."""
+        await self._tell(doing=what)
+
+    async def so_far(self, result: Mapping[str, Any]) -> None:
+        """Show a part of the answer that is ready."""
+        await self._tell(result=dict(result))
+
+    async def ask(
+        self,
+        task: str,
+        turns: Sequence[ModelTurn],
+        *,
+        sql: bool = False,
+        shape: Mapping[str, Any] | None = None,
+        tools: Sequence[ModelTool] = (),
+        no_more_calls: bool = False,
+        aloud: bool = False,
+        longest: int = 8000,
+        until: Callable[[str], bool] | None = None,
+    ) -> ModelAnswer:
+        """Ask the model once.
+
+        ``aloud`` shows the words on the page as they come. ``until`` says when enough was
+        written, because small models can go on and on after their answer."""
+        await self._check_limit()
+        assistant = self.assistant
+        question = ModelQuestion(
+            model=assistant.sql_model if sql else assistant.model,
+            task=task,
+            turns=turns,
+            tools=tools,
+            no_more_calls=no_more_calls,
+            shape=shape,
+            longest=longest,
+        )
+        self._sent.append(_record(question))
+        await self._tell(sent=self._sent, shown=self._shown)
+        written: list[str] = []
+
+        async def on_text(piece: str) -> None:
+            written.append(piece)
+            if aloud:
+                self.said += piece
+            if until is not None and until("".join(written)):
+                raise _EnoughError
+
+        asking = asyncio.create_task(assistant.provider.ask(assistant.endpoint, question, on_text))
+        try:
+            while not (await asyncio.wait({asking}, timeout=_TOLD_EVERY))[0]:
+                await self._tell()
+        finally:
+            if not asking.done():
+                asking.cancel()
+                with suppress(asyncio.CancelledError, ModelUnavailable, _EnoughError):
+                    await asking
+        try:
+            answer = asking.result()
+        except _EnoughError:
+            answer = ModelAnswer(ModelTurn("model", "".join(written)))
+        # A server that does not count still has to stay within the limit.
+        self.read += answer.read if answer.read is not None else _letters(question)
+        self.wrote += (
+            answer.wrote
+            if answer.wrote is not None
+            else sum(map(len, written)) // _LETTERS_IN_A_TOKEN
+        )
+        await self._tell(read=self.read, wrote=self.wrote)
+        return answer
+
+    async def ask_for(
+        self,
+        task: str,
+        text: str,
+        shape: Mapping[str, Any],
+        *,
+        sql: bool = False,
+        longest: int = 8000,
+    ) -> dict[str, Any]:
+        """Ask for an answer with fields. Asks again once when it cannot be read."""
+        turns = [ModelTurn("person", text)]
+        wanted = (
+            f"{task}\n\nAnswer with one JSON object and nothing else. "
+            f"It has this JSON Schema:\n{json.dumps(shape)}"
+        )
+        for _ in range(2):
+            answer = await self.ask(wanted, turns, sql=sql, shape=shape, longest=longest)
+            found = read_object(answer.turn.text)
+            if found is not None and set(shape["required"]) <= set(found):
+                return found
+            turns = [
+                *turns,
+                ModelTurn("model", answer.turn.text or "(nothing)"),
+                ModelTurn(
+                    "person",
+                    "That was not one JSON object with the fields "
+                    f"{', '.join(shape['required'])}. Write only that object, and keep it short.",
+                ),
+            ]
+        raise ModelUnavailable(
+            "The model did not answer in a way that can be used. A larger one may do better."
+        )
+
+    async def _check_limit(self) -> None:
+        limit = self.assistant.settings.monthly_limit
+        if not limit:
+            return
+        now = datetime.now(UTC)
+        used = await asyncio.to_thread(self.store.used_since, month_start(now))
+        if used.tokens >= limit:
+            raise ModelUnavailable(
+                "This month's limit is used up. It starts again on the 1st, "
+                "and an admin can raise it in Settings."
+            )
+
+    async def _tell(self, **now: Any) -> None:
+        if not await asyncio.to_thread(self.store.tell, self.id, said=self.said, **now):
+            raise Stopped
+
+
+def _record(question: ModelQuestion) -> dict[str, Any]:
+    """The question as it goes out."""
+    return {
+        "model": question.model,
+        "task": question.task,
+        "turns": [
+            {
+                "who": turn.who,
+                "text": turn.text,
+                **({"calls": [asdict(call) for call in turn.calls]} if turn.calls else {}),
+            }
+            for turn in question.turns
+        ],
+        "tools": [tool.name for tool in question.tools],
+    }
+
+
+def _letters(question: ModelQuestion) -> int:
+    letters = len(question.task) + sum(len(turn.text) for turn in question.turns)
+    return letters // _LETTERS_IN_A_TOKEN
+
+
+def read_object(text: str) -> dict[str, Any] | None:
+    """The JSON object in an answer, also when a small model wrote something around it."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        return None
+    try:
+        # Not strict, because small models put real line breaks in their strings.
+        found = json.loads(text[start : end + 1], strict=False)
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None
+
+
+def read_sql(text: str) -> tuple[str, str]:
+    """The SQL in an answer, and the words around it."""
+    if fenced := _FENCE.search(text):
+        sql, words = fenced.group(1), f"{text[: fenced.start()]} {text[fenced.end() :]}"
+    elif bare := _BARE.search(text):
+        # A model that was made for SQL often writes nothing else.
+        sql, words = text[bare.start() :], text[: bare.start()]
+    else:
+        sql, words = "", text
+    return sql.strip().rstrip(";").strip(), " ".join(words.split())
+
+
+def sql_is_there(text: str) -> bool:
+    """Whether an answer has its sentence and its whole query, so that it can stop."""
+    before, *after = text.split("```")
+    return len(after) > 1 and (bool(before.strip()) or len(after) > 2)
+
+
+def answer_shape(**fields: Mapping[str, Any]) -> dict[str, Any]:
+    """The JSON Schema of an object that has exactly these fields."""
+    return {
+        "type": "object",
+        "properties": {name: dict(kind) for name, kind in fields.items()},
+        "required": list(fields),
+        "additionalProperties": False,
+    }
+
+
+def many(kind: Mapping[str, Any]) -> dict[str, Any]:
+    """The JSON Schema of a list."""
+    return {"type": "array", "items": dict(kind)}
+
+
+TEXT: Mapping[str, Any] = {"type": "string"}
+
+
+__all__ = [
+    "TEXT",
+    "Asking",
+    "Stopped",
+    "answer_shape",
+    "many",
+    "read_object",
+    "read_sql",
+    "sql_is_there",
+]

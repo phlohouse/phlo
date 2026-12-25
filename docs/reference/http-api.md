@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (296)
+## Endpoints (309)
 
 ### action-availability
 
@@ -80,6 +80,21 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/assets/{asset_id}/schema-diff` | Compare the table schema a run wrote with a later run's, or with the current schema. |
 | `GET /api/v1/assets/{asset_id}/usage` | List the times that this API showed rows of one asset. |
 
+### assistant
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/assistant` | Whether Ask phlo is on, who answers, what it may be shown, and how much was asked. |
+| `POST /api/v1/assistant/asks` | Ask the model for something. Nothing is saved or run for it. |
+| `DELETE /api/v1/assistant/asks/{ask_id}` | Stop answering one of your questions. |
+| `GET /api/v1/assistant/asks/{ask_id}` | How far one of your questions is, with the answer so far. |
+| `GET /api/v1/assistant/chats` | Your own chats, the one you last wrote in first. |
+| `DELETE /api/v1/assistant/chats/{chat_id}` | Take a chat out of your list. What was asked stays in the project's record. |
+| `GET /api/v1/assistant/chats/{chat_id}` | One of your own chats. |
+| `GET /api/v1/assistant/models` | The models that the chosen provider has. |
+| `GET /api/v1/assistant/record` | Who asked what, which model answered, and exactly what it was sent. |
+| `POST /api/v1/assistant/test` | Ask the model one short question, to see that it answers. It need not be turned on. |
+
 ### authoring
 
 | Request | What it does |
@@ -139,7 +154,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/changes` | Every change, or those to one model. The one that was touched last is first. |
-| `POST /api/v1/changes` | Keep a new text for a model. The model itself stays as it is. |
+| `POST /api/v1/changes` | Keep a new text for a model, or for several at once. The models themselves stay as they are. |
 | `POST /api/v1/changes/new-model` | Keep a query as a new model. Its table is made when the change goes live. |
 | `GET /api/v1/changes/{change_id}` | One change: its text, its tries, its review and what the host did with it. |
 | `PUT /api/v1/changes/{change_id}` | Change its text or what it is for. |
@@ -199,6 +214,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/datasets` | List the datasets that the project declares. |
+
+### descriptions
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/v1/descriptions` | Say what a table and its columns are. |
 
 ### environments
 
@@ -540,6 +561,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/semantic` | The project's semantic models, metrics and the dimensions each metric can use. |
 | `GET /api/v1/semantic/by-day` | The project's first metrics for each of the last days, and the first of them split up. |
 | `POST /api/v1/semantic/compile` | The SQL a semantic query becomes on the engine, without running it. |
+| `POST /api/v1/semantic/descriptions` | Say what semantic models, their parts and metrics are. |
+| `POST /api/v1/semantic/metrics` | Keep new metrics for a table as a change, to look at before it goes live. |
 | `POST /api/v1/semantic/query` | Compute metrics by dimensions on the engine's read-only path. |
 
 ### service-definitions

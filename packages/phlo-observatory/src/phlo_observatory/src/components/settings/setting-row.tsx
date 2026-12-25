@@ -21,11 +21,14 @@ export function SettingRow({
   rows,
   row,
   draft,
+  suggestions,
   onChoose,
 }: {
   rows: Array<Row>
   row: Row
   draft: Draft
+  /** What it can be, for one that someone types. Other words work too. */
+  suggestions?: Array<string>
   onChoose: (value: Value) => void
 }) {
   const id = React.useId()
@@ -70,6 +73,7 @@ export function SettingRow({
           labelledBy={id}
           row={row}
           value={value}
+          suggestions={suggestions}
           disabled={waits !== null || isOutOfReach(row)}
           onChoose={onChoose}
         />
@@ -101,16 +105,19 @@ function Choice({
   labelledBy,
   row,
   value,
+  suggestions = [],
   disabled,
   onChoose,
 }: {
   labelledBy: string
   row: Row
   value: Value
+  suggestions?: Array<string>
   disabled: boolean
   onChoose: (value: Value) => void
 }) {
   const { choices, unit, placeholder } = row
+  const list = React.useId()
   if (!choices)
     return (
       <span className="flex items-center gap-2">
@@ -121,8 +128,16 @@ function Choice({
           inputMode={unit ? 'numeric' : undefined}
           className={unit ? 'w-20 text-right' : 'w-44'}
           disabled={disabled}
+          list={suggestions.length ? list : undefined}
           onChange={(event) => onChoose(event.target.value)}
         />
+        {suggestions.length ? (
+          <datalist id={list}>
+            {suggestions.map((one) => (
+              <option key={one} value={one} />
+            ))}
+          </datalist>
+        ) : null}
         {unit ? (
           <span className="w-12 text-[12.5px] text-muted-foreground">
             {unit}

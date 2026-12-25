@@ -28,6 +28,7 @@ from phlo.capabilities.read_only_query import (
 )
 from phlo.capabilities.resolver import resolve_read_only_query, resolve_sql_write
 from phlo.config.process import get_process_settings
+from phlo.descriptions import described as described_in_project
 from phlo.logging import get_logger
 from phlo.sql_changes import read_change, tables_read
 from pydantic import Field
@@ -941,6 +942,11 @@ async def v1_query_catalog_details(
         described = await browser.describe_table(workspace.scope, schema, table, kind, pairs)
     except (ReadOnlyQueryUnavailable, ReadOnlyQueryLimitExceeded) as exc:
         raise BackendUnavailableError("Query catalog is unavailable.") from exc
+    words = await asyncio.to_thread(described_in_project, project_root(), f"{schema}.{table}")
+    comments = {
+        **{name.lower(): text for name, text in described.column_comments.items()},
+        **(words.columns if words else {}),
+    }
     return CatalogTableDetails(
         env=env,
         nessie_ref=workspace.nessie_ref,
@@ -948,11 +954,9 @@ async def v1_query_catalog_details(
         schema_name=schema,
         table=table,
         kind=kind,
-        comment=described.comment,
+        comment=(words.description if words else None) or described.comment,
         columns=[
-            CatalogColumn(
-                name=name, data_type=data_type, comment=described.column_comments.get(name)
-            )
+            CatalogColumn(name=name, data_type=data_type, comment=comments.get(name.lower()))
             for name, data_type in pairs
         ],
         ddl=described.ddl,
