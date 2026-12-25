@@ -24,6 +24,7 @@ from phlo.cli.commands.plugin.scaffold import create_plugin_package  # noqa: F40
 from phlo.logging import get_logger
 from phlo.plugins.base.plugin import PluginMetadata
 from phlo.plugins.base.service import ServicePlugin
+from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery._plugin_queries import get_plugin_info
 from phlo.plugins.discovery.registry import get_global_registry
 
@@ -195,6 +196,7 @@ def registry_plugin_to_dict(plugin) -> dict:
 def collect_installed_plugins(plugin_type: str) -> list[dict]:
     """Collect installed plugins of given type."""
     plugin_type = normalize_plugin_type(plugin_type)
+    discover_plugins(auto_register=True)
     registry = get_global_registry()
     installed: list[dict] = []
 

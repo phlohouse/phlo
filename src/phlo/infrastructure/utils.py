@@ -10,32 +10,22 @@ from pathlib import Path
 
 import yaml
 
+from phlo.config.dotenv import parse_dotenv
 from phlo.config.project_file import read_project_document
 from phlo.logging_context import get_logger
 
 logger = get_logger(__name__)
 
 
-def parse_env_file(path: Path, *, strip_quotes: bool = False) -> dict[str, str]:
-    """Parse a .env file into a dict of key=value pairs."""
+def parse_env_file(path: Path) -> dict[str, str]:
+    """The variables a dotenv file sets; none when it is missing or cannot be read."""
     if not path.exists():
         return {}
-    values: dict[str, str] = {}
     try:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            trimmed = line.strip()
-            if not trimmed or trimmed.startswith("#") or "=" not in trimmed:
-                continue
-            key, value = trimmed.split("=", 1)
-            if strip_quotes:
-                value = value.strip()
-                if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
-                    value = value[1:-1]
-            values[key] = value
+        return parse_dotenv(path.read_text(encoding="utf-8"))
     except OSError:
         logger.warning("env_file_read_failed", path=str(path), exc_info=True)
         return {}
-    return values
 
 
 def get_project_config() -> dict:

@@ -10,7 +10,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from phlo.config import source_cache
 from phlo.config.base import BaseConfig
-from phlo.config.env import resolve_project_root
+from phlo.config.env import resolve_project_root, use_project_env_in_commands
+from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.process import get_process_settings
 
 
@@ -74,12 +75,10 @@ def test_rewritten_dotenv_is_seen_even_with_the_same_size(tmp_path, monkeypatch)
     assert _ProjectConfig(_project_root=tmp_path).source_cache_probe == "bbbb"
 
 
-def test_dotenv_interpolation_follows_the_environment(tmp_path, monkeypatch):
-    _write_env(tmp_path, "SOURCE_CACHE_OTHER=${SOURCE_CACHE_BASE}/suffix\n")
-    monkeypatch.setenv("SOURCE_CACHE_BASE", "first")
-    assert _ProjectConfig(_project_root=tmp_path).source_cache_other == "first/suffix"
-    monkeypatch.setenv("SOURCE_CACHE_BASE", "second")
-    assert _ProjectConfig(_project_root=tmp_path).source_cache_other == "second/suffix"
+def test_dollar_signs_in_project_files_are_part_of_the_value(tmp_path, monkeypatch):
+    monkeypatch.setenv("SOURCE_CACHE_BASE", "filled in")
+    _write_env(tmp_path, "SOURCE_CACHE_OTHER=a$b${SOURCE_CACHE_BASE}\n")
+    assert _ProjectConfig(_project_root=tmp_path).source_cache_other == "a$b${SOURCE_CACHE_BASE}"
 
 
 def test_removed_dotenv_is_seen(tmp_path, monkeypatch):
@@ -174,3 +173,28 @@ def test_a_cache_hit_keeps_the_case_switch_the_loader_made(monkeypatch):
     assert first.case_sensitive is False
     assert load(second)["source_cache_case_probe"] == "value"
     assert second.case_sensitive is False
+
+
+def test_phlo_yaml_env_counts_for_settings_that_read_only_the_environment(tmp_path, monkeypatch):
+    class Typed(BaseSettings):
+        model_config = SettingsConfigDict(case_sensitive=True)
+        limit: int = Field(5, validation_alias="PHLO_TYPED_LIMIT")
+        other: str = Field("default", validation_alias="NOT_OURS")
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text("env: {PHLO_TYPED_LIMIT: 7, NOT_OURS: x}\n")
+    cached = source_cache.per_environment(Typed)
+    assert Typed().limit == cached().limit == 5
+    try:
+        use_project_env_in_commands()
+        assert (Typed().limit, Typed().other, cached().limit) == (7, "default", 7)
+        (tmp_path / "phlo.yaml").write_text("env: {PHLO_TYPED_LIMIT: 1000}\n")
+        assert Typed().limit == cached().limit == 1000
+        (tmp_path / ".phlo" / "overrides").mkdir(parents=True)
+        (tmp_path / ".phlo" / ".gitignore").write_text(SHARED_LAYOUT_MARKER + "\n")
+        (tmp_path / ".phlo" / "overrides" / ".env").write_text("PHLO_TYPED_LIMIT=9\n")
+        assert Typed().limit == 9
+        monkeypatch.setenv("PHLO_TYPED_LIMIT", "11")
+        assert Typed().limit == cached().limit == 11
+    finally:
+        source_cache.fall_back_on(None)

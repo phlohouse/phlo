@@ -22,7 +22,7 @@ from phlo.cli.commands.services.common import (
     run_compose,
     validate_requested_profiles,
 )
-from phlo.cli.commands.services.running import running_services
+from phlo.cli.commands.services.running import require_rendered, running_services
 from phlo.cli.commands.services.start import _wait_for_services_ready
 from phlo.cli.commands.services.utils import (
     ensure_compose_project,
@@ -49,7 +49,7 @@ def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[
         containerless.refuse_options(names, refused)
         containerless.stop(names)
         containerless.start(names, build=bool(refused.get("--build")))
-        return names
+        return names or processes.running(Path.cwd())
     if (any(refused.values()) and not names) or not _only_processes(names):
         return None
     if used := [name for name, value in refused.items() if value and name != "--backend"]:
@@ -126,7 +126,8 @@ def restart_cmd(
     refused = {"--build": build, "--dev": dev, "--profile": profile, "--backend": backend_name}
     restarted = _restart_processes(parse_service_args(service), refused)
     if restarted is not None:
-        report("Restarted.", output_json=output_json, restarted=restarted)
+        said = "Restarted." if restarted else "This project runs no services, so none restarted."
+        report(said, output_json=output_json, restarted=restarted)
         return
     require_container_backend(backend_name)
     if dev:
@@ -145,6 +146,7 @@ def restart_cmd(
 
     # Parse comma-separated services
     services_list = parse_service_args(service)
+    require_rendered(phlo_dir, services_list)
 
     # When --profile is specified without --service, target only profile services
     if profile and not services_list:

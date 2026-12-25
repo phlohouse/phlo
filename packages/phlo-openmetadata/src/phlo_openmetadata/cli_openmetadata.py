@@ -40,7 +40,8 @@ def _resolve_database_name() -> str:
         logger.error("openmetadata_database_resolution_failed", error=str(exc))
         raise user_error(
             "OpenMetadata database is not configured",
-            run="phlo openmetadata health",
+            details=["Set OPENMETADATA_DATABASE_NAME in env: of phlo.yaml."],
+            run="phlo config validate",
         ) from exc
 
 
@@ -53,7 +54,8 @@ def _resolve_service_type() -> str:
         logger.error("openmetadata_service_type_resolution_failed", error=str(exc))
         raise user_error(
             "OpenMetadata service type is not configured",
-            run="phlo openmetadata health",
+            details=["Set OPENMETADATA_SERVICE_TYPE, such as Trino, in env: of phlo.yaml."],
+            run="phlo config validate",
         ) from exc
 
 
@@ -145,7 +147,7 @@ def sync(
         logger.warning("openmetadata_sync_health_check_failed")
         raise user_error(
             "OpenMetadata is not reachable",
-            run="phlo openmetadata health",
+            run="phlo services status",
             reason_code="openmetadata_unreachable",
         )
 

@@ -26,6 +26,8 @@ printf '%s' "$TOKEN" | uv run phlo secrets set GITHUB_TOKEN --stdin
 uv run phlo secrets unset GITHUB_TOKEN
 ```
 
+Phlo keeps a value exactly as you give it, with its spaces, quotes and `$` signs. A value has one line: store a certificate or a key file as one line of base64.
+
 Then run `uv run phlo services start`, which restarts the services that use what you changed. Or add `--apply` to `set` or `unset`: Phlo then restarts only what reads the secret, and puts the old value back if one of them does not start. If the file is encrypted, commit it.
 
 Observatory does the same under **Lakehouse**, **Passwords and keys**. An admin can add a key there, swap a password for a new one, and turn encryption on. The page shows names and ages, never a value.
@@ -70,7 +72,7 @@ uv run phlo secrets encrypt
 uv run phlo services start
 ```
 
-The first command writes `.phlo/secrets.sops.env`, which you can commit, and deletes the readable file. If your machine has no key yet, Phlo makes one and tells you where it is.
+The first command writes `.phlo/secrets.sops.env`, which you can commit, and deletes the readable file. `--recipient` adds someone else's key at the same time. If your machine has no key yet, Phlo makes one and tells you where it is.
 
 **Back up that key**, outside the project. Without it, nobody can start the services or restore a backup.
 
@@ -101,7 +103,7 @@ uv run phlo secrets recipients add age1...
 git commit .phlo/secrets.sops.env -m "chore: share lakehouse secrets with a teammate"
 ```
 
-They can now start the lakehouse from a clone of the project.
+Adding someone never takes access away from anyone else. They can now start the lakehouse from a clone of the project.
 
 To take access away:
 

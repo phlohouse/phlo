@@ -16,6 +16,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -521,6 +522,7 @@ def _check(deployment: Deployment, target: LiveVersion, *, packages: bool) -> in
         if packages:
             deployment.report(f"Installing the packages of {target.label} in a separate copy")
             uv = _uv(copy)
+            _point_at_neighbours(root, copy / "uv.lock")
             _run([uv, "sync", "--frozen"], cwd=copy, what="Installing its packages")
             python = _environment_python(copy)
         output = _run([python, "-m", "phlo.deploy.check"], cwd=copy, what=f"Loading {target.label}")
@@ -532,6 +534,24 @@ def _check(deployment: Deployment, target: LiveVersion, *, packages: bool) -> in
         return int(answer["assets"])
     finally:
         _remove_copy(root, copy, links)
+
+
+_LOCAL_SOURCE = re.compile(r'\b(editable|directory|path|virtual) = "(\.\./[^"]*)"')
+
+
+def _point_at_neighbours(root: Path, lock: Path) -> None:
+    """Let the copy's lock name packages beside the project by their full path.
+
+    The copy is deeper down than the project, so ``../package`` would lead elsewhere.
+    """
+    text = lock.read_text(encoding="utf-8")
+    lock.write_text(
+        _LOCAL_SOURCE.sub(
+            lambda found: f'{found[1]} = "{Path(os.path.normpath(root / found[2])).as_posix()}"',
+            text,
+        ),
+        encoding="utf-8",
+    )
 
 
 def _under_way() -> DeployError:
@@ -574,22 +594,27 @@ def plan_deploy(deployment: Deployment, version: str) -> Plan | None:
     return _plan(deployment, target, back=False)
 
 
+def version_before(root: Path, versions: Versions) -> LiveVersion | None:
+    """The version ``phlo deploy --back`` returns to."""
+    live = versions.live
+    # Something other than phlo changed the folder: the version before that is the live one.
+    if live is not None and live.commit != git(root, "rev-parse", "HEAD"):
+        return live
+    return versions.before[-1] if versions.before else None
+
+
 def plan_back(deployment: Deployment) -> Plan:
     """Check the version that was live before this one."""
     root = deployment.root
     _require_repository(root)
     _require_none_under_way(root)
     _require_orchestrator(deployment)
-    versions = read_versions(root)
-    live, here = versions.live, git(root, "rev-parse", "HEAD")
-    # Something other than phlo changed the folder: the version before that is the live one.
-    before = [live] if live is not None and live.commit != here else versions.before
-    if not before:
+    target = version_before(root, read_versions(root))
+    if target is None:
         raise DeployError(
             "There is no version to go back to: phlo deploy has not replaced one here yet",
             hint="put any version live by its name: phlo deploy VERSION",
         )
-    target = before[-1]
     if git(root, "cat-file", "-e", f"{target.commit}^{{commit}}") is None:
         raise DeployError(
             f"{target.label} is no longer in this repository",

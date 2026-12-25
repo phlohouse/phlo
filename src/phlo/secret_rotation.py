@@ -497,7 +497,17 @@ def _load_journal(root: Path) -> dict[str, Any] | None:
     path = root / JOURNAL
     if not path.is_file():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        journal = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        journal = None
+    if not isinstance(journal, dict):
+        raise RotationError(
+            f"{JOURNAL.as_posix()}, the record of an unfinished rotation, cannot be read. "
+            f"The secrets still hold each old value under {PREVIOUS_PREFIX}<name>. Compare "
+            "them with what the services accept, then delete that file."
+        )
+    return journal
 
 
 @dataclass

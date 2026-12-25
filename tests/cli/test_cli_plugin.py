@@ -23,6 +23,7 @@ from phlo.plugins.base import (
     TransformationProviderPlugin,
 )
 from phlo.plugins.discovery import get_global_registry
+from phlo.plugins.discovery._plugin_loading import refresh as refresh_plugins
 from phlo.plugins.registry_client import RegistryPlugin
 from tests.support import (
     DummyQualityPlugin as DummyQuality,
@@ -178,7 +179,8 @@ def test_plugin_list_accepts_singular_type_alias(setup_registry):
 
     assert result.exit_code == 0
     data = json.loads(result.output)["data"]
-    assert [plugin["name"] for plugin in data["installed"]] == ["dummy_source"]
+    assert "dummy_source" in {plugin["name"] for plugin in data["installed"]}
+    assert {plugin["type"] for plugin in data["installed"]} == {"source"}
 
 
 def test_plugin_list_accepts_provider_and_cli_type_aliases(setup_registry):
@@ -1423,3 +1425,73 @@ def test_plugin_info_json_missing_is_structured(setup_registry):
     payload = json.loads(result.output)
     assert payload["reason_code"] == "plugin_not_found"
     assert payload["next_steps"][0]["command"] == "phlo plugin list"
+
+
+def test_plugin_list_finds_what_is_installed_without_an_earlier_command() -> None:
+    registry = get_global_registry()
+    registry.clear()
+    refresh_plugins()
+    try:
+        listed = CliRunner().invoke(plugin_group, ["list", "--json"])
+        names = {plugin["name"] for plugin in json.loads(listed.output)["data"]["installed"]}
+        assert "postgres" in names
+
+        registry.clear()
+        refresh_plugins()
+        shown = CliRunner().invoke(
+            plugin_group, ["inspect", "phlo-postgres", "--type", "service", "--json"]
+        )
+        assert shown.exit_code == 0, shown.output
+        assert json.loads(shown.output)["data"]["name"] == "postgres"
+    finally:
+        registry.clear()
+        refresh_plugins()
+
+
+def test_plugin_check_counts_plugins_that_do_not_load(monkeypatch, setup_registry) -> None:
+    from phlo.cli.commands.plugin import check as check_module
+
+    def discover(auto_register, failure_level, failure_sink):
+        failure_sink.append(
+            {
+                "plugin_name": "acme",
+                "entry_point": "acme:Plugin",
+                "plugin_type": "hook",
+                "error": "No module named 'acme'",
+                "error_type": "ModuleNotFoundError",
+            }
+        )
+
+    monkeypatch.setattr(check_module, "discover_plugins", discover)
+    result = CliRunner().invoke(plugin_group, ["check"])
+    assert result.exit_code == 1
+    assert "hook:acme" in result.output
+    assert "No module named 'acme'" in result.output
+
+
+def test_every_type_in_the_registry_can_be_asked_for() -> None:
+    from phlo.cli.commands.plugin.utils import INTERNAL_TO_REGISTRY_TYPE
+
+    known = set(INTERNAL_TO_REGISTRY_TYPE.values())
+    entries = registry_client.registry_snapshot().plugins.values()
+    assert {entry.type for entry in entries} <= known
+
+
+def test_updates_are_measured_against_the_versions_released_with_this_phlo(monkeypatch) -> None:
+    monkeypatch.setattr(
+        registry_client, "release_versions", lambda: ({"phlo-sling"}, {"phlo-sling": "9.0.0"})
+    )
+    monkeypatch.setattr("phlo.cli.commands.plugin.utils.get_installed_version", lambda _: "1.0.0")
+
+    result = CliRunner().invoke(plugin_group, ["update", "--dry-run"])
+
+    assert "sling: 1.0.0 → 9.0.0" in result.output
+
+
+@pytest.mark.parametrize("name", ["", "-a", "1st", "a--b", "a-", "über", "a b"])
+def test_plugin_names_that_cannot_be_a_package_are_refused(name, tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    result = CliRunner().invoke(plugin_group, ["create", "--", name])
+    assert result.exit_code == 1
+    assert "Invalid plugin name" in result.output
+    assert list(tmp_path.iterdir()) == []

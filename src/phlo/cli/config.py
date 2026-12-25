@@ -5,19 +5,24 @@ Commands for managing phlo.yaml infrastructure configuration.
 """
 
 import sys
+from collections.abc import Mapping
+from difflib import get_close_matches
 from pathlib import Path
+from typing import Any
 
 import click
 import yaml
 from pydantic import ValidationError
 from rich.console import Console
+from rich.markup import escape
 from rich.syntax import Syntax
 from rich.table import Table
 
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_envelope, json_option, user_error
 from phlo.cli.settings_files import write_settings
-from phlo.config.project_file import read_project_document, read_project_files
+from phlo.config.migrations import CURRENT_FORMAT_VERSION, ConfigFormatError, format_version
+from phlo.config.project_file import JOINED_LISTS, read_project_document, read_project_files
 from phlo.config_schema import InfrastructureConfig, ProjectConfig
 from phlo.infrastructure.config import (
     ProjectConfigError,
@@ -38,6 +43,19 @@ def _load_phlo_yaml(config_path: Path) -> dict:
     except (OSError, yaml.YAMLError) as exc:
         logger.warning("config_yaml_invalid", path=str(config_path), error=str(exc))
         raise user_error("invalid phlo.yaml", details={"File": config_path, "Error": exc}) from exc
+
+
+def _misspelled(document: Mapping[str, Any]) -> list[str]:
+    """A warning for each block that nothing reads and that looks like one phlo knows.
+
+    Packages read blocks of their own, so an unknown name by itself is no error.
+    """
+    known = [*ProjectConfig.model_fields, "settings", "workflows", *JOINED_LISTS]
+    warnings = []
+    for name in document:
+        if name not in known and (close := get_close_matches(str(name), known, 1, 0.8)):
+            warnings.append(f"phlo has no setting called {name}. Did you mean {close[0]}?")
+    return warnings
 
 
 @click.group(cls=PhloGroup)
@@ -117,6 +135,18 @@ def validate(output_json: bool = False):
             run="phlo config validate",
         ) from e
 
+    try:
+        version = format_version(project_config)
+    except ConfigFormatError as exc:
+        raise user_error(str(exc)) from exc
+    if version > CURRENT_FORMAT_VERSION:
+        raise user_error(
+            f"phlo.yaml has format {version}, and this phlo knows formats up to "
+            f"{CURRENT_FORMAT_VERSION}. Install a newer phlo.",
+            reason_code="format_too_new",
+        )
+    warnings = _misspelled(project_config)
+
     logger.info(
         "config_validate_succeeded",
         path=str(config_path),
@@ -124,11 +154,8 @@ def validate(output_json: bool = False):
     )
 
     if output_json:
-        warnings = (
-            []
-            if "infrastructure" in project_config
-            else ["No infrastructure section in phlo.yaml; using defaults."]
-        )
+        if "infrastructure" not in project_config:
+            warnings.append("No infrastructure section in phlo.yaml; using defaults.")
         click.echo(
             json_envelope(
                 data={
@@ -141,6 +168,8 @@ def validate(output_json: bool = False):
         )
         return
 
+    for warning in warnings:
+        console.print(f"[yellow]Warning: {escape(warning)}[/yellow]")
     if "infrastructure" not in project_config:
         logger.info("config_validate_infrastructure_missing", path=str(config_path))
         console.print("[yellow]Warning: No infrastructure section in phlo.yaml[/yellow]")
