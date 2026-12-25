@@ -47,7 +47,12 @@ export function homeView(activity: Activity, teams: Array<string> | null) {
 }
 export type HomeView = ReturnType<typeof homeView>
 
-export function homeTitle(view: HomeView, down: number) {
+/** `short` is what the computer is running out of, the worst first. */
+export function homeTitle(
+  view: HomeView,
+  down: number,
+  short: ReadonlyArray<{ title: string }> = [],
+) {
   const { problems, stopped, total } = view
   if (problems.length) {
     const jobs = problems.reduce((sum, problem) => sum + problem.jobs.length, 0)
@@ -66,6 +71,10 @@ export function homeTitle(view: HomeView, down: number) {
   if (down)
     return `Tables are fine, but ${counted(down, 'service')} ${are(down)} down`
   if (!total) return 'There are no tables yet'
+  if (short.length) {
+    const { title } = short[0]
+    return `Nothing is broken, but ${title[0].toLowerCase()}${title.slice(1)}`
+  }
   if (view.late)
     return `Nothing is broken, but ${counted(view.late, 'table')} ${are(view.late)} late`
   return 'Everything is working'
