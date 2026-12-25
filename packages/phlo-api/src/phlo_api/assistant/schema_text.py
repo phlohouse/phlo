@@ -5,11 +5,17 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from phlo.descriptions import project_descriptions
-from phlo.semantic.definitions import SemanticLayer, project_semantic_layer
+from phlo.semantic.definitions import (
+    Metric,
+    MetricInput,
+    SemanticLayer,
+    metric_references,
+    project_semantic_layer,
+)
 from phlo.semantic.errors import SemanticError
 
 from phlo_api import engine_columns
@@ -19,6 +25,12 @@ from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.errors import PhloApiError
 
 _WORD = re.compile(r"[a-z0-9]+")
+_NAME = re.compile(r"[A-Za-z_]\w*")
+# Ways to add up that are not a function of SQL by the same name.
+_ADD_UP = {
+    "count_distinct": "count(distinct {})",
+    "sum_boolean": "sum(case when {} then 1 else 0 end)",
+}
 # What fits in the memory of a small model, with room for the answer.
 _MOST_TABLES = 12
 _MOST_COLUMNS = 260
@@ -94,7 +106,11 @@ async def known_tables(lookups: Lookups) -> list[KnownTable]:
 def pick_tables(
     tables: Sequence[KnownTable], question: str, first: Iterable[str] = ()
 ) -> list[KnownTable]:
-    """The tables that ``question`` is most likely about. Those in ``first`` always count."""
+    """The tables that ``question`` is most likely about. Those in ``first`` always count.
+
+    They come in the order of their names. A model server keeps what it has read as long
+    as the next question starts the same, and reading the tables again takes the longest.
+    """
     needed = {name.lower() for name in first}
     scores = _scores(tables, question)
     ranked = sorted(
@@ -107,7 +123,7 @@ def pick_tables(
         if picked and columns > _MOST_COLUMNS and table.name.lower() not in needed:
             break
         picked.append(table)
-    return picked
+    return sorted(picked, key=lambda table: table.name)
 
 
 def has_it_all(tables: Sequence[KnownTable], question: str) -> str:
@@ -180,22 +196,50 @@ def row_keys(layer: SemanticLayer | None) -> dict[str, str]:
     }
 
 
+def _counted(layer: SemanticLayer, metric: Metric, known: Collection[str]) -> str | None:
+    """How a metric is counted, or None when it reads a table that is not in ``known``.
+
+    One that is made of others names them, and they are listed beside it.
+    """
+    if metric.measure is not None:
+        found = layer.measure(metric.measure.name)
+        if found is None or found[0].table.lower() not in known:
+            return None
+        model, measure = found
+        add_up = _ADD_UP.get(measure.agg, f"{measure.agg}({{}})").format(measure.sql)
+        return _only(f"{add_up} from {model.table}", metric.measure.filter, metric.filter)
+    if metric.numerator is not None and metric.denominator is not None:
+        how = f"{_part(metric.numerator)} / {_part(metric.denominator)}"
+    else:
+        parts = {part.alias or part.name: _part(part) for part in metric.metrics}
+        how = _NAME.sub(lambda name: parts.get(name[0], name[0]), metric.expr or "")
+    others = [layer.metric(name) for name in metric_references(metric)]
+    if not all(other and _counted(layer, other, known) for other in others):
+        return None
+    return _only(how, metric.filter)
+
+
+def _part(metric: MetricInput) -> str:
+    return f"({_only(metric.name, metric.filter)})" if metric.filter else metric.name
+
+
+def _only(what: str, *filters: str | None) -> str:
+    kept = [one for one in filters if one]
+    both = " and ".join(f"({one})" for one in kept) if len(kept) > 1 else "".join(kept)
+    return f"{what} where {both}" if both else what
+
+
 def metrics_text(layer: SemanticLayer | None, tables: Iterable[str]) -> str:
     """How the project counts things, for the metrics that read one of ``tables``."""
     if layer is None:
         return ""
     known = {name.lower() for name in tables}
-    lines = []
-    for metric in layer.metrics:
-        found = layer.measure(metric.measure.name) if metric.measure else None
-        if found is None or found[0].table.lower() not in known:
-            continue
-        model, measure = found
-        where = f" where {metric.filter}" if metric.filter else ""
-        about = f"  -- {_line(metric.description)}" if metric.description else ""
-        lines.append(
-            f"  {metric.name} = {measure.agg}({measure.sql}) from {model.table}{where}{about}"
-        )
+    lines = [
+        f"  {metric.name} = {how}"
+        + (f"  -- {_line(metric.description)}" if metric.description else "")
+        for metric in layer.metrics
+        if (how := _counted(layer, metric, known))
+    ]
     joins = [
         f"  {model.table}.{entity.sql} = {other.table}.{key.sql}"
         for model in layer.models

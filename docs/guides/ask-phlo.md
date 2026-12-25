@@ -29,10 +29,10 @@ Any server that speaks OpenAI's chat completions works, such as [Ollama](https:/
 With Ollama:
 
 ```bash
-ollama pull qwen3.5:4b
+ollama pull qwen3.5:9b
 ```
 
-A small model such as this one is good at descriptions, short queries and simple questions. It makes more mistakes with long questions, and takes from a few seconds to a few minutes on a computer without a graphics card. A larger model does better.
+This one needs about 8 GB of free memory. It is good at descriptions, short queries and simple questions, and makes more mistakes with long ones: of 48 questions about a shop, its SQL gave the right answer to about two in three. Without a graphics card an answer can take a few minutes. On a small computer take `qwen3.5:4b`, which is faster and wrong more often. A larger model does better.
 
 If the lakehouse runs in containers on Linux, Ollama must also listen to them, not only to its own computer. Start it with `OLLAMA_HOST=0.0.0.0`, and let your firewall keep others out. Docker Desktop and Colima on a Mac need nothing extra.
 
@@ -55,7 +55,7 @@ Open **Settings** in Observatory and choose **Ask phlo and drafts**. Turn on **L
 The same in a terminal:
 
 ```bash
-uv run phlo settings set assistant.enabled=true assistant.model=qwen3.5:4b \
+uv run phlo settings set assistant.enabled=true assistant.model=qwen3.5:9b \
   assistant.address=http://localhost:11434/v1
 ```
 
@@ -66,7 +66,7 @@ assistant:
   enabled: true
   provider: own
   address: http://localhost:11434/v1
-  model: qwen3.5:4b
+  model: qwen3.5:9b
 ```
 
 For a hosted model, `provider` is `openai` or `anthropic`, and there is no `address`:

@@ -240,7 +240,7 @@ class SemanticLayer:
                     f"metric {metric.name!r} has the same name as a dimension or entity; "
                     "queries could not tell them apart"
                 )
-            for reference in _metric_references(metric):
+            for reference in metric_references(metric):
                 if metric.type == "simple":
                     if self.measure(reference) is None:
                         raise SemanticDefinitionError(
@@ -261,7 +261,7 @@ class SemanticLayer:
         metric = self.metric(name)
         if metric is None or metric.type == "simple":
             return
-        for reference in _metric_references(metric):
+        for reference in metric_references(metric):
             self._check_cycle(reference, (*path, name))
 
     def model(self, name: str) -> SemanticModel | None:
@@ -295,7 +295,8 @@ class SemanticLayer:
         }
 
 
-def _metric_references(metric: Metric) -> list[str]:
+def metric_references(metric: Metric) -> list[str]:
+    """The measure that a simple metric adds up, or the metrics that another one is made of."""
     if metric.type == "simple":
         assert metric.measure is not None
         return [metric.measure.name]
