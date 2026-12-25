@@ -20,7 +20,7 @@ Type Mapping:
     - datetime -> "timestamptz"
     - date -> "date"
     - bytes -> "binary"
-    - Decimal -> "float64"
+    - Decimal -> "decimal(38,9)", or the precision and scale set on the field
 
 Example:
     ```python
@@ -54,6 +54,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
+from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 
@@ -65,7 +66,8 @@ _DTYPE_MAP: dict[type, str] = {
     datetime: "timestamptz",
     date: "date",
     bytes: "binary",
-    Decimal: "float64",
+    Decimal: "decimal(38,9)",
+    pandas_engine.Decimal: "decimal(38,9)",
 }
 
 
@@ -85,6 +87,14 @@ def _map_dtype(python_type: type) -> str:
     if dtype is None:
         raise ValueError(f"Unsupported type: {python_type}")
     return dtype
+
+
+def _sized_decimal(dtype: Any) -> str | None:
+    """The canonical dtype of a decimal column that sets its precision and scale."""
+    # Pandera gives a Decimal without either a precision of 28 and no decimals.
+    if not isinstance(dtype, pandas_engine.Decimal) or (dtype.precision, dtype.scale) == (28, 0):
+        return None
+    return f"decimal({dtype.precision},{dtype.scale})"
 
 
 def _unwrap_optional(tp: Any) -> type:
@@ -196,6 +206,7 @@ class PanderaSchemaExtractor:
             nullable = True
             if name in columns:
                 nullable = columns[name].nullable
+                dtype = _sized_decimal(columns[name].dtype) or dtype
 
             fields.append(FieldSpec(name=name, dtype=dtype, nullable=nullable))
 

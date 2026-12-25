@@ -210,15 +210,16 @@ def _ensure_plan_supported(migrator: Any, plan: SchemaMigrationPlan) -> None:
         return
     supported = migrator.supported_changes()
     unsupported = sorted(
-        {change.change_type for change in plan.changes if change.change_type not in supported}
+        f"{change.change_type} of {change.field_name}"
+        for change in plan.changes
+        if change.change_type not in supported
     )
     if not unsupported:
         return
     rendered = ", ".join(unsupported)
     raise click.ClickException(
         "Schema migration plan contains unsupported change type(s) for the selected "
-        f"schema migrator: {rendered}. Use a provider that supports them, or change the "
-        "migration YAML/CLI flags."
+        f"schema migrator: {rendered}. `phlo migrate schema plan` says what to do instead."
     )
 
 

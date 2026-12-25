@@ -12,7 +12,7 @@ Supported type mappings:
     - datetime -> TimestamptzType
     - date -> DateType
     - bytes -> BinaryType
-    - Decimal -> DoubleType
+    - Decimal -> DecimalType(38, 9), or the precision and scale set on the field
 
 The conversion automatically adds standard metadata columns for DLT and Phlo
 traceability including ``_dlt_load_id``, ``_dlt_id``, ``_phlo_ingested_at``,
@@ -47,6 +47,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, get_args, get_origin, get_type_hints
 
+from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
 from phlo.logging import get_logger
 from pyiceberg.schema import Schema
@@ -54,6 +55,7 @@ from pyiceberg.types import (
     BinaryType,
     BooleanType,
     DateType,
+    DecimalType,
     DoubleType,
     LongType,
     NestedField,
@@ -62,6 +64,11 @@ from pyiceberg.types import (
 )
 
 logger = get_logger(__name__)
+
+# Pandera's precision and scale for a Decimal column that sets none.
+_UNSET_DECIMAL = (28, 0)
+# What the loader stages for such a column.
+_DEFAULT_DECIMAL = DecimalType(38, 9)
 
 
 class SchemaConversionError(Exception):
@@ -239,6 +246,8 @@ def pandera_to_iceberg(
 
         try:
             iceberg_type = _map_type(field_name, field_type)
+            if isinstance(iceberg_type, DecimalType) and field_name in pandera_schema_obj.columns:
+                iceberg_type = _decimal_type(pandera_schema_obj.columns[field_name].dtype)
         except SchemaConversionError as e:
             logger.warning(
                 "iceberg_schema_conversion_field_type_unsupported",
@@ -288,6 +297,14 @@ def pandera_to_iceberg(
         user_field_count=user_field_count,
     )
     return Schema(*fields)
+
+
+def _decimal_type(dtype: Any) -> DecimalType:
+    """The decimal type for a Pandera column, with the precision and scale it sets."""
+    if not isinstance(dtype, pandas_engine.Decimal):
+        return _DEFAULT_DECIMAL
+    size = (dtype.precision, dtype.scale)
+    return _DEFAULT_DECIMAL if size == _UNSET_DECIMAL else DecimalType(*size)
 
 
 def _map_type(field_name: str, pandera_type: Any) -> Any:
@@ -361,7 +378,7 @@ def _map_scalar(field_name: str, t: Any) -> Any:
         return DateType()
     if t in (bytes,):
         return BinaryType()
-    if t in (Decimal,):
-        return DoubleType()
+    if t in (Decimal, pandas_engine.Decimal):
+        return _DEFAULT_DECIMAL
 
     raise SchemaConversionError(f"Unsupported type for field {field_name}: {t}")

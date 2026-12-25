@@ -58,13 +58,16 @@ def test_import_registers_tables_without_touching_source_data() -> None:
     results = import_tables(entries, source_catalog=source, target_catalog=target)
 
     assert results == [{"namespace": "bronze", "table": "events", "registered": True}]
-    assert target.registered == [(("bronze", "events"), "s3://lake/events/metadata/00000-7.metadata.json")]
+    assert target.registered == [
+        (("bronze", "events"), "s3://lake/events/metadata/00000-7.metadata.json")
+    ]
     # Loading metadata is read-only against the source.
     assert source.loaded == [("bronze", "events")]
 
 
 def test_a_confirmed_migration_that_registers_nothing_fails(monkeypatch) -> None:
     from click.testing import CliRunner
+
     from phlo_polaris import cli, migration
 
     entry = MigrationPlanEntry(namespace="bronze", table_name="events")
@@ -81,6 +84,7 @@ def test_a_confirmed_migration_that_registers_nothing_fails(monkeypatch) -> None
 
 def test_a_bootstrap_that_fails_fails_the_command(monkeypatch) -> None:
     from click.testing import CliRunner
+
     from phlo_polaris import cli, hooks
 
     monkeypatch.setattr(cli, "enforce_surface_mutation_authorization", lambda *_args: None)

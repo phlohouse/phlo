@@ -287,7 +287,9 @@ class NessieResource:
             branch_name=name,
             base_url=self.base_url,
         )
-        response = self._request("GET", self._url(f"/api/v1/trees/tree/{ref_segment(name)}"), timeout=10)
+        response = self._request(
+            "GET", self._url(f"/api/v1/trees/tree/{ref_segment(name)}"), timeout=10
+        )
         status_code = self._status_code(response)
         if status_code == 404:
             logger.info(

@@ -8,7 +8,15 @@ from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.schema_migration.planning import SchemaMigrationInstructions
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.schema import Schema
-from pyiceberg.types import IntegerType, LongType, NestedField, StringType
+from pyiceberg.types import (
+    DateType,
+    DecimalType,
+    FloatType,
+    IntegerType,
+    LongType,
+    NestedField,
+    StringType,
+)
 
 from phlo_iceberg.schema_migrator import IcebergSchemaMigrator
 
@@ -90,7 +98,7 @@ def test_a_column_with_nulls_cannot_become_required(table) -> None:
 def test_an_unsafe_type_change_leaves_every_other_change_unapplied(table) -> None:
     before = table.schema()
 
-    with pytest.raises(Exception, match="Cannot change column type"):
+    with pytest.raises(ValueError, match="Column id can't change from int32 to string"):
         _apply(
             ("id", "string", False),
             ("title", "string", False),
@@ -98,3 +106,52 @@ def test_an_unsafe_type_change_leaves_every_other_change_unapplied(table) -> Non
         )
 
     assert table.refresh().schema() == before
+
+
+@pytest.mark.parametrize(
+    ("current", "desired", "promoted"),
+    [
+        (FloatType(), "float64", True),
+        (DecimalType(10, 2), "decimal(12,2)", True),
+        (DecimalType(10, 2), "decimal(12,4)", False),
+        (DecimalType(10, 2), "decimal(8,2)", False),
+        (IntegerType(), "float64", False),
+        (DateType(), "timestamptz", False),
+    ],
+)
+def test_a_plan_calls_a_type_change_safe_only_when_iceberg_makes_it(
+    table, current, desired, promoted
+) -> None:
+    with table.update_schema() as update:
+        update.add_column("extra", current)
+    migrator = IcebergSchemaMigrator(ref="main")
+    fields = [("id", "int32", False), ("label", "string", True), ("extra", desired, True)]
+    plan = migrator.diff_schema(
+        table_name="raw.events",
+        desired=NormalizedSchema(
+            fields=[FieldSpec(name=name, dtype=kind, nullable=null) for name, kind, null in fields]
+        ),
+    )
+    (change,) = plan.changes
+    if promoted:
+        assert (change.change_type, change.classification) == ("widen_type", "safe")
+        assert migrator.apply_plan(plan=plan)["changes_applied"] == ["widen_type:extra"]
+        return
+    assert (change.change_type, change.classification) == ("narrow_type", "breaking")
+    assert change.change_type not in migrator.supported_changes()
+    assert any("add a column of the new type" in text for text in plan.recommendations)
+    with pytest.raises(ValueError, match="Column extra can't change from"):
+        migrator.apply_plan(plan=plan, approved=True)
+
+
+def test_a_required_column_is_added_only_while_there_are_no_rows(table) -> None:
+    fields = [("id", "int32", False), ("label", "string", True), ("amount", "decimal(10,2)", False)]
+    with pytest.raises(ValueError, match="hold no value for amount"):
+        _apply(*fields)
+    assert table.refresh().schema().column_names == ["id", "label"]
+
+    table.delete()
+    assert _apply(*fields) == ["add:amount"]
+    added = table.refresh().schema().find_field("amount")
+    assert added.required
+    assert added.field_type == DecimalType(10, 2)

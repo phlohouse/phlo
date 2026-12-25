@@ -9,10 +9,12 @@ Supported change types:
     - ``add``: Add new columns (safe if nullable, breaking if required without default)
     - ``drop``: Remove columns (warning - data loss risk but recoverable via snapshots)
     - ``rename``: Rename columns (safe in Iceberg via native rename)
-    - ``widen_type``: Type promotion (e.g., int32 -> int64, date -> timestamptz)
-    - ``narrow_type``: Type restriction (breaking - potential data loss)
+    - ``widen_type``: Type promotion (int32 -> int64, float32 -> float64, or a decimal
+      with more digits and the same scale)
     - ``nullability_relaxed``: Make column nullable (safe)
     - ``nullability_tightened``: Make column required (breaking without default)
+
+Any other type change is ``narrow_type``, which Iceberg can't make.
 
 Example:
     Detect and apply schema migrations::
@@ -60,6 +62,8 @@ from phlo.schema_migration.planning import (
     SchemaMigrationInstructions,
     SchemaPlanningPolicy,
     classify_schema_change,
+    decimal_size,
+    is_wider_decimal,
     plan_schema_migration,
 )
 from pyiceberg.expressions import IsNull
@@ -96,7 +100,6 @@ _ICEBERG_TYPE_MAP: dict[type[IcebergType], str] = {
     TimestampType: "timestamp",
     DateType: "date",
     BinaryType: "binary",
-    DecimalType: "decimal",
 }
 
 _SYSTEM_METADATA_FIELDS = {
@@ -108,14 +111,34 @@ _SYSTEM_METADATA_FIELDS = {
     "_phlo_run_id",
 }
 
+
+def _iceberg_promotes(current: str, desired: str) -> bool:
+    """Whether Iceberg can change a column's type in place."""
+    return (current, desired) in {
+        ("int32", "int64"),
+        ("float32", "float64"),
+    } or is_wider_decimal(current, desired)
+
+
+_REFUSED_TYPE_CHANGE = (
+    "Iceberg can't make this type change: add a column of the new type, fill it from the "
+    "old one, and drop the old one later."
+)
+
 ICEBERG_SCHEMA_POLICY = SchemaPlanningPolicy(
     change_classifications={"drop": "warning", "rename": "safe"},
-    recommendations={"drop": "Dropped columns are recoverable via Iceberg snapshot rollback."},
+    recommendations={
+        "drop": "Dropped columns are recoverable via Iceberg snapshot rollback.",
+        "narrow_type": _REFUSED_TYPE_CHANGE,
+    },
+    widens=_iceberg_promotes,
 )
 
 
 def _iceberg_type_to_dtype(iceberg_type: IcebergType) -> str:
     """Map a PyIceberg type instance to a canonical dtype string."""
+    if isinstance(iceberg_type, DecimalType):
+        return f"decimal({iceberg_type.precision},{iceberg_type.scale})"
     dtype = _ICEBERG_TYPE_MAP.get(type(iceberg_type))
     if dtype is not None:
         return dtype
@@ -170,8 +193,8 @@ class IcebergSchemaMigrator:
 
     def supported_changes(self) -> set[str]:
         """Return the set of change types supported by Iceberg.
-        Iceberg's native schema evolution supports all common change types
-        including safe renames, type widening, and nullability changes.
+        Iceberg's native schema evolution supports safe renames, type
+        widening, and nullability changes, but no other type change.
 
         Example:
             Check supported changes::
@@ -185,7 +208,6 @@ class IcebergSchemaMigrator:
             "drop",
             "rename",
             "widen_type",
-            "narrow_type",
             "reorder",
             "nullability_relaxed",
             "nullability_tightened",
@@ -313,7 +335,8 @@ class IcebergSchemaMigrator:
         All changes commit together or not at all.
 
         Raises: ValueError when the plan contains breaking changes and ``approved`` is False,
-        or when a column that would stop accepting nulls holds some.
+        when Iceberg can't make a type change, when a column that would stop accepting nulls
+        holds some, or when a required column is added to a table that has rows.
         Raises: Exception when any Iceberg catalog errors during update.
         Example:
             Apply safe changes automatically::
@@ -337,8 +360,22 @@ class IcebergSchemaMigrator:
                 f"Plan for {plan.table_name} contains breaking changes and requires approval."
             )
 
+        for change in plan.changes:
+            if change.change_type == "narrow_type":
+                raise ValueError(
+                    f"Column {change.field_name} can't change from {change.old_value} to "
+                    f"{change.new_value}. {_REFUSED_TYPE_CHANGE}"
+                )
+
         catalog = get_catalog(ref=self.ref)
         table = catalog.load_table(plan.table_name)
+        required = [c for c in plan.changes if c.change_type == "add" and not c.new_nullable]
+        if required and table.scan(limit=1).to_arrow().num_rows:
+            names = ", ".join(change.field_name for change in required)
+            raise ValueError(
+                f"Existing rows of {plan.table_name} hold no value for {names}, so it can't be "
+                "added as required. Add it as nullable, fill it in, then make it required."
+            )
 
         renamed = {
             change.new_value: change.old_value
@@ -360,13 +397,18 @@ class IcebergSchemaMigrator:
         # through, so tightening has a step of its own.
         steps = [
             (("rename",), False),
-            (("add", "drop", "widen_type", "narrow_type", "nullability_relaxed"), False),
+            (("add", "drop", "widen_type", "nullability_relaxed"), False),
             (("nullability_tightened",), True),
         ]
         applied_changes: list[SchemaChange] = []
         with table.transaction() as transaction:
             for change_types, allow_incompatible in steps:
-                changes = [c for c in plan.changes if c.change_type in change_types]
+                changes = [
+                    change
+                    for change in plan.changes
+                    if ("nullability_tightened" if change in required else change.change_type)
+                    in change_types
+                ]
                 if not changes:
                     continue
                 with transaction.update_schema(
@@ -458,12 +500,16 @@ def _stage_change(update: UpdateSchema, change: SchemaChange) -> None:
     """Add one planned change to an open Iceberg schema update."""
     name = change.field_name
     if change.change_type == "add":
-        update.add_column(name, _dtype_to_iceberg_type(change.new_value or "string"))
+        update.add_column(
+            name,
+            _dtype_to_iceberg_type(change.new_value or "string"),
+            required=not change.new_nullable,
+        )
     elif change.change_type == "drop":
         update.delete_column(name)
     elif change.change_type == "rename":
         update.rename_column(change.old_value or name, change.new_value or name)
-    elif change.change_type in {"widen_type", "narrow_type"}:
+    elif change.change_type == "widen_type":
         update.update_column(name, field_type=_dtype_to_iceberg_type(change.new_value or "string"))
     elif change.change_type == "nullability_relaxed":
         update.make_column_optional(name)
@@ -487,6 +533,8 @@ _DTYPE_TO_ICEBERG: dict[str, type[IcebergType]] = {
 
 def _dtype_to_iceberg_type(dtype: str) -> IcebergType:
     """Map a canonical dtype string back to a PyIceberg type instance."""
+    if size := decimal_size(dtype):
+        return DecimalType(*size)
     cls = _DTYPE_TO_ICEBERG.get(dtype)
     if cls is None:
         raise ValueError(f"Unsupported dtype for Iceberg conversion: {dtype}")

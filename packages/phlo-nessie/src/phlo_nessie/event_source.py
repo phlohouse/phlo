@@ -33,7 +33,9 @@ class NessieRefHealthSource:
         started = monotonic()
         try:
             async with _http_client() as client:
-                response = await client.get(f"{url.rstrip('/')}/trees/{ref_segment(ref)}", timeout=5.0)
+                response = await client.get(
+                    f"{url.rstrip('/')}/trees/{ref_segment(ref)}", timeout=5.0
+                )
             if response.status_code == 404:
                 status = "unhealthy"
             else:

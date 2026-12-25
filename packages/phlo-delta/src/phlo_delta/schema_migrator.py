@@ -17,7 +17,7 @@ Example:
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 import pyarrow as pa
@@ -28,6 +28,7 @@ from phlo.schema_migration.planning import (
     SchemaMigrationInstructions,
     SchemaPlanningPolicy,
     classify_schema_change,
+    decimal_size,
     plan_schema_migration,
 )
 
@@ -181,7 +182,13 @@ class DeltaSchemaMigrator:
         plan = plan_schema_migration(
             table_name=table_name,
             current=NormalizedSchema(fields=current_fields),
-            desired=desired,
+            desired=NormalizedSchema(
+                fields=[
+                    # Delta tables hold a Decimal column as float64 (see schema_conversion).
+                    replace(field, dtype="float64") if decimal_size(field.dtype) else field
+                    for field in desired.fields
+                ]
+            ),
             policy=DELTA_SCHEMA_POLICY,
             instructions=instructions,
         )

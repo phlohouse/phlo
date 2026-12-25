@@ -7,6 +7,7 @@ from urllib.parse import unquote
 
 import pytest
 import requests
+
 from phlo_nessie import hooks
 from phlo_nessie.catalog_scanner import NessieTableScanner
 from phlo_nessie.resource import NessieResource

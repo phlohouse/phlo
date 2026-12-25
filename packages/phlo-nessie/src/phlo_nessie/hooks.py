@@ -169,7 +169,9 @@ def _get_iceberg_prefix(base_url: str, ref: str) -> str:
         'main'
 
     """
-    config = _get_json(f"{base_url}/iceberg/{ref_segment(ref)}/v1/config?warehouse={_DEFAULT_WAREHOUSE}")
+    config = _get_json(
+        f"{base_url}/iceberg/{ref_segment(ref)}/v1/config?warehouse={_DEFAULT_WAREHOUSE}"
+    )
     defaults = config.get("defaults", {})
     prefix = defaults.get("prefix") if isinstance(defaults, dict) else None
     if not isinstance(prefix, str) or not prefix:
