@@ -94,6 +94,7 @@ describe('everyone with a role', () => {
         changes: 'no_sign_in',
         programs: true,
         needs_reason: false,
+        sign_in_page: true,
         subjects: [
           { subject: 'dev_user', kind: 'user', roles: ['admin'] },
           { subject: 'phlo-service:1', kind: 'service', roles: ['service'] },

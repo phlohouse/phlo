@@ -1,4 +1,6 @@
 /** What adding or removing a tool changes, and what it leaves alone. */
+import { Link } from '@tanstack/react-router'
+import { CommandLine } from '@/components/activity/command-line'
 import { Bullets } from '@/components/host/change-dialog'
 import { FileChanges } from '@/components/host/file-changes'
 import { PointList } from '@/components/host/points'
@@ -19,16 +21,26 @@ export function ToolChanges({
   return (
     <>
       {why ? (
-        <Notice tone="bad" strip>
-          {why} Stop that program, or give {tool.title} another port with{' '}
-          <code>phlo services ports</code>.
+        <Notice tone="bad" strip className="flex flex-col gap-2">
+          <span>
+            {why} Stop that program, or give {tool.title} another port in the
+            project’s settings. This shows the ports in use:
+          </span>
+          <CommandLine command="phlo services ports" />
         </Notice>
       ) : null}
       {needs.length ? (
         <Notice tone="warn" strip className="flex flex-col gap-2">
           <span>
-            {tool.title} only starts once these are filled in. Set them on the
-            lakehouse’s computer with <code>phlo secrets set</code>.
+            {tool.title} only starts once these are filled in. Save them under{' '}
+            <Link
+              to="/passwords"
+              search={(before) => ({ env: before.env })}
+              className="underline"
+            >
+              Passwords
+            </Link>
+            .
           </span>
           <Bullets
             points={needs.map(

@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 293,
+  "endpoint_count": 294,
   "endpoints": [
     {
       "deprecated": false,
@@ -1292,6 +1292,17 @@
       "summary": "V1 File Table Set Aside",
       "tags": [
         "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Start the process on the host that does what pages ask for.",
+      "method": "POST",
+      "operation_id": "v1_host_helper_start_api_v1_host_helper_post",
+      "path": "/api/v1/host-helper",
+      "summary": "V1 Host Helper Start",
+      "tags": [
+        "v1 host jobs"
       ]
     },
     {

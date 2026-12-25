@@ -49,7 +49,9 @@ describe('source kind picker', () => {
         onUpload={() => {}}
       />,
     )
-    expect(screen.queryAllByRole('button')).toEqual([])
+    expect(screen.getAllByRole('button').map((one) => one.ariaLabel)).toEqual([
+      'Copy the command',
+    ])
     expect(screen.getByText(/phlo plugin search ingestion/)).toBeTruthy()
   })
   it('reports an unreadable list instead of guessing', () => {

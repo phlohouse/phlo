@@ -142,8 +142,8 @@ function SendAgain({ asset, exported }: Pick<Props, 'asset' | 'exported'>) {
       <CommandLine command={`phlo exports deliver ${asset.id}`} />
       {arrived ? null : (
         <Said>
-          The terminal says how that went. This page goes on showing what the
-          last run did.
+          What it says is how that went. This page goes on showing what the last
+          run did.
         </Said>
       )}
     </Block>

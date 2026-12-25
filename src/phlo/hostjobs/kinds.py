@@ -171,6 +171,50 @@ class TablesToTidy(_Details):
     keep_days: int = Field(ge=1, le=3650)
 
 
+class ARun(_Details):
+    """A run: its id, or the start of it."""
+
+    run: _NAME
+
+
+class ASubject(_Details):
+    """An asset or a run to explain."""
+
+    subject: _ASSET
+
+
+class AnAsset(_Details):
+    """An asset of the project."""
+
+    asset: _ASSET
+
+
+class ALoad(AnAsset):
+    """An asset to build again, for one partition of it where it has any."""
+
+    partition: _NAME | None = None
+
+
+class AModel(_Details):
+    """A model as the project's files have it now."""
+
+    model: _ASSET
+
+
+class AStoragePlace(_Details):
+    """Something beside the tables that takes up space, as ``phlo storage show`` names it."""
+
+    place: Annotated[
+        str, StringConstraints(pattern=r"^[a-z]+(?:-[a-z]+)*:[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$")
+    ]
+
+
+class AReviewedPlan(_Details):
+    """The plan for sign-in that someone read, by the token that was printed with it."""
+
+    token: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
 @dataclass(frozen=True, slots=True)
 class Command:
     """What to run after ``phlo``. A secret goes in on standard input, never as an argument."""
@@ -191,6 +235,8 @@ class HostJobKind:
     alone: bool = True
     # Only reads, and only for someone who has the page open: the newest answer is kept.
     looks: bool = False
+    # Made to be read by a person, so what it prints is the answer. It gives no ``--json``.
+    prints: bool = False
 
 
 def _restart(details: Services) -> Command:
@@ -237,6 +283,14 @@ def _tidy(details: TablesToTidy) -> Command:
     keep = ["--keep-days", str(details.keep_days)]
     return Command(["storage", "tidy", *details.tables, *keep, "--json"])
 
+
+def _build_again(details: ALoad) -> Command:
+    partition = ["--partition", details.partition] if details.partition else []
+    return Command(["materialize", details.asset, *partition])
+
+
+# Where the plan for sign-in waits in the project to be read and applied.
+_SIGN_IN_PLAN = "upgrade-plan.json"
 
 KINDS: dict[str, HostJobKind] = {
     kind.name: kind
@@ -531,6 +585,144 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(
                 ["upgrade", "rollback", details.token, "--confirm", details.token, "--json"]
             ),
+        ),
+        HostJobKind(
+            name="runs.log",
+            title="Show what a run said",
+            details=ARun,
+            command=lambda details: Command(["logs", "--run", details.run, "--no-color"]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="runs.diff",
+            title="Compare a run with the last good one",
+            details=ARun,
+            command=lambda details: Command(["logs", "--run", details.run, "--diff", "--no-color"]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="runs.debug",
+            title="Show everything a run said",
+            details=ARun,
+            command=lambda details: Command(
+                ["logs", "--run", details.run, "--verbose", "--no-color"]
+            ),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="runs.again",
+            title="Build an asset again",
+            details=ALoad,
+            command=_build_again,
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="tries.show",
+            title="Show a try again",
+            details=ATryName,
+            command=lambda details: Command(["try", "inspect", details.name]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="runs.why",
+            title="Say why something failed",
+            details=ASubject,
+            command=lambda details: Command(["why", details.subject, "--no-color"]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="changes.show",
+            title="Show a change",
+            details=AChange,
+            command=lambda details: Command(["change", "show", details.change]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="models.try",
+            title="Try a model on a copy",
+            details=AModel,
+            command=lambda details: Command(["try", "run", details.model]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="exports.deliver",
+            title="Send an exported file again",
+            details=AnAsset,
+            command=lambda details: Command(["exports", "deliver", details.asset]),
+            prints=True,
+        ),
+        HostJobKind(
+            name="storage.clear",
+            title="Delete what nothing uses",
+            details=AStoragePlace,
+            command=lambda details: Command(["storage", "clear", details.place, "--yes"]),
+            prints=True,
+        ),
+        HostJobKind(
+            name="secrets.vaults",
+            title="Say how to use a vault",
+            details=Nothing,
+            command=lambda _details: Command(["secrets", "use", "--help"]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="services.ports",
+            title="Show the ports",
+            details=Nothing,
+            command=lambda _details: Command(["services", "ports"]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="sources.search",
+            title="Look for packages that add sources",
+            details=Nothing,
+            command=lambda _details: Command(["plugin", "search", "ingestion"]),
+            alone=False,
+            prints=True,
+        ),
+        HostJobKind(
+            name="sign_in.plan",
+            title="Plan sign-in",
+            details=Nothing,
+            command=lambda _details: Command(
+                ["services", "upgrade", "--auth", "--output", _SIGN_IN_PLAN]
+            ),
+            prints=True,
+        ),
+        HostJobKind(
+            name="sign_in.apply",
+            title="Add sign-in",
+            details=AReviewedPlan,
+            command=lambda details: Command(
+                [
+                    *("services", "upgrade", "--auth"),
+                    *("--apply", _SIGN_IN_PLAN, "--confirm", details.token),
+                ]
+            ),
+            prints=True,
+        ),
+        HostJobKind(
+            name="services.start",
+            title="Start the services",
+            details=Nothing,
+            command=lambda _details: Command(["services", "start"]),
+            prints=True,
+        ),
+        HostJobKind(
+            name="upgrades.packages",
+            title="Upgrade phlo",
+            details=Nothing,
+            command=lambda _details: Command(["upgrade", "packages", "--json"]),
         ),
     )
 }

@@ -112,6 +112,11 @@ class ApiDeploymentSettings(BaseSettings):
         validation_alias="WEB_CONCURRENCY",
         description="How many processes the API runs as. More than one needs a shared database.",
     )
+    on_host: bool = Field(
+        False,
+        validation_alias="PHLO_API_ON_HOST",
+        description="The API runs on the lakehouse's computer itself, not in a container, so it can start phlo's helper. Phlo sets this.",
+    )
     actions_single_replica: bool = Field(
         False,
         validation_alias="PHLO_V1_ACTIONS_SINGLE_REPLICA",

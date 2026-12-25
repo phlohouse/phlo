@@ -1,6 +1,7 @@
 /** The kinds of source that the installed ingestion packages can add. Nothing is hard-coded. */
 import * as React from 'react'
 import { DatabaseIcon, FileIcon } from 'lucide-react'
+import { CommandLine } from '@/components/activity/command-line'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import {
@@ -41,12 +42,12 @@ export function SourceKindPicker({
   const kind = picking.row
   if (!kind)
     return (
-      <ListPad>
+      <ListPad className="flex flex-col gap-2">
         <Said>
-          No installed package adds sources from here. Run{' '}
-          <code>phlo plugin search ingestion</code> to find one, add it to the
+          No installed package adds sources from here. Find one, add it to the
           project and restart the services.
         </Said>
+        <CommandLine command="phlo plugin search ingestion" />
       </ListPad>
     )
   const { flow } = kind

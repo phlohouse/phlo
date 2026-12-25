@@ -135,7 +135,7 @@ export function PlacePane({ place, ...steps }: Steps & { place: Place }) {
           <Block title="To get the unused part back">
             <p className="m-0 mb-2 text-text-2">
               Other projects on this computer share this, so phlo leaves it
-              alone. Whoever looks after the computer can run:
+              alone until someone asks. This deletes what none of them uses now:
             </p>
             {command ? <CommandLine command={command} /> : null}
           </Block>

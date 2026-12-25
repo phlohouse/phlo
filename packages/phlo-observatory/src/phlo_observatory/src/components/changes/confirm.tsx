@@ -115,6 +115,7 @@ export function ConfirmStep({
           <FromATerminal
             command={`phlo change ${step === 'undo' ? 'undo' : 'live'} ${change.id}`}
             helperRuns
+            onRun={busy ? null : () => void go()}
           />
           <Said tone="bad">{error}</Said>
         </DialogBody>

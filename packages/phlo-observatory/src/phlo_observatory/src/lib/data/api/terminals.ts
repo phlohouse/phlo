@@ -7,6 +7,8 @@ import { forAdmins } from './host'
 const terminalsSchema = z.object({
   on: z.boolean(),
   helper_running: z.boolean(),
+  /** Whether the API is on that computer itself, and not in a container. */
+  can_start_helper: z.boolean(),
   /** Without sign-in, whoever reaches Observatory gets the shell. */
   signed_in: z.boolean(),
   items: z.array(z.object({ id: z.string(), opened_at: z.string() })),

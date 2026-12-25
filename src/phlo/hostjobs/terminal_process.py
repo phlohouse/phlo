@@ -12,7 +12,6 @@ import fcntl
 import json
 import os
 import pty
-import pwd
 import select
 import signal
 import stat
@@ -29,6 +28,7 @@ from pydantic import ValidationError
 
 from phlo.hostjobs import store, terminals
 from phlo.hostjobs.shared_folder import held_folder
+from phlo.hostjobs.terminal_shell import how_to_start
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -100,12 +100,6 @@ class _Said:
             self._file = -1
 
 
-def _shell() -> str:
-    """The shell of the person who started phlo."""
-    chosen = os.environ.get("SHELL") or pwd.getpwuid(os.getuid()).pw_shell
-    return chosen if chosen and os.access(chosen, os.X_OK) else "/bin/sh"
-
-
 def _environment(terminal: terminals.Terminal) -> dict[str, str]:
     from phlo.hostjobs.helper import JOB_ENV
 
@@ -149,9 +143,10 @@ class _Session:
     def _become_shell(self) -> None:
         """In the new process: turn into the shell. Never returns."""
         try:
-            shell = _shell()
             os.chdir(self.root)
-            os.execve(shell, [f"-{Path(shell).name}"], _environment(self.record))
+            folder = terminals.startup_folder(self.root, self.record.id)
+            start = how_to_start(self.root, folder, _environment(self.record))
+            os.execve(start.program, start.arguments, start.environment)
         finally:
             os._exit(127)
 

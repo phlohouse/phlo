@@ -446,6 +446,8 @@ dev:
     environment:
         PYTHONUNBUFFERED: "1"
         PHLO_DEV_MODE: "true"
+        # It runs on the computer itself, so it can start phlo's helper there.
+        PHLO_API_ON_HOST: "true"
         PHLO_NOTEBOOK_KERNELS: ${PHLO_NOTEBOOK_KERNELS:-}
         PHLO_NOTEBOOK_PACKAGES: ${PHLO_NOTEBOOK_PACKAGES:-}
         PHLO_NOTEBOOK_SCHEDULES: ${PHLO_NOTEBOOK_SCHEDULES:-}
