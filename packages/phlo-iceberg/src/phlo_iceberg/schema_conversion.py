@@ -45,10 +45,11 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, get_args, get_origin, get_type_hints
+from typing import Any, get_args, get_origin
 
 from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
+from phlo.capabilities.schema import column_annotations
 from phlo.logging import get_logger
 from pyiceberg.schema import Schema
 from pyiceberg.types import (
@@ -201,7 +202,7 @@ def pandera_to_iceberg(
     )
 
     try:
-        annotations = get_type_hints(pandera_schema)
+        annotations = column_annotations(pandera_schema)
     except Exception as e:
         logger.exception(
             "iceberg_schema_conversion_type_hints_failed",
@@ -232,8 +233,6 @@ def pandera_to_iceberg(
         ) from e
 
     for field_name, field_type in annotations.items():
-        if field_name.startswith("__") or field_name == "Config":
-            continue
         user_field_count += 1
 
         description = ""
@@ -274,13 +273,6 @@ def pandera_to_iceberg(
                 doc=description,
             )
         )
-
-    if user_field_count == 0:
-        logger.error(
-            "iceberg_schema_conversion_no_fields",
-            schema_name=pandera_schema.__name__,
-        )
-        raise SchemaConversionError(f"No fields found in Pandera schema {pandera_schema.__name__}")
 
     fields.extend(
         _metadata_fields(

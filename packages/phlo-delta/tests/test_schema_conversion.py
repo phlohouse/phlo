@@ -9,7 +9,7 @@ from typing import Any
 import pandera.pandas as pa_pandas
 import pyarrow as pa
 import pytest
-from pandera.pandas import DataFrameModel
+from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 
 from phlo_delta.schema_conversion import SchemaConversionError, pandera_to_delta
@@ -141,7 +141,7 @@ def test_rejects_schema_without_annotations():
 def test_rejects_schema_with_only_dunder_or_config_fields():
     model = type("Hidden", (DataFrameModel,), {"__annotations__": {"__private__": int}})
 
-    with pytest.raises(SchemaConversionError, match="No fields found in Pandera schema Hidden"):
+    with pytest.raises(SchemaConversionError, match="Hidden has no field annotations"):
         pandera_to_delta(model)
 
 
@@ -162,3 +162,12 @@ def test_rejects_schema_that_pandera_cannot_build():
 
     with pytest.raises(SchemaConversionError, match="Failed to instantiate Pandera schema Broken"):
         pandera_to_delta(Broken)
+
+
+def test_a_column_has_the_alias_of_its_field() -> None:
+    class Aliased(DataFrameModel):
+        kind: str = Field(alias="class", nullable=True)
+
+    schema = pandera_to_delta(Aliased, add_dlt_metadata=False, add_phlo_metadata=False)
+
+    assert [(field.name, field.nullable) for field in schema] == [("class", True)]

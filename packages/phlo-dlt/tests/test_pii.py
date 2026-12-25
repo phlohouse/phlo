@@ -313,3 +313,13 @@ def test_a_dropped_column_that_a_parent_contract_declares_is_refused():
 
     with pytest.raises(PhloConfigError, match="still declares it"):
         normalize_pii_policy({"email": "drop"}, schemas=(Child,))
+
+
+def test_a_contract_declares_the_alias_of_a_field_and_not_the_field():
+    from pandera.pandas import DataFrameModel, Field
+    from phlo.ingest_policies.pii import declared_column_names
+
+    class Aliased(DataFrameModel):
+        kind: str = Field(alias="class")
+
+    assert declared_column_names(Aliased) == {"class"}
