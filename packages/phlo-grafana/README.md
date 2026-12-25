@@ -23,7 +23,6 @@ Part of the `observability` profile.
 | Variable                 | Default  | Description         |
 | ------------------------ | -------- | ------------------- |
 | `GRAFANA_PORT`           | `3003`   | Grafana web UI port |
-| `GRAFANA_VERSION`        | `13.1.1` | Grafana version     |
 | `GRAFANA_ADMIN_USER`     | `admin`  | Admin username      |
 | `GRAFANA_ADMIN_PASSWORD` | generated | Admin password; read it with `phlo secrets get GRAFANA_ADMIN_PASSWORD` |
 

@@ -19,7 +19,6 @@ phlo plugin install iceberg
 | Variable                    | Required | Default               | Description                   |
 | --------------------------- | -------- | --------------------- | ----------------------------- |
 | `ICEBERG_WAREHOUSE_PATH`    | Yes      | `s3://lake/warehouse` | S3 path for Iceberg warehouse |
-| `ICEBERG_STAGING_PATH`      | No       | `s3://lake/stage`     | S3 path for staging           |
 | `ICEBERG_DEFAULT_NAMESPACE` | No       | `raw`                 | Default namespace/schema      |
 | `ICEBERG_DEFAULT_REF`       | No       | `main`                | Default catalog ref/branch    |
 | `ICEBERG_CATALOG_URI`       | No       | `http://nessie:19120/iceberg` | Iceberg REST catalog URI |

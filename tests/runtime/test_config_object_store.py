@@ -35,7 +35,6 @@ def test_a_generated_container_reads_the_bound_role_from_its_environment() -> No
         path_style=False,
     )
     assert store.warehouse == "s3://acme-lake/phlo/warehouse"
-    assert store.stage == "s3://acme-lake/phlo/stage"
     assert store.location("warehouse", "/delta/") == "s3://acme-lake/phlo/warehouse/delta"
     assert (store.bucket, store.prefix) == ("acme-lake", "phlo")
 

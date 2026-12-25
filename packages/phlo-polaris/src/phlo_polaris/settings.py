@@ -40,9 +40,6 @@ class PolarisSettings(BaseConfig):
     polaris_reader_client_secret: str = Field(
         default="", description="Reader principal client secret"
     )
-    polaris_query_engine: str | None = Field(
-        default=None, description="Optional query-engine capability used by catalog scanners"
-    )
 
     def model_post_init(self, __context: Any) -> None:
         host, port = resolve_host(self.polaris_host, self.polaris_port, port_env_var="POLARIS_PORT")

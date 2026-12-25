@@ -117,15 +117,6 @@ env_vars:
   POSTGRES_SSL_MODE:
     default: "prefer"
     description: "SSL mode: disable, allow, prefer, require, verify-ca, verify-full"
-  POSTGRES_SSL_CERT_FILE:
-    default: ""
-    description: "Path to SSL certificate file"
-  POSTGRES_SSL_KEY_FILE:
-    default: ""
-    description: "Path to SSL private key file"
-  POSTGRES_SSL_CA_FILE:
-    default: ""
-    description: "Path to SSL CA certificate file"
 
 # Applied only with `backup: {pitr: true}` in phlo.yaml (phlo backup pitr enable).
 # Every finished WAL segment is gzipped into its own volume, so `phlo restore --to`

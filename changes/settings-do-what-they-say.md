@@ -16,3 +16,10 @@
 - phlo: `ENVIRONMENT` no longer stands in for `PHLO_ENVIRONMENT`; it changed the logs but not the security checks
 - phlo: `container_name`, `service_name`, `host` and `internal_host` under `infrastructure.services`, which stopped `phlo services init`; the block takes the keys that `services` takes
 - phlo: `infrastructure.container_naming_pattern`, `network.name` and `network.driver`, which did not change any container or network
+- phlo: `PHLO_DEPLOYMENT_ID`, which nothing read
+- phlo-nessie, phlo-trino, phlo-grafana, phlo-prometheus: `NESSIE_VERSION`, `TRINO_VERSION`, `GRAFANA_VERSION` and `PROMETHEUS_VERSION`, which did not choose the version that runs
+- phlo-trino: `TRINO_QUERY_CACHE_ENABLED`, `TRINO_QUERY_CACHE_MAX_SIZE` and `TRINO_QUERY_CACHE_TTL`, which did not turn on a cache
+- phlo-postgres: `POSTGRES_SSL_CERT_FILE`, `POSTGRES_SSL_KEY_FILE` and `POSTGRES_SSL_CA_FILE`, which did not reach PostgreSQL; `tls:` in phlo.yaml turns on TLS
+- phlo-kafka: `KAFKA_SCHEMA_POLICY` and `KAFKA_DEAD_LETTER_RETENTION_MS`, which nothing read
+- phlo-iceberg, phlo-delta: `ICEBERG_STAGING_PATH`, `DELTA_STAGING_PATH` and `DELTA_DEFAULT_NAMESPACE`, which nothing read
+- phlo-openmetadata, phlo-sling, phlo-polaris: `OPENMETADATA_SYNC_INTERVAL_SECONDS`, `SLING_CONNECTIONS_DIR` and `POLARIS_QUERY_ENGINE`, which nothing read

@@ -41,7 +41,6 @@ def build_trino_dsn(host: str, port: int, catalog: str) -> str:
 class TrinoSettings(BaseConfig):
     """Trino query engine configuration."""
 
-    trino_version: str = Field(default="477", description="Trino version")
     trino_port: int = Field(default=10005, description="Trino HTTP port")
     trino_host: str = Field(default="trino", description="Trino service hostname")
     trino_catalog: str = Field(default="iceberg", description="Trino catalog name for Iceberg")

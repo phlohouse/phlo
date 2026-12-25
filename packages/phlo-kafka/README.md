@@ -42,7 +42,7 @@ phlo plugin install kafka
 | -------- | ------- | ----------- |
 | `KAFKA_PORT` | `10021` | Kafka broker host port |
 | `KAFKA_RETENTION_MS` | `604800000` | Source topic retention (7 days) |
-| `KAFKA_DEAD_LETTER_SUFFIX` | `.dlq` | Dead-letter topic suffix (30-day retention) |
+| `KAFKA_DEAD_LETTER_SUFFIX` | `.dlq` | Dead-letter topic suffix |
 
 ## Usage
 

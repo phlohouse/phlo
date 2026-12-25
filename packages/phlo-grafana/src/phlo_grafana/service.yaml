@@ -72,9 +72,6 @@ client_settings:
       GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-}
 
 env_vars:
-  GRAFANA_VERSION:
-    default: "13.1.1"
-    description: Grafana version
   GRAFANA_PORT:
     default: 3003
     description: Grafana web UI port

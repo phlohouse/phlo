@@ -128,9 +128,6 @@ configs:
     content: "{{object_store.azure_key?}}"
 
 env_vars:
-  TRINO_VERSION:
-    default: "484"
-    description: Trino version
   TRINO_PORT:
     default: 10005
     description: Trino HTTP host port
@@ -150,16 +147,6 @@ env_vars:
     secret: true
     # Tools keep the password: give them the new one after the restart.
     rotate: restart
-  # Query result caching (requires Trino Enterprise or equivalent setup)
-  TRINO_QUERY_CACHE_ENABLED:
-    default: "false"
-    description: Enable query result caching
-  TRINO_QUERY_CACHE_MAX_SIZE:
-    default: "100MB"
-    description: Maximum size of query result cache
-  TRINO_QUERY_CACHE_TTL:
-    default: "1h"
-    description: Time-to-live for cached query results
 
 # Settings earlier releases listed that phlo never applied to Trino. Setting
 # one stops phlo services init and start, so it cannot look like it secured Trino.

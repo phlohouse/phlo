@@ -273,11 +273,6 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         validation_alias="PHLO_IDENTITY_AUTHORITY_ENABLED",
         description="With 1, Phlo keeps its own list of people, roles and service accounts, which an administrator changes in Observatory.",
     )
-    phlo_deployment_id: str | None = Field(
-        None,
-        validation_alias="PHLO_DEPLOYMENT_ID",
-        description="A name for this installation. Without it, Phlo makes one from the project and the computer.",
-    )
     phlo_project_name: str | None = Field(
         None,
         validation_alias="PHLO_PROJECT_NAME",
