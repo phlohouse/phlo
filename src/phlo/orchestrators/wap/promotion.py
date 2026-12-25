@@ -116,6 +116,17 @@ OWNED_WAP_BRANCH_PREFIX = "pipeline-run-"
 # Sensor ticks a published run retries reconciling its evidence before it
 # settles with evidence "unknown" (see _finish_branch_promotion).
 RECONCILIATION_ATTEMPTS = 5
+# A refused publication is tried again on the next passes: usually another
+# writer moved the target in between, and the run fits on top of it.
+PUBLICATION_ATTEMPTS = 3
+# Reasons that hold a succeeded run only until something answers again.
+_RETRIED_REASONS = frozenset(
+    {
+        "catalog_hash_unavailable",
+        "governance_settings_unavailable",
+        "quality_evidence_unavailable",
+    }
+)
 # A prepared launch is submitted within seconds. One still unsubmitted after
 # this long, with no run in the orchestrator, was left by a launcher that died.
 LAUNCH_ABANDONED_AFTER = timedelta(minutes=10)
@@ -779,9 +790,12 @@ def _quality_evidence(
 
 def _record_uncorrelated_gap(run_id: str, *, branch: str, missing: list[str], reason: str) -> None:
     """Persist cleanup evidence without letting it masquerade as pipeline evidence."""
+    # What became of the run is not for cleanup to say: a held run stays held.
+    known = (_evidence().read_report(run_id) or {}).get("status")
+    outcome: dict[str, Any] = {} if known else {"status": "incomplete"}
     write_wap_report(
         run_id,
-        status="incomplete",
+        **outcome,
         branch=branch,
         observation_scope="uncorrelated_maintenance",
         evidence_completeness="incomplete",
@@ -1508,7 +1522,15 @@ def _promote_runs(
     promoted = 0
     blocked = 0
 
-    for run in terminal_runs.values():
+    evidence = _evidence()
+
+    def publication_started(run: Any) -> bool:
+        report = evidence.read_report(_logical_run_id(run)) or {}
+        return report.get("merge_state") == "merge_started"
+
+    # A publication cut off half way is settled first: another run published
+    # before it would move the target and hide what became of it.
+    for run in sorted(terminal_runs.values(), key=publication_started, reverse=True):
         try:
             run_promoted, run_blocked = _promote_terminal_run(
                 run,
@@ -1604,7 +1626,7 @@ def _settle_abandoned_launches(
 def _abandoned_awaiting_cleanup(report: dict[str, Any]) -> bool:
     return (
         report.get("status") == "launch_rejected"
-        and report.get("failure_reason") in {"launch_abandoned", "launch_failed"}
+        and report.get("failure_reason") in {"launch_abandoned", "launch_failed", "launch_rejected"}
         # Nothing was staged without a branch: nothing to clean up.
         and bool(report.get("branch"))
         and not report.get("cleanup_complete")
@@ -1775,6 +1797,60 @@ def _all_checks_passed(instance: Any, run_id: str) -> bool:
 # ---------------------------------------------------------------------------
 
 
+def _same_launch(runs: list[Any]) -> bool:
+    """Whether runs that share a launch's branch also agree on its project and attempt."""
+    identities = {
+        tuple(
+            (getattr(run, "tags", {}) or {}).get(tag) for tag in ("phlo/project_id", "phlo/attempt")
+        )
+        for run in runs
+    }
+    return len(identities) == 1
+
+
+def _run_of_branch(
+    instance: WapRunStore, branch_name: str, logical_run_id: str, report: dict[str, Any] | None
+) -> Any | None:
+    """The one orchestrator run that wrote a staging branch; None, recorded as a gap, if unclear.
+
+    The branch suffix is a logical run ID, never a physical one: runs are found
+    through the logical ``phlo/run_id`` tag and must carry the exact
+    ``phlo/wap_branch`` tag.
+    """
+    matches = [
+        run
+        for run in instance.runs_with_logical_id(logical_run_id)
+        if (getattr(run, "tags", {}) or {}).get(WAP_BRANCH_TAG) == branch_name
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        missing, reason = ["run_status"], "cleanup_no_exact_tagged_run"
+    elif not _same_launch(matches):
+        missing, reason = ["project_id", "attempt"], "cleanup_correlation_conflict"
+    else:
+        # A re-execution carries the launch's tags but is refused before it
+        # writes, so the run that phlo launched decides, once all have ended.
+        registered = (report or {}).get("dagster_run_id")
+        own = [run for run in matches if registered and run.run_id == registered]
+        ended = all(_normalized_run_status(run) is not None for run in matches)
+        if len(own) == 1 and ended:
+            return own[0]
+        missing, reason = ["run_status"], "cleanup_ambiguous_tagged_runs"
+    _record_uncorrelated_gap(logical_run_id, branch=branch_name, missing=missing, reason=reason)
+    return None
+
+
+def _may_still_publish(report: dict[str, Any] | None) -> bool:
+    """Whether promotion could still publish a succeeded run on a later pass."""
+    if not report or report.get("merge_state") == "merged":
+        return False
+    status = report.get("status")
+    return status in {"launched", "promotion_pending", "incomplete"} or (
+        status == "promotion_blocked" and report.get("failure_reason") in _RETRIED_REASONS
+    )
+
+
 def cleanup_wap_branches(instance: WapRunStore) -> str | None:
     """Delete stale WAP pipeline branches past the retention period.
 
@@ -1808,60 +1884,20 @@ def cleanup_wap_branches(instance: WapRunStore) -> str | None:
     skipped = 0
 
     for branch in pipeline_branches:
-        if not branch.created_at or branch.created_at > retention_cutoff:
+        logical_run_id = branch.name.removeprefix(OWNED_WAP_BRANCH_PREFIX)
+        report = _evidence().read_report(logical_run_id)
+        # Not every catalogue records when a branch was made (Nessie does not);
+        # the run's report is written right after its branch.
+        created_at = branch.created_at or _report_time((report or {}).get("created_at"))
+        if created_at is None or created_at > retention_cutoff:
             skipped += 1
             continue
 
-        logical_run_id = branch.name.removeprefix(OWNED_WAP_BRANCH_PREFIX)
-
-        # Correlate the candidate branch to its Dagster run through the logical
-        # ``phlo/run_id`` tag, then require the exact ``phlo/wap_branch`` tag.
-        # The branch suffix is a logical run ID, never a physical Dagster ID.
-        candidate_runs = list(instance.runs_with_logical_id(logical_run_id))
-        exact_matches = [
-            run
-            for run in candidate_runs
-            if (getattr(run, "tags", {}) or {}).get(WAP_BRANCH_TAG) == branch.name
-        ]
-
-        # Absent: no run carries both the logical ID and the exact WAP branch.
-        if not exact_matches:
-            _record_uncorrelated_gap(
-                logical_run_id,
-                branch=branch.name,
-                missing=["run_status"],
-                reason="cleanup_no_exact_tagged_run",
-            )
+        selected_run = _run_of_branch(instance, branch.name, logical_run_id, report)
+        if selected_run is None:
             continue
 
-        # Ambiguous or conflicting: more than one exact match.  Retain the
-        # branch whether the matches merely duplicate or actively disagree on
-        # project/attempt correlation.
-        if len(exact_matches) > 1:
-            project_ids = {
-                (getattr(run, "tags", {}) or {}).get("phlo/project_id") for run in exact_matches
-            }
-            attempts = {
-                (getattr(run, "tags", {}) or {}).get("phlo/attempt") for run in exact_matches
-            }
-            if len(project_ids) > 1 or len(attempts) > 1:
-                _record_uncorrelated_gap(
-                    logical_run_id,
-                    branch=branch.name,
-                    missing=["project_id", "attempt"],
-                    reason="cleanup_correlation_conflict",
-                )
-            else:
-                _record_uncorrelated_gap(
-                    logical_run_id,
-                    branch=branch.name,
-                    missing=["run_status"],
-                    reason="cleanup_ambiguous_tagged_runs",
-                )
-            continue
-
-        # Exactly one exact match: use its physical ID only for Dagster status.
-        selected_run = exact_matches[0]
+        # Use the run's physical ID only for its status.
         if not _check_wap_run_context(selected_run, branch.name, catalog):
             skipped += 1
             continue
@@ -1901,7 +1937,16 @@ def cleanup_wap_branches(instance: WapRunStore) -> str | None:
             )
             continue
 
-        report = _evidence().read_report(logical_run_id)
+        if run_status == "success" and _may_still_publish(report):
+            # Promotion has not decided yet (its sensor was off, or something
+            # it needs does not answer). This is the only copy of a good run.
+            skipped += 1
+            logger.warning(
+                "wap_cleanup_waits_for_promotion",
+                run_id=logical_run_id,
+                branch_name=branch.name,
+            )
+            continue
         if report and report.get("review_required"):
             skipped += 1
             continue
@@ -1938,7 +1983,7 @@ def cleanup_wap_branches(instance: WapRunStore) -> str | None:
             logger.info(
                 "wap_branch_cleaned_up",
                 branch_name=branch.name,
-                created_at=branch.created_at.isoformat() if branch.created_at else None,
+                created_at=created_at.isoformat(),
             )
             _emit_wap_observation(
                 run=cleanup_run,
@@ -2378,14 +2423,17 @@ def _approval_gate(
     required_by = sorted(set(policy.required_by(run)) | set(previous.get("required_by") or []))
     if not required_by:
         return True, None
-    candidate = _candidate_identity(catalog, strategy, branch_name)
-    if candidate is None:
+    current = _candidate_identity(catalog, strategy, branch_name)
+    if current is None:
         write_wap_report(
             logical_run_id,
             status="promotion_pending",
             failure_reason="catalog_hash_unavailable",
         )
         return False, None
+    # Phlo itself may have moved the run onto a newer target after a person
+    # approved it. The rows are the ones they looked at.
+    candidate = _before_rebases(current, prior_report)
     approvals = WapApprovals(_project_root())
     try:
         decision: ApprovalDecision | None = approvals.read(logical_run_id, candidate)
@@ -2403,7 +2451,7 @@ def _approval_gate(
         ) or _approved_elsewhere(approvals, logical_run_id, previous, candidate)
         approval = {**base, "state": "awaiting", "candidate": candidate, "stale": stale}
         reason = "approval_stale" if stale else "approval_required"
-        if previous != approval or (prior_report or {}).get("failure_reason") != reason:
+        if previous != approval or not _held_for(prior_report, reason):
             write_wap_report(
                 logical_run_id,
                 status="promotion_blocked",
@@ -2422,7 +2470,7 @@ def _approval_gate(
         return False, None
     approval = {**base, "state": decision.decision, **decision.to_report()}
     if decision.decision == "rejected":
-        if previous.get("state") != "rejected":
+        if not _held_for(prior_report, "approval_rejected"):
             write_wap_report(
                 logical_run_id,
                 status="promotion_blocked",
@@ -2432,6 +2480,7 @@ def _approval_gate(
                 review_message=decision.reason,
                 approval=approval,
             )
+        if previous.get("state") != "rejected":
             _emit_wap_observation(
                 run=run,
                 status="rejected",
@@ -2446,10 +2495,32 @@ def _approval_gate(
             logger.info("wap_promotion_rejected_by_approver", run_id=run.run_id)
         return False, None
     if previous != approval and not write_wap_report(
-        logical_run_id, review_required=False, failure_reason=None, approval=approval
+        logical_run_id,
+        review_required=False,
+        review_message=None,
+        failure_reason=None,
+        approval=approval,
     ):
         return False, None
-    return True, candidate
+    return True, current
+
+
+def _held_for(report: dict[str, Any] | None, reason: str) -> bool:
+    """Whether a run's report already says that it is held for this reason."""
+    return (
+        report is not None
+        and report.get("status") == "promotion_blocked"
+        and report.get("failure_reason") == reason
+    )
+
+
+def _before_rebases(candidate: str, report: dict[str, Any] | None) -> str:
+    """The hash that a run's candidate had before phlo moved it onto a newer target."""
+    recorded = (report or {}).get("rebases")
+    for step in reversed(recorded if isinstance(recorded, list) else []):
+        if isinstance(step, dict) and step.get("to") == candidate and step.get("from"):
+            candidate = str(step["from"])
+    return candidate
 
 
 def _approved_elsewhere(
@@ -2679,6 +2750,25 @@ def _resume_unacknowledged_publication(
             failure_reason="catalog_hash_unavailable",
         )
         return None
+    published = _found_in_history(catalog, target_ref, prior_report)
+    if published is not None and prior_report is not None:
+        logger.info(
+            "wap_promotion_merge_outcome_recovered",
+            run_id=run.run_id,
+            branch_name=branch_name,
+            published=published,
+        )
+        if published:
+            return True, str(prior_report["source_hash"]), str(prior_report["target_hash_before"])
+        # Another writer was first, so the assignment can never land. The next
+        # pass starts over against the target as it is now.
+        write_wap_report(
+            logical_run_id,
+            status="promotion_pending",
+            merge_state="merge_failed",
+            failure_reason="merge_branch_returned_false",
+        )
+        return None
     # Intent alone cannot distinguish a rejected merge from a committed merge
     # whose acknowledgement was lost when the target moved somewhere else:
     # that may belong to another writer, so retain the source until a
@@ -2694,6 +2784,21 @@ def _resume_unacknowledged_publication(
         branch_name=branch_name,
     )
     return None
+
+
+def _found_in_history(catalog: Any, target_ref: str, report: dict[str, Any] | None) -> bool | None:
+    """Whether the target's history holds an interrupted publication; None when it cannot say."""
+    was_published = getattr(catalog, "was_published", None)
+    source = (report or {}).get("source_hash")
+    since = (report or {}).get("target_hash_before")
+    if not callable(was_published) or not source or not since:
+        return None
+    try:
+        found = was_published(target_ref, source_hash=source, since_hash=since)
+    except Exception:
+        logger.warning("wap_publication_history_unavailable", ref=target_ref, exc_info=True)
+        return None
+    return found if isinstance(found, bool) else None
 
 
 def _publication_base(
@@ -2778,6 +2883,8 @@ def _rebase_onto_moved_target(
     )
     recorded = report.get("rebases")
     rebases = recorded if isinstance(recorded, list) else []
+    if rebased == source_hash:
+        return rebased, rebases
     return rebased, [
         *rebases,
         {"from": source_hash, "to": rebased, "launched_on": launched_on, "onto": target_hash},
@@ -2851,7 +2958,11 @@ def _promote_branch(
         )
         if not expected_hash or target_hash_before != expected_hash:
             write_wap_report(
-                logical_run_id, status="promotion_blocked", failure_reason="target_hash_drift"
+                logical_run_id,
+                status="promotion_blocked",
+                failure_reason="target_hash_drift",
+                review_required=False,
+                review_message=None,
             )
             return (promoted, blocked + 1)
         if (prior_report or {}).get("context", {}).get("require_candidate_bound_checks"):
@@ -2915,9 +3026,11 @@ def _promote_branch(
             blocked += 1
             return (promoted, blocked)
     if not merged:
+        refusals = int((prior_report or {}).get("publication_refusals") or 0) + 1
         write_wap_report(
             logical_run_id,
-            status="promotion_failed",
+            status="promotion_failed" if refusals >= PUBLICATION_ATTEMPTS else "promotion_pending",
+            publication_refusals=refusals,
             merge_state="merge_failed",
             branch=branch_name,
             source_hash=source_hash,

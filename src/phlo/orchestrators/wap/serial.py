@@ -29,6 +29,7 @@ import os
 import tempfile
 import threading
 import time
+import uuid
 from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -233,34 +234,43 @@ class WapLaunchQueue:
         ``CLAIM_STALE_AFTER`` belonged to a process that died mid-launch and is
         taken over.
         """
-        self.directory.mkdir(parents=True, exist_ok=True)
         path = self.directory / f"{self._path(logical_run_id).stem}.claim"
         moment = now or datetime.now(UTC)
-        claimed = self._try_claim(path, moment)
-        if not claimed:
-            try:
-                held_since = datetime.fromisoformat(path.read_text(encoding="utf-8").strip())
-            except (OSError, ValueError):
-                held_since = None
+        token = f"{moment.isoformat()} {uuid.uuid4().hex}"
+        claimed = False
+        with self._claims_locked():
+            held_by = self._claim_text(path)
+            held_since = _parse_time(held_by.partition(" ")[0]) if held_by is not None else None
             if held_since is None or held_since + CLAIM_STALE_AFTER <= moment:
-                logger.warning("wap_queued_launch_claim_taken_over", logical_run_id=logical_run_id)
-                path.unlink(missing_ok=True)
-                claimed = self._try_claim(path, moment)
+                if held_by is not None:
+                    logger.warning(
+                        "wap_queued_launch_claim_taken_over", logical_run_id=logical_run_id
+                    )
+                path.write_text(token, encoding="utf-8")
+                claimed = True
         try:
             yield claimed
         finally:
             if claimed:
-                path.unlink(missing_ok=True)
+                with self._claims_locked():
+                    # A claim held too long may belong to another process by now.
+                    if self._claim_text(path) == token:
+                        path.unlink(missing_ok=True)
+
+    @contextmanager
+    def _claims_locked(self) -> Generator[None]:
+        """Look at a claim and change it as one step, across processes."""
+        from phlo.orchestrators.wap.launch import wap_lifecycle_lock
+
+        with wap_lifecycle_lock(self.directory / "claims"):
+            yield
 
     @staticmethod
-    def _try_claim(path: Path, moment: datetime) -> bool:
+    def _claim_text(path: Path) -> str | None:
         try:
-            handle = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-        except FileExistsError:
-            return False
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(moment.isoformat())
-        return True
+            return path.read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            return None
 
     def dequeue(self, logical_run_id: str) -> None:
         """Remove a launch from the queue once it started or gave up."""
@@ -306,6 +316,29 @@ class WapLaunchQueue:
         # Dequeued meanwhile, or the volume hiccuped: the next beat retries.
         with contextlib.suppress(OSError):
             os.utime(self._path(logical_run_id))
+
+    def keep_place(self, launch: QueuedLaunch) -> QueuedLaunch:
+        """The waiting process's launch as it is in the line now.
+
+        A computer that slept, or a container that was paused, stops the
+        heartbeat, and others then drop the launch as abandoned. Its process is
+        back, so the launch joins the end of the line: whoever was behind it
+        may be launching by now.
+        """
+        self.heartbeat(launch.logical_run_id)
+        waiting = self.get(launch.logical_run_id)
+        if waiting is None:
+            return self.enqueue(
+                launch.logical_run_id,
+                launch.assets,
+                launch.launch,
+                build=launch.build,
+                joinable=False,
+                held=launch.held,
+            )
+        if launch.held and not waiting.held:
+            return self.hold(launch.logical_run_id) or waiting
+        return waiting
 
     def get(self, logical_run_id: str) -> QueuedLaunch | None:
         """The queued launch under this ID, if any."""
@@ -580,13 +613,17 @@ def waiting_in_line(
     queue = queue or project_launch_queue()
     sleep = sleep or _sleep
     clock = clock or time.monotonic
-    queue.enqueue(logical_run_id, assets, joinable=False, held=True)
+    place = queue.enqueue(logical_run_id, assets, joinable=False, held=True)
     try:
         # The place is kept while the launch is prepared in the block too.
         with holding_place(queue, logical_run_id):
             deadline = clock() + timeout_seconds
             reported: list[str] = []
-            while blockers := queue.blockers(logical_run_id):
+            while True:
+                place = queue.keep_place(place)
+                blockers = queue.line().blockers(place)
+                if not blockers:
+                    break
                 if blockers != reported:
                     logger.info(
                         "wap_launch_waiting_in_line",

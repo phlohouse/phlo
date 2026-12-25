@@ -385,8 +385,11 @@ async def v1_wap_approval(
     async def execute() -> dict[str, Any]:
         with before_change():
             page = await _runs(request, env)
-            run = next((item for item in page.items if item.logical_run_id == logical_run_id), None)
-            if run is None or run.report_state != "verified":
+            # A re-execution shares the ID, but only the run that phlo launched verifies.
+            if not any(
+                item.logical_run_id == logical_run_id and item.report_state == "verified"
+                for item in page.items
+            ):
                 raise MutationDeferred(
                     status_code=404,
                     detail="No verified WAP run with this ID in the selected environment.",

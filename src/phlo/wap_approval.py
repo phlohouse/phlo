@@ -23,7 +23,7 @@ import re
 import tempfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -291,6 +291,23 @@ def decide(
 
 def pending_approvals(project_root: Path) -> list[dict[str, Any]]:
     """List WAP runs waiting for a decision, newest first."""
+    return [item for item in unpublished_runs(project_root) if item["candidate"] is not None]
+
+
+# Why a run that ended is not published, where its report gives no reason.
+_ENDED = frozenset({"promotion_blocked", "promotion_failed", "failed", "cancelled"})
+# Reasons of a run that waits for something which may need a person.
+_STUCK_REASONS = frozenset({"merge_outcome_unknown", "catalog_hash_unavailable"})
+# A refused launch may have no staging branch whose clean-up ends it.
+_REJECTED_SHOWN_FOR = timedelta(hours=24)
+
+
+def unpublished_runs(project_root: Path) -> list[dict[str, Any]]:
+    """List the WAP runs that ended or are held without being published, newest first.
+
+    A run leaves the list once it is published or its staging data is gone.
+    ``candidate`` is set only for a run that waits for a person's decision.
+    """
     from phlo.wap_evidence import WapEvidence
 
     evidence = WapEvidence(project_root)
@@ -304,20 +321,36 @@ def pending_approvals(project_root: Path) -> list[dict[str, Any]]:
             report = evidence.read_report(path.stem)
         except ValueError:
             continue
-        candidate = awaiting_candidate(report)
-        if candidate is None or report is None:
+        if report is None or not _unpublished(report):
             continue
-        approval = report["approval"]
+        recorded = report.get("approval")
+        approval = recorded if isinstance(recorded, dict) else {}
+        reason = str(report.get("failure_reason") or report.get("status"))
         items.append(
             {
                 "run_id": path.stem,
                 "dagster_run_id": report.get("dagster_run_id"),
                 "staging_ref": report.get("branch"),
                 "target_ref": report.get("target_branch"),
-                "candidate": candidate,
+                "reason": reason,
+                "assets": list(report.get("asset_selection") or []),
+                "candidate": awaiting_candidate(report),
                 "required_by": list(approval.get("required_by") or []),
-                "stale": report.get("failure_reason") == "approval_stale",
+                "stale": reason == "approval_stale",
                 "waiting_since": approval.get("requested_at") or report.get("updated_at"),
             }
         )
     return sorted(items, key=lambda item: str(item["waiting_since"]), reverse=True)
+
+
+def _unpublished(report: Mapping[str, Any]) -> bool:
+    status = report.get("status")
+    if report.get("cleanup_state") == "cleanup_complete":
+        return False
+    if status == "launch_rejected":
+        try:
+            ended = datetime.fromisoformat(str(report.get("updated_at")))
+        except ValueError:
+            return False
+        return ended > datetime.now(UTC) - _REJECTED_SHOWN_FOR
+    return status in _ENDED or report.get("failure_reason") in _STUCK_REASONS
