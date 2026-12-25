@@ -121,6 +121,7 @@ class Schedules:
             if spec.run.cron:
                 try:
                     schedule = cron.parse(spec.run.cron)
+                    schedule.next_instant(self._awake_since, self._zone)  # It has to have one.
                 except cron.CronError as exc:
                     raise PhloConfigError(message=f"{spec.key}: {exc}") from exc
                 self._crons.setdefault(schedule.expression, (schedule, []))[1].append(spec.key)
@@ -139,6 +140,17 @@ class Schedules:
         self._wap = wap.enabled()
         self._heartbeat = heartbeat_enabled()
         self._tidy = tidy_cron()
+        self._forget_old_schedules()
+
+    def _forget_old_schedules(self) -> None:
+        """Forget how far schedules came that the project no longer has.
+
+        One that comes back later starts with its next slot, as a new one does.
+        """
+        for prefix in ("schedule:", "caught_up:schedule:"):
+            for name in self.store.cursor_names(prefix):
+                if name.removeprefix(prefix) not in self._crons:
+                    self.store.drop_cursor(name)
 
     def describe(self) -> list[str]:
         """What will run, one line each, for the worker's log."""

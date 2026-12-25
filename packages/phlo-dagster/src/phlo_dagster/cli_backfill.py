@@ -36,16 +36,19 @@ Example:
 
 import asyncio
 import json
+import math
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import UTC, datetime, timedelta
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
 from time import sleep as _sleep
@@ -53,19 +56,20 @@ from typing import Any
 
 import click
 from phlo.application.discovery import discover_capabilities
+from phlo.cli.backfill import days_to_build
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
     select_project_container_backend,
 )
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.cli.launcher_link import linked_process, unlink
 from phlo.cli.output import json_envelope, service_unavailable_error, user_error
 from phlo.cli.starts_runs import starts_runs
 from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
-from phlo.orchestrators.partition_keys import last_daily_partition_key
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import (
     WapLaunch,
@@ -95,6 +99,8 @@ from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_
 
 console = Console()
 logger = get_logger(__name__)
+# How long runs that are being cancelled get before their commands are ended.
+_UNWIND_SECONDS = 15.0
 BACKFILL_STATE_FILE = Path(".phlo/backfill_state.json")
 
 
@@ -406,18 +412,7 @@ def _plan_backfill(
                 reason_code="backfill_state_unreadable",
             ) from e
     else:
-        if partitions:
-            partition_dates = [p.strip() for p in partitions.split(",")]
-            _validate_partition_dates(partition_dates)
-        elif start_date and (last_day := end_date or last_daily_partition_key()):
-            partition_dates = _generate_partition_dates(start_date, last_day)
-        else:
-            logger.error("dagster_backfill_partitions_missing")
-            raise user_error(
-                "Pass --start-date, or --partitions.",
-                reason_code="missing_input",
-                exit_code=2,
-            )
+        partition_dates = days_to_build(start_date, end_date, partitions)
         if not asset_name:
             logger.error("dagster_backfill_asset_name_missing")
             raise user_error(
@@ -817,55 +812,75 @@ def _wait_for_wap_lifecycle(
     )
 
 
-def _generate_partition_dates(start_date: str, end_date: str) -> list[str]:
-    """
-    Generate the YYYY-MM-DD partition dates between start_date and
-    end_date, inclusive.
-    """
+class _Launches:
+    """The commands of one backfill: when each may start, and how to stop them all."""
+
+    def __init__(self, delay: float = 0.0) -> None:
+        self._delay = delay
+        self._turn = threading.Lock()
+        self._last = -math.inf
+        self._stopping = threading.Event()
+        self._guard = threading.Lock()
+        self._running: set[subprocess.Popen[str]] = set()
+
+    def my_turn(self) -> bool:
+        """Wait until ``--delay`` has passed since another started or ended; false when stopped."""
+        with self._turn:
+            while not self._stopping.is_set():
+                left = self._last + self._delay - time.monotonic()
+                if left <= 0:
+                    self._last = time.monotonic()
+                    return True
+                self._stopping.wait(left)
+        return False
+
+    def run(self, command: list[str]) -> tuple[int, str]:
+        """Run ``command`` to its end; returns its exit code and output."""
+        with linked_process(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+        ) as process:
+            with self._guard:
+                self._running.add(process)
+                stopping = self._stopping.is_set()
+            try:
+                if stopping:
+                    unlink(process)
+                output = process.stdout.read() if process.stdout is not None else ""
+                process.wait()
+            finally:
+                with self._guard:
+                    self._running.discard(process)
+                self._last = time.monotonic()
+        return process.returncode, output
+
+    def stop(self) -> None:
+        """Start nothing more, and have the runs that are going cancelled."""
+        self._stopping.set()
+        until = time.monotonic() + _UNWIND_SECONDS
+        with self._guard:
+            running = list(self._running)
+        for process in running:
+            unlink(process)
+        for process in running:
+            try:
+                process.wait(max(0.1, until - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+
+@contextmanager
+def _stopped_with(
+    launches: _Launches, executor: ThreadPoolExecutor
+) -> Generator[ThreadPoolExecutor]:
+    """``executor``, which on Ctrl-C drops what waits and ends what runs."""
     try:
-        start = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=UTC)
-        end = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=UTC)
-    except ValueError as exc:
-        logger.error(
-            "dagster_backfill_date_parse_failed",
-            start_date=start_date,
-            end_date=end_date,
-        )
-        raise click.BadParameter("use YYYY-MM-DD", param_hint="--start-date/--end-date") from exc
-
-    if start > end:
-        logger.error(
-            "dagster_backfill_date_range_invalid",
-            start_date=start_date,
-            end_date=end_date,
-        )
-        raise click.BadParameter("must be on or before --end-date", param_hint="--start-date")
-
-    dates = []
-    current = start
-    while current <= end:
-        dates.append(current.strftime("%Y-%m-%d"))
-        current += timedelta(days=1)
-
-    return dates
-
-
-def _validate_partition_dates(dates: list[str]) -> None:
-    """
-    Validate that every partition date is in YYYY-MM-DD format; exits
-    non-zero on the first invalid date.
-    """
-    for date in dates:
-        try:
-            datetime.strptime(date.strip(), "%Y-%m-%d").replace(tzinfo=UTC)
-        except ValueError as exc:
-            logger.error(
-                "dagster_backfill_partition_date_invalid",
-                partition_date=date,
-            )
-            raise click.BadParameter(
-                f"{date} is not a YYYY-MM-DD date", param_hint="--partitions"
-            ) from exc
+        yield executor
+    except BaseException:
+        click.echo("\nStopping. Carry on with what is left with: phlo backfill --resume", err=True)
+        launches.stop()
+        executor.shutdown(wait=True, cancel_futures=True)
+        raise
+    executor.shutdown(wait=True)
 
 
 def _run_backfill(
@@ -921,6 +936,10 @@ def _run_backfill(
         )
         raise click.ClickException(str(exc)) from exc
 
+    # The whole plan first: what is left can be resumed however this ends.
+    _save_backfill_state(asset_name, remaining, completed_partitions)
+    launches = _Launches(delay)
+
     # Use ThreadPoolExecutor for parallel execution
     with Progress(
         SpinnerColumn(),
@@ -930,18 +949,18 @@ def _run_backfill(
     ) as progress:
         task = progress.add_task(f"[cyan]Backfilling {asset_name}...", total=total)
 
-        with ThreadPoolExecutor(max_workers=parallel) as executor:
+        with _stopped_with(launches, ThreadPoolExecutor(max_workers=parallel)) as executor:
             # Submit all tasks
             future_to_date = {
                 executor.submit(
                     _materialize_partition,
                     asset_name,
                     date,
-                    delay if i > 0 else 0,
+                    launches,
                     container_name,
                     backend,
                 ): date
-                for i, date in enumerate(remaining)
+                for date in remaining
             }
 
             # Process completed tasks
@@ -1072,23 +1091,21 @@ def _load_backfill_state() -> dict[str, Any]:
 def _materialize_partition(
     asset_name: str,
     partition_date: str,
-    delay: float,
+    launches: "_Launches",
     container_name: str,
     backend: ContainerBackend,
 ) -> tuple[bool, str]:
     """
-    Materialize a single partition after an optional delay, returning a
-    (success, output_message) pair; timeouts and container errors count as
-    failure, not exceptions.
+    Materialize a single partition once its turn has come, returning a
+    (success, output_message) pair; container errors count as failure, not
+    exceptions.
     """
-    import time
-
-    if delay > 0:
-        time.sleep(delay)
+    if not launches.my_turn():
+        return False, "not started"
 
     session = f"cli{uuid.uuid4().hex[:12]}"
     cmd = build_materialization_command(
-        backend, container_name, asset_name, partition_date, session=session
+        backend, container_name, asset_name, partition_date, session=session, linked=True
     )
     logger.debug(
         "dagster_backfill_partition_materialize_started",
@@ -1097,33 +1114,18 @@ def _materialize_partition(
     )
 
     try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=3600,  # 1 hour timeout per partition
-        )
+        returncode, output = launches.run(cmd)
 
-        if result.returncode == 0:
+        if returncode == 0:
             return True, f"Materialized {partition_date}"
-        error_msg = _recorded_error(session) or _summarize_materialize_error(
-            result.stderr or result.stdout
-        )
+        error_msg = _recorded_error(session) or _summarize_materialize_error(output)
         logger.warning(
             "dagster_backfill_partition_materialize_nonzero_exit",
             asset_name=asset_name,
             partition_date=partition_date,
-            returncode=result.returncode,
+            returncode=returncode,
         )
         return False, error_msg
-    except subprocess.TimeoutExpired:
-        logger.warning(
-            "dagster_backfill_partition_materialize_timeout",
-            asset_name=asset_name,
-            partition_date=partition_date,
-            timeout_seconds=3600,
-        )
-        return False, f"Timeout after 1 hour for partition {partition_date}"
     except FileNotFoundError:
         logger.error(
             "dagster_backfill_partition_materialize_binary_missing",

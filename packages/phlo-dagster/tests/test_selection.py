@@ -17,6 +17,8 @@ from phlo_dagster.selection import selection_terms
         ("*fct_orders", ["*fct_orders"]),
         ("*", ["*"]),
         ("tag:layer=c++", ["tag:layer=c++"]),
+        ("+marts.orders", ["*marts/orders"]),
+        ("tag:phlo.kind=a", ["tag:phlo.kind=a"]),
         ("group:orders, +fct_orders ,", ["group:orders", "*fct_orders"]),
     ],
 )

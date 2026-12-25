@@ -38,6 +38,9 @@ class StepFailed(RuntimeError):
 
     def __init__(self, message: str, retryable: bool = True) -> None:
         message = redact_sensitive_text(_COLOUR.sub("", message)).strip()
+        # Bytes that no database stores: PostgreSQL refuses NUL, and halves of a
+        # character come from file names and tools that do not write UTF-8.
+        message = message.replace("\0", "").encode("utf-8", "replace").decode("utf-8")
         super().__init__(message, retryable)
         self.message = message
         self.retryable = retryable

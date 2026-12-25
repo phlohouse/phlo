@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime, timedelta
+
 import pytest
 from phlo.capabilities.specs import AssetSpec, PartitionSpec
 from phlo.orchestrators.asset_selection import SelectionError
@@ -54,3 +56,21 @@ def test_an_asset_another_system_writes_cannot_be_selected():
     project = Project.from_specs([source], [], [])
     with pytest.raises(SelectionError, match="another system writes it"):
         _plan(project, ["crm"])
+
+
+@pytest.mark.parametrize(
+    ("day", "problem"),
+    [
+        ("2026-1-5", "write it as YYYY-MM-DD"),
+        ("yesterday", "write it as YYYY-MM-DD"),
+        ("2025-12-31", "its first day is 2026-01-01"),
+        ((datetime.now(UTC) + timedelta(days=2)).date().isoformat(), "its newest complete day is"),
+    ],
+)
+def test_a_day_the_asset_does_not_have_is_refused(asset, day, problem):
+    """It ran anyway, and wrote a day that no schedule or other orchestrator knows."""
+    since = PartitionSpec(kind="daily", start_date=date(2026, 1, 1))
+    project = Project.from_specs([asset("daily", partitions=since), asset("total")], [], [])
+    with pytest.raises(SelectionError, match=problem):
+        _plan(project, ["daily"], (day,))
+    assert _plan(project, ["total"], (day,))["runs"], "an asset without days does not mind"

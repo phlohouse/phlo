@@ -65,6 +65,8 @@ def asset_uri(asset_key: str) -> str:
 
 
 MATERIALIZE_TASK = "materialize"
+# The note of a run that phlo cancelled, which Airflow itself knows only as failed.
+CANCEL_NOTE_PREFIX = "Cancelled by phlo"
 # The XCom of a materialize task that wrote its data and then failed on a check.
 FAILED_WRITES_XCOM_KEY = "phlo_failed_writes"
 
@@ -74,6 +76,6 @@ def check_results_xcom_key(asset_key: str) -> str:
     return f"phlo_checks__{_safe(asset_key)}"
 
 
-def check_task_id(check_name: str) -> str:
-    """The task that runs one asset check after the asset."""
-    return f"check__{_safe(check_name)}"
+def check_task_id(asset_key: str, check_name: str) -> str:
+    """The task that runs one asset check; the assets of a group can share a check's name."""
+    return f"check__{_safe(asset_key)}__{_safe(check_name)}"

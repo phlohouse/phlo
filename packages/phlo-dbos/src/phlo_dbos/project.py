@@ -11,6 +11,7 @@ import os
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,8 @@ from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec, Run
 from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.asset_selection import SelectionError, partition_batches, reachable
 from phlo.orchestrators.grouping import group_asset_specs
+from phlo.orchestrators.partition_keys import DAILY_START_DATE
+from phlo.orchestrators.partition_windows import scheduled_partition_key
 from phlo.orchestrators.results import checks_by_asset
 
 _RUN_NAMESPACE = uuid.UUID("5b0c2c4e-3a0f-4a53-9a63-0f6f0a9d6c11")
@@ -77,18 +80,19 @@ def load_project() -> Project:
     """Import the project's workflows in this process, with the project's environment."""
     from phlo import telemetry
     from phlo.logging import setup_logging
-    from phlo.orchestrators.workflows import load_workflow_specs
+    from phlo.orchestrators.workflows import load_workflow_specs, workflows_folder
 
     root = load_environment()
     # The services of other orchestrators set this; `phlo logs` reads the journal.
     os.environ.setdefault("PHLO_RUN_JOURNAL", "true")
-    if (root / "workflows").is_dir():
+    folder = workflows_folder(root)
+    if folder.is_dir():
         # Git ignores this folder, and a fresh clone would keep no record of its first run.
         (root / ".phlo").mkdir(exist_ok=True)
     setup_logging()
     # Steps run on threads, and only the main thread may set telemetry up.
     telemetry.configure_run_journal()
-    specs = load_workflow_specs(root / "workflows")
+    specs = load_workflow_specs(folder)
     return Project.from_specs(specs.assets, specs.checks, specs.resources)
 
 
@@ -149,6 +153,35 @@ def _run(launch_id: str, number: int, units: list[dict[str, Any]]) -> dict[str, 
     }
 
 
+def _refuse_impossible_days(
+    project: Project, keys: Sequence[str], partitions: Sequence[str]
+) -> None:
+    """Refuse a day that is no date, that has not ended, or from before the asset's first."""
+    now = datetime.now(UTC)
+    for key in keys:
+        spec = project.assets.get(key)
+        if spec is None or spec.partitions is None or spec.partitions.kind != "daily":
+            continue
+        first = (spec.partitions.start_date or date.fromisoformat(DAILY_START_DATE)).isoformat()
+        newest = scheduled_partition_key(spec.partitions, now)
+        for day in partitions:
+            try:
+                known = date.fromisoformat(day).isoformat() == day
+            except ValueError:
+                known = False
+            if not known:
+                raise SelectionError(
+                    f"{day!r} is not a day {key} can build: write it as YYYY-MM-DD"
+                )
+            if day < first:
+                raise SelectionError(f"{key} has no {day}: its first day is {first}")
+            if newest is None or day > newest:
+                raise SelectionError(
+                    f"{key} cannot build {day} yet: "
+                    + (f"its newest complete day is {newest}" if newest else "no day has ended")
+                )
+
+
 def plan_launch(
     launch_id: str,
     project: Project,
@@ -164,6 +197,7 @@ def plan_launch(
     One partition (or none) is one run. Several are one run each, in order,
     with the assets that have no partitions built once before or after them.
     """
+    _refuse_impossible_days(project, keys, partitions)
     if len(partitions) <= 1:
         partition = partitions[0] if partitions else None
         batches = [(partition, list(keys))]

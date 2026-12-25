@@ -273,3 +273,20 @@ def test_tidying_and_the_heartbeat_run_when_asked_for(shop, asset, tmp_path, mon
     schedules.tick(_at(5))
     schedules._jobs["tidying"].join()
     assert did == ["heartbeat", "tidy"]
+
+
+def test_a_schedule_that_never_comes_is_refused_on_load(shop, asset):
+    """It ended the worker at its first tick, and the next worker too."""
+    shop.add(asset("orders", cron="0 0 30 2 *"))
+    with pytest.raises(PhloConfigError, match="orders: .* never runs"):
+        Schedules(shop.project, shop.store, shop.locks, print)
+
+
+def test_a_schedule_that_comes_back_starts_with_its_next_slot(shop, asset):
+    shop.store.set_cursor("schedule:0 6 * * *", "2026-01-01T06:00:00")
+    shop.store.set_cursor("caught_up:schedule:0 6 * * *", "2025-12-31")
+    shop.store.set_cursor("stopped:schedule 0 6 * * *", True)
+    Schedules(shop.project, shop.store, shop.locks, print)
+    assert shop.store.cursor("schedule:0 6 * * *") is None
+    assert shop.store.cursor("caught_up:schedule:0 6 * * *") is None
+    assert shop.store.cursor("stopped:schedule 0 6 * * *") is True
