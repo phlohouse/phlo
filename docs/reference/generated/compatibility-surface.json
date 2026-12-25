@@ -14075,7 +14075,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 314,
+    "http_routes": 315,
     "python_api_names": 59
   },
   "entry_points": {
