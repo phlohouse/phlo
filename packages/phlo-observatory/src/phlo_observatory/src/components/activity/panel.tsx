@@ -28,9 +28,7 @@ export function PageTitle({
         {title}
       </Heading>
       {children ? (
-        <p className="m-0 max-w-[90ch] text-[13px] leading-normal text-text-2">
-          {children}
-        </p>
+        <p className="m-0 text-[13px] leading-normal text-text-2">{children}</p>
       ) : null}
     </div>
   )

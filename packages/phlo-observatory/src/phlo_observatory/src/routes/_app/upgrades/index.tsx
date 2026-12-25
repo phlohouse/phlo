@@ -126,7 +126,7 @@ function Nothing({
       ? () => onAsk({ what: 'packages', command })
       : null
   return (
-    <div className="flex max-w-xl flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <EmptyState
         title={
           command

@@ -87,7 +87,7 @@ export function markdownBlocks(source: string): Array<Block> {
 export function Markdown({ source }: { source: string }) {
   const blocks = markdownBlocks(source)
   return (
-    <div className="flex flex-col gap-2 text-[13.5px] leading-6 text-text-2">
+    <div className="flex max-w-[90ch] flex-col gap-2 text-[13.5px] leading-6 text-text-2">
       {blocks.map((block, index) => {
         const key = String(index)
         if (block.kind === 'heading') {
