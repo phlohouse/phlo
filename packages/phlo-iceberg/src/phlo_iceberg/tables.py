@@ -41,7 +41,7 @@ import contextlib
 import random
 import time
 import warnings
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -49,6 +49,7 @@ from typing import Any, Literal, cast
 
 import phlo.telemetry as phlo_observe
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from phlo.capabilities import SAFE_MIN_RETENTION_HOURS, resolve_capability
 from phlo.capabilities import StaleTableRevision as CoreStaleTableRevision
@@ -57,16 +58,35 @@ from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
 from pydantic import PrivateAttr
 from pyiceberg.exceptions import CommitFailedException, TableAlreadyExistsError
-from pyiceberg.expressions import BoundSetPredicate, In
+from pyiceberg.expressions import (
+    AlwaysTrue,
+    And,
+    BooleanExpression,
+    BoundSetPredicate,
+    GreaterThanOrEqual,
+    In,
+    LessThanOrEqual,
+    Reference,
+)
 from pyiceberg.io.pyarrow import schema_to_pyarrow
+from pyiceberg.partitioning import PartitionField, PartitionSpec
 from pyiceberg.schema import Schema
 from pyiceberg.table import Table
+from pyiceberg.transforms import (
+    DayTransform,
+    HourTransform,
+    IdentityTransform,
+    MonthTransform,
+    Transform,
+    YearTransform,
+)
 
 from phlo_iceberg import concurrency as iceberg_concurrency
 from phlo_iceberg import telemetry as iceberg_telemetry
 from phlo_iceberg.catalog import create_namespace, get_catalog
 from phlo_iceberg.schema_alignment import (
     SchemaPolicy,
+    _align_arrow_table_to_target_schema,
     prepare_arrow_write,
     validate_declared_schema,
     validate_schema_policy,
@@ -182,7 +202,64 @@ class _MergeKeyPredicate(In):
         return bound
 
 
-def _may_hold_keys(table: Table, unique_key: str | None, rows: pa.Table) -> bool:
+def merge_key_columns(unique_key: str | Sequence[str]) -> tuple[str, ...]:
+    """The columns that together identify a row for a merge."""
+    return (unique_key,) if isinstance(unique_key, str) else tuple(unique_key)
+
+
+def _require_merge_keys(rows: pa.Table, columns: tuple[str, ...], *, table_name: str) -> None:
+    """Refuse rows without a usable key: a merge can't tell which rows they replace."""
+    for name in columns:
+        column = rows.column(name)
+        if isinstance(column.type, pa.BaseExtensionType):
+            # Arrow has no comparison for these, so the old rows can't be found.
+            raise ValueError(
+                f"Merge key '{name}' for {table_name} has type {column.type}, "
+                "which can't be compared; load it as text"
+            )
+        missing = column.null_count
+        if pa.types.is_floating(column.type):
+            # Counts null and NaN alike: neither equals anything, itself included.
+            missing = cast(Any, pc).sum(pc.is_null(column, nan_is_null=True)).as_py() or 0
+        if missing:
+            raise ValueError(
+                f"Merge key '{name}' is null in {missing} of {len(rows)} rows for {table_name}; "
+                "every row needs a key, so filter these rows out or choose another key"
+            )
+
+
+def _key_values(rows: pa.Table, columns: tuple[str, ...]) -> list[tuple[Any, ...]]:
+    """The merge key of every row."""
+    return list(zip(*(rows.column(name).to_pylist() for name in columns), strict=True))
+
+
+def _merge_key_filter(columns: tuple[str, ...], keys: set[tuple[Any, ...]]) -> BooleanExpression:
+    """A predicate matching every one of ``keys``, as one set of values per column.
+
+    With several columns it also matches other combinations of the same values;
+    ``_rows_beside_keys`` finds those. One exact predicate per key would be
+    slow for a large batch, and overflows Arrow's stack for a larger one.
+    """
+    filters = [
+        _MergeKeyPredicate(term=Reference(name), values={key[index] for key in keys})
+        for index, name in enumerate(columns)
+    ]
+    return filters[0] if len(filters) == 1 else And(*filters)
+
+
+def _rows_beside_keys(
+    table: Table,
+    row_filter: BooleanExpression,
+    columns: tuple[str, ...],
+    keys: set[tuple[Any, ...]],
+) -> pa.Table:
+    """The table's rows that ``row_filter`` matches although their key is not in ``keys``."""
+    matched = table.scan(row_filter=row_filter).to_arrow()
+    others = [key not in keys for key in _key_values(matched, columns)]
+    return matched.filter(pa.array(others, pa.bool_()))
+
+
+def _may_hold_keys(table: Table, unique_key: str | Sequence[str], rows: pa.Table) -> bool:
     """Whether any data file of ``table`` may hold a key of ``rows``.
 
     A merge deletes the incoming keys before it appends them. Building that
@@ -191,28 +268,24 @@ def _may_hold_keys(table: Table, unique_key: str | None, rows: pa.Table) -> bool
     table's first load or a batch of new keys: the files' column bounds say
     so without the per-key predicate. Any doubt (no bounds, nulls) means yes.
     """
-    import pyarrow.compute as pc
-    from pyiceberg.expressions import And, GreaterThanOrEqual, LessThanOrEqual, Reference
-
-    if unique_key is None:
-        return True
-    column = rows.column(unique_key)
-    if column.null_count:
-        return True
-    bounds = cast(Any, pc).min_max(column)
-    low, high = bounds["min"].as_py(), bounds["max"].as_py()
-    if low is None or high is None:
-        return True
     try:
         if table.current_snapshot() is None:
             return False
-        candidates = table.scan(
-            row_filter=And(
-                GreaterThanOrEqual(term=Reference(unique_key), value=low),
-                LessThanOrEqual(term=Reference(unique_key), value=high),
+        within: BooleanExpression = AlwaysTrue()
+        for name in merge_key_columns(unique_key):
+            column = rows.column(name)
+            if column.null_count:
+                return True
+            bounds = cast(Any, pc).min_max(column)
+            low, high = bounds["min"].as_py(), bounds["max"].as_py()
+            if low is None or high is None:
+                return True
+            within = And(
+                within,
+                GreaterThanOrEqual(term=Reference(name), value=low),
+                LessThanOrEqual(term=Reference(name), value=high),
             )
-        ).plan_files()
-        return any(True for _ in candidates)
+        return any(True for _ in table.scan(row_filter=within).plan_files())
     except Exception:  # noqa: BLE001  # reason: an unprovable miss takes the full delete
         return True
 
@@ -242,11 +315,9 @@ def _write_arrow_table(
     table_name: str,
     schema_policy: SchemaPolicy,
     operation: Literal["append", "merge", "overwrite"],
-    unique_key: str | None = None,
+    unique_key: str | Sequence[str] = (),
 ) -> int:
     """Publish staged schema and data together; reconcile competing additions."""
-    from pyiceberg.expressions import Reference
-
     # Conflicts fail the commit and phlo rebuilds the complete write itself.
     transaction, aligned, additions = prepare_arrow_write(
         without_commit_retries(table),
@@ -254,12 +325,12 @@ def _write_arrow_table(
         table_name=table_name,
         schema_policy=schema_policy,
     )
-    keys = []
+    key_columns = merge_key_columns(unique_key)
+    keys: set[tuple[Any, ...]] = set()
     if operation == "merge":
-        assert unique_key is not None
         # Alignment fixes key types before conversion; additive schema retries
         # cannot change an existing key field's type.
-        keys = aligned.column(unique_key).unique().to_pylist()
+        keys = set(_key_values(aligned, key_columns))
     # The snapshot says which run and step wrote it, so the table's own
     # history answers "what produced this" without a lookup elsewhere.
     stamp = _snapshot_stamp()
@@ -270,8 +341,15 @@ def _write_arrow_table(
                 if operation == "overwrite":
                     writer.overwrite(aligned, **stamp)
                 else:
-                    if operation == "merge" and keys and _may_hold_keys(table, unique_key, aligned):
-                        assert unique_key is not None
+                    rows = aligned
+                    if keys and _may_hold_keys(table, key_columns, aligned):
+                        delete_filter = _merge_key_filter(key_columns, keys)
+                        if len(key_columns) > 1:
+                            kept = _rows_beside_keys(table, delete_filter, key_columns, keys)
+                            kept = _align_arrow_table_to_target_schema(
+                                kept, aligned.schema, table_name=table_name
+                            )
+                            rows = pa.concat_tables([kept, aligned])
                         # Each delete can scan and rewrite matching files. One
                         # predicate avoids repeating that work for every key batch.
                         with warnings.catch_warnings():
@@ -280,12 +358,9 @@ def _write_arrow_table(
                                 message=r"^Delete operation did not match any records$",
                                 category=UserWarning,
                             )
-                            writer.delete(
-                                _MergeKeyPredicate(term=Reference(unique_key), values=set(keys)),
-                                **stamp,
-                            )
+                            writer.delete(delete_filter, **stamp)
                         rows_deleted = len(keys)
-                    writer.append(aligned, **stamp)
+                    writer.append(rows, **stamp)
             return rows_deleted
         except CommitFailedException as exc:
             # Another writer committed first and nothing of this write landed.
@@ -335,6 +410,64 @@ def _iceberg_schema(schema: Schema | pa.Schema) -> Schema:
     from pyiceberg.schema import assign_fresh_schema_ids
 
     return assign_fresh_schema_ids(Catalog._convert_schema_if_needed(schema))
+
+
+_PARTITION_TRANSFORMS: dict[str, Transform[Any, Any]] = {
+    "identity": IdentityTransform(),
+    "day": DayTransform(),
+    "hour": HourTransform(),
+    "month": MonthTransform(),
+    "year": YearTransform(),
+}
+
+
+def _partition_spec(schema: Schema, requested: list[tuple[str, str]]) -> PartitionSpec:
+    """Build the partition spec for ``(column, transform)`` pairs."""
+    fields_by_name = {field.name: field for field in schema.fields}
+    taken = set(fields_by_name)
+    partition_fields = []
+    # Partition field IDs form their own ID space, separate from schema
+    # column IDs; start them high to keep the two visually distinct.
+    for field_id, (source_name, transform_name) in enumerate(requested, start=1000):
+        source_field = fields_by_name.get(source_name)
+        if source_field is None:
+            raise ValueError(f"Partition source field not found: {source_name}")
+        transform = _PARTITION_TRANSFORMS.get(transform_name)
+        if transform is None:
+            raise ValueError(f"Unknown transform: {transform_name}")
+        # Iceberg refuses a partition field named like a column.
+        name = f"{source_name}_{transform_name}"
+        while name in taken:
+            name += "_partition"
+        taken.add(name)
+        partition_fields.append(
+            PartitionField(
+                source_id=source_field.field_id, field_id=field_id, transform=transform, name=name
+            )
+        )
+    return PartitionSpec(*partition_fields)
+
+
+def _warn_of_other_partitioning(
+    table: Table, requested: list[tuple[str, str]] | None, *, table_name: str
+) -> None:
+    """Say when a table keeps a partitioning other than the one now asked for."""
+    if requested is None:
+        return
+    schema = table.schema()
+    current = [
+        (schema.find_column_name(field.source_id) or "", str(field.transform))
+        for field in table.spec().fields
+    ]
+    wanted = [(source, transform) for source, transform in requested]
+    if current != wanted:
+        logger.warning(
+            "iceberg_partition_spec_unchanged",
+            table_name=table_name,
+            current=current,
+            requested=wanted,
+            hint="An existing table keeps its partitioning; recreate it to change that",
+        )
 
 
 def ensure_table(
@@ -394,53 +527,10 @@ def ensure_table(
         validate_declared_schema(
             existing, schema_to_pyarrow(schema), table_name=table_name, schema_policy=schema_policy
         )
+        _warn_of_other_partitioning(existing, partition_spec, table_name=table_name)
         return existing
 
-    from pyiceberg.partitioning import PartitionField, PartitionSpec
-    from pyiceberg.transforms import (
-        DayTransform,
-        HourTransform,
-        IdentityTransform,
-        MonthTransform,
-        YearTransform,
-    )
-
-    transform_map = {
-        "identity": IdentityTransform(),
-        "day": DayTransform(),
-        "hour": HourTransform(),
-        "month": MonthTransform(),
-        "year": YearTransform(),
-    }
-
-    # Partition field IDs form their own ID space, separate from schema
-    # column IDs; start them high to keep the two visually distinct.
-    partition_fields = []
-    if partition_spec:
-        for field_id, (source_name, transform_name) in enumerate(partition_spec, start=1000):
-            source_field = None
-            for field in schema.fields:
-                if field.name == source_name:
-                    source_field = field
-                    break
-
-            if not source_field:
-                raise ValueError(f"Partition source field not found: {source_name}")
-
-            transform = transform_map.get(transform_name)
-            if not transform:
-                raise ValueError(f"Unknown transform: {transform_name}")
-
-            partition_fields.append(
-                PartitionField(
-                    source_id=source_field.field_id,
-                    field_id=field_id,
-                    transform=transform,
-                    name=f"{source_name}_{transform_name}",
-                )
-            )
-
-    spec = PartitionSpec(*partition_fields) if partition_fields else PartitionSpec()
+    spec = _partition_spec(schema, partition_spec or [])
 
     try:
         return catalog.create_table(
@@ -454,6 +544,7 @@ def ensure_table(
         validate_declared_schema(
             existing, schema_to_pyarrow(schema), table_name=table_name, schema_policy=schema_policy
         )
+        _warn_of_other_partitioning(existing, partition_spec, table_name=table_name)
         return existing
 
 
@@ -561,7 +652,7 @@ def append_to_table(
 def merge_to_table(
     table_name: str,
     data_path: str | Path,
-    unique_key: str,
+    unique_key: str | Sequence[str],
     ref: str = "main",
     *,
     schema_policy: SchemaPolicy = "strict",
@@ -578,8 +669,8 @@ def merge_to_table(
     Duplicate keys within the staged batch are first deduplicated
     deterministically (controlled by the ``deduplication*`` arguments);
     duplicates that cannot be resolved fail loudly instead of leaking into
-    the destination. Raises ValueError when the unique-key column is absent
-    from the source data.
+    the destination. Raises ValueError when a unique-key column is absent
+    from the source data, or holds a null or NaN.
 
     Delete failures propagate (they no longer pass silently), preventing
     the duplicate-row divergence reported in #777.
@@ -587,7 +678,8 @@ def merge_to_table(
     Args:
         table_name: Fully qualified table name in ``namespace.table`` format.
         data_path: Path to Parquet file or directory containing data files.
-        unique_key: Column name used to identify matching rows for deletion.
+        unique_key: Column that identifies matching rows for deletion, or the
+            columns that do so together.
         ref: Nessie branch/tag reference (default: ``main``).
         deduplication: Whether to deduplicate rows sharing a unique key within
             the staged batch before appending (default: True).
@@ -641,11 +733,14 @@ def merge_to_table(
 
         source_row_count = len(arrow_table)
 
-        if unique_key not in arrow_table.schema.names:
-            raise ValueError(
-                f"Unique key '{unique_key}' not found in data. "
-                f"Available columns: {arrow_table.schema.names}"
-            )
+        key_columns = merge_key_columns(unique_key)
+        for column in key_columns:
+            if column not in arrow_table.schema.names:
+                raise ValueError(
+                    f"Unique key '{column}' not found in data. "
+                    f"Available columns: {arrow_table.schema.names}"
+                )
+        _require_merge_keys(arrow_table, key_columns, table_name=table_name)
 
         # Validate the entire incoming batch, including rows deduplication might discard.
         prepare_arrow_write(table, arrow_table, table_name=table_name, schema_policy=schema_policy)
@@ -668,7 +763,7 @@ def merge_to_table(
                     duplicates_removed=duplicates_removed,
                 )
         else:
-            distinct_count = len(arrow_table.column(unique_key).unique())
+            distinct_count = len(set(_key_values(arrow_table, key_columns)))
             if distinct_count < len(arrow_table):
                 logger.warning(
                     "source_duplicates_detected_after_deduplication",

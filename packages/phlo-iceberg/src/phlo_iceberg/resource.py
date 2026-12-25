@@ -48,19 +48,22 @@ Builds on phlo.capabilities interfaces and the phlo_iceberg catalog/tables modul
 Iceberg table operations as a Dagster-ready resource.
 """
 
+import contextlib
 import hashlib
 import json
-import re
 import tempfile
 from collections.abc import Callable, Collection, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from dataclasses import replace as replace_fields
 from datetime import UTC, datetime, timedelta
 from itertools import batched
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
+from uuid import uuid4
 
+import pyarrow as pa
 from pandera.pandas import DataFrameModel
 from phlo.capabilities import (
     SAFE_MIN_RETENTION_HOURS,
@@ -87,6 +90,8 @@ from phlo.config.tls import ca_file
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from pyiceberg.catalog import Catalog
+from pyiceberg.exceptions import NoSuchTableError
+from pyiceberg.io.pyarrow import schema_to_pyarrow
 from pyiceberg.schema import Schema
 from pyiceberg.table import Table
 
@@ -94,10 +99,11 @@ from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
 from phlo_iceberg.history import history_to_table
 from phlo_iceberg.live_files import gc_disabled, live_file_keys
-from phlo_iceberg.schema_alignment import SCHEMA_POLICIES, SchemaPolicy, TableSchemaMismatch
+from phlo_iceberg.schema_alignment import SCHEMA_POLICIES, SchemaPolicy
 from phlo_iceberg.settings import get_settings
 from phlo_iceberg.storage import storage_path_key
 from phlo_iceberg.tables import (
+    _iceberg_schema,
     _require_direct_write,
     append_to_table,
     delete_rows_from_table,
@@ -122,7 +128,6 @@ def _as_int(value: object) -> int:
     return 0
 
 
-_COMPACTION_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 DEFAULT_MAX_AFFECTED_OBJECTS = 1_000
 # Unreferenced files are deleted this many at a time, in parallel requests.
 _DELETE_BATCH = 1_000
@@ -133,12 +138,18 @@ DEFAULT_MAX_AFFECTED_BYTES = 10 * 1024 * 1024 * 1024
 def _validate_compaction_table_name(table_name: str) -> str:
     """Validate and quote the namespace.table relation used by Trino."""
     parts = table_name.split(".")
-    if len(parts) != 2 or any(not _COMPACTION_IDENTIFIER.fullmatch(part) for part in parts):
-        raise ValueError(
-            "Compaction table_name must be a namespace.table identifier containing only "
-            "letters, numbers, and underscores."
-        )
-    return ".".join(f'"{part}"' for part in parts)
+    if len(parts) != 2 or not all(parts):
+        raise ValueError(f"Maintenance needs a namespace.table name, got: {table_name}")
+    return ".".join('"{}"'.format(part.replace('"', '""')) for part in parts)
+
+
+def _same_columns(current: pa.Schema, wanted: pa.Schema) -> bool:
+    """Whether both tables hold the same columns, in any order."""
+
+    def columns(schema: pa.Schema) -> dict[str, tuple[pa.DataType, bool]]:
+        return {field.name: (field.type, field.nullable) for field in schema}
+
+    return columns(current) == columns(wanted)
 
 
 _ORPHAN_TOKEN_FIELDS = (
@@ -847,6 +858,7 @@ class IcebergResource:
             supports_vacuum=False,
             schema_policies=SCHEMA_POLICIES,
             supports_history=True,
+            supports_composite_merge_key=True,
         )
 
     def get_catalog(self, override_ref: str | None = None) -> Catalog:
@@ -957,7 +969,6 @@ class IcebergResource:
         """Write the table's current snapshot as Parquet files, one per scanned batch group."""
         import pyarrow as pa
         import pyarrow.parquet as pq
-        from pyiceberg.io.pyarrow import schema_to_pyarrow
 
         directory.mkdir(parents=True, exist_ok=True)
         table = self.get_catalog(override_ref=override_ref).load_table(table_name)
@@ -1004,47 +1015,64 @@ class IcebergResource:
     ) -> dict[str, int]:
         """Create the table from the export's schema and load its files in one snapshot."""
         ref = override_ref or self.ref
-        partition_spec = list(export.partition_spec) or None
-        try:
-            self.ensure_table(
-                export.table_name,
-                schema=export.schema,
-                partition_spec=partition_spec,
-                override_ref=ref,
-                schema_policy="additive" if replace else "strict",
-            )
-        except TableSchemaMismatch:
-            if not replace:
-                raise
-            # Another engine typed the columns differently: they are replaced with the rows.
-            existing = self.count_rows(table_name=export.table_name, override_ref=ref)
-            delete_table(export.table_name, ref=ref)
-            return {
-                **self.import_table(export=export, override_ref=ref),
-                "rows_deleted": existing,
-            }
-        existing = self.count_rows(table_name=export.table_name, override_ref=ref)
-        if existing and not replace:
+        existing = self.observe_table_schema(table_name=export.table_name, override_ref=ref)
+        columns = schema_to_pyarrow(_iceberg_schema(export.schema), include_field_ids=False)
+        if replace and existing is not None and not _same_columns(existing, columns):
+            return self._import_over(export, ref=ref)
+        self.ensure_table(
+            export.table_name,
+            schema=export.schema,
+            partition_spec=list(export.partition_spec) or None,
+            override_ref=ref,
+        )
+        rows = self.count_rows(table_name=export.table_name, override_ref=ref)
+        if rows and not replace:
             raise PhloConfigError(
-                message=f"Table {export.table_name} already has {existing} rows",
+                message=f"Table {export.table_name} already has {rows} rows",
                 suggestions=["Pass --replace to replace them"],
             )
-        if not export.files or (export.rows == 0 and not (replace and existing)):
+        if not export.files or (export.rows == 0 and not rows):
             return {"rows_inserted": 0, "rows_deleted": 0}
         # Read exactly the export's files as one dataset, whatever else shares their folder.
         with tempfile.TemporaryDirectory(prefix="phlo-import-") as staging:
             for index, path in enumerate(export.files):
-                (Path(staging) / f"part-{index:05d}.parquet").symlink_to(path.resolve())
-            if replace and existing:
+                # A missing file would otherwise read as no rows.
+                part = Path(staging) / f"part-{index:05d}.parquet"
+                part.symlink_to(path.resolve(strict=True))
+            if rows:
                 result = self.overwrite_parquet(
                     table_name=export.table_name, data_path=staging, override_ref=ref
                 )
             else:
                 result = self.append_parquet(export.table_name, staging, override_ref=ref)
-        return {
-            "rows_inserted": result["rows_inserted"],
-            "rows_deleted": existing if replace else 0,
-        }
+        return {"rows_inserted": result["rows_inserted"], "rows_deleted": rows}
+
+    def _import_over(self, export: TableExport, *, ref: str) -> dict[str, int]:
+        """Replace a table whose columns differ from the export's.
+
+        The export is loaded beside the table first and takes its name only
+        once every row is in, so a load that fails leaves the table as it was.
+        """
+        name = export.table_name
+        loading = f"{name}__phlo_import_{uuid4().hex[:8]}"
+        existing = self.count_rows(table_name=name, override_ref=ref)
+        try:
+            result = self.import_table(
+                export=replace_fields(export, table_name=loading), override_ref=ref
+            )
+        except Exception:
+            with contextlib.suppress(NoSuchTableError):
+                delete_table(loading, ref=ref)
+            raise
+        delete_table(name, ref=ref)
+        try:
+            self.get_catalog(override_ref=ref).rename_table(loading, name)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Table {name} was replaced, but its new rows are still named {loading}: "
+                "rename that table to finish"
+            ) from exc
+        return {**result, "rows_deleted": existing}
 
     def get_table_stats(self, *, table_name: str, ref: str) -> dict[str, Any]:
         """Return normalized table statistics through the provider boundary."""
@@ -1068,8 +1096,6 @@ class IcebergResource:
         Raises: any catalog error other than a missing table, so callers never
         mistake an unreachable catalog for a new table.
         """
-        from pyiceberg.exceptions import NoSuchTableError
-        from pyiceberg.io.pyarrow import schema_to_pyarrow
 
         try:
             table = self.get_catalog(override_ref=override_ref).load_table(table_name)
@@ -1085,7 +1111,6 @@ class IcebergResource:
         ``None`` means the table or the column does not exist yet, or holds no
         values. Other catalog errors propagate.
         """
-        from pyiceberg.exceptions import NoSuchTableError
 
         try:
             table = self.get_catalog(override_ref=override_ref).load_table(table_name)
@@ -1315,7 +1340,7 @@ class IcebergResource:
         self,
         table_name: str,
         data_path: str | Path,
-        unique_key: str,
+        unique_key: str | Sequence[str],
         override_ref: str | None = None,
         *,
         schema_policy: SchemaPolicy = "strict",
@@ -1333,7 +1358,8 @@ class IcebergResource:
         Args:
             table_name: Fully qualified table name (``namespace.table``).
             data_path: Path to Parquet input data (file or directory).
-            unique_key: Column name used to identify and match existing rows.
+            unique_key: Column that identifies existing rows, or the columns
+                that do so together.
             override_ref: Optional branch or tag to use instead of ``self.ref``.
             deduplication_method: Optional batch deduplication method
                 (``"first"`` or ``"last"``; default ``"last"``).
@@ -1598,7 +1624,6 @@ class IcebergResource:
 
     def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
         """Remove the table from one ref; other refs and the catalog's history keep it."""
-        from pyiceberg.exceptions import NoSuchTableError
 
         from phlo_iceberg.tables import delete_table
 

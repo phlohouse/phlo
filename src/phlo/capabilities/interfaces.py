@@ -37,6 +37,8 @@ class TableStoreSupport:
     supports_vacuum: bool = False
     schema_policies: frozenset[str] = frozenset()
     supports_history: bool = False
+    # ``merge_parquet`` also takes a list of columns that identify a row together.
+    supports_composite_merge_key: bool = False
     # Change-merge features (change_detection, soft_delete, current_view).
     merge_policies: frozenset[str] = frozenset()
 

@@ -146,7 +146,7 @@ def pandera_to_iceberg(
     (`_phlo_ingested_at`, `_phlo_row_id`, `_phlo_partition_date`,
     `_phlo_run_id`) metadata columns.
 
-    Metadata columns use reserved field IDs 100-105.
+    Metadata columns use reserved field IDs 100-105, which other columns skip.
 
     Raises: SchemaConversionError when conversion fails due to unsupported
     types, missing annotations, or invalid schema structure.
@@ -181,6 +181,7 @@ def pandera_to_iceberg(
         "_phlo_partition_date": 104,
         "_phlo_run_id": 105,
     }
+    reserved_ids = set(reserved_field_ids.values())
     fields: list[NestedField] = []
     next_field_id = start_field_id
     user_field_count = 0
@@ -248,6 +249,9 @@ def pandera_to_iceberg(
                 f"Cannot map Pandera type for field {field_name}: {e}"
             ) from e
 
+        # A column numbered like a metadata column would be mistaken for it.
+        while next_field_id in reserved_ids:
+            next_field_id += 1
         field_id = reserved_field_ids.get(field_name, next_field_id)
         if field_name not in reserved_field_ids:
             next_field_id += 1
