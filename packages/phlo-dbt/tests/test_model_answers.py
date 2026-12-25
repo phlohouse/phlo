@@ -107,9 +107,9 @@ def project(tmp_path: Path, server: _Asked, monkeypatch: pytest.MonkeyPatch) -> 
     return dbt
 
 
-def _run(project: Path, *args: str) -> str:
+def _run(project: Path, *args: str, command: str = "run") -> str:
     done = subprocess.run(
-        [*dbt_command("dbt", project), "run", "--profiles-dir", str(project), *args],
+        [*dbt_command("dbt", project), command, "--profiles-dir", str(project), *args],
         cwd=project,
         env=os.environ | {"DO_NOT_TRACK": "1"},
         capture_output=True,
@@ -145,6 +145,19 @@ def test_a_view_is_refused_and_says_why(project, server):
     said = _run(project)
     assert said.startswith("1\n")
     assert "topics uses ai_ functions, and is a view" in said
+    assert server.texts == []
+
+
+def test_a_view_that_only_names_a_function_is_built(project, server):
+    (project / "models" / "notes.sql").write_text(
+        "{{ config(materialized='view') }} select 'ai_classify(x)' as note -- not ai_filter(y)"
+    )
+    assert (said := _run(project)).startswith("0\n"), said
+
+
+def test_a_command_that_builds_nothing_asks_nothing(project, server):
+    said = _run(project, "--select", "test", "orders", "topics", command="compile")
+    assert said.startswith("0\n"), said
     assert server.texts == []
 
 

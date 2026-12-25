@@ -9,7 +9,7 @@ import duckdb
 import pytest
 import sqlglot
 
-from phlo.ai_functions.calls import Asked, has_call
+from phlo.ai_functions.calls import Asked, has_call, mentions_a_function
 from phlo.ai_functions.rewrite import put_in_answers
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
 
@@ -208,6 +208,32 @@ def test_insert_and_create_table_take_answers(lake):
         )
     )
     assert lake.execute("SELECT id, ai_complete FROM made").fetchall() == [(5, "É LOVELY")]
+
+
+def test_answers_never_take_the_place_of_a_table_of_the_query(lake):
+    lake.execute("CREATE TABLE phlo_answers_1 AS SELECT 'mine' AS phlo_answer")
+    sql = (
+        "WITH Phlo_Answers_2 AS (SELECT 'too' AS x) SELECT p.phlo_answer, x, ai_complete(body) AS y "
+        "FROM reviews, phlo_answers_1 AS p, phlo_answers_2 WHERE id = 5"
+    )
+    assert lake.execute(_rewritten(lake, sql)).fetchall() == [("mine", "too", "É LOVELY")]
+
+
+@pytest.mark.parametrize(
+    ("sql", "calls"),
+    [
+        ("select AI_Filter (body, 'late?') from reviews", True),
+        ("select 'it''s', ai_filter(body, 'late?') from reviews", True),
+        (r"select 'it\'s', ai_filter(body, 'late?') from reviews", True),
+        ("{{ config(x='y') }} select ai_filter(body, 'late?') from {{ ref('reviews') }}", True),
+        ("select ai_filter(body, 'late?) from reviews", True),
+        ("select 'ai_filter(body)' as note from reviews -- ai_filter(body, 'late?')", False),
+        ("select ai_filter from reviews", False),
+        ("select ai.ai.ai_classify(body, array['a', 'b']) from reviews", False),
+    ],
+)
+def test_only_a_call_counts_as_one(sql, calls):
+    assert mentions_a_function(sql) is calls
 
 
 def test_other_sql_stays_as_it_was_written(lake):

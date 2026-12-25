@@ -99,6 +99,10 @@ class _Rewriting:
         self._fetch = fetch
         self._answer = answer
         self._tables = 0
+        # Names that the query uses itself, for its own tables and parts.
+        self._taken = {
+            node.alias_or_name.lower() for node in query.find_all(exp.Table, exp.CTE, exp.Subquery)
+        } | {table.name.lower() for table in query.find_all(exp.Table)}
         self._ctes: list[exp.CTE] = []
 
     @property
@@ -238,7 +242,8 @@ class _Rewriting:
     def _table(self, answers: Mapping[str, str | None]) -> str:
         """Keep ``answers`` for the WITH of the whole query, and name them."""
         self._tables += 1
-        name = f"phlo_answers_{self._tables}"
+        while (name := f"phlo_answers_{self._tables}") in self._taken:
+            self._tables += 1
         # In a fixed order, so that the same answers make the same statement.
         (key, first), *others = sorted((answers or {"": None}).items())
         # The first row names the columns and says their types, also when no text has an answer.

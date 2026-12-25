@@ -57,12 +57,15 @@ def answers_environment() -> dict[str, str]:
 
 def with_answers_in(compiler: type[Any]) -> None:
     """Make dbt's ``compiler`` put the answers into what it is about to run."""
+    from dbt.flags import get_flags
+
     compile_node = compiler.compile_node
 
     def compile_with_answers(self: Any, node: Any, *args: Any, **kwargs: Any) -> Any:
         compiled = compile_node(self, node, *args, **kwargs)
         sql = getattr(compiled, "compiled_code", None)
-        if sql and compiled.language == "sql" and mentions_a_function(sql):
+        builds = get_flags().WHICH in _BUILDS
+        if builds and sql and compiled.language == "sql" and mentions_a_function(sql):
             compiled.compiled_code = _answered(self.config, compiled, sql)
         return compiled
 
@@ -110,6 +113,7 @@ def main() -> None:
     from dbt.compilation import Compiler
     from phlo.application.discovery import discover_resources
 
+    # One of these words can also be the name of a target. The compiler looks again.
     if _BUILDS.intersection(sys.argv[1:]):
         discover_resources()
         with_answers_in(Compiler)

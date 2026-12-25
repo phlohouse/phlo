@@ -228,6 +228,11 @@ def test_the_copy_shares_the_engines_memory_and_is_gone_after(workspace):
     assert (workspace.root / ".phlo/state.db").read_text() == "built"
 
 
+def test_a_view_that_only_names_a_function_is_no_problem(workspace):
+    (workspace.root / "transforms/shop.counts.sql").write_text("SELECT 'ai_filter' AS note")
+    assert not model_answers.uses_ai_functions(workspace, _model("shop.counts", "view"))
+
+
 def test_a_model_that_is_not_saved_is_refused(workspace):
     (workspace.root / "transforms/shop.counts.sql").write_text("SELECT ai_filter(topic, 'Bad?')")
     models = tuple(_model(name, "view") for name in SQL)

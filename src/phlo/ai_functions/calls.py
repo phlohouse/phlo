@@ -9,6 +9,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 from sqlglot import exp
+from sqlglot.dialects.dialect import Dialect
+from sqlglot.errors import SqlglotError
+from sqlglot.tokens import TokenType
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
 
@@ -47,8 +50,30 @@ class Call:
 
 
 def mentions_a_function(sql: str) -> bool:
-    """Whether it is worth parsing ``sql`` to look for a call."""
-    return _MENTIONED.search(sql) is not None
+    """Whether ``sql`` calls one of the functions, in whatever dialect or template it is written.
+
+    A name in a comment or between quotes is no call. SQL that cannot be read counts as one.
+    """
+    if not _MENTIONED.search(sql):
+        return False
+    read = False
+    # They differ in what a backslash does in a string, so they see strings end elsewhere.
+    for dialect in ("", "clickhouse"):
+        try:
+            tokens = Dialect.get_or_raise(dialect).tokenize(sql)
+        except SqlglotError:
+            continue
+        read = True
+        for before, name, after in zip([None, *tokens], tokens, tokens[1:], strict=False):
+            # Trino's own ai.ai.ai_classify is another function.
+            if (
+                name.text.lower() in USAGE
+                and name.token_type is not TokenType.STRING
+                and after.token_type is TokenType.L_PAREN
+                and (before is None or before.token_type is not TokenType.DOT)
+            ):
+                return True
+    return not read
 
 
 def calls_in(node: exp.Expr) -> Iterator[Call]:
