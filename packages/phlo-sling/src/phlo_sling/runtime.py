@@ -13,8 +13,25 @@ from __future__ import annotations
 
 import contextlib
 import importlib
+import os
+import re
+import subprocess
 import sys
 from types import ModuleType
+from typing import Any
+
+from phlo.exceptions import PhloError, PhloErrorCode
+
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+_ROWS_WRITTEN = re.compile(r"\b(?:inserted|wrote) ([\d,]+) rows\b")
+
+
+class SlingRunError(PhloError):
+    """Sling exited with an error; the message says what went wrong."""
+
+    def __init__(self, reason: str):
+        """Carry Sling's own reason."""
+        super().__init__(f"Sling failed: {reason}", PhloErrorCode.INGESTION_FAILED)
 
 
 def sling_module() -> ModuleType:
@@ -27,3 +44,42 @@ def sling_binary() -> str:
     """The path of the Sling binary the package found (or downloaded)."""
     with contextlib.redirect_stdout(sys.stderr):
         return str(importlib.import_module("sling.bin").SLING_BIN)
+
+
+def run_sling(sling: Any) -> int | None:
+    """Run a prepared ``Sling`` and return how many rows it says it wrote.
+
+    ``Sling.run`` prints Sling's output to stdout, reports no row count and fails
+    with an exit code alone. Here the output goes to stderr as it arrives, so a
+    ``--json`` answer stays JSON, and the error carries Sling's own reason.
+    Returns ``None`` when Sling named no count, as when the source had no rows.
+    """
+    rows: int | None = None
+    lines: list[str] = []
+    with subprocess.Popen(
+        sling._build_command(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        env={**os.environ, "SLING_PACKAGE": "python"},
+        encoding="utf-8",
+        errors="replace",
+    ) as process:
+        for line in process.stdout or ():
+            sys.stderr.write(line)
+            lines = [*lines[-49:], line]
+            if written := _ROWS_WRITTEN.search(_ANSI.sub("", line)):
+                rows = (rows or 0) + int(written.group(1).replace(",", ""))
+    if process.returncode != 0:
+        raise SlingRunError(sling_error_line("".join(lines)))
+    return rows
+
+
+def sling_error_line(output: str) -> str:
+    """The line of Sling's output that says what went wrong, without colours or help links."""
+    lines = [
+        _ANSI.sub("", line).strip(" ~")
+        for line in output.splitlines()
+        if line.strip() and "sling assist" not in line and "return code" not in line
+    ]
+    return lines[-1][:300] if lines else ""

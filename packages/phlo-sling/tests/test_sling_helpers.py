@@ -105,3 +105,15 @@ def test_summarize_connections_redacts_secrets_and_reads_environment(monkeypatch
             redacted_keys=["secret_access_key"],
         ),
     }
+
+
+def test_build_partition_where_keeps_the_time_of_a_datetime() -> None:
+    """An hourly window written as days would select nothing."""
+    from datetime import UTC, date, datetime
+
+    window = datetime(2026, 1, 1, 5, tzinfo=UTC), datetime(2026, 1, 1, 6, tzinfo=UTC)
+    assert build_partition_where("at", *window) == (
+        "at >= '2026-01-01 05:00:00+00:00' AND at < '2026-01-01 06:00:00+00:00'"
+    )
+    assert build_partition_where("at", date(2026, 1, 1)) == "at >= '2026-01-01'"
+    assert build_partition_where("at", window[0], date_format="%Y") == "at >= '2026'"

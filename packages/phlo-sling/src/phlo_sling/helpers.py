@@ -78,9 +78,12 @@ def build_partition_where(
     end: date | datetime | str | None = None,
     *,
     inclusive_end: bool = False,
-    date_format: str = "%Y-%m-%d",
+    date_format: str | None = None,
 ) -> str | None:
-    """Build a SQL WHERE fragment for a partition or incremental window."""
+    """Build a SQL WHERE fragment for a partition or incremental window.
+
+    Without ``date_format`` a date is written as a day and a datetime with its time.
+    """
     predicates: list[str] = []
     if start is not None:
         predicates.append(
@@ -185,12 +188,12 @@ def summarize_connections(
     }
 
 
-def _format_window_value(value: date | datetime | str, date_format: str) -> str:
-    if isinstance(value, datetime):
+def _format_window_value(value: date | datetime | str, date_format: str | None) -> str:
+    if isinstance(value, str):
+        return value
+    if date_format is not None:
         return value.strftime(date_format)
-    if isinstance(value, date):
-        return value.strftime(date_format)
-    return value
+    return value.isoformat(sep=" ") if isinstance(value, datetime) else value.isoformat()
 
 
 def _quote_sql_value(value: str) -> str:
