@@ -7,14 +7,19 @@ command offers to add or remove them on their own.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 from typing import Any, Literal, get_args
 
 # What someone wants when they look for a tool: to look at data, bring it in, find it,
 # share it with programs, or run the lakehouse itself.
 ToolGroup = Literal["look", "bring_in", "find", "share", "run"]
 
-_KEYS = {"title", "does", "group", "keeps", "add_as", "opens", "no_use_without_containers"}
+_KEYS = {"title", "does", "group", "keeps", "add_as", "opens", "no_use_without_containers", "needs"}
+
+
+def _all_texts(values: Iterable[Any]) -> bool:
+    return all(isinstance(text, str) and text.strip() for text in values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,11 +40,19 @@ class ToolCard:
     # Why it is no use in a lakehouse whose own services run without containers. A tool that
     # leaves this out runs in a container there, beside them.
     no_use_without_containers: str | None = None
+    # The providers it cannot work without, such as {"query_engine": "trino"}, so that phlo
+    # can name the stacks where it does work.
+    needs: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def page(self) -> str | None:
         """The page of Observatory that shows the tool, for one that has no web page itself."""
         return self.opens if self.opens and self.opens.startswith("/") else None
+
+    @property
+    def web_page(self) -> bool:
+        """Whether the tool has a web page of its own."""
+        return self.opens is not None and self.opens.isdigit()
 
     @classmethod
     def parse(cls, owner: str, value: Any) -> ToolCard | None:
@@ -48,7 +61,10 @@ class ToolCard:
             return None
         if not isinstance(value, dict) or set(value) - _KEYS:
             raise ValueError(f"{owner}: tool takes only {', '.join(sorted(_KEYS))}")
-        if any(not isinstance(text, str) or not text.strip() for text in value.values()):
+        needs = value.get("needs", {})
+        if not isinstance(needs, dict) or not _all_texts([*needs, *needs.values()]):
+            raise ValueError(f"{owner}: tool.needs is a provider for each capability")
+        if not _all_texts(text for key, text in value.items() if key != "needs"):
             raise ValueError(f"{owner}: every part of tool is a text")
         if missing := {"title", "does", "group"} - set(value):
             raise ValueError(f"{owner}: tool lacks {', '.join(sorted(missing))}")

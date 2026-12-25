@@ -204,6 +204,63 @@ class EnforcementContext:
         return self.identity_bridge.canonicalize(auth_principal)
 
 
+def _decide(
+    principal: Any, action: str, resource: ResourceRef, context: DecisionContext | None
+) -> tuple[EnforcementResult, Principal | None]:
+    """The decision, and who it is about unless that could not be told."""
+    ctx = EnforcementContext.get_instance()
+
+    try:
+        backend = ctx.authorization_backend
+    except Exception:
+        logger.exception("authorization_backend_failed")
+        return EnforcementResult.error(
+            reason_code="backend_unavailable",
+            explanation="Authorization backend failed",
+        ), None
+
+    try:
+        canonical_principal = ctx.canonicalize(principal)
+    except Exception:
+        logger.exception("identity_canonicalization_failed")
+        return EnforcementResult.error(
+            reason_code="canonicalization_failed",
+            explanation="Failed to canonicalize principal",
+        ), None
+
+    try:
+        decision: AuthorizationDecision = backend.explain_decision(
+            canonical_principal, action, resource, context
+        )
+    except Exception:
+        logger.exception("authorization_backend_failed")
+        return EnforcementResult.error(
+            reason_code="backend_unavailable",
+            explanation="Authorization backend failed",
+        ), None
+
+    if decision.allowed:
+        return EnforcementResult.allow(), canonical_principal
+    return EnforcementResult.deny(
+        reason_code=decision.reason_code or "explicit_deny",
+        policy_id=decision.policy_id,
+        explanation=decision.explanation,
+    ), canonical_principal
+
+
+def would_allow(
+    principal: Any,
+    action: str,
+    resource: ResourceRef,
+    context: DecisionContext | None = None,
+) -> EnforcementResult:
+    """Say what the decision would be, for someone who only asks. It is not recorded.
+
+    Never let anything happen on this answer alone: what does something calls :func:`enforce`.
+    """
+    return _decide(principal, action, resource, context)[0]
+
+
 def enforce(
     principal: Any,
     action: str,
@@ -221,45 +278,10 @@ def enforce(
     EnforcementResult. With ``require_durable_audit``, a permitted operation
     fails closed unless its audit event persists to a durable sink.
     """
+    result, canonical_principal = _decide(principal, action, resource, context)
+    if canonical_principal is None:
+        return result
     ctx = EnforcementContext.get_instance()
-
-    try:
-        backend = ctx.authorization_backend
-    except Exception:
-        logger.exception("authorization_backend_failed")
-        return EnforcementResult.error(
-            reason_code="backend_unavailable",
-            explanation="Authorization backend failed",
-        )
-
-    try:
-        canonical_principal = ctx.canonicalize(principal)
-    except Exception:
-        logger.exception("identity_canonicalization_failed")
-        return EnforcementResult.error(
-            reason_code="canonicalization_failed",
-            explanation="Failed to canonicalize principal",
-        )
-
-    try:
-        decision: AuthorizationDecision = backend.explain_decision(
-            canonical_principal, action, resource, context
-        )
-    except Exception:
-        logger.exception("authorization_backend_failed")
-        return EnforcementResult.error(
-            reason_code="backend_unavailable",
-            explanation="Authorization backend failed",
-        )
-
-    if decision.allowed:
-        result = EnforcementResult.allow()
-    else:
-        result = EnforcementResult.deny(
-            reason_code=decision.reason_code or "explicit_deny",
-            policy_id=decision.policy_id,
-            explanation=decision.explanation,
-        )
 
     try:
         ctx.audit_emitter.emit_authorization(

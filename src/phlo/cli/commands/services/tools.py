@@ -24,6 +24,7 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, missing_phlo_project_error
+from phlo.cli.templates.stacks import STACKS, can_run_here
 from phlo.config.project import runs_without_containers
 from phlo.config.project_file import read_project_document
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -62,10 +63,14 @@ class Tool:
     in_container: bool
     # Why it is no use in this lakehouse, or None when it works here.
     no_use: str | None
+    # The stacks to move to for one that is no use here.
+    works_on: list[str]
     # How well phlo stands behind it: supported, preview or development_only.
     support: str | None
     # Where people use it, once it runs: a port of this computer, or a page of Observatory.
     port: int | None
+    # Whether it has a web page of its own, also while it has no port yet.
+    web_page: bool
     page: str | None
 
 
@@ -83,7 +88,7 @@ def _port(
     service: ServiceDefinition, card: ToolCard, own: dict[str, Any], env: dict[str, str]
 ) -> int | None:
     """The port of this computer that shows the tool's web page. ``own`` is from phlo.yaml."""
-    if not card.opens or not card.opens.isdigit():
+    if not card.web_page:
         return None
     page = [
         entry
@@ -92,6 +97,15 @@ def _port(
     ]
     _, ports = _requested_host_ports({service.name: {"ports": page}}, {}, env)
     return ports[0][1] if ports else None
+
+
+def _works_on(card: ToolCard) -> list[str]:
+    """The stacks that always run in containers and have what the tool needs."""
+    return [
+        name
+        for name, stack in STACKS.items()
+        if card.needs.items() <= stack.capabilities.items() and not can_run_here(name)
+    ]
 
 
 def tools_of(root: Path) -> list[Tool]:
@@ -136,10 +150,12 @@ def tools_of(root: Path) -> list[Tool]:
             in_container=not containers
             and not (name in services and tool_containers.is_process(services[name])),
             no_use=None if containers else card.no_use_without_containers,
+            works_on=[] if containers or not card.no_use_without_containers else _works_on(card),
             support=support.get(name),
             port=_port(services[name], card, overrides.get(name, {}), env)
             if name in services
             else None,
+            web_page=card.web_page,
             page=card.page,
         )
         for name, card in sorted(cards.items(), key=lambda item: item[1].title.lower())

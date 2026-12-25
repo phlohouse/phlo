@@ -27,6 +27,7 @@ const job = (kind) => ({
   state: 'done',
   started_at: at,
   finished_at: at,
+  left_alone: false,
   said: null,
   result: null,
 })

@@ -31,7 +31,7 @@ from phlo_api.errors import (
 )
 from phlo_api.observatory_api import observatory
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
-from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 data products"])
@@ -164,17 +164,12 @@ async def _visible_relations(request: Request, env: Environment) -> set[str]:
     for asset in await _assets(request, env):
         if not asset.relation:
             continue
-        try:
-            await enforce_http_operation(
-                request=request,
-                spec=HTTP_ROUTE_MANIFEST["v1_asset_detail"],
-                path_params={"asset_id": asset.id},
-            )
-        except HTTPException as exc:
-            if exc.status_code == 403:
-                continue
-            raise
-        visible.add(asset.relation)
+        if await may_http_operation(
+            request=request,
+            spec=HTTP_ROUTE_MANIFEST["v1_asset_detail"],
+            path_params={"asset_id": asset.id},
+        ):
+            visible.add(asset.relation)
     return visible
 
 

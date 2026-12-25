@@ -37,8 +37,9 @@ from phlo.infrastructure.utils import stack_name
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.runs import journal, recorder
-from phlo.security import enforce, is_regulated
+from phlo.security import enforce, is_regulated, would_allow
 from phlo.security.enforcement import EnforcementContext
+from phlo.security.mode import audit_enabled
 
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
@@ -516,14 +517,19 @@ def is_allowed(request: Request, env: Environment, action: str, resource_type: s
     context = create_decision_context(request, env)
     if is_regulated():
         try:
-            decision = enforce(
-                principal=principal,
-                action=action,
-                resource=resource,
-                context=context,
-                request_id=request.state.request_id,
-                surface="phlo-api",
-                correlation_id=request.state.request_id,
+            decision = (
+                # A page that only asks tries nothing, so there is nothing to record.
+                would_allow(principal, action, resource, context)
+                if request.method in {"GET", "HEAD"}
+                else enforce(
+                    principal=principal,
+                    action=action,
+                    resource=resource,
+                    context=context,
+                    request_id=request.state.request_id,
+                    surface="phlo-api",
+                    correlation_id=request.state.request_id,
+                )
             )
         except Exception as exc:
             raise BackendUnavailableError("Authorization is unavailable.") from exc
@@ -637,6 +643,7 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
             "default_environment": default,
             "promotion_source_environment": source,
             "timezone": project_timezone().key,
+            "audited": audit_enabled(),
         }
     )
 

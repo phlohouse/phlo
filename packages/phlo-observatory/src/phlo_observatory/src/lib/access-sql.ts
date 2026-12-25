@@ -46,6 +46,10 @@ export const hideColumnsSql = (
         .join('\n')
     : ''
 
+/** Shows a column again to everyone who may read its table. */
+export const showColumnSql = (name: string, column: string) =>
+  eachColumn(name, [column], 'DROP MASK')
+
 export const notPersonalSql = (name: string, columns: ReadonlyArray<string>) =>
   eachColumn(name, columns, 'SET NOT PERSONAL DATA')
 
@@ -111,6 +115,23 @@ export const unreadable = (patterns: ReadonlyArray<string>) =>
   patterns.find(
     (pattern) => !/^(\*|[^.*?[\]"]+\.(\*|[^.*?[\]"]+))$/.test(pattern),
   )
+
+/** What was asked for that is not among the tables there are now. */
+export function strangers(
+  patterns: ReadonlyArray<string>,
+  schemas: ReadonlyArray<{ name: string; tables: ReadonlyArray<string> }>,
+) {
+  const has = new Set(
+    schemas.flatMap(({ name, tables }) =>
+      [`${name}.*`, ...tables.map((table) => `${name}.${table}`)].map((one) =>
+        one.toLowerCase(),
+      ),
+    ),
+  )
+  return [...new Set(patterns)].filter(
+    (pattern) => pattern !== '*' && !has.has(pattern.toLowerCase()),
+  )
+}
 
 export const tablesInWords = (patterns: ReadonlyArray<string>) =>
   patterns

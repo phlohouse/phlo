@@ -6,6 +6,7 @@ Pydantic models for phlo.yaml infrastructure section.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
@@ -1277,7 +1278,6 @@ class AssistantConfig(BaseModel):
     address: str = Field(
         default="",
         max_length=2000,
-        pattern=r"^(https?://\S+)?$",
         description=(
             "Where your own server is, as the computer that runs Phlo opens it, such as "
             "`http://localhost:11434/v1`. A hosted provider needs none."
@@ -1347,6 +1347,15 @@ class AssistantConfig(BaseModel):
             "an `ai_` function that nothing uses."
         ),
     )
+
+    @field_validator("address")
+    @classmethod
+    def _is_a_web_address(cls, value: str) -> str:
+        if value and not re.fullmatch(r"https?://\S+", value):
+            raise ValueError(
+                "an address starts with http:// or https://, such as http://localhost:11434/v1"
+            )
+        return value
 
 
 class ProjectConfig(BaseModel):

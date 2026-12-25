@@ -44,9 +44,26 @@ export function SeenBefore({
   zone: string
 }) {
   return helper.running || !at ? null : (
-    <Notice tone="warn" strip>
-      This is from {dayAndClock(at, zone)}. phlo’s helper on the lakehouse’s
-      computer is not running, so it may be different now.
+    <Notice tone="warn" strip className="flex flex-col gap-2">
+      <span>
+        This is from {dayAndClock(at, zone)}. phlo’s helper on the lakehouse’s
+        computer is not running, so it may be different now, and nothing can be
+        changed from here. Start it in the project’s folder there.
+      </span>
+      <CommandLine command="phlo helper start" />
+    </Notice>
+  )
+}
+
+/** For a page that still knows how things are, but can change nothing. */
+export function HelperGone() {
+  return (
+    <Notice tone="warn" strip className="flex flex-col gap-2">
+      <span>
+        phlo’s helper on the lakehouse’s computer is not running, so nothing can
+        be changed from here. Start it in the project’s folder there.
+      </span>
+      <CommandLine command="phlo helper start" />
     </Notice>
   )
 }

@@ -570,7 +570,11 @@ def schedule_status(output_json: bool) -> None:
         click.echo(json_envelope(data=report))
         return
     if report["state"] == "off" and not report["installed"]:
-        click.echo("No backup schedule. Turn one on with: phlo backup schedule enable")
+        click.echo(
+            f"No backup schedule: {report['why_not']}"
+            if report["why_not"]
+            else "No backup schedule. Turn one on with: phlo backup schedule enable"
+        )
         return
     click.echo(f"Schedule: {report.get('schedule')} ({report['scheduler']}, host local time)")
     click.echo(f"Next run: {report.get('next_run')}")

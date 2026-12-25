@@ -289,7 +289,7 @@ api:
   audit: true
 ```
 
-The API then records every refusal and every change in the `compliance_audit_log` table in PostgreSQL. Each record is signed, so that a later edit shows. Looking at data is not recorded. A change that cannot be recorded does not happen: the API answers `503` with `audit_unavailable`.
+The API then records every refusal and every change in the `compliance_audit_log` table in PostgreSQL. Each record is signed, so that a later edit shows. What Observatory asks the lakehouse's computer to do is recorded with its kind and what it was done to, such as `secrets.set` on `MY_KEY`, and never with the value. Looking at data is not recorded, and neither is a page that asks what you may do. A change that cannot be recorded does not happen: the API answers `503` with `audit_unavailable`.
 
 Read the log in Observatory, or from `GET /api/v1/admin/audit/records?surface=phlo-api`.
 

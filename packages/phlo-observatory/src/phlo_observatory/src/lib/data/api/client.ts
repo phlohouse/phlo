@@ -205,6 +205,12 @@ export async function orNotFound<T>(request: Promise<T>) {
   }
 }
 
+const unreachable = 'Phlo API is unreachable.'
+
+/** Nothing answered, unlike an API that says what is wrong. */
+export const isAway = (error: unknown) =>
+  error instanceof Error && error.message === unreachable
+
 /** Optional reads may fail independently; identity and permission failures may not. */
 export async function optionalRead<T>(request: Promise<T>) {
   try {
@@ -391,7 +397,7 @@ export const passToApi = createServerOnlyFn(
         signal: request.signal,
       })
     } catch {
-      return new Response('Phlo API is unreachable.', { status: 502 })
+      return new Response(unreachable, { status: 502 })
     }
   },
 )
@@ -449,7 +455,7 @@ export const phloApi = createServerOnlyFn(
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError')
         throw new Error(timedOut(timeoutMs, content.method ?? 'GET'))
-      throw new Error('Phlo API is unreachable.')
+      throw new Error(unreachable)
     }
 
     return parseApiResponse({

@@ -209,6 +209,7 @@ def test_what_someone_decided_is_not_suggested(client, lake) -> None:
     seen = client.get(_PAGE).json()
     assert [name for name, _, _ in _columns(seen)] == ["sales.customers.dob"]
     assert seen["not_personal"] == [{"table": "sales.templates", "column": "email"}]
+    assert seen["hidden"] == [{"table": "sales.customers", "column": "email"}]
 
     client.post(_LOOKS, json={"table": "sales.customers"})
     assert '"email"' not in lake.engine.asked[-1][0]

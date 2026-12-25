@@ -41,7 +41,7 @@
     },
     {
       "deprecated": false,
-      "description": "Download the audit records that a search finds.",
+      "description": "Download the audit records that a search finds, the oldest first.",
       "method": "GET",
       "operation_id": "v1_admin_audit_export_api_v1_admin_audit_export_get",
       "path": "/api/v1/admin/audit/export",
@@ -52,7 +52,7 @@
     },
     {
       "deprecated": false,
-      "description": "Search the audit records: who did what, and when.",
+      "description": "Search the audit records: who did what, and when. The newest come first.",
       "method": "GET",
       "operation_id": "v1_admin_audit_records_api_v1_admin_audit_records_get",
       "path": "/api/v1/admin/audit/records",

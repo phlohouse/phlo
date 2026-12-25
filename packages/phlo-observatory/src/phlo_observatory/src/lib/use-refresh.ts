@@ -1,6 +1,7 @@
 /** Keeps a page that someone leaves open up to date. */
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
+import { answers } from '@/lib/reach'
 
 /** Read the page again every `seconds` while it is in view. */
 export function useRefresh(seconds: number, enabled = true) {
@@ -15,7 +16,8 @@ export function useRefresh(seconds: number, enabled = true) {
       if (router.state.matches.some((match) => match.isFetching)) return
       reading = true
       try {
-        await router.invalidate()
+        // A page that cannot be read again is better than none, so it stays.
+        if (await answers()) await router.invalidate()
       } finally {
         reading = false
       }

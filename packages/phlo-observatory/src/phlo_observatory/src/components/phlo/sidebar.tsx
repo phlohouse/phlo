@@ -81,7 +81,7 @@ export function EnvSwitcher({
             <span className="text-[15px] font-semibold">phlo</span>
           </>
         )}
-        <EnvPill env={env} />
+        {env ? <EnvPill env={env} /> : null}
         <ChevronDownIcon
           className={cn(
             'size-3.5 text-muted-foreground',
@@ -332,7 +332,8 @@ export function Sidebar({
 }) {
   const current = useCurrentPage(menu)
   const recent = useRecent(env)
-  const name = identity.email ?? identity.subject
+  // Nobody is known while the API is away.
+  const name = (identity.email ?? identity.subject) || 'You'
   return (
     <nav
       aria-label="Primary navigation"
@@ -397,10 +398,12 @@ export function Sidebar({
             <div className="truncate" title={identity.subject}>
               {name}
             </div>
-            <ObservatoryRole
-              identity={identity}
-              className="text-xs text-muted-foreground"
-            />
+            {identity.subject ? (
+              <ObservatoryRole
+                identity={identity}
+                className="text-xs text-muted-foreground"
+              />
+            ) : null}
           </div>
           <KeyboardShortcuts env={env} />
         </div>

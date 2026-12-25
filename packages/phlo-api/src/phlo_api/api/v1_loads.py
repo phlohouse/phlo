@@ -16,7 +16,7 @@ from phlo_api.api import v1_upload_ingestion as candidates
 from phlo_api.api import v1_uploads as uploads
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.v1 import _target
-from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 load observations"])
@@ -91,12 +91,11 @@ class _LoadCursor(WireModel):
 
 async def _visible(request: Request, operation: str, **params: str) -> bool:
     try:
-        await enforce_http_operation(request, HTTP_ROUTE_MANIFEST[operation], params)
+        return await may_http_operation(request, HTTP_ROUTE_MANIFEST[operation], params)
     except HTTPException as exc:
-        if exc.status_code in {403, 404}:
+        if exc.status_code == 404:
             return False
         raise
-    return True
 
 
 async def _csv_observations(request: Request, env: Environment) -> list[LoadObservation]:

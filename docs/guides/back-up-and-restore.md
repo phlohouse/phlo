@@ -1,6 +1,6 @@
 # Back up and restore a lakehouse
 
-Make a copy of everything in your lakehouse, and put it back if something goes wrong. A backup holds the tables, the databases, the project's settings and its secrets. The [backup reference](../reference/backup-and-restore.md) has the full list.
+Make a copy of everything in your lakehouse, and put it back if something goes wrong. A backup holds the tables, the databases, the project's settings, who may do what, and its secrets. Models and pipelines are not in it: keep those in git. The [backup reference](../reference/backup-and-restore.md) has the full list.
 
 You need no setup for the first four steps. The sections after them are extras: copies on another machine, a nightly schedule, and going back to an exact minute.
 

@@ -28,6 +28,7 @@ from phlo_api.security_manifest import (
     HTTP_ROUTE_MANIFEST,
     OperationSpec,
     _route_for_request,
+    may_http_operation,
     resolve_resource,
     validate_manifest,
     validate_operation_registry,
@@ -727,6 +728,34 @@ def test_opt_in_audit_must_persist_a_permitted_change_before_it_runs(
         assert reached == []
     else:
         assert [(e["decision"], e["require_durable"]) for e in emitter.events] == [("allow", True)]
+
+
+def test_a_page_that_asks_what_is_allowed_leaves_no_trace(monkeypatch, tmp_path) -> None:
+    auth, canonical = _principal("admin")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv(
+        "PHLO_V1_ENVIRONMENTS",
+        json.dumps({"prod": {"dagster_location": "prod", "nessie_ref": "main"}}),
+    )
+    backend = _Backend(allowed=True)
+    _production_enforcement(monkeypatch, principal=auth, canonical=canonical, backend=backend)
+    emitter = _RecordingEmitter()
+    _audited(monkeypatch, emitter)
+
+    response = TestClient(app).get(
+        "/api/v1/action-availability?env=prod", headers={"Authorization": "Bearer admin"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert len(backend.calls) > 10
+    assert emitter.events == []
+
+
+def test_asking_cannot_stand_in_for_the_check_of_a_change() -> None:
+    request = Request({"type": "http", "method": "POST", "headers": []})
+
+    with pytest.raises(RuntimeError, match="enforce it instead"):
+        asyncio.run(may_http_operation(request, HTTP_ROUTE_MANIFEST["v1_host_job_ask"], {}))
 
 
 def test_audit_is_off_unless_turned_on(monkeypatch, tmp_path) -> None:

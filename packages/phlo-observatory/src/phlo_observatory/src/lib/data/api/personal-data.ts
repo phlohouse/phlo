@@ -22,6 +22,8 @@ const personalDataSchema = z.object({
   env: z.string(),
   columns: z.array(columnSchema),
   not_personal: z.array(z.object({ table: z.string(), column: z.string() })),
+  /** Columns that a rule hides from someone. */
+  hidden: z.array(z.object({ table: z.string(), column: z.string() })),
   tables: z.number().int().nonnegative(),
   tables_read: z.number().int().nonnegative(),
   unread: z.array(z.string()),

@@ -999,6 +999,7 @@ def _audit_callback(
             auth={"subject": actor.subject, "scopes": ["lakehouse:operate"]},
             payload={"env": env, "source": source, "target_ref": target_ref, **payload},
             result=result,
+            seal=False,
         )
         _event(
             actor,

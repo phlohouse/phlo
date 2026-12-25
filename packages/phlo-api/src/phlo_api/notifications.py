@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import Field
 
 from phlo_api import incidents
-from phlo_api.security_manifest import OperationSpec, enforce_http_operation
+from phlo_api.security_manifest import OperationSpec, may_http_operation
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 notifications"])
@@ -46,7 +46,7 @@ class NotificationReadResult(WireModel):
     event_ids: list[str]
 
 
-async def _authorize_incident(request: Request, env: Environment, incident_id: str) -> None:
+async def _may_read_incident(request: Request, incident_id: str) -> bool:
     spec = OperationSpec(
         operation_name="incident_detail",
         surface="http",
@@ -55,17 +55,16 @@ async def _authorize_incident(request: Request, env: Environment, incident_id: s
         resource_keys=("env", "incident_id"),
         resource_sources=(("env", "query"), ("incident_id", "path")),
     )
-    await enforce_http_operation(request, spec, {"incident_id": incident_id})
+    return await may_http_operation(request, spec, {"incident_id": incident_id})
 
 
-def _visible(request: Request, env: Environment, incident_id: str) -> bool:
+def _visible(request: Request, incident_id: str) -> bool:
     try:
-        asyncio.run(_authorize_incident(request, env, incident_id))
+        return asyncio.run(_may_read_incident(request, incident_id))
     except HTTPException as exc:
-        if exc.status_code in {403, 404}:
+        if exc.status_code == 404:
             return False
         raise
-    return True
 
 
 def _notification_candidates(
@@ -129,7 +128,7 @@ def v1_notifications(
         scanned += 1
         incident_id = row[1]
         if incident_id not in allowed:
-            allowed[incident_id] = _visible(request, env, incident_id)
+            allowed[incident_id] = _visible(request, incident_id)
         if allowed[incident_id]:
             items.append(
                 NotificationItem(
@@ -196,7 +195,7 @@ def v1_notifications_read(
             (env, ids),
         )
         rows = cur.fetchall()
-        if len(rows) != len(ids) or any(not _visible(request, env, row[1]) for row in rows):
+        if len(rows) != len(ids) or any(not _visible(request, row[1]) for row in rows):
             raise HTTPException(status_code=404, detail="Notification not found.")
         cur.executemany(
             "INSERT INTO phlo.incident_notification_read(env,subject,event_id) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",

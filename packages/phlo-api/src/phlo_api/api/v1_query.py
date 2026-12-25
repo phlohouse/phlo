@@ -510,6 +510,8 @@ def _audit_query(
         auth=auth,
         payload={"sql_sha256": hashlib.sha256(sql.encode()).hexdigest()},
         result={"outcome": outcome},
+        # A change to the data is recorded as one, by what makes it.
+        seal=False,
     )
 
 
