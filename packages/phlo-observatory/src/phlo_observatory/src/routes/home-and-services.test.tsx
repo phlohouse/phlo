@@ -282,6 +282,55 @@ describe('Home', () => {
     expect(await axe(container)).toHaveProperty('violations', [])
   })
 
+  it('says what the computer is running out of', async () => {
+    const fine = { mark: 'ok' as const }
+    state.app = {
+      ...state.app,
+      activity: activity({ reasons: [] }),
+      services: [service('trino')],
+      health: {
+        seen_at: null,
+        mark: 'warn',
+        machines: [
+          {
+            id: 'computer',
+            mark: 'warn',
+            cores: 8,
+            memory: { ...fine, used_bytes: null, total_bytes: null },
+            processor: { ...fine, percent: 7 },
+            disks: [
+              {
+                id: 'project',
+                mark: 'warn',
+                total_bytes: 1e12,
+                free_bytes: 4e10,
+              },
+            ],
+            history: [
+              {
+                at: '2026-12-22T11:00:00Z',
+                memory_bytes: null,
+                cpu_percent: 6,
+                free_bytes: {},
+              },
+            ],
+          },
+        ],
+      },
+    }
+    state.data = { ...state.data, seen: { seen_at: null, items: [] } }
+    const { container } = show(HomeRoute)
+    const title = 'The disk of the lakehouse’s computer is nearly full'
+    // It needs someone, so what to do about it is beside the list already.
+    expect(
+      screen.getByRole('button', { name: title }).getAttribute('aria-current'),
+    ).toBe('true')
+    expect(screen.getByText(/Loads fail when nothing is left/)).toBeTruthy()
+    const lines = screen.getByRole('list', { name: 'The lakehouse’s computer' })
+    expect(lines.textContent).toMatch(/Memory.*Not known.*Processor.*Disk/)
+    expect(await axe(container)).toHaveProperty('violations', [])
+  })
+
   it('leaves the metrics out for someone who may not query', async () => {
     state.search = { env: 'prod', pick: 'day' }
     read.getSemanticByDay.mockResolvedValue({ found: null })

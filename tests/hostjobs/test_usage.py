@@ -7,6 +7,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -224,3 +225,34 @@ def test_tools_in_containers_are_counted_beside_the_processes(
     monkeypatch.setattr(usage, "_containers", no_answer)
     found = {item.service: item.mark for item in usage._reader(tmp_path)()}
     assert found == {"trino": "ok", "phlo-notebook-kernels": "bad", "pgweb": "bad"}
+
+
+def test_what_a_password_depends_on_is_never_an_old_reading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(usage, "_WAIT_FOR_ONE", 0.5)
+
+    def write(ago: timedelta) -> None:
+        seen = usage.Usage(seen_at=datetime.now(UTC) - ago, services=[], others_can=None)
+        usage.store.write_private(
+            tmp_path / usage.store.RECORDS / usage._FILE, seen.model_dump_json()
+        )
+
+    def helper_is_there() -> None:
+        state = usage.store.HelperState(seen_at=datetime.now(UTC), version="1", process=1)
+        usage.store.write_private(
+            tmp_path / usage.store.RECORDS / "helper.json", state.model_dump_json()
+        )
+
+    write(timedelta(seconds=1))
+    assert usage.seen_now(tmp_path)
+    assert (tmp_path / usage._MARK).exists()  # So the helper reads on, also when all is well.
+    write(timedelta(minutes=4))
+    assert usage.last_seen(tmp_path)
+    assert usage.seen_now(tmp_path) is None  # There is no helper to wait for.
+    helper_is_there()
+    assert usage.seen_now(tmp_path) is None  # One that does not read in time.
+    reading = threading.Timer(0.1, write, [timedelta(0)])
+    reading.start()
+    assert usage.seen_now(tmp_path)
+    reading.join()

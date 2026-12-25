@@ -1,7 +1,7 @@
 """A shell and a password go only to a page that nobody at another computer can have open."""
 
 from collections import OrderedDict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from phlo.hostjobs import store, usage
@@ -26,8 +26,8 @@ def root(monkeypatch, tmp_path):
     return tmp_path
 
 
-def _seen(root, others_can):
-    seen = usage.Usage(seen_at=datetime.now(UTC), services=[], others_can=others_can)
+def _seen(root, others_can, ago=timedelta(0)):
+    seen = usage.Usage(seen_at=datetime.now(UTC) - ago, services=[], others_can=others_can)
     store.write_private(root / store.RECORDS / "services.json", seen.model_dump_json())
 
 
@@ -66,7 +66,7 @@ def test_nobody_else_gets_them(root, headers):
     assert (answer.status_code, not list(store.requests(root))) == (403, True)
 
 
-def test_they_are_kept_back_when_the_host_says_that_others_can_open_it(root):
+def test_they_are_kept_back_when_the_host_says_that_others_can_open_it(root, monkeypatch):
     client = authenticated_client("admin")
     where = "/api/v1/host-terminals"
     assert client.get(where, headers=HERE).json()["not_from_here"] is None
@@ -76,6 +76,10 @@ def test_they_are_kept_back_when_the_host_says_that_others_can_open_it(root):
     assert client.get(where, headers=HERE).json()["not_from_here"] == (
         "Other computers can reach observatory."
     )
+    monkeypatch.setattr(usage, "_WAIT_FOR_ONE", 0.1)
+    # What was so four minutes ago may have changed since.
+    _seen(root, None, ago=timedelta(minutes=4))
+    assert client.post(JOBS, json=SHOW, headers=HERE).status_code == 403
     (root / store.RECORDS / "services.json").unlink()
     assert client.post(JOBS, json=SHOW, headers=HERE).status_code == 403
 

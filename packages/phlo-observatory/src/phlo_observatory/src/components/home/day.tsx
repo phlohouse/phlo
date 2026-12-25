@@ -20,6 +20,7 @@ import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { number, tableName } from '@/lib/words'
 import { runName, stateLabel, stateMark } from '@/components/activity/run-list'
+import { Computer } from '@/components/home/computer'
 import { LoadMarks } from '@/components/assets/parts'
 import { KindMark } from '@/components/phlo/status'
 import { Bars } from '@/components/ui/bars'
@@ -39,11 +40,13 @@ import type * as React from 'react'
 import type { Steps } from '@/components/activity/cause'
 import type { Column } from '@/components/ui/table'
 import type { Activity } from '@/lib/data/api/activity'
+import type { HostHealth } from '@/lib/data/api/host'
 import type { SemanticByDay } from '@/lib/data/api/semantic'
 import type { ListedTable } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
 import type { HomeView } from '@/lib/home'
 import type { ServiceNow } from '@/lib/services'
+import type { Short } from '@/lib/system-health'
 import type { Read } from '@/lib/use-read'
 
 const shownLoads = 12
@@ -76,6 +79,10 @@ type DayProps = {
   services: Array<ServiceNow>
   /** How many services are down. */
   down: number
+  /** Null when nobody could read how full the computer is. */
+  health: HostHealth | null
+  /** What the computer is running out of. */
+  short: Array<Short>
   /** Whose tables and runs. Null for everyone's. */
   teams: Array<string> | null
   zone: string
@@ -370,12 +377,13 @@ function Splits({ read }: DayProps) {
 }
 
 export function Day({ steps, ...props }: DayProps & { steps: Steps }) {
-  const { view, down } = props
+  const { view, down, short } = props
+  const bad = view.problems.length || down
   return (
     <>
       <PickHeader
-        mark={<StateMark tone={view.problems.length || down ? 'bad' : 'ok'} />}
-        title={homeTitle(view, down)}
+        mark={<StateMark tone={bad ? 'bad' : short.length ? 'warn' : 'ok'} />}
+        title={homeTitle(view, down, short)}
         {...steps}
       >
         {homeRest(view)}
@@ -509,6 +517,12 @@ export function DaySide(props: DayProps) {
     <>
       <LastDay {...props} />
       <LatestRuns {...props} />
+      <Computer
+        env={props.env}
+        health={props.health}
+        zone={props.zone}
+        now={props.activity.observed_at}
+      />
     </>
   )
 }

@@ -66,8 +66,5 @@ def why_not_from_here(request: Request, auth: dict[str, Any], root: Path) -> str
     # does that may bring in people from elsewhere.
     if passed_on and not signed_in(auth):
         return "Something passes this page on, so others may be able to open it."
-    seen = usage.last_seen(root)
-    if why := seen.others_can if seen else UNKNOWN:
-        # So that it is read again soon, for someone who is changing that.
-        usage.someone_looks(root)
-    return why
+    seen = usage.seen_now(root)
+    return seen.others_can if seen else UNKNOWN

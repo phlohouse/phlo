@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import time
@@ -496,6 +497,20 @@ def test_a_shown_command_runs_as_it_is_shown(kind: str, details: dict, words: st
     for bad in ("--all", "a b", "a;b", "$(x)", ""):
         with pytest.raises(kinds.UnknownHostJob):
             kinds.checked(kind, {name: bad})
+
+
+@pytest.mark.parametrize(("words", "state"), [("hinted", "done"), ("broken", "failed")])
+def test_nothing_that_a_private_command_says_stays_with_the_job(
+    root: Path, monkeypatch: pytest.MonkeyPatch, words: str, state: str
+) -> None:
+    say = dataclasses.replace(kinds.KINDS["say"], prints=True, private=True)
+    monkeypatch.setitem(kinds.KINDS, "say", say)
+    asked = store.ask(root, "say", {"services": [words]}, "dana")
+    _work(root)
+    job = _done(root, asked)
+    assert any("working on it" in line for line in store.lines(root, job.id))
+    assert (job.state, job.result) == (state, None)
+    assert job.said == (None if state == "done" else "It ended with exit code 1.")
 
 
 @pytest.mark.parametrize("kind", ["secrets.show", "connect.show", "terminal.on"])
