@@ -9,7 +9,8 @@ them, and a new container started from the beginning.
 
 Phlo therefore keeps the saved state itself, one JSON file per DLT pipeline
 (one per partition) in a folder per table under ``.phlo/state/dlt/``: every run starts from it, and it is replaced only
-after the table write succeeded. The state is a shortcut, never the record:
+after the table write succeeded. The state of a write-audit-publish run counts only once
+that run is published (see ``phlo.operations.load_positions``). The state is a shortcut, never the record:
 the tables are. Deleting a file makes the next run read its source from the
 start.
 """
@@ -26,6 +27,11 @@ from typing import Any
 from dlt.common.json import json
 from phlo.config.env import resolve_project_root
 from phlo.logging import get_logger
+from phlo.operations.load_positions import (
+    position_to_read,
+    position_to_write,
+    published_positions,
+)
 
 logger = get_logger(__name__)
 
@@ -42,13 +48,15 @@ def state_path(pipeline_name: str, table_name: str) -> Path:
     return folder / f"{_safe(pipeline_name)}.json"
 
 
-def load_source_state(pipeline_name: str, table_name: str) -> dict[str, Any]:
-    """Return the state the last successful table write left, or none.
+def load_source_state(
+    pipeline_name: str, table_name: str, ref: str | None = None
+) -> dict[str, Any]:
+    """Return the state that the rows in the table on ``ref`` were loaded up to, or none.
 
     A file that cannot be read stops the run: starting from the beginning
     instead would load every row again into a table that appends.
     """
-    path = state_path(pipeline_name, table_name)
+    path = position_to_read(state_path(pipeline_name, table_name), ref, resolve_project_root())
     try:
         payload = json.typed_loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -67,13 +75,13 @@ def load_source_state(pipeline_name: str, table_name: str) -> dict[str, Any]:
 
 
 def save_source_state(
-    pipeline_name: str, table_name: str, sources: Mapping[str, Any] | None
+    pipeline_name: str, table_name: str, sources: Mapping[str, Any] | None, ref: str | None = None
 ) -> None:
-    """Keep ``sources`` as the state to start the next run from.
+    """Keep ``sources`` as the state to start from once the rows on ``ref`` are published.
 
     A source without state writes no file, so ordinary sources leave none behind.
     """
-    path = state_path(pipeline_name, table_name)
+    path = position_to_write(state_path(pipeline_name, table_name), ref)
     if not any((sources or {}).values()):
         path.unlink(missing_ok=True)
         return
@@ -89,9 +97,13 @@ def save_source_state(
         raise
 
 
+def _kept(table_name: str) -> list[Path]:
+    return published_positions(state_path("any", table_name).parent, resolve_project_root())
+
+
 def has_source_state(table_name: str) -> bool:
     """Whether any partition of the table has kept source state."""
-    return any(state_path("any", table_name).parent.glob("*.json"))
+    return bool(_kept(table_name))
 
 
 def forget_source_state(table_name: str) -> None:
@@ -102,7 +114,7 @@ def forget_source_state(table_name: str) -> None:
     All of them go at once: the first partition to load creates the table, so
     a later one could no longer tell that its own rows are missing.
     """
-    kept = sorted(state_path("any", table_name).parent.glob("*.json"))
+    kept = _kept(table_name)
     if kept:
         logger.warning(
             "dlt_source_state_ignored_table_missing", table_name=table_name, states=len(kept)

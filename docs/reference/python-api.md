@@ -150,7 +150,7 @@ The function can return Sling settings for this run, such as `{"where": "country
 | `update_key` | none | The column that says when a row changed. `incremental` needs it. |
 | `select` | all | Only these columns. |
 | `where` | none | Only rows that match this SQL condition. |
-| `source_options`, `target_options` | none | Options passed to Sling as they are. |
+| `source_options`, `target_options` | none | Options passed to Sling as they are. When Sling reads a file, it takes the text `NULL` for an empty value. `source_options={"null_if": ""}` keeps it as text. |
 | `max_runtime_seconds` | `600` | A run that takes longer is stopped. |
 
 `cron`, `freshness_hours`, `max_retries`, `retry_delay_seconds`, `owner`, `consumers`, `sla`, `approve`, `on_schema_change`, `pii`, `change_tracking` and `retention` are the same as [above](#phloingestdlt).

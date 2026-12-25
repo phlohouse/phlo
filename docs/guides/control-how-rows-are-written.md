@@ -87,7 +87,7 @@ With `dlt.sources.incremental`, each run continues from the last value that the 
 
 - To read the source from the start again, delete the file. Do the same if a run fails because the file cannot be read.
 - If you drop the table, Phlo deletes its files and starts from the beginning.
-- If your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published, delete the file. It already counts the unpublished rows as loaded.
+- If your project uses [write-audit-publish](../concepts/write-audit-publish.md) the value counts once the run is published. After a run that was not, the next one reads the same rows again.
 
 ## Write only what changed
 

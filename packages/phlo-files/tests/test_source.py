@@ -267,6 +267,44 @@ def test_files_are_read_again_when_another_parser_reads_them(project):
         assert now.change_key() is None
 
 
+def test_rows_only_an_older_parser_made_are_of_an_earlier_version(project):
+    class Pages(_Blob):
+        def parse(self, data, file):
+            pages = 3 if self.version == "1" else 1
+            return Parsed(parts=[Part("text", "page", n, text="x") for n in range(pages)])
+
+    table: dict[str, dict] = {}
+    for version in ("1", "2"):
+        config = FilesSourceConfig(name="docs", location="inbox", include=("blob.bin",))
+        registry = ParserRegistry([Pages(version)])
+        src = FilesSource(config, registry=registry, root=project)
+        current = catalogue(src)["blob.bin"]["version"]
+        table |= {row["content_id"]: row for row in content(src)}
+    assert len(table) == 4
+    assert [row["position"] for row in table.values() if row["file_version"] == current] == [0]
+    # Reading every file again changes no version, so no row is written twice.
+    assert {row["version"] for row in src.catalogue_rows(full_refresh=True)} == {current}
+
+
+def test_files_of_a_run_that_was_not_published_are_loaded_again(project):
+    src = source(project, include=["notes.txt"])
+    src.ref = "pipeline-run-a"
+    first = catalogue(src), content(src)
+    assert all(first)
+    assert (catalogue(src), content(src)) == ({}, [])
+    src.ref = "pipeline-run-b"
+    assert set(catalogue(src)) == set(first[0])
+    assert len(content(src)) == len(first[1])
+    assert src.change_key() is not None
+
+    reports = project / ".phlo" / "wap-reports"
+    reports.mkdir(parents=True)
+    (reports / "b.json").write_text(json.dumps({"status": "promoted"}))
+    assert src.change_key() is None
+    src.ref = None
+    assert (catalogue(src), content(src)) == ({}, [])
+
+
 def test_a_file_that_was_too_large_is_read_once_the_limit_allows_it(project):
     small = source(project, max_file_bytes=5, include=["notes.txt"])
     assert catalogue(small)["notes.txt"]["status"] == TOO_LARGE

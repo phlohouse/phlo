@@ -120,13 +120,20 @@ def _rows(source: Path, run_key: str, mode: str) -> Any:
 
 
 def _load(*, name: str, rows: Any, target: str, mode: str, options: dict[str, Any]) -> None:
-    """Stream the rows to Sling as Arrow (types kept, no file reader needed) into the table."""
+    """Have Sling load the rows into the table from a private Arrow file, which keeps their types.
+
+    Sling can also take the rows as ``input``, but then it reads the text ``\\N`` as null.
+    """
+    import pyarrow as pa
+
     from phlo_sling.runtime import sling_module
+    from phlo_sling.staged import private_staging_dir
 
     Sling = sling_module().Sling
 
     arguments: dict[str, Any] = {
-        "input": rows,
+        # Without null_if, a surname "NULL" would arrive as an empty cell.
+        "src_options": {"format": "arrow", "null_if": ""},
         "tgt_conn": name,
         "tgt_object": target,
         "mode": "full-refresh" if mode == "replace" else "incremental",
@@ -135,10 +142,14 @@ def _load(*, name: str, rows: Any, target: str, mode: str, options: dict[str, An
         arguments["primary_key"] = [RUN_COLUMN, ROW_COLUMN]
     if options:
         arguments["tgt_options"] = options
-    try:
-        Sling(**arguments).run(print_output=False)
-    except Exception as exc:  # reason: Sling raises its own error types for every failure
-        raise ExportDeliveryError(f"loading {target} failed: {sling_error(exc)}") from exc
+    with private_staging_dir() as staging:
+        path = staging / "rows.arrow"
+        with pa.OSFile(str(path), "wb") as file, pa.ipc.new_file(file, rows.schema) as writer:
+            writer.write_table(rows)
+        try:
+            Sling(src_stream=f"file://{path}", **arguments).run(print_output=False)
+        except Exception as exc:  # reason: Sling raises its own error types for every failure
+            raise ExportDeliveryError(f"loading {target} failed: {sling_error(exc)}") from exc
 
 
 def sling_error(exc: BaseException) -> str:

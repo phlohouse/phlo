@@ -2,7 +2,9 @@
 
 A files source has two tables. The catalogue holds one row per file
 (attachments and archive members included, each pointing at its parent)
-with its version, the parser that read it and the parser's metadata. The
+with its version, the parser that read it and the parser's metadata. A
+version names the bytes and the parser that read them, so what an older
+parser made of the same bytes is an earlier version, like that of older bytes. The
 content table holds the text and table rows a parser extracted, each row
 naming the file and the exact version it came from.
 
@@ -25,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
+from phlo.operations.load_positions import position_to_read, position_to_write
 
 from phlo_files.locations import ListedFile, Location, matches, media_type_for, open_location
 from phlo_files.parsing import FileInfo, FileParser, Parsed, ParserRegistry, iter_parts
@@ -150,6 +153,8 @@ class FilesSource:
         self._secrets = secrets
         self._pending: dict[str, dict[str, Any] | None] = {}
         self._display: str | None = None
+        # The branch that the current run writes to, when it is not the live one.
+        self.ref: str | None = None
 
     # Shared helpers -------------------------------------------------
 
@@ -165,8 +170,9 @@ class FilesSource:
             self._registry = ParserRegistry.installed()
         return self._registry
 
-    def _state(self, part: str) -> StateFile:
-        return StateFile.for_source(self.root, self.config.name, part)
+    def _state(self, part: str, ref: str | None = None) -> StateFile:
+        kept = StateFile.for_source(self.root, self.config.name, part)
+        return StateFile(position_to_read(kept.path, ref, self.root))
 
     def open(self) -> Location:
         """Open the location, resolving its secrets now."""
@@ -193,7 +199,8 @@ class FilesSource:
         """Save the state a successful write of ``part`` reached."""
         entries = self._pending.pop(part, None)
         if entries is not None:
-            self._state(part).save(entries)
+            kept = StateFile.for_source(self.root, self.config.name, part)
+            StateFile(position_to_write(kept.path, self.ref)).save(entries)
 
     def discard(self, part: str) -> None:
         """Forget the state a failed write would have reached."""
@@ -242,7 +249,7 @@ class FilesSource:
 
         The state those rows lead to is held until :meth:`commit`.
         """
-        previous = self._state("catalogue").load()
+        previous = self._state("catalogue", self.ref).load()
         entries: dict[str, Any] = {}
         now = _now()
         location = self.open()
@@ -462,16 +469,24 @@ class FilesSource:
             _parse_iso(before.get("first_seen_at")) if before.get("status") != DELETED else None
         )
         first_seen = first_seen or now
+        parser_name, parser_version = (parser.name, parser.version) if parser else (None, None)
+        row_version = f"{version}-{parser_name}-{parser_version}" if status == PARSED else version
+        if (version, parser_name, parser_version) == tuple(
+            before.get(key) for key in ("version", "parser", "parser_version")
+        ) and before.get("status") == status:
+            # Read as before: its content rows keep the version they were written with.
+            row_version = _row_version(before)
         entries[visit.path] = {
             "fingerprint": visit.fingerprint,
             "version": version,
+            "row_version": row_version,
             "status": status,
             "parent": visit.parent,
             "first_seen_at": _iso(first_seen),
             "name": visit.info.name,
             "media_type": visit.info.media_type,
-            "parser": parser.name if parser else None,
-            "parser_version": parser.version if parser else None,
+            "parser": parser_name,
+            "parser_version": parser_version,
         }
         return {
             "file_id": file_id(self.config.name, visit.path),
@@ -483,10 +498,10 @@ class FilesSource:
             "media_type": visit.info.media_type,
             "size_bytes": visit.info.size,
             "modified_at": visit.modified_at,
-            "version": version,
+            "version": row_version,
             "parent_file_id": file_id(self.config.name, visit.parent) if visit.parent else None,
-            "parser": parser.name if parser else None,
-            "parser_version": parser.version if parser else None,
+            "parser": parser_name,
+            "parser_version": parser_version,
             "metadata": _json(metadata),
             "status": status,
             "error": error,
@@ -515,7 +530,7 @@ class FilesSource:
             "media_type": before.get("media_type"),
             "size_bytes": None,
             "modified_at": None,
-            "version": before.get("version"),
+            "version": _row_version(before),
             "parent_file_id": file_id(self.config.name, parent) if parent else None,
             "parser": before.get("parser"),
             "parser_version": None,
@@ -534,8 +549,8 @@ class FilesSource:
 
     def content_rows(self, *, full_refresh: bool = False) -> Iterator[dict[str, Any]]:
         """Yield content rows for every parsed file whose version is not loaded yet."""
-        catalogue = self._state("catalogue").load()
-        done = {} if full_refresh else self._state("content").load()
+        catalogue = self._state("catalogue", self.ref).load()
+        done = {} if full_refresh else self._state("content", self.ref).load()
         entries = {
             path: version
             for path, version in done.items()
@@ -640,7 +655,7 @@ class FilesSource:
         text: str | None,
         record: str | None,
     ) -> dict[str, Any]:
-        version = str(entry.get("version"))
+        version = _row_version(entry)
         identity = file_id(self.config.name, path)
         content_id = hashlib.sha256(
             f"{identity}\0{version}\0{section}\0{position}".encode()
@@ -668,6 +683,12 @@ def _can_read(location: Location, path: str) -> bool:
     except OSError:
         return False
     return True
+
+
+def _row_version(entry: Mapping[str, Any]) -> str:
+    """The version that the tables hold for a file."""
+    # Rows written before versions named the parser hold the hash alone.
+    return str(entry.get("row_version") or entry.get("version"))
 
 
 def _reading(entry: Mapping[str, Any]) -> str:

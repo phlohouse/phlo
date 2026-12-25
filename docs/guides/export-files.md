@@ -234,7 +234,7 @@ If several exports use the same destination, write `<export>.<output>` so that e
 | `postgresql://user@host[:port]/database` | `password`, `schema` (default `public`, created when missing), `tables`, `mode`. libpq query keys such as `?sslmode=require` pass through. One transaction loads every table, so readers see all of a run or none of it. |
 | `clickhouse://user@host:8123/database` (`clickhouses://` for HTTPS) | `password`, `tables`, `mode`. Each table is swapped with `EXCHANGE TABLES`, one at a time. |
 
-`mode: replace` (the default) replaces the rows in the table. `mode: append` adds to them. Column types come from Parquet files as they are, and are guessed for CSV files. A CSV column stays text when a number would lose digits, such as the postcode `01069`. Lists and nested values are stored as JSON text.
+`mode: replace` (the default) replaces the rows in the table. `mode: append` adds to them. Column types come from Parquet files as they are, and are guessed for CSV files. A CSV column stays text when a number would lose digits, such as the postcode `01069`. Lists and nested values are stored as JSON text, and intervals as ISO 8601 text such as `P1M2DT3.5S`.
 
 Phlo adds a small table called `phlo_export_deliveries` next to yours. It uses that to notice when a run has been sent before.
 
