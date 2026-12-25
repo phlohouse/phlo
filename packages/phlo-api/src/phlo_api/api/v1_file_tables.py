@@ -784,14 +784,17 @@ async def v1_file_table_practice(
     """Add the sample's next file, which has one order without a country."""
     _target(request, env)
     auth = uploads._upload_auth(request)
-    spec = _spec(table)
-    view = await asyncio.to_thread(_view, request, env, spec)
-    if not view.can_practise:
-        raise ConflictError("Only a table made from the sample orders has a file to practise on.")
-    # Without this check the mistake would load without a word.
-    if not any(check.rule == "required" and check.column == "country" for check in view.checks):
-        spec = _with_checks(spec, [*view.checks, Check(column="country", rule="required")])
-        _save(spec)
+    async with _change(env, table):
+        spec = _spec(table)
+        view = await asyncio.to_thread(_view, request, env, spec)
+        if not view.can_practise:
+            raise ConflictError(
+                "Only a table made from the sample orders has a file to practise on."
+            )
+        # Without this check the mistake would load without a word.
+        if not any(check.rule == "required" and check.column == "country" for check in view.checks):
+            spec = _with_checks(spec, [*view.checks, Check(column="country", rule="required")])
+            _save(spec)
     return await _add_file(
         request, auth, env, spec, sample_orders.NEXT_FILE, sample_orders.next_file(), replace=False
     )

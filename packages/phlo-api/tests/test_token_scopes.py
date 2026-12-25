@@ -58,6 +58,33 @@ def test_a_token_that_may_only_look_changes_nothing(tokens, token) -> None:
         assert answer.status_code == 403, (method, path, answer.text)
 
 
+def test_what_a_reading_token_may_still_send_is_known() -> None:
+    """Questions, and what somebody keeps for themselves. Anything new here needs a second look."""
+    free = {
+        f"{method} {path.removeprefix('/api/v1')}"
+        for (method, path), spec in HTTP_ROUTE_KEY_MANIFEST.items()
+        if method in _WRITES and not spec.public and needed_scope(spec) is None
+    }
+    assert free == {
+        "DELETE /assistant/asks/{ask_id}",
+        "DELETE /assistant/chats/{chat_id}",
+        "DELETE /table-lists/{list_id}",
+        "POST /assets/{asset_id:path}/row-count",
+        "POST /assistant/asks",
+        "POST /continuity/plan",
+        "POST /me/role",
+        "POST /metric-models/{model_id}/preview-sql",
+        "POST /queries",
+        "POST /queries/explain",
+        "POST /queries/{query_id}/cancel",
+        "POST /semantic/compile",
+        "POST /semantic/query",
+        "POST /table-lists",
+        "PUT /notifications/read-state",
+        "PUT /table-lists/{list_id}",
+    }
+
+
 def test_what_a_route_asks_itself_agrees_with_the_manifest() -> None:
     endpoints = {
         (method, path): route.endpoint
@@ -85,9 +112,12 @@ def test_a_configuration_shows_no_secret() -> None:
             "alerts": {
                 "send_to": ["slack://T0/B0/key", "https://hooks.example.com/services/key"],
                 "pagerduty": "pagerduty://routing-key",
+                "topic": "https://ntfy.example.com/quiet-topic",
             },
             "source": {
                 "api_key": "abc",
+                "pin": {"password": 271828},
+                "token": "https://keys.example.com/a-key",
                 "password": "${SHOP_PASSWORD}",
                 "url": "postgres://ann:pw@db:5432/shop?sslkey=x",
             },
@@ -96,7 +126,18 @@ def test_a_configuration_shows_no_secret() -> None:
         }
     )
     text = json.dumps(shown)
-    for secret in ("B0", "services/key", "routing-key", "abc", "pw@", "sslkey", "one"):
+    for secret in (
+        "B0",
+        "services/key",
+        "routing-key",
+        "abc",
+        "pw@",
+        "sslkey",
+        "one",
+        "quiet-topic",
+        "271828",
+        "a-key",
+    ):
         assert secret not in text
     assert shown["name"] == "shop"
     assert shown["homepage"] == "https://example.com/shop"
