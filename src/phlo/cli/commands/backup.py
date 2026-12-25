@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -95,17 +97,29 @@ def _remote_store():
 
 
 def _fetch_remote(backup: str) -> Path:
-    """Make a remote set available under .phlo/backups and return its directory."""
-    from phlo.backup.engine import DEFAULT_DIR, BackupError, resolve_backup
+    """Make a whole copy of a remote set available under .phlo/backups; return its directory.
+
+    A local copy that is damaged is replaced, but only once the new one is here.
+    """
+    from phlo.backup.engine import DEFAULT_DIR, BackupError, resolve_backup, verify_backup
     from phlo.backup.remote import RemoteError
 
+    root = Path.cwd().resolve() / DEFAULT_DIR
     try:
-        return resolve_backup(Path.cwd(), backup)
+        local: Path | None = resolve_backup(Path.cwd(), backup)
     except BackupError:
-        pass
+        local = None
+    if local is not None and (local != root / backup or verify_backup(local).ok):
+        return local
     store = _remote_store()
     try:
-        return store.download(backup, Path.cwd().resolve() / DEFAULT_DIR)
+        if not (root / backup).is_dir():
+            return store.download(backup, root)
+        _progress(f"The local copy of {backup} is damaged; downloading it again")
+        with tempfile.TemporaryDirectory(dir=root, prefix=".download-") as fresh:
+            downloaded = store.download(backup, Path(fresh))
+            (root / backup).rename(Path(fresh) / "damaged")
+            return downloaded.rename(root / backup)
     except (RemoteError, OSError) as exc:
         raise _fail(exc) from exc
 
@@ -285,6 +299,7 @@ def backup_list(remote: bool, output_json: bool) -> None:
             f"{row['backup_id']}  {row.get('created_at', '')}  "
             f"phlo {row.get('phlo_version') or '?'}  {_size(int(row.get('size_bytes') or 0))}  "
             f"{row.get('reason') or ''}"
+            + ("" if row.get("own", True) else f"  (of the project {row.get('project') or '?'})")
         )
 
 
@@ -330,7 +345,7 @@ def backup_status(output_json: bool) -> None:
 @click.option(
     "--remote",
     is_flag=True,
-    help="Download the set from backup.remote into .phlo/backups first if it is not local.",
+    help="Download the set from backup.remote into .phlo/backups first if it is not local, or damaged.",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
@@ -418,8 +433,10 @@ def backup_prune(
     """Delete backup sets the retention policy no longer keeps.
 
     The policy is backup.retention in phlo.yaml, or --keep-last/--keep-days.
-    A set is kept when any rule keeps it. The newest set, sets with an
+    A set is kept when any rule keeps it. The newest whole set, sets with an
     unreadable manifest and sets an upgrade can roll back to are always kept.
+    A damaged set does not count as one of the newest N. In backup.remote, only
+    sets of this project are deleted.
     Archived WAL that no kept base backup needs is removed too.
     """
     from phlo.backup import prune as pruning
@@ -496,6 +513,8 @@ def schedule_enable(expression: str | None, keep_days: int | None, output_json: 
     expression = expression or config.schedule or "0 2 * * *"
     try:
         expression = cron.parse(expression).expression
+        if os.name != "nt":  # Task Scheduler gives a task its user's own variables.
+            schedule.check_environment(Path.cwd())
         entry = schedule.install(Path.cwd(), expression)
         set_backup_setting("schedule", expression)
         if keep_days is not None:
@@ -703,7 +722,7 @@ def pitr_status(output_json: bool) -> None:
 @click.option(
     "--remote",
     is_flag=True,
-    help="Download the set from backup.remote into .phlo/backups first if it is not local.",
+    help="Download the set from backup.remote into .phlo/backups first if it is not local, or damaged.",
 )
 @click.option(
     "--keep-current",

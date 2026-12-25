@@ -48,10 +48,17 @@ class CsvSourceAdapter:
             raise ValueError("source.path is required for csv source")
 
         csv_path = Path(source.path)
-        with csv_path.open("r", encoding="utf-8", newline="") as handle:
+        # Excel starts its UTF-8 files with a byte order mark, which utf-8-sig skips.
+        with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             buffer: list[dict[str, Any]] = []
             for row in reader:
+                if None in row:
+                    raise ValueError(
+                        f"{csv_path}, line {reader.line_num}: the row has more values than the "
+                        f"header has columns ({len(reader.fieldnames or [])}). A value that holds "
+                        "a comma needs quotes around it."
+                    )
                 buffer.append(dict(row))
                 if len(buffer) >= chunk_size:
                     yield buffer

@@ -11,7 +11,8 @@ not depend on any Phlo schema version.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,14 @@ WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
 ORDER BY schemaname, tablename
 \gexec
 """
+# One transaction that keeps what it sees at its start, until its session ends.
+_SNAPSHOT_SQL = """
+SET idle_in_transaction_session_timeout = 0;
+SET statement_timeout = 0;
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SELECT pg_export_snapshot();
+"""
+_COUNTED = "phlo: every table is counted"
 
 Progress = Callable[[str], None]
 
@@ -89,9 +98,28 @@ def list_databases(stack: ComposeStack) -> list[str]:
 
 def row_counts(stack: ComposeStack, database: str) -> dict[str, int]:
     """Return the exact row count of every user table in ``database``."""
-    output = _psql(stack, database, _ROW_COUNT_SQL)
+    return _counts(_psql(stack, database, _ROW_COUNT_SQL).splitlines())
+
+
+@contextmanager
+def _snapshot(stack: ComposeStack, database: str) -> Generator[tuple[str, dict[str, int]]]:
+    """Hold one moment of ``database``: its snapshot id, and the rows its tables have then.
+
+    Services may write while the backup runs. A dump that is given the id sees
+    exactly the counted rows, for as long as this block lasts.
+    """
+    args = ["psql", "-X", "-q", "-A", "-t", "-F", "\t", "-v", "ON_ERROR_STOP=1"]
+    with stack.session(
+        POSTGRES_SERVICE, [*args, "-U", superuser(stack), "-d", database]
+    ) as session:
+        session.send(f"{_SNAPSHOT_SQL}{_ROW_COUNT_SQL}\\echo {_COUNTED}\n")
+        snapshot, *lines = session.read_until(_COUNTED)
+        yield snapshot, _counts(lines)
+
+
+def _counts(lines: list[str]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for line in output.splitlines():
+    for line in lines:
         if "\t" in line:
             table, count = line.rsplit("\t", 1)
             counts[table] = int(count)
@@ -116,13 +144,25 @@ def dump(stack: ComposeStack, destination: Path, progress: Progress) -> dict[str
     databases: dict[str, dict[str, Any]] = {}
     for database in list_databases(stack):
         progress(f"Dumping database {database}")
-        with (destination / f"{database}.dump").open("wb") as handle:
+        with (
+            _snapshot(stack, database) as (snapshot, rows),
+            (destination / f"{database}.dump").open("wb") as handle,
+        ):
             stack.exec(
                 POSTGRES_SERVICE,
-                ["pg_dump", "-U", user, "-Fc", "--create", "-d", database],
+                [
+                    "pg_dump",
+                    "-U",
+                    user,
+                    "-Fc",
+                    "--create",
+                    f"--snapshot={snapshot}",
+                    "-d",
+                    database,
+                ],
                 stdout=handle,
             )
-        databases[database] = {"file": f"{database}.dump", "rows": row_counts(stack, database)}
+        databases[database] = {"file": f"{database}.dump", "rows": rows}
     return {
         "server_version": server_version(stack),
         "superuser": user,

@@ -82,6 +82,17 @@ class TestCsvSourceAdapter:
         csv_file = _write_csv(tmp_path / "data.csv", ["a", "1", "2", "3"])
         assert CsvSourceAdapter().estimate_row_count(_csv_source(path=str(csv_file))) == 3
 
+    def test_a_file_saved_by_excel_keeps_its_first_column(self, tmp_path: Path) -> None:
+        csv_file = tmp_path / "excel.csv"
+        csv_file.write_bytes(b"\xef\xbb\xbfid,name\r\n1,a\r\n")
+        chunks = list(CsvSourceAdapter().read_chunks(_csv_source(path=str(csv_file))))
+        assert chunks == [[{"id": "1", "name": "a"}]]
+
+    def test_a_row_that_is_too_long_is_refused_with_its_line(self, tmp_path: Path) -> None:
+        csv_file = _write_csv(tmp_path / "data.csv", ["id,name", "1,a", "2,Smith, John"])
+        with pytest.raises(ValueError, match=r"line 3: .* columns \(2\)"):
+            list(CsvSourceAdapter().read_chunks(_csv_source(path=str(csv_file))))
+
     def test_estimate_row_count_missing_path(self) -> None:
         """The adapter reports no count for a source whose path is absent.
 

@@ -2217,7 +2217,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Download the set from backup.remote into .phlo/backups first if it is not local.",
+          "help": "Download the set from backup.remote into .phlo/backups first if it is not local, or damaged.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -11827,7 +11827,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Download the set from backup.remote into .phlo/backups first if it is not local.",
+          "help": "Download the set from backup.remote into .phlo/backups first if it is not local, or damaged.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
