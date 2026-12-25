@@ -233,7 +233,7 @@ def check_cmd(as_json: bool) -> None:
     """Compile the workspace and print diagnostics."""
     settings = _settings()
     workspace = _require_workspace(settings)
-    asset_keys(workspace, settings.asset_key_mode)
+    asset_keys(workspace, settings.asset_key)
     _forward(workspace, "check", [], settings=settings, as_json=as_json)
 
 
@@ -495,14 +495,8 @@ def translate_cmd(
         check_only=check_only,
         overwrite=overwrite,
         verify=verify,
+        as_json=as_json,
     )
-    if as_json:
-        click.echo(invocation.stdout.rstrip())
-        if invocation.stderr:
-            click.echo(invocation.stderr.rstrip(), err=True)
-        if not invocation.ok:
-            raise SystemExit(invocation.returncode)
-        return
     click.echo(invocation.stdout.rstrip())
     if invocation.stderr:
         click.echo(invocation.stderr.rstrip(), err=True)
@@ -569,7 +563,7 @@ def status_cmd(as_json: bool) -> None:
         "binary": str(binary) if binary else None,
         "binary_version": binary_version(binary, settings) if binary else None,
         "adapter": settings.adapter,
-        "asset_key_mode": settings.asset_key_mode,
+        "asset_key_mode": settings.asset_key,
         "models": len(workspace.models) if workspace else 0,
         "tests": len(workspace.tests) if workspace else 0,
     }

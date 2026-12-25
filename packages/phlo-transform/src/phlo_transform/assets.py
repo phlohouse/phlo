@@ -470,7 +470,7 @@ def _column_lineage_metadata(
     if not isinstance(columns, list):
         return {}
 
-    keys = asset_keys(workspace, settings.asset_key_mode)
+    keys = asset_keys(workspace, settings.asset_key)
     lineage: dict[str, list[Any]] = {}
     for column in columns:
         if not isinstance(column, dict):
@@ -562,7 +562,7 @@ def _run_models(
     if copy is not None:
         environment.update(state_environment(workspace))
     args.extend(["--jobs", str(settings.jobs)])
-    events = RunEvents(workspace, models, runtime, asset_keys(workspace, settings.asset_key_mode))
+    events = RunEvents(workspace, models, runtime, asset_keys(workspace, settings.asset_key))
     events.start()
     try:
         if reads_answers(workspace, [model.name for model in models.values()]):
@@ -839,7 +839,7 @@ def build_workspace_asset_specs(
     workspace = load_workspace(project_root, settings)
     if workspace is None:
         return []
-    mode = settings.asset_key_mode
+    mode = settings.asset_key
     keys = asset_keys(workspace, mode)
     models = {keys[model.name]: model for model in workspace.models}
 

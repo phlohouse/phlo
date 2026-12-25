@@ -85,6 +85,18 @@ def test_translate_check_only_passes_check_without_an_output_directory(
     assert args == ["translate", "--from", "dbt", "--check"]
 
 
+def test_translate_asks_the_engine_for_json(
+    tmp_path: Path, dbt_project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _capture(monkeypatch)
+
+    translate_dbt_project(
+        tmp_path, TransformSettings(_project_root=tmp_path), check_only=True, as_json=True
+    )
+
+    assert calls[0][0] == ["--json", "translate", "--from", "dbt", "--check"]
+
+
 def test_translate_requires_a_dbt_project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _capture(monkeypatch)
 
