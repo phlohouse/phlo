@@ -2706,8 +2706,11 @@ async def _scoped_operation_node(
     node = await _repository_node(
         asset_id, repository_location, repository_name, _PARTITIONS_AT_ONCE
     )
-    first = page = node.get("partitionKeyConnection")
-    while isinstance(first, dict) and page.get("hasMore"):
+    first = node.get("partitionKeyConnection")
+    if not isinstance(first, dict):
+        return node
+    page = first
+    while page.get("hasMore"):
         cursor = page.get("cursor")
         following = await _repository_node(
             asset_id, repository_location, repository_name, _PARTITIONS_AT_ONCE, cursor
