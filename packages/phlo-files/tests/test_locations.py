@@ -204,5 +204,17 @@ def test_sftp_passes_only_what_paramiko_accepts(monkeypatch):
     monkeypatch.setattr(sftp, "SFTPFileSystem", fake)
     FsspecLocation("sftp://partner@sftp.example.com:2222/out", {"password": "pw"}, {})
     assert opened["host"] == "sftp.example.com"
+    assert opened["skip_instance_cache"] is True  # Never a connection an earlier run lost.
     assert (opened["username"], opened["password"], opened["port"]) == ("partner", "pw", 2222)
     assert not any(key.startswith("gss_") for key in opened)
+
+
+def test_a_folder_may_have_brackets_in_its_name(tmp_path):
+    """Read as a glob pattern, "scans [2026]" names a folder that does not exist."""
+    folder = tmp_path / "scans [2026]" / "a"
+    folder.mkdir(parents=True)
+    (folder / "one.txt").write_text("1")
+    (folder / ".part").write_text("half of a download")
+    location = FsspecLocation("scans [2026]", {}, {}, root=tmp_path)
+    assert [item.path for item in location.list()] == ["a/one.txt"]
+    assert location.read("a/one.txt") == b"1"

@@ -81,6 +81,9 @@ ERROR = "error"
 TOO_LARGE = "too_large"
 DELETED = "deleted"
 
+# The version of a file whose bytes phlo may not read.
+UNREADABLE = "unreadable"
+
 
 def file_id(source: str, path: str) -> str:
     """Return the stable id of a file: the same path in the same source keeps its id."""
@@ -216,8 +219,10 @@ class FilesSource:
         behind = sorted(
             path
             for path, entry in catalogue.items()
-            if entry.get("status") == PARSED and content.get(path) != entry.get("version")
+            if entry.get("status") == PARSED and content.get(path) != _reading(entry)
         )
+        if any(self._read_differently(item, catalogue) for item in listing if item.path in known):
+            behind.append("parsers")
         if current == known and not behind:
             return None
         digest = hashlib.sha256(_json([sorted(current.items()), behind]).encode()).hexdigest()
@@ -245,6 +250,8 @@ class FilesSource:
                     and before is not None
                     and before.get("status") != DELETED
                     and before.get("fingerprint") == item.fingerprint
+                    and before.get("version") != UNREADABLE
+                    and not self._read_differently(item, previous)
                 )
                 if unchanged:
                     _carry(previous, entries, item.path)
@@ -284,7 +291,22 @@ class FilesSource:
                 now,
             )
             return
-        data = location.read(item.path)
+        try:
+            data = location.read(item.path)
+        except FileNotFoundError:
+            # Gone since it was listed. The next run no longer lists it.
+            if item.path in previous:
+                _carry(previous, entries, item.path)
+            return
+        except PermissionError as exc:
+            # One closed file must not keep all the others out. Every run tries it again.
+            before = previous.get(item.path) or {}
+            if before.get("version") == UNREADABLE:
+                _carry(previous, entries, item.path)
+                return
+            error = f"{type(exc).__name__}: the file cannot be opened"
+            yield self._row(visit, UNREADABLE, None, {}, ERROR, error, previous, entries, now)
+            return
         version = hashlib.sha256(data).hexdigest()
         before = previous.get(item.path)
         if (
@@ -292,6 +314,7 @@ class FilesSource:
             and before is not None
             and before.get("status") != DELETED
             and before.get("version") == version
+            and not self._read_differently(item, previous)
         ):
             # Touched, not changed: remember the new fingerprint, write nothing.
             _carry(previous, entries, item.path)
@@ -363,6 +386,45 @@ class FilesSource:
         for path in sorted(old_children - new_children):
             yield from self._delete(path, previous, entries, now)
 
+    def _read_differently(self, item: ListedFile, previous: Mapping[str, Any]) -> bool:
+        """Whether an unchanged file would now be read by another parser, or read at all.
+
+        A parser package was installed or upgraded, or ``parsers`` or
+        ``max_file_bytes`` was changed, since the file was catalogued.
+        """
+        before = previous[item.path]
+        if before.get("status") == TOO_LARGE:
+            return item.size is not None and item.size <= self.config.max_file_bytes
+        if item.size is not None and item.size > self.config.max_file_bytes:
+            return False
+        info = FileInfo(path=item.path, name=item.name, media_type=item.media_type, size=item.size)
+        tree = [(info, before), *self._children(item.path, previous)]
+        return any(self._other_parser(info, entry) for info, entry in tree)
+
+    def _children(
+        self, path: str, previous: Mapping[str, Any]
+    ) -> Iterator[tuple[FileInfo, Mapping[str, Any]]]:
+        for child, entry in previous.items():
+            if child.startswith(f"{path}#") and entry.get("status") not in (DELETED, TOO_LARGE):
+                yield (
+                    FileInfo(
+                        path=child,
+                        name=str(entry.get("name") or posixpath.basename(child)),
+                        media_type=str(entry.get("media_type") or media_type_for(child)),
+                    ),
+                    entry,
+                )
+
+    def _other_parser(self, info: FileInfo, entry: Mapping[str, Any]) -> bool:
+        parser = self.registry.choose(info, self.config.parsers)
+        if parser is None:
+            # Its parser was removed. What was read stays.
+            return False
+        # State written before parser versions were kept says nothing about them.
+        return parser.name != entry.get("parser") or parser.version != entry.get(
+            "parser_version", parser.version
+        )
+
     def _hook_metadata(self, info: FileInfo, metadata: Mapping[str, Any]) -> Mapping[str, Any]:
         hook = self.config.hook
         if hook is None or not inspect.signature(hook).parameters:
@@ -400,6 +462,7 @@ class FilesSource:
             "name": visit.info.name,
             "media_type": visit.info.media_type,
             "parser": parser.name if parser else None,
+            "parser_version": parser.version if parser else None,
         }
         return {
             "file_id": file_id(self.config.name, visit.path),
@@ -468,12 +531,12 @@ class FilesSource:
             path: version
             for path, version in done.items()
             if catalogue.get(path, {}).get("status") == PARSED
-            and catalogue[path].get("version") == version
+            and _reading(catalogue[path]) == version
         }
         pending = {
             path
             for path, entry in catalogue.items()
-            if entry.get("status") == PARSED and entries.get(path) != entry.get("version")
+            if entry.get("status") == PARSED and entries.get(path) != _reading(entry)
         }
         if pending:
             location = self.open()
@@ -530,10 +593,10 @@ class FilesSource:
                         f"{type(exc).__name__}: {exc}",
                         None,
                     )
-                    entries[path] = entry.get("version")
+                    entries[path] = _reading(entry)
                 continue
             if wanted:
-                entries[path] = entry.get("version")
+                entries[path] = _reading(entry)
             if depth < MAX_DEPTH:
                 used: set[str] = set()
                 for child in parsed.children:
@@ -587,6 +650,14 @@ class FilesSource:
             "record": record,
             "extracted_at": _now(),
         }
+
+
+def _reading(entry: Mapping[str, Any]) -> str:
+    """Name a file's version and the parser that read it: what its content rows came from."""
+    version = str(entry.get("version"))
+    if entry.get("parser_version") is None:
+        return version  # State written before parser versions were kept.
+    return f"{version} {entry.get('parser')} {entry['parser_version']}"
 
 
 def _carry(previous: dict[str, Any], entries: dict[str, Any], path: str) -> None:

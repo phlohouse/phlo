@@ -11,8 +11,11 @@ from __future__ import annotations
 import csv
 import email
 import email.policy
+import gzip
 import io
 import json
+import math
+import posixpath
 import re
 import zipfile
 from collections.abc import Iterator, Mapping
@@ -84,6 +87,8 @@ def plain(value: Any) -> Any:
         return {str(key): plain(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [plain(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return None  # JSON has no NaN or Infinity, and an engine refuses the whole record.
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     return str(value)
@@ -165,7 +170,10 @@ class DelimitedParser(_Base):
     def parse(self, data: bytes, file: FileInfo) -> Parsed:
         text = decode_text(data)
         delimiter = "\t" if file.extension in {".tsv", ".tab"} else self._sniff(text)
-        reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+        # Python refuses a cell over 131,072 characters unless told otherwise.
+        csv.field_size_limit(max(csv.field_size_limit(), 2**31 - 1))
+        # newline="" leaves line endings to the CSV reader, as its documentation asks.
+        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
         header = next(reader, None) or []
         columns = _unique_columns(header)
         return Parsed(
@@ -236,7 +244,8 @@ class JsonParser(_Base):
 
     @staticmethod
     def _lines(text: str) -> Iterator[Part]:
-        for position, line in enumerate(text.splitlines(), start=1):
+        # Not splitlines(): it also breaks at characters that may stand inside a value.
+        for position, line in enumerate(text.split("\n"), start=1):
             if line.strip():
                 yield Part("record", "lines", position, record=_as_record(json.loads(line)))
 
@@ -542,10 +551,16 @@ class EmailParser(_Base):
         for index, attachment in enumerate(message.iter_attachments(), start=1):
             if len(children) >= MAX_CHILDREN:
                 break
-            payload = attachment.get_payload(decode=True)
+            name = attachment.get_filename() or f"attachment-{index}"
+            if attachment.get_content_type() == "message/rfc822":
+                # A forwarded message holds a message, not encoded bytes.
+                forwarded: Any = attachment.get_payload(0)
+                payload: Any = forwarded.as_bytes()
+                name = name if name.lower().endswith(".eml") else f"{name}.eml"
+            else:
+                payload = attachment.get_payload(decode=True)
             if not isinstance(payload, bytes):
                 continue
-            name = attachment.get_filename() or f"attachment-{index}"
             children.append(
                 ChildFile(
                     name=name.replace("/", "_"),
@@ -561,7 +576,12 @@ class EmailParser(_Base):
         body = message.get_body(preferencelist=("plain", "html"))
         if body is None:
             return
-        content = body.get_content()
+        try:
+            content = body.get_content()
+        except (LookupError, UnicodeError):
+            # The message names an encoding Python does not know.
+            payload = body.get_payload(decode=True)
+            content = decode_text(payload) if isinstance(payload, bytes) else None
         if not isinstance(content, str):
             return
         if body.get_content_subtype() == "html":
@@ -595,6 +615,25 @@ class ZipParser(_Base):
         )
 
 
+class GzipParser(_Base):
+    """A gzip file: what it holds becomes a child file, parsed by its own parser."""
+
+    max_content_bytes = 256 * 1024 * 1024
+
+    def __init__(self) -> None:
+        super().__init__(
+            "gzip", frozenset({".gz"}), frozenset({"application/gzip", "application/x-gzip"})
+        )
+
+    def parse(self, data: bytes, file: FileInfo) -> Parsed:
+        with gzip.open(io.BytesIO(data)) as stream:
+            content = stream.read(self.max_content_bytes + 1)
+        if len(content) > self.max_content_bytes:
+            raise ValueError(f"holds more than {self.max_content_bytes} bytes")
+        name = posixpath.splitext(file.name)[0] or file.name
+        return Parsed(children=[ChildFile(name=name, data=content)])
+
+
 def builtin_parsers() -> list[FileParser]:
     """Return the parsers that ship with phlo-files (the entry point loads this)."""
     return [
@@ -610,4 +649,5 @@ def builtin_parsers() -> list[FileParser]:
         ImageParser(),
         EmailParser(),
         ZipParser(),
+        GzipParser(),
     ]
