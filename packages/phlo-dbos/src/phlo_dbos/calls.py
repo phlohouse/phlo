@@ -16,6 +16,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from phlo.exceptions import redact_sensitive_text
+
 GRACE_SECONDS = 10.0
 
 
@@ -35,7 +37,7 @@ class StepFailed(RuntimeError):
     """
 
     def __init__(self, message: str, retryable: bool = True) -> None:
-        message = _COLOUR.sub("", message).strip()
+        message = redact_sensitive_text(_COLOUR.sub("", message)).strip()
         super().__init__(message, retryable)
         self.message = message
         self.retryable = retryable

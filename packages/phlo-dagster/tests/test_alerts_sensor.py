@@ -119,14 +119,19 @@ def test_failed_run_and_failed_check_alert_once(recorder, storage, tmp_path) -> 
         assert len(recorder.events) == 2
 
 
-def test_cursor_does_not_advance_when_delivery_fails(recorder) -> None:
+def _wait_is_over(monkeypatch) -> None:
+    monkeypatch.setattr("phlo.alerts.outbox._FIRST_WAIT", timedelta(0))
+
+
+def test_an_alert_that_did_not_arrive_is_sent_on_a_later_tick(recorder, monkeypatch) -> None:
+    _wait_is_over(monkeypatch)
     with dg.instance_for_test() as instance:
         cursor = _tick(instance, None)
         broken_job.execute_in_process(instance=instance, raise_on_error=False)
         recorder.fail = True
-        with pytest.raises(AlertDeliveryError):
-            _tick(instance, cursor)
+        cursor = _tick(instance, cursor)
         recorder.fail = False
+        cursor = _tick(instance, cursor)
         _tick(instance, cursor)
         assert [event.kind for event in recorder.events] == ["run_failed"]
         assert json.loads(cursor)["runs"] >= 0
@@ -175,15 +180,33 @@ def test_late_table_alerts_once_per_late_spell(recorder, dated_assets) -> None:
         assert len(recorder.events) == 1
 
 
-def test_a_late_table_is_sent_again_when_delivery_failed(recorder, dated_assets) -> None:
+def test_every_failed_check_is_sent_however_many_there_are(recorder) -> None:
+    many = [dg.AssetCheckSpec(name=f"check_{number}", asset="orders") for number in range(150)]
+
+    @dg.multi_asset_check(specs=many)
+    def broken_checks():
+        for spec in many:
+            yield dg.AssetCheckResult(asset_key=spec.asset_key, check_name=spec.name, passed=False)
+
+    with dg.instance_for_test() as instance:
+        cursor = _tick(instance, None)
+        dg.materialize([orders, broken_checks], instance=instance)
+        cursor = _tick(instance, cursor)
+        _tick(instance, cursor)
+        assert len(recorder.events) == 150
+
+
+def test_a_late_table_is_sent_again_when_delivery_failed(
+    recorder, dated_assets, monkeypatch
+) -> None:
+    _wait_is_over(monkeypatch)
     with dg.instance_for_test() as instance:
         for key in ("late", "fresh"):
             _materialized(instance, key, 5)
         recorder.fail = True
-        with pytest.raises(AlertDeliveryError):
-            _tick(instance, None)
+        cursor = _tick(instance, None)
         recorder.fail = False
-        _tick(instance, None)
+        _tick(instance, cursor)
         assert [event.subject for event in recorder.events] == ["late"]
 
 

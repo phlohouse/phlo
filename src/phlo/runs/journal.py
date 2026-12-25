@@ -31,7 +31,10 @@ from pathlib import Path
 from typing import Any
 
 from phlo.config.env import resolve_project_root
+from phlo.logging_context import get_logger
 from phlo.runs.code_version import CodeVersion, from_attributes
+
+logger = get_logger(__name__)
 
 DEFAULT_RETENTION_DAYS = 14
 _SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
@@ -122,6 +125,7 @@ class RunJournalDrain:
         self._fh: Any = None
         self._pid: int | None = None
         self._broken = False
+        self._cut_off = False
         try:
             _make_dir(root)
             prune(root, keep_days=keep_days)
@@ -147,16 +151,34 @@ class RunJournalDrain:
         if self._broken or not payloads:
             return
         with self._lock:
-            try:
-                handle = self._handle()
-                for payload in payloads:
-                    handle.write(payload if payload.endswith(b"\n") else payload + b"\n")
-                # Flushed per batch so a reader following the file sees a
-                # step while it is still running.
-                handle.flush()
-            except OSError:
-                # A journal that cannot be written must not fail the run.
-                self._broken = True
+            problem = self._write(payloads)
+            news, self._cut_off = problem is not None and not self._cut_off, problem is not None
+        if news:
+            # Said once, and not while holding the lock: a log line is an event too.
+            logger.warning("run_journal_not_written", error=str(problem))
+
+    def _write(self, payloads: Sequence[bytes]) -> OSError | None:
+        """Write whole lines. A journal that cannot be written must not fail the run.
+
+        The next events try again: a full disk may have room by then.
+        """
+        try:
+            handle = self._handle()
+            if self._cut_off:
+                # The last line may have been written in part.
+                handle.write(b"\n")
+            for payload in payloads:
+                handle.write(payload if payload.endswith(b"\n") else payload + b"\n")
+            # Flushed per batch so a reader following the file sees a
+            # step while it is still running.
+            handle.flush()
+        except OSError as exc:
+            if self._fh is not None:
+                with contextlib.suppress(OSError):
+                    self._fh.close()
+            self._fh = None
+            return exc
+        return None
 
     def emit_batch(self, events: Sequence[Any]) -> None:
         """Append each event as one line."""
@@ -301,6 +323,8 @@ class RunSummary:
     failed: bool = False
     finished: bool = False
     cancelled: bool = False
+    # Without a word for so long that a failed step is taken as its end.
+    silent: bool = False
     errors: int = 0
     events: int = 0
     private: bool = False
@@ -311,19 +335,51 @@ class RunSummary:
         """``cancelled``, ``failed``, ``ok`` or ``running``."""
         if self.cancelled:
             return "cancelled"
-        if self.failed:
+        if self.failed and (self.finished or self.silent):
             return "failed"
         return "ok" if self.finished else "running"
 
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for ``--json``."""
         plain = {**self.__dict__, "status": self.status}
-        del plain["version"]
+        del plain["version"], plain["silent"]
         return {
             **plain,
             "code_version": self.version.mark if self.version else None,
             "code_version_name": self.version.name if self.version else None,
         }
+
+
+# A run that gave no verdict is over once nothing in it is open and it has been
+# quiet for this long: between two steps, a run is quiet for a moment too.
+SETTLES_AFTER = timedelta(seconds=60)
+# A run with open work is taken as over after this long without a word.
+SILENT_AFTER = timedelta(minutes=15)
+
+
+def quiet_for(ended_at: str, now: datetime | None = None) -> timedelta:
+    """How long ago a run last wrote something."""
+    try:
+        last = datetime.fromisoformat(ended_at)
+    except ValueError:
+        return timedelta(0)
+    return (now or datetime.now(UTC)) - last
+
+
+def is_operation(event: Mapping[str, Any]) -> bool:
+    """An operation owns its span: it has a duration, or it is a step or stage."""
+    if event.get("event") in {"pipeline.step", "pipeline.stage"}:
+        return True
+    return event.get("duration_ms") is not None and event.get("event") != "application.log"
+
+
+def _note_span(open_spans: dict[str, set[str]], event: Mapping[str, Any], run_id: str) -> None:
+    """Keep which work of a run has begun and not reported a result."""
+    span = (event.get("correlation") or {}).get("span_id")
+    if event.get("event") == "work.started":
+        open_spans.setdefault(run_id, set()).add(str(span))
+    elif span and is_operation(event):
+        open_spans.setdefault(run_id, set()).discard(str(span))
 
 
 _DOWN = {"out_of_memory", "killed", "died"}
@@ -382,7 +438,7 @@ def _note_lost(runs: Mapping[str, RunSummary], lost: Mapping[str, set[str]]) -> 
         if summary is None:
             continue
         if "out_of_memory" in actions or (not summary.finished and actions & _DOWN):
-            summary.failed = True
+            summary.failed = summary.silent = True
 
 
 def list_runs(
@@ -399,6 +455,8 @@ def list_runs(
     verdicts: set[str] = set()
     worked: set[str] = set()
     on_a_copy: set[str] = set()
+    stepped: set[str] = set()
+    open_spans: dict[str, set[str]] = {}
     for event in iter_events(root, since=since):
         run_id = event_run_id(event)
         if run_id is None:
@@ -422,6 +480,7 @@ def list_runs(
             worked.add(run_id)
         summary = runs.setdefault(run_id, RunSummary(run_id=run_id))
         asset = _note_event(summary, event)
+        _note_span(open_spans, event, run_id)
         if name in _STEP_EVENTS:
             failed = event.get("outcome") == "failure"
             if name == "pipeline.run":
@@ -434,10 +493,17 @@ def list_runs(
                 attributes = event.get("attributes") or {}
                 step = str(asset or attributes.get("step") or attributes.get("dagster_op") or "")
                 last_step_failed[(run_id, step)] = failed
-                summary.finished = True
+                stepped.add(run_id)
     for (run_id, _step), failed in last_step_failed.items():
         if failed:
             runs[run_id].failed = True
+    now = datetime.now(UTC)
+    for run_id in runs.keys() - verdicts:
+        quiet = quiet_for(runs[run_id].ended_at, now)
+        runs[run_id].silent = quiet >= SILENT_AFTER
+        runs[run_id].finished = (
+            run_id in stepped and not open_spans.get(run_id) and quiet >= SETTLES_AFTER
+        )
     _note_lost(runs, {key: value for key, value in lost.items() if key not in verdicts})
     for run_id in on_a_copy & runs.keys():
         runs[run_id].private = True

@@ -31,7 +31,7 @@ from phlo.infrastructure.container_activity import ContainerActivity, ContainerD
 from phlo.orchestrators.selection import runs_in_container
 from phlo.runs import journal, normal, recorder, services
 from phlo.runs.diff import _amount, _measure_name, _outside, _was, facts_of
-from phlo.runs.journal import short_run_id
+from phlo.runs.journal import SETTLES_AFTER, SILENT_AFTER, short_run_id
 from phlo.runs.tree import RunTree, build_run_tree
 
 DEFAULT_WINDOW = timedelta(hours=1)
@@ -40,8 +40,6 @@ _HISTORY = 30
 _MIN_HISTORY = 3
 _CHANGES_PER_RUN = 3
 _NEW_PER_SERVICE = 3
-# A run with no verdict is taken as over after this long without a word.
-SILENT_AFTER = timedelta(minutes=15)
 _SETTLED = timedelta(minutes=15)
 # An asset counts as regular when its last runs were this evenly spaced.
 _REGULAR_RUNS = 5
@@ -414,7 +412,7 @@ def _unfinished(
     """``running``, ``silent`` or ``over`` for a run that gave no verdict."""
     quiet = now - (normal.parse_time(run.ended_at) or now)
     alive = quiet < SILENT_AFTER or bool(journal.run_hosts(root, run.run_id) & up)
-    if alive and (tree.open_work() or quiet < timedelta(seconds=60)):
+    if alive and (tree.open_work() or quiet < SETTLES_AFTER):
         return "running"
     return "silent" if tree.open_work() else "over"
 

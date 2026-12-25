@@ -54,6 +54,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from phlo.config.telemetry import TelemetryProcessSettings
+from phlo.exceptions import redact_sensitive_text
 from phlo.logging_context import get_logger
 
 logger = get_logger(__name__)
@@ -315,6 +316,7 @@ def configure(**overrides: Any) -> bool:
         from phlo.telemetry_remote import detach_remote_drains
 
         detach_remote_drains(runtime)
+        runtime.enrichers.append(_WithoutSecrets())
         if want_pretty:
             _attach_pretty_drain(runtime)
         if journal_dir is not None:
@@ -366,6 +368,34 @@ def _shutdown_runtime() -> None:
     if runtime is not None and hasattr(runtime, "shutdown"):
         with contextlib.suppress(Exception):
             runtime.shutdown()
+
+
+class _WithoutSecrets:
+    """Takes passwords out of the errors in events before any drain sees them.
+
+    The SDK blanks values by the name of their field. An error is a sentence, and
+    the password in it (a connection string, say) has no field of its own.
+    """
+
+    def enrich(self, builder: Any) -> None:
+        """Clean the event's error and every attribute that holds one."""
+        error = builder.error
+        if hasattr(error, "model_copy"):
+            # Its details hold the errors that caused it, with their own texts.
+            builder.error = error.model_copy(
+                update={name: _clean(value) for name, value in dict(error).items()}
+            )
+        for name, value in builder.attributes.items():
+            if "error" in name:
+                builder.attributes[name] = _clean(value)
+
+
+def _clean(value: Any) -> Any:
+    if isinstance(value, str):
+        return redact_sensitive_text(value)
+    if isinstance(value, dict):
+        return {key: _clean(each) for key, each in value.items()}
+    return [_clean(each) for each in value] if isinstance(value, list) else value
 
 
 def _attach_pretty_drain(runtime: Any) -> None:
