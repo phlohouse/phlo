@@ -14,6 +14,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from phlo.capabilities.export_destinations import json_nested_columns
 from phlo.exceptions import PhloConfigError
+from phlo.operations.arrow_types import is_number, to_decimal
 
 _WRAPPERS = ("Nullable(", "LowCardinality(")
 _ARROW_TYPES = {
@@ -218,6 +219,8 @@ def _converted(column: pa.ChunkedArray, target: TableColumn, table_name: str) ->
     if wanted is None or wanted == column.type:
         return column
     try:
+        if pa.types.is_decimal(wanted) and is_number(column.type):
+            return to_decimal(column, wanted)
         return column.cast(wanted, safe=True)
     except (pa.ArrowInvalid, pa.ArrowNotImplementedError) as exc:
         raise ValueError(

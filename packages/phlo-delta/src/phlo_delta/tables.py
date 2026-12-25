@@ -34,6 +34,7 @@ import pyarrow.parquet as pq
 from phlo.exceptions import PhloConfigError
 from phlo.helpers import deduplicate_arrow_by_unique_key
 from phlo.logging import get_logger
+from phlo.operations.arrow_types import exact_decimals
 
 from phlo_delta.settings import get_settings
 
@@ -195,7 +196,7 @@ def append_to_table(
     """
     table_uri = _resolve_table_uri(table_name)
     opts = _default_storage_options(storage_options)
-    _delta_table_cls, write_deltalake = _load_deltalake()
+    delta_table_cls, write_deltalake = _load_deltalake()
     source_path = str(data_path)
     source_row_count = 0
     rows_inserted = 0
@@ -210,6 +211,10 @@ def append_to_table(
         arrow_table = _read_parquet(data_path)
         source_row_count = len(arrow_table)
 
+        if delta_table_cls.is_deltatable(table_uri, storage_options=opts):
+            arrow_table = _with_exact_decimals(
+                delta_table_cls(table_uri, storage_options=opts), arrow_table, table_name
+            )
         write_deltalake(
             table_uri,
             arrow_table,
@@ -253,6 +258,11 @@ def _refuse_new_columns(table: DeltaTable, incoming: pa.Schema, table_name: str)
             message=f"The data has column(s) that {table_name} does not have: {', '.join(new)}",
             suggestions=["Add the columns to the table, or leave them out of the data"],
         )
+
+
+def _with_exact_decimals(table: DeltaTable, incoming: pa.Table, table_name: str) -> pa.Table:
+    """Fit numbers to the decimal columns of ``table``; Delta itself would round them."""
+    return exact_decimals(incoming, pa.schema(table.schema().to_arrow()), table_name=table_name)
 
 
 def merge_to_table(
@@ -333,6 +343,7 @@ def merge_to_table(
 
         dt = delta_table_cls(table_uri, storage_options=opts)
         _refuse_new_columns(dt, arrow_table.schema, table_name)
+        arrow_table = _with_exact_decimals(dt, arrow_table, table_name)
         key = quote_identifier(unique_key)
         merge_result = (
             dt.merge(
@@ -398,7 +409,7 @@ def overwrite_table(
     """
     table_uri = _resolve_table_uri(table_name)
     opts = _default_storage_options(storage_options)
-    _delta_table_cls, write_deltalake = _load_deltalake()
+    delta_table_cls, write_deltalake = _load_deltalake()
     source_path = str(data_path)
     source_row_count = 0
     rows_inserted = 0
@@ -413,6 +424,10 @@ def overwrite_table(
         arrow_table = _read_parquet(data_path)
         source_row_count = len(arrow_table)
 
+        if delta_table_cls.is_deltatable(table_uri, storage_options=opts):
+            arrow_table = _with_exact_decimals(
+                delta_table_cls(table_uri, storage_options=opts), arrow_table, table_name
+            )
         write_deltalake(
             table_uri,
             arrow_table,
