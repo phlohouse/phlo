@@ -32,6 +32,7 @@ from phlo_api.api.operation_controls import (
     MutationDeferred,
     MutationRejected,
     audit_operation,
+    before_change,
     enforce_rate_limit,
     load_operational_settings,
     replay_or_execute_async,
@@ -1339,9 +1340,10 @@ async def v1_branch_create(
     action_target = f"{auth['subject']}:{env}:{name}<-{from_ref}"
 
     async def execute() -> dict[str, Any]:
-        if await _reference(name) is not None:
-            raise MutationDeferred(status_code=409, detail="Branch already exists.")
-        source = await _scoped_reference(from_ref, env, target_config)
+        with before_change():
+            if await _reference(name) is not None:
+                raise MutationDeferred(status_code=409, detail="Branch already exists.")
+            source = await _scoped_reference(from_ref, env, target_config)
         await _nessie(
             "POST",
             "/api/v1/trees/tree",
@@ -1402,9 +1404,12 @@ async def v1_branch_delete(
     action_target = f"{auth['subject']}:{env}:{name}@{payload.expected_hash}"
 
     async def execute() -> dict[str, Any]:
-        branch = await _scoped_reference(name, env, target_config, branch_only=True)
-        if branch.hash != payload.expected_hash:
-            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
+        with before_change():
+            branch = await _scoped_reference(name, env, target_config, branch_only=True)
+            if branch.hash != payload.expected_hash:
+                raise MutationDeferred(
+                    status_code=409, detail="Branch head changed; reload and retry."
+                )
         await _nessie(
             "DELETE",
             f"/api/v1/trees/branch/{quote(branch.name, safe='')}",
@@ -1468,23 +1473,26 @@ async def v1_branch_rebase(
     )
 
     async def execute() -> dict[str, Any]:
-        source = await _scoped_reference(source_name, env, target_config, branch_only=True)
-        target = await _scoped_reference(target_name, env, target_config)
-        if (
-            source.hash != payload.expected_source_hash
-            or target.hash != payload.expected_target_hash
-        ):
-            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
-        source_history, target_history = await asyncio.gather(
-            _history(source.name, source.hash, limit=_HISTORY_LIMIT),
-            _history(target.name, target.hash, limit=_HISTORY_LIMIT),
-        )
-        split = _split(source_history, target_history)
-        if split is None:
-            raise MutationDeferred(
-                status_code=409, detail="Branches have no known common ancestor."
+        with before_change():
+            source = await _scoped_reference(source_name, env, target_config, branch_only=True)
+            target = await _scoped_reference(target_name, env, target_config)
+            if (
+                source.hash != payload.expected_source_hash
+                or target.hash != payload.expected_target_hash
+            ):
+                raise MutationDeferred(
+                    status_code=409, detail="Branch head changed; reload and retry."
+                )
+            source_history, target_history = await asyncio.gather(
+                _history(source.name, source.hash, limit=_HISTORY_LIMIT),
+                _history(target.name, target.hash, limit=_HISTORY_LIMIT),
             )
-        source_ahead = split.ahead
+            split = _split(source_history, target_history)
+            if split is None:
+                raise MutationDeferred(
+                    status_code=409, detail="Branches have no known common ancestor."
+                )
+            source_ahead = split.ahead
         if not source_ahead:
             await _nessie(
                 "PUT",
@@ -1616,11 +1624,14 @@ async def v1_branch_checks(
     action_target = f"{auth['subject']}:{env}:{branch_name}@{payload.expected_hash}"
 
     async def execute() -> dict[str, Any]:
-        branch = await _scoped_reference(branch_name, env, target, branch_only=True)
-        if branch.hash != payload.expected_hash:
-            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
-        checks = await _premerge_checks(env=env, target=target, branch=branch)
-        result = _check_result(checks)
+        with before_change():
+            branch = await _scoped_reference(branch_name, env, target, branch_only=True)
+            if branch.hash != payload.expected_hash:
+                raise MutationDeferred(
+                    status_code=409, detail="Branch head changed; reload and retry."
+                )
+            checks = await _premerge_checks(env=env, target=target, branch=branch)
+            result = _check_result(checks)
         return {
             "env": env,
             "branch": branch.name,
@@ -1668,58 +1679,61 @@ async def v1_branch_trial_merge(
     )
 
     async def execute() -> dict[str, Any]:
-        source = await _scoped_reference(branch_name, env, target_config, branch_only=True)
-        target = await _scoped_reference(payload.target, env, target_config, branch_only=True)
-        if (
-            source.hash != payload.expected_source_hash
-            or target.hash != payload.expected_target_hash
-        ):
-            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
-        checks = await _premerge_checks(env=env, target=target_config, branch=source)
-        if len(checks) != 3 or any(item.status != "passed" for item in checks):
-            return {
-                "env": env,
-                "operation": operation,
-                "branch": source.name,
-                "target": target.name,
-                "status": "rejected",
-                "source_hash": source.hash,
-                "target_hash": target.hash,
-                "resulting_hash": None,
-                "details": {"checks": [item.model_dump(mode="json") for item in checks]},
-            }
-        trial, prepared, decisions = await _trial_merge_with_resolutions(
-            incident_id=payload.incident_id,
-            env=env,
-            source=source,
-            target=target,
-            message=payload.message,
-        )
-        try:
-            conflicts = _merge_conflict_keys(trial)
-            success = trial.get("wasSuccessful") is True and not conflicts
-            return {
-                "env": env,
-                "operation": operation,
-                "branch": source.name,
-                "target": target.name,
-                "status": "succeeded" if success else "conflict",
-                "source_hash": source.hash,
-                "target_hash": target.hash,
-                "resulting_hash": None,
-                "details": {
-                    "checks": [item.model_dump(mode="json") for item in checks],
-                    "trial_merge": trial,
-                    "conflicts": conflicts,
-                    "schema_decision_ids": [item.id for item in decisions],
-                    "signature_target_version": _decision_signature_version(
-                        source, target, decisions
-                    ),
-                },
-            }
-        finally:
-            if prepared is not None:
-                await prepared.cleanup(_nessie)
+        with before_change():
+            source = await _scoped_reference(branch_name, env, target_config, branch_only=True)
+            target = await _scoped_reference(payload.target, env, target_config, branch_only=True)
+            if (
+                source.hash != payload.expected_source_hash
+                or target.hash != payload.expected_target_hash
+            ):
+                raise MutationDeferred(
+                    status_code=409, detail="Branch head changed; reload and retry."
+                )
+            checks = await _premerge_checks(env=env, target=target_config, branch=source)
+            if len(checks) != 3 or any(item.status != "passed" for item in checks):
+                return {
+                    "env": env,
+                    "operation": operation,
+                    "branch": source.name,
+                    "target": target.name,
+                    "status": "rejected",
+                    "source_hash": source.hash,
+                    "target_hash": target.hash,
+                    "resulting_hash": None,
+                    "details": {"checks": [item.model_dump(mode="json") for item in checks]},
+                }
+            trial, prepared, decisions = await _trial_merge_with_resolutions(
+                incident_id=payload.incident_id,
+                env=env,
+                source=source,
+                target=target,
+                message=payload.message,
+            )
+            try:
+                conflicts = _merge_conflict_keys(trial)
+                success = trial.get("wasSuccessful") is True and not conflicts
+                return {
+                    "env": env,
+                    "operation": operation,
+                    "branch": source.name,
+                    "target": target.name,
+                    "status": "succeeded" if success else "conflict",
+                    "source_hash": source.hash,
+                    "target_hash": target.hash,
+                    "resulting_hash": None,
+                    "details": {
+                        "checks": [item.model_dump(mode="json") for item in checks],
+                        "trial_merge": trial,
+                        "conflicts": conflicts,
+                        "schema_decision_ids": [item.id for item in decisions],
+                        "signature_target_version": _decision_signature_version(
+                            source, target, decisions
+                        ),
+                    },
+                }
+            finally:
+                if prepared is not None:
+                    await prepared.cleanup(_nessie)
 
     outcome = await replay_or_execute_async(
         idempotency_key=key,
@@ -1767,24 +1781,27 @@ async def v1_branch_merge(
     actor = _action_actor(request, auth)
 
     async def execute() -> dict[str, Any]:
-        settings = await to_thread.run_sync(load_operational_settings)
-        source = await _scoped_reference(branch_name, env, target_config, branch_only=True)
-        target = await _scoped_reference(payload.target, env, target_config, branch_only=True)
-        if (
-            settings.require_merge_reason
-            and target.name == target_config.nessie_ref
-            and not payload.message.strip()
-        ):
-            raise MutationDeferred(
-                422,
-                "A non-blank reason is required for merges into the environment base reference.",
-            )
-        if (
-            source.hash != payload.expected_source_hash
-            or target.hash != payload.expected_target_hash
-        ):
-            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
-        checks = await _premerge_checks(env=env, target=target_config, branch=source)
+        with before_change():
+            settings = await to_thread.run_sync(load_operational_settings)
+            source = await _scoped_reference(branch_name, env, target_config, branch_only=True)
+            target = await _scoped_reference(payload.target, env, target_config, branch_only=True)
+            if (
+                settings.require_merge_reason
+                and target.name == target_config.nessie_ref
+                and not payload.message.strip()
+            ):
+                raise MutationDeferred(
+                    422,
+                    "A non-blank reason is required for merges into the environment base reference.",
+                )
+            if (
+                source.hash != payload.expected_source_hash
+                or target.hash != payload.expected_target_hash
+            ):
+                raise MutationDeferred(
+                    status_code=409, detail="Branch head changed; reload and retry."
+                )
+            checks = await _premerge_checks(env=env, target=target_config, branch=source)
         if len(checks) != 3 or any(item.status != "passed" for item in checks):
             return {
                 "env": env,
@@ -1797,13 +1814,14 @@ async def v1_branch_merge(
                 "resulting_hash": None,
                 "details": {"checks": [item.model_dump(mode="json") for item in checks]},
             }
-        trial, prepared, decisions = await _trial_merge_with_resolutions(
-            incident_id=payload.incident_id,
-            env=env,
-            source=source,
-            target=target,
-            message=payload.message,
-        )
+        with before_change():
+            trial, prepared, decisions = await _trial_merge_with_resolutions(
+                incident_id=payload.incident_id,
+                env=env,
+                source=source,
+                target=target,
+                message=payload.message,
+            )
         try:
             conflicts = _merge_conflict_keys(trial)
             if trial.get("wasSuccessful") is not True or conflicts:
@@ -1822,14 +1840,15 @@ async def v1_branch_merge(
                         "conflicts": conflicts,
                     },
                 }
-            current_source, current_target = await asyncio.gather(
-                _scoped_reference(source.name, env, target_config, branch_only=True),
-                _scoped_reference(target.name, env, target_config, branch_only=True),
-            )
-            if current_source.hash != source.hash or current_target.hash != target.hash:
-                raise MutationDeferred(
-                    status_code=409, detail="Branch head changed during pre-merge checks."
+            with before_change():
+                current_source, current_target = await asyncio.gather(
+                    _scoped_reference(source.name, env, target_config, branch_only=True),
+                    _scoped_reference(target.name, env, target_config, branch_only=True),
                 )
+                if current_source.hash != source.hash or current_target.hash != target.hash:
+                    raise MutationDeferred(
+                        status_code=409, detail="Branch head changed during pre-merge checks."
+                    )
             expected = SignatureRequest(
                 signer_subject=actor.subject,
                 meaning=SignatureMeaning.APPROVED,
@@ -1841,10 +1860,11 @@ async def v1_branch_merge(
             )
             from phlo_api.api import v1_admin_identity
 
-            independent_review = (
-                settings.second_gold_reviewer
-                and await _requires_independent_review(request, source, target)
-            )
+            with before_change():
+                independent_review = (
+                    settings.second_gold_reviewer
+                    and await _requires_independent_review(request, source, target)
+                )
             async with _MERGE_LOCK:
                 current_settings = await to_thread.run_sync(load_operational_settings)
                 if current_settings.settings_revision != settings.settings_revision:

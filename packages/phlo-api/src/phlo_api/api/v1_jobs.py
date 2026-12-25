@@ -475,13 +475,15 @@ def _mutation_field(
     typename = value["__typename"]
     if typename == success_type:
         return value
-    if typename.endswith("NotFoundError"):
-        raise NotFoundError(f"{target_type} was not found in the selected environment.")
-    if typename == "UnauthorizedError":
-        raise HTTPException(status_code=403, detail="Dagster denied the requested action.")
     if typename == "PythonError":
         raise BackendUnavailableError("Dagster could not complete the requested action.")
-    raise HTTPException(status_code=422, detail="Dagster rejected the requested action.")
+    # Any other answer is a typed refusal: Dagster started and changed nothing.
+    with operation_controls.before_change():
+        if typename.endswith("NotFoundError"):
+            raise NotFoundError(f"{target_type} was not found in the selected environment.")
+        if typename == "UnauthorizedError":
+            raise HTTPException(status_code=403, detail="Dagster denied the requested action.")
+        raise HTTPException(status_code=422, detail="Dagster rejected the requested action.")
 
 
 def _time(value: Any, *, required: bool = False) -> datetime | None:
@@ -1469,18 +1471,19 @@ async def v1_job_launch(
     action_target = f"{auth['subject']}:{env}:{target.dagster_location}:{job_id}@{target.nessie_ref}:{_digest(payload)}"
 
     async def execute() -> dict[str, Any]:
-        if payload.dry_run:
+        with operation_controls.before_change():
+            if payload.dry_run:
+                _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
+                matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
+                if len(matches) != 1:
+                    raise NotFoundError("Job was not found in the selected environment.")
+                return {"status": "skipped", "message": "Job launch validated; no run was created."}
             _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
             matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
             if len(matches) != 1:
-                raise NotFoundError("Job was not found in the selected environment.")
-            return {"status": "skipped", "message": "Job launch validated; no run was created."}
-        _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
-        matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
-        if len(matches) != 1:
-            raise operation_controls.MutationDeferred(
-                status_code=404, detail="Job was not found in the selected environment."
-            )
+                raise operation_controls.MutationDeferred(
+                    status_code=404, detail="Job was not found in the selected environment."
+                )
         model = active_read_model()
         if model is not None:
             require_feature(model, FEATURE_LAUNCH, "launching runs")
@@ -1609,30 +1612,31 @@ async def v1_schedule_action(
     action_target = f"{auth['subject']}:{env}:{target.dagster_location}:{schedule_id}@{target.nessie_ref}:{_digest(payload)}:{action}"
 
     async def execute() -> dict[str, Any]:
-        _, repositories, _ = await _job_data(request, env, frozenset({"env"}))
-        matches: list[tuple[dict[str, Any], dict[str, Any]]] = []
-        for repo in repositories:
-            matches.extend(
-                (repo, item)
-                for item in [*_inventory(repo, "schedules"), *_automation_sensors(repo)]
-                if item.get("name") == schedule_id
-            )
-        if len(matches) != 1:
-            raise operation_controls.MutationDeferred(
-                status_code=404, detail="Schedule was not found in the selected environment."
-            )
-        repo, schedule = matches[0]
-        automation = "sensorState" in schedule
-        current = _state_status(schedule, "sensorState" if automation else "scheduleState")
-        if current != payload.expected_status:
-            raise operation_controls.MutationDeferred(
-                status_code=409,
-                detail="Schedule state changed; refresh before retrying the action.",
-            )
-        if (action == "pause" and current == "STOPPED") or (
-            action == "resume" and current == "RUNNING"
-        ):
-            return {"status": "accepted", "schedule_status": current, "changed": False}
+        with operation_controls.before_change():
+            _, repositories, _ = await _job_data(request, env, frozenset({"env"}))
+            matches: list[tuple[dict[str, Any], dict[str, Any]]] = []
+            for repo in repositories:
+                matches.extend(
+                    (repo, item)
+                    for item in [*_inventory(repo, "schedules"), *_automation_sensors(repo)]
+                    if item.get("name") == schedule_id
+                )
+            if len(matches) != 1:
+                raise operation_controls.MutationDeferred(
+                    status_code=404, detail="Schedule was not found in the selected environment."
+                )
+            repo, schedule = matches[0]
+            automation = "sensorState" in schedule
+            current = _state_status(schedule, "sensorState" if automation else "scheduleState")
+            if current != payload.expected_status:
+                raise operation_controls.MutationDeferred(
+                    status_code=409,
+                    detail="Schedule state changed; refresh before retrying the action.",
+                )
+            if (action == "pause" and current == "STOPPED") or (
+                action == "resume" and current == "RUNNING"
+            ):
+                return {"status": "accepted", "schedule_status": current, "changed": False}
         model = active_read_model()
         if model is not None:
             require_feature(model, FEATURE_SCHEDULE_TOGGLE, "starting and stopping schedules")
@@ -1740,17 +1744,21 @@ async def _act_on_run(
     action_target = f"{auth['subject']}:{env}:{target.dagster_location}:{run_id}@{target.nessie_ref}:{action}:{_digest(payload)}"
 
     async def execute() -> dict[str, Any]:
-        run, _ = await _run_detail(request, env, run_id, 1)
-        if run.status != payload.expected_status:
-            raise operation_controls.MutationDeferred(
-                status_code=409, detail="Run state changed; refresh before retrying the action."
-            )
-        if run.status not in _ACTION_STATUSES[action]:
-            raise operation_controls.MutationDeferred(
-                status_code=409, detail=f"Run {action} is not valid for its current status."
-            )
-        if payload.dry_run:
-            return {"status": "skipped", "message": f"Run {action} validated; no action was sent."}
+        with operation_controls.before_change():
+            run, _ = await _run_detail(request, env, run_id, 1)
+            if run.status != payload.expected_status:
+                raise operation_controls.MutationDeferred(
+                    status_code=409, detail="Run state changed; refresh before retrying the action."
+                )
+            if run.status not in _ACTION_STATUSES[action]:
+                raise operation_controls.MutationDeferred(
+                    status_code=409, detail=f"Run {action} is not valid for its current status."
+                )
+            if payload.dry_run:
+                return {
+                    "status": "skipped",
+                    "message": f"Run {action} validated; no action was sent.",
+                }
         model = active_read_model()
         if model is not None:
             require_feature(model, FEATURE_RETRY if action == "retry" else FEATURE_CANCEL, action)
