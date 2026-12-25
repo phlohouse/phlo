@@ -7,9 +7,9 @@ Implements the neutral ``SnapshotPromotionCatalog`` contract (see
   at the table's current snapshot, so audit reads the exact candidate
   snapshots while main still hides them from consumers.
 - Writers land rows into the candidate branch with idempotent unique-key
-  semantics: replays of already-present keys are dropped and in-batch
-  duplicates keep their last occurrence, so at-least-once delivery produces
-  no duplicate logical records.
+  semantics: a row replaces the one with its key and in-batch duplicates keep
+  their last occurrence, so at-least-once delivery produces no duplicate
+  logical records.
 - Promotion overwrites main with the audited candidate content in one
   atomic Iceberg commit and records durable release rows before dropping branches
   while advancing a Phlo-controlled release pointer with a compare-and-swap
@@ -301,14 +301,6 @@ class PolarisSnapshotPromotionCatalog:
         metadata_ref = table.metadata.refs.get(ref)
         return int(metadata_ref.snapshot_id) if metadata_ref else None
 
-    def _existing_keys(self, table: Any, ref: str, unique_key: list[str]) -> set[tuple]:
-        """Return the unique-key tuples already present on the candidate branch."""
-        if not unique_key:
-            return set()
-        arrow = table.scan(snapshot_id=self._branch_tip(table, ref)).select(*unique_key).to_arrow()
-        columns = [arrow.column(name).to_pylist() for name in unique_key]
-        return set(zip(*columns, strict=True))
-
     def merge_rows_into_candidate(
         self,
         *,
@@ -317,13 +309,13 @@ class PolarisSnapshotPromotionCatalog:
         rows: list[dict[str, Any]],
         unique_key: list[str] | None = None,
     ) -> dict[str, Any]:
-        """Land rows into the candidate branch with idempotent key semantics.
+        """Land rows into the candidate branch, replacing rows with the same key.
 
-        Rows whose unique key already exists anywhere on the branch (which
-        includes the full table history the branch was created from) are
-        dropped, and in-batch duplicates keep their last occurrence, so
-        replaying a range produces no duplicate logical records. Returns the
-        branch-tip snapshot the audit phase reads.
+        A row whose ``unique_key`` is already on the branch (which includes the
+        full table history the branch was created from) takes that row's place,
+        and in-batch duplicates keep their last occurrence, so replaying a
+        range produces no duplicate logical records. Returns the branch-tip
+        snapshot the audit phase reads.
         """
         if not rows:
             return {"appended": 0, "duplicates_dropped": 0, "snapshot_id": None}
@@ -335,42 +327,26 @@ class PolarisSnapshotPromotionCatalog:
                 suggestions=["Call create_candidate before writing candidate rows."],
             )
 
-        import pyarrow as pa
+        from phlo_iceberg.tables import merge_rows_into_branch
 
         candidate_rows = list(rows)
-        duplicates_dropped = 0
         if unique_key:
-            seen_in_batch: set[tuple] = set()
-            deduped: list[dict[str, Any]] = []
-            for row in reversed(candidate_rows):
+            latest: dict[tuple[Any, ...], dict[str, Any]] = {}
+            for row in rows:
                 key = tuple(row.get(column) for column in unique_key)
-                if key in seen_in_batch:
-                    duplicates_dropped += 1
-                    continue
-                seen_in_batch.add(key)
-                deduped.append(row)
-            deduped.reverse()
-
-            existing = self._existing_keys(table, ref, unique_key)
-            fresh = [
-                row for row in deduped if tuple(row.get(c) for c in unique_key) not in existing
-            ]
-            duplicates_dropped += len(deduped) - len(fresh)
-            candidate_rows = fresh
-
-        if not candidate_rows:
-            return {
-                "appended": 0,
-                "duplicates_dropped": duplicates_dropped,
-                "snapshot_id": self._branch_tip(table, ref),
-            }
-
-        arrow = pa.Table.from_pylist(candidate_rows)
-        table.append(arrow, branch=ref)
+                # Take the key's last place in the batch, not its first.
+                latest.pop(key, None)
+                latest[key] = row
+            # Rows without a key are left for the merge to count and refuse.
+            if not any(None in key for key in latest):
+                candidate_rows = list(latest.values())
+        merge_rows_into_branch(
+            table, candidate_rows, branch=ref, unique_key=unique_key or (), table_name=table_name
+        )
         return {
             "appended": len(candidate_rows),
-            "duplicates_dropped": duplicates_dropped,
-            "snapshot_id": self._branch_tip(table, ref),
+            "duplicates_dropped": len(rows) - len(candidate_rows),
+            "snapshot_id": self._branch_tip(self._open_table(table_name), ref),
         }
 
     # -- SnapshotPromotionCatalog contract ---------------------------------
@@ -465,6 +441,40 @@ class PolarisSnapshotPromotionCatalog:
             prepared.append((row, table, candidate_snapshot, already_written))
         return prepared
 
+    def _published_receipt(
+        self, rows: list[dict[str, Any]], release_id: str, run_id: str, request_fingerprint: str
+    ) -> list[ReleaseRecord]:
+        """The records of a release that is already published, or none.
+
+        Acknowledgement loss must not overwrite tables a second time.
+        """
+        released = [
+            row
+            for row in rows
+            if row.get("kind") == "release" and row.get("release_id") == release_id
+        ]
+        if not released:
+            return []
+        if any(row.get("request_fingerprint") != request_fingerprint for row in released):
+            raise ReleaseConflictError(message="Release ID belongs to a different request.")
+        if self._open_candidate_rows(run_id, rows):
+            # Staged again since: the receipt would hide rows nobody published.
+            raise ReleaseConflictError(
+                message=f"Release {release_id!r} is published, and its run staged new rows.",
+                suggestions=["Promote the new rows under a new release ID, or abort them."],
+            )
+        return [
+            ReleaseRecord(
+                table_name=str(row["table_name"]),
+                snapshot_id=int(row["snapshot_id"]),
+                release_id=release_id,
+                revision=int(row["revision"]),
+                promoted_at=row.get("recorded_at"),
+                run_id=run_id,
+            )
+            for row in released
+        ]
+
     def _promote_candidates(
         self,
         *,
@@ -502,26 +512,9 @@ class PolarisSnapshotPromotionCatalog:
             default=0,
         )
         run_id = run_id_from_namespace(namespace)
-        # Acknowledgement loss must not overwrite tables a second time.
-        released = [
-            row
-            for row in rows
-            if row.get("kind") == "release" and row.get("release_id") == release_id
-        ]
-        if released:
-            if any(row.get("request_fingerprint") != request_fingerprint for row in released):
-                raise ReleaseConflictError(message="Release ID belongs to a different request.")
-            return [
-                ReleaseRecord(
-                    table_name=str(row["table_name"]),
-                    snapshot_id=int(row["snapshot_id"]),
-                    release_id=release_id,
-                    revision=int(row["revision"]),
-                    promoted_at=row.get("recorded_at"),
-                    run_id=run_id,
-                )
-                for row in released
-            ]
+        receipt = self._published_receipt(rows, release_id, run_id, request_fingerprint)
+        if receipt:
+            return receipt
         if get_operational_settings().second_gold_reviewer:
             raise IndependentReviewRequired(
                 "Independent review is required. Snapshot promotion cannot prove non-gold "
@@ -632,6 +625,19 @@ class PolarisSnapshotPromotionCatalog:
                     "status": "released",
                     "recorded_at": promoted_at,
                     "request_fingerprint": request_fingerprint,
+                }
+            )
+            # Close the candidate with its release, so the run can stage again.
+            rows_to_append.append(
+                {
+                    "kind": "candidate",
+                    "table_name": table_name,
+                    "snapshot_id": int(row["snapshot_id"]),
+                    "release_id": release_id,
+                    "revision": row.get("revision"),
+                    "run_id": run_id,
+                    "status": "released",
+                    "recorded_at": promoted_at,
                 }
             )
         rows_to_append.append(

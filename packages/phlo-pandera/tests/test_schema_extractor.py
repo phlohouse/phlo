@@ -8,8 +8,11 @@ ValueError; the extractor satisfies the SchemaExtractor protocol.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
-from pandera.pandas import Field
+from pandera.engines import pandas_engine
+from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series
 from phlo.capabilities.interfaces import SchemaExtractor
 
@@ -104,3 +107,18 @@ class TestPanderaSchemaExtractor:
         assert by_name["price"].dtype == "float64"
         assert by_name["price"].nullable is True
         assert by_name["id"].nullable is False
+
+    def test_a_decimal_keeps_the_size_it_sets(self):
+        class Prices(DataFrameModel):
+            price: Decimal
+            fee: pandas_engine.Decimal | None = Field(
+                nullable=True, dtype_kwargs={"precision": 10, "scale": 2}
+            )
+            tax: pandas_engine.Decimal = Field(dtype_kwargs={"precision": 12, "scale": 4})
+
+        result = PanderaSchemaExtractor().extract(Prices)
+        assert {field.name: field.dtype for field in result.fields} == {
+            "price": "decimal(38,9)",
+            "fee": "decimal(10,2)",
+            "tax": "decimal(12,4)",
+        }

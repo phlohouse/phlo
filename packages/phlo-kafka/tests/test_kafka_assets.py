@@ -53,6 +53,69 @@ def test_legacy_stager_default_keeps_existing_call_signature():
     assert created == [("raw.events", ["id", "extra"])]
 
 
+def _stage(monkeypatch, tmp_path, unique_key, batches):
+    """Stage batches into a real Iceberg table and return its rows."""
+    from phlo_iceberg.resource import IcebergResource
+    from pyiceberg.catalog.sql import SqlCatalog
+
+    from phlo_kafka.assets import _make_stager
+
+    (tmp_path / "warehouse").mkdir()
+    catalog = SqlCatalog(
+        "kafka",
+        uri=f"sqlite:///{tmp_path / 'catalog.db'}",
+        warehouse=(tmp_path / "warehouse").as_uri(),
+    )
+    for module in ("tables", "resource", "catalog"):
+        monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
+    config = KafkaConsumerConfig("events", "raw", "events", "raw.events", unique_key)
+    stager = _make_stager(config, None, IcebergResource(ref="main"))
+    for batch in batches:
+        stager("checkpoint", batch)
+    rows = catalog.load_table("raw.events").scan().to_arrow().to_pylist()
+    catalog.engine.dispose()
+    return rows
+
+
+def test_two_key_columns_identify_a_record_together(monkeypatch, tmp_path):
+    rows = _stage(
+        monkeypatch,
+        tmp_path,
+        ["site", "id"],
+        [
+            [{"site": "a", "id": 1, "v": "old"}, {"site": "b", "id": 1, "v": "old"}],
+            [{"site": "a", "id": 1, "v": "new"}],
+        ],
+    )
+    assert sorted((row["site"], row["id"], row["v"]) for row in rows) == [
+        ("a", 1, "new"),
+        ("b", 1, "old"),
+    ]
+
+
+def test_the_last_record_of_a_key_in_one_batch_wins(monkeypatch, tmp_path):
+    rows = _stage(
+        monkeypatch,
+        tmp_path,
+        ["id"],
+        [[{"id": 1, "v": "a"}, {"id": 2, "v": "b"}, {"id": 1, "v": "c"}]],
+    )
+    assert {row["id"]: row["v"] for row in rows} == {1: "c", 2: "b"}
+
+
+def test_a_field_that_only_a_later_record_has_is_kept(monkeypatch, tmp_path):
+    rows = _stage(monkeypatch, tmp_path, ["id"], [[{"id": 1}, {"id": 2, "extra": "x"}]])
+    assert {row["id"]: row["extra"] for row in rows} == {1: None, 2: "x"}
+
+
+def test_two_key_columns_need_a_store_that_merges_on_both():
+    from phlo_kafka.assets import _make_stager
+
+    config = KafkaConsumerConfig("events", "raw", "events", "raw.events", ["site", "id"])
+    with pytest.raises(PhloConfigError, match="site, id, but the table store merges on one"):
+        _make_stager(config, None, SimpleNamespace())
+
+
 def test_stager_rejects_misadvertised_provider_before_staging():
     from phlo.capabilities.interfaces import TableStoreSupport
 

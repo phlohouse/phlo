@@ -11302,6 +11302,22 @@
           "options": [],
           "required": false,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Register the tables that migrate-from-nessie lists, instead of only listing them.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "confirm",
+          "nargs": 1,
+          "options": [
+            "--confirm"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },

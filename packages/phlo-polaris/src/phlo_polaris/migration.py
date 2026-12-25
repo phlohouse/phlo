@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import quote
 
 from phlo.config.env import load_project_env
 from phlo.config.secrets import require_secret
@@ -59,7 +60,7 @@ def _load_source_catalog() -> Any:
         name="polaris_migration_source_nessie",
         **{
             "type": "rest",
-            "uri": f"http://{host}:{port}/iceberg/{ref}",
+            "uri": f"http://{host}:{port}/iceberg/{quote(ref, safe='')}",
             "warehouse": "warehouse",
             "s3.endpoint": access.endpoint,
             "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
@@ -132,7 +133,7 @@ def import_tables(
         try:
             source_table = source.load_table(identifier)
             target.create_namespace_if_not_exists(entry.namespace)
-            target.register_table(entry.table_name, source_table.metadata_location)
+            target.register_table(identifier, source_table.metadata_location)
             results.append(
                 {
                     "namespace": entry.namespace,

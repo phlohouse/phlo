@@ -84,11 +84,11 @@ class TestNessieTableScanner:
 
         nessie_scanner.list_tables_in_namespace(["bronze", "sub"])
 
-        # Check that namespace was joined with dots in the request path
+        # Iceberg REST joins the levels of a namespace with the unit separator
         from urllib.parse import urlparse
 
         request_url = mock_request.call_args.kwargs["url"]
-        assert urlparse(request_url).path == "/iceberg/v1/namespaces/bronze.sub/tables"
+        assert urlparse(request_url).path == "/iceberg/v1/namespaces/bronze%1Fsub/tables"
 
     @patch("phlo_nessie.catalog_scanner.requests.request")
     def test_get_table_metadata(self, mock_request, nessie_scanner):

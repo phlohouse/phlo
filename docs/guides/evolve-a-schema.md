@@ -11,10 +11,11 @@ You need a project with its services running, and a table in Iceberg or Delta. A
 | Add a column that may be null | Adds it. Old rows read null. |
 | Rename a column | Renames it and keeps the values, if you name both columns with `--rename`. |
 | Accept nulls in a column | Changes the column. |
-| Widen a number, such as 32-bit to 64-bit | Changes the type. |
+| Widen a number, such as 32-bit to 64-bit, or a decimal to more digits | Changes the type. |
 | Drop a column | Warns, then drops it. Old values stay readable through earlier snapshots until those expire. |
 | Stop accepting nulls | Asks for approval. Refused while the column holds nulls. |
-| Change to another type, such as number to text | Asks for approval, and Iceberg then refuses it. Add a new column instead. |
+| Change to another type, such as number to text | Refused, also with approval. Add a new column instead. |
+| Add a column that may not be null | Asks for approval. Refused while the table has rows, because they hold no value for it. |
 
 A change applies completely or not at all.
 
@@ -102,7 +103,7 @@ renames:
 
 ## Change a type
 
-Iceberg changes a type only when every stored value still fits. For any other change, add a column with the new type, fill it from the old one in the ingestion function or a dbt model, move the consumers across, and then drop the old column.
+Iceberg changes a type only from 32-bit to 64-bit, or from a decimal to one with more digits and the same number of decimal places. For any other change, add a column with the new type, fill it from the old one in the ingestion function or a dbt model, move the consumers across, and then drop the old column.
 
 ## Check changes in CI
 

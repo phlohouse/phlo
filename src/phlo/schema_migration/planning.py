@@ -1,15 +1,16 @@
 """Shared schema migration planning over normalized schemas.
 
 Diffing is provider-neutral: dtype widening pairs are lossless, every
-other dtype change classifies as narrowing, and providers can override
-risk/recommendations per change via SchemaPlanningPolicy. Explicit
+other dtype change classifies as narrowing, and providers can override which
+pairs widen, and risk/recommendations per change, via SchemaPlanningPolicy. Explicit
 renames must be injective and reference fields that exist on both
 sides; violations raise SchemaMigrationPlanningError.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from phlo.capabilities.schema import default_classify_change, worst_classification
@@ -26,6 +27,26 @@ _WIDEN_PAIRS = {
 }
 
 
+_DECIMAL = re.compile(r"decimal\((\d+),(\d+)\)")
+
+
+def decimal_size(dtype: str) -> tuple[int, int] | None:
+    """Return the precision and scale of a ``decimal(p,s)`` dtype, or None for another."""
+    match = _DECIMAL.fullmatch(dtype.replace(" ", ""))
+    return (int(match[1]), int(match[2])) if match else None
+
+
+def is_wider_decimal(current: str, desired: str) -> bool:
+    """Whether both are decimals of one scale, and ``desired`` has room for more digits."""
+    old, new = decimal_size(current), decimal_size(desired)
+    return bool(old and new and old[1] == new[1] and old[0] < new[0])
+
+
+def is_lossless_widening(current: str, desired: str) -> bool:
+    """Whether every value of one dtype has an equal value in the other."""
+    return (current, desired) in _WIDEN_PAIRS or is_wider_decimal(current, desired)
+
+
 class SchemaMigrationPlanningError(ValueError):
     """Raised when explicit migration instructions are invalid."""
 
@@ -36,6 +57,8 @@ class SchemaPlanningPolicy:
 
     change_classifications: Mapping[str, str] = field(default_factory=dict)
     recommendations: Mapping[str, str] = field(default_factory=dict)
+    # Which dtype changes the provider can make in place without losing a value.
+    widens: Callable[[str, str], bool] = is_lossless_widening
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,7 +205,7 @@ def _append_field_mutation_changes(
     if current_field.dtype != desired_field.dtype:
         change_type = (
             "widen_type"
-            if (current_field.dtype, desired_field.dtype) in _WIDEN_PAIRS
+            if policy.widens(current_field.dtype, desired_field.dtype)
             else "narrow_type"
         )
         changes.append(

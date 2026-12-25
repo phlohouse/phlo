@@ -266,6 +266,21 @@ def _resolve_promotion_catalog() -> Any:
     return resolution.provider
 
 
+def _last_per_key(records: list[dict[str, Any]], unique_key: list[str]) -> list[dict[str, Any]]:
+    """Keep the last record of each key, all with the same fields.
+
+    A topic holds the records in the order they happened.
+    """
+    latest: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for record in records:
+        key = tuple(record.get(name) for name in unique_key)
+        latest.pop(key, None)
+        latest[key] = record
+    # Arrow takes the columns from the first row alone, so give every row all of them.
+    names = dict.fromkeys(name for record in latest.values() for name in record)
+    return [{name: record.get(name) for name in names} for record in latest.values()]
+
+
 def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
     """Build the staging callable for the active WAP strategy."""
     if catalog is not None:
@@ -281,6 +296,20 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
 
         return stager
 
+    unique_key: str | list[str] = config.unique_key
+    if len(config.unique_key) == 1:
+        (unique_key,) = config.unique_key
+    elif not getattr(getattr(table_store, "support", None), "supports_composite_merge_key", False):
+        raise PhloConfigError(
+            message=(
+                f"Kafka consumer asset {config.name!r} has the unique key "
+                f"{', '.join(config.unique_key)}, but the table store merges on one column."
+            ),
+            suggestions=[
+                "Declare one field as the unique key.",
+                "Use a table store that merges on several columns, such as phlo-iceberg.",
+            ],
+        )
     policy_kwargs = schema_policy_kwargs(
         table_store,
         config.schema_policy,
@@ -297,7 +326,7 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
 
         with tempfile.TemporaryDirectory(prefix="phlo-kafka-stage-") as tmp:
             path = Path(tmp) / "batch.parquet"
-            batch = pa.Table.from_pylist(records)
+            batch = pa.Table.from_pylist(_last_per_key(records, config.unique_key))
             pq.write_table(batch, path)
             # The first batch creates the destination from the records' own
             # schema; later batches go through the merge's schema policy.
@@ -310,7 +339,7 @@ def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):
             result = table_store.merge_parquet(
                 table_name=config.destination_table,
                 data_path=str(path),
-                unique_key=",".join(config.unique_key),
+                unique_key=unique_key,
                 **policy_kwargs,
             )
             observed = table_store.observe_table_state(table_name=config.destination_table)

@@ -245,7 +245,7 @@ def test_compaction_metadata_uses_one_loaded_table_for_snapshot_and_stats(monkey
     get_stats.assert_called_once_with(table_name="raw.events", ref="main", table=table)
 
 
-def test_execute_requires_executor_and_rejects_unsafe_identifier(monkeypatch) -> None:
+def test_execute_requires_executor_and_a_namespaced_name(monkeypatch) -> None:
     resource = _resource(
         monkeypatch,
         [
@@ -259,4 +259,11 @@ def test_execute_requires_executor_and_rejects_unsafe_identifier(monkeypatch) ->
     assert result["retry_safe"] is True
 
     with pytest.raises(ValueError, match="namespace.table"):
-        resource.compact(table_name="raw.events; DROP TABLE other", dry_run=True)
+        resource.compact(table_name="raw.events.other", dry_run=True)
+
+
+def test_a_table_name_iceberg_allows_can_be_compacted(monkeypatch) -> None:
+    resource = _resource(monkeypatch, [(41, {"file_count": 1, "snapshot_count": 1})])
+    result = resource.compact(table_name="raw.2024-events", dry_run=True)
+    assert result["table_name"] == "raw.2024-events"
+    assert result["failure"] is None

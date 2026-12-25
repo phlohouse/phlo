@@ -157,13 +157,27 @@ def test_snapshot_expiry_preflight_failure_never_submits() -> None:
     assert execute.call_count == 1
 
 
+def test_maintenance_quotes_any_table_name() -> None:
+    name = '2024-raw.events; DROP "x"'
+    quoted = '"2024-raw"."events; DROP ""x"""'
+    resource, execute = _resource()
+    resource.compact_table(table_name=name, ref="main", expected_revision=41)
+    assert execute.call_args.args[0] == f"ALTER TABLE {quoted} EXECUTE optimize"
+
+    resource, execute = _resource()
+    resource.expire_snapshots_table(
+        table_name=name, ref="main", expected_revision=41, retention_hours=168, retain_last=5
+    )
+    assert execute.call_args.args[0].startswith(f"ALTER TABLE {quoted} EXECUTE expire_snapshots(")
+
+
 @pytest.mark.parametrize(
     ("table_name", "ref", "expected_error"),
     [
-        ('raw.events; DROP TABLE "other"', "main", "namespace.table"),
+        ("lake.raw.events", "main", "namespace.table"),
         ("raw.events", "dev", "configured for ref"),
     ],
-    ids=["unsafe-identifier", "ref-mismatch"],
+    ids=["not-a-table-name", "ref-mismatch"],
 )
 def test_compaction_rejects_invalid_requests(
     table_name: str, ref: str, expected_error: str

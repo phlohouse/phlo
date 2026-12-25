@@ -1,7 +1,7 @@
 """Tests for Iceberg schema conversion utilities.
 
-Pins the Pandera-to-PyIceberg type mapping (including the Decimal
-fallback), nullable-to-required inversion, description-to-doc transfer,
+Pins the Pandera-to-PyIceberg type mapping (including the size of a
+Decimal), nullable-to-required inversion, description-to-doc transfer,
 sequential field IDs, and the reserved DLT/Phlo metadata fields injected
 at fixed IDs unless disabled.
 """
@@ -10,6 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 import pytest
+from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel, Field
 
 pytest.importorskip("pyiceberg")
@@ -18,6 +19,7 @@ from pyiceberg.types import (
     BinaryType,
     BooleanType,
     DateType,
+    DecimalType,
     DoubleType,
     LongType,
     StringType,
@@ -129,18 +131,24 @@ class TestBasicTypeMapping:
         assert isinstance(schema.fields[0].field_type, BinaryType)
 
     def test_decimal_type_conversion(self):
-        """Test Decimal -> DoubleType conversion (fallback)."""
+        """A Decimal keeps its digits, in the size the field sets or the loader's default."""
 
         class SimpleSchema(DataFrameModel):
             """Pandera schema used for this test case."""
 
             price: Decimal
+            fee: pandas_engine.Decimal = Field(dtype_kwargs={"precision": 10, "scale": 2})
+            tax: pandas_engine.Decimal | None = Field(
+                nullable=True, dtype_kwargs={"precision": 12, "scale": 4}
+            )
 
         schema = pandera_to_iceberg(SimpleSchema, add_dlt_metadata=False, add_phlo_metadata=False)
 
-        assert len(schema.fields) == 1
-        assert schema.fields[0].name == "price"
-        assert isinstance(schema.fields[0].field_type, DoubleType)
+        assert {field.name: field.field_type for field in schema.fields} == {
+            "price": DecimalType(38, 9),
+            "fee": DecimalType(10, 2),
+            "tax": DecimalType(12, 4),
+        }
 
 
 class TestOptionalTypes:
