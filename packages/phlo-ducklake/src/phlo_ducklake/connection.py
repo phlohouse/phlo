@@ -11,6 +11,7 @@ from inside the stack's containers.
 
 from __future__ import annotations
 
+import json
 import os
 import random
 import threading
@@ -31,7 +32,19 @@ from phlo.helpers.sql import quote_identifier
 from phlo_ducklake.settings import DuckLakeSettings, get_settings
 
 # What a version of a table carries when a person made it with SQL, and no run did.
-BY_A_PERSON = '{"changed_with": "sql"}'
+CHANGED_WITH_SQL = {"changed_with": "sql"}
+BY_A_PERSON = json.dumps(CHANGED_WITH_SQL)
+
+
+def by_a_person(extra: object) -> bool:
+    """Whether the note of a commit says that a person made it."""
+    try:
+        note = json.loads(str(extra or "{}"))
+    except ValueError:
+        return False
+    return isinstance(note, dict) and all(
+        note.get(key) == value for key, value in CHANGED_WITH_SQL.items()
+    )
 
 
 def quote_literal(value: str) -> str:

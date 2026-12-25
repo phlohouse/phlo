@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import time
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 
 from phlo.ai_functions.statements import Asker, OnProgress, Stopped, fetch_with, with_answers
@@ -22,11 +22,13 @@ from phlo.capabilities.read_only_query import (
 )
 from phlo.capabilities.resolver import resolve_sql_write
 from phlo.capabilities.sql_write import (
+    BY_THE_STORE,
     READS_ITS_TARGET,
     ChangedBy,
     ChangeKind,
     GivenRows,
     SqlChange,
+    SqlChangeResult,
     SqlWriteEngine,
 )
 from phlo.logging import get_logger
@@ -38,8 +40,9 @@ from phlo_api import engine_columns
 from phlo_api.api.authentication import CURRENT_ROLE
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.checks_after_change import CheckView, TableChecks, checks_said
+from phlo_api.dropped_tables import bring_back, drop_just_made
 from phlo_api.errors import BackendUnavailableError, PhloApiError
-from phlo_api.sql_access import QUERY, DataAccess, QueryDeniedError
+from phlo_api.sql_access import QUERY, DataAccess, QueryDeniedError, require_nothing_hidden
 from phlo_api.v1_contract import Environment, WireModel
 
 logger = get_logger(__name__)
@@ -50,7 +53,7 @@ _CHANGES_ROWS: frozenset[ChangeKind] = frozenset(
     {"insert", "update", "delete", "merge", "truncate"}
 )
 # After any of these the table is still there under its own name, to be checked.
-_CAN_BE_CHECKED = _CHANGES_ROWS | {"create_table", "alter_table"}
+_CAN_BE_CHECKED = _CHANGES_ROWS | {"create_table", "alter_table", "undrop_table"}
 
 
 class ChangeView(WireModel):
@@ -67,6 +70,8 @@ class ChangeView(WireModel):
     written_by: str | None = None
     # The table's version before the change, where its store keeps versions.
     version_before: str | None = None
+    # What brings a dropped table back, where its store still has it.
+    drop_id: str | None = None
     # The query that filled a new table that no model or load writes.
     query: str | None = None
     # How the table's own checks went after the change.
@@ -102,6 +107,7 @@ class PlannedChange:
     written_by: str | None
     table_checks: TableChecks
     version_before: str | None = None
+    drop_id: str | None = None
     rows: int | None = None
     checks: list[CheckView] = field(default_factory=list)
     # What to know about the answers of the ``ai_`` functions in it.
@@ -116,6 +122,7 @@ class PlannedChange:
             rows=self.rows,
             written_by=self.written_by,
             version_before=self.version_before,
+            drop_id=self.drop_id,
             query=self.change.query if self.written_by is None else None,
             checks=self.checks,
         )
@@ -178,11 +185,10 @@ async def plan_change(
     access.require_write(change.changes)
     needs = change.reads | ({change.target} if change.kind in READS_ITS_TARGET else frozenset())
     access.require_read(needs)
-    if nessie_ref == "main" and get_operational_settings().protect_main:
-        raise QueryDeniedError(
-            "Nobody can change main directly in this project. Change it on a branch, and merge that.",
-            code="main_is_protected",
-        )
+    require_open_main(nessie_ref)
+    if change.kind in BY_THE_STORE:
+        # An engine refuses this for the other changes, and none sees this one.
+        require_nothing_hidden(access, change.target)
     written_by, checks = await _writer_of(change, declared)
     return PlannedChange(
         change=change,
@@ -191,7 +197,7 @@ async def plan_change(
         env=env,
         nessie_ref=nessie_ref,
         subject=access.principal.subject,
-        by=ChangedBy(person=_person(access)),
+        by=ChangedBy(person=person(access)),
         written_by=written_by,
         table_checks=TableChecks(
             checks=checks if change.kind in _CAN_BE_CHECKED and not change.becomes else (),
@@ -200,6 +206,25 @@ async def plan_change(
             may_query=lambda table: access.may(QUERY, table),
         ),
     )
+
+
+async def _with_answers(
+    planned: PlannedChange,
+    should_cancel: Callable[[], bool] | None,
+    on_progress: OnProgress | None,
+) -> SqlChange:
+    """The change with what the project's model says in place of its ``ai_`` functions."""
+    answered = await with_answers(
+        planned.change.sql,
+        dialect=planned.writer.sql_dialect,
+        fetch=fetch_with(planned.table_checks.engine, planned.scope, should_cancel),
+        root=project_root(),
+        asker=Asker(planned.subject, planned.env, CURRENT_ROLE.get()),
+        should_cancel=should_cancel,
+        on_progress=on_progress,
+    )
+    planned.about_answers = answered.warning
+    return replace(planned.change, sql=answered.sql)
 
 
 async def make_change(
@@ -211,32 +236,33 @@ async def make_change(
     on_progress: OnProgress | None = None,
 ) -> None:
     """Make the change and run the table's checks, and note both on ``planned``."""
+    until = time.monotonic() + seconds
     if planned.change.kind in _CHANGES_ROWS:
         planned.version_before = await _version(planned.change.target, planned.nessie_ref)
     # Before the change, so that none is made that could not be noted.
     planned.audit("started")
     try:
-        answered = await with_answers(
-            planned.change.sql,
-            dialect=planned.writer.sql_dialect,
-            fetch=fetch_with(planned.table_checks.engine, planned.scope, should_cancel),
-            root=project_root(),
-            asker=Asker(planned.subject, planned.env, CURRENT_ROLE.get()),
-            should_cancel=should_cancel,
-            on_progress=on_progress,
-        )
-        planned.about_answers = answered.warning
-        # A model can take long, and the change has not begun until it is done.
-        until = time.monotonic() + seconds
-        done = await planned.writer.change(
-            replace(planned.change, sql=answered.sql),
-            scope=planned.scope,
-            ref=planned.nessie_ref,
-            by=planned.by,
-            seconds=seconds,
-            should_cancel=should_cancel,
-            on_query_id=on_query_id,
-        )
+        if planned.change.kind in BY_THE_STORE:
+            await bring_back(
+                planned.change.target,
+                ref=planned.nessie_ref,
+                by=planned.by.person,
+                seconds=seconds,
+            )
+            done = SqlChangeResult()
+        else:
+            change = await _with_answers(planned, should_cancel, on_progress)
+            # A model can take long, and the change has not begun until it is done.
+            until = time.monotonic() + seconds
+            done = await planned.writer.change(
+                change,
+                scope=planned.scope,
+                ref=planned.nessie_ref,
+                by=planned.by,
+                seconds=seconds,
+                should_cancel=should_cancel,
+                on_query_id=on_query_id,
+            )
     except ReadOnlyQueryLimitExceeded as exc:
         planned.audit("stopped")
         raise ReadOnlyQueryLimitExceeded(
@@ -254,6 +280,8 @@ async def make_change(
         # A table came, went or got other columns, and pages should know right away.
         engine_columns.forget()
     planned.audit("made")
+    if planned.change.kind == "drop_table":
+        planned.drop_id = await drop_just_made(planned.change.target, planned.nessie_ref)
     planned.checks = await planned.table_checks.run(until - time.monotonic(), should_cancel)
 
 
@@ -275,6 +303,7 @@ def said(planned: PlannedChange) -> str:
         "drop_table": f"Removed the table {change.target}.",
         "drop_view": f"Removed the view {change.target}.",
         "drop_schema": f"Removed the schema {change.target}.",
+        "undrop_table": f"Brought back the table {change.target}.",
     }
     if change.becomes:
         return f"Renamed {change.target} to {change.becomes}."
@@ -304,7 +333,22 @@ def warning(planned: PlannedChange) -> str | None:
     return " ".join(filter(None, notes)) or None
 
 
-def _person(access: DataAccess) -> str:
+def main_is_closed(ref: str) -> bool:
+    """Whether ``ref`` is main in a project that takes changes only from branches."""
+    return ref == "main" and get_operational_settings().protect_main
+
+
+def require_open_main(ref: str) -> None:
+    """Refuse a change to main in a project that takes changes only from branches."""
+    if main_is_closed(ref):
+        raise QueryDeniedError(
+            "Nobody can change main directly in this project. Change it on a branch, and merge that.",
+            code="main_is_protected",
+        )
+
+
+def person(access: DataAccess) -> str:
+    """What the caller is called in a table's history."""
     attributes = getattr(access.principal, "attributes", None) or {}
     return attributes.get("email") or access.principal.subject
 
@@ -316,6 +360,19 @@ async def _writer_of(
     when it needs approval first."""
     if change.of_schema:
         return None, ()
+    tables = await _declared(change.changes, declared)
+    # What a dropped table held was approved before it was dropped.
+    if change.kind not in BY_THE_STORE:
+        _refuse_unapproved(tables)
+    return (tables[0].written_by, tables[0].checks) if tables else (None, ())
+
+
+async def require_no_approval(name: str, declared: DeclaredTables) -> None:
+    """Refuse to fill the table ``name`` when each of its changes needs an approval."""
+    _refuse_unapproved(await _declared((name,), declared))
+
+
+async def _declared(names: Iterable[str], declared: DeclaredTables) -> list[DeclaredTable]:
     try:
         tables = await declared()
     except PhloApiError as exc:
@@ -324,18 +381,18 @@ async def _writer_of(
             "phlo could not read which tables need an approval, so nothing was changed.",
             code="approval_unknown",
         ) from exc
-    names = {name.lower() for name in change.changes}
+    wanted = {name.lower() for name in names}
+    return [table for table in tables if table.relation.lower() in wanted]
+
+
+def _refuse_unapproved(tables: Iterable[DeclaredTable]) -> None:
     for table in tables:
-        if table.relation.lower() not in names:
-            continue
         if table.needs_approval:
             raise QueryDeniedError(
                 f"{table.relation} needs an approval for every change, so SQL cannot change it. "
                 f"Change {table.written_by} and approve its next run.",
                 code="table_needs_approval",
             )
-        return table.written_by, table.checks
-    return None, ()
 
 
 async def _version(table: str, ref: str) -> str | None:
@@ -360,8 +417,12 @@ __all__ = [
     "DeclaredTables",
     "GivenByName",
     "PlannedChange",
+    "main_is_closed",
     "make_change",
+    "person",
     "plan_change",
+    "require_no_approval",
+    "require_open_main",
     "said",
     "told",
     "warning",

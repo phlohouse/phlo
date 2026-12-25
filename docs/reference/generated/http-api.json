@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 311,
+  "endpoint_count": 313,
   "endpoints": [
     {
       "deprecated": false,
@@ -1259,6 +1259,28 @@
       "summary": "V1 Descriptions Save",
       "tags": [
         "v1 descriptions"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "List the tables that were dropped and can still be brought back.",
+      "method": "GET",
+      "operation_id": "v1_dropped_tables_api_v1_dropped_tables_get",
+      "path": "/api/v1/dropped-tables",
+      "summary": "V1 Dropped Tables",
+      "tags": [
+        "v1 dropped tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Bring a dropped table back with its rows, under its old name or another.",
+      "method": "POST",
+      "operation_id": "v1_dropped_table_restore_api_v1_dropped_tables_restore_post",
+      "path": "/api/v1/dropped-tables/restore",
+      "summary": "V1 Dropped Table Restore",
+      "tags": [
+        "v1 dropped tables"
       ]
     },
     {

@@ -10,7 +10,8 @@ import type { Queries } from './use-queries'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { QueryTab } from '@/lib/query-workspace'
 
-const { invalidate, versions, goBack } = vi.hoisted(() => ({
+const { invalidate, versions, goBack, undrop } = vi.hoisted(() => ({
+  undrop: vi.fn(),
   invalidate: vi.fn(),
   versions: vi.fn(),
   goBack: vi.fn(),
@@ -23,6 +24,9 @@ vi.mock('@/lib/data/api/assets', async (original) => ({
   ...(await original()),
   getTableVersions: versions,
   rollbackAssetSnapshot: goBack,
+}))
+vi.mock('@/lib/data/api/dropped-tables', () => ({
+  restoreDroppedTable: undrop,
 }))
 afterEach(() => {
   cleanup()
@@ -177,6 +181,27 @@ describe('after SQL that changes a table', () => {
     show({ session })
     await userEvent.click(screen.getByRole('button', { name: /before/ }))
     expect(await screen.findByText(/no longer kept/)).toBeTruthy()
+  })
+
+  it('brings a dropped table back', async () => {
+    const change = { ...session.change!, kind: 'drop_table', drop_id: 'c4' }
+    show({
+      session: { ...session, change: { ...change, version_before: null } },
+    })
+    const user = userEvent.setup()
+    const button = () =>
+      screen.getByRole('button', { name: 'Bring the table back' })
+    undrop.mockRejectedValueOnce(new Error('There is a table of that name.'))
+    await user.click(button())
+    expect(await screen.findByText(/table of that name/)).toBeTruthy()
+    undrop.mockResolvedValueOnce({ env: 'prod', table: 'raw.orders' })
+    await user.click(button())
+    expect(undrop).toHaveBeenLastCalledWith({
+      data: { env: 'prod', table: 'raw.orders', drop_id: 'c4' },
+    })
+    expect(await screen.findByText(/is back, with its rows/)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(invalidate).toHaveBeenCalled()
   })
 
   it('offers no way back where there is none', () => {

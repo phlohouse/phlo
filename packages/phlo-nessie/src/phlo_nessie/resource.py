@@ -22,17 +22,21 @@ Classes:
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import islice
 from typing import Any
 from urllib.parse import quote
 
 import requests
 from phlo.capabilities.interfaces import (
     CommitMetadata,
+    DroppedTable,
     IndependentReviewRequired,
     StaleTableRevision,
+    TableNameTaken,
     TableVersion,
 )
 from phlo.logging import get_logger
@@ -58,6 +62,10 @@ REBASE_BRANCH_PREFIX = "phlo-rebase-"
 # The hash Nessie reports for a ref with no commits at all.
 NO_ANCESTOR_HASH = "2e1cfa82b035c26cbbbdae632cea070514eb8b773f616aaeaf668e2f0be8f10d"
 _BACKOFF_SCHEDULE = [0.5, 1.0]
+# What the commit that brings a table back says: which commit had dropped it, and its name then.
+UNDROP_PROPERTY = "phlo.undrop"
+UNDROP_TABLE_PROPERTY = "phlo.undrop-table"
+_CONTENT_READERS = 8
 
 
 @dataclass
@@ -743,11 +751,11 @@ class NessieResource:
             timeout=10,
         )
 
-    def _commit_entry(self, ref: str, commit_hash: str) -> dict[str, Any] | None:
+    def _commit_entry(self, ref: str, commit_hash: str, **params: object) -> dict[str, Any] | None:
         response = self._request(
             "GET",
-            self._url(f"/api/v2/trees/{ref}@{commit_hash}/history"),
-            params={"max-records": 1},
+            self._url(f"/api/v2/trees/{quote(ref, safe='')}@{commit_hash}/history"),
+            params={"max-records": 1, **params},
             timeout=30,
         )
         if self._status_code(response) != 200:
@@ -810,7 +818,7 @@ class NessieResource:
             response = self._request(
                 "GET",
                 self._url(path),
-                params={**params, "max-records": 250, **({"page-token": token} if token else {})},
+                params={"max-records": 250, **params, **({"page-token": token} if token else {})},
                 timeout=30,
             )
             response.raise_for_status()
@@ -841,17 +849,29 @@ class NessieResource:
     def _table_commits(
         self, table_name: str, ref: str
     ) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
-        """Yield the commit and the content of each version of a table, newest first."""
+        """Yield the commit and the content of each version of a table, newest first.
+
+        A table that was brought back goes on where it was dropped, under the
+        name that it had then. What the name stood for in between is left out.
+        """
         key = table_name.split(".")
         last_snapshot: int | None = None
+        dropped_in: str | None = None
         path = f"/api/v2/trees/{quote(ref, safe='@')}/history"
         for entry in self._paged(path, "logEntries", {"fetch": "ALL"}):
             meta = entry.get("commitMeta") or {}
+            if dropped_in is not None:
+                if meta.get("hash") == dropped_in:
+                    dropped_in = None
+                continue
             for operation in entry.get("operations") or []:
                 if (operation.get("key") or {}).get("elements") != key:
                     continue
                 if operation.get("type") == "DELETE":
                     return
+                if undone := _undone_drop(meta):
+                    dropped_in, old_name = undone
+                    key = old_name.split(".")
                 content = operation.get("content") or {}
                 location, snapshot_id = content.get("metadataLocation"), content.get("snapshotId")
                 # -1 is a table created and not yet written to.
@@ -879,13 +899,17 @@ class NessieResource:
         if not head:
             raise ValueError(f"Branch {ref!r} does not exist")
         restored: dict[str, Any] | None = None
+        current_id: str | None = None
         for position, (_meta, content) in enumerate(
             self._table_commits(table_name, f"{ref}@{head}")
         ):
-            if position == 0 and content["metadataLocation"] != expected_metadata_location:
-                raise StaleTableRevision("Table revision changed; refresh snapshot history.")
+            if position == 0:
+                if content["metadataLocation"] != expected_metadata_location:
+                    raise StaleTableRevision("Table revision changed; refresh snapshot history.")
+                current_id = content.get("id")
             if content["snapshotId"] == snapshot_id:
-                restored = content
+                # A table that was brought back has another id than before it was dropped.
+                restored = {**content, "id": current_id}
                 break
         if restored is None:
             raise ValueError(f"Table {table_name!r} never had snapshot {snapshot_id} on {ref!r}")
@@ -912,6 +936,182 @@ class NessieResource:
             table_name=table_name,
             ref=ref,
             snapshot_id=snapshot_id,
+        )
+
+    def dropped_tables(
+        self,
+        *,
+        ref: str = "main",
+        since: datetime | None = None,
+        table_name: str | None = None,
+        ignored: Callable[[str], bool] | None = None,
+    ) -> Iterator[DroppedTable]:
+        """Yield the tables dropped from ``ref``, the last one dropped first.
+
+        Dropping a table is a commit that takes its name away. The commit
+        before still says which metadata file the table had, and nothing
+        deletes that file or the ones that it names.
+        """
+        seen: set[str] = set()
+        candidates = self._drops(ref, since=since, table_name=table_name, ignored=ignored)
+        # Of one table only the latest drop counts, so nothing is read ahead for it.
+        ahead = 1 if table_name else 2 * _CONTENT_READERS
+        with ThreadPoolExecutor(max_workers=_CONTENT_READERS) as readers:
+            while batch := list(islice(candidates, ahead)):
+                contents = readers.map(lambda drop: self._dropped_content(ref, *drop), batch)
+                for (entry, key), content in zip(batch, contents, strict=True):
+                    name = ".".join(key)
+                    if name in seen or content is None:
+                        continue
+                    seen.add(name)
+                    meta = entry["commitMeta"]
+                    yield DroppedTable(
+                        table=name,
+                        drop_id=str(meta["hash"]),
+                        dropped_at=_commit_time(meta),
+                        dropped_by=next(filter(None, meta.get("authors") or []), None),
+                        location=str(content["metadataLocation"]),
+                    )
+
+    def _drops(
+        self,
+        ref: str,
+        *,
+        since: datetime | None,
+        table_name: str | None,
+        ignored: Callable[[str], bool] | None,
+    ) -> Iterator[tuple[dict[str, Any], list[str]]]:
+        """Yield the commit and the key of whatever lost its name, unless it was brought back."""
+        same_key = f" && op.key == {_cel_text(table_name)}" if table_name else ""
+        wanted = [
+            f"operations.exists(op, op.type == 'DELETE'{same_key})",
+            f"{_cel_text(UNDROP_PROPERTY)} in commit.properties",
+        ]
+        if since is not None:
+            # The first older commit ends the search, so that Nessie does not read the whole log.
+            wanted.append(
+                f"timestamp(commit.commitTime) < timestamp({_cel_text(_utc_text(since))})"
+            )
+        undone: set[tuple[str, str]] = set()
+        path = f"/api/v2/trees/{quote(ref, safe='@')}/history"
+        params: dict[str, object] = {"fetch": "ALL", "filter": " || ".join(wanted)}
+        if table_name:
+            # Nessie reads the log until a page is full.
+            params["max-records"] = 1
+        for entry in self._paged(path, "logEntries", params):
+            meta = entry.get("commitMeta") or {}
+            if since is not None and _commit_time(meta) < since:
+                return
+            if drop := _undone_drop(meta):
+                undone.add(drop)
+            for operation in entry.get("operations") or []:
+                key = (operation.get("key") or {}).get("elements") or []
+                name = ".".join(key)
+                if (
+                    operation.get("type") == "DELETE"
+                    and table_name in (None, name)
+                    and (meta.get("hash"), name) not in undone
+                    and not (ignored is not None and ignored(name))
+                ):
+                    yield entry, key
+
+    def _dropped_content(
+        self, ref: str, entry: dict[str, Any], key: list[str]
+    ) -> dict[str, Any] | None:
+        """What ``key`` was before ``entry`` dropped it; None when no table was dropped.
+
+        A view or a schema is not a table, and a table that has another name in
+        the same commit was renamed.
+        """
+        parents = entry["commitMeta"].get("parentCommitHashes") or []
+        if not parents:
+            return None
+        content = self._contents(f"{ref}@{parents[0]}", [key]).get(".".join(key))
+        if content is None or content.get("type") != "ICEBERG_TABLE":
+            return None
+        renamed = any(
+            (operation.get("content") or {}).get("id") == content.get("id")
+            for operation in entry.get("operations") or []
+            if operation.get("type") == "PUT"
+        )
+        return None if renamed else content
+
+    def _contents(self, at: str, keys: list[list[str]]) -> dict[str, dict[str, Any]]:
+        """Return what each of ``keys`` stands for at a reference, without those not there."""
+        response = self._request(
+            "POST",
+            self._url(f"/api/v2/trees/{quote(at, safe='@')}/contents"),
+            json={"requestedKeys": [{"elements": key} for key in keys]},
+            timeout=30,
+        )
+        response.raise_for_status()
+        return {
+            ".".join(found["key"]["elements"]): found["content"]
+            for found in (response.json() or {}).get("contents") or []
+        }
+
+    def names_in_use(self, names: Collection[str], *, ref: str = "main") -> set[str]:
+        """Return those of ``names`` that a table, a view or a namespace has on ``ref``."""
+        return set(self._contents(ref, [name.split(".") for name in names])) if names else set()
+
+    def restore_dropped_table(
+        self, dropped: DroppedTable, *, ref: str = "main", as_name: str, by: str | None = None
+    ) -> None:
+        """Commit a dropped table again, at the metadata file that it had.
+
+        No file is copied. The commit notes which drop it takes back, so the
+        table's history goes on before it, and the drop is not listed again.
+        """
+        head = self.get_branch_hash(ref)
+        if not head:
+            raise ValueError(f"Branch {ref!r} does not exist")
+        latest = next(self.dropped_tables(ref=ref, table_name=dropped.table), None)
+        entry = self._commit_entry(ref, dropped.drop_id, fetch="ALL")
+        content = entry and self._dropped_content(ref, entry, dropped.table.split("."))
+        if latest is None or latest.drop_id != dropped.drop_id or not content:
+            raise LookupError(f"{dropped.table} was brought back, or dropped again, meanwhile.")
+        key = as_name.split(".")
+        # Nessie wants every schema around a table to exist, and a drop may have taken those too.
+        schemas = [key[:end] for end in range(1, len(key))]
+        there = self._contents(f"{ref}@{head}", [key, *schemas])
+        if as_name in there:
+            raise TableNameTaken(f"There is a table called {as_name} already.")
+        added = [
+            (schema, {"type": "NAMESPACE", "elements": schema})
+            for schema in schemas
+            if ".".join(schema) not in there
+        ]
+        # The id belonged to the name that is gone. Nessie gives a new one.
+        added.append((key, {k: v for k, v in content.items() if k != "id"}))
+        response = self._request(
+            "POST",
+            self._url(f"/api/v2/trees/{quote(ref, safe='')}@{head}/history/commit"),
+            json={
+                "commitMeta": {
+                    "message": f"Bring back {dropped.table}"
+                    + ("" if as_name == dropped.table else f" as {as_name}"),
+                    **({"authors": [by]} if by else {}),
+                    "allProperties": {
+                        UNDROP_PROPERTY: [dropped.drop_id],
+                        UNDROP_TABLE_PROPERTY: [dropped.table],
+                    },
+                },
+                "operations": [
+                    {"type": "PUT", "key": {"elements": elements}, "content": value}
+                    for elements, value in added
+                ],
+            },
+            timeout=30,
+        )
+        if self._status_code(response) in (400, 409) and self._contents(ref, [key]):
+            raise TableNameTaken(f"There is a table called {as_name} already.")
+        response.raise_for_status()
+        logger.info(
+            "nessie_table_undropped",
+            table_name=dropped.table,
+            restored_as=as_name,
+            ref=ref,
+            drop_id=dropped.drop_id,
         )
 
     def resolve_commit(self, ref: str, commit: str) -> str | None:
@@ -982,6 +1182,30 @@ class NessieResource:
 def _location_key(location: str) -> str:
     """Compare storage paths without their scheme (s3, s3a and s3n name one object)."""
     return location.split("://", 1)[-1]
+
+
+def _undone_drop(meta: dict[str, Any]) -> tuple[str, str] | None:
+    """The commit that dropped a table, and its name then, when ``meta`` is what brought it back."""
+    properties = meta.get("allProperties") or {}
+    drops, names = properties.get(UNDROP_PROPERTY), properties.get(UNDROP_TABLE_PROPERTY)
+    return (str(drops[0]), str(names[0])) if drops and names else None
+
+
+def _cel_text(value: str) -> str:
+    """``value`` as a text in the language of Nessie's filters."""
+    escaped = value.replace("\\", "\\\\").replace("'", "\\'")
+    return f"'{escaped}'"
+
+
+def _utc_text(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _commit_time(meta: dict[str, Any]) -> datetime:
+    committed = _parse_time(meta.get("commitTime"))
+    if committed is None:
+        raise RuntimeError(f"Nessie commit {meta.get('hash')!r} has no commit time")
+    return committed
 
 
 def _parse_time(value: object) -> datetime | None:

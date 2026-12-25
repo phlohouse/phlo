@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (311)
+## Endpoints (313)
 
 ### action-availability
 
@@ -222,6 +222,13 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/descriptions` | Say what a table and its columns are. |
+
+### dropped-tables
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/dropped-tables` | List the tables that were dropped and can still be brought back. |
+| `POST /api/v1/dropped-tables/restore` | Bring a dropped table back with its rows, under its old name or another. |
 
 ### environments
 

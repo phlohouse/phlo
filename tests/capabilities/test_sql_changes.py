@@ -176,3 +176,39 @@ def test_a_bare_name_can_stand_for_rows_that_are_given():
         assert "SELECT 1" not in change.sql
     assert names_without_schema("INSERT INTO tidy SELECT 1", dialect="duckdb") == set()
     assert names_without_schema("SELECT * FROM tidy", dialect="duckdb") == set()
+
+
+@pytest.mark.parametrize(
+    ("dialect", "sql", "ran"),
+    [
+        ("trino", "undrop table Raw.Orders;", "UNDROP TABLE Raw.Orders"),
+        ("duckdb", '-- oops\nUNDROP TABLE lake.raw."orders"', 'UNDROP TABLE lake.raw."orders"'),
+    ],
+)
+def test_undrop_names_one_table_that_no_engine_reads(dialect, sql, ran):
+    change = read_change(sql, dialect=dialect, catalog="lake")
+    assert change is not None
+    assert (change.kind, change.target, change.sql) == ("undrop_table", "raw.orders", ran)
+    assert change.changes == ("raw.orders",)
+    assert names_without_schema(sql, dialect=dialect) == set()
+
+
+@pytest.mark.parametrize(
+    ("sql", "why"),
+    [
+        ("UNDROP SCHEMA raw", "Only a table"),
+        ("UNDROP VIEW raw.orders", "Only a table"),
+        ("UNDROP raw.orders", "Only a table"),
+        ("UNDROP TABLE raw.a, raw.b", "one table at a time"),
+        ("UNDROP TABLE IF EXISTS raw.a", "nothing else"),
+        ("UNDROP TABLE raw.a CASCADE", "nothing else"),
+        ("UNDROP TABLE raw.a; DROP TABLE raw.b", "one statement"),
+        ("UNDROP TABLE elsewhere.raw.a", "outside this environment"),
+        ("UNDROP TABLE orders", "Say which schema"),
+        ("UNDROP TABLE", "not complete"),
+        ("UNDROP", "Only a table"),
+    ],
+)
+def test_undrop_takes_a_table_and_nothing_else(sql, why):
+    with pytest.raises(ReadOnlyQueryInvalid, match=why):
+        read_change(sql, dialect="trino", catalog="lake")

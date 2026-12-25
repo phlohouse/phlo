@@ -70,7 +70,9 @@ export function tidying(
       oneHistory
         ? `Versions older than ${counted(days, 'day')} are deleted. All tables here share one history, so this is so for every table.`
         : `Versions older than ${counted(days, 'day')} are deleted.`,
-      'You cannot go back to those versions, or look at them, after this.',
+      oneHistory
+        ? 'You cannot go back to those versions after this, or bring back a table that was dropped before then.'
+        : 'You cannot go back to those versions, or look at them, after this.',
     ],
     stays: [
       'Every row, and who can see what.',

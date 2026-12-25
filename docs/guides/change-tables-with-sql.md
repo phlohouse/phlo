@@ -17,6 +17,7 @@ The answer says what was done and how many rows changed. These work, one at a ti
 | --- | --- |
 | Rows | `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `TRUNCATE` |
 | Tables, views and schemas | `CREATE`, `ALTER`, `DROP` |
+| A table that was dropped | `UNDROP TABLE` |
 
 A change goes to the environment that you have open. It cannot read or write files, attach another database, or change a setting of the engine.
 
@@ -37,6 +38,20 @@ CREATE TABLE scratch.scores AS SELECT * FROM scores;
 - **Keeping it.** If nothing in the project writes the table, choose **Make it a model** to have Phlo build it from now on.
 
 Phlo tells you when a model or a load writes the same table, because its next run can replace what you changed.
+
+## Bring back a dropped table
+
+After a `DROP TABLE`, choose **Bring the table back** under the answer. Or run:
+
+```sql
+UNDROP TABLE gold.budget;
+```
+
+The table comes back with the rows and columns that it had, whoever or whatever dropped it. If there is a table of that name again, Phlo refuses, and you bring the old one back under another name from the [list of dropped tables](maintain-a-table.md#bring-back-a-dropped-table).
+
+You need the right to change the table, as for any other change. A view is not kept: run its `CREATE VIEW` again.
+
+That page also says how long a dropped table is kept.
 
 ## Who can change what
 
@@ -64,4 +79,4 @@ On a lake with [`query_auth`](../reference/configuration.md#query_auth), the API
 ## Related
 
 - [Use notebooks](use-notebooks.md)
-- [Put a table back](maintain-a-table.md)
+- [Bring back a dropped table](maintain-a-table.md#bring-back-a-dropped-table)
