@@ -44,7 +44,7 @@ from phlo.plugins.observatory_settings import get_operational_settings
 from phlo.wap_identity import canonical_endpoint
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
-from phlo_nessie.settings import get_settings
+from phlo_nessie.settings import get_settings, ref_segment
 
 logger = get_logger(__name__)
 
@@ -273,6 +273,9 @@ class NessieResource:
     def get_branch_hash(self, name: str) -> str | None:
         """Fetch the current hash for a branch, or None when it is missing.
 
+        Raises requests.HTTPError when Nessie refuses or fails to answer, so an
+        outage never reads as a branch that is not there.
+
         Example:
             >>> nessie = NessieResource()
             >>> hash = nessie.get_branch_hash("main")
@@ -284,15 +287,22 @@ class NessieResource:
             branch_name=name,
             base_url=self.base_url,
         )
-        response = self._request("GET", self._url(f"/api/v1/trees/tree/{name}"), timeout=10)
+        response = self._request(
+            "GET", self._url(f"/api/v1/trees/tree/{ref_segment(name)}"), timeout=10
+        )
         status_code = self._status_code(response)
-        if status_code >= 400:
+        if status_code == 404:
             logger.info(
                 "nessie_resource_get_branch_hash_missing",
                 branch_name=name,
                 status_code=status_code,
             )
             return None
+        if status_code >= 400:
+            raise requests.HTTPError(
+                f"Nessie answered {status_code} for branch {name!r}: {response.text[:200]}",
+                response=response,
+            )
         data = response.json() or {}
         branch_hash = data.get("hash")
         logger.debug(
@@ -327,7 +337,7 @@ class NessieResource:
         # a conflict instead of discarding commits we never saw.
         response = self._request(
             "DELETE",
-            self._url(f"/api/v1/trees/branch/{name}"),
+            self._url(f"/api/v1/trees/branch/{ref_segment(name)}"),
             params={"expectedHash": branch_hash},
             timeout=10,
         )
@@ -351,7 +361,7 @@ class NessieResource:
         if publish_hash:
             self._request(
                 "DELETE",
-                self._url(f"/api/v1/trees/branch/{publish_branch}"),
+                self._url(f"/api/v1/trees/branch/{ref_segment(publish_branch)}"),
                 params={"expectedHash": publish_hash},
                 timeout=10,
             )
@@ -487,7 +497,7 @@ class NessieResource:
             return False
         response = self._request(
             "POST",
-            self._url(f"/api/v2/trees/{target}@{target_hash}/history/merge"),
+            self._url(f"/api/v2/trees/{ref_segment(target)}@{target_hash}/history/merge"),
             json=_merge_body(
                 source,
                 source_hash,
@@ -508,7 +518,7 @@ class NessieResource:
                 if isinstance(empty_hash, str) and empty_hash and target_hash == empty_hash:
                     response = self._request(
                         "PUT",
-                        self._url(f"/api/v1/trees/branch/{target}"),
+                        self._url(f"/api/v1/trees/branch/{ref_segment(target)}"),
                         params={"expectedHash": target_hash},
                         json={"type": "BRANCH", "name": source, "hash": source_hash},
                         timeout=30,
@@ -562,7 +572,7 @@ class NessieResource:
             publish_ref, publish_hash = publication
         response = self._request(
             "PUT",
-            self._url(f"/api/v1/trees/branch/{target}"),
+            self._url(f"/api/v1/trees/branch/{ref_segment(target)}"),
             params={"expectedHash": target_hash},
             json={"type": "BRANCH", "name": publish_ref, "hash": publish_hash},
             timeout=30,
@@ -602,7 +612,7 @@ class NessieResource:
             # this attempt did not prove, start again from the pinned target.
             self._request(
                 "DELETE",
-                self._url(f"/api/v1/trees/branch/{publish_branch}"),
+                self._url(f"/api/v1/trees/branch/{ref_segment(publish_branch)}"),
                 params={"expectedHash": stale_hash},
                 timeout=10,
             )
@@ -624,7 +634,7 @@ class NessieResource:
         properties = {**commit_meta.properties, PUBLISHED_SOURCE_PROPERTY: source_hash}
         merged = self._request(
             "POST",
-            self._url(f"/api/v2/trees/{publish_branch}@{target_hash}/history/merge"),
+            self._url(f"/api/v2/trees/{ref_segment(publish_branch)}@{target_hash}/history/merge"),
             json=_merge_body(
                 source, source_hash, message, CommitMetadata(commit_meta.authors, properties)
             ),
@@ -692,7 +702,7 @@ class NessieResource:
         try:
             merged = self._request(
                 "POST",
-                self._url(f"/api/v2/trees/{scratch}@{onto_hash}/history/merge"),
+                self._url(f"/api/v2/trees/{ref_segment(scratch)}@{onto_hash}/history/merge"),
                 json=_merge_body(
                     name, expected_hash, message or f"Rebase {name} onto {onto}", None
                 ),
@@ -722,7 +732,7 @@ class NessieResource:
                 return None
             moved = self._request(
                 "PUT",
-                self._url(f"/api/v1/trees/branch/{name}"),
+                self._url(f"/api/v1/trees/branch/{ref_segment(name)}"),
                 params={"expectedHash": expected_hash},
                 json={"type": "BRANCH", "name": scratch, "hash": rebased},
                 timeout=30,
@@ -746,7 +756,7 @@ class NessieResource:
     def _delete_branch_at(self, name: str, branch_hash: str) -> None:
         self._request(
             "DELETE",
-            self._url(f"/api/v1/trees/branch/{name}"),
+            self._url(f"/api/v1/trees/branch/{ref_segment(name)}"),
             params={"expectedHash": branch_hash},
             timeout=10,
         )
@@ -788,7 +798,7 @@ class NessieResource:
         while tip != ancestor:
             response = self._request(
                 "GET",
-                self._url(f"/api/v2/trees/{source}@{tip}/history"),
+                self._url(f"/api/v2/trees/{ref_segment(source)}@{tip}/history"),
                 params={"max-records": 100, **({"page-token": token} if token else {})},
                 timeout=30,
             )

@@ -16,7 +16,7 @@ from typing import Any
 
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.maintenance import SAFE_MIN_RETENTION_HOURS
-from phlo.capabilities.resolver import resolve_capability
+from phlo.capabilities.resolver import ResolutionResult, resolve_capability
 from phlo.operations.journal import (
     OperationJournalEntry,
     OperationJournalStore,
@@ -55,13 +55,23 @@ def maintenance_plan_digest(plan: Mapping[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def maintenance_store() -> Any:
-    """Resolve the shipped table-store maintenance owner, also used for inventory."""
+def maintenance_store() -> ResolutionResult:
+    """Resolve the project's table store, if it plans maintenance; also used for inventory."""
     discover_capabilities()
-    resolution = resolve_capability("table_store", "iceberg")
+    resolution = resolve_capability("table_store")
     if resolution is None:
-        raise MaintenanceError("maintenance_store_unavailable", "no maintenance store registered")
-    return resolution.provider
+        raise MaintenanceError(
+            "maintenance_store_unavailable",
+            "no table store is selected; install one, or name one of several under "
+            "capabilities.defaults in phlo.yaml",
+        )
+    support = getattr(resolution.provider, "support", None)
+    if not getattr(support, "supports_planned_maintenance", False):
+        raise MaintenanceError(
+            "maintenance_store_unsupported",
+            f"the {resolution.name} table store does not plan maintenance",
+        )
+    return resolution
 
 
 # Plan-bound deletions that share the retention window, limits and token fence.
@@ -72,7 +82,8 @@ _STORE_OPERATION_NAMES = {
 }
 
 
-def _store_method(operation: str) -> Any:
+def _store_method(operation: str) -> tuple[str, Any]:
+    """The name of the maintenance store, and its method for ``operation``."""
     methods = {
         "compact": "compact",
         "snapshot_expiry": "expire_snapshots",
@@ -80,10 +91,11 @@ def _store_method(operation: str) -> Any:
     }
     if operation not in methods:
         raise MaintenanceError("unknown_maintenance_operation", operation)
-    method = getattr(maintenance_store(), methods[operation], None)
+    store = maintenance_store()
+    method = getattr(store.provider, methods[operation], None)
     if not callable(method):
         raise MaintenanceError("maintenance_store_unsupported", operation)
-    return method
+    return store.name, method
 
 
 def plan_maintenance(
@@ -91,18 +103,21 @@ def plan_maintenance(
     operation: str,
     table: str,
     ref: str = "main",
-    catalog: str = "iceberg",
+    catalog: str | None = None,
     retention_hours: int = SAFE_MIN_RETENTION_HOURS,
     retain_last: int = 5,
     max_affected_objects: int = 1_000,
     max_affected_bytes: int = 1 << 30,
 ) -> dict[str, Any]:
-    """Read a provider plan with shared defaults; never resolve an executor."""
-    method = _store_method(operation)
+    """Read a provider plan with shared defaults; never resolve an executor.
+
+    ``catalog`` is recorded in the plan; it defaults to the table store's name.
+    """
+    store_name, method = _store_method(operation)
     kwargs: dict[str, Any] = {"table_name": table, "override_ref": ref, "dry_run": True}
     if operation in _RETENTION_OPERATIONS:
         kwargs.update(
-            catalog=catalog,
+            catalog=catalog or store_name,
             retention_hours=retention_hours,
             max_affected_objects=max_affected_objects,
             max_affected_bytes=max_affected_bytes,
@@ -200,7 +215,7 @@ class MaintenancePlan:
 
     def apply(self, journal: OperationJournalStore, *, subject: str) -> OperationJournalEntry:
         """Replay plan parameters through the table-store guards and durable lifecycle."""
-        method = _store_method(self.operation)
+        _, method = _store_method(self.operation)
         resolution = resolve_capability("maintenance_executor")
         kwargs: dict[str, Any] = {
             "table_name": self.table,

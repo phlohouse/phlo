@@ -923,6 +923,7 @@ def _coerce_parquet_to_table_schema(parquet_file: Path, table_schema: Any, table
     from pyiceberg.types import (
         BooleanType,
         DateType,
+        DecimalType,
         DoubleType,
         LongType,
         StringType,
@@ -946,6 +947,8 @@ def _coerce_parquet_to_table_schema(parquet_file: Path, table_schema: Any, table
             return pa.timestamp("us", tz="UTC")
         if isinstance(table_type, DateType):
             return pa.date32()
+        if isinstance(table_type, DecimalType):
+            return pa.decimal128(table_type.precision, table_type.scale)
         return pa.string()
 
     if isinstance(table_schema, pa.Schema):

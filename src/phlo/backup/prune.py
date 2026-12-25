@@ -2,8 +2,10 @@
 
 A set is kept when any rule keeps it: one of the newest ``keep_last`` sets, or
 younger than ``keep_days``. Whatever the rules say, pruning never deletes the
-newest readable set that passed its last check, a set whose manifest cannot be read, or a set an upgrade
-journal names (``phlo upgrade rollback`` restores it). After local sets go,
+newest whole set, a set whose manifest cannot be read, or a set an upgrade
+journal names (``phlo upgrade rollback`` restores it). A set found damaged
+counts for no rule but its age, and the newest one kept is read back before
+anything is deleted. In a bucket, only this project's own sets are looked at. After local sets go,
 archived WAL older than the oldest kept base backup is removed, since nothing
 can replay it any more.
 """
@@ -11,7 +13,7 @@ can replay it any more.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -51,23 +53,18 @@ def plan(
     *,
     now: datetime | None = None,
     protected: dict[str, str] | None = None,
-    damaged: Collection[str] = (),
 ) -> PrunePlan:
-    """Decide what ``policy`` keeps among ``rows`` (as ``list_backups`` returns them).
-
-    A set in ``damaged`` failed its last check. It does not count as one of the
-    newest, so it never takes the place of a set that can be restored.
-    """
+    """Decide what ``policy`` keeps among ``rows`` (as ``list_backups`` returns them)."""
     now = now or datetime.now(UTC)
     protected = protected or {}
     ordered = sorted(rows, key=lambda row: str(row["backup_id"]), reverse=True)
     keep: dict[str, list[str]] = {}
     delete: list[str] = []
-    newest_readable = next(
+    newest_whole = next(
         (
             str(row["backup_id"])
-            for row in sorted(ordered, key=lambda row: str(row["backup_id"]) in damaged)
-            if row.get("readable") and _created(row)
+            for row in ordered
+            if row.get("readable") and _created(row) and not row.get("damaged")
         ),
         None,
     )
@@ -79,15 +76,15 @@ def plan(
         if not row.get("readable") or created is None:
             reasons.append("manifest unreadable")
         else:
-            if backup_id not in damaged:
+            if not row.get("damaged"):
                 readable_index += 1
                 if policy.keep_last is not None and readable_index <= policy.keep_last:
                     reasons.append(f"newest {policy.keep_last}")
-            elif policy.keep_last is not None and readable_index < policy.keep_last:
-                reasons.append("damaged, but there are not enough newer sets yet")
+            elif newest_whole is None:
+                reasons.append("damaged, but no set is whole")
             if policy.keep_days is not None and now - created < timedelta(days=policy.keep_days):
                 reasons.append(f"younger than {policy.keep_days} days")
-            if backup_id == newest_readable and not reasons:
+            if backup_id == newest_whole and not reasons:
                 reasons.append("newest set")
         if backup_id in protected:
             reasons.append(protected[backup_id])
@@ -153,6 +150,47 @@ def oldest_needed_wal(project_dir: Path, kept: Iterable[str]) -> dict[str, str]:
     return oldest
 
 
+def _plan_local(
+    project_dir: Path,
+    policy: BackupRetentionConfig,
+    protected: dict[str, str],
+    *,
+    read_back: bool,
+    progress: Progress,
+) -> PrunePlan:
+    """Plan the local sets by what is known of each; ``read_back`` checks the newest kept.
+
+    A set can go bad after its last check, and the ones before it are then all
+    there is. So before anything goes, the newest set that stays is read once
+    more, and when it is damaged the plan is made again without it.
+    """
+    from phlo.backup.checks import check_backup, read_checks
+    from phlo.backup.engine import list_backups
+
+    rows = list_backups(project_dir)
+    while True:
+        checks = read_checks(project_dir)
+        for row in rows:
+            row["damaged"] = checks.get(str(row["backup_id"]), {}).get("ok") is False
+        planned = plan(rows, policy, protected=protected)
+        newest = next(
+            (
+                row
+                for row in rows
+                if row.get("readable")
+                and not row["damaged"]
+                and str(row["backup_id"]) in planned.keep
+            ),
+            None,
+        )
+        if not read_back or not planned.delete or newest is None:
+            return planned
+        progress(f"Checking backup {newest['backup_id']} before older ones go")
+        if check_backup(project_dir, Path(newest["path"])).ok:
+            return planned
+        progress(f"Backup {newest['backup_id']} is damaged and does not count as one to keep")
+
+
 def prune(
     project_dir: Path,
     policy: BackupRetentionConfig,
@@ -168,16 +206,13 @@ def prune(
     Archived WAL is cleaned only when local sets were deleted and the archiving
     service is running; a stopped service is reported, never started.
     """
-    from phlo.backup.checks import read_checks
-    from phlo.backup.engine import list_backups
-
     project_dir = Path(project_dir).resolve()
     protected = protected_by_upgrades(project_dir)
-    damaged = {name for name, check in read_checks(project_dir).items() if not check.get("ok")}
-    local = plan(list_backups(project_dir), policy, protected=protected, damaged=damaged)
+    local = _plan_local(project_dir, policy, protected, read_back=apply, progress=progress)
     result: dict[str, Any] = {"applied": apply, "local": local.to_dict()}
     if store is not None:
-        remote = plan(store.list_backups(), policy, protected=protected)
+        own = [row for row in store.list_backups() if row.get("own")]
+        remote = plan(own, policy, protected=protected)
         result["remote"] = {**remote.to_dict(), "locked": {}}
     if not apply:
         return result

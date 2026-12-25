@@ -6,6 +6,7 @@ and a PITR restore of an Iceberg table) is in the PR's verification notes.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -128,24 +129,28 @@ def test_prune_never_deletes_newest_unreadable_or_protected() -> None:
     assert plan.delete == []
 
 
-def test_prune_keeps_a_good_set_over_newer_damaged_ones() -> None:
-    rows = [_row(d, i) for i, d in enumerate([1, 2, 3, 4])]
-    ids = [str(row["backup_id"]) for row in rows]
-    plan = prune.plan(rows, BackupRetentionConfig(keep_last=1), now=NOW, damaged=ids[:2])
-    assert ids[2] in plan.keep and plan.delete == [ids[3]]
-    old = prune.plan(rows, BackupRetentionConfig(keep_days=1), now=NOW, damaged=ids[:2])
-    assert old.keep == {ids[2]: ["newest set"]}
-    later = prune.plan(rows, BackupRetentionConfig(keep_last=1), now=NOW, damaged=[ids[1]])
-    assert list(later.keep) == [ids[0]]
-
-
 def _write_set(root: Path, backup_id: str, created: datetime, start_wal: str | None) -> None:
     set_dir = root / ".phlo" / "backups" / backup_id
     set_dir.mkdir(parents=True)
-    parts: dict[str, Any] = {}
+    parts: dict[str, Any] = {"project": {"file": "files.tar.gz"}}
     if start_wal:
-        parts["pitr"] = {"services": {"postgres": {"start_wal": start_wal}}}
-    manifest = {"backup_id": backup_id, "created_at": created.isoformat(), "parts": parts}
+        parts["pitr"] = {"services": {"postgres": {"start_wal": start_wal, "file": "base.tar"}}}
+    files = ["project/files.tar.gz", *(["pitr/base.tar"] if start_wal else [])]
+    for name in files:
+        (set_dir / name).parent.mkdir()
+        (set_dir / name).write_bytes(b"data")
+    manifest = {
+        "format": "phlo-backup",
+        "format_version": 1,
+        "containers": False,
+        "backup_id": backup_id,
+        "created_at": created.isoformat(),
+        "parts": parts,
+        "files": [
+            {"path": name, "size": 4, "sha256": hashlib.sha256(b"data").hexdigest()}
+            for name in files
+        ],
+    }
     (set_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
 
 
@@ -208,7 +213,10 @@ def test_prune_reports_locked_remote_sets() -> None:
             self.deleted: list[str] = []
 
         def list_backups(self) -> list[dict[str, Any]]:
-            return [_row(0, 1), _row(9, 2), _row(10, 3)]
+            return [{**_row(0, 1), "own": True}, {**_row(9, 2), "own": True}] + [
+                {**_row(10, 3), "own": True},
+                {**_row(11, 4), "own": False},
+            ]
 
         def delete(self, backup_id: str) -> str | None:
             if backup_id.endswith("000003"):
@@ -226,6 +234,48 @@ def test_prune_reports_locked_remote_sets() -> None:
     )
     assert len(result["remote"]["deleted"]) == 1
     assert list(result["remote"]["locked"].values()) == ["kept by the bucket: AccessDenied"]
+
+
+def test_a_damaged_set_never_costs_the_last_whole_one(tmp_path: Path) -> None:
+    whole, bad = "20261206T000000Z-000001", "20261207T000000Z-000002"
+    _write_set(tmp_path, whole, NOW - timedelta(days=2), None)
+    _write_set(tmp_path, bad, NOW - timedelta(days=1), None)
+    sets = tmp_path / ".phlo" / "backups"
+    (sets / bad / "project" / "files.tar.gz").write_bytes(b"cut")
+
+    # Nobody noticed the damage yet: the set is read back before the older one goes.
+    result = prune.prune(
+        tmp_path, BackupRetentionConfig(keep_last=1), apply=True, stack=_ArchiveStack()
+    )
+
+    assert result["local"]["deleted"] == [bad]
+    assert (sets / whole).is_dir()
+
+    # When no set is whole, nothing goes: what is left may still be of use.
+    (sets / whole / "project" / "files.tar.gz").write_bytes(b"cut")
+    _write_set(tmp_path, bad, NOW - timedelta(days=1), None)
+    (sets / bad / "project" / "files.tar.gz").write_bytes(b"cut")
+    result = prune.prune(
+        tmp_path, BackupRetentionConfig(keep_last=1), apply=True, stack=_ArchiveStack()
+    )
+    assert result["local"]["deleted"] == []
+
+
+def test_a_schedule_is_refused_when_its_runs_could_not_open_the_secrets(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text(
+        "name: shop\nbackup:\n  remote: {endpoint: 'https://s3.example.com', bucket: b}\n"
+    )
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path)}
+    keys = {"BACKUP_REMOTE_ACCESS_KEY": "a", "BACKUP_REMOTE_SECRET_KEY": "b"}
+
+    with pytest.raises(schedule.ScheduleError, match="BACKUP_REMOTE_ACCESS_KEY"):
+        schedule.check_environment(tmp_path, {**env, **keys})
+
+    (tmp_path / ".phlo" / "secrets").mkdir(parents=True)
+    (tmp_path / ".phlo" / "secrets" / ".env").write_text(
+        "".join(f"{name}={value}\n" for name, value in keys.items())
+    )
+    schedule.check_environment(tmp_path, env)
 
 
 # -- schedule ------------------------------------------------------------------------

@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.backup import capabilities, folder, pitr, postgres, project_files, volumes
+from phlo.backup.errors import BackupError
 from phlo.backup.folder import ProjectServices
 from phlo.backup.stack import (
     HELPER_LABEL,
@@ -58,10 +59,6 @@ _BROKEN_BEFORE_TIMEOUT = 60
 _PART_DIRS = ("postgres", "volumes", "project")
 
 Progress = Callable[[str], None]
-
-
-class BackupError(RuntimeError):
-    """A backup or restore could not be completed; the message says what to do."""
 
 
 class BackupBusy(BackupError):
@@ -260,9 +257,7 @@ def create_backup(
         model = stack.model()
         if POSTGRES_SERVICE not in model.services:
             raise BackupError("the project's Compose files define no postgres service")
-        _refuse_links(project_dir, project_files.state_paths(stack))
-        root.mkdir(parents=True, exist_ok=True)
-        root.chmod(0o700)
+        _make_root(project_dir, root, project_files.state_paths(stack))
         _remove_leftovers(stack, project_dir, progress)
         if space_check:
             _check_free_space(stack, root, progress)
@@ -347,6 +342,26 @@ def create_backup(
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest, warnings=warnings)
 
 
+def _make_root(project_dir: Path, root: Path, state: list[Path]) -> None:
+    """Create the folder that holds the sets, for its owner alone.
+
+    A folder that someone chose and that was there already keeps its permissions:
+    other people may use it, and each set in it is closed by itself.
+    """
+    own = project_dir / DEFAULT_DIR
+    if root != own and own not in root.parents:
+        inside = [project_dir / ".phlo", *(project_dir / path for path in state)]
+        if any(root == path or path in root.parents for path in inside):
+            raise BackupError(
+                f"{root} is part of what a backup copies, so each backup would hold the ones "
+                f"before it. Choose a folder outside it, or leave out --target to use {DEFAULT_DIR}."
+            )
+    created = not root.exists()
+    root.mkdir(parents=True, exist_ok=True)
+    if created or root == own:
+        root.chmod(0o700)
+
+
 def _manifest(backup_id: str, reason: str, project: str) -> dict[str, Any]:
     return {
         "format": FORMAT,
@@ -377,11 +392,6 @@ def _kept_outside(location: str) -> str:
     )
 
 
-def _refuse_links(project_dir: Path, paths: list[Path]) -> None:
-    if problem := project_files.linked_path(project_dir, paths):
-        raise BackupError(f"{problem} Nothing was stopped.")
-
-
 def _back_up_folder(
     project_dir: Path,
     services: ProjectServices,
@@ -403,9 +413,7 @@ def _back_up_folder(
     set_dir = root / backup_id
     staging = root / f".{backup_id}.partial"
     with _project_lock(project_dir):
-        _refuse_links(project_dir, folder.state_paths(project_dir))
-        root.mkdir(parents=True, exist_ok=True)
-        root.chmod(0o700)
+        _make_root(project_dir, root, folder.state_paths(project_dir))
         _remove_unfinished(project_dir, progress)
         if space_check:
             tools = services.containers()
@@ -835,11 +843,10 @@ def restore_backup(
             + " containers, and this one does not. Restore it in a project of its own kind."
         )
     parts = manifest["parts"]
+    project_files.check_restorable(project_dir, set_dir / "project", parts["project"])
     if problem := project_files.unopenable_secrets(
         set_dir / "project", parts["project"], project_dir
     ):
-        raise BackupError(f"{problem} Nothing was changed.")
-    if problem := project_files.outside_path(project_dir, parts["project"]):
         raise BackupError(f"{problem} Nothing was changed.")
     if services is not None:
         return _restore_folder(project_dir, set_dir, manifest, services, restart, progress)

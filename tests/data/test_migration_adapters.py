@@ -82,6 +82,12 @@ class TestCsvSourceAdapter:
         csv_file = _write_csv(tmp_path / "data.csv", ["a", "1", "2", "3"])
         assert CsvSourceAdapter().estimate_row_count(_csv_source(path=str(csv_file))) == 3
 
+    def test_a_file_saved_by_excel_keeps_its_first_column(self, tmp_path: Path) -> None:
+        csv_file = tmp_path / "excel.csv"
+        csv_file.write_bytes(b"\xef\xbb\xbfid,name\r\n1,a\r\n")
+        chunks = list(CsvSourceAdapter().read_chunks(_csv_source(path=str(csv_file))))
+        assert chunks == [[{"id": "1", "name": "a"}]]
+
     def test_estimate_row_count_missing_path(self) -> None:
         """The adapter reports no count for a source whose path is absent.
 
@@ -126,11 +132,3 @@ def test_a_csv_whose_rows_and_names_do_not_fit_is_refused(
     path.write_text(content, encoding="utf-8")
     with pytest.raises(ValueError, match=problem):
         list(CsvSourceAdapter().read_chunks(_csv_source(path=str(path))))
-
-
-def test_the_mark_that_excel_writes_is_no_part_of_the_first_name(tmp_path: Path) -> None:
-    path = tmp_path / "data.csv"
-    path.write_bytes(b"\xef\xbb\xbfid,name\r\n1,x\r\n")
-    assert list(CsvSourceAdapter().read_chunks(_csv_source(path=str(path)))) == [
-        [{"id": "1", "name": "x"}]
-    ]

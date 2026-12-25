@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo.backup import create_backup, engine, restore_backup, verify_backup
+from phlo.backup import create_backup, engine, project_files, restore_backup, verify_backup
 from phlo.backup.engine import BackupError
 from phlo.backup.schedule import run_job
 from phlo.backup.stack import StackError
@@ -193,19 +193,110 @@ def test_the_lock_of_the_running_helper_stays_out(project: Path) -> None:
     assert (jobs / "helper.lock").read_text() == "still mine"
 
 
-def test_a_symbolic_link_is_refused_before_anything_stops(project: Path, tmp_path: Path) -> None:
+def _state(project: Path) -> dict[str, bytes]:
+    return {
+        str(path.relative_to(project)): path.read_bytes()
+        for path in (project / ".phlo").rglob("*")
+        if path.is_file() and "backups" not in path.parts and path.suffix != ".lock"
+    }
+
+
+def test_a_link_that_could_not_come_back_is_refused_when_the_backup_is_made(
+    project: Path, tmp_path: Path
+) -> None:
+    (project / ".phlo" / "lake" / "raw" / "near").symlink_to("orders.parquet")
     services = _Services(project)
     backup = create_backup(project, services=services)
-    services.calls.clear()
-    lake = project / ".phlo" / "lake"
-    lake.rename(tmp_path / "big-disk")
-    lake.symlink_to(tmp_path / "big-disk")
+    restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=services)
+    assert (project / ".phlo" / "lake" / "raw" / "near").read_bytes() == b"first"
 
-    with pytest.raises(BackupError, match=r"\.phlo/lake is a symbolic link.*Nothing was stopped"):
+    (project / ".phlo" / "lake" / "shared").symlink_to(tmp_path)
+    with pytest.raises(BackupError, match=r"\.phlo/lake/shared could not be restored"):
         create_backup(project, services=services)
-    with pytest.raises(BackupError, match=r"\.phlo/lake leads out.*Nothing was changed"):
+    assert services.running_services() == ["api", "worker"]
+
+
+@pytest.mark.parametrize("trouble", ["link", "unlisted", "cut", "space"])
+def test_a_restore_that_cannot_finish_changes_nothing(
+    project: Path, monkeypatch: pytest.MonkeyPatch, trouble: str
+) -> None:
+    services = _Services(project)
+    backup = create_backup(project, services=services)
+    archive = backup.path / "project" / "files.tar.gz"
+    if trouble in {"link", "unlisted"}:
+        member = tarfile.TarInfo(".phlo/lake/far" if trouble == "link" else "README.md")
+        if trouble == "link":
+            member.type, member.linkname = tarfile.SYMTYPE, "/srv/shared"
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.addfile(member)
+    elif trouble == "cut":
+        archive.write_bytes(archive.read_bytes()[:-20])
+    else:
+        usage = project_files.shutil.disk_usage(project)
+        monkeypatch.setattr(
+            project_files.shutil, "disk_usage", lambda _path: usage._replace(free=10)
+        )
+    monkeypatch.setattr(
+        engine,
+        "verify_backup",
+        lambda path: engine.VerifyResult(path.name, path, True, (), backup.manifest),
+    )
+    (project / ".phlo" / "lake" / "raw" / "today.parquet").write_bytes(b"today")
+    before = _state(project)
+    services.calls.clear()
+
+    with pytest.raises(BackupError, match="Nothing was changed"):
         restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=services)
 
     assert services.calls == []
-    assert (project / ".phlo" / "runs.sqlite").read_bytes() == b"history"
-    assert (tmp_path / "big-disk" / "raw" / "orders.parquet").read_bytes() == b"first"
+    assert _state(project) == before
+
+
+def test_a_restore_that_fails_halfway_puts_back_what_was_there(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = _Services(project)
+    backup = create_backup(project, services=services)
+    (project / ".phlo" / "lake" / "raw" / "orders.parquet").write_bytes(b"changed")
+    (project / ".phlo" / "lake" / "raw" / "today.parquet").write_bytes(b"today")
+    before = _state(project)
+    move, moved = project_files.shutil.move, []
+
+    def full(source: Path, target: Path) -> None:
+        moved.append(target)
+        if len(moved) == 2:
+            raise OSError(28, "No space left on device")
+        move(source, target)
+
+    monkeypatch.setattr(project_files.shutil, "move", full)
+    with pytest.raises(BackupError, match="as they were before"):
+        restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=services)
+
+    assert len(moved) == 2
+    assert _state(project) == before
+
+
+def test_a_folder_that_others_use_keeps_its_permissions(project: Path, tmp_path: Path) -> None:
+    shared = tmp_path / "nas"
+    shared.mkdir()
+    shared.chmod(0o777)
+    result = create_backup(project, target=shared, services=_Services(project))
+    assert shared.stat().st_mode & 0o777 == 0o777
+    assert result.path.stat().st_mode & 0o777 == 0o700
+
+    fresh = create_backup(project, target=tmp_path / "new", services=_Services(project))
+    assert fresh.path.parent.stat().st_mode & 0o777 == 0o700
+
+
+def test_backups_do_not_go_where_the_next_one_would_copy_them(project: Path) -> None:
+    with pytest.raises(BackupError, match="part of what a backup copies"):
+        create_backup(project, target=project / ".phlo" / "mine", services=_Services(project))
+
+
+def test_a_linked_state_folder_is_an_error_that_says_what_to_do(
+    project: Path, tmp_path: Path
+) -> None:
+    (project / ".phlo" / "lake").rename(tmp_path / "bigger-disk")
+    (project / ".phlo" / "lake").symlink_to(tmp_path / "bigger-disk")
+    with pytest.raises(BackupError, match=r"symlinked project path \.phlo/lake"):
+        create_backup(project, services=_Services(project))

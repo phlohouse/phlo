@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import tarfile
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -419,7 +421,7 @@ def test_project_files_refuse_symlinked_paths(tmp_path) -> None:
     (project / "notebooks").symlink_to(project / "real-notebooks")
     stack = FakeStack(project, running=[], model=_model(project))
 
-    with pytest.raises(RuntimeError, match="notebooks is a symbolic link"):
+    with pytest.raises(RuntimeError, match="symlinked"):
         project_files.backup(project, project_files.state_paths(stack), tmp_path / "out")
 
 
@@ -649,6 +651,15 @@ class RecordingExecStack:
             stdout.write(b"bytes")
         return b""
 
+    @contextmanager
+    def session(self, service, command):
+        self.commands.append(("open", command[-1]))
+        yield SimpleNamespace(
+            send=lambda _text: None,
+            read_until=lambda _marker: [f"snapshot-of-{command[-1]}", "public.t\t3"],
+        )
+        self.commands.append(("close", command[-1]))
+
 
 def test_postgres_dump_covers_every_database_and_roles(tmp_path) -> None:
     stack = RecordingExecStack(_model(tmp_path))
@@ -658,7 +669,13 @@ def test_postgres_dump_covers_every_database_and_roles(tmp_path) -> None:
     assert sorted(evidence["databases"]) == ["phlo", "postgres", "stale"]
     assert evidence["databases"]["phlo"]["rows"] == {"public.t": 3}
     assert ("pg_dumpall", "-U", "phlo", "--globals-only", "--no-tablespaces") in stack.commands
-    assert ("pg_dump", "-U", "phlo", "-Fc", "--create", "-d", "stale") in stack.commands
+    # The dump sees the moment that was counted, whatever is written meanwhile.
+    dumped = stack.commands.index(("open", "stale")) + 1
+    assert stack.commands[dumped : dumped + 2] == [
+        ("pg_dump", "-U", "phlo", "-Fc", "--create")
+        + ("--snapshot=snapshot-of-stale", "-d", "stale"),
+        ("close", "stale"),
+    ]
     assert (tmp_path / "pg" / "stale.dump").read_bytes() == b"bytes"
 
 

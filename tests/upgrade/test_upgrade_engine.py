@@ -614,6 +614,13 @@ def test_changed_row_counts_fail_verification_and_roll_back(ctx, project, stack)
     assert load_journal(project, plan.token).state == "rolled_back"
 
 
+def test_loads_that_come_in_during_an_upgrade_do_not_fail_it(ctx, stack, backups) -> None:
+    plan = plan_upgrade(ctx)
+    stack.counts_after = [{"raw.events": 2}, {"raw.events": 3, "raw.orders": 1}]
+    assert apply_upgrade(ctx, plan.token).state == "applied"
+    assert backups.restored == []
+
+
 def test_a_failing_migration_check_rolls_back(ctx, project, stack, backups) -> None:
     plan = plan_upgrade(ctx)
     stack.running.add("phlo-api")

@@ -19,7 +19,7 @@ import os
 import shlex
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -40,7 +40,11 @@ _PASS_THROUGH = (
     "DOCKER_CONFIG",
     "CONTAINER_HOST",
     "SOPS_AGE_KEY_FILE",
+    # Where phlo looks for the age keys when no variable names the file.
+    "XDG_CONFIG_HOME",
 )
+# What cron itself gives a job.
+_CRON_GIVES = ("HOME", "LOGNAME", "USER")
 # In place of a cron expression: once, when the machine has started.
 AT_BOOT = "@reboot"
 # A run that has not happened this long after its scheduled time is missed.
@@ -130,6 +134,49 @@ def cron_line(
     line = f"{body} {job.marker}{_project_tag(project_dir)} {project_dir}"
     # cron turns an unescaped % anywhere in the command into a newline.
     return f"{expression} " + line.replace("%", "\\%")
+
+
+# Opens what a backup needs: the project's secrets, and the keys of the bucket.
+_OPENS_ALL = """
+from pathlib import Path
+import sys
+from phlo.backup.remote import load_backup_environment, resolve_credentials
+from phlo.config.project import load_backup_config
+from phlo.config.project_secrets import read_project_secrets
+root = Path.cwd()
+try:
+    read_project_secrets(root / ".phlo")
+    if load_backup_config(root).remote:
+        resolve_credentials(load_backup_environment(root))
+except Exception as exc:
+    sys.exit(str(exc))
+"""
+
+
+def check_environment(project_dir: Path, env: Mapping[str, str] | None = None) -> None:
+    """Refuse a schedule whose runs could not open what this shell can.
+
+    Cron starts a job without the shell's variables. Keys and tokens are not
+    copied into the crontab, where they would be readable, so a run needs them
+    in a file or in ``.phlo/secrets``.
+    """
+    given = dict(os.environ if env is None else env)
+    kept = {name: given[name] for name in (*_CRON_GIVES, *_PASS_THROUGH) if given.get(name)}
+    completed = subprocess.run(
+        [sys.executable, "-c", _OPENS_ALL],
+        cwd=project_dir,
+        env=kept,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise ScheduleError(
+            "a scheduled backup does not have the variables of this shell, and without them it "
+            f"fails: {completed.stderr.strip()[-1000:]}\n"
+            "Keep keys and tokens in the files phlo reads, not only in the shell. "
+            "Nothing was scheduled."
+        )
 
 
 def _is_ours(line: str, project_dir: Path, job: HostJob) -> bool:
