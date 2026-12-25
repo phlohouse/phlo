@@ -2,14 +2,12 @@
 # Install the browser driver that acceptance scripts use, with a browser for it.
 # This is tooling for a job that is thrown away, not a dependency of phlo.
 #
-# GitHub's x64 and Mac runners already have Chrome. Installing another one also fetched 70 MB of
+# GitHub's x64 runners already have Chrome. Installing another one also fetched 70 MB of
 # fonts from the Ubuntu mirror, which once took 18 of a job's 25 minutes.
 set -euo pipefail
 
 here="${BASH_SOURCE[0]%/*}"
-if [ "$(uname -s)" = "Darwin" ]; then
-  browser="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-elif [ "$HOSTTYPE" = "aarch64" ]; then
+if [ "$HOSTTYPE" = "aarch64" ]; then
   "$here/retry.sh" sudo apt-get update
   "$here/retry.sh" sudo apt-get install --yes libnss3-tools
   "$here/retry.sh" npx --yes playwright@1.65.1 install --with-deps chromium

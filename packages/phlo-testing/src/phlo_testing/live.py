@@ -76,11 +76,6 @@ class LiveSettings(BaseSettings):
         default=None,
         description="Directory of extra CA certificates copied into each live project.",
     )
-    patience: float = Field(
-        default=1.0,
-        ge=1,
-        description="Times longer than usual to wait for everything, for a slow machine.",
-    )
 
 
 class LiveCommandError(RuntimeError):
@@ -144,8 +139,7 @@ class LiveProject:
         build: bool = False,
     ) -> None:
         """Start services (all default services when none are named) and wait for readiness."""
-        wait = str(int(ready_timeout * LiveSettings().patience))
-        command = ["services", "start", "--ready-timeout", wait]
+        command = ["services", "start", "--ready-timeout", str(int(ready_timeout))]
         if services:
             command += ["--service", ",".join(services)]
         for profile in profiles:
@@ -251,7 +245,6 @@ def wait_until(
     describe: str = "condition",
 ) -> Any:
     """Call ``probe`` until it returns a truthy value; fail with the last error after ``timeout``."""
-    timeout *= LiveSettings().patience
     deadline = time.monotonic() + timeout
     last: BaseException | None = None
     while True:
@@ -437,7 +430,7 @@ def _run(
         cwd=cwd,
         capture_output=True,
         text=True,
-        timeout=timeout * LiveSettings().patience,
+        timeout=timeout,
         check=False,
         env=merged,
         input=stdin,
