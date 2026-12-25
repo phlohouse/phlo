@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -132,6 +133,12 @@ class Lakehouse:
             drain = journal.RunJournalDrain(self.root, session=run_id)
             drain.emit_raw(_failure(run_id, asset, at, failed))
             drain.close()
+
+
+@pytest.fixture(autouse=True)
+def _each_test_starts_now(monkeypatch) -> None:
+    """This file can be imported a quarter of an hour before its tests run."""
+    monkeypatch.setattr(sys.modules[__name__], "NOW", datetime.now(UTC).replace(microsecond=0))
 
 
 @pytest.fixture
@@ -478,8 +485,7 @@ def test_a_failure_outside_any_table_stops_every_table_of_the_run(lakehouse) -> 
 def test_runs_are_counted_in_the_hour_they_started(lakehouse) -> None:
     http, house = lakehouse
     # In the first, partial, clock hour of the day before now.
-    since_import = (datetime.now(UTC) - NOW).total_seconds() / 60
-    house.ran("old", "shop_0", 24 * 60 - 1 - since_import)
+    house.ran("old", "shop_0", 24 * 60 - 1)
     house.ran("new", "shop_1", 0)
     found = _get(http, "run-activity")
     start = datetime.fromisoformat(found["buckets_since"])
