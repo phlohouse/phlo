@@ -3,7 +3,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQueries } from './use-queries'
-import type { QuerySession, SavedQuery } from '@/lib/data/api/query'
+import type {
+  QuerySession,
+  SavedQuery,
+  SavingRights,
+} from '@/lib/data/api/query'
 
 const { submit, explain, invalidate, follow, keep, list } = vi.hoisted(() => ({
   follow: vi.fn(),
@@ -41,7 +45,13 @@ const open = (
     key = sql,
     saved = none,
     savedId,
-  }: { key?: string; saved?: Array<SavedQuery>; savedId?: string } = {},
+    saving = { personal: true, canShare: true },
+  }: {
+    key?: string
+    saved?: Array<SavedQuery>
+    savedId?: string
+    saving?: SavingRights
+  } = {},
 ) =>
   renderHook(() =>
     useQueries({
@@ -52,6 +62,7 @@ const open = (
       savedId,
       tables: none,
       saved,
+      saving,
       can: { run: true, explain: true },
     }),
   ).result
@@ -95,6 +106,8 @@ describe('looking at the rows after the plan', () => {
 
 const query = (more: Partial<SavedQuery> = {}): SavedQuery => ({
   id: 's1',
+  scope: 'workspace',
+  owner: 'ada',
   env: 'prod',
   nessie_ref: 'main',
   name: 'Orders',
@@ -175,6 +188,42 @@ describe('saving', () => {
       sql: 'select 5',
       dirty: true,
     })
+  })
+
+  it('shares what was saved, and not what was typed since', async () => {
+    const mine = query({ scope: 'user' })
+    keep.mockResolvedValue({
+      state: 'saved',
+      query: query({ version: 2 }),
+    })
+    const queries = open(undefined, { key: 'c', saved: [mine], savedId: 's1' })
+    act(() => queries.current.write('select secret'))
+    await act(() => queries.current.share('workspace'))
+    expect(keep.mock.calls[0][0].data).toMatchObject({
+      id: 's1',
+      sql: 'select 1',
+      name: 'Orders',
+      scope: 'workspace',
+    })
+    expect(queries.current.saved).toMatchObject([{ scope: 'workspace' }])
+    expect(queries.current.tab).toMatchObject({
+      sql: 'select secret',
+      dirty: true,
+    })
+  })
+
+  it('knows whose saved queries someone may change', () => {
+    const mine = query({ id: 'mine', scope: 'user' })
+    const canChange = (savedId: string, canShare: boolean) =>
+      open(undefined, {
+        key: `${savedId} ${canShare}`,
+        saved: [mine, ...two],
+        savedId,
+        saving: { personal: true, canShare },
+      }).current.canChange
+    expect(canChange('mine', false)).toBe(true)
+    expect(canChange('s1', false)).toBe(false)
+    expect(canChange('s1', true)).toBe(true)
   })
 
   it('says to write something before it asks an empty question', () => {

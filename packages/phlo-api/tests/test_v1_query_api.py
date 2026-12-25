@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from uuid import uuid4
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
+from phlo.capabilities.authentication import NO_AUTH_USER
 
 from phlo_api import security_manifest, trino_read_only
 from phlo_api.api import v1_query
@@ -53,6 +55,11 @@ def query_api(monkeypatch: pytest.MonkeyPatch, tmp_path, data_access):
     monkeypatch.setattr(
         v1_query, "access_of", lambda _request, env, **_kwargs: data_access(env=env)
     )
+
+    async def may(_request, _spec, _params):
+        return True
+
+    monkeypatch.setattr(v1_query, "may_http_operation", may)
     # The selected engine is Trino, whatever other engine plugins this test run has installed.
     monkeypatch.setattr(
         v1_query,
@@ -517,6 +524,132 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
     )
     assert deleted.status_code == 204
     assert client.get("/api/v1/queries/saved?env=prod").json()["items"] == []
+
+
+@pytest.fixture
+def save(query_api, monkeypatch):
+    """Ask the saved query routes as someone. Those in ``writers`` may change shared queries."""
+    client, _ = query_api
+    who = {"subject": "ada"}
+    writers = {"ada", "ben", NO_AUTH_USER}
+    monkeypatch.setattr(
+        v1_query,
+        "get_request_principal",
+        lambda _request: AuthPrincipal(principal_type="user", groups=(), **who),
+    )
+
+    async def enforce(_request, spec, _params):
+        assert spec.action == "object.write"
+        if who["subject"] not in writers:
+            raise HTTPException(status_code=403, detail={"error": "forbidden"})
+
+    async def may(_request, _spec, _params):
+        return who["subject"] in writers
+
+    monkeypatch.setattr(v1_query, "enforce_http_operation", enforce)
+    monkeypatch.setattr(v1_query, "may_http_operation", may)
+
+    def ask(subject, method="GET", query_id=None, *, key=None, **body):
+        who["subject"] = subject
+        path = "/api/v1/queries/saved" + (f"/{query_id}" if query_id else "")
+        given = {"name": "Orders", "sql": "SELECT 1"} if method in {"POST", "PUT"} else {}
+        return client.request(
+            method,
+            f"{path}?env=prod",
+            headers={"Idempotency-Key": key or uuid4().hex},
+            json=None if method == "GET" else {"env": "prod", **given, **body},
+        )
+
+    return ask
+
+
+def _names(response) -> list[str]:
+    return [item["name"] for item in response.json()["items"]]
+
+
+def test_a_saved_query_is_ones_own_until_it_is_shared(save):
+    mine = save("ada", "POST").json()
+    assert (mine["scope"], mine["owner"]) == ("user", "ada")
+    assert _names(save("ada")) == ["Orders"]
+    assert _names(save("ben")) == []
+    for method in ("PUT", "DELETE"):
+        refused = save("ben", method, mine["id"], expected_version=1)
+        assert refused.status_code == 404
+        assert "ada" not in refused.text
+    # The same name in someone else's list neither clashes nor shows.
+    assert save("ben", "POST").status_code == 201
+    assert save("ada", "POST", name="orders").status_code == 409
+
+    shared = save("ada", "PUT", mine["id"], expected_version=1, scope="workspace").json()
+    assert (shared["scope"], shared["owner"], shared["version"]) == ("workspace", "ada", 2)
+    assert _names(save("ben")) == ["Orders", "Orders"]
+    renamed = save("ben", "PUT", mine["id"], expected_version=2, name="All orders")
+    assert (renamed.json()["scope"], renamed.json()["owner"]) == ("workspace", "ada")
+
+    taken = save("ben", "PUT", mine["id"], expected_version=3, scope="user")
+    assert taken.json()["detail"]["error"] == "saved_query_not_yours"
+    assert save("ada", "PUT", mine["id"], expected_version=3, scope="user").status_code == 200
+    assert _names(save("ben")) == ["Orders"]
+
+
+def test_queries_of_the_workspace_take_the_right_to_write(save):
+    ours = save("ada", "POST", scope="workspace").json()
+    page = save("cleo").json()
+    assert (page["personal"], page["can_share"], len(page["items"])) == (True, False, 1)
+    assert save("cleo", "POST", scope="workspace").status_code == 403
+    assert save("cleo", "PUT", ours["id"], expected_version=1).status_code == 403
+    assert save("cleo", "DELETE", ours["id"], expected_version=1).status_code == 403
+
+    own = save("cleo", "POST")
+    assert own.status_code == 201
+    query_id = own.json()["id"]
+    assert save("cleo", "PUT", query_id, expected_version=1, scope="workspace").status_code == 403
+    assert save("cleo", "PUT", query_id, expected_version=1, name="Mine").status_code == 200
+    assert save("cleo", "DELETE", query_id, expected_version=2).status_code == 204
+    assert save("ben", "DELETE", ours["id"], expected_version=1).status_code == 204
+
+
+def test_a_repeated_key_never_answers_with_a_query_of_someone_else(save):
+    assert save("ada", "POST", key="same", name="Pay").status_code == 201
+    other = save("ben", "POST", key="same")
+    assert "Pay" not in other.text
+    assert other.json()["owner"] == "ben"
+
+
+def test_sharing_refuses_a_name_that_the_workspace_has(save):
+    save("ada", "POST", scope="workspace")
+    mine = save("ben", "POST").json()
+    clash = save("ben", "PUT", mine["id"], expected_version=1, scope="workspace")
+    assert clash.json()["detail"]["error"] == "saved_query_name_taken"
+
+
+def test_one_full_list_leaves_room_in_the_others(save, monkeypatch):
+    monkeypatch.setattr(v1_query, "_QUERY_LIMIT", 1)
+    assert save("ada", "POST").status_code == 201
+    full = save("ada", "POST", name="Second")
+    assert full.json()["detail"]["error"] == "saved_query_limit_reached"
+    assert save("ben", "POST").status_code == 201
+    shared = save("ada", "POST", name="Second", scope="workspace").json()
+    back = save("ada", "PUT", shared["id"], expected_version=1, scope="user")
+    assert back.json()["detail"]["error"] == "saved_query_limit_reached"
+
+
+def test_without_sign_in_every_saved_query_is_for_everyone(save):
+    saved = save(NO_AUTH_USER, "POST").json()
+    assert (saved["scope"], saved["owner"]) == ("workspace", None)
+    page = save(NO_AUTH_USER).json()
+    assert (page["personal"], _names(save(NO_AUTH_USER))) == (False, ["Orders"])
+    refused = save(NO_AUTH_USER, "POST", name="Mine", scope="user")
+    assert refused.json()["detail"]["error"] == "saved_query_needs_sign_in"
+
+
+def test_a_query_saved_before_there_were_two_kinds_is_for_everyone(save, tmp_path):
+    from phlo_api.observatory_api.observatory_durable_state import mutate_collection
+
+    kept = save("ada", "POST").json()
+    old = {key: value for key, value in kept.items() if key not in {"scope", "owner"}}
+    mutate_collection(tmp_path, "v1_saved_queries", lambda _items: [old])
+    assert [item["scope"] for item in save("ben").json()["items"]] == ["workspace"]
 
 
 def test_catalog_objects_browse_schemas_tables_views_and_columns(query_api, monkeypatch):

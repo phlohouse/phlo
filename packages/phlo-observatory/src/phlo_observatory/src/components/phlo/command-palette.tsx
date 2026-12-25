@@ -172,13 +172,16 @@ function useWork(env: Env, menu: Array<NavArea>, open: boolean) {
     setMissing([])
     if (queries)
       void find('Saved queries', async () =>
-        (await getSavedQueries({ data: { env } })).map(({ id, name }) => ({
-          id: `query:${id}`,
-          group: 'Saved queries',
-          label: name,
-          icon: icon(CodeIcon),
-          run: (nav) => nav({ to: '/query', search: { env, query: id } }),
-        })),
+        (await getSavedQueries({ data: { env } })).map(
+          ({ id, name, scope }) => ({
+            id: `query:${id}`,
+            group: 'Saved queries',
+            label: name,
+            hint: scope === 'user' ? 'Only you' : undefined,
+            icon: icon(CodeIcon),
+            run: (nav) => nav({ to: '/query', search: { env, query: id } }),
+          }),
+        ),
       )
     if (notebooks)
       void find('Notebooks', async () =>

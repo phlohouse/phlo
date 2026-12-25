@@ -221,6 +221,8 @@ describe('saving query drafts', () => {
   const saved = (
     view = queryViewSchema.parse({ view: 'chart', group: 'product' }),
   ): SavedQuery => ({
+    scope: 'user',
+    owner: 'me',
     id: 'saved-id',
     env: 'sandbox',
     nessie_ref: 'main',

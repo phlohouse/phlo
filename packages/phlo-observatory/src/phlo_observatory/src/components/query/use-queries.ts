@@ -28,7 +28,12 @@ import {
   submitWholeQuery,
 } from '@/lib/data/api/query'
 import type { PickTable } from '@/lib/pick-tables'
-import type { QuerySession, SavedQuery } from '@/lib/data/api/query'
+import type {
+  QuerySession,
+  SavedQuery,
+  SavedScope,
+  SavingRights,
+} from '@/lib/data/api/query'
 import type { QueryView } from '@/lib/data/api/query-view'
 import type { QueryTab, QueryWorkspace } from '@/lib/query-workspace'
 
@@ -156,6 +161,7 @@ export function useQueries({
   savedId,
   tables,
   saved: loaded,
+  saving,
   can,
 }: {
   env: string
@@ -167,6 +173,7 @@ export function useQueries({
   savedId?: string
   tables: Array<PickTable>
   saved: Array<SavedQuery>
+  saving: SavingRights
   can: { run: boolean; explain: boolean }
 }) {
   const router = useRouter()
@@ -387,13 +394,16 @@ export function useQueries({
         saved: now,
         words:
           now === 'gone'
-            ? 'Not saved. Someone deleted this saved query.'
+            ? 'Not saved. This saved query is not here any more.'
             : 'Not saved. Someone else changed this query after you opened it.',
       },
     })
 
   /** Saves the query, or a copy of it that leaves the saved one as it is. */
-  const save = (name: string, copy = false) =>
+  const save = (
+    name: string,
+    { copy = false, scope }: { copy?: boolean; scope?: SavedScope } = {},
+  ) =>
     around(tab.id, async () => {
       const draft = { ...tab, name }
       const before = copy ? undefined : tab.saved
@@ -405,6 +415,7 @@ export function useQueries({
           name,
           sql: tab.sql,
           view: tab.view,
+          scope,
           idempotencyKey: crypto.randomUUID(),
         },
       })
@@ -421,14 +432,12 @@ export function useQueries({
       setActiveId(query.id)
     })
 
-  /** Gives a query another name, and leaves what was changed in it since unsaved. */
-  const rename = (name: string) => {
-    const before = tab.saved
-    if (!before) {
-      patch(tab.id, { name })
-      return Promise.resolve()
-    }
-    return around(tab.id, async () => {
+  /** Changes the saved query itself, and leaves what was written in it since unsaved. */
+  const settle = (
+    before: SavedQuery,
+    { name = before.name, scope }: { name?: string; scope?: SavedScope },
+  ) =>
+    around(tab.id, async () => {
       const outcome = await keepQuery({
         data: {
           env,
@@ -437,6 +446,7 @@ export function useQueries({
           name,
           sql: before.sql,
           view: restoreQueryView(before.metadata),
+          scope,
           idempotencyKey: crypto.randomUUID(),
         },
       })
@@ -444,7 +454,16 @@ export function useQueries({
       list(outcome.query)
       patch(tab.id, { name, saved: outcome.query })
     })
+
+  const rename = (name: string) => {
+    if (tab.saved) return settle(tab.saved, { name })
+    patch(tab.id, { name })
+    return Promise.resolve()
   }
+
+  /** Gives a query of one's own to everyone here, or takes it back. */
+  const share = (scope: SavedScope) =>
+    tab.saved ? settle(tab.saved, { scope }) : Promise.resolve()
 
   /** Opens what someone else saved, and keeps one's own text beside it. */
   const openTheirs = () =>
@@ -574,6 +593,10 @@ export function useQueries({
     },
     save,
     rename,
+    share,
+    saving,
+    /** Whether the saved query in front is this person's to change. */
+    canChange: tab.saved?.scope === 'user' || saving.canShare,
     openTheirs,
     forgive: () => patch(tab.id, { trouble: undefined }),
     remove,

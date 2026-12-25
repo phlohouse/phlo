@@ -2553,7 +2553,7 @@
     },
     {
       "deprecated": false,
-      "description": "List the saved queries.",
+      "description": "List your own saved queries and those of the workspace.",
       "method": "GET",
       "operation_id": "v1_saved_queries_api_v1_queries_saved_get",
       "path": "/api/v1/queries/saved",
@@ -2564,7 +2564,7 @@
     },
     {
       "deprecated": false,
-      "description": "Save a query.",
+      "description": "Save a query, for yourself or for the workspace.",
       "method": "POST",
       "operation_id": "v1_saved_query_create_api_v1_queries_saved_post",
       "path": "/api/v1/queries/saved",
@@ -2575,7 +2575,7 @@
     },
     {
       "deprecated": false,
-      "description": "Delete a saved query.",
+      "description": "Delete a saved query: one of yours, or one of the workspace.",
       "method": "DELETE",
       "operation_id": "v1_saved_query_delete_api_v1_queries_saved__query_id__delete",
       "path": "/api/v1/queries/saved/{query_id}",
@@ -2586,7 +2586,7 @@
     },
     {
       "deprecated": false,
-      "description": "Change a saved query.",
+      "description": "Change a saved query: one of yours, or one of the workspace.",
       "method": "PUT",
       "operation_id": "v1_saved_query_update_api_v1_queries_saved__query_id__put",
       "path": "/api/v1/queries/saved/{query_id}",

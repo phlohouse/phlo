@@ -68,8 +68,12 @@ const sessionSchema = z.object({
   warning: z.string().nullish(),
   error: z.string().nullable(),
 })
+const savedScopeSchema = z.enum(['user', 'workspace'])
 const savedQuerySchema = z.object({
   id: z.string(),
+  /** Only its owner has it, or everyone here. */
+  scope: savedScopeSchema,
+  owner: z.string().nullable(),
   env: environmentSchema,
   nessie_ref: z.string(),
   name: z.string(),
@@ -122,11 +126,16 @@ const saveInputSchema = queryInputSchema.extend({
   version: z.number().int().positive().optional(),
   idempotencyKey: z.string().min(1),
   view: queryViewSchema.optional(),
+  /** Who gets it. A saved query stays as it is without one. */
+  scope: savedScopeSchema.optional(),
 })
 
 export type QuerySession = z.infer<typeof sessionSchema>
 export type QueryResult = z.infer<typeof resultSchema>
 export type SavedQuery = z.infer<typeof savedQuerySchema>
+export type SavedScope = z.infer<typeof savedScopeSchema>
+/** Whether someone can keep queries to themselves, and change those of the workspace. */
+export type SavingRights = { personal: boolean; canShare: boolean }
 
 export const getQueryWorkspace = createServerFn({ method: 'GET' })
   .validator(inputSchema)
@@ -191,6 +200,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
         refs: refs.items,
         engines: engines.items,
         saved: saved.items,
+        saving: { personal: saved.personal, canShare: saved.can_share },
       },
     }
   })
@@ -299,6 +309,7 @@ function putQuery(data: z.infer<typeof saveInputSchema>) {
     name: data.name,
     sql: data.sql,
     metadata: savedQueryMetadata(data.view),
+    scope: data.scope,
     ...(data.version ? { expected_version: data.version } : {}),
   }
   return phloApi(
@@ -341,7 +352,12 @@ export const getSavedQueries = createServerFn({ method: 'GET' })
 const readSaved = (env: string) =>
   phloApi(
     `/api/v1/queries/saved?env=${env}`,
-    z.object({ env: environmentSchema, items: z.array(savedQuerySchema) }),
+    z.object({
+      env: environmentSchema,
+      personal: z.boolean(),
+      can_share: z.boolean(),
+      items: z.array(savedQuerySchema),
+    }),
     { env },
   )
 

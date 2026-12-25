@@ -38,6 +38,7 @@ from phlo.capabilities.resolver import resolve_read_only_query, resolve_sql_writ
 from phlo.config.process import get_process_settings
 from phlo.descriptions import described as described_in_project
 from phlo.logging import get_logger
+from phlo.rbac.models import CanonicalAction
 from phlo.sql_changes import read_change, tables_read
 from pydantic import Field
 
@@ -49,6 +50,7 @@ from phlo_api.api.operation_controls import (
     project_root,
     replay_or_execute,
 )
+from phlo_api.api.page_origin import signed_in
 from phlo_api.api.v1 import _target, _targets
 from phlo_api.api.v1_query_looks import explained_query, look_sql, read_look
 from phlo_api.api.v1_query_sql import bound_workspace_query
@@ -72,6 +74,11 @@ from phlo_api.observatory_api.observatory_durable_state import load_collection, 
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.own_sql import OwnWork, plan_own_sql, run_own_sql
 from phlo_api.plain_values import csv_cell, finite
+from phlo_api.security_manifest import (
+    OperationSpec,
+    enforce_http_operation,
+    may_http_operation,
+)
 from phlo_api.settings import get_deployment_settings
 from phlo_api.sql_access import QueryDeniedError, access_of
 from phlo_api.sql_statements import StatementInvalid, refuse_own_statement, refuse_to_explain
@@ -282,8 +289,17 @@ class QueryHistoryPage(WireModel):
     truncated: bool
 
 
+SavedQueryScope = Literal["user", "workspace"]
+
+
 class SavedQuery(WireModel):
     id: str
+    # Queries from before there were two kinds were for everyone, and name nobody.
+    scope: SavedQueryScope = Field(
+        default="workspace",
+        description="Who has it: only its owner (`user`), or everyone here (`workspace`).",
+    )
+    owner: str | None = Field(default=None, description="Who saved it first.")
     env: Environment
     nessie_ref: str
     name: str = Field(min_length=1, max_length=120)
@@ -296,6 +312,11 @@ class SavedQuery(WireModel):
 
 class SavedQueryRequest(WireModel):
     env: Environment
+    scope: SavedQueryScope | None = Field(
+        default=None,
+        description="`user` keeps it to yourself and `workspace` shares it. Left out, it is yours "
+        "alone, or everyone's in a lakehouse without sign-in.",
+    )
     name: str = Field(min_length=1, max_length=120)
     sql: str = Field(min_length=1, max_length=64 * 1024)
     metadata: dict[str, Any] = Field(default_factory=dict)
@@ -303,6 +324,11 @@ class SavedQueryRequest(WireModel):
 
 class SavedQueryUpdate(WireModel):
     env: Environment
+    scope: SavedQueryScope | None = Field(
+        default=None,
+        description="`workspace` shares a query of yours, and `user` takes it back. Left out, it "
+        "stays as it is.",
+    )
     expected_version: int = Field(ge=1)
     name: str = Field(min_length=1, max_length=120)
     sql: str = Field(min_length=1, max_length=64 * 1024)
@@ -316,6 +342,12 @@ class SavedQueryDelete(WireModel):
 
 class SavedQueryPage(WireModel):
     env: Environment
+    personal: bool = Field(
+        description="Whether you can keep queries to yourself, which takes a sign-in."
+    )
+    can_share: bool = Field(
+        description="Whether you may save, change and delete the queries of the workspace."
+    )
     items: list[SavedQuery]
 
 
@@ -843,7 +875,10 @@ def _audit_saved(
 def _saved_query_gone() -> MutationDeferred:
     return MutationDeferred(
         status_code=404,
-        detail={"error": "saved_query_not_found", "message": "Someone deleted this saved query."},
+        detail={
+            "error": "saved_query_not_found",
+            "message": "This saved query is not here any more.",
+        },
     )
 
 
@@ -857,10 +892,86 @@ def _saved_query_stale() -> MutationDeferred:
     )
 
 
-def _free_name(name: str, saved: list[SavedQuery], env: str, nessie_ref: str) -> str:
+def _is_visible(item: SavedQuery, actor: str, env: str, nessie_ref: str) -> bool:
+    """Whether this person has the query. Nobody sees what someone else keeps to themselves."""
+    return (
+        item.env == env
+        and item.nessie_ref == nessie_ref
+        and (item.scope == "workspace" or (item.owner == actor and signed_in({"subject": actor})))
+    )
+
+
+def _scope_for(asked: SavedQueryScope | None, actor: str) -> SavedQueryScope:
+    if signed_in({"subject": actor}):
+        return asked or "user"
+    if asked == "user":
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error": "saved_query_needs_sign_in",
+                "message": "Without sign-in everyone here is the same user, so a query cannot be "
+                "kept to one person.",
+            },
+        )
+    return "workspace"
+
+
+# Everyone who may ask questions may keep their own. Those of the workspace take this too.
+_SHARE_QUERIES = OperationSpec(
+    operation_name="v1_saved_query_share",
+    surface="http",
+    action=CanonicalAction.OBJECT_WRITE.value,
+    resource_type="project",
+    resource_keys=("env",),
+    resource_sources=(("env", "query"),),
+)
+
+
+async def _require_saved_scope(
+    request: Request, query_id: str, asked: SavedQueryScope | None
+) -> SavedQueryScope | None:
+    """Check the right to change a shared query, and say which kind the query is now."""
+    now = next((item.scope for item in _load_saved() if item.id == query_id), None)
+    if "workspace" in {now, asked}:
+        await enforce_http_operation(request, _SHARE_QUERIES, {})
+    return now
+
+
+def _changeable(
+    saved: list[SavedQuery], query_id: str, *, actor: str, env: str, nessie_ref: str, version: int
+) -> SavedQuery:
+    """The saved query as this person opened it, or a refusal."""
+    current = next((item for item in saved if item.id == query_id), None)
+    if current is None or not _is_visible(current, actor, env, nessie_ref):
+        raise _saved_query_gone()
+    if current.version != version:
+        raise _saved_query_stale()
+    return current
+
+
+def _refuse_a_full_list(saved: list[SavedQuery], scope: SavedQueryScope, actor: str) -> None:
+    held = sum(
+        item.scope == scope and (scope == "workspace" or item.owner == actor) for item in saved
+    )
+    if held < _QUERY_LIMIT:
+        return
+    whose = "The workspace has" if scope == "workspace" else "You have"
+    raise MutationDeferred(
+        status_code=409,
+        detail={
+            "error": "saved_query_limit_reached",
+            "message": f"{whose} {_QUERY_LIMIT} saved queries, which is the most. Delete one first.",
+        },
+    )
+
+
+def _free_name(name: str, saved: list[SavedQuery], like: SavedQuery) -> str:
     """Refuse a name that another query in the same list has."""
     if any(
-        item.env == env and item.nessie_ref == nessie_ref and item.name.lower() == name.lower()
+        item.id != like.id
+        and (item.env, item.nessie_ref, item.scope) == (like.env, like.nessie_ref, like.scope)
+        and (item.scope == "workspace" or item.owner == like.owner)
+        and item.name.lower() == name.lower()
         for item in saved
     ):
         raise MutationDeferred(
@@ -1436,11 +1547,14 @@ async def v1_query_csv(query_id: str, request: Request, env: Environment) -> Res
 
 @router.get("/queries/saved", response_model=SavedQueryPage)
 async def v1_saved_queries(request: Request, env: Environment) -> SavedQueryPage:
-    """List the saved queries."""
+    """List your own saved queries and those of the workspace."""
     nessie_ref = _workspace(request, env).nessie_ref
+    actor = _actor(request)
     return SavedQueryPage(
         env=env,
-        items=[item for item in _load_saved() if item.env == env and item.nessie_ref == nessie_ref],
+        personal=signed_in({"subject": actor}),
+        can_share=await may_http_operation(request, _SHARE_QUERIES, {}),
+        items=[item for item in _load_saved() if _is_visible(item, actor, env, nessie_ref)],
     )
 
 
@@ -1448,15 +1562,21 @@ async def v1_saved_queries(request: Request, env: Environment) -> SavedQueryPage
 async def v1_saved_query_create(
     request: Request, env: Environment, payload: SavedQueryRequest
 ) -> SavedQuery:
-    """Save a query."""
+    """Save a query, for yourself or for the workspace."""
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
     workspace = _workspace(request, env)
     nessie_ref = workspace.nessie_ref
+    actor = _actor(request)
+    scope = _scope_for(payload.scope, actor)
+    if scope == "workspace":
+        await enforce_http_operation(request, _SHARE_QUERIES, {})
     sql = _validate_saved_sql(payload.sql, workspace)
     now = datetime.now(UTC)
     item = SavedQuery(
         id=uuid4().hex,
+        scope=scope,
+        owner=actor if signed_in({"subject": actor}) else None,
         env=payload.env,
         nessie_ref=nessie_ref,
         name=_saved_name(payload.name),
@@ -1470,16 +1590,8 @@ async def v1_saved_query_create(
     def create() -> dict[str, Any]:
         def append(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             saved = [SavedQuery.model_validate_json(json.dumps(value)) for value in items]
-            if len(saved) >= _QUERY_LIMIT:
-                raise MutationDeferred(
-                    status_code=409,
-                    detail={
-                        "error": "saved_query_limit_reached",
-                        "message": f"There are {_QUERY_LIMIT} saved queries, which is the most. "
-                        "Delete one first.",
-                    },
-                )
-            _free_name(item.name, saved, env, nessie_ref)
+            _refuse_a_full_list(saved, scope, actor)
+            _free_name(item.name, saved, item)
             return [*items, item.model_dump(mode="json")]
 
         mutate_collection(project_root(), _QUERY_COLLECTION, append)
@@ -1488,13 +1600,16 @@ async def v1_saved_query_create(
     result = replay_or_execute(
         idempotency_key=_idempotency_key(request),
         operation="query.saved.create",
-        target=f"{payload.env}:{nessie_ref}:saved_queries",
+        target=f"{payload.env}:{nessie_ref}:saved_queries:{scope}:{actor}",
         execute=create,
         audit=lambda value: _audit_saved(
             request=request,
             operation="query.saved.create",
             target=f"{payload.env}:{nessie_ref}:{item.id}",
-            payload={"sql_sha256": hashlib.sha256(sql.encode()).hexdigest()},
+            payload={
+                "sql_sha256": hashlib.sha256(sql.encode()).hexdigest(),
+                "scope": value["scope"],
+            },
             result={"version": value["version"]},
         ),
     )
@@ -1505,25 +1620,48 @@ async def v1_saved_query_create(
 async def v1_saved_query_update(
     query_id: str, request: Request, env: Environment, payload: SavedQueryUpdate
 ) -> SavedQuery:
-    """Change a saved query."""
+    """Change a saved query: one of yours, or one of the workspace."""
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
     workspace = _workspace(request, env)
     nessie_ref = workspace.nessie_ref
     sql = _validate_saved_sql(payload.sql, workspace)
     name = _saved_name(payload.name)
+    actor = _actor(request)
+    if payload.scope is not None:
+        _scope_for(payload.scope, actor)
+    opened = await _require_saved_scope(request, query_id, payload.scope)
 
     def update(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         saved = [SavedQuery.model_validate_json(json.dumps(item)) for item in items]
-        current = next((item for item in saved if item.id == query_id), None)
-        if current is None or current.env != payload.env or current.nessie_ref != nessie_ref:
-            raise _saved_query_gone()
-        if current.version != payload.expected_version:
+        current = _changeable(
+            saved,
+            query_id,
+            actor=actor,
+            env=env,
+            nessie_ref=nessie_ref,
+            version=payload.expected_version,
+        )
+        if current.scope != opened:
             raise _saved_query_stale()
-        if name != current.name:
-            _free_name(name, [item for item in saved if item is not current], env, nessie_ref)
+        scope = payload.scope or current.scope
+        moves = scope != current.scope
+        if moves and scope == "user" and current.owner != actor:
+            raise MutationDeferred(
+                status_code=409,
+                detail={
+                    "error": "saved_query_not_yours",
+                    "message": "Only who saved this query first can take it back. "
+                    "Save a copy of your own.",
+                },
+            )
+        if moves:
+            _refuse_a_full_list(saved, scope, actor)
+        if moves or name != current.name:
+            _free_name(name, saved, current.model_copy(update={"scope": scope}))
         replacement = current.model_copy(
             update={
+                "scope": scope,
                 "name": name,
                 "sql": sql,
                 "metadata": safe_metadata(payload.metadata),
@@ -1545,13 +1683,16 @@ async def v1_saved_query_update(
     result = replay_or_execute(
         idempotency_key=_idempotency_key(request),
         operation="query.saved.update",
-        target=f"{payload.env}:{nessie_ref}:{query_id}",
+        target=f"{payload.env}:{nessie_ref}:{query_id}:{actor}",
         execute=execute_update,
         audit=lambda value: _audit_saved(
             request=request,
             operation="query.saved.update",
             target=f"{payload.env}:{nessie_ref}:{query_id}",
-            payload={"sql_sha256": hashlib.sha256(sql.encode()).hexdigest()},
+            payload={
+                "sql_sha256": hashlib.sha256(sql.encode()).hexdigest(),
+                "scope": value["scope"],
+            },
             result={"version": value["version"]},
         ),
     )
@@ -1562,17 +1703,24 @@ async def v1_saved_query_update(
 async def v1_saved_query_delete(
     query_id: str, request: Request, env: Environment, payload: SavedQueryDelete
 ) -> Response:
-    """Delete a saved query."""
+    """Delete a saved query: one of yours, or one of the workspace."""
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
     nessie_ref = _workspace(request, env).nessie_ref
+    actor = _actor(request)
+    opened = await _require_saved_scope(request, query_id, None)
 
     def delete(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         saved = [SavedQuery.model_validate_json(json.dumps(item)) for item in items]
-        current = next((item for item in saved if item.id == query_id), None)
-        if current is None or current.env != payload.env or current.nessie_ref != nessie_ref:
-            raise _saved_query_gone()
-        if current.version != payload.expected_version:
+        current = _changeable(
+            saved,
+            query_id,
+            actor=actor,
+            env=env,
+            nessie_ref=nessie_ref,
+            version=payload.expected_version,
+        )
+        if current.scope != opened:
             raise _saved_query_stale()
         return [item.model_dump(mode="json") for item in saved if item.id != query_id]
 
@@ -1583,7 +1731,7 @@ async def v1_saved_query_delete(
     replay_or_execute(
         idempotency_key=_idempotency_key(request),
         operation="query.saved.delete",
-        target=f"{payload.env}:{nessie_ref}:{query_id}",
+        target=f"{payload.env}:{nessie_ref}:{query_id}:{actor}",
         execute=execute_delete,
         audit=lambda _: _audit_saved(
             request=request,

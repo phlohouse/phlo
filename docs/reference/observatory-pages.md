@@ -44,7 +44,8 @@ On **Query**:
 
 - `DESCRIBE raw.orders`, `SHOW TABLES`, `SHOW SCHEMAS`, `SHOW COLUMNS FROM raw.orders` and `EXPLAIN SELECT ...` work on every engine, for the tables that you may see.
 - The page shows the first 1,000 rows of an answer. **Download all rows** gets the rest too, up to 100,000 rows, 2 MB and two minutes.
-- A saved query is for everyone in the project and keeps the SQL as you typed it. The **...** menu renames it, saves a copy or deletes it.
+- A saved query keeps the SQL as you typed it. The **...** menu renames it, saves a copy or deletes it.
+- **Your queries** are the saved ones that only you see. Not even an administrator sees them in Observatory. **Workspace queries** are for everyone, and whoever may write in the project can change them. The **...** menu shares a query of yours, and you can take it back. Without sign-in everyone is the same user, so there is one list.
 - **What was asked before** has the queries that finished. You see your own SQL there, and only who ran the others.
 - A reload keeps your SQL in that browser tab, until you close the tab. The rows are not kept, so run it again.
 
