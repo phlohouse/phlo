@@ -87,12 +87,15 @@ def _finished(record: dict[str, Any]) -> str:
             for result in results
             for write in result["materializations"]
         ]
-        checks = sum(len(result["checks"]) for result in results)
+        checks = [check for result in results for check in result["checks"]]
         notes = []
         if rows and all(isinstance(count, int) for count in rows):
             notes.append(_count(sum(rows), "row"))
         if checks:
-            notes.append(_count(checks, "check"))
+            notes.append(_count(len(checks), "check"))
+        # A blocking check that failed would have failed the asset.
+        if failed := [check["check"] for check in checks if not check["passed"]]:
+            notes.append(f"{len(failed)} failed, not blocking: {', '.join(failed)}")
         if record.get("skipped"):
             notes.append(f"skipped: {', '.join(record['skipped'])}")
         return f"  {record['unit']}: done" + (f" ({', '.join(notes)})" if notes else "")

@@ -1579,7 +1579,9 @@ phlo contracts COMMAND [ARGS]...
 ## `phlo contracts check`
 
 ```text
-Check schema compatibility for a table against its previous snapshot.
+Check a table's latest snapshot against the different schema before it.
+
+Snapshots of a schema that did not change count as one.
 
 Exits with status 1 when the change classification ranks at or beyond
 ``--fail-on`` (safe < warning < breaking), so it can gate CI.

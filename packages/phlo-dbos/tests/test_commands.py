@@ -80,6 +80,7 @@ def test_materialize_says_what_it_built(here, asset):
     assert ": 2 assets" in result.output
     assert "a: done (1 row, 1 check)" in result.output
     assert "b: check positive failed (not blocking)" in result.output
+    assert "b: done (1 row, 1 check, 1 failed, not blocking: positive)" in result.output
     assert "Successfully materialized a+" in result.output
     [launch] = {row["launch_id"] for row in here.store.latest_assets().values()}
     tags = here.store.launch(launch)["plan"]["tags"]

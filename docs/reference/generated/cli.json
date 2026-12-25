@@ -3948,7 +3948,7 @@
         "json": true
       },
       "command": "phlo contracts check",
-      "description": "Check schema compatibility for a table against its previous snapshot.",
+      "description": "Check a table's latest snapshot against the different schema before it.",
       "kind": "command",
       "package": "phlo",
       "parameters": [

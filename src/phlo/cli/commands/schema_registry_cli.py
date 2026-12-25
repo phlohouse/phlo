@@ -118,7 +118,9 @@ def snapshot(
 )
 @json_option
 def check(table: str, fail_on: str, output_json: bool) -> None:
-    """Check schema compatibility for a table against its previous snapshot.
+    """Check a table's latest snapshot against the different schema before it.
+
+    Snapshots of a schema that did not change count as one.
 
     Exits with status 1 when the change classification ranks at or beyond
     ``--fail-on`` (safe < warning < breaking), so it can gate CI.
@@ -128,17 +130,16 @@ def check(table: str, fail_on: str, output_json: bool) -> None:
     registry = SchemaRegistry(db_url)
     try:
         snapshots = registry.get_latest_snapshots(table, limit=2)
-        if len(snapshots) < 2:
+        if not snapshots:
             if output_json:
-                echo_json({"table": table, "compared": False, "snapshots": len(snapshots)})
+                echo_json({"table": table, "compared": False, "snapshots": 0})
                 return
-            console.print(
-                f"[yellow]Fewer than 2 snapshots for {table}; nothing to compare.[/yellow]"
-            )
+            console.print(f"[yellow]No snapshots of {table}; nothing to compare.[/yellow]")
             return
 
+        # The registry keeps each schema once, so a lone one never changed.
         current = deserialize_schema(snapshots[0].schema_json)
-        previous = deserialize_schema(snapshots[1].schema_json)
+        previous = deserialize_schema(snapshots[-1].schema_json)
         plan = plan_schema_migration(table_name=table, current=previous, desired=current)
     except Exception as exc:
         raise click.ClickException(f"Failed to check schema compatibility: {exc}") from exc
