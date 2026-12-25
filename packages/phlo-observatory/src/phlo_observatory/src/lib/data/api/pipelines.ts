@@ -186,17 +186,18 @@ export const getPipelineList = createServerFn({ method: 'GET' })
 export const getPipelineJob = createServerFn({ method: 'GET' })
   .validator(jobRequest)
   .handler(async ({ data: { env, id } }) => {
-    const [job, runs, schedules] = await Promise.all([
-      orNotFound(
+    // Everything here is about the job, so any part can be the first to miss it.
+    const [job, runs, schedules] = await orNotFound(
+      Promise.all([
         phloApi(`api/v1/jobs/${encodeURIComponent(id)}?env=${env}`, jobSchema),
-      ),
-      readRuns(env, id),
-      phloApi(
-        `api/v1/jobs/${encodeURIComponent(id)}/schedules?env=${env}`,
-        schedulesSchema,
-        { env },
-      ),
-    ])
+        readRuns(env, id),
+        phloApi(
+          `api/v1/jobs/${encodeURIComponent(id)}/schedules?env=${env}`,
+          schedulesSchema,
+          { env },
+        ),
+      ]),
+    )
     return {
       job,
       runs,

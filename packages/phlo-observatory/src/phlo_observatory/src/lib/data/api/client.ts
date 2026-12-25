@@ -198,11 +198,9 @@ export async function orNotFound<T>(request: Promise<T>) {
     return await request
   } catch (error) {
     if (error instanceof PhloApiError && error.status === 404)
-      // The router knows a missing thing by this mark.
-      throw Object.assign(new Error(error.message), {
-        isNotFound: true,
-        data: error.message,
-      })
+      // The router knows a missing thing by this mark, which an Error loses on its way
+      // to the browser.
+      throw { isNotFound: true, data: error.message }
     throw error
   }
 }

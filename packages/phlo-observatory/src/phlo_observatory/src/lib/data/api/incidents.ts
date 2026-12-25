@@ -185,19 +185,20 @@ export const getIncidentDetail = createServerFn({ method: 'GET' })
   .validator(detailInput)
   .handler(async ({ data: { env, id } }) => {
     const encoded = encodeURIComponent(id)
-    const [incident, timeline, followUps] = await Promise.all([
-      orNotFound(
+    // Everything here is about the incident, so any part can be the first to miss it.
+    const [incident, timeline, followUps] = await orNotFound(
+      Promise.all([
         phloApi(`api/v1/incidents/${encoded}?env=${env}`, incidentSchema),
-      ),
-      phloApi(
-        `api/v1/incidents/${encoded}/timeline?env=${env}`,
-        timelineSchema,
-      ),
-      phloApi(
-        `api/v1/incidents/${encoded}/follow-ups?env=${env}`,
-        followUpsSchema,
-      ),
-    ])
+        phloApi(
+          `api/v1/incidents/${encoded}/timeline?env=${env}`,
+          timelineSchema,
+        ),
+        phloApi(
+          `api/v1/incidents/${encoded}/follow-ups?env=${env}`,
+          followUpsSchema,
+        ),
+      ]),
+    )
     const assets = incident.asset_ids.length
       ? incident.asset_ids
       : [incident.asset_id]

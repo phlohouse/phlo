@@ -336,6 +336,7 @@ function Sent({
           return (
             <React.Fragment key={effect.id}>
               <Line
+                wraps
                 mark={
                   <StateMark
                     tone={
