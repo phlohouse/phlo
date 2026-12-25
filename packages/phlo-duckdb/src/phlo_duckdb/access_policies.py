@@ -32,7 +32,7 @@ from phlo.security.access_policy import (
 )
 from phlo.security.policies_now import project_policies
 from phlo.security.reader import current_reader
-from phlo.sql_changes import target_table
+from phlo.sql_changes import is_cte, target_table
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
@@ -173,17 +173,6 @@ class LakeLayout:
         return self._columns[key]
 
 
-def _cte_names_in_scope(node: exp.Expr) -> set[str]:
-    names: set[str] = set()
-    parent = node.parent
-    while parent is not None:
-        with_ = parent.args.get("with_") or parent.args.get("with")
-        if isinstance(with_, exp.With):
-            names.update(cte.alias_or_name.lower() for cte in with_.expressions)
-        parent = parent.parent
-    return names
-
-
 def _find(layout: LakeLayout, schema: str, name: str) -> tuple[str, str] | None:
     for candidate in layout.relations:
         if candidate[0].lower() == schema.lower() and candidate[1].lower() == name.lower():
@@ -268,6 +257,20 @@ def _view_query(sql: str, schema: str, name: str) -> exp.Query:
     return query
 
 
+def _call_columns_by_table(statement: exp.Expr, table: exp.Table) -> None:
+    """Write ``sales.customers.id`` as ``customers.id``, since a subquery has no schema."""
+    if not table.db or table.args.get("alias") is not None:
+        return
+    for column in statement.find_all(exp.Column):
+        if (
+            column.table.lower() == table.name.lower()
+            and column.args.get("db") is not None
+            and column.db.lower() == table.db.lower()
+        ):
+            column.set("db", None)
+            column.set("catalog", None)
+
+
 def _rewrite(
     statement: exp.Expr,
     policies: AccessPolicies | None,
@@ -292,7 +295,7 @@ def _rewrite(
             if policies is None:
                 continue  # the connection itself has file access off
             raise AccessPolicyViolation("Table functions cannot be read with access policies.")
-        if not table.db and not table.catalog and table.name.lower() in _cte_names_in_scope(table):
+        if is_cte(table):
             if table.name.lower() in protected_names:
                 raise AccessPolicyViolation(
                     f"The query names a CTE {table.name!r} like a protected table; rename it."
@@ -318,6 +321,7 @@ def _rewrite(
             replacements.append((table, exp.Subquery(this=body, alias=alias)))
     for table, replacement in replacements:
         applied = True
+        _call_columns_by_table(statement, table)
         if table is statement:
             statement = replacement
         else:

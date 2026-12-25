@@ -161,6 +161,41 @@ def test_reloading_an_old_day_tells_nothing(project: Path) -> None:
     assert (last.odd, last.tell) == ("low", False)
 
 
+def test_a_source_that_broke_during_a_gap_is_told_once(project: Path) -> None:
+    """The first days are old news when phlo is back; the first recent one is not."""
+    normal, gap = 30, 7
+    back = START + (normal + gap) * DAY
+    found = [
+        note(
+            project,
+            "main",
+            "a",
+            LoadSize(
+                run_id=str(index),
+                at=max(of + DAY, back) if index >= normal else of + DAY,
+                of=of,
+                rows=1000 if index < normal else 5,
+            ),
+            ZoneInfo("UTC"),
+        )
+        for index in range(normal + 4)
+        for of in [START + index * DAY]
+    ]
+    assert [load.odd for load in found[normal:]] == ["low"] * 4
+    assert len(told(found)) == 1
+
+
+def test_turning_alerts_on_again_sends_only_what_is_recent(project: Path) -> None:
+    now = datetime.now(UTC)
+    for asset, ago in (("old", 20 * DAY), ("new", timedelta(hours=2))):
+        for index, rows in enumerate([*[1000] * 20, 3]):
+            at = now - ago - (20 - index) * DAY
+            note(project, "main", asset, LoadSize(str(index), at, at, rows), ZoneInfo("UTC"))
+    before = (now - 30 * DAY).isoformat()
+    events, _ = load_size_events(project, {"at": before, "first": before, "said": []})
+    assert [event.subject for event in events] == ["new"]
+
+
 def test_partitions_without_a_date_are_compared_with_themselves(project: Path) -> None:
     for index in range(20):
         at = START + index * DAY

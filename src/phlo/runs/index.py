@@ -22,8 +22,8 @@ from typing import Any
 
 from phlo.runs import journal
 from phlo.runs.causes import Reason, run_reasons
+from phlo.runs.journal import SETTLES_AFTER, SILENT_AFTER
 from phlo.runs.lines import LoggedLine, logged_line
-from phlo.runs.now import SILENT_AFTER
 from phlo.runs.tree import build_run_tree
 
 _DAY = timedelta(days=1)
@@ -92,8 +92,14 @@ def _checked(events: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, bool]]:
     return found
 
 
-def _record(run_id: str, events: Sequence[Mapping[str, Any]]) -> RunRecord:
-    tree = build_run_tree(run_id, events)
+def _quiet_steps(record: RunRecord, now: datetime) -> int:
+    """How many of the silences that change a run's status have passed since it last wrote."""
+    quiet = journal.quiet_for(record.ended_at or record.started_at, now)
+    return sum(quiet >= limit for limit in (SETTLES_AFTER, SILENT_AFTER))
+
+
+def _record(run_id: str, events: Sequence[Mapping[str, Any]], now: datetime) -> RunRecord:
+    tree = build_run_tree(run_id, events, now=now)
     rows, checked = _rows_written(events), _checked(events)
     tables = tuple(
         TableResult(
@@ -138,6 +144,8 @@ class RunIndex:
         self._records: dict[str, RunRecord] = {}
         # Runs whose events were dropped once they had settled.
         self._settled: set[str] = set()
+        # How quiet each run was when its record was made: silence ends a run too.
+        self._quiet: dict[str, int] = {}
         # Which files hold each run, so opening one does not read them all.
         self._paths: dict[str, set[Path]] = {}
         self._lines: deque[LoggedLine] = deque(maxlen=LINES_KEPT)
@@ -177,6 +185,7 @@ class RunIndex:
             self._events.clear()
             self._records.clear()
             self._settled.clear()
+            self._quiet.clear()
             self._paths.clear()
             self._lines.clear()
             self._from = since_day
@@ -201,10 +210,14 @@ class RunIndex:
             # that every file with something of it is known.
             self._settled.discard(run_id)
             self._events[run_id] = journal.run_events(self.root, run_id, within=self._paths[run_id])
-        for run_id in touched:
-            events = self._events[run_id]
+        for run_id, events in self._events.items():
+            record = self._records.get(run_id)
+            quiet = _quiet_steps(record, now) if record is not None else 0
+            if run_id not in touched and quiet == self._quiet.get(run_id, 0):
+                continue
             if journal.worked(events):
-                self._records[run_id] = _record(run_id, events)
+                record = self._records[run_id] = _record(run_id, events, now)
+                self._quiet[run_id] = _quiet_steps(record, now)
         self._settle(now)
         gone = self._files.keys() - set(present)
         for path in gone:

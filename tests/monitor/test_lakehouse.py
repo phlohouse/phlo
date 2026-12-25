@@ -170,7 +170,9 @@ def test_a_stack_without_the_api_is_named(tmp_path: Path) -> None:
 def test_the_environment_defaults_to_the_project_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("phlo.config.project.get_default_environment", lambda root: "local")
+    monkeypatch.setattr(
+        "phlo.config.project.get_default_environment_ref", lambda root: ("local", "main")
+    )
     target = resolve_target(tmp_path, api_url="http://x", env=None, compose_services=dict)
     assert target.env == "local"
 
@@ -188,3 +190,9 @@ def test_a_configured_token_wins_over_the_local_sign_in(
     )
     assert auth_headers("http://127.0.0.1:4000", tmp_path)() == {"From": "http://127.0.0.1:4000"}
     assert lakehouse._asset_path("/a/b/") == "/api/v1/assets/a/b"
+
+
+def test_a_project_without_environments_still_has_an_api_to_read(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: demo\ninfrastructure:\n  container_backend: none\n")
+    target = resolve_target(tmp_path, api_url=None, env=None, compose_services=dict)
+    assert target == ApiTarget(url="http://127.0.0.1:4000", env="sandbox")

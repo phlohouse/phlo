@@ -212,3 +212,27 @@ def test_undrop_names_one_table_that_no_engine_reads(dialect, sql, ran):
 def test_undrop_takes_a_table_and_nothing_else(sql, why):
     with pytest.raises(ReadOnlyQueryInvalid, match=why):
         read_change(sql, dialect="trino", catalog="lake")
+
+
+@pytest.mark.parametrize(
+    ("sql", "reads"),
+    [
+        ("WITH a AS (SELECT * FROM a) SELECT * FROM a", {"main.a"}),
+        ("WITH a AS (SELECT * FROM b), b AS (SELECT 1) SELECT * FROM a", {"main.b"}),
+        ("WITH a AS (SELECT 1), b AS (SELECT * FROM a) SELECT * FROM b", set()),
+        ("WITH RECURSIVE a AS (SELECT * FROM a) SELECT * FROM a", {"main.a"}),
+        (
+            "WITH RECURSIVE a AS (SELECT * FROM a UNION SELECT * FROM a) SELECT * FROM a",
+            {"main.a"},
+        ),
+        ("WITH RECURSIVE a AS (SELECT * FROM b), b AS (SELECT 1) SELECT * FROM a", {"main.b"}),
+        ("WITH RECURSIVE a AS (SELECT 1 EXCEPT SELECT * FROM a) SELECT * FROM a", {"main.a"}),
+        (
+            "WITH RECURSIVE a AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM a WHERE n < 3) "
+            "SELECT * FROM a",
+            set(),
+        ),
+    ],
+)
+def test_a_with_hides_a_table_only_where_its_name_counts(sql, reads):
+    assert tables_read(sql, dialect="duckdb", catalog="lake") == reads

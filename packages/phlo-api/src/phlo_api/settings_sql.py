@@ -21,6 +21,7 @@ from phlo_api.access_sql import AccessView, ChangedFile, answer_rows, read_own_s
 from phlo_api.api.operation_controls import project_root, token_withholds
 from phlo_api.api.v1_host_jobs import ask_host, finished_on_host, require_helper
 from phlo_api.errors import BackendUnavailableError, ConflictError
+from phlo_api.second_factor import require_factor_to_change_it
 from phlo_api.sql_access import DataAccess, QueryDeniedError
 
 # A service that starts again can take minutes to say that it works.
@@ -85,6 +86,7 @@ def plan_settings_sql(
     names = [change.partition("=")[0] for change in asked]
     if twice := next((name for name in names if names.count(name) > 1), None):
         raise StatementInvalid(f"{twice} is there twice.")
+    require_factor_to_change_it(request, asked)
     return SettingsWork(subject=subject, asked=asked)
 
 

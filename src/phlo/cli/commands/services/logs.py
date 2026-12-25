@@ -146,6 +146,11 @@ def logs_cmd(
     if run_ref or list_runs_flag:
         if raw_output or services or service_options:
             raise click.UsageError("--run and --runs show runs, not services; drop the others.")
+        if follow or since or _raw_asked():
+            raise click.UsageError(
+                "--run and --runs read what is recorded; they take no --follow, --since or"
+                " options for raw output."
+            )
         _show_runs(
             run_ref,
             attempt=attempt,
@@ -249,6 +254,7 @@ def logs_cmd(
 _RAW_OPTIONS = ("tail", "until", "timestamps", "backend_name")
 _DURATION = re.compile(r"^(\d+)\s*(s|m|h|d)$")
 _UNIT_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86400}
+_LONGEST_WINDOW = 3650 * 86400
 
 
 def _raw_asked() -> bool:
@@ -272,7 +278,9 @@ def _window(since: str | None) -> timedelta:
             "--since takes a duration here, such as 10m, 2h or 1d."
             " For raw output since a timestamp, add --all."
         )
-    return timedelta(seconds=int(match[1]) * _UNIT_SECONDS[match[2]])
+    seconds = int(match[1]) * _UNIT_SECONDS[match[2]]
+    # Runs are kept for days, so a longer look back finds no more than this.
+    return timedelta(seconds=min(seconds, _LONGEST_WINDOW))
 
 
 def _show_now(since: str | None, *, follow: bool, output_json: bool, color: bool) -> None:
@@ -361,6 +369,9 @@ def _show_runs(
     from phlo.runs import services as run_services
 
     tree = build_run_tree(summary.run_id, run_services.run_events(root, summary.run_id))
+    tries = max((len(step.attempts) for step in tree.steps), default=0)
+    if attempt is not None and attempt > tries:
+        raise user_error(f"run {journal.short_run_id(tree.run_id)} has {tries} attempt(s)")
     if show_diff:
         _show_diff(root, tree, output_json=output_json, style=style)
         return
@@ -375,6 +386,7 @@ def _show_diff(root, tree, *, output_json: bool, style) -> None:
     """Print what differs between a run and the last good run of its steps."""
     from phlo.cli.output import user_error
     from phlo.runs.diff import compare, earlier_good_runs
+    from phlo.runs.journal import short_run_id
     from phlo.runs.render import render_diff
 
     good = earlier_good_runs(root, tree)
@@ -383,7 +395,7 @@ def _show_diff(root, tree, *, output_json: bool, style) -> None:
             f"no earlier successful run of {', '.join(s.key for s in tree.steps) or 'these steps'}"
             " to compare with",
             details=["Runs are kept in .phlo/runs for 14 days."],
-            run=f"phlo logs --run {tree.run_id[:8]}",
+            run=f"phlo logs --run {short_run_id(tree.run_id)}",
         )
     diff = compare(tree, good)
     if output_json:

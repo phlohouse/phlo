@@ -71,10 +71,11 @@ def _awake_since(now: datetime) -> datetime:
 
 
 def send_alerts(assets: list[AssetSpec]) -> int:
-    """One tick of the alerts DAG; the state advances only after delivery."""
+    """One tick of the alerts DAG; the state advances only once the events are taken."""
     from airflow.sdk import Variable
-    from phlo.alerts import collect_source_events, notify
+    from phlo.alerts import collect_source_events, deliver, deliver_waiting
 
+    deliver_waiting()
     state = Variable.get(_SOURCE_STATE_VARIABLE, default=None, deserialize_json=True) or {}
     events, next_state = collect_source_events(state)
     now = datetime.now(UTC)
@@ -84,10 +85,10 @@ def send_alerts(assets: list[AssetSpec]) -> int:
     already = set(Variable.get(_STALE_SENT_VARIABLE, default=None, deserialize_json=True) or [])
     # One freshness alert per stale spell, not one a minute.
     events.extend(event for event in stale_events if event.subject not in already)
-    sent = notify(events) if events else 0
+    deliver(events)
     Variable.set(_SOURCE_STATE_VARIABLE, next_state, serialize_json=True)
     Variable.set(_STALE_SENT_VARIABLE, sorted(stale), serialize_json=True)
-    return sent
+    return len(events)
 
 
 def promote_wap(assets: list[AssetSpec]) -> str | None:
@@ -170,7 +171,12 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
             cron_timetable(RETENTION_CRON),
             "Deletes rows past each table's retention window.",
         )
-        PythonOperator(task_id="enforce_retention", python_callable=enforce_retention, dag=dag)
+        PythonOperator(
+            task_id="enforce_retention",
+            python_callable=enforce_retention,
+            on_failure_callback=alerting.task_failed,
+            dag=dag,
+        )
         dags.append(dag)
     if tidy := tidy_cron():
         dag = _platform_dag(

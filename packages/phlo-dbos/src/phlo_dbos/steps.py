@@ -119,7 +119,10 @@ def _observed(
     except (NonRetryableRunError, PhloConfigError) as refused:
         raise StepFailed(str(refused), retryable=False) from refused
     except Exception as error:
-        raise StepFailed(f"{type(error).__name__}: {error}") from error
+        # What a library wrapped it in (a load id, a pipeline step) says less than the cause.
+        told = describe_error(error)
+        kind = told.get("error_type", type(error).__name__)
+        raise StepFailed(f"{kind}: {told.get('error_message', error)}") from error
     finally:
         phlo_observe.flush()
 

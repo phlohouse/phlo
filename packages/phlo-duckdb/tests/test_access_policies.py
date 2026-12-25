@@ -121,6 +121,30 @@ def test_views_over_protected_tables_are_masked(lake: EngineAttachment) -> None:
     assert _run("SELECT * FROM plain ORDER BY id") == [{"id": 1}, {"id": 2}, {"id": 3}]
 
 
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "WITH nested AS (SELECT * FROM nested) SELECT * FROM nested ORDER BY id",
+        "WITH a AS (SELECT * FROM nested), nested AS (SELECT 1) SELECT * FROM a ORDER BY id",
+        "WITH RECURSIVE nested AS (SELECT * FROM nested) SELECT * FROM nested ORDER BY id",
+        "WITH RECURSIVE nested AS (SELECT * FROM nested UNION SELECT * FROM nested WHERE false) "
+        "SELECT * FROM nested ORDER BY id",
+    ],
+)
+def test_a_with_that_shares_the_name_of_a_view_reads_it_masked(
+    lake: EngineAttachment, sql: str
+) -> None:
+    assert _run(sql) == [{"id": 1, "email": "***"}, {"id": 3, "email": "***"}]
+
+
+def test_a_column_can_be_called_by_its_schema_and_table(lake: EngineAttachment) -> None:
+    sql = (
+        "SELECT sales.customers.id, lake.sales.customers.email FROM lake.sales.customers "
+        "ORDER BY sales.customers.id"
+    )
+    assert _run(sql) == [{"id": 1, "email": "***"}, {"id": 3, "email": "***"}]
+
+
 def test_unprotected_tables_and_same_named_tables_elsewhere_are_untouched(
     lake: EngineAttachment,
 ) -> None:

@@ -9,6 +9,8 @@ rendered message.
 
 from __future__ import annotations
 
+import pytest
+
 from phlo.exceptions import (
     PhloError,
     PhloErrorCode,
@@ -132,3 +134,39 @@ def test_redact_sensitive_removes_token_only_url_userinfo() -> None:
 
     assert redacted == "clone https://github.com/org/repo.git"
     assert "ghp_secret123" not in redacted
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{'password': 'hunter2'}",
+        'password="hunter2 with a space"',
+        "POSTGRES_PASSWORD=hunter2",
+        "client_secret=hunter2",
+        "access_token: hunter2",
+        "aws_secret_access_key=hunter2",
+        "x-api-key: hunter2",
+        "Authorization: Basic hunter2",
+        "{'Authorization': 'Bearer hunter2'}",
+        "AccountName=lake;AccountKey=hunter2==;",
+        "could not reach postgres://me:hunter2/x@db:5432/shop",
+    ],
+)
+def test_secrets_are_taken_out_in_the_shapes_errors_write_them(text: str) -> None:
+    assert "hunter2" not in _redact_sensitive(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the token expired after 3 tries",
+        "GET http://api:8080/users?page=2 answered 500",
+        "s3://lake/raw/orders@v2/part-0.parquet",
+        "GET https://shop.example.com:8443?next=/a/b@c answered 500",
+        "see https://shop.example.com:8443#/a/b@c",
+        "KeyError: 'monkey_key' at line 3",
+        "column password is missing",
+    ],
+)
+def test_text_without_a_secret_stays_as_it_is(text: str) -> None:
+    assert _redact_sensitive(text) == text
