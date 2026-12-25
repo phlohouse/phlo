@@ -10,6 +10,8 @@
 - phlo: `phlo authz sql` refuses statements together with `--stdin`. It ignored them.
 - phlo: `phlo change live` and `phlo change undo` with `--json` ask for `--yes`, like every
   command that replaces something. They went ahead without it.
+- phlo: `phlo restore BACKUP --service NAME` is refused. It ignored the name and would have restored
+  everything.
 
 ### Security
 - phlo: with regulated mode on, `phlo authz sql`, `phlo change live` and `phlo change undo` ask
