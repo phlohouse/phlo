@@ -287,10 +287,12 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         ("v1_asset_preview",),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
-        resource_keys=("env", "asset_id"),
-        resource_sources=(("env", "query"), ("asset_id", "path")),
+        # Rows of a table, as a query gives them. The operation checks the table itself.
+        action=CanonicalAction.DATASET_QUERY.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        enough_on_a_table=(CanonicalAction.DATASET_QUERY.value,),
     ),
     *_specs(
         ("v1_asset_exact_row_count",),

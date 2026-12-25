@@ -21,6 +21,7 @@ from _oidc_test_helpers import (
     key_and_jwks,
     token,
 )
+from phlo.identity.bridge import checked_email
 
 from phlo_dagster.oidc_identity import OIDCIdentityValidator
 
@@ -233,6 +234,27 @@ def test_oidc_principal_drops_unallowlisted_claims(monkeypatch) -> None:
     assert principal is not None
     assert "secret" not in principal.claims
     assert "roles" not in principal.claims
+
+
+def test_oidc_principal_keeps_whether_the_address_was_checked(monkeypatch) -> None:
+    private_key, jwks = key_and_jwks()
+    _configure(monkeypatch)
+    monkeypatch.setattr(
+        "phlo_dagster.oidc_identity.httpx.stream",
+        lambda *_args, **_kwargs: JWKSResponse(jwks),
+    )
+    validator = OIDCIdentityValidator()
+
+    def address(**claims):
+        principal = validator.validate(
+            token(private_key, extra_claims={"email": "a@b.c", **claims})
+        )
+        assert principal is not None
+        return checked_email(principal)
+
+    assert address() == "a@b.c"
+    assert address(email_verified=True) == "a@b.c"
+    assert address(email_verified=False) is None
 
 
 def test_invalid_timing_is_ignored_until_oidc_is_configured(monkeypatch) -> None:
