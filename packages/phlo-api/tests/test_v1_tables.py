@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -352,6 +353,29 @@ def test_a_load_says_whether_its_size_is_unusual(lakehouse, tmp_path, monkeypatc
     assert (quiet["usual_rows"], quiet["unusual"]) == ({"low": 100, "high": 100}, True)
     assert (built["rows_after"], built["usual_rows"], built["unusual"]) == (7, None, False)
     assert (first["rows_after"], first["usual_rows"], first["unusual"]) == (None, None, False)
+
+
+def test_a_table_with_a_dot_in_its_name_shows_its_loads(lakehouse, tmp_path, monkeypatch) -> None:
+    http, lake = lakehouse
+    monkeypatch.setattr(activity, "project_root", lambda: tmp_path)
+    asset = replace(_table("orders", "sales"), key=("sales", "orders"))
+
+    async def list_assets() -> list[OrchestratorAsset]:
+        return [asset]
+
+    lake.model.list_assets = list_assets
+    failed = activity_api.DOWN.format("orders")
+    lake.ran("run", "sales.orders", 30, failed=failed, assets=(asset.key,))
+    # Only the run's journal knows that the table did not load.
+    lake.runs = [replace(lake.runs[0], status="SUCCESS")]
+    now = datetime.now(UTC)
+    size = LoadSize(run_id="run", at=now, of=now, rows=7, counted=True)
+    note(tmp_path, "main", "sales.orders", size, ZoneInfo("UTC"))
+
+    [table] = _get(http, "tables")["items"]
+
+    assert table["asset_id"] == "sales/orders"
+    assert [(load["state"], load["rows_after"]) for load in table["loads"]] == [("failed", 7)]
 
 
 def test_tables_are_narrowed_to_a_layer(tables, monkeypatch) -> None:

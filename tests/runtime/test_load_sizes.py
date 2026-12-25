@@ -190,10 +190,22 @@ def test_loads_at_the_same_time_are_all_kept(project: Path) -> None:
     assert {load.rows for load in sizes(project, "main", "a").values()} == set(range(12))
 
 
-def test_a_file_that_cannot_be_read_starts_over(project: Path) -> None:
+@pytest.mark.parametrize(
+    "broken",
+    [
+        "{",
+        "[]",
+        '{"since": {}, "loads": [{"run_id": "a", "rows": 5, "tell": true}]}',
+        '{"since": {}, "loads": ["a"]}',
+        '{"since": {"": 5}, "loads": []}',
+    ],
+)
+def test_a_file_that_cannot_be_read_starts_over(project: Path, broken: str) -> None:
     loads(project, 5)
     [path] = (project / ".phlo/state/load-sizes/main").glob("*.json")
-    path.write_text("{")
+    path.write_text(broken)
+    assert load_size_events(project, {"at": START.isoformat()})[0] == []
+    assert sizes(project, "main", "raw.orders") == {}
     loads(project, 6)
     assert [load.rows for load in sizes(project, "main", "raw.orders").values()] == [6]
 
@@ -217,6 +229,22 @@ def test_a_staged_load_counts_and_a_try_does_not(project: Path) -> None:
     note_load(runtime("staged", **{"phlo/ref": "pipeline-run-1"}), "orders", 5)
     note_load(runtime("tried", **{"phlo/ref": "try-mine-20260101000000"}), "orders", 5)
     assert set(sizes(project, "main", "orders")) == {"staged"}
+
+
+def test_a_staged_load_belongs_to_the_environment_it_is_for(project: Path) -> None:
+    (project / "phlo.yaml").write_text(
+        """name: shop
+default_environment: prod
+environments:
+  prod: {nessie_ref: main, dagster_location: prod}
+  staging: {nessie_ref: staging, dagster_location: staging}
+"""
+    )
+    for environment in ("prod", "staging"):
+        tags = {"phlo/ref": f"pipeline-run-{environment}", "environment": environment}
+        note_load(runtime(environment, **tags), "orders", 5)
+    assert set(sizes(project, "main", "orders")) == {"prod"}
+    assert set(sizes(project, "staging", "orders")) == {"staging"}
 
 
 class Engine:

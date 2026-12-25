@@ -1,4 +1,4 @@
-# ADR 0191: Say when a load is an unusual size
+# ADR 0192: Say when a load is an unusual size
 
 ## Status
 
@@ -18,7 +18,7 @@ A source can send far too few rows while every run and check passes. Home marked
 
 1. **Phlo learns what is usual, for every table, with no setting for each.** `load_unusual` is an event of `alerts:` like the others: sent by default once alerts are on, and never stopping a run.
 2. **One answer for alerts and pages.** The size of a load is judged once, when it loads, and kept with it in `.phlo/state/load-sizes/`. Home, the table pages and alerts read the same line.
-3. **The usual size is a range of earlier loads.** Phlo takes the loads of the last 100 days, without the smallest and the largest. Where there are five loads of the same weekday and hour it compares only those, else those of the same hour, else all. A load is unusual at less than half of the lowest or more than one and a half times the highest. Small counts get more room, because they vary by chance.
+3. **The usual size is a range of earlier loads.** Phlo takes the loads of the last 100 days, without the smallest and the largest. Where there are five loads of the same weekday and hour it compares only those, else those of the same hour, else all. An hour earlier or later is the same hour, because a schedule can run late. A load is unusual at less than half of the lowest or more than one and a half times the highest. Small counts get more room, because they vary by chance.
 4. **It says nothing for two weeks**, so that weekends are known. A partition belongs to its own day, so loading a month of old days teaches it at once.
 5. **What is unusual does not become normal by itself.** Something that happened three times in the last 100 days is no surprise, such as a peak at each month end. Five unusual loads in a row over four days are a new normal, and Phlo learns again.
 6. **One message for several unusual loads in a row.** Reloading an old day sends none.

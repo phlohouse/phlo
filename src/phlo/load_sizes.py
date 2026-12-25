@@ -9,7 +9,8 @@ What counts as usual:
 * Nothing, until there are two weeks of loads. A quiet Sunday is not a surprise
   to someone who has seen two of them.
 * Then the range of the loads before, without the smallest and the largest one.
-  Where there are enough loads of the same hour or weekday, only those count.
+  Where there are enough loads of the same weekday and hour, or of the same hour,
+  only those count. An hour earlier or later is the same, for one that ran late.
 * Unusual loads do not count, so an outage does not become normal. What happened
   three times in three months does: that is how this table is. Several in a row
   are one time.
@@ -210,30 +211,24 @@ def _load(value: Mapping[str, Any]) -> LoadSize:
     return LoadSize(at=at, of=of, **rest)
 
 
-def _document(path: Path) -> dict[str, Any]:
+def _record(path: Path, wanted: Callable[[dict[str, Any]], bool] = lambda _: True) -> _Record:
+    """What is kept of an asset. A table that loads every hour has thousands of loads,
+    so ``wanted`` picks those that are needed."""
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
-        return {"loads": list(document["loads"]), "since": dict(document["since"])}
+        return _Record(
+            loads=[_load(each) for each in document["loads"] if wanted(each)],
+            since={
+                series: datetime.fromisoformat(moment)
+                for series, moment in document["since"].items()
+            },
+        )
     except FileNotFoundError:
         pass
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, AttributeError):
         # It only says what is usual, and that can be learned again.
         logger.warning("load_sizes_unreadable", path=str(path), exc_info=True)
-    return {"loads": [], "since": {}}
-
-
-def _read(path: Path, wanted: Callable[[dict[str, Any]], bool]) -> list[LoadSize]:
-    """The loads that are asked for. A table that loads every hour has thousands of others."""
-    return [_load(each) for each in _document(path)["loads"] if wanted(each)]
-
-
-def _record(path: Path) -> _Record:
-    document = _document(path)
-    since = document["since"].items()
-    return _Record(
-        loads=[_load(each) for each in document["loads"]],
-        since={series: datetime.fromisoformat(moment) for series, moment in since},
-    )
+    return _Record()
 
 
 def _write(path: Path, record: _Record) -> None:
@@ -304,7 +299,8 @@ def sizes(
     A run can load several partitions. An unusual one speaks for all of them.
     """
     found: dict[str, LoadSize] = {}
-    for load in _read(_path(root, environment, asset_key), lambda each: each["run_id"] in run_ids):
+    path = _path(root, environment, asset_key)
+    for load in _record(path, lambda each: each["run_id"] in run_ids).loads:
         if load.run_id not in found or found[load.run_id].odd is None:
             found[load.run_id] = load
     return found
@@ -344,10 +340,11 @@ def note_load(runtime: RuntimeContext, asset_key: str, rows: int | None) -> None
 
 
 def _note_load(runtime: RuntimeContext, asset_key: str, rows: int | None) -> None:
-    from phlo.config.project import get_default_environment_ref, project_timezone
+    from phlo.config.project import project_timezone
 
     root = resolve_project_root(None)
-    ref = routing_from_context(runtime).ref
+    routing = routing_from_context(runtime)
+    ref = routing.ref
     # A try is thrown away. A directory without .phlo is no project.
     run_id = runtime.run_id
     if run_id is None or is_try_ref(ref) or not (root / ".phlo").is_dir():
@@ -370,7 +367,7 @@ def _note_load(runtime: RuntimeContext, asset_key: str, rows: int | None) -> Non
         series="all rows" if counted else rest,
     )
     # A staged load is one of the environment it is published to.
-    environment = ref if ref and not is_owned_ref(ref) else get_default_environment_ref()[1]
+    environment = ref if ref and not is_owned_ref(ref) else _published_to(routing.environment)
     judged = note(root, environment, asset_key, load, zone)
     if judged.odd is not None:
         logger.warning(
@@ -380,6 +377,16 @@ def _note_load(runtime: RuntimeContext, asset_key: str, rows: int | None) -> Non
             usual_low=judged.low,
             usual_high=judged.high,
         )
+
+
+def _published_to(environment: str | None) -> str:
+    """The ref of the environment a run is for, which is the default when it names none."""
+    from phlo.config.project import get_default_environment_ref, get_environment_targets
+
+    default, ref = get_default_environment_ref()
+    if environment is None or environment == default:
+        return ref
+    return get_environment_targets()[environment].nessie_ref
 
 
 def _rows_counted(runtime: RuntimeContext, asset_key: str, root: Path) -> int | None:
@@ -459,7 +466,7 @@ def load_size_events(
         asset_key = unquote(path.stem)
         if path.stat().st_mtime < after.timestamp() or is_ignored(asset_key, ignored):
             continue
-        for load in _read(path, lambda each: each.get("tell", False)):
+        for load in _record(path, lambda each: each.get("tell", False)).loads:
             if load.at >= max(after, first):
                 event = _event(asset_key, load)
                 events[f"{path.parent.name}:{event.key}"] = (load.at, event)

@@ -177,7 +177,7 @@ class TableLoad(WireModel):
     rows_after: int | None = Field(ge=0)
     # None while phlo is still learning what is usual.
     usual_rows: UsualRows | None
-    # Whether it had far more or fewer rows than usual.
+    # Whether it had far more or fewer rows than usual, other than a peak that comes often.
     unusual: bool
     # Its checks in that run, as the run says they went.
     checks_passed: int = Field(ge=0)
@@ -665,7 +665,10 @@ Tries = Mapping[str, list[tuple[Run, RunRecord | None]]]
 def _sizes_of(target: EnvironmentTarget, latest: Tries) -> dict[str, dict[str, LoadSize]]:
     root = project_root()
     return {
-        asset: sizes(root, target.nessie_ref, asset, {run.run_id for run, _ in tries})
+        # Runs note them by phlo's own name of the asset, with dots.
+        asset: sizes(
+            root, target.nessie_ref, asset.replace("/", "."), {run.run_id for run, _ in tries}
+        )
         for asset, tries in latest.items()
     }
 
