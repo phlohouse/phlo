@@ -17,6 +17,7 @@ from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators import get_active_orchestrator
+from phlo.row_counts import validate_watched_tables
 
 from phlo_dagster.asset_diagnostics import merge_definitions_with_duplicate_diagnostics
 
@@ -36,6 +37,7 @@ def build_workflow_definitions(imported_modules: list[Any]) -> Any:
     checks = registry.list("check")
     resources = registry.list("resource")
     validate_external_asset_references(assets)
+    validate_watched_tables(checks, {asset.key for asset in assets})
     module_defs = _collect_module_dagster_definitions(imported_modules)
     try:
         adapter = get_active_orchestrator()

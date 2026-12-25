@@ -62,6 +62,7 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.external_refs import validate_external_asset_references
     from phlo.capabilities.registry import get_capability_registry
+    from phlo.row_counts import validate_watched_tables
 
     path = Path(workflows_path)
     if clear:
@@ -75,10 +76,12 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     discover_capabilities()
     registry = get_capability_registry()
     assets = list(registry.list("asset"))
+    checks = list(registry.list("check"))
     validate_external_asset_references(assets)
+    validate_watched_tables(checks, {asset.key for asset in assets})
     return WorkflowSpecs(
         assets=assets,
-        checks=list(registry.list("check")),
+        checks=checks,
         resources=list(registry.list("resource")),
     )
 

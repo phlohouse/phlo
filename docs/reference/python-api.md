@@ -263,15 +263,26 @@ def daily_sales() -> None: ...
 | --- | --- | --- | --- |
 | `table` | `str` | required | Observed table. |
 | `freshness_hours` | `int \| None` | `None` | Warning freshness threshold. |
-| `row_count_change` | `dict[str, float] \| None` | `None` | Row-count movement thresholds. |
+| `row_count_change` | `dict[str, float] \| None` | `None` | How much the number of rows may change from one load to the next, as a share. See below. |
 | `depends_on` | `list[AssetDependency] \| None` | `None` | Asset dependencies. |
 | `group` | `str` | `"observe"` | Asset group. |
 | `description` | `str \| None` | `None` | Asset description. |
 
 ```python
-@phlo.observe(table="marts.daily_sales", freshness_hours=24)
+@phlo.observe(
+    table="marts.daily_sales",
+    freshness_hours=24,
+    row_count_change={"warn": 0.3, "fail": 0.6},
+)
 def daily_sales_observation() -> None: ...
 ```
+
+With `row_count_change`, Phlo counts the rows of the table after each load and compares them with the load before. Here a table that grows or shrinks by more than 30% gets a warning, and one that changes by more than 60% fails the run. You can give `warn`, `fail` or both.
+
+- The check is called `row_count_change`. You find it with the other checks of the asset that writes the table, so exactly one asset must write it. With two, Phlo refuses to load the project. With none, it logs a warning.
+- The first load has nothing to compare with, so it passes. So does a load after one that left the table empty.
+- A load above `fail` is not used for the next comparison. The next one is compared with the last load that was not. If the change was right, raise `fail` for one load. A load that only gets a warning is used.
+- With [write, audit, publish](../concepts/write-audit-publish.md), the staged table is compared with the live one, and later loads with what was published. A `phlo try` is compared with the live table too, and changes nothing for later loads.
 
 ### `contract`
 
