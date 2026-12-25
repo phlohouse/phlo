@@ -27,6 +27,7 @@ from phlo.capabilities.model_providers import (
 )
 from phlo.config_schema import AssistantConfig
 from phlo.semantic import SemanticLayer
+from phlo.semantic.definitions import Metric, SemanticModel
 from security_test_support import (
     _regulated_api_boundary,  # noqa: F401  # reason: a fixture
     authenticated_client,
@@ -38,7 +39,7 @@ from phlo_api.assistant import descriptions as drafts
 from phlo_api.assistant.asking import Asking, Stopped, read_object, read_sql
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
-from phlo_api.assistant.schema_text import KnownTable, pick_tables
+from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
 from phlo_api.assistant.store import AskStore
 
 SALES = KnownTable(
@@ -332,8 +333,91 @@ def test_an_error_goes_out_only_when_it_may(ask: Callable[..., Any]) -> None:
 def test_the_tables_a_question_is_about() -> None:
     many = [KnownTable(f"raw.t{number}", {"id": "INT"}) for number in range(30)]
     picked = pick_tables([*many, SALES, ORDERS], "revenue for each city", ["silver.orders"])
-    assert [table.name for table in picked[:2]] == ["silver.orders", "gold.daily_sales"]
+    names = [table.name for table in picked]
+    assert {"silver.orders", "gold.daily_sales"} <= set(names)
+    assert names == sorted(names)
     assert len(picked) < 15
+
+
+def test_every_metric_is_written_the_way_it_counts() -> None:
+    def simple(name: str, measure: Any, **more: Any) -> dict[str, Any]:
+        return {"name": name, "type": "simple", "measure": measure, **more}
+
+    def ratio(name: str, above: Any, below: Any, **more: Any) -> dict[str, Any]:
+        return {"name": name, "type": "ratio", "numerator": above, "denominator": below, **more}
+
+    models = [
+        {
+            "name": "sales",
+            "table": "gold.sales",
+            "entities": [
+                {"name": "sale", "type": "primary", "expr": "order_id"},
+                {"name": "shop", "type": "foreign", "expr": "shop_id"},
+            ],
+            "dimensions": [
+                {"name": "amount"},
+                {"name": "returned", "expr": "is_returned"},
+                {"name": "app", "expr": "channel = 'app'"},
+                {"name": "sold_at", "type": "time", "type_params": {"time_granularity": "day"}},
+            ],
+            "measures": [
+                {"name": "paid", "agg": "sum", "expr": "amount"},
+                {"name": "orders", "agg": "count_distinct", "expr": "order_id"},
+                {"name": "is_late", "agg": "sum_boolean"},
+            ],
+        },
+        {
+            "name": "site",
+            "table": "gold.visits",
+            "measures": [{"name": "visits", "agg": "count"}],
+        },
+        {
+            "name": "shops",
+            "table": "gold.shops",
+            "entities": [{"name": "shop", "type": "primary", "expr": "shop_id"}],
+            "dimensions": [{"name": "city", "expr": "town"}],
+        },
+    ]
+    metrics = [
+        simple("revenue", {"name": "paid", "filter": "amount > 0"}, filter="not returned"),
+        simple("placed", "orders", description="Orders placed."),
+        simple("late", "is_late"),
+        simple("seen", "visits"),
+        simple("done", "orders", filter="{{ Dimension('sale__returned') }} = false"),
+        simple("new", "orders", filter="{{ TimeDimension('sale__sold_at') }} > '2026-01-01'"),
+        simple("in_york", "orders", filter="shops__city = 'York'"),
+        simple("broken", "orders", filter="no_such_thing = 1"),
+        ratio("broken_rate", "broken", "placed"),
+        ratio("return_rate", {"name": "placed", "filter": "sales__returned"}, "placed"),
+        {
+            "name": "kept",
+            "type": "derived",
+            "expr": "revenue - fee * 0.1",
+            "metrics": ["revenue", {"name": "placed", "alias": "fee"}],
+        },
+        {"name": "twice", "type": "derived", "expr": "2 * kept", "filter": "app"},
+        ratio("conversion", "placed", "seen"),
+    ]
+    layer = SemanticLayer(
+        models=tuple(SemanticModel.model_validate(model) for model in models),
+        metrics=tuple(Metric.model_validate(metric) for metric in metrics),
+    )
+    told = [line.strip() for line in metrics_text(layer, ["gold.sales"]).splitlines()[1:]]
+    assert told == [
+        "revenue = sum(amount) from gold.sales where (amount > 0) and (NOT is_returned)",
+        "placed = count(distinct order_id) from gold.sales  -- Orders placed.",
+        "late = sum(case when is_late then 1 else 0 end) from gold.sales",
+        "done = count(distinct order_id) from gold.sales where is_returned = FALSE",
+        "new = count(distinct order_id) from gold.sales"
+        " where DATE_TRUNC('day', sold_at) > '2026-01-01'",
+        "return_rate = (placed where is_returned) / placed",
+        "kept = revenue - placed * 0.1",
+        "twice = 2 * kept where (channel = 'app')",
+    ]
+    assert "conversion = placed / seen" in metrics_text(layer, ["gold.sales", "gold.visits"])
+    assert "from gold.sales where gold.shops.town = 'York'" in metrics_text(
+        layer, ["gold.sales", "gold.shops"]
+    )
 
 
 # -- descriptions --------------------------------------------------------------------------

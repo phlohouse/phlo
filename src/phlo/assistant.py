@@ -6,7 +6,7 @@ It is off until a project turns it on::
       enabled: true
       provider: own
       address: http://localhost:11434/v1
-      model: qwen3.5:4b
+      model: qwen3.5:9b
 
 ``provider`` is an installed ``model_provider`` capability. A key, where one is
 needed, is the project secret ``PHLO_ASSISTANT_KEY`` and never in ``phlo.yaml``.
