@@ -616,6 +616,24 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
     assert _get(http, "run-activity/logs?hours=6&team=finance")["entries"] == []
 
 
+def test_an_error_that_a_run_got_over_is_unusual_and_every_count_follows_the_filters(
+    lakehouse,
+) -> None:
+    http, house = lakehouse
+    house.ran("fine", "shop_0", 30)
+    _log(house, "fine", 30, [("error", "could not tell the catalog"), ("info", "all is well")])
+    house.ran("broke", "shop_1", 20, failed=DOWN.format(1))
+    _log(house, "broke", 20, [("error", "gave up")])
+    found = _get(http, "run-activity/logs?hours=6")
+    said = {(item["kind"], item["text"]) for item in found["unusual"] if item["kind"] == "error"}
+    assert said == {("error", "could not tell the catalog")}
+    everything = found["lines"]
+    one = _get(http, "run-activity/logs?hours=6&q=catalog")
+    assert (one["lines"], everything > 1) == (1, True)
+    assert sum(bucket["errors"] for bucket in one["buckets"]) == 1
+    assert _get(http, "run-activity/logs?hours=6&q=nothing-says-this")["lines"] == 0
+
+
 def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -> None:
     http, house = lakehouse
     phlo = house.root.parents[1]
@@ -627,6 +645,8 @@ def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -
     assert (found["file_lines"][0], found["file_lines"][-1]) == ("ready", "waiting")
     assert "hunter2" not in str(found)
     assert found["services"] == ["worker"]
+    # The file says nothing about when, so nothing is drawn over time.
+    assert (found["lines"], found["buckets"]) == (len(found["file_lines"]), [])
     assert _get(http, "run-activity/logs?service=worker&limit=1")["file_lines"] == ["waiting"]
     assert _get(http, "run-activity/logs?service=other")["file_lines"] == []
 

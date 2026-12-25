@@ -41,6 +41,7 @@ const why: Record<FailureReason['kind'], string> = {
   stopped: 'stopped part way because the process loading them was ended.',
   table: 'read from that table and stopped without it.',
   column: 'need that column and stopped without it.',
+  new_column: 'do not have that column, so nothing was written.',
   check: 'did not pass a check, so nothing was written.',
   row: 'stopped before saving, because of a row in a file.',
   code: 'stopped on an error in the code.',

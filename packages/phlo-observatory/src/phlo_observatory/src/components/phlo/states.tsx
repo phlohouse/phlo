@@ -46,7 +46,7 @@ export function EmptyState({
           {children}
         </div>
       ) : null}
-      {action}
+      {action ? <div className="text-[13px]">{action}</div> : null}
     </div>
   )
 }

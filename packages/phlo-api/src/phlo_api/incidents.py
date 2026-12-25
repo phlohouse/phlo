@@ -835,6 +835,7 @@ def dispatch_incident_effects(
                         "effect": kind,
                         "status": status,
                         "error": error,
+                        "schedules": [item["schedule_id"] for item in payload.get("targets", [])],
                     },
                 )
 

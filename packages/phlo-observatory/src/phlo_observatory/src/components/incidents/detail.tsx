@@ -2,8 +2,8 @@
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import { dayAndClock, useTimeZone } from '@/lib/time'
-import { counted, listed, tableName } from '@/lib/words'
-import { deliveries } from '@/components/incidents/events'
+import { counted, tableName } from '@/lib/words'
+import { deliveryWords } from '@/components/incidents/events'
 import { FollowUps } from '@/components/incidents/follow-ups'
 import { IncidentHistory } from '@/components/incidents/history'
 import {
@@ -318,18 +318,6 @@ function About({
   )
 }
 
-type Effect = IncidentRecord['effects'][number]
-
-/** How it went, or that there was nothing to do. */
-function effectWords({ kind, status, schedules }: Effect) {
-  const known = status === 'delivered' || status === 'failed'
-  if (kind === 'pause' && status === 'delivered')
-    return schedules?.length
-      ? `Paused: ${listed(schedules.map(formatJobLabel), schedules.length)}`
-      : 'There was nothing to pause: no gold table with a schedule is built from it'
-  return deliveries[kind][known ? status : 'waits']
-}
-
 function Sent({
   effects,
   pending,
@@ -365,7 +353,7 @@ function Sent({
                     : null
                 }
               >
-                {effectWords(effect)}
+                {deliveryWords(effect.kind, status, effect.schedules ?? [])}
               </Line>
               {effect.error ? (
                 <li>

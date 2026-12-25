@@ -62,6 +62,24 @@ export function fixesFor(reason: Failed): Array<Fix> {
           says: `Change the table to match${where ? `, in ${where}` : ''}: its schema, and anything that reads ${subject}.`,
         },
       ]
+    case 'new_column': {
+      const it = subject?.includes(', ') ? 'them' : 'it'
+      return [
+        {
+          title: `Keep ${it}`,
+          says: `Add ${subject} to the schema of the table. Then run this again.`,
+        },
+        {
+          title: 'Keep every new column from now on',
+          says: 'Set on_schema_change="evolve" where the load is written, and phlo adds new columns to the table by itself. Then run this again.',
+        },
+        {
+          title: `Do without ${it}`,
+          says: `Take ${subject} out where the data comes from. Then run this again.`,
+          run: true,
+        },
+      ]
+    }
     case 'check':
       return [
         {

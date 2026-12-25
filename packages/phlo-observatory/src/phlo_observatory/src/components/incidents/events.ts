@@ -1,5 +1,6 @@
 /** What the things that happen to an incident are called. */
-import { sentence } from '@/lib/words'
+import { formatJobLabel } from '@/lib/utils'
+import { listed, sentence } from '@/lib/words'
 
 const names: Record<string, string> = {
   signal: 'Noticed',
@@ -18,27 +19,52 @@ const names: Record<string, string> = {
 export const eventName = (kind: string) =>
   names[kind] ?? sentence(kind.replaceAll('_', ' '))
 
-/** How what phlo was asked to do went. */
-export const deliveries = {
+const deliveries = {
   notification: {
     delivered: 'People were told',
     failed: 'Nobody could be told',
     waits: 'phlo is telling people',
   },
   pause: {
-    delivered: 'The schedules of the tables that use it are paused',
     failed: 'The schedules of the tables that use it could not be paused',
     waits: 'phlo is pausing the schedules of the tables that use it',
   },
 }
 
-const said = (value: unknown) => (typeof value === 'string' ? value : undefined)
+const paused = (schedules: Array<string>) =>
+  schedules.length
+    ? `Paused: ${listed(schedules.map(formatJobLabel))}`
+    : 'There was nothing to pause: no gold table with a schedule is built from it'
 
-function delivery(payload: Record<string, unknown>) {
-  const { effect, status } = payload
+/** How something went that phlo was asked to do. `schedules` are those that a pause is for. */
+export function deliveryWords(
+  kind: 'notification' | 'pause',
+  status: string,
+  schedules: Array<string>,
+) {
+  if (status !== 'delivered' && status !== 'failed')
+    return deliveries[kind].waits
+  if (status === 'failed') return deliveries[kind].failed
+  return kind === 'pause'
+    ? paused(schedules)
+    : deliveries.notification.delivered
+}
+
+function delivery({
+  effect,
+  status,
+  schedules,
+  error,
+}: Record<string, unknown>) {
   if (effect !== 'notification' && effect !== 'pause') return undefined
-  if (status !== 'delivered' && status !== 'failed') return undefined
-  return { title: deliveries[effect][status], more: said(payload.error) }
+  return {
+    title: deliveryWords(
+      effect,
+      String(status),
+      Array.isArray(schedules) ? schedules.map(String) : [],
+    ),
+    more: typeof error === 'string' ? error : undefined,
+  }
 }
 
 /** An event in words, or only its name when what it holds has to be shown. */

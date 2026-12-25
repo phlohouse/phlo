@@ -41,7 +41,16 @@ logger = get_logger(__name__)
 Hours = Annotated[int, Query(ge=1, le=720)]
 RunState = Literal["worked", "failed", "running", "waiting", "cancelled"]
 ReasonKind = Literal[
-    "unreachable", "refused", "stopped", "table", "column", "check", "row", "code", "error"
+    "unreachable",
+    "refused",
+    "stopped",
+    "table",
+    "column",
+    "new_column",
+    "check",
+    "row",
+    "code",
+    "error",
 ]
 # "replaced" is what failed again since, for another reason.
 TableState = Literal["failed", "held", "retrying", "replaced", "recovered"]
