@@ -224,6 +224,15 @@ def enforce(
     ctx = EnforcementContext.get_instance()
 
     try:
+        backend = ctx.authorization_backend
+    except Exception:
+        logger.exception("authorization_backend_failed")
+        return EnforcementResult.error(
+            reason_code="backend_unavailable",
+            explanation="Authorization backend failed",
+        )
+
+    try:
         canonical_principal = ctx.canonicalize(principal)
     except Exception:
         logger.exception("identity_canonicalization_failed")
@@ -233,7 +242,7 @@ def enforce(
         )
 
     try:
-        decision: AuthorizationDecision = ctx.authorization_backend.explain_decision(
+        decision: AuthorizationDecision = backend.explain_decision(
             canonical_principal, action, resource, context
         )
     except Exception:
