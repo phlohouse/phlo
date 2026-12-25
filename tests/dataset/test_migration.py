@@ -25,7 +25,7 @@ from phlo.dataset import (
 )
 from phlo.dataset.models import PublicationState
 from phlo.dataset.store import StoreWriteStatus
-from phlo.dataset_state import MemoryDatasetStateStore
+from phlo.dataset_state import SettingsDatasetStateStore, new_memory_store
 
 LEGACY_OVERLAY: dict = {
     "datasets": {
@@ -53,8 +53,8 @@ LEGACY_OVERLAY: dict = {
 
 
 @pytest.fixture()
-def store() -> MemoryDatasetStateStore:
-    return MemoryDatasetStateStore()
+def store() -> SettingsDatasetStateStore:
+    return new_memory_store()
 
 
 def test_plan_is_deterministic_and_preserves_ids() -> None:
@@ -143,7 +143,7 @@ def test_plan_fails_closed_on_malformed_payload() -> None:
         plan_migration({"config": {"approval_states": "nope"}})
 
 
-def test_plan_is_read_only_over_the_source(store: MemoryDatasetStateStore) -> None:
+def test_plan_is_read_only_over_the_source(store: SettingsDatasetStateStore) -> None:
     payload = json.loads(json.dumps(LEGACY_OVERLAY))
     plan_migration(payload)
     assert payload == LEGACY_OVERLAY
@@ -151,7 +151,7 @@ def test_plan_is_read_only_over_the_source(store: MemoryDatasetStateStore) -> No
     assert store.workflow_config() == {}
 
 
-def test_apply_imports_once_with_preserved_ids(store: MemoryDatasetStateStore) -> None:
+def test_apply_imports_once_with_preserved_ids(store: SettingsDatasetStateStore) -> None:
     plan = plan_migration(LEGACY_OVERLAY, source_digest="digest-1")
     result = store.commit_migration(
         records=plan.records,
@@ -176,7 +176,7 @@ def test_apply_imports_once_with_preserved_ids(store: MemoryDatasetStateStore) -
 
 
 def test_apply_replays_stored_result_without_duplicate_state(
-    store: MemoryDatasetStateStore,
+    store: SettingsDatasetStateStore,
 ) -> None:
     plan = plan_migration(LEGACY_OVERLAY, source_digest="digest-1")
     action_id = import_action_id("digest-1")
@@ -200,7 +200,7 @@ def test_apply_replays_stored_result_without_duplicate_state(
     assert len(store.audit_events()) == 1
 
 
-def test_apply_fails_closed_on_conflicting_plan(store: MemoryDatasetStateStore) -> None:
+def test_apply_fails_closed_on_conflicting_plan(store: SettingsDatasetStateStore) -> None:
     plan = plan_migration(LEGACY_OVERLAY, source_digest="digest-1")
     action_id = import_action_id("digest-1")
     store.commit_migration(
@@ -220,7 +220,7 @@ def test_apply_fails_closed_on_conflicting_plan(store: MemoryDatasetStateStore) 
     assert len(store.audit_events()) == 1
 
 
-def test_apply_fails_closed_when_records_already_exist(store: MemoryDatasetStateStore) -> None:
+def test_apply_fails_closed_when_records_already_exist(store: SettingsDatasetStateStore) -> None:
     store.commit_migration(
         records=(DatasetRecord(dataset_id="gold.x", table_id="gold.x", publication_state="draft"),),
         config={},
@@ -238,7 +238,7 @@ def test_apply_fails_closed_when_records_already_exist(store: MemoryDatasetState
     assert "gold.x" in result.detail
 
 
-def test_discard_is_audited_and_idempotent(store: MemoryDatasetStateStore) -> None:
+def test_discard_is_audited_and_idempotent(store: SettingsDatasetStateStore) -> None:
     plan = plan_migration(LEGACY_OVERLAY, source_digest="digest-1")
     store.record_discard(
         source_digest=plan.source_digest, plan_digest=plan.plan_digest(), actor="operator-bob"
@@ -254,7 +254,7 @@ def test_discard_is_audited_and_idempotent(store: MemoryDatasetStateStore) -> No
 
 
 def test_migrated_records_participate_in_normal_transitions(
-    store: MemoryDatasetStateStore,
+    store: SettingsDatasetStateStore,
 ) -> None:
     plan = plan_migration(LEGACY_OVERLAY, source_digest="digest-1")
     store.commit_migration(
@@ -287,4 +287,4 @@ def test_migrated_records_participate_in_normal_transitions(
 
 
 def test_memory_store_satisfies_the_migration_contract() -> None:
-    assert isinstance(MemoryDatasetStateStore(), MigrationStore)
+    assert isinstance(new_memory_store(), MigrationStore)

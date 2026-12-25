@@ -111,9 +111,9 @@ class DatasetStateStoreProvider(Protocol):
     def store(self, project_root: str) -> DatasetStateStore: ...
 
 
-def state_store_namespace(project_root: str) -> str:
-    """Return the deterministic project-scoped store namespace."""
-    digest = hashlib.sha256(project_root.encode("utf-8")).hexdigest()
+def state_store_namespace(project: str) -> str:
+    """Return the store namespace of one project, by its name or its folder."""
+    digest = hashlib.sha256(project.encode("utf-8")).hexdigest()
     return f"{WORKFLOW_NAMESPACE_PREFIX}{digest}"
 
 

@@ -922,11 +922,11 @@ def main():
     except Exception as exc:
         if not _is_settings_store_unavailable(exc):
             raise
-        # Settings live in the stack's Postgres; outside a running stack a
-        # command that needs them stops here (fail closed) and says why.
+        # Settings live in the project's PostgreSQL; a command that needs them
+        # while it does not run stops here (fail closed) and says why.
         click.echo(
-            "Error: Can't read Phlo's settings: the settings store is unavailable.\n\n"
-            "Start the stack, then run the command again:\n    phlo services start",
+            "Error: Can't read Phlo's settings: the PostgreSQL that holds them does not answer.\n\n"
+            "Start the project's services, then run the command again:\n    phlo services start",
             err=True,
         )
         sys.exit(1)

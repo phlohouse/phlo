@@ -1,6 +1,6 @@
 """Tests for the provider-owned durable Dataset state store.
 
-The store under test is ``phlo_postgres.dataset_state_store
+The store under test is ``phlo.dataset_state
 .SettingsDatasetStateStore``: the transactional, project-scoped
 settings-backed store. Tests run it over a file-locked
 settings double so the two-process proof drives real operating-system
@@ -30,11 +30,11 @@ from phlo.dataset import (
 )
 from phlo.dataset.models import PublicationState, WorkflowState
 from phlo.dataset.store import StoreWrite, StoreWriteStatus
+from phlo.dataset_state import SettingsDatasetStateStore
 from phlo.plugins.observatory_settings import SettingsScope, StorageCorruptionError
 
 from phlo_postgres.dataset_state_store import (
     DatasetStateStoreProvider,
-    SettingsDatasetStateStore,
     get_dataset_state_stores,
 )
 from phlo_postgres.plugin import PostgresResourceProvider
@@ -430,3 +430,18 @@ def test_two_processes_race_one_publication_transition(tmp_path: Path) -> None:
     events = final.audit_events()
     outcomes = sorted(event.outcome for event in events if event.action == "publish")
     assert outcomes == ["committed", "replayed"]
+
+
+def test_a_project_has_one_record_on_the_host_and_in_a_container(tmp_path: Path) -> None:
+    """The folder has another path in a container, so the name says which project it is."""
+    for folder in ("host", "app", "other"):
+        (tmp_path / folder).mkdir()
+        name = "other" if folder == "other" else "shop"
+        (tmp_path / folder / "phlo.yaml").write_text(f"name: {name}\n", encoding="utf-8")
+
+    provider = DatasetStateStoreProvider()
+    host, app, other = (
+        provider.store(str(tmp_path / folder))._namespace for folder in ("host", "app", "other")
+    )
+
+    assert host == app != other

@@ -37,9 +37,9 @@ def _datasets_section() -> dict[str, Any]:
 
     try:
         authority = build_dataset_authority()
+        projections = [authority.projection(table) for table in sorted(authority.surface.tables)]
     except Exception as exc:
         return {"available": False, "reason": str(exc)}
-    projections = [authority.projection(table) for table in sorted(authority.surface.tables)]
     return {"available": True, "datasets": projections}
 
 

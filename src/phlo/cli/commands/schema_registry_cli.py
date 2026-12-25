@@ -21,28 +21,25 @@ from phlo.capabilities.specs import NormalizedSchema
 from phlo.cli.authorization import get_cli_adapter
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
-from phlo.config.project_database import project_database_url
+from phlo.config.env import resolve_project_root
 from phlo.config.secrets import MissingSecretError
 from phlo.logging import get_logger
 from phlo.schema_migration.planning import plan_schema_migration
 from phlo.schema_registry import (
+    FileSchemaRegistry,
     SchemaRegistry,
     deserialize_schema,
-    resolve_registry_db_url,
+    project_schema_registry,
 )
 
 console = Console()
 logger = get_logger(__name__)
 
 
-def _require_registry_db_url() -> str:
-    """Return the registry database: the configured one, else the project's own PostgreSQL."""
-    db_url = resolve_registry_db_url()
-    if db_url:
-        return db_url
-
+def _registry() -> SchemaRegistry | FileSchemaRegistry:
+    """The project's registry, or what to do when its database has no password yet."""
     try:
-        return project_database_url()
+        return project_schema_registry(resolve_project_root())
     except MissingSecretError as exc:
         raise user_error(
             "No registry database",
@@ -93,11 +90,8 @@ def snapshot(
 ) -> None:
     """Snapshot a schema from a JSON file into the registry."""
     enforce_surface_mutation_authorization("contracts.snapshot", get_cli_adapter, resource_id=table)
-    db_url = _require_registry_db_url()
-
+    registry = _registry()
     schema = _read_schema_file(Path(schema_file))
-
-    registry = SchemaRegistry(db_url)
     try:
         snapshot_id = registry.snapshot_schema(table, schema, run_id=run_id, source=source)
     except Exception as exc:
@@ -123,9 +117,7 @@ def check(table: str, fail_on: str, output_json: bool) -> None:
     Exits with status 1 when the change classification ranks at or beyond
     ``--fail-on`` (safe < warning < breaking), so it can gate CI.
     """
-    db_url = _require_registry_db_url()
-
-    registry = SchemaRegistry(db_url)
+    registry = _registry()
     try:
         snapshots = registry.get_latest_snapshots(table, limit=2)
         if len(snapshots) < 2:
@@ -133,7 +125,10 @@ def check(table: str, fail_on: str, output_json: bool) -> None:
                 echo_json({"table": table, "compared": False, "snapshots": len(snapshots)})
                 return
             console.print(
-                f"[yellow]Fewer than 2 snapshots for {table}; nothing to compare.[/yellow]"
+                f"[green]{table} has had one schema so far, so nothing changed.[/green]"
+                if snapshots
+                else f"[yellow]No snapshot of {table} yet. Take one with "
+                "phlo contracts snapshot.[/yellow]"
             )
             return
 
