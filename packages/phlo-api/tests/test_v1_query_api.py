@@ -158,6 +158,7 @@ def test_shared_query_history_is_durable_bounded_ref_scoped_and_keeps_results_pr
                 executed_statement="SELECT 'private value' LIMIT 1",
                 result={"rows": [{"secret": "private result"}]},
                 provider_query_id=None,
+                typed="select 'private value' -- mine",
             )
         v1_query._QUERY_SESSIONS.clear()
         response = client.get("/api/v1/queries/history?env=prod&limit=1")
@@ -174,8 +175,20 @@ def test_shared_query_history_is_durable_bounded_ref_scoped_and_keeps_results_pr
             "engine",
             "sql_hash",
             "completed_at",
+            "asked_by",
+            "sql",
         }
+        assert page["items"][0]["asked_by"] == "bob"
+        assert page["items"][0]["sql"] is None
         assert "private" not in response.text
+        with monkeypatch.context() as as_bob:
+            as_bob.setattr(
+                v1_query,
+                "get_request_principal",
+                lambda _request: AuthPrincipal(subject="bob", principal_type="user", groups=()),
+            )
+            own = client.get("/api/v1/queries/history?env=prod&limit=1").json()["items"][0]
+            assert own["sql"] == "select 'private value' -- mine"
         assert [
             item["id"] for item in client.get("/api/v1/queries/history?env=staging").json()["items"]
         ] == ["staging-1"]
@@ -286,7 +299,8 @@ def test_a_query_may_ask_for_a_thousand_rows_and_the_catalog_lists_thousands_of_
     assert response.status_code == 202, response.text
     _wait_for_result(client, response.json()["id"])
     assert calls[-1][2] == 1000
-    ask["row_limit"] = 1001
+    # A download may ask for more than a page shows.
+    ask["row_limit"] = 100_001
     assert client.post("/api/v1/queries?env=prod", json=ask).status_code == 422
     assert client.get("/api/v1/query/catalog?env=prod").status_code == 200
     assert calls[-1][0].endswith("LIMIT 5001")
@@ -470,11 +484,28 @@ def test_explain_and_saved_query_crud_rejects_stale_versions(query_api):
         json=update,
     )
     assert stale.status_code == 409
+    assert "Someone else changed" in stale.json()["detail"]["message"]
+    # A refused save leaves the query free for the next one.
+    typed = "-- what sold\nSELECT id\nFROM analytics.orders"
+    again = client.put(
+        f"/api/v1/queries/saved/{query['id']}?env=prod",
+        headers={"Idempotency-Key": "update-2"},
+        json={**update, "expected_version": 2, "sql": typed},
+    )
+    assert again.status_code == 200, again.text
+    assert again.json()["sql"] == typed
+    refused = client.request(
+        "DELETE",
+        f"/api/v1/queries/saved/{query['id']}?env=prod",
+        headers={"Idempotency-Key": "delete-stale"},
+        json={"env": "prod", "expected_version": 2},
+    )
+    assert refused.status_code == 409
     deleted = client.request(
         "DELETE",
         f"/api/v1/queries/saved/{query['id']}?env=prod",
         headers={"Idempotency-Key": "delete-1"},
-        json={"env": "prod", "expected_version": 2},
+        json={"env": "prod", "expected_version": 3},
     )
     assert deleted.status_code == 204
     assert client.get("/api/v1/queries/saved?env=prod").json()["items"] == []
@@ -763,3 +794,35 @@ def test_query_page_runs_on_any_selected_engine(query_api, monkeypatch):
     assert catalog.status_code == 503
     assert "cannot list its tables" in catalog.json()["error"]["message"]
     assert calls == []
+
+
+def test_the_query_routes_answer_looks(query_api):
+    client, calls = query_api
+    asked = client.post("/api/v1/queries?env=prod", json={"sql": "show tables"})
+    assert asked.status_code == 202, asked.text
+    assert "information_schema.tables" in calls[-1][0]
+    client.post("/api/v1/queries?env=prod", json={"sql": "explain select id from a.b"})
+    assert v1_query._QUERY_SESSIONS and any(
+        session.explain for session in v1_query._QUERY_SESSIONS.values()
+    )
+    refused = client.post("/api/v1/queries?env=prod", json={"sql": "show create table a.b"})
+    assert refused.status_code == 422
+    assert "SHOW TABLES" in refused.json()["detail"]["message"]
+
+
+def test_an_answer_that_could_not_be_kept_is_still_shown(query_api, monkeypatch):
+    from phlo_api import incidents
+
+    client, _ = query_api
+
+    class Settings:
+        api_database_url = "postgresql://db"
+
+    def full(**_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(v1_query, "get_process_settings", Settings)
+    monkeypatch.setattr(incidents, "persist_query_execution", full)
+    asked = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT id FROM a.b"})
+    result = _wait_for_result(client, asked.json()["id"])
+    assert (result["status"], result["evidence_available"]) == ("completed", False)

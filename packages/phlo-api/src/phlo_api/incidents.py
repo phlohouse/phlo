@@ -463,13 +463,15 @@ def persist_query_execution(
     result: dict[str, Any],
     provider_query_id: str | None,
     engine: str = "trino",
+    typed: str | None = None,
 ) -> None:
     """Record server-produced execution identity, never a browser result snapshot."""
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
             """INSERT INTO phlo.query_execution(query_id,env,actor,nessie_ref,engine,statement,
-               statement_sha256,executed_statement,result,result_sha256,provider_query_id,completed_at)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())""",
+               statement_sha256,executed_statement,result,result_sha256,provider_query_id,typed,
+               completed_at)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,now())""",
             (
                 query_id,
                 env,
@@ -482,23 +484,36 @@ def persist_query_execution(
                 json.dumps(result, default=str),
                 _digest(result),
                 provider_query_id,
+                typed,
             ),
         )
 
 
-def list_query_executions(env: Environment, nessie_ref: str, limit: int) -> list[dict[str, Any]]:
-    """List shared execution identities without confidential statements or results."""
+def list_query_executions(
+    env: Environment, nessie_ref: str, limit: int, *, reader: str
+) -> list[dict[str, Any]]:
+    """List who asked something and when, with the SQL of ``reader`` and of nobody else."""
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
-            """SELECT query_id,env,nessie_ref,engine,statement_sha256,completed_at
+            """SELECT query_id,env,nessie_ref,engine,statement_sha256,completed_at,actor,
+               CASE WHEN actor=%s THEN coalesce(typed,statement) END
                FROM phlo.query_execution WHERE env=%s AND nessie_ref=%s
                ORDER BY completed_at DESC,query_id DESC LIMIT %s""",
-            (env, nessie_ref, limit),
+            (reader, env, nessie_ref, limit),
         )
         return [
             dict(
                 zip(
-                    ("id", "env", "nessie_ref", "engine", "sql_hash", "completed_at"),
+                    (
+                        "id",
+                        "env",
+                        "nessie_ref",
+                        "engine",
+                        "sql_hash",
+                        "completed_at",
+                        "asked_by",
+                        "sql",
+                    ),
                     row,
                     strict=True,
                 )
