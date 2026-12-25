@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -306,3 +307,28 @@ def test_a_preview_repeats_that_the_current_data_is_to_be_kept(monkeypatch, tmp_
 
     assert f"--confirm {BACKUP_ID} --keep-current" in kept.output
     assert "--keep-current" not in plain.output
+
+
+def test_data_of_a_process_beside_containers_is_not_left_out(
+    engine: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: the backup started an empty container of a database that ran as a process."""
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    def service(*volumes: str) -> SimpleNamespace:
+        return SimpleNamespace(compose={"volumes": list(volumes)})
+
+    monkeypatch.setattr(
+        ServiceDiscovery,
+        "discover",
+        lambda _self: {"database": service("data:/var/lib/data"), "web": service("../:/app")},
+    )
+    state = tmp_path / ".phlo" / "native-processes.json"
+    state.write_text(json.dumps({"web": {"pid": os.getpid()}}))
+    assert CliRunner().invoke(backup_group, ["create"]).exit_code == 0
+
+    state.write_text(json.dumps({"database": {"pid": os.getpid()}}))
+    refused = CliRunner().invoke(backup_group, ["create"])
+    assert refused.exit_code == 1
+    assert "cannot back up or restore while database run as processes" in refused.output
+    assert len(engine.create) == 1

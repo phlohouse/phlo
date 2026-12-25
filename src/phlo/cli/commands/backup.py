@@ -87,10 +87,37 @@ def _services() -> ProjectServices | None:
     from phlo.config.project import runs_without_containers
 
     if not runs_without_containers(Path.cwd()):
+        if beside := _data_outside_containers(Path.cwd()):
+            raise click.ClickException(
+                f"phlo cannot back up or restore while {' and '.join(beside)} run as processes "
+                "beside containers (phlo services start --native), because their data is then "
+                "outside the containers' volumes"
+            )
         return None
     from phlo.cli.commands.services.containerless import ProcessStack
 
     return ProcessStack(Path.cwd())
+
+
+def _data_outside_containers(root: Path) -> list[str]:
+    """Services that keep data in a volume, and run as processes here instead."""
+    from phlo.hostjobs.processes import service_processes
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    running = {name for name, alive in service_processes(root).items() if alive}
+    if not running:
+        return []
+    return sorted(
+        name
+        for name, service in ServiceDiscovery().discover().items()
+        if name in running and any(map(_is_named_volume, service.compose.get("volumes") or []))
+    )
+
+
+def _is_named_volume(volume: object) -> bool:
+    if isinstance(volume, dict):
+        return volume.get("type") == "volume"
+    return str(volume)[:1] not in {".", "/", "~", "$"}
 
 
 def _remote_store():
