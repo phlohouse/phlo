@@ -18,7 +18,7 @@ import importlib.util
 import itertools
 import sys
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +67,8 @@ class WorkflowCheck:
     path: Path
     workflows: tuple[IngestionWorkflow, ...]
     findings: tuple[WorkflowFinding, ...]
+    # The file is fine Python and loads nothing, such as one with schemas.
+    no_workflow: bool = False
 
     @property
     def errors(self) -> tuple[WorkflowFinding, ...]:
@@ -141,11 +143,12 @@ def check_workflow_file(path: Path | str) -> WorkflowCheck:
     workflows = tuple(workflow for workflow in workflows if workflow.assets)
     if not workflows:
         installed = ", ".join(sorted(providers))
-        return _failed(
+        failed = _failed(
             workflow_path,
             "The file defines no ingestion workflow. Decorate a function with an "
             f"installed ingestion provider's decorator (installed: {installed}).",
         )
+        return replace(failed, no_workflow=True)
 
     findings: list[WorkflowFinding] = []
     for workflow in workflows:

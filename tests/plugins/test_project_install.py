@@ -42,6 +42,12 @@ def test_a_first_party_package_left_out_of_the_release_is_refused() -> None:
         pin_to_release(["phlo-grafana"], "0.19.0")
 
 
+def test_another_version_than_the_released_one_is_refused() -> None:
+    with pytest.raises(PluginInstallError, match="phlo-trino 0.18.0, not ==0.1.0"):
+        pin_to_release(["phlo-trino==0.1.0"], "0.19.0")
+    assert pin_to_release(["phlo-trino==0.18.0"], "0.19.0") == ["phlo-trino==0.18.0"]
+
+
 def _project(tmp_path: Path) -> Path:
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "lake"\ndependencies = []\n')
     (tmp_path / "phlo.yaml").write_text("name: lake\n")

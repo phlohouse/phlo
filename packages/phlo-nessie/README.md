@@ -52,10 +52,10 @@ hooks:
 phlo services start --service nessie
 
 # List branches
-phlo nessie branches
+phlo branch list
 
 # Create a new branch
-phlo nessie branch create feature/my-feature
+phlo branch create feature/my-feature
 ```
 
 ## Endpoints

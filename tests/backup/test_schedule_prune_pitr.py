@@ -43,7 +43,9 @@ def test_cron_parses_standard_fields_and_shorthands() -> None:
     assert cron.parse("0 0 * * 7").weekdays == {0}
 
 
-@pytest.mark.parametrize("bad", ["", "* * * *", "61 * * * *", "0 2 * * MON", "*/0 * * * *"])
+@pytest.mark.parametrize(
+    "bad", ["", "* * * *", "61 * * * *", "0 2 * * MON", "*/0 * * * *", "0 0 30 2 *"]
+)
 def test_cron_rejects_what_cron_would_not_run(bad: str) -> None:
     with pytest.raises(cron.CronError):
         cron.parse(bad)

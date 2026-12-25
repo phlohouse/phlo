@@ -60,11 +60,12 @@ def validate_users():
 ### CLI Commands
 
 ```bash
-# Run quality checks
-phlo quality run --asset bronze.users
+# Checks run with the asset they are about
+phlo materialize users
 
-# List available checks
-phlo quality list
+# See the schemas, and check one
+phlo schema list
+phlo schema validate workflows/schemas/users.py
 ```
 
 ## Built-in Checks
@@ -79,5 +80,5 @@ phlo quality list
 
 ## Entry Points
 
-- `phlo.plugins.cli` - Provides `pandera` CLI commands
-- `phlo.plugins.quality` - Provides built-in check plugins
+- `phlo.plugins.cli` - Provides the `phlo schema` commands
+- `phlo.plugins.quality_providers` - Provides the Pandera quality provider

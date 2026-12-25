@@ -8,15 +8,20 @@ types, and the service plugin project layout.
 from __future__ import annotations
 
 import ast
+import importlib.util
+import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from phlo.cli.commands.plugin.scaffold import (
+    _TYPE_TO_BASE_CLASS,
     _build_plugin_content,
     _build_readme_content,
     create_plugin_package,
 )
+from phlo.plugins.discovery.service_manifest import plugin_service_definition
 
 pytestmark = pytest.mark.core_regression
 
@@ -97,6 +102,42 @@ def test_readme_uses_generic_plugin_lookup_for_internal_plugin_types() -> None:
 
     assert "from phlo.plugins import get_plugin" in content
     assert 'registered_plugin = get_plugin("catalog", "lakehouse-catalog")' in content
+
+
+@pytest.mark.parametrize("plugin_type", sorted(_TYPE_TO_BASE_CLASS))
+def test_every_new_plugin_loads_and_reads_well(
+    tmp_path: Path, plugin_type: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A plugin works as created: it imports, registers, and passes ruff."""
+    name = f"fresh-{plugin_type}"
+    create_plugin_package(name, plugin_type, tmp_path / name)
+    source = tmp_path / name / "src" / f"phlo_fresh_{plugin_type}" / "plugin.py"
+
+    spec = importlib.util.spec_from_file_location(f"fresh_{plugin_type}", source)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    plugin = getattr(module, f"Fresh{plugin_type.title()}Plugin")()
+    assert plugin.metadata.name == name
+
+    if plugin_type == "service":
+        assert plugin_service_definition(name, plugin).name == name
+    if plugin_type == "hook":
+        (hook,) = plugin.get_hooks()
+        hook.handler(None)
+
+    lint = subprocess.run(
+        ["ruff", "check", "--isolated", "--select", "E,F,I", "--line-length", "100", source],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert lint.returncode == 0, lint.stdout
+
+
+def test_a_service_without_a_name_has_the_name_of_its_plugin() -> None:
+    plugin = SimpleNamespace(service_definition={"compose": {"image": "acme:1"}})
+    assert plugin_service_definition("acme", plugin).name == "acme"
 
 
 def test_create_plugin_package_rejects_unknown_plugin_type(tmp_path: Path) -> None:

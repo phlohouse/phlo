@@ -55,6 +55,7 @@ _PLUGIN_TYPE_TEMPLATES = {
     def service_definition(self) -> dict:
         """Return service definition."""
         return {
+            "name": self.metadata.name,
             "category": "custom",
             "compose": {
                 "image": "your-service:latest",
@@ -144,6 +145,30 @@ def _plugin_api_range() -> str:
     return f">={PLUGIN_API_VERSION},<{major + 1}"
 
 
+def _imports(plugin_type: str, base_class: str) -> str:
+    names = sorted([base_class, "PluginMetadata"])
+    lines = [f"from phlo.plugins import {', '.join(names)}"]
+    if plugin_type == "hook":
+        lines = [
+            "from phlo.hooks import HookEvent",
+            "from phlo.plugins import HookFilter, HookPlugin, PluginMetadata",
+            "from phlo.plugins.hooks import HookRegistration",
+        ]
+    specs = {
+        "asset": "AssetCheckSpec, AssetSpec",
+        "resource": "ResourceSpec",
+        "orchestrator": "AssetCheckSpec, AssetSpec, ResourceSpec",
+    }.get(plugin_type)
+    if specs:
+        lines = [
+            "from collections.abc import Iterable",
+            "",
+            f"from phlo.capabilities.specs import {specs}",
+            *lines,
+        ]
+    return "\n".join(lines)
+
+
 def _build_plugin_content(
     plugin_name: str, plugin_type: str, base_class: str, class_name: str
 ) -> str:
@@ -152,26 +177,12 @@ def _build_plugin_content(
 {plugin_name} plugin implementation.
 """
 
-from phlo.plugins import {base_class}, PluginMetadata
-'''
+{_imports(plugin_type, base_class)}
 
-    if plugin_type in {"asset", "resource", "orchestrator"}:
-        content += "\nfrom collections.abc import Iterable\n"
-        spec_imports: list[str]
-        if plugin_type == "resource":
-            spec_imports = ["ResourceSpec"]
-        elif plugin_type == "asset":
-            spec_imports = ["AssetCheckSpec", "AssetSpec"]
-        else:
-            spec_imports = ["AssetCheckSpec", "AssetSpec", "ResourceSpec"]
-        content += f"from phlo.capabilities.specs import {', '.join(spec_imports)}\n"
+'''
 
     if plugin_type == "hook":
         content += f'''
-from phlo.hooks import HookEvent
-from phlo.plugins import HookFilter, HookRegistration
-
-
 class {class_name}({base_class}):
     """
     {plugin_name} hook plugin.
@@ -203,12 +214,9 @@ class {class_name}({base_class}):
     def handle_event(self, event: HookEvent) -> None:
         """Handle hook events."""
         # Add your hook logic here
-        raise NotImplementedError()
 '''
     else:
         content += f'''
-
-
 class {class_name}({base_class}):
     """
     {plugin_name} plugin.

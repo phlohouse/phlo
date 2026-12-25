@@ -19,6 +19,7 @@ from phlo.cli.commands.services.common import (
     run_compose,
 )
 from phlo.cli.commands.services.processes import _stop_native_services
+from phlo.cli.commands.services.running import require_rendered
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
     ensure_compose_project,
@@ -177,6 +178,7 @@ def _stop_compose_services(
 
     # Parse comma-separated services
     services_list = parse_service_args(service)
+    require_rendered(phlo_dir, services_list)
 
     # When --profile is specified without --service, target only profile services.
     # With --volumes, use compose down for the profile so dependencies and project

@@ -29,14 +29,17 @@ import json
 import os
 import tempfile
 import threading
+import time
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.config import age_keys, sops_dotenv
+from phlo.config.dotenv import edit_dotenv, parse_dotenv, text_of
 from phlo.config.layout import env_secrets_path, project_env_paths
 from phlo.config.secret_ages import set_secret_ages
 
@@ -54,6 +57,8 @@ SecretsForm = Literal["encrypted", "plaintext", "provider", "absent"]
 MANAGED_FORMS: frozenset[str] = frozenset({"encrypted", "provider"})
 # `phlo secrets use file` moves them back into the project.
 PROJECT_FILE_PROVIDER = "file"
+# How long a command waits for another one that is changing the secrets.
+_LOCK_SECONDS = 60
 
 
 class ProjectSecretsError(RuntimeError):
@@ -255,12 +260,7 @@ def _provider_read(provider: SecretsProvider) -> dict[str, str]:
 
 
 def _provider_write(provider: SecretsProvider, values: Mapping[str, str]) -> None:
-    clean = {str(k): "" if v is None else str(v) for k, v in values.items()}
-    for key, value in clean.items():
-        if "\n" in value or "\r" in value:
-            raise ProjectSecretsError(
-                f"{key} contains a newline, which phlo cannot pass to services"
-            )
+    clean = _one_line(values)
     _provider_cache.pop(_provider_key(provider), None)
     _backend_call(lambda: provider.backend.write(provider.context, clean))
     _provider_cache[_provider_key(provider)] = dict(clean)
@@ -302,33 +302,54 @@ def secrets_form(phlo_dir: Path) -> SecretsForm:
     return "absent"
 
 
-def parse_dotenv(text: str, *, strip_quotes: bool = True) -> dict[str, str]:
-    """Parse dotenv text the way phlo's env files are parsed."""
+def _one_line(values: Mapping[str, str | None]) -> dict[str, str]:
+    """Write ``values`` as text, refusing one of several lines: no service could receive it."""
+    clean = {str(key): "" if value is None else str(value) for key, value in values.items()}
+    for key, value in clean.items():
+        if "\n" in value or "\r" in value:
+            raise ProjectSecretsError(
+                f"{key} has more than one line, which phlo cannot pass to services. "
+                "Store it on one line, for example encoded with base64."
+            )
+    return clean
+
+
+def render_dotenv(values: Mapping[str, str]) -> str:
+    """Render values as ``NAME=value`` lines that :func:`parse_dotenv` and Compose read back."""
+    return edit_dotenv("", _one_line(values))
+
+
+def render_runtime_secrets(values: Mapping[str, str]) -> str:
+    """Render values for :data:`RUNTIME_SECRETS_PATH`.
+
+    A shell script in the container reads that file (``phlo.plugins.compose.secret_env``). It
+    takes one pair of quotes off a value and changes nothing else.
+    """
+    lines = []
+    for key, value in _one_line(values).items():
+        quoted = len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}
+        lines.append(f'{key}="{value}"' if quoted else f"{key}={value}")
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+def _runtime_secrets() -> dict[str, str]:
     values: dict[str, str] = {}
-    for line in text.splitlines():
-        trimmed = line.strip()
-        if not trimmed or trimmed.startswith("#") or "=" not in trimmed:
-            continue
-        key, value = trimmed.split("=", 1)
-        key = key.strip()
-        if strip_quotes:
-            value = value.strip()
+    for line in RUNTIME_SECRETS_PATH.read_text(encoding="utf-8").split("\n"):
+        key, found, value = line.partition("=")
+        if found and not line.startswith("#"):
             if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
                 value = value[1:-1]
-        if key:
             values[key] = value
     return values
 
 
-def render_dotenv(values: Mapping[str, str]) -> str:
-    """Render values as ``NAME=value`` lines; a value may not contain a newline."""
-    lines = []
-    for key, value in values.items():
-        text = "" if value is None else str(value)
-        if "\n" in text or "\r" in text:
-            raise ProjectSecretsError(f"{key} contains a newline, which a dotenv file cannot hold")
-        lines.append(f"{key}={text}")
-    return "\n".join(lines) + ("\n" if lines else "")
+def _read_text(phlo_dir: Path, path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ProjectSecretsError(
+            f"{_relative(phlo_dir, path)} is not UTF-8 text. Save it as UTF-8."
+        ) from exc
 
 
 def _identities() -> list[str]:
@@ -338,6 +359,14 @@ def _identities() -> list[str]:
         raise SecretsUnavailableError(str(exc)) from exc
 
 
+def _encrypted_document(phlo_dir: Path) -> sops_dotenv.SopsDotenv:
+    path = encrypted_secrets_path(phlo_dir)
+    try:
+        return sops_dotenv.parse(_read_text(phlo_dir, path))
+    except sops_dotenv.SopsFormatError as exc:
+        raise ProjectSecretsError(f"{_relative(phlo_dir, path)}: {exc}") from exc
+
+
 def _decrypt(path: Path, phlo_dir: Path) -> dict[str, str]:
     stat = path.stat()
     identities = _identities()
@@ -345,11 +374,7 @@ def _decrypt(path: Path, phlo_dir: Path) -> dict[str, str]:
     cache_key = (str(path.resolve()), stat.st_mtime_ns, stat.st_size, fingerprint)
     if cache_key in _cache:
         return dict(_cache[cache_key])
-    text = path.read_text(encoding="utf-8")
-    try:
-        document = sops_dotenv.parse(text)
-    except sops_dotenv.SopsFormatError as exc:
-        raise ProjectSecretsError(f"{_relative(phlo_dir, path)}: {exc}") from exc
+    document = _encrypted_document(phlo_dir)
     if not identities:
         raise SecretsUnavailableError(_no_key_message(phlo_dir, path, document.recipients))
     try:
@@ -385,37 +410,33 @@ def is_managed(form: SecretsForm) -> bool:
     return form in MANAGED_FORMS
 
 
-def read_project_secrets(phlo_dir: Path, *, strip_quotes: bool = True) -> dict[str, str]:
+def read_project_secrets(phlo_dir: Path, *, as_written: bool = False) -> dict[str, str]:
     """Return the project's secrets, decrypting or fetching them as their form needs.
 
-    Raises :class:`SecretsUnavailableError` when they are encrypted and no age
-    key opens them, or held by a secret manager this machine cannot sign in
+    ``as_written`` gives the text that stands for each value in a dotenv file, for a file
+    phlo generates again. Raises :class:`SecretsUnavailableError` when they are encrypted
+    and no age key opens them, or held by a secret manager this machine cannot sign in
     to, rather than carrying on without credentials.
     """
     form = secrets_form(phlo_dir)
     if form == "absent":
         return {}
-    if form == "provider":
-        if RUNTIME_SECRETS_PATH.is_file():
-            # Inside a phlo container: phlo delivered the values when it started it.
-            return parse_dotenv(RUNTIME_SECRETS_PATH.read_text(encoding="utf-8"))
+    if form == "plaintext":
+        path = plaintext_secrets_path(phlo_dir)
+        return parse_dotenv(_read_text(phlo_dir, path), as_written=as_written)
+    if RUNTIME_SECRETS_PATH.is_file() and (form == "provider" or not _identities()):
+        # Inside a phlo container: phlo delivered the values when it started it.
+        values = _runtime_secrets()
+    elif form == "provider":
         provider = project_provider(phlo_dir)
         assert provider is not None  # secrets_form said phlo.yaml names one
-        return _provider_read(provider)
-    if form == "plaintext":
-        return parse_dotenv(
-            plaintext_secrets_path(phlo_dir).read_text(encoding="utf-8"),
-            strip_quotes=strip_quotes,
-        )
-    if RUNTIME_SECRETS_PATH.is_file() and not _identities():
-        # Inside a phlo container: Compose delivered the decrypted values.
-        return parse_dotenv(RUNTIME_SECRETS_PATH.read_text(encoding="utf-8"))
-    return _decrypt(encrypted_secrets_path(phlo_dir), phlo_dir)
+        values = _provider_read(provider)
+    else:
+        values = _decrypt(encrypted_secrets_path(phlo_dir), phlo_dir)
+    return {key: text_of(value) for key, value in values.items()} if as_written else values
 
 
-def project_env_layers(
-    phlo_dir: Path, *, strip_quotes: bool = False
-) -> list[tuple[Path, dict[str, str]]]:
+def project_env_layers(phlo_dir: Path) -> list[tuple[Path, dict[str, str]]]:
     """Each environment layer and its values, in precedence order (later wins).
 
     The secrets layer comes from :func:`read_project_secrets`, so callers see
@@ -425,26 +446,62 @@ def project_env_layers(
     layers: list[tuple[Path, dict[str, str]]] = []
     form = secrets_form(phlo_dir)
     for path in project_env_paths(phlo_dir):
-        if path == secrets_path and form == "encrypted":
-            layers.append((encrypted_secrets_path(phlo_dir), read_project_secrets(phlo_dir)))
-            continue
-        if path == secrets_path and form == "provider":
-            # No file holds them; the layer keeps the secrets file's place.
-            layers.append((path, read_project_secrets(phlo_dir)))
-            continue
-        if path.is_file():
+        if path == secrets_path and is_managed(form):
+            # A secret manager leaves no file; the layer keeps the secrets file's place.
+            shown = encrypted_secrets_path(phlo_dir) if form == "encrypted" else path
+            layers.append((shown, read_project_secrets(phlo_dir)))
+        elif path.is_file():
             try:
-                text = path.read_text(encoding="utf-8")
+                layers.append((path, parse_dotenv(_read_text(phlo_dir, path))))
             except OSError:
                 continue
-            layers.append((path, parse_dotenv(text, strip_quotes=strip_quotes)))
     return layers
 
 
-def project_env_values(phlo_dir: Path, *, strip_quotes: bool = False) -> dict[str, str]:
+def settings_layers(phlo_dir: Path, *, secrets: bool = True) -> list[dict[str, str]]:
+    """The environment layers for a settings object, which must load without the secrets.
+
+    Settings load on import, including for ``phlo secrets status`` and ``phlo doctor``, which
+    must work on a machine without the key. Without the secrets layer, a setting that needs a
+    credential is missing and fails closed; commands that hand credentials to services read
+    the store directly and name the missing key.
+    """
+    paths = project_env_paths(phlo_dir)
+    stamps = tuple(file_stamp(path) for path in (*paths, encrypted_secrets_path(phlo_dir)))
+    layers = [dict(values) for values in _file_layers(paths, stamps)]
+    try:
+        if secrets and is_managed(secrets_form(phlo_dir)):
+            layers.append(read_project_secrets(phlo_dir))
+    except ProjectSecretsError:
+        pass
+    return layers
+
+
+def file_stamp(path: Path) -> tuple[int, int, int] | None:
+    """What tells whether a file changed; None when there is none."""
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return (info.st_mtime_ns, info.st_size, info.st_ino)
+
+
+@lru_cache(maxsize=32)
+def _file_layers(paths: tuple[Path, ...], _stamps: tuple[object, ...]) -> list[dict[str, str]]:
+    """The layers kept in files, as they were at that time and size: every setting asks."""
+    layers = []
+    for path in paths:
+        try:
+            layers.append(parse_dotenv(path.read_text(encoding="utf-8")))
+        except (OSError, UnicodeDecodeError):
+            continue
+    return layers
+
+
+def project_env_values(phlo_dir: Path) -> dict[str, str]:
     """All environment layers merged, later layers winning."""
     merged: dict[str, str] = {}
-    for _, values in project_env_layers(phlo_dir, strip_quotes=strip_quotes):
+    for _, values in project_env_layers(phlo_dir):
         merged.update(values)
     return merged
 
@@ -474,7 +531,7 @@ def _open_previous(
     if not path.is_file():
         return None, None, None
     try:
-        previous = sops_dotenv.parse(path.read_text(encoding="utf-8"))
+        previous = _encrypted_document(phlo_dir)
         key = sops_dotenv.data_key(previous, _identities())
         return previous, key, sops_dotenv.decrypt_document(previous, key)
     except sops_dotenv.SopsDecryptError as exc:
@@ -493,6 +550,7 @@ def _write_encrypted(
     rotate: bool = False,
 ) -> Path:
     path = encrypted_secrets_path(phlo_dir)
+    values = _one_line(values)
     previous, old_key, previous_values = _open_previous(phlo_dir)
     # Rotating draws a new data key; the old one still re-encrypts the comments.
     key = None if rotate else old_key
@@ -507,7 +565,7 @@ def _write_encrypted(
         and previous_values is not None
         # Order is not content: a run that gathers the same secrets in another
         # order (another platform's plugin discovery) must not rewrite them.
-        and dict(previous_values) == {k: str(v) for k, v in values.items()}
+        and dict(previous_values) == values
         and previous.recipients == targets
     )
     if unchanged:
@@ -529,12 +587,12 @@ def _write_encrypted(
 
 
 def write_project_secrets(
-    phlo_dir: Path, values: Mapping[str, str], *, encrypt: bool = True, rotate_key: bool = False
+    phlo_dir: Path, values: Mapping[str, str], *, encrypt: bool = False, rotate_key: bool = False
 ) -> Path:
     """Replace the project's secrets with ``values`` in their current form.
 
-    A project without secrets yet gets the encrypted form unless ``encrypt``
-    is false; the age key is created when this machine has none. ``rotate_key``
+    A project without secrets yet gets the plaintext file, as encryption is
+    opt-in, unless ``encrypt`` asks for the other. ``rotate_key``
     encrypts under a new data key. A project whose phlo.yaml names a secret
     manager writes there (and the returned path is phlo.yaml, which says where).
     """
@@ -572,21 +630,44 @@ def _write_project_secrets(
     if form == "encrypted" or (form == "absent" and encrypt):
         return _write_encrypted(phlo_dir, values, rotate=rotate_key)
     path = plaintext_secrets_path(phlo_dir)
-    _atomic_write(path, render_dotenv(values))
+    # Comments stay, as does everything somebody wrote in it.
+    text = _read_text(phlo_dir, path) if path.is_file() else ""
+    _atomic_write(path, edit_dotenv(text, _one_line(values)))
     return path
+
+
+@contextmanager
+def _changing(phlo_dir: Path) -> Generator[None]:
+    """Wait for other phlo commands that change these secrets, then keep them waiting."""
+    from phlo.process_lock import hold_lock
+
+    lock = phlo_dir / "state" / "secrets.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + _LOCK_SECONDS
+    while True:
+        with hold_lock(lock) as held:
+            if held:
+                yield
+                return
+        if time.monotonic() > deadline:
+            raise ProjectSecretsError("another phlo command is still changing the secrets")
+        time.sleep(0.05)
 
 
 def update_project_secrets(
     phlo_dir: Path, changes: Mapping[str, str | None], *, rotate_key: bool = False
 ) -> Path:
     """Set (or, for ``None``, remove) individual secrets, keeping the rest."""
-    values = read_project_secrets(phlo_dir)
-    for key, value in changes.items():
-        if value is None:
-            values.pop(key, None)
-        else:
-            values[key] = value
-    return write_project_secrets(phlo_dir, values, rotate_key=rotate_key)
+    with _changing(phlo_dir):
+        # Somebody else may have changed them since this process last looked.
+        _provider_cache.clear()
+        values = read_project_secrets(phlo_dir)
+        for key, value in changes.items():
+            if value is None:
+                values.pop(key, None)
+            else:
+                values[key] = value
+        return write_project_secrets(phlo_dir, values, rotate_key=rotate_key)
 
 
 # `phlo secrets rotate` keeps each old value under this prefix until it finishes,
@@ -621,14 +702,19 @@ def encrypt_project_secrets(phlo_dir: Path, recipients: Sequence[str] = ()) -> P
     if encrypted.is_file():
         values.update(_decrypt(encrypted, phlo_dir))
     if plaintext.is_file():
-        values.update(parse_dotenv(plaintext.read_text(encoding="utf-8")))
+        values.update(parse_dotenv(_read_text(phlo_dir, plaintext)))
     elif not encrypted.is_file():
         raise ProjectSecretsError(
             "This project has no secrets yet. Run `phlo services init` to generate them."
         )
-    targets = list(recipients) or None
-    if targets is None and encrypted.is_file():
-        targets = sops_dotenv.parse(encrypted.read_text(encoding="utf-8")).recipients
+    targets = _encrypted_document(phlo_dir).recipients if encrypted.is_file() else []
+    # This machine always keeps its access, or phlo could no longer start the project here.
+    targets = targets or [own_recipient()[0]]
+    try:
+        added = [sops_dotenv.validate_recipient(recipient) for recipient in recipients]
+    except ValueError as exc:
+        raise ProjectSecretsError(str(exc)) from exc
+    targets = list(dict.fromkeys([*targets, *added]))
     # Until the plaintext is deleted both forms exist and phlo refuses to run,
     # so an interrupted run is finished by running this again.
     _write_encrypted_fresh(phlo_dir, values, targets)
@@ -649,11 +735,9 @@ def own_recipient() -> tuple[str, Path | None]:
 
 
 def _write_encrypted_fresh(
-    phlo_dir: Path, values: Mapping[str, str], recipients: Sequence[str] | None
+    phlo_dir: Path, values: Mapping[str, str], targets: Sequence[str]
 ) -> None:
-    targets = list(recipients or [])
-    if not targets:
-        targets = [own_recipient()[0]]
+    values = _one_line(values)
     previous, old_key, _ = _open_previous(phlo_dir)
     try:
         content = sops_dotenv.encrypt(values, targets, previous=previous, previous_key=old_key)
@@ -680,7 +764,7 @@ def project_recipients(phlo_dir: Path) -> list[str]:
     path = encrypted_secrets_path(phlo_dir)
     if not path.is_file():
         raise ProjectSecretsError("This project's secrets are not encrypted.")
-    return sops_dotenv.parse(path.read_text(encoding="utf-8")).recipients
+    return _encrypted_document(phlo_dir).recipients
 
 
 def add_recipient(phlo_dir: Path, recipient: str) -> list[str]:
@@ -734,7 +818,7 @@ def _local_values(phlo_dir: Path) -> dict[str, str] | None:
     if encrypted.is_file():
         values.update(_decrypt(encrypted, phlo_dir))
     if plaintext.is_file():
-        values.update(parse_dotenv(plaintext.read_text(encoding="utf-8")))
+        values.update(parse_dotenv(_read_text(phlo_dir, plaintext)))
     return values
 
 

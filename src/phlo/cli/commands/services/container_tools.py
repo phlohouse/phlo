@@ -144,7 +144,7 @@ def plan(root: Path, services: list[ServiceDefinition], config: dict) -> Planned
     """
     phlo_dir = root / ".phlo"
     settings = settings_of(services, config)
-    secrets = read_project_secrets(phlo_dir, strip_quotes=False) if phlo_dir.is_dir() else {}
+    secrets = read_project_secrets(phlo_dir, as_written=True) if phlo_dir.is_dir() else {}
     env_local = generate_env_local(services, env_overrides=settings, existing_values=secrets)
     compose, files = "", ServiceFilePlan(phlo_dir)
     if containers := containers_in(services):

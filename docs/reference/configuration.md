@@ -57,7 +57,7 @@ alerts:
 
 - Paths are inside the project and start at the folder of `phlo.yaml`. A link that leads out of the project is an error. `*` and `?` stand for any part of a name, and `**/` for any folders.
 - **A setting can be in one file only.** Phlo stops and names both files if it finds one twice. Parts of a block, such as two entries of `services`, can be in different files.
-- An entry that finds no file is an error, so a wrong name does not go unnoticed.
+- An entry that finds no file is an error, so a wrong name does not go unnoticed. So is the same name twice in one block.
 - Only `phlo.yaml` can include files, and `format_version` stays there.
 
 `phlo settings set`, `phlo services add` and Observatory change a setting in the file that has it. New settings go to the file with the block they belong to, or else to `phlo.yaml`.
@@ -143,6 +143,8 @@ Settings of your own, for your workflow code to read:
 | `settings` | Every workflow. |
 | `settings.<name>` | Workflows that ask for the name `<name>`. |
 | `workflows.<name>.settings` | The same workflows. It wins over the two above. |
+
+An environment variable called `PHLO_SETTINGS__<SETTING>` or `PHLO_SETTINGS__<NAME>__<SETTING>` wins over `phlo.yaml`. The project's own environment files and secrets can also use the plain name of the setting. A shell cannot, because it has names such as `PATH` and `USER` of its own.
 
 ## Services
 

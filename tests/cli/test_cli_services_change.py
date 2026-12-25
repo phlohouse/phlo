@@ -384,3 +384,16 @@ def test_an_edit_in_the_meantime_stays_when_adding_is_undone(
     assert result.exit_code == 1
     assert "phlo.yaml was edited in the meantime" in result.output
     assert (project / "phlo.yaml").read_text() == "name: edited\n"
+
+
+@pytest.mark.parametrize(
+    "off",
+    [
+        "services: {disabled: [postgres, reports]}",
+        "services: {disabled: [reports], postgres: {enabled: false}}",
+    ],
+)
+def test_adding_a_service_turns_what_it_needs_on_again(off: str) -> None:
+    changed = change_plan.with_added(yaml.safe_load(off), ["charts"], SERVICES)
+    assert {"charts", "postgres"} <= change_plan.chosen(SERVICES, changed)
+    assert "reports" not in change_plan.chosen(SERVICES, changed)

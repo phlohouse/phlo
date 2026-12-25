@@ -16,7 +16,7 @@ from phlo.cli.infrastructure import utils as infra_utils
 from phlo.infrastructure import containers as infra_containers
 
 
-def test_parse_env_file_ignores_comments_and_optionally_strips_quotes(tmp_path: Path) -> None:
+def test_parse_env_file_ignores_comments_and_strips_quotes(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text(
         "\n".join(
@@ -31,11 +31,6 @@ def test_parse_env_file_ignores_comments_and_optionally_strips_quotes(tmp_path: 
     )
 
     assert infra_utils.parse_env_file(env_file) == {
-        "PLAIN": "value",
-        "QUOTED": "'quoted value'",
-        "DOUBLE": '"double value"',
-    }
-    assert infra_utils.parse_env_file(env_file, strip_quotes=True) == {
         "PLAIN": "value",
         "QUOTED": "quoted value",
         "DOUBLE": "double value",

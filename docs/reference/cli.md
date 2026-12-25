@@ -4370,7 +4370,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--recipient` `TEXT` | An age public key (age1...) that may decrypt; repeat for several. Default: this machine's key, created if missing. Repeatable. |  |
+| `--recipient` `TEXT` | Another age public key (age1...) that may decrypt; repeat for several. This machine's key always can, and is created if missing. Repeatable. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo secrets exec`

@@ -306,3 +306,60 @@ def test_a_file_that_cannot_be_written_leaves_the_others_as_they_were(
 
     assert (tmp_path / "phlo.yaml").read_text().startswith("name: shop\n")
     assert (tmp_path / "more.yaml").read_text() == "alerts: {a: 1}\n"
+
+
+@pytest.mark.parametrize(
+    "above",
+    ["---\n", "# About this file\n\n---\n", "%YAML 1.1\n---\n", "\ufeff", "\ufeff---  # start\n"],
+)
+def test_comments_stay_below_the_start_of_the_document(tmp_path: Path, above: str) -> None:
+    text = f"{above}name: shop  # ours\n\n# Runs\nwap:\n  enabled: true  # for now\n"
+    (tmp_path / "phlo.yaml").write_text(text, encoding="utf-8")
+    document = read_project_document(tmp_path)
+    document["wap"]["enabled"] = False
+    write_project_document(tmp_path, document)
+    assert (tmp_path / "phlo.yaml").read_text(encoding="utf-8") == text.replace("true", "false")
+
+
+def test_a_changed_value_keeps_its_comment_and_its_letters(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text(
+        "name: 'a # b'  # not c\ndescription:  # nothing yet\nenv:  # shared\n  A: 1\n",
+        encoding="utf-8",
+    )
+    write_project_document(tmp_path, {"name": "café", "description": "Café", "env": {"B": "2"}})
+    assert (tmp_path / "phlo.yaml").read_text(encoding="utf-8") == (
+        "name: café  # not c\ndescription: Café  # nothing yet\nenv:  # shared\n  B: '2'\n"
+    )
+
+
+def test_windows_line_ends_stay(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_bytes(b"name: a\r\n# why\r\ntimezone: UTC\r\n")
+    write_project_document(tmp_path, {"name": "b", "timezone": "UTC"})
+    assert (tmp_path / "phlo.yaml").read_bytes() == b"name: b\r\n# why\r\ntimezone: UTC\r\n"
+
+
+def test_a_name_that_is_there_twice_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("env:\n  A: 1\n  B: 2\n  A: 3\n", encoding="utf-8")
+    with pytest.raises(ProjectFileError, match="A is set twice.*\n.*line 4"):
+        read_project_document(tmp_path)
+
+
+def test_a_key_shared_with_an_anchor_may_be_set_again(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text(
+        "x: &base {a: 1, b: 2}\ny:\n  <<: *base\n  a: 3\n", encoding="utf-8"
+    )
+    assert read_project_document(tmp_path)["y"] == {"a": 3, "b": 2}
+
+
+def test_an_include_may_start_with_a_dot(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("include: [./config/*.yaml]\n", encoding="utf-8")
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "a.yaml").write_text("name: shop\n", encoding="utf-8")
+    assert read_project_document(tmp_path) == {"name": "shop"}
+
+
+def test_a_file_in_another_encoding_is_named(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("include: [a.yaml]\n", encoding="utf-8")
+    (tmp_path / "a.yaml").write_bytes("name: café\n".encode("latin-1"))
+    with pytest.raises(ProjectFileError, match="a.yaml is not UTF-8 text"):
+        read_project_document(tmp_path)

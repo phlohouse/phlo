@@ -9,18 +9,20 @@ construction correct under async without touching process cwd.
 
 from __future__ import annotations
 
+import json
 import os
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 
+from phlo.config.dotenv import parse_dotenv
 from phlo.config.layout import project_env_paths
 from phlo.config.process_base import ProjectRootProcessSettings
 from phlo.config.project_file import project_file_stamps, settings_or_empty
-from phlo.config.project_secrets import project_env_layers
-from phlo.config.source_cache import per_environment
+from phlo.config.project_secrets import file_stamp, project_env_layers, settings_layers
+from phlo.config.source_cache import fall_back_on, per_environment
 
 # Per-context project root, consulted by resolve_project_root when callers
 # pass no explicit root. A ContextVar keeps nested settings construction
@@ -73,22 +75,7 @@ def use_project_root(project_root: Path | str | None) -> Generator[Path, None, N
 
 def parse_project_env_file(path: Path) -> dict[str, str]:
     """Parse a simple dotenv file into key/value pairs."""
-    values: dict[str, str] = {}
-    if not path.exists():
-        return values
-
-    for raw_line in path.read_text().splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
-            value = value[1:-1]
-        if key:
-            values[key] = value
-    return values
+    return parse_dotenv(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def parse_project_config_env(root: Path) -> dict[str, str]:
@@ -105,7 +92,47 @@ def _parse_config_env(root: Path, _stamps: tuple[object, ...]) -> dict[str, str]
     if not isinstance(values, dict):
         return {}
 
-    return {str(key): str(value) for key, value in values.items() if isinstance(key, str)}
+    # A name with nothing after it sets nothing.
+    return {
+        key: _env_text(value)
+        for key, value in values.items()
+        if isinstance(key, str) and value is not None
+    }
+
+
+def use_project_env_in_commands() -> None:
+    """Let ``PHLO_*`` names in ``env:`` of phlo.yaml count for every setting of this command."""
+    root = resolve_project_root()
+    fall_back_on(lambda: _phlo_env(root, project_file_stamps(root), project_env_stamps(root)))
+
+
+def project_env_stamps(root: Path) -> tuple[object, ...]:
+    """What tells whether one of the project's environment files changed."""
+    return tuple(file_stamp(path) for path in project_env_paths(root / ".phlo"))
+
+
+@lru_cache(maxsize=4)
+def _phlo_env(
+    root: Path, files: tuple[object, ...], _stamps: tuple[object, ...]
+) -> Mapping[str, str]:
+    named = {
+        name: value
+        for name, value in _parse_config_env(root, files).items()
+        # Where the project is has been settled by now.
+        if name.startswith("PHLO_") and name != "PHLO_PROJECT_PATH"
+    }
+    if not named:
+        return {}
+    for values in settings_layers(root / ".phlo", secrets=False):
+        named.update({name: values[name] for name in named.keys() & values.keys()})
+    return named
+
+
+def _env_text(value: object) -> str:
+    """A value of ``env:`` as a variable: YAML's own words for true and false, JSON for lists."""
+    if isinstance(value, bool | list | dict):
+        return json.dumps(value, default=str)
+    return str(value)
 
 
 def load_project_env(
@@ -119,7 +146,7 @@ def load_project_env(
     root = resolve_project_root(project_root)
     env: dict[str, str] = parse_project_config_env(root)
     # The secrets layer may be encrypted; project_env_layers decrypts it.
-    for _, values in project_env_layers(root / ".phlo", strip_quotes=True):
+    for _, values in project_env_layers(root / ".phlo"):
         env.update(values)
     if include_os:
         env.update(os.environ)

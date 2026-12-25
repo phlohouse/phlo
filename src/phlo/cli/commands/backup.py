@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -13,7 +14,7 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.backup_remote import remote_group
 from phlo.cli.commands.backup_settings import set_backup_setting
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, user_error
 
 if TYPE_CHECKING:
     from phlo.backup.folder import ProjectServices
@@ -223,7 +224,15 @@ def backup_create(
     click.echo(f"Backup {result.backup_id} created at {result.path}")
     if uploaded:
         click.echo(f"Uploaded to {data['remote']['location']}")
-    click.echo(f"Restore it with: phlo restore {result.backup_id}")
+    click.echo(f"Restore it with: phlo restore {_restore_name(result.path)}")
+
+
+def _restore_name(set_dir: Path) -> str:
+    """What `phlo restore` finds the set by: its id, or its path when it is kept elsewhere."""
+    from phlo.backup.engine import DEFAULT_DIR
+
+    inside = set_dir.resolve().parent == (Path.cwd() / DEFAULT_DIR).resolve()
+    return set_dir.name if inside else shlex.quote(str(set_dir))
 
 
 def _upload_if_configured(set_dir: Path, data: dict[str, Any]) -> bool:
@@ -595,10 +604,18 @@ def pitr_group() -> None:
 def _apply_pitr(enabled: bool) -> dict[str, Any]:
     from phlo.backup.stack import ComposeStack, StackError
     from phlo.cli.commands.services.utils import _regenerate_compose
+    from phlo.config.project import runs_without_containers
     from phlo.config.project_file import read_project_document
     from phlo.plugins.compose.backup import pitr_capable
     from phlo.plugins.discovery.services import ServiceDiscovery
 
+    if runs_without_containers(Path.cwd()):
+        raise user_error(
+            "Point-in-time recovery needs PostgreSQL in a container, and this project runs "
+            "without containers. Take backups on a schedule instead.",
+            reason_code="pitr_needs_containers",
+            run="phlo backup schedule enable",
+        )
     discovery = ServiceDiscovery()
     capable = pitr_capable(list(discovery.discover().values()))
     if enabled and not capable:
@@ -837,7 +854,7 @@ def _preview_restore(set_dir: Path, keep_current: bool, output_json: bool) -> No
         "volumes": sorted(((parts.get("volumes") or {}).get("volumes") or {}).keys()),
         "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
         "confirm_with": (
-            f"phlo restore {verification.backup_id} --confirm {verification.backup_id}{keep}"
+            f"phlo restore {_restore_name(set_dir)} --confirm {verification.backup_id}{keep}"
         ),
     }
     if output_json:

@@ -88,11 +88,6 @@ class TestCsvSourceAdapter:
         chunks = list(CsvSourceAdapter().read_chunks(_csv_source(path=str(csv_file))))
         assert chunks == [[{"id": "1", "name": "a"}]]
 
-    def test_a_row_that_is_too_long_is_refused_with_its_line(self, tmp_path: Path) -> None:
-        csv_file = _write_csv(tmp_path / "data.csv", ["id,name", "1,a", "2,Smith, John"])
-        with pytest.raises(ValueError, match=r"line 3: .* columns \(2\)"):
-            list(CsvSourceAdapter().read_chunks(_csv_source(path=str(csv_file))))
-
     def test_estimate_row_count_missing_path(self) -> None:
         """The adapter reports no count for a source whose path is absent.
 
@@ -119,3 +114,21 @@ class TestResolveSourceAdapter:
     def test_resolve_unknown_adapter(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("phlo.migrations.adapters.get_capability_registry", _FakeRegistry)
         assert resolve_source_adapter("unknown") is None
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        ("a,b\n1,2\n3,4,5\n", "line 3: the row has 3 values and the header has 2"),
+        ("a,b\n1\n", "line 2: the row has 1 values"),
+        ("a,a\n1,2\n", "names a column more than once: a"),
+        ("", "is empty"),
+    ],
+)
+def test_a_csv_whose_rows_and_names_do_not_fit_is_refused(
+    tmp_path: Path, content: str, problem: str
+) -> None:
+    path = tmp_path / "data.csv"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match=problem):
+        list(CsvSourceAdapter().read_chunks(_csv_source(path=str(path))))

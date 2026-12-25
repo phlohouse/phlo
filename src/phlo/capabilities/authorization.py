@@ -30,6 +30,7 @@ from phlo.capabilities.registry import register_capability
 from phlo.capabilities.specs import AuthorizationPolicyBackendSpec
 from phlo.capabilities.support import CapabilitySupport
 from phlo.config.layout import POLICIES_FILE, ROLES_FILE
+from phlo.exceptions import PhloConfigError
 from phlo.logging_context import get_logger
 
 if TYPE_CHECKING:
@@ -349,7 +350,13 @@ def register_default_capability_providers(*, rbac: Any = None) -> None:
         policies = rbac.policies.policies
     except (FileNotFoundError, ValueError) as exc:
         if is_regulated():
-            raise RuntimeError("Regulated authorization policies are unavailable") from exc
+            raise PhloConfigError(
+                f"This project is regulated, and its access rules cannot be read: {exc}",
+                suggestions=[
+                    "Add access/roles.yaml and access/policies.yaml",
+                    "Check them with `phlo authz validate`",
+                ],
+            ) from exc
         if isinstance(exc, ValueError):
             logger.warning(
                 "authorization_files_invalid",

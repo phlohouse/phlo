@@ -2,9 +2,15 @@
 
 `phlo upgrade` moves a project to a newer version of Phlo. It makes a backup first, then updates the packages, the services and your data where needed. If a step fails, it puts everything back as it was.
 
-The services are down for a few minutes while it runs.
+The services are down for a few minutes while it runs. Scheduled runs wait from the backup until the new version is up.
 
 You can do this from Observatory too, on **Lakehouse**, then **Upgrades**. The page looks for a newer Phlo, shows what it would change, upgrades, and goes back. The upgrade runs outside the pages, so it goes on while they are offline. Only administrators see it.
+
+The steps below are for a project whose services run in containers. A project without containers, such as a puddle, needs one command, which backs up, installs the newest packages and starts the services again:
+
+```bash
+uv run phlo upgrade packages
+```
 
 ## Before you start
 

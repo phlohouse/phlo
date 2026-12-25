@@ -9,12 +9,16 @@ never values.
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from importlib import metadata
+from importlib.metadata import distributions
 from pathlib import Path
 
 from phlo.cli.python_support import PROJECT_REQUIRES_PYTHON
 from phlo.cli.templates._readme import (
     DAGSTER_README_LINE,
+    DBT_README_LINE,
     SERVICES_README_COMMANDS,
     SERVICES_README_STEPS,
 )
@@ -24,7 +28,7 @@ from phlo.plugins.compose.artifacts import render_shared_gitignore
 
 def _write_text(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
+    path.write_text(content, encoding="utf-8")
 
 
 def _build_env_example_content() -> str:
@@ -95,11 +99,28 @@ def _requirement(package: str) -> str:
     return f"{name} @ git+{source['url']}{revision}{folder}"
 
 
+def package_name(project_name: str) -> str:
+    """The name of the project's own Python package, which allows fewer letters than a folder.
+
+    It is never the name of a package the project depends on: uv refuses such a project.
+    """
+    name = project_name
+    if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?", name):
+        plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+        name = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-") or "phlo"
+
+    def same(of: str) -> str:
+        return re.sub(r"[-_.]+", "-", of.lower())
+
+    installed = {same(found.name) for found in distributions() if found.name}
+    return f"{name}-project" if same(name) in {"phlo", *installed} else name
+
+
 def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> str:
     packages = dict.fromkeys(_requirement(package) for package in required_packages)
     dependencies = "\n".join(f'    "{package}",' for package in packages)
     return f"""[project]
-name = "{project_name}"
+name = "{package_name(project_name)}"
 version = "0.1.0"
 description = "Phlo data workflows"
 requires-python = "{PROJECT_REQUIRES_PYTHON}"
@@ -189,7 +210,7 @@ Phlo data workflows for {project_name}.
 ├── workflows/         # Workflow definitions
 │   ├── ingestion/     # Data ingestion workflows
 │   ├── schemas/       # Pandera validation schemas
-│   └── transforms/dbt/ # dbt transformation models when enabled
+{DBT_README_LINE}
 ├── plugins/           # Project-local plugin modules
 ├── contracts/         # Promises about tables that others use
 └── tests/             # Workflow tests
@@ -270,14 +291,11 @@ If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspectin
 """,
     )
 
-    from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
+    from phlo.cli.templates.project_config import project_config
 
     _write_text(
         project_dir / "phlo.yaml",
-        PHLO_CONFIG_TEMPLATE.format(
-            name=project_name,
-            description=f"{project_name} data workflows",
-        ),
+        project_config(project_name, f"{project_name} data workflows"),
     )
 
 

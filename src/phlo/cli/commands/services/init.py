@@ -60,7 +60,7 @@ from phlo.cli.infrastructure.build_context import PROJECT_DATA, keep_out_of_buil
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, json_result, user_error
-from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
+from phlo.cli.templates.project_config import project_config
 from phlo.config.layout import (
     ACCESS,
     POLICIES_FILE,
@@ -235,6 +235,19 @@ def _echo_rendered_services(
     outside = sorted(service.name for service in services_to_install if service.external)
     if outside:
         click.echo(f"Outside the stack: {', '.join(outside)}")
+
+
+def _refuse_second_name(config_file: Path, project_name: str | None) -> None:
+    """``--name`` names a new project; one with a name of its own would go on with that."""
+    if not project_name or not config_file.exists():
+        return
+    named = project_settings(config_file.parent).get("name")
+    if named and str(named) != project_name:
+        raise user_error(
+            f"phlo.yaml calls this project {named}, so --name {project_name} has no effect. "
+            "Change `name` in phlo.yaml instead.",
+            reason_code="project_named",
+        )
 
 
 @click.command("init")
@@ -462,16 +475,14 @@ def init_cmd(
     )
     _require_project_folder(config_file)
 
+    _refuse_second_name(config_file, project_name)
     # Derive project name from directory if not specified
     if not project_name:
         project_name = Path.cwd().name.lower().replace(" ", "-").replace("_", "-")
 
     # Create phlo.yaml config file in project root (only if it doesn't exist)
     if not config_file.exists():
-        config_content = PHLO_CONFIG_TEMPLATE.format(
-            name=project_name,
-            description=f"{project_name} data lakehouse",
-        )
+        config_content = project_config(project_name, f"{project_name} data lakehouse")
         config_file.write_text(config_content, encoding="utf-8")
         click.echo(f"Created: {PHLO_CONFIG_FILE}")
     else:
@@ -533,7 +544,7 @@ def init_cmd(
     )
     existing_config["services"] = {**user_overrides, **selection_lists}
     env_overrides = _get_env_overrides(existing_config)
-    existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
+    existing_env_local = read_project_secrets(phlo_dir, as_written=True)
     if production:
         env_overrides = _production_env_overrides(
             env_overrides, existing_env_local, allow_default_credentials
@@ -773,7 +784,7 @@ def _write_initial_secrets(
                 "phlo.yaml keeps the secrets in a secret manager (secrets.provider), so "
                 "--encrypt-secrets does not apply."
             )
-        write_project_secrets(phlo_dir, parse_dotenv(content, strip_quotes=False))
+        write_project_secrets(phlo_dir, parse_dotenv(content))
         provider = project_provider(phlo_dir)
         assert provider is not None
         click.echo(f"Stored the generated credentials in {provider.describe()}")
@@ -792,7 +803,7 @@ def _write_initial_secrets(
     created_key: Path | None = None
     if form == "absent":
         _, created_key = own_recipient()
-    path = write_project_secrets(phlo_dir, parse_dotenv(content, strip_quotes=False))
+    path = write_project_secrets(phlo_dir, parse_dotenv(content), encrypt=True)
     recipients = ", ".join(project_recipients(phlo_dir))
     click.echo(f"Created: {path.relative_to(Path.cwd())} (encrypted to {recipients})")
     if created_key is not None:
