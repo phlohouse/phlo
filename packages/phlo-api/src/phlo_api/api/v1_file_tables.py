@@ -483,13 +483,13 @@ async def _relation_taken(env: Environment, target: EnvironmentTarget, table: st
 
 
 def _audited(
-    request: Request, operation: str, table: str, payload: dict[str, Any], result: Any
+    auth: dict[str, Any], operation: str, table: str, payload: dict[str, Any], result: Any
 ) -> None:
     audit_operation(
         operation=operation,
         target=table,
         dry_run=False,
-        auth=uploads._upload_auth(request),
+        auth=auth,
         payload=payload,
         result=result,
     )
@@ -617,7 +617,7 @@ async def v1_file_table_create(
             raise
     view = await asyncio.to_thread(_view, request, env, spec)
     _audited(
-        request,
+        auth,
         "file_table.create",
         spec.table,
         {"upload_id": record.upload_id, "checksum": record.checksum},
@@ -667,17 +667,21 @@ async def v1_file_table_load(
 
 
 @router.put("/file-tables/{table}/checks", response_model=FileTable)
-def v1_file_table_checks(
+async def v1_file_table_checks(
     request: Request, table: str, payload: CheckChange, env: Environment = Query()
 ) -> FileTable:
     """Say what must always be true. It counts from the next load."""
     _target(request, env)
-    spec = _with_checks(_spec(table), payload.checks)
-    view = _view(request, env, spec)
-    if not payload.try_it:
+    auth = uploads._upload_auth(request)
+    if payload.try_it:
+        tried = _with_checks(_spec(table), payload.checks)
+        return await asyncio.to_thread(_view, request, env, tried)
+    async with _change(env, table):
+        spec = _with_checks(_spec(table), payload.checks)
+        view = await asyncio.to_thread(_view, request, env, spec)
         _save(spec)
-        checks = [check.model_dump() for check in payload.checks]
-        _audited(request, "file_table.checks", table, {"checks": checks}, {"saved": True})
+    checks = [check.model_dump() for check in payload.checks]
+    _audited(auth, "file_table.checks", table, {"checks": checks}, {"saved": True})
     return view
 
 
@@ -687,6 +691,7 @@ async def v1_file_table_schedule(
 ) -> FileTable:
     """Say when phlo looks in the folder for new files, or that it should not."""
     target = _target(request, env)
+    auth = uploads._upload_auth(request)
     if payload.schedule is not None:
         _require_cron(payload.schedule)
     async with _change(env, table):
@@ -698,7 +703,7 @@ async def v1_file_table_schedule(
         except BaseException:
             _save(before)
             raise
-    _audited(request, "file_table.schedule", table, payload.model_dump(), {"saved": True})
+    _audited(auth, "file_table.schedule", table, payload.model_dump(), {"saved": True})
     return await asyncio.to_thread(_view, request, env, spec)
 
 
@@ -708,10 +713,11 @@ async def v1_file_table_expectation(
 ) -> FileTable:
     """Say how often a new file is due. When none arrives in that time, alerts say so."""
     _target(request, env)
+    auth = uploads._upload_auth(request)
     async with _change(env, table):
         spec = _changed(_spec(table), expect_within_hours=payload.within_hours)
         _save(spec)
-    _audited(request, "file_table.expectation", table, payload.model_dump(), {"saved": True})
+    _audited(auth, "file_table.expectation", table, payload.model_dump(), {"saved": True})
     return await asyncio.to_thread(_view, request, env, spec)
 
 
@@ -737,11 +743,18 @@ async def v1_file_table_file(
         data += chunk
         if len(data) > MAX_FILE_BYTES:
             raise HTTPException(413, "The file is bigger than 10 MB.")
-    return await _add_file(request, env, spec, name, data, replace=replace)
+    return await _add_file(request, auth, env, spec, name, data, replace=replace)
 
 
 async def _add_file(
-    request: Request, env: Environment, spec: CsvTable, name: str, data: bytes, *, replace: bool
+    request: Request,
+    auth: dict[str, Any],
+    env: Environment,
+    spec: CsvTable,
+    name: str,
+    data: bytes,
+    *,
+    replace: bool,
 ) -> FileTable:
     header, _, errors = parse_csv(data)
     missing = [column.source for column in spec.columns if column.source not in header]
@@ -755,7 +768,7 @@ async def _add_file(
             raise ConflictError(f"{spec.folder} already has a file called {name}.")
         await asyncio.to_thread(_write, path, data)
     _audited(
-        request,
+        auth,
         "file_table.add_file",
         spec.table,
         {"file": name, "checksum": hashlib.sha256(data).hexdigest(), "replace": replace},
@@ -770,7 +783,7 @@ async def v1_file_table_practice(
 ) -> FileTable:
     """Add the sample's next file, which has one order without a country."""
     _target(request, env)
-    uploads._upload_auth(request)
+    auth = uploads._upload_auth(request)
     spec = _spec(table)
     view = await asyncio.to_thread(_view, request, env, spec)
     if not view.can_practise:
@@ -780,20 +793,28 @@ async def v1_file_table_practice(
         spec = _with_checks(spec, [*view.checks, Check(column="country", rule="required")])
         _save(spec)
     return await _add_file(
-        request, env, spec, sample_orders.NEXT_FILE, sample_orders.next_file(), replace=False
+        request, auth, env, spec, sample_orders.NEXT_FILE, sample_orders.next_file(), replace=False
     )
 
 
 @router.post("/file-tables/{table}/set-aside", response_model=FileTable)
-def v1_file_table_set_aside(
+async def v1_file_table_set_aside(
     request: Request, table: str, payload: RowsAside, env: Environment = Query()
 ) -> FileTable:
     """Leave these rows out until their file is corrected, so the others can load."""
     _target(request, env)
-    spec = _spec(table)
+    auth = uploads._upload_auth(request)
+    async with _change(env, table):
+        spec = await asyncio.to_thread(_with_aside, _spec(table), payload.rows)
+        _save(spec)
+    _audited(auth, "file_table.set_aside", table, payload.model_dump(), {"saved": True})
+    return await asyncio.to_thread(_view, request, env, spec)
+
+
+def _with_aside(spec: CsvTable, given: list[BadRow] | None) -> CsvTable:
     folder = folder_path(project_root(), spec)
     aside = {(item.file, item.row): item for item in spec.set_aside}
-    rows = payload.rows or [
+    rows = given or [
         BadRow(file=file, row=row)
         for file, row in sorted(read_csv_table(project_root(), spec).bad_rows)
     ]
@@ -805,10 +826,7 @@ def v1_file_table_set_aside(
             if errors or row - 2 >= len(records):
                 raise UnprocessableInputError(f"{name} has no row {row}.")
             aside[(name, row)] = SetAside(file=name, row=row, digest=row_digest(records[row - 2]))
-    spec = _changed(spec, set_aside=[item.model_dump() for item in aside.values()])
-    _save(spec)
-    _audited(request, "file_table.set_aside", table, payload.model_dump(), {"saved": True})
-    return _view(request, env, spec)
+    return _changed(spec, set_aside=[item.model_dump() for item in aside.values()])
 
 
 @router.delete("/file-tables/{table}", response_model=TakenBack)
@@ -816,7 +834,7 @@ async def v1_file_table_undo(request: Request, table: str, env: Environment = Qu
     """Take the table back: it goes, with what phlo wrote to the project. The files are kept."""
     target = _target(request, env)
     require_scope(request, "lakehouse:operate")
-    uploads._upload_auth(request)
+    auth = uploads._upload_auth(request)
     spec = _spec(table)
     kind = source_kind_for_flow("csv-table")
     asset_id = f"{kind['provider'] if kind else ''}_{spec.table}"
@@ -842,7 +860,7 @@ async def v1_file_table_undo(request: Request, table: str, env: Environment = Qu
         await _reload(target.dagster_location, gone=asset_id)
     engine_columns.forget()
     result = TakenBack(table=table, table_removed=removed, files_kept=kept)
-    _audited(request, "file_table.undo", table, {}, result.model_dump())
+    _audited(auth, "file_table.undo", table, {}, result.model_dump())
     return result
 
 

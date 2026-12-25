@@ -145,6 +145,16 @@ def test_a_column_can_be_called_by_its_schema_and_table(lake: EngineAttachment) 
     assert _run(sql) == [{"id": 1, "email": "***"}, {"id": 3, "email": "***"}]
 
 
+def test_a_column_can_name_the_schema_that_its_table_leaves_out(lake: EngineAttachment) -> None:
+    with duckdb.connect(lake.path) as conn:
+        conn.execute(
+            "CREATE VIEW sales.called AS SELECT sales.customers.id, sales.customers.email "
+            "FROM customers"
+        )
+    expected = [{"id": 1, "email": "***"}, {"id": 3, "email": "***"}]
+    assert _run("SELECT * FROM sales.called ORDER BY id") == expected
+
+
 def test_unprotected_tables_and_same_named_tables_elsewhere_are_untouched(
     lake: EngineAttachment,
 ) -> None:

@@ -461,6 +461,31 @@ class TestJWTAuthenticationProvider:
 
         return f"{header_encoded}.{payload_encoded}.{signature_encoded}"
 
+    @pytest.mark.parametrize(
+        ("claims", "groups"),
+        [
+            ({"groups": None}, ()),
+            ({"groups": 5}, ()),
+            ({"groups": "admin, viewers"}, ("admin", "viewers")),
+            ({"groups": ["admin", 5]}, ("admin",)),
+            ({"email": 5}, ()),
+            ({"exp": None}, None),
+            ({"exp": "soon"}, None),
+            ({"exp": 1e30}, None),
+            ({"iat": None}, None),
+        ],
+    )
+    def test_odd_claims_are_refused_or_left_out(self, claims, groups):
+        """A claim of the wrong kind never becomes an error or a right."""
+        provider = JWTAuthenticationProvider(secret="test-secret-key-256-bits-long!!")
+        token = self._create_jwt(
+            {"sub": "ann", "exp": int(time.time()) + 60, **claims},
+            "test-secret-key-256-bits-long!!",
+        )
+        session = provider.validate_token(token)
+        assert (session.principal.groups if session else None) == groups
+        assert session is None or session.principal.email is None
+
     def test_authenticate_rejects_algorithm_confusion(self):
         provider = JWTAuthenticationProvider(secret="test-secret-key-256-bits-long!!")
         now = int(time.time())

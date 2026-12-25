@@ -1,0 +1,124 @@
+"""Tokens go no further than their scopes, on every route."""
+
+from __future__ import annotations
+
+import inspect
+import json
+import re
+
+import pytest
+from security_test_support import authenticated_client
+
+from phlo_api import security_manifest
+from phlo_api.main import app
+from phlo_api.public_config import public_config
+from phlo_api.security_manifest import HTTP_ROUTE_KEY_MANIFEST, _http_routes, needed_scope
+
+_WRITES = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@pytest.fixture
+def tokens(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "required")
+    monkeypatch.setenv(
+        "PHLO_V1_ENVIRONMENTS", '{"prod":{"dagster_location":"jobs","nessie_ref":"main"}}'
+    )
+    monkeypatch.setenv(
+        "PHLO_API_TOKENS",
+        json.dumps(
+            {
+                "looks": {"subject": "agent:looks", "scopes": ["lakehouse:read"]},
+                "writes": {"subject": "agent:writes", "scopes": ["project:write"]},
+                "nothing": {"subject": "agent:nothing", "scopes": ["project:rubbish"]},
+            }
+        ),
+    )
+    # Nobody signed in: only the token counts.
+    client = authenticated_client("viewer")
+    client.headers.pop("X-Test-Principal")
+    return client
+
+
+def test_a_token_of_the_project_signs_in_by_itself(tokens) -> None:
+    me = tokens.get("/api/v1/me", headers={"Authorization": "Bearer looks"})
+    assert me.status_code == 200, me.text
+    assert me.json()["subject"] == "agent:looks"
+    assert "analyst" in me.json()["roles"]
+    assert tokens.get("/api/v1/me", headers={"Authorization": "Bearer other"}).status_code == 401
+
+
+@pytest.mark.parametrize("token", ["looks", "nothing"])
+def test_a_token_that_may_only_look_changes_nothing(tokens, token) -> None:
+    for (method, path), spec in HTTP_ROUTE_KEY_MANIFEST.items():
+        if method not in _WRITES or needed_scope(spec) is None:
+            continue
+        asked = re.sub(r"{[^}]+}", "x", path) + "?env=prod"
+        answer = tokens.request(method, asked, headers={"Authorization": f"Bearer {token}"})
+        assert answer.status_code == 403, (method, path, answer.text)
+
+
+def test_what_a_route_asks_itself_agrees_with_the_manifest() -> None:
+    endpoints = {
+        (method, path): route.endpoint
+        for _, path, route, _ in _http_routes(app.routes)
+        for method in route.methods
+    }
+    for key, spec in HTTP_ROUTE_KEY_MANIFEST.items():
+        try:
+            source = inspect.getsource(endpoints[key])
+        except (KeyError, OSError, TypeError):
+            continue
+        asked = set(re.findall(r'require_scope\(\s*\w+,\s*"([^"]+)"', source))
+        if "_upload_auth(" in source:
+            asked.add("project:write")
+        needed = needed_scope(spec)
+        if asked and needed is not None:
+            assert needed in asked, (key, needed, asked)
+
+
+def test_a_configuration_shows_no_secret() -> None:
+    shown = public_config(
+        {
+            "name": "shop",
+            "secrets": {"provider": "openbao"},
+            "alerts": {
+                "send_to": ["slack://T0/B0/key", "https://hooks.example.com/services/key"],
+                "pagerduty": "pagerduty://routing-key",
+            },
+            "source": {
+                "api_key": "abc",
+                "password": "${SHOP_PASSWORD}",
+                "url": "postgres://ann:pw@db:5432/shop?sslkey=x",
+            },
+            "homepage": "https://example.com/shop",
+            "tokens": ["one"],
+        }
+    )
+    text = json.dumps(shown)
+    for secret in ("B0", "services/key", "routing-key", "abc", "pw@", "sslkey", "one"):
+        assert secret not in text
+    assert shown["name"] == "shop"
+    assert shown["homepage"] == "https://example.com/shop"
+    assert shown["source"]["password"] == "${SHOP_PASSWORD}"
+    assert shown["source"]["url"].startswith("postgres://db:5432/shop")
+
+
+def test_a_nul_character_in_an_address_is_the_callers_mistake() -> None:
+    client = authenticated_client("viewer")
+    assert client.get("/api/v1/incidents/a%00b?env=prod").status_code == 400
+    assert client.get("/api/v1/assets?env=prod&find=a%00b").status_code == 400
+
+
+def test_the_project_name_does_not_change_who_may_look(monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_NAME", "shop")
+    seen = []
+
+    class Backend:
+        def explain_decision(self, _principal, _action, resource, _context):
+            seen.append(resource.resource_id)
+            raise RuntimeError
+
+    monkeypatch.setattr(security_manifest, "get_authorization_backend", Backend)
+    authenticated_client("viewer").get("/api/v1/config")
+    assert seen == ["project"]

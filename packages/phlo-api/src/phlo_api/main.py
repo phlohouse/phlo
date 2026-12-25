@@ -50,10 +50,11 @@ from phlo_api.api.operation_controls import initialize_operation_controls
 from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
 from phlo_api.legacy_routes import move_to_v1
 from phlo_api.observatory_api.http_client import lifespan_client
+from phlo_api.public_config import public_config
 from phlo_api.regulated_surface_adapter import get_adapter
-from phlo_api.security_manifest import install_manifest_enforcement
+from phlo_api.security_manifest import audit_table_refusal, install_manifest_enforcement
 from phlo_api.settings import get_settings as get_api_settings
-from phlo_api.sql_access import reader_of
+from phlo_api.sql_access import QueryDeniedError, reader_of
 
 logger = get_logger(__name__, service="phlo-api")
 
@@ -254,6 +255,8 @@ async def _phlo_api_error_handler(request: Request, exc: PhloApiError) -> JSONRe
             message_shown=exc.message,
             error=f"{type(exc.__cause__).__name__}: {exc.__cause__}",
         )
+    if isinstance(exc, QueryDeniedError):
+        audit_table_refusal(request, exc.code)
     return JSONResponse(status_code=exc.status_code, content=error_envelope(exc))
 
 
@@ -642,9 +645,9 @@ def health() -> dict[str, str]:
 # paths; move_to_v1 serves them under /api/v1 only (phlo_api.legacy_routes).
 @app.get("/api/config")
 def get_config() -> dict[str, Any]:
-    """Get the parsed phlo.yaml configuration."""
+    """Read phlo.yaml. Secrets that are written out in it are hidden."""
     logger.info("api_config_get_started")
-    return load_phlo_config()
+    return public_config(load_phlo_config())
 
 
 @app.get("/api/plugins")

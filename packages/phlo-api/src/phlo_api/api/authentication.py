@@ -32,8 +32,11 @@ Example:
 
 from __future__ import annotations
 
+import json
 from contextvars import ContextVar
 from dataclasses import replace
+from hmac import compare_digest
+from typing import Any
 
 from fastapi import HTTPException, Request
 from phlo.capabilities import (
@@ -49,7 +52,10 @@ from phlo.config.process import get_process_settings
 from phlo.identity.bridge import ROLE_IN_USE
 from phlo.infrastructure.config import get_configured_authentication_provider_name
 from phlo.logging import get_logger
+from phlo.security import is_regulated
 from phlo.security.oidc_identity import OIDCVerificationUnavailable
+
+from phlo_api.settings import get_process_settings as get_api_process_settings
 
 logger = get_logger(__name__)
 
@@ -132,6 +138,15 @@ def create_request_context(request: Request) -> RequestContext:
     )
 
 
+# Who vouches for a token of ``PHLO_API_TOKENS``.
+API_TOKENS = "phlo-api-tokens"
+# The group whose starting role covers a token's scope, the widest first.
+_GROUP_OF_SCOPE = {
+    "admin": "admin",
+    "lakehouse:operate": "developers",
+    "project:write": "developers",
+    "lakehouse:read": "analysts",
+}
 _AUTH_PRINCIPAL_CACHE_KEY = "_phlo_auth_principal"
 _AUTH_RESULT_CACHE_KEY = "_phlo_auth_result"
 
@@ -171,7 +186,7 @@ def authenticate_request(request: Request) -> AuthResult:
     if hasattr(request.state, _AUTH_RESULT_CACHE_KEY):
         return request.state[_AUTH_RESULT_CACHE_KEY]
 
-    managed_account = _authenticate_managed_service_account(request)
+    managed_account = _authenticate_own_token(request)
     if managed_account is not None:
         managed_account = _result_in_role(request, managed_account)
         request.state[_AUTH_RESULT_CACHE_KEY] = managed_account
@@ -209,7 +224,7 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
     if hasattr(request.state, _AUTH_PRINCIPAL_CACHE_KEY):
         return request.state[_AUTH_PRINCIPAL_CACHE_KEY]
 
-    managed_account = _authenticate_managed_service_account(request)
+    managed_account = _authenticate_own_token(request)
     if managed_account is not None:
         managed_account = _result_in_role(request, managed_account)
         request.state[_AUTH_RESULT_CACHE_KEY] = managed_account
@@ -231,6 +246,70 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
     principal = _in_role(request, principal)
     request.state[_AUTH_PRINCIPAL_CACHE_KEY] = principal
     return principal
+
+
+def _authenticate_own_token(request: Request) -> AuthResult | None:
+    """Authenticate a token that Phlo itself knows, whatever the sign-in service is."""
+    return _authenticate_api_token(request) or _authenticate_managed_service_account(request)
+
+
+def _authenticate_api_token(request: Request) -> AuthResult | None:
+    """Authenticate one of the tokens in ``PHLO_API_TOKENS``.
+
+    Its scopes say what it may do at most. Its subject has the roles that the
+    project gives it, or else the starting role that covers its scopes.
+    """
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    raw = get_api_process_settings().phlo_api_tokens
+    if scheme.lower() != "bearer" or not token or not raw or is_regulated():
+        return None
+    entry = next(
+        (
+            entry
+            for known, entry in _api_tokens(raw).items()
+            if compare_digest(known.encode(), token.encode())
+        ),
+        None,
+    )
+    if entry is None:
+        return None
+    scopes = entry.get("scopes") or []
+    scopes = scopes.replace(",", " ").split() if isinstance(scopes, str) else list(scopes)
+    groups = [group for scope, group in _GROUP_OF_SCOPE.items() if scope in scopes]
+    principal = AuthPrincipal(
+        subject=str(entry.get("subject") or "token"),
+        principal_type="service",
+        issuer=API_TOKENS,
+        groups=tuple(groups[:1]),
+        attributes={
+            "scopes": " ".join(map(str, scopes)),
+            "authentication_source": "phlo-api-token",
+        },
+    )
+    return AuthResult(
+        authenticated=True,
+        principal=principal,
+        session=AuthenticatedSession(
+            principal=principal, auth_method="bearer_token", provider_name="phlo_api_tokens"
+        ),
+        reason_code="authenticated",
+    )
+
+
+def _api_tokens(raw: str) -> dict[str, dict[str, Any]]:
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "service_unavailable",
+                "reason": "PHLO_API_TOKENS is not a JSON object.",
+            },
+        )
+    return {str(token): entry for token, entry in payload.items() if isinstance(entry, dict)}
 
 
 def _authenticate_managed_service_account(request: Request) -> AuthResult | None:
