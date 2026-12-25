@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import click
@@ -46,7 +47,15 @@ def days_to_build(
     if partitions and (start_date or end_date):
         raise click.UsageError("Pass --partitions or a date range, not both.")
     if partitions:
-        return parse_partitions(",".join(day.strip() for day in partitions.split(",")), None)
+        days = parse_partitions(partitions, None)
+        for day in days:
+            try:
+                known = date.fromisoformat(day).isoformat() == day
+            except ValueError:
+                known = False
+            if not known:
+                raise click.UsageError(f"--partitions: {day!r} is not a day written YYYY-MM-DD.")
+        return days
     if not start_date:
         raise user_error(
             "Pass --start-date, or --partitions.", reason_code="missing_input", exit_code=2
@@ -57,7 +66,13 @@ def days_to_build(
         end_date = last_daily_partition_key()
         if end_date is None:  # no day has ended yet
             return []
-    return parse_partitions(None, f"{start_date}..{end_date}")
+    try:
+        first, last = date.fromisoformat(start_date), date.fromisoformat(end_date)
+    except ValueError:
+        raise click.UsageError("Write --start-date and --end-date as YYYY-MM-DD.") from None
+    if first > last:
+        raise click.UsageError(f"--start-date {first} is after {last}, the last day to build.")
+    return parse_partitions(None, f"{first}..{last}")
 
 
 def still_to_build(asked: list[str], runs: Iterable[tuple[str | None, bool]]) -> list[str]:

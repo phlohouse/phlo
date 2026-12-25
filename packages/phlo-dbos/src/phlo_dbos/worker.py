@@ -23,6 +23,7 @@ import click
 from phlo.config.source_files import project_files
 from phlo.deploy.hold import Hold, current_hold
 from phlo.logging import get_logger
+from phlo.orchestrators.workflows import workflows_folder
 from sqlalchemy.exc import OperationalError
 
 from phlo_dbos import wap
@@ -62,7 +63,7 @@ def supervise() -> int:
             signal.signal(getattr(signal, name), stop)
     while True:
         child = subprocess.Popen(
-            [sys.executable, "-m", "phlo_dbos.worker"],
+            [sys.executable, "-m", "phlo_dbos.worker", str(os.getpid())],
             env={**os.environ, "PYTHONUNBUFFERED": "1"},
             # Ctrl-C reaches this process only, which then stops the child.
             start_new_session=True,
@@ -214,7 +215,11 @@ def _wait_for_release(root: Path, stopping: threading.Event) -> None:
 
 
 def _wait_for_change(
-    root: Path, files: dict[str, Any], stopping: threading.Event, store: Any = None
+    root: Path,
+    workflows: Path | None,
+    files: dict[str, Any],
+    stopping: threading.Event,
+    store: Any = None,
 ) -> int:
     """Wait for another version of the project, a deployed one included."""
     held = False
@@ -224,7 +229,7 @@ def _wait_for_change(
             if store is not None and not held:
                 store.set_cursor(HELD_CURSOR, hold.id)
             held = True
-        elif held or project_files(root) != files:
+        elif held or project_files(root, workflows) != files:
             _say("Workflows changed, loading them again")
             return EXIT_RELOAD
     return 0
@@ -252,7 +257,24 @@ def _open_store(settings: Any, stopping: threading.Event) -> Any:
         return store
 
 
-def main() -> int:
+def _stop_without(supervisor: int, stopping: threading.Event) -> None:
+    """Stop once the command that started this worker is gone, whatever it waits for by then.
+
+    Killed outright, the command stops nothing. Left behind, this process would
+    keep the next worker out, and nothing would show that it runs.
+    """
+
+    def watch() -> None:
+        while os.getppid() == supervisor:
+            if stopping.wait(TICK_SECONDS):
+                return
+        _say("The command that started this worker is gone")
+        stopping.set()
+
+    threading.Thread(target=watch, name="phlo-worker-supervisor", daemon=True).start()
+
+
+def main(supervisor: int | None = None) -> int:
     """One version of the project: load it, then tick until it changes or we are stopped."""
     from phlo.config.env import resolve_project_root
 
@@ -267,6 +289,8 @@ def main() -> int:
     for name in ("SIGINT", "SIGTERM", "SIGHUP"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda _number, _frame: stopping.set())
+    if supervisor is not None:
+        _stop_without(supervisor, stopping)
     root = resolve_project_root(None)
     if current_hold(root) is not None:
         # The code in the folder is changing: a version loaded now could be half of each.
@@ -274,13 +298,16 @@ def main() -> int:
         _wait_for_release(root, stopping)
         if stopping.is_set():
             return 0
+    workflows: Path | None = None
     files = project_files(root)
     try:
-        load_environment()  # It can say where the run database is.
+        load_environment()  # It can say where the run database is, and the workflows.
+        workflows = workflows_folder(root)
+        files = project_files(root, workflows)
         settings = get_settings()
     except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
         _say(f"The project's settings could not be read; nothing runs until they change:\n{exc}")
-        return _wait_for_change(root, files, stopping)
+        return _wait_for_change(root, workflows, files, stopping)
     store = _open_store(settings, stopping)
     if store is None:
         return 0
@@ -296,7 +323,7 @@ def main() -> int:
             publish(project, schedules, store)
         except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
             _say(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
-            code = _wait_for_change(root, files, stopping, store)
+            code = _wait_for_change(root, workflows, files, stopping, store)
             if code == 0:
                 launcher.stop()
             return code
@@ -304,7 +331,7 @@ def main() -> int:
         _say("Worker ready" + ("" if lines else "; this project has no schedules or watches"))
         for line in lines:
             click.echo(f"         {line}")
-        code = _tick_until_changed(root, files, stopping, schedules, launcher)
+        code = _tick_until_changed(root, workflows, files, stopping, schedules, launcher)
         schedules.close()
         if code == 0:
             _say("Stopping")
@@ -336,13 +363,18 @@ def _hold(
 
 
 def _tick_until_changed(
-    root: Path, files: dict[str, Any], stopping: threading.Event, schedules: Any, launcher: Launcher
+    root: Path,
+    workflows: Path,
+    files: dict[str, Any],
+    stopping: threading.Event,
+    schedules: Any,
+    launcher: Launcher,
 ) -> int:
     while not stopping.wait(TICK_SECONDS):
         hold = current_hold(root)
         if hold is not None:
             return _hold(root, hold, stopping, schedules, launcher)
-        if project_files(root) != files:
+        if project_files(root, workflows) != files:
             _say("Workflows changed, loading them again")
             return EXIT_RELOAD
         try:
@@ -356,7 +388,7 @@ def _tick_until_changed(
 
 
 if __name__ == "__main__":
-    code = main()
+    code = main(int(sys.argv[1]) if len(sys.argv) > 1 else None)
     sys.stdout.flush()
     # A watch poll that hangs must not keep the worker from ending.
     os._exit(code)

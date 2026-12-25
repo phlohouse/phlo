@@ -45,6 +45,7 @@ from phlo.orchestrators.results import (
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_airflow import alerting, descriptor, naming
+from phlo_airflow.run_end import note_run_end
 from phlo_airflow.runtime import AirflowRuntime
 
 logger = get_logger(__name__)
@@ -201,6 +202,15 @@ def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:
         )
 
 
+def _run_was_ended(runtime: AirflowRuntime) -> bool:
+    """Whether someone ended the run, rather than Airflow this one process."""
+    ti: Any = runtime.context.get("ti")
+    try:
+        return ti.get_dagrun_state(runtime.dag_id, runtime.run_id) not in {"running", "queued"}
+    except Exception:  # noqa: BLE001  # reason: unknown counts as not ended, which sends an alert
+        return False
+
+
 def _step(
     runtime: AirflowRuntime,
     task_id: str,
@@ -215,6 +225,11 @@ def _step(
     """
     try:
         return _observed_step(runtime, task_id, run, check, notes or {})
+    except KeyboardInterrupt as stopped:
+        if _run_was_ended(runtime):
+            alerting.mark_cancelled(stopped)
+            note_run_end(runtime.context, outcome="cancelled")
+        raise
     finally:
         # Airflow ends a task's process without running atexit handlers, so
         # the step's last events (its outcome above all) are delivered here.

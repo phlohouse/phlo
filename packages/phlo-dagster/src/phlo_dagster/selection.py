@@ -17,11 +17,13 @@ def selection_terms(selection: str) -> list[str]:
     A single ``+`` means every upstream or downstream asset, as in Dagster's
     documented syntax and in dbt. The parser behind ``dagster asset
     materialize`` reads it as one layer only, which would rebuild a model from
-    parents that were left stale; it spells the whole lineage ``*``.
+    parents that were left stale; it spells the whole lineage ``*``. The dots
+    in a phlo asset key are Dagster's slashes.
     """
     terms = [term.strip() for term in selection.split(",") if term.strip()]
     return [
-        term if ":" in term else _DOWNSTREAM.sub("*", _UPSTREAM.sub("*", term)) for term in terms
+        term if ":" in term else _DOWNSTREAM.sub("*", _UPSTREAM.sub("*", term)).replace(".", "/")
+        for term in terms
     ]
 
 

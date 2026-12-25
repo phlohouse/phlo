@@ -110,8 +110,8 @@ def test_asset_policies():
     assert asset.group_names_by_key[key] == "raw"
     assert "store" in asset.required_resource_keys
     assert asset.op.tags == {"dagster/max_runtime": "60"}
-    assert asset.op.retry_policy == dg.RetryPolicy(max_retries=2, delay=30)
-    assert asset.automation_conditions_by_key[key] == dg.AutomationCondition.on_cron("0 0 * * *")
+    assert asset.op.retry_policy == dg.RetryPolicy(max_retries=2, delay=0)
+    assert asset.automation_conditions_by_key[key].get_label() == "on_cron(0 0 * * *, UTC)"
     assert asset.get_asset_spec(key).freshness_policy == dg.FreshnessPolicy.time_window(
         warn_window=timedelta(hours=1), fail_window=timedelta(hours=2)
     )
@@ -915,3 +915,85 @@ def test_the_size_of_a_partition_is_noted_and_that_of_a_range_is_not(tmp_path, m
     assert {run_id: (load.rows, load.partition) for run_id, load in noted.items()} == {
         one.run_id: (7, "2026-03-02")
     }
+
+
+def _scheduled(
+    key: str, cron: str | None, deps: tuple[str, ...] = (), daily: bool = False
+) -> AssetSpec:
+    return AssetSpec(
+        key=key,
+        group="shop",
+        description=None,
+        deps=list(deps),
+        partitions=PartitionSpec(kind="daily") if daily else None,
+        run=RunSpec(fn=lambda _runtime: [], cron=cron),
+    )
+
+
+def _three_days_of(assets: list[AssetSpec]) -> list[tuple[int, int, str]]:
+    """The day, hour and asset of each run that Dagster's schedule sensor would start."""
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=assets, checks=[], resources=[]
+    )
+    instance, cursor, started = dg.DagsterInstance.ephemeral(), None, []
+    for half_hour in range(3 * 48):
+        moment = datetime(2026, 12, 1, 3, 30, tzinfo=UTC) + timedelta(minutes=30 * half_hour)
+        result = dg.evaluate_automation_conditions(
+            definitions, instance, evaluation_time=moment, cursor=cursor
+        )
+        cursor = result.cursor
+        for spec in assets:
+            key = dg.AssetKey(spec.key.split("."))
+            if not result.get_num_requested(key):
+                continue
+            started.append((moment.day, moment.hour, spec.key))
+            days = result.get_requested_partitions(key) if spec.partitions else [None]
+            for day in days:
+                instance.report_runless_asset_event(dg.AssetMaterialization(key, partition=day))
+    return started
+
+
+@pytest.mark.filterwarnings("ignore::dagster_shared.utils.warnings.BetaWarning")
+@pytest.mark.parametrize(
+    "reads",
+    [
+        pytest.param([_scheduled("load", "0 5 * * *")], id="another schedule"),
+        pytest.param([_scheduled("load", "0 5 * * 0")], id="a weekly schedule"),
+        pytest.param([_scheduled("load", None)], id="no schedule"),
+        pytest.param([_scheduled("load", "0 6 * * *", daily=True)], id="days, at the same time"),
+    ],
+)
+def test_a_schedule_runs_whatever_the_asset_reads(reads: list[AssetSpec]) -> None:
+    """Dagster's on_cron waited for every table to be loaded since the tick, some of them for ever."""
+    model = _scheduled("model", "0 6 * * *", ("load", "outside.table"))
+    started = [run for run in _three_days_of([*reads, model]) if run[2] == "model"]
+    assert started == [(day, 6, "model") for day in (1, 2, 3)]
+
+
+@pytest.mark.filterwarnings("ignore::dagster_shared.utils.warnings.BetaWarning")
+def test_a_schedule_waits_for_what_the_same_schedule_loads() -> None:
+    load, model = _scheduled("load", "0 6 * * *"), _scheduled("model", "0 6 * * *", ("load",))
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=[load, model], checks=[], resources=[]
+    )
+    condition = definitions.resolve_assets_def("model").automation_conditions_by_key[
+        dg.AssetKey("model")
+    ]
+    alone = dg.Definitions(
+        assets=[
+            dg.asset(name="load")(lambda: None),
+            dg.asset(name="model", deps=["load"], automation_condition=condition)(lambda: None),
+        ]
+    )
+    instance, cursor = dg.DagsterInstance.ephemeral(), None
+    requested = []
+    for minute in (0, 50, 70, 90):
+        if minute == 90:
+            instance.report_runless_asset_event(dg.AssetMaterialization("load"))
+        moment = datetime(2026, 12, 1, 5, 0, tzinfo=UTC) + timedelta(minutes=minute)
+        result = dg.evaluate_automation_conditions(
+            alone, instance, evaluation_time=moment, cursor=cursor
+        )
+        cursor = result.cursor
+        requested.append(result.get_num_requested(dg.AssetKey("model")))
+    assert requested == [0, 0, 0, 1]

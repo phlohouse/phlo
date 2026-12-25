@@ -5,6 +5,7 @@ launches, contract-refresh defaults, and actionable failure reporting without
 live services.
 """
 
+import io
 import json
 from subprocess import PIPE, STDOUT
 from types import SimpleNamespace
@@ -31,7 +32,9 @@ pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 class FakePodmanBackend:
     name = "podman"
 
-    def container_exec_cmd(self, *, container_name, command, env=None, workdir=None, user=None):
+    def container_exec_cmd(
+        self, *, container_name, command, env=None, workdir=None, user=None, interactive=False
+    ):
         cmd = ["podman", "exec"]
         if user:
             cmd.extend(["--user", user])
@@ -664,16 +667,21 @@ def test_materialize_failure_hides_raw_process_output(
     """Container stdout should go to structured debug logs, not normal CLI output."""
 
     class FakeStdout:
+        closed = True
+
         def __iter__(self):
             return iter(['{"event":"internal"}\n', "User-facing failure\n"])
 
     class FakeProcess:
+        stdin = stderr = None
         stdout = FakeStdout()
+        returncode = 2
 
         def wait(self) -> int:
             return 2
 
-    def fake_popen(cmd, stdout, stderr, text):
+    def fake_popen(cmd, stdin, stdout, stderr, text, start_new_session):
+        assert stdin is PIPE, "closing it is how Ctrl-C reaches the run"
         assert stdout is PIPE
         assert stderr is STDOUT
         assert text is True
@@ -954,7 +962,9 @@ def test_each_partition_reports_its_own_outcome(
     ]
 
     class FakeProcess:
-        stdout = iter(line + "\n" for line in lines)
+        stdin = stderr = None
+        stdout = io.StringIO("".join(line.rstrip() + "\n" for line in lines))
+        returncode = 1
 
         def wait(self) -> int:
             return 1

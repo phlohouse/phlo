@@ -199,3 +199,27 @@ def test_main_parses_tags_and_reports_selection_errors(monkeypatch, project, cap
     monkeypatch.setattr(runs, "_load", lambda: (ASSETS, asset_dag_ids(ASSETS)))
     assert runs.main(["materialize", "missing"]) == 2
     assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["event"] == "error"
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_a_stopped_command_cancels_the_run_it_waits_for(monkeypatch, staged):
+    """The run went on while the terminal said it was cancelled; a staged one is meant to."""
+    cancelled: list[str | None] = []
+
+    def stopped(*_args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runs, "_trigger", lambda run, _tags: setattr(run, "run_id", "r1"))
+    monkeypatch.setattr(runs, "_wait", stopped)
+    monkeypatch.setattr(runs, "_cancel", lambda run: cancelled.append(run.run_id))
+    run = runs.PlannedRun(dag_id="phlo_orders", assets=["orders"], partition=None)
+    with pytest.raises(KeyboardInterrupt):
+        runs._run_all(
+            [run],
+            {},
+            keep_going=False,
+            timeout=5,
+            emit=lambda _event: None,
+            cancel_when_stopped=not staged,
+        )
+    assert cancelled == ([] if staged else ["r1"])
