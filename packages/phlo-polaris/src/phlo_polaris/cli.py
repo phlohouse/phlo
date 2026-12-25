@@ -13,15 +13,20 @@ from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorizati
 from phlo_polaris.authorization import get_polaris_cli_adapter
 
 
-@click.command(name="polaris", context_settings={"ignore_unknown_options": True})
+@click.command(name="polaris")
 @click.argument("polaris_args", nargs=-1, type=click.UNPROCESSED)
+@click.option(
+    "--confirm",
+    is_flag=True,
+    help="Register the tables that migrate-from-nessie lists, instead of only listing them.",
+)
 @click.pass_context
-def polaris_group(ctx: click.Context, polaris_args: tuple[str, ...]) -> None:
+def polaris_group(ctx: click.Context, polaris_args: tuple[str, ...], confirm: bool) -> None:
     """Manage the Polaris catalog service (status, bootstrap, migration)."""
-    polaris_group_impl(ctx, polaris_args)
+    polaris_group_impl(ctx, polaris_args, confirm=confirm)
 
 
-def polaris_group_impl(ctx: click.Context, polaris_args: tuple[str, ...]) -> None:
+def polaris_group_impl(ctx: click.Context, polaris_args: tuple[str, ...], *, confirm: bool) -> None:
     args = list(polaris_args)
     if not args or args[0] in {"-h", "--help", "help"}:
         click.echo(ctx.get_help())
@@ -34,7 +39,7 @@ def polaris_group_impl(ctx: click.Context, polaris_args: tuple[str, ...]) -> Non
         _bootstrap()
         return
     if command == "migrate-from-nessie":
-        _migrate_from_nessie(confirm="--confirm" in args)
+        _migrate_from_nessie(confirm=confirm)
         return
     click.echo(f"Unknown polaris command: {command}", err=True)
     ctx.exit(2)

@@ -859,6 +859,7 @@ class IcebergResource:
             schema_policies=SCHEMA_POLICIES,
             supports_history=True,
             supports_composite_merge_key=True,
+            supports_planned_maintenance=True,
         )
 
     def get_catalog(self, override_ref: str | None = None) -> Catalog:

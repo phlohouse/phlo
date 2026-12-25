@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.operations import maintenance_group
+from phlo.config import _get_config
 from phlo.operations.maintenance import maintenance_plan_digest
 
 
@@ -135,7 +137,7 @@ def test_plan_fails_without_store(monkeypatch) -> None:
     )
     result = _invoke(["plan", "--operation", "compact", "--table", "x"])
     assert result.exit_code != 0
-    assert "no maintenance store" in result.output
+    assert "no table store is selected" in result.output
 
 
 @pytest.mark.parametrize(
@@ -724,3 +726,36 @@ def test_inventory_lists_each_requested_ref_and_reports_unreadable_stats(
     assert inventory[1]["stats"] == {"ref": "review", "snapshot_count": 2}
     assert "stats" not in inventory[2]
     assert inventory[2]["stats_unavailable"] == "ConnectionError: metadata unreadable"
+
+
+def test_maintenance_uses_the_selected_store_and_reports_its_name(provider, monkeypatch) -> None:
+    from dataclasses import replace
+
+    from phlo.capabilities.registry import get_capability_registry, register_capability
+
+    (iceberg,) = get_capability_registry().list("table_store")
+    lake = SimpleNamespace(
+        support=SimpleNamespace(supports_planned_maintenance=True),
+        list_namespaces=lambda *, ref: [],
+        list_tables=lambda *, namespace, ref: [],
+        get_table_stats=lambda *, table_name, ref: {},
+    )
+    register_capability("table_store", replace(iceberg, name="lake", provider=lake))
+    register_capability(
+        "table_store", replace(iceberg, name="plain", provider=SimpleNamespace(support=None))
+    )
+
+    monkeypatch.setenv("PHLO_DEFAULT_CAPABILITIES", '{"table_store": "lake"}')
+    _get_config.cache_clear()
+    result = _invoke(["inventory"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["data"] == {"store": "lake", "tables": []}
+
+    monkeypatch.setenv("PHLO_DEFAULT_CAPABILITIES", '{"table_store": "plain"}')
+    _get_config.cache_clear()
+    result = _invoke(["plan", "--operation", "compact", "--table", "lake.orders"])
+    assert result.exit_code == 1
+    assert "the plain table store does not plan maintenance" in result.output
+
+    monkeypatch.undo()
+    _get_config.cache_clear()

@@ -3975,7 +3975,7 @@ Supports `--json`.
 Manage the Polaris catalog service (status, bootstrap, migration).
 
 ```console
-phlo polaris [POLARIS_ARGS...]
+phlo polaris [OPTIONS] [POLARIS_ARGS...]
 ```
 
 Supports `--json`.
@@ -3983,6 +3983,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `POLARIS_ARGS` |  |  |
+| `--confirm` | Register the tables that migrate-from-nessie lists, instead of only listing them. |  |
 
 ## `phlo postgres`
 
