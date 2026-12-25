@@ -252,9 +252,11 @@ def _rows_beside_keys(
     row_filter: BooleanExpression,
     columns: tuple[str, ...],
     keys: set[tuple[Any, ...]],
+    *,
+    snapshot_id: int | None = None,
 ) -> pa.Table:
     """The table's rows that ``row_filter`` matches although their key is not in ``keys``."""
-    matched = table.scan(row_filter=row_filter).to_arrow()
+    matched = table.scan(row_filter=row_filter, snapshot_id=snapshot_id).to_arrow()
     others = [key not in keys for key in _key_values(matched, columns)]
     return matched.filter(pa.array(others, pa.bool_()))
 
@@ -820,6 +822,66 @@ def merge_to_table(
     )
 
     return result
+
+
+def _typed_rows(rows: list[dict[str, Any]], target: pa.Schema) -> pa.Table:
+    """Build a table of ``rows``, with whole numbers in the width that ``target`` has."""
+    columns = {}
+    # A row may lack a field that another one has.
+    for name in dict.fromkeys(name for row in rows for name in row):
+        values = [row.get(name) for row in rows]
+        column = pa.array(values)
+        if name in target.names and pa.types.is_integer(column.type):
+            wanted = target.field(name).type
+            if pa.types.is_integer(wanted):
+                column = pa.array(values, wanted)  # Refuses a value outside the range.
+        columns[name] = column
+    return pa.table(columns)
+
+
+def merge_rows_into_branch(
+    table: Table,
+    rows: list[dict[str, Any]],
+    *,
+    branch: str,
+    unique_key: Sequence[str],
+    table_name: str,
+) -> None:
+    """Replace the rows with the same key on one snapshot branch of ``table``, and add the others.
+
+    ``rows`` holds each key once. Without a ``unique_key`` every row is added.
+    Main keeps its rows: only the branch moves, in one commit.
+    """
+    try:
+        typed = _typed_rows(rows, schema_to_pyarrow(table.schema()))
+    except (pa.ArrowInvalid, pa.ArrowTypeError) as exc:
+        raise ValueError(f"Rows for {table_name} do not fit its columns: {exc}") from exc
+    columns = tuple(unique_key)
+    transaction, aligned, _ = prepare_arrow_write(
+        without_commit_retries(table), typed, table_name=table_name, schema_policy="strict"
+    )
+    stamp = _snapshot_stamp()
+    with transaction as writer:
+        if columns:
+            _require_merge_keys(aligned, columns, table_name=table_name)
+            keys = set(_key_values(aligned, columns))
+            replaced = _merge_key_filter(columns, keys)
+            if len(columns) > 1:
+                kept = _rows_beside_keys(
+                    table, replaced, columns, keys, snapshot_id=table.refs()[branch].snapshot_id
+                )
+                kept = _align_arrow_table_to_target_schema(
+                    kept, aligned.schema, table_name=table_name
+                )
+                aligned = pa.concat_tables([kept, aligned])
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore",
+                    message=r"^Delete operation did not match any records$",
+                    category=UserWarning,
+                )
+                writer.delete(replaced, branch=branch, **stamp)
+        writer.append(aligned, branch=branch, **stamp)
 
 
 def overwrite_table(

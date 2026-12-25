@@ -267,13 +267,18 @@ def _resolve_promotion_catalog() -> Any:
 
 
 def _last_per_key(records: list[dict[str, Any]], unique_key: list[str]) -> list[dict[str, Any]]:
-    """Keep the last record of each key: a topic holds them in the order they happened."""
+    """Keep the last record of each key, all with the same fields.
+
+    A topic holds the records in the order they happened.
+    """
     latest: dict[tuple[Any, ...], dict[str, Any]] = {}
     for record in records:
         key = tuple(record.get(name) for name in unique_key)
         latest.pop(key, None)
         latest[key] = record
-    return list(latest.values())
+    # Arrow takes the columns from the first row alone, so give every row all of them.
+    names = dict.fromkeys(name for record in latest.values() for name in record)
+    return [{name: record.get(name) for name in names} for record in latest.values()]
 
 
 def _make_stager(config: KafkaConsumerConfig, catalog: Any, table_store: Any):

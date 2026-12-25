@@ -103,6 +103,11 @@ def test_the_last_record_of_a_key_in_one_batch_wins(monkeypatch, tmp_path):
     assert {row["id"]: row["v"] for row in rows} == {1: "c", 2: "b"}
 
 
+def test_a_field_that_only_a_later_record_has_is_kept(monkeypatch, tmp_path):
+    rows = _stage(monkeypatch, tmp_path, ["id"], [[{"id": 1}, {"id": 2, "extra": "x"}]])
+    assert {row["id"]: row["extra"] for row in rows} == {1: None, 2: "x"}
+
+
 def test_two_key_columns_need_a_store_that_merges_on_both():
     from phlo_kafka.assets import _make_stager
 
