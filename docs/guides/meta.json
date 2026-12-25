@@ -29,6 +29,7 @@
     "define-metrics",
     "use-notebooks",
     "ask-phlo",
+    "ask-a-model-in-sql",
     "export-files",
     "secure-the-stack",
     "manage-secrets",

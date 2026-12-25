@@ -18,6 +18,7 @@ const kinds: Record<string, string> = {
   models: 'Suggest models',
   metrics: 'Suggest metrics',
   explain: 'Explain a run',
+  function: 'Read texts for SQL',
   test: 'Try it',
 }
 
@@ -85,8 +86,9 @@ export function AskedDetail({
             : 'Only the question.'}
         </p>
         <Said className="mt-1">
-          {ask.model}, asked {counted(ask.sent.length, 'time')} for this. The
-          last time has all of it.
+          {ask.kind === 'function'
+            ? `${ask.model}, asked about each text by itself.`
+            : `${ask.model}, asked ${counted(ask.sent.length, 'time')} for this. The last time has all of it.`}
         </Said>
       </Block>
       <Block title="Word for word">

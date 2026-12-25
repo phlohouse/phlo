@@ -17,8 +17,10 @@ its own, and never in ``phlo.yaml``.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import yaml
@@ -177,3 +179,16 @@ def answerer_of(
             f"{provider.title} needs a key. Save it as {secret} in Passwords and keys."
         )
     return Answerer(name, provider, ModelEndpoint(address=address, key=key), model)
+
+
+def read_object(text: str) -> dict[str, Any] | None:
+    """The JSON object in an answer, also when a small model wrote something around it."""
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        return None
+    try:
+        # Not strict, because small models put real line breaks in their strings.
+        found = json.loads(text[start : end + 1], strict=False)
+    except ValueError:
+        return None
+    return found if isinstance(found, dict) else None

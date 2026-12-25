@@ -4124,7 +4124,8 @@ Supports `--json`.
 Run one read-only SQL query on the lakehouse and print the rows.
 
 SQL is a single SELECT, or - to read it from standard input. SELECT ...
-FROM semantic.metrics reads the metrics defined in semantic/*.yml.
+FROM semantic.metrics reads the metrics defined in semantic/*.yml. ai_classify,
+ai_filter, ai_extract and ai_complete ask your project's model about texts.
 ```
 
 ```console

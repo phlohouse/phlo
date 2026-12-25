@@ -84,7 +84,10 @@ def _register_query_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: M
 
         Write it in the dialect that list_query_tables gives. SELECT ... FROM
         semantic.metrics reads the metrics from list_metrics. Anything that
-        would change data is refused.
+        would change data is refused. ai_classify(text, ['one', 'two']),
+        ai_filter(text, 'question'), ai_extract(text, 'what to find') and
+        ai_complete(prompt) have the project's language model read each text,
+        if it has one, so narrow the rows first.
         """
         with tracer.start_as_current_span("phlo.query.sql"):
             return answer(client.run_query(env, sql, row_limit=row_limit))

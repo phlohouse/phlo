@@ -18,6 +18,8 @@ SPEC.loader.exec_module(check_file_headers)
         ("``phlo backfill`` for orchestrators.", 1),
         ("``phlo backfill``: for orchestrators.", 0),
         ("Run ``phlo backfill``.", 0),
+        ("Key a text.\n\n    key = <hash of body>", 1),
+        ("Key a text.\n\nThe key is ``<hash of body>``.", 0),
     ],
 )
 def test_a_module_docstring_has_to_work_as_a_page_description(

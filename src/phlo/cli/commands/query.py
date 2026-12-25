@@ -10,6 +10,7 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import asyncio
+import getpass
 import json
 import sys
 from pathlib import Path
@@ -52,7 +53,8 @@ def query_cmd(
     """Run one read-only SQL query on the lakehouse and print the rows.
 
     SQL is a single SELECT, or - to read it from standard input. SELECT ...
-    FROM semantic.metrics reads the metrics defined in semantic/*.yml.
+    FROM semantic.metrics reads the metrics defined in semantic/*.yml. ai_classify,
+    ai_filter, ai_extract and ai_complete ask your project's model about texts.
     """
     if tables == (sql is not None):
         raise click.UsageError("Give either a SQL query or --tables.")
@@ -80,14 +82,21 @@ def query_cmd(
     from phlo.semantic.run import list_tables, resolve_semantic_engine, run_sql
 
     discover_capabilities()
-    statement: str | None = None
+    statement = warning = None
     try:
         selected = resolve_semantic_engine(env, engine)
         if sql is None:
             result = asyncio.run(list_tables(selected, row_limit=limit or _MAX_ROWS))
         else:
-            statement, result = asyncio.run(
-                run_sql(sql, selected, root=Path.cwd(), row_limit=limit or _DEFAULT_QUERY_ROWS)
+            statement, result, warning = asyncio.run(
+                run_sql(
+                    sql,
+                    selected,
+                    root=Path.cwd(),
+                    person=f"local:{getpass.getuser()}",
+                    row_limit=limit or _DEFAULT_QUERY_ROWS,
+                    on_progress=lambda words: click.echo(words, err=True),
+                )
             )
     except (ReadOnlyQueryInvalid, ReadOnlyQueryRejected) as exc:
         _fail(str(exc), output_json, "invalid_query")
@@ -99,6 +108,8 @@ def query_cmd(
         )
     except ReadOnlyQueryUnavailable as exc:
         _fail(str(exc), output_json, "engine_unavailable")
+    if warning is not None:
+        click.echo(f"Warning: {warning}", err=True)
     _print(selected, statement, result, output_json)
 
 

@@ -8,11 +8,13 @@ in the engine plan do not emit unrequested asset results.
 
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import replace
 from graphlib import TopologicalSorter
 from pathlib import Path
 from typing import Any
 
+from phlo.ai_functions.in_models import ModelTexts, engine_reader
 from phlo.capabilities import (
     AssetCheckSpec,
     AssetSpec,
@@ -51,9 +53,15 @@ from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.table_checks import TableCheck, not_empty, table_checks_metadata, unique
 from phlo.wap_approval import model_approval
 
-from phlo_transform.binary import binary_capabilities, require_feature, run_json
+from phlo_transform.binary import Invocation, binary_capabilities, require_feature, run_json
 from phlo_transform.evidence import PROVIDER as EVIDENCE_PROVIDER
 from phlo_transform.evidence import RunEvents
+from phlo_transform.model_answers import (
+    one_report,
+    reads_answers,
+    runs_with_answers,
+    uses_ai_functions,
+)
 from phlo_transform.private_runs import (
     isolated_workspace,
     private_copy,
@@ -552,17 +560,22 @@ def _run_models(
     )
     if copy is not None:
         environment.update(state_environment(workspace))
-    args.extend(["--jobs", str(settings.jobs), *adapter])
+    args.extend(["--jobs", str(settings.jobs)])
     events = RunEvents(workspace, models, runtime, _key_map(workspace, settings.asset_key_mode))
     events.start()
     try:
-        payload, invocation = run_json(
-            workspace.binary,
-            args,
-            settings=settings,
-            root=workspace.root,
-            environment=environment,
-        )
+        if reads_answers(workspace, [model.name for model in models.values()]):
+            payload, invocation = _run_with_answers(
+                workspace, args, adapter, settings, environment, runtime
+            )
+        else:
+            payload, invocation = run_json(
+                workspace.binary,
+                [*args, *adapter],
+                settings=settings,
+                root=workspace.root,
+                environment=environment,
+            )
     except Exception as exc:
         events.finish(error=str(exc), payload=None)
         raise
@@ -598,6 +611,47 @@ def _run_models(
         },
         error=error,
     )
+
+
+def _run_with_answers(
+    workspace: TransformWorkspace,
+    args: list[str],
+    adapter: list[str],
+    settings: TransformSettings,
+    environment: dict[str, str | None],
+    runtime: RuntimeContext | None,
+) -> tuple[dict[str, Any] | None, Invocation]:
+    """Run models that need answers from a model, in as many parts as that takes."""
+    key = runtime.partition_key if runtime is not None else None
+    texts = ModelTexts(
+        resolve_project_root(None),
+        engine_reader(runtime, routing_from_context(runtime).ref if runtime is not None else None),
+    )
+    reports: list[dict[str, Any]] = []
+    runs = runs_with_answers(
+        workspace,
+        args[1:],
+        adapter,
+        texts,
+        settings=settings,
+        environment=environment,
+        partition_key=_partition_date(key) if key else None,
+    )
+    with closing(runs):
+        for inputs, given in runs:
+            payload, invocation = run_json(
+                workspace.binary,
+                [args[0], *given],
+                settings=settings,
+                root=inputs.root,
+                environment=environment,
+            )
+            if payload is None or payload.get("blocked"):
+                return payload, invocation
+            reports.append(payload)
+            if not invocation.ok:
+                break
+    return one_report(reports), invocation
 
 
 def _partition_date(partition_key: str) -> str:
@@ -757,14 +811,19 @@ def build_workspace_asset_specs(
         )
 
     # Native tests run after all builds, so a checked parent must finish in
-    # an earlier Dagster step before its descendants can execute.
+    # an earlier Dagster step before its descendants can execute. So must the
+    # parents of a model whose texts phlo reads before it runs the engine.
     graph = {
         key: {keys[dep] for dep in model.depends_on if dep in keys} for key, model in models.items()
     }
+    asking = {key for key, model in models.items() if uses_ai_functions(workspace, model)}
     stages: dict[str, int] = {}
     for key in TopologicalSorter(graph).static_order():
         stages[key] = max(
-            (stages[dep] + bool(workspace.tests_for(models[dep].name)) for dep in graph[key]),
+            (
+                stages[dep] + (key in asking or bool(workspace.tests_for(models[dep].name)))
+                for dep in graph[key]
+            ),
             default=0,
         )
 

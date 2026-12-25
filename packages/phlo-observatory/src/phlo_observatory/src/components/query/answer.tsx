@@ -52,7 +52,9 @@ function How({ tab, isPending }: { tab: QueryTab; isPending: boolean }) {
     return (
       <span className="flex items-center gap-2">
         <Loader2Icon className="size-3.5 animate-spin" />
-        {tab.session?.status === 'cancelling' ? 'Stopping…' : 'Asking…'}
+        {tab.session?.status === 'cancelling'
+          ? 'Stopping…'
+          : (tab.session?.doing ?? 'Asking…')}
         {tab.error ? (
           <Said as="span" tone="bad">
             {tab.error}
@@ -334,6 +336,15 @@ export function Answer({
   const view = viewOf(tab)
   return (
     <div className="flex min-h-[320px] flex-1 flex-col lg:min-h-0">
+      {tab.session?.warning ? (
+        <Notice
+          tone={view === 'plan' ? 'quiet' : 'warn'}
+          strip
+          className="shrink-0 border-t-0"
+        >
+          {tab.session.warning}
+        </Notice>
+      ) : null}
       {view === 'plan' ? (
         <PlanView result={result} />
       ) : view === 'pivot' ? (

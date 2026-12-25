@@ -80,7 +80,7 @@ def _leads_back(folder: Path, name: str) -> bool:
     return link.is_symlink() and folder.resolve().is_relative_to(link.resolve())
 
 
-def _copy_inputs(source: Path, target: Path) -> None:
+def copy_inputs(source: Path, target: Path) -> None:
     """Copy what the engine reads: SQL, workspace files and seeds.
 
     Links are followed, as the engine does: a project with an unsaved change in
@@ -157,7 +157,7 @@ def isolated_workspace(
         if root is None:
             root = Path(tempfile.mkdtemp(prefix="phlo-transform-private-"))
             atexit.register(shutil.rmtree, root, ignore_errors=True)
-            _copy_inputs(workspace.root, root)
+            copy_inputs(workspace.root, root)
             _copy_state(location, root)
             _workspaces[(ref, workspace.root)] = root
     return replace(workspace, root=root)
@@ -169,6 +169,7 @@ def state_environment(workspace: TransformWorkspace) -> Mapping[str, str]:
 
 
 __all__ = [
+    "copy_inputs",
     "isolated_workspace",
     "private_copy",
     "refuse_without_copy",

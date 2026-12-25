@@ -16,8 +16,7 @@ from phlo.capabilities.model_providers import (
     OnWords,
     ToolCall,
 )
-
-from phlo_api.model_providers import wire
+from phlo.model_providers import wire
 
 VERSION = "2026-10-21"
 # What a thought and a call grow by, as each event brings a piece of them.

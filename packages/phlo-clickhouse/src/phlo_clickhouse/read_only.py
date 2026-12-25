@@ -148,6 +148,10 @@ class ClickHouseReadOnlyQuery:
                     # Standard outer joins: unmatched columns are NULL, not the
                     # type's default, so a query reads the same as on other engines.
                     "join_use_nulls": 1,
+                    # ClickHouse reads 256 KB and 50,000 parts of SQL by default. The answers
+                    # of the ai_ functions are in the SQL, and other engines take about 1 MB.
+                    "max_query_size": 4 * 1024 * 1024,
+                    "max_ast_elements": 500_000,
                     "max_execution_time": max(1, int(budget.seconds)),
                     "max_result_bytes": budget.response_bytes,
                     "result_overflow_mode": "throw",

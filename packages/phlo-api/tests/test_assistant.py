@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from phlo.asks import AskStore
 from phlo.assistant import Answerer, Assistant
 from phlo.capabilities import ModelProviderSpec, clear_capabilities, register_capability
 from phlo.capabilities.model_providers import (
@@ -40,7 +41,6 @@ from phlo_api.assistant.asking import Asking, Stopped, read_object, read_sql
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
-from phlo_api.assistant.store import AskStore
 
 SALES = KnownTable(
     "gold.daily_sales",

@@ -50,7 +50,9 @@ def failed_rows(sql: str | None, root: Path, *, limit: int = SHOWN_ROWS) -> list
 async def _read(sql: str, root: Path, limit: int) -> list[dict[str, Any]]:
     from phlo.semantic.run import resolve_semantic_engine, run_sql
 
-    _statement, answer = await run_sql(sql, resolve_semantic_engine(), root=root, row_limit=limit)
+    _statement, answer, _warning = await run_sql(
+        sql, resolve_semantic_engine(), root=root, person="phlo", row_limit=limit
+    )
     names = [str(column["name"]) for column in answer["columns"]]
     return [
         dict(row) if isinstance(row, Mapping) else dict(zip(names, row, strict=True))

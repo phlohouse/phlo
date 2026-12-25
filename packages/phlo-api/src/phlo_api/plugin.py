@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from phlo.capabilities.specs import ModelProviderSpec, ReadOnlyQuerySpec, ResourceSpec
+from phlo.capabilities.specs import ReadOnlyQuerySpec, ResourceSpec
 from phlo.plugins import PluginMetadata, service_plugin_class
 from phlo.plugins.base.providers import ResourceProviderPlugin
 
@@ -38,7 +38,7 @@ PhloNotebookKernelsServicePlugin = service_plugin_class(
 
 
 class PhloApiReadOnlyQueryProvider(ResourceProviderPlugin):
-    """Offers the API's read-only path for the Trino query engine, and the model providers."""
+    """Offers the API's read-only path for the Trino query engine."""
 
     @property
     def metadata(self) -> PluginMetadata:
@@ -46,7 +46,7 @@ class PhloApiReadOnlyQueryProvider(ResourceProviderPlugin):
             name="phlo-api",
             version="0.1.0",
             plugin_api=">=1.0,<2",
-            description="Read-only query paths and model providers of the Phlo API",
+            description="Read-only query paths of the Phlo API",
         )
 
     def get_resources(self) -> Iterable[ResourceSpec]:
@@ -56,16 +56,3 @@ class PhloApiReadOnlyQueryProvider(ResourceProviderPlugin):
         from phlo_api.trino_read_only import TrinoReadOnlyQuery
 
         return [ReadOnlyQuerySpec(name="trino", provider=TrinoReadOnlyQuery())]
-
-    def get_model_providers(self) -> list[ModelProviderSpec]:
-        from phlo_api.model_providers.chat_completions import ChatCompletions
-        from phlo_api.model_providers.messages import Messages
-
-        return [
-            ModelProviderSpec(name="own", provider=ChatCompletions("Your own server")),
-            ModelProviderSpec(
-                name="openai",
-                provider=ChatCompletions("OpenAI", "https://api.openai.com/v1", needs_key=True),
-            ),
-            ModelProviderSpec(name="anthropic", provider=Messages()),
-        ]

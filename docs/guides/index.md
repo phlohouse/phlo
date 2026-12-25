@@ -36,6 +36,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Connect Power BI, Tableau, DBeaver, Spark and others | [Connect BI tools, SQL clients and engines](connect-tools.md) |
 | Give everybody the same number for revenue | [Define metrics](define-metrics.md) |
 | Ask in plain words, and have descriptions and SQL drafted | [Ask phlo, with a model of your choice](ask-phlo.md) |
+| Sort reviews, tickets and other texts with SQL | [Sort and read texts with SQL](ask-a-model-in-sql.md) |
 | Explore in a notebook | [Use notebooks](use-notebooks.md) |
 | Send somebody a file | [Export and send files](export-files.md) |
 

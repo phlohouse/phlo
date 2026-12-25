@@ -169,6 +169,7 @@ Each model then waits for the tables it reads, and is not built if one of them f
 
 ## Related
 
+- [Sort and read texts with SQL](ask-a-model-in-sql.md), to have a language model sort reviews or tickets in a model.
 - [Try a model change before it goes live](try-a-model-change.md) to see which rows and columns an edit changes.
 - [Adopt a dbt project](adopt-a-dbt-project.md) to move an existing dbt project in.
 - [Write a load in Python](ingest-data.md) for the raw table used by this model.

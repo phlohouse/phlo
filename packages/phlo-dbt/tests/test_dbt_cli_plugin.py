@@ -152,7 +152,7 @@ def test_dbt_run_local_uses_host_dbt(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(
         "phlo_dbt.cli_plugin.subprocess",
         SimpleNamespace(
-            run=lambda cmd, cwd=None, check=False: (
+            run=lambda cmd, cwd=None, check=False, env=None: (
                 captured.append((cmd, cwd)) or CompletedProcess(cmd, 0)
             )
         ),
@@ -326,7 +326,7 @@ def test_dbt_does_not_import_lineage_for_compile_or_failed_runs(
     monkeypatch.setattr(
         "phlo_dbt.cli_plugin.subprocess",
         SimpleNamespace(
-            run=lambda cmd, cwd=None, check=False: CompletedProcess(cmd, subprocess_exit)
+            run=lambda cmd, cwd=None, check=False, env=None: CompletedProcess(cmd, subprocess_exit)
         ),
     )
 
@@ -355,7 +355,7 @@ def test_a_local_dbt_command_writes_the_profile_for_the_selected_engine(
     )
     monkeypatch.setattr(
         "phlo_dbt.cli_plugin.subprocess",
-        SimpleNamespace(run=lambda cmd, cwd=None, check=False: CompletedProcess(cmd, 1)),
+        SimpleNamespace(run=lambda cmd, cwd=None, check=False, env=None: CompletedProcess(cmd, 1)),
     )
 
     CliRunner().invoke(dbt_group, ["compile", "--local"])

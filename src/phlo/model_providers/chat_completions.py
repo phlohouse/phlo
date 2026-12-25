@@ -18,8 +18,7 @@ from phlo.capabilities.model_providers import (
     OnWords,
     ToolCall,
 )
-
-from phlo_api.model_providers import wire
+from phlo.model_providers import wire
 
 
 @dataclass(frozen=True)

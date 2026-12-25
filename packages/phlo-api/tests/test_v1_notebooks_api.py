@@ -633,7 +633,7 @@ def kernel_api(notebook_api, monkeypatch, kernel_dir, kernel_host):
     queries = _Queries()
 
     def fake_rows(_deployment, _access, _request=None):
-        async def run(env, sql, cancelled, engine=None, given=None):
+        async def run(env, sql, cancelled, engine=None, given=None, told=None):
             if sql.startswith("INSERT"):
                 queries.append(await given("tidy"))
                 return {"said": "Added 2 rows to gold.trials."}
@@ -975,7 +975,7 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
         json={"cron": "*/15 * * * *", "expected_digest": document["digest"]},
     )
 
-    async def query(env, sql, cancelled, engine=None):
+    async def query(env, sql, cancelled, engine=None, given=None, told=None):
         return ROWS
 
     scheduler = NotebookScheduler(

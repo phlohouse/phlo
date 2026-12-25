@@ -12,8 +12,9 @@ import asyncio
 import hashlib
 import time
 from collections.abc import Awaitable, Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
+from phlo.ai_functions.statements import Asker, OnProgress, Stopped, fetch_with, with_answers
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,
     ReadOnlyQueryInvalid,
@@ -36,7 +37,8 @@ from phlo.sql_changes import names_without_schema, read_change
 from phlo.table_checks import TableCheck
 
 from phlo_api import engine_columns
-from phlo_api.api.operation_controls import audit_operation
+from phlo_api.api.authentication import CURRENT_ROLE
+from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.checks_after_change import CheckView, TableChecks, checks_said
 from phlo_api.dropped_tables import bring_back, drop_just_made
 from phlo_api.errors import BackendUnavailableError, PhloApiError
@@ -108,6 +110,8 @@ class PlannedChange:
     drop_id: str | None = None
     rows: int | None = None
     checks: list[CheckView] = field(default_factory=list)
+    # What to know about the answers of the ``ai_`` functions in it.
+    about_answers: str | None = None
 
     @property
     def view(self) -> ChangeView:
@@ -204,12 +208,32 @@ async def plan_change(
     )
 
 
+async def _with_answers(
+    planned: PlannedChange,
+    should_cancel: Callable[[], bool] | None,
+    on_progress: OnProgress | None,
+) -> SqlChange:
+    """The change with what the project's model says in place of its ``ai_`` functions."""
+    answered = await with_answers(
+        planned.change.sql,
+        dialect=planned.writer.sql_dialect,
+        fetch=fetch_with(planned.table_checks.engine, planned.scope, should_cancel),
+        root=project_root(),
+        asker=Asker(planned.subject, planned.env, CURRENT_ROLE.get()),
+        should_cancel=should_cancel,
+        on_progress=on_progress,
+    )
+    planned.about_answers = answered.warning
+    return replace(planned.change, sql=answered.sql)
+
+
 async def make_change(
     planned: PlannedChange,
     *,
     seconds: float = CHANGE_SECONDS,
     should_cancel: Callable[[], bool] | None = None,
     on_query_id: Callable[[str], None] | None = None,
+    on_progress: OnProgress | None = None,
 ) -> None:
     """Make the change and run the table's checks, and note both on ``planned``."""
     until = time.monotonic() + seconds
@@ -227,8 +251,11 @@ async def make_change(
             )
             done = SqlChangeResult()
         else:
+            change = await _with_answers(planned, should_cancel, on_progress)
+            # A model can take long, and the change has not begun until it is done.
+            until = time.monotonic() + seconds
             done = await planned.writer.change(
-                planned.change,
+                change,
                 scope=planned.scope,
                 ref=planned.nessie_ref,
                 by=planned.by,
@@ -242,6 +269,9 @@ async def make_change(
             f"The change took longer than {seconds:.0f} seconds, so it was stopped. "
             "Look at the table before you run it again."
         ) from exc
+    except Stopped:
+        planned.audit("stopped")
+        raise
     except Exception:
         planned.audit("failed")
         raise
@@ -291,11 +321,16 @@ def told(planned: PlannedChange) -> tuple[str, str | None]:
 
 def warning(planned: PlannedChange) -> str | None:
     """What the person should know about the table that they changed."""
-    if planned.written_by is None:
-        return None
-    if planned.change.kind.startswith("drop_"):
-        return f"{planned.written_by} writes this table, and makes it again when it next runs."
-    return f"{planned.written_by} writes this table, so its next run can overwrite your change."
+    notes = [planned.about_answers]
+    if planned.written_by is not None and planned.change.kind.startswith("drop_"):
+        notes.append(
+            f"{planned.written_by} writes this table, and makes it again when it next runs."
+        )
+    elif planned.written_by is not None:
+        notes.append(
+            f"{planned.written_by} writes this table, so its next run can overwrite your change."
+        )
+    return " ".join(filter(None, notes)) or None
 
 
 def main_is_closed(ref: str) -> bool:

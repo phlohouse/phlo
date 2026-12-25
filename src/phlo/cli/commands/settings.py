@@ -146,10 +146,7 @@ def _cards(root: Path, config: dict[str, Any]) -> list[SettingCard]:
         containers=not runs_without_containers(root),
         # Someone who turned it on without them has to find it here to turn it off.
         branches=is_on(config, "wap.enabled") or _catalog_has_branches(),
-        # The API is what asks a model, so without it there is nothing to set.
-        model_providers=(
-            installed_providers() if any(item.name == "phlo-api" for item in services) else ()
-        ),
+        model_providers=installed_providers(),
     )
 
 

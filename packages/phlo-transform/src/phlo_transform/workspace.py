@@ -324,7 +324,8 @@ def reported_errors(payload: dict[str, Any]) -> list[str]:
         if isinstance(item, dict) and item.get("severity") == "error"
     )
     # A column that is used twice in a model is reported twice, in the same words.
-    return list(dict.fromkeys(found))
+    said = [str(payload["error"])] if payload.get("error") else []
+    return list(dict.fromkeys([*said, *found]))
 
 
 def load_workspace(

@@ -91,6 +91,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Decide who may use the API and Observatory | [`authentication`](#authentication), [`api`](#api) | [Sign-in and permissions](auth-and-access.md) |
 | Stop long queries, or record every query | `trino` | [Trino limits and query log](trino-settings.md) |
 | Let a language model write SQL and drafts in Observatory | [`assistant`](#assistant) | [Ask phlo](../guides/ask-phlo.md) |
+| Let SQL sort and read texts with that model | [`assistant`](#assistant) | [Sort and read texts with SQL](../guides/ask-a-model-in-sql.md) |
 | Let notebooks reach the network | [`notebooks`](#notebooks) | [Use notebooks](../guides/use-notebooks.md) |
 | Open a terminal from Observatory | [`terminal`](#terminal) | [Monitor and debug](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
 | Give your own workflows settings | [`settings`, `workflows`](#settings-and-workflows) | |
@@ -432,7 +433,7 @@ retention:
 
 ### `assistant`
 
-The language models that help in Observatory. They are off until you turn them on. [Ask phlo](../guides/ask-phlo.md) has the steps, and says what the model sees.
+The language models that help in Observatory and [read texts in SQL](../guides/ask-a-model-in-sql.md). They are off until you turn them on. [Ask phlo](../guides/ask-phlo.md) has the steps, and says what the model sees.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -443,10 +444,12 @@ The language models that help in Observatory. They are off until you turn them o
 | `chat_provider` | `provider`, when it is hosted | Who answers in the chat: a hosted provider, such as `openai` or `anthropic`. Without one, a server of your own gives you no chat. |
 | `chat_model` | same as `model` | The model that answers in the chat. Needed when `chat_provider` is not the same as `provider`. |
 | `show_rows` | `false` | Lets the model see rows that the person asking may read. Hidden columns stay hidden. |
+| `send_texts` | `false` | Lets the [`ai_` functions in SQL](../guides/ask-a-model-in-sql.md) send texts from your rows to a hosted `provider`. A server of your own gets them without this. |
+| `most_texts` | `1000` | The most new texts that one query or model may ask about with the `ai_` functions, up to 30,000. With more, it is refused before anything is asked. |
 | `show_errors` | `false` | Lets the model see the error of a failed run or query. |
 | `show_logs` | `false` | Lets the model see the last lines of a failed run's log. |
 | `monthly_limit` | `0` | The most tokens a month, read and written together. `0` means no limit. |
-| `keep_days` | `90` | Days that Phlo keeps chats, and the record of what the model was sent. |
+| `keep_days` | `90` | Days that Phlo keeps chats and the record of what the model was sent. An answer of an `ai_` function goes when nothing has used it for as long. |
 
 The key of `provider` is the project secret `PHLO_ASSISTANT_KEY`: `uv run phlo secrets set PHLO_ASSISTANT_KEY`. A different `chat_provider` has its own, `PHLO_ASSISTANT_CHAT_KEY`. Each key goes only to the provider that it is for. Phlo reads `assistant` again for each question, so nothing restarts when you change it.
 

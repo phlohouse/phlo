@@ -66,6 +66,7 @@ from phlo_dbt.lineage_import import (
     load_dbt_manifest,
 )
 from phlo_dbt.locking import exclusive_lock
+from phlo_dbt.model_answers import answers_environment, dbt_command
 from phlo_dbt.runtime_config import ensure_dbt_profile, run_dbt_profile
 from phlo_dbt.settings import get_settings as get_dbt_settings
 from phlo_dbt.source_routing import LAKEHOUSE_CATALOG_VAR, ensure_source_routing
@@ -460,8 +461,13 @@ class DbtTransformer(BaseTransformer):
         # leaked into the child process it overrides dbt's project resolution.
         full_env.pop("DBT_PROJECT_DIR", None)
 
+        command = [self.dbt_executable]
+        if self.dbt_executable == resolve_dbt_executable():
+            command = dbt_command(self.dbt_executable, self.project_dir)
+            full_env.update(answers_environment())
+
         return subprocess.run(
-            [self.dbt_executable] + args,
+            [*command, *args],
             cwd=str(self.project_dir),
             env=full_env,
             capture_output=True,

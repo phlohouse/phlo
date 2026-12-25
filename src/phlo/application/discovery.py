@@ -34,6 +34,7 @@ from phlo.capabilities.registry import (
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging_context import get_logger
+from phlo.model_providers.defaults import register_default_model_providers
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery.registry import get_global_registry
 
@@ -140,6 +141,7 @@ def _discover_capabilities(authentication: bool) -> None:
         canonical_rbac = None
     register_default_authorization_providers(rbac=canonical_rbac)
     register_default_observability_providers()
+    register_default_model_providers()
     # Resource providers first: asset providers (dbt) read the selected query
     # engine and table store while they build their specs.
     discover_plugins(plugin_type="resource_provider", auto_register=True)

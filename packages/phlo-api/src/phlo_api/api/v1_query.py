@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
@@ -15,6 +16,13 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from phlo.ai_functions.statements import (
+    Asker,
+    WithAnswers,
+    fetch_with,
+    with_answers,
+    without_asking,
+)
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
     ReadOnlyCatalogRelations,
@@ -34,7 +42,7 @@ from phlo.sql_changes import read_change, tables_read
 from pydantic import Field
 
 from phlo_api.access_sql import AccessView, AccessWork, try_hiding
-from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root, replay_or_execute
 from phlo_api.api.v1 import _target, _targets
 from phlo_api.api.v1_query_sql import bound_workspace_query
@@ -229,6 +237,8 @@ class QuerySessionView(WireModel):
     sql_hash: str
     created_at: datetime
     updated_at: datetime
+    # What takes long now, such as a model that reads texts.
+    doing: str | None = None
     result: QueryResult | None
     # What the SQL changes, when it is not a query. ``said`` is what it did, in a sentence.
     change: ChangeView | None = None
@@ -343,6 +353,9 @@ class QuerySession:
         self.provider_query_id: str | None = None
         self.task: asyncio.Task[None] | None = None
         self.evidence_available = False
+        self.doing: str | None = None
+        # What to know about the answers of the ``ai_`` functions in it.
+        self.about_answers: str | None = None
 
 
 _QUERY_SESSIONS: dict[str, QuerySession] = {}
@@ -455,7 +468,7 @@ def _sql_text(value: str) -> str:
 
 
 def _query_view(session: QuerySession) -> QuerySessionView:
-    kept: dict[str, Any] = session.kept
+    kept: dict[str, Any] = session.kept or {"warning": session.about_answers}
     if session.change is not None:
         done = session.status == "completed"
         kept = _kept(session.change) if done else {"change": session.change.view}
@@ -476,6 +489,7 @@ def _query_view(session: QuerySession) -> QuerySessionView:
         created_at=session.created_at,
         updated_at=session.updated_at,
         result=QueryResult.model_validate(session.result) if session.result is not None else None,
+        doing=session.doing if session.status == "running" else None,
         error=session.error,
     )
 
@@ -565,6 +579,55 @@ def start_exact_asset_count(
     return _query_view(session)
 
 
+async def _answered(
+    session: QuerySession,
+    sql: str,
+    workspace: Workspace,
+    cancelled: Callable[[], bool],
+    progress: Callable[[str], None],
+) -> WithAnswers:
+    """The query with what the project's model says in place of its ``ai_`` functions."""
+    return await with_answers(
+        sql,
+        dialect=workspace.engine.sql_dialect,
+        fetch=fetch_with(workspace.engine, workspace.scope, cancelled),
+        root=project_root(),
+        asker=Asker(session.actor, session.env, CURRENT_ROLE.get()),
+        should_cancel=cancelled,
+        on_progress=progress,
+    )
+
+
+async def _explain(
+    session: QuerySession,
+    workspace: Workspace,
+    cancelled: Callable[[], bool],
+    query_id: Callable[[str], None],
+) -> str:
+    """Get the engine's plan, and return the statement that asked for it. Asks no model."""
+    engine = workspace.engine
+    statement = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
+    if not isinstance(engine, ReadOnlyExplain):
+        raise ReadOnlyQueryRejected(
+            f"The {engine.display_name} query engine cannot explain queries."
+        )
+    answered = await without_asking(
+        statement,
+        dialect=engine.sql_dialect,
+        fetch=fetch_with(engine, workspace.scope, cancelled),
+        root=project_root(),
+    )
+    session.about_answers = answered.warning
+    session.result = await engine.explain(
+        answered.sql,
+        scope=workspace.scope,
+        budget=_QUERY_BUDGET,
+        should_cancel=cancelled,
+        on_query_id=query_id,
+    )
+    return f"EXPLAIN {statement}"
+
+
 async def _execute_session(session: QuerySession) -> None:
     session.status = "running"
     session.updated_at = datetime.now(UTC)
@@ -578,6 +641,9 @@ async def _execute_session(session: QuerySession) -> None:
     def cancelled() -> bool:
         return session.cancel_requested
 
+    def progress(words: str) -> None:
+        session.doing = words
+
     budget = _QUERY_BUDGET
     try:
         if session.access is not None:
@@ -588,28 +654,23 @@ async def _execute_session(session: QuerySession) -> None:
             return
         if session.change is not None:
             executed = session.change.change.sql
-            await make_change(session.change, should_cancel=cancelled, on_query_id=query_id)
+            await make_change(
+                session.change,
+                should_cancel=cancelled,
+                on_query_id=query_id,
+                on_progress=progress,
+            )
             # It is made, so a request to stop that came too late does not hide it.
             session.cancel_requested = False
             session.result = {"columns": [], "rows": [], "has_more": False}
         elif session.explain:
-            statement = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
-            if not isinstance(engine, ReadOnlyExplain):
-                raise ReadOnlyQueryRejected(
-                    f"The {engine.display_name} query engine cannot explain queries."
-                )
-            executed = f"EXPLAIN {statement}"
-            session.result = await engine.explain(
-                statement,
-                scope=workspace.scope,
-                budget=budget,
-                should_cancel=cancelled,
-                on_query_id=query_id,
-            )
+            executed = await _explain(session, workspace, cancelled, query_id)
         else:
             executed = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
+            answered = await _answered(session, executed, workspace, cancelled, progress)
+            session.about_answers = answered.warning
             session.result = await engine.run(
-                executed,
+                answered.sql,
                 scope=workspace.scope,
                 limit=session.row_limit,
                 budget=budget,

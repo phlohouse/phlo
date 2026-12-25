@@ -11,7 +11,8 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from phlo.assistant import Assistant
+from phlo.asks import AskStore, month_start
+from phlo.assistant import Assistant, read_object
 from phlo.capabilities.model_providers import (
     ModelAnswer,
     ModelQuestion,
@@ -21,7 +22,6 @@ from phlo.capabilities.model_providers import (
 )
 
 from phlo_api.assistant.lookups import Lookups
-from phlo_api.assistant.store import AskStore, month_start
 
 # How often the page can see something new, and how soon a question stops.
 _TOLD_EVERY = 0.4
@@ -209,19 +209,6 @@ def _letters(question: ModelQuestion) -> int:
     return letters // _LETTERS_IN_A_TOKEN
 
 
-def read_object(text: str) -> dict[str, Any] | None:
-    """The JSON object in an answer, also when a small model wrote something around it."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end < start:
-        return None
-    try:
-        # Not strict, because small models put real line breaks in their strings.
-        found = json.loads(text[start : end + 1], strict=False)
-    except ValueError:
-        return None
-    return found if isinstance(found, dict) else None
-
-
 def read_sql(text: str) -> tuple[str, str]:
     """The SQL in an answer, and the words around it."""
     if fenced := _FENCE.search(text):
@@ -264,7 +251,6 @@ __all__ = [
     "Stopped",
     "answer_shape",
     "many",
-    "read_object",
     "read_sql",
     "sql_is_there",
 ]
