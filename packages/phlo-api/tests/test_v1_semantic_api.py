@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +14,16 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthPrincipal
-from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryRejected,
+    ReadOnlyQueryUnavailable,
+)
+from phlo.security.access_policy import parse_access_policies
+from phlo.security.reader import Reader
 
-from phlo_api.api import v1_query, v1_semantic
+from phlo_api.activity import Table
+from phlo_api.api import v1_query, v1_semantic, v1_semantic_days
 from phlo_api.errors import PhloApiError, error_envelope
 
 LAYER = """
@@ -119,6 +127,7 @@ def semantic_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, data_access):
     v1_query._QUERY_SESSIONS.clear()
     app = FastAPI()
     app.include_router(v1_semantic.router, prefix="/api/v1")
+    app.include_router(v1_semantic_days.router, prefix="/api/v1")
     app.include_router(v1_query.router, prefix="/api/v1")
 
     @app.exception_handler(PhloApiError)
@@ -247,3 +256,171 @@ def test_a_metric_filter_the_compiler_refuses_is_a_definition_error(semantic_api
     response = client.get("/api/v1/semantic?env=prod")
     assert response.status_code == 422
     assert "metric 'odd'" in response.json()["error"]["message"]
+
+
+LOADED = datetime(2026, 2, 6, tzinfo=UTC)
+
+
+@pytest.fixture
+def by_day(semantic_api, monkeypatch: pytest.MonkeyPatch):
+    """The endpoint, and the tables phlo says it loaded."""
+    client, engine, project, _ = semantic_api
+    tables = {
+        "orders": Table(
+            team="Sales",
+            owned=True,
+            late=False,
+            loaded=True,
+            feeds=[],
+            relation="lake.marts.orders",
+            updated_at=LOADED,
+        )
+    }
+
+    async def inventory(*_args: Any) -> dict[str, Table]:
+        return tables
+
+    monkeypatch.setattr(v1_semantic_days, "inventory", inventory)
+    v1_semantic_days.forget()
+    _define(project)
+
+    def read() -> dict[str, Any]:
+        response = client.get("/api/v1/semantic/by-day?env=prod")
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    yield read, engine, project, tables
+    v1_semantic_days.forget()
+
+
+def test_metrics_by_day_hold_every_day_up_to_the_newest(by_day) -> None:
+    read, _, _, _ = by_day
+    body = read()
+    assert body["total"] == 3
+    revenue, volume, _ = body["metrics"]
+    assert revenue["days"][-3:] == [
+        {"day": "2026-02-03", "value": None},
+        {"day": "2026-02-04", "value": None},
+        {"day": "2026-02-05", "value": 30.0},
+    ]
+    assert volume["days"][-3]["value"] == 1.0
+    # The order of 3 January is more than four weeks before the newest one.
+    assert len(volume["days"]) == 28 and volume["days"][0]["day"] == "2026-01-09"
+    assert body["splits"] == []
+
+
+def test_metrics_by_day_leave_out_days_that_have_not_come(by_day) -> None:
+    read, engine, _, _ = by_day
+    engine.connection.execute(
+        "INSERT INTO marts.orders VALUES (9, 10, 'done', 5.0, TIMESTAMP '2999-01-01')"
+    )
+    assert read()["metrics"][0]["days"][-1]["day"] == "2026-02-05"
+
+
+def test_the_first_metric_is_split_by_what_says_something(by_day) -> None:
+    read, engine, _, _ = by_day
+    engine.connection.execute(
+        """
+        INSERT INTO marts.customers VALUES (12, 'Asia'), (13, NULL);
+        INSERT INTO marts.orders VALUES
+          (4, 12, 'done', 70.0, TIMESTAMP '2026-02-04'),
+          (5, 13, 'done', 5.0, TIMESTAMP '2026-02-04'),
+          (6, 10, 'done', 900.0, TIMESTAMP '2026-01-20');
+        """
+    )
+    (split,) = read()["splits"]
+    assert (split["metric"], split["dimension"]) == ("revenue", "region")
+    assert (split["since"], split["until"]) == ("2026-01-30", "2026-02-05")
+    # The 900 is from before those seven days, and `status` has only one value.
+    assert split["parts"] == [
+        {"name": "Asia", "value": 70.0},
+        {"name": "US", "value": 30.0},
+        {"name": "Empty", "value": 5.0},
+    ]
+
+
+def test_metrics_are_counted_again_only_after_a_load(by_day) -> None:
+    read, engine, project, tables = by_day
+    read()
+    asked = len(engine.ran)
+    engine.connection.execute(
+        "INSERT INTO marts.orders VALUES (7, 11, 'done', 1.0, TIMESTAMP '2026-02-06')"
+    )
+    assert read()["metrics"][0]["days"][-1]["day"] == "2026-02-05"
+    assert len(engine.ran) == asked
+    tables["orders"].updated_at = datetime(2026, 2, 7, tzinfo=UTC)
+    assert read()["metrics"][0]["days"][-1]["day"] == "2026-02-06"
+    # Other definitions are other numbers.
+    asked = len(engine.ran)
+    _define(project, LAYER.replace("status = 'done'", "status = 'open'"))
+    assert read()["metrics"][0]["days"][-1] == {"day": "2026-02-03", "value": 50.0}
+    assert len(engine.ran) > asked
+
+
+def test_people_from_whom_something_is_hidden_get_numbers_of_their_own(
+    by_day, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    read, engine, _, _ = by_day
+    policies = parse_access_policies(
+        {
+            "access_policies": [
+                {"table": "marts.orders", "row_filter": "status = 'open'", "users": ["ana"]}
+            ]
+        }
+    )
+    who = {"name": "ana"}
+
+    def reader() -> Reader:
+        return Reader(frozenset({who["name"]}), frozenset(), frozenset())
+
+    monkeypatch.setattr(v1_semantic_days, "current_reader", reader)
+    monkeypatch.setattr(
+        v1_semantic_days, "policies_for_reader", lambda _root: policies.for_reader(reader())
+    )
+    asked = []
+    for name in ("ana", "ben", "cat", "ana"):
+        who["name"] = name
+        read()
+        asked.append(len(engine.ran))
+    # Ben and Cat see everything, so they share an answer that Ana never gets.
+    assert asked[0] < asked[1] == asked[2] == asked[3]
+
+
+def test_a_metric_that_cannot_be_counted_does_not_hide_the_others(by_day) -> None:
+    read, engine, project, _ = by_day
+    _define(
+        project,
+        LAYER.replace(
+            "      - {name: order_count, agg: count}",
+            "      - {name: order_count, agg: count}\n      - {name: lost, agg: sum, expr: gone}",
+        ).replace("metrics:\n", "metrics:\n  - {name: lost_sum, type: simple, measure: lost}\n"),
+    )
+    run = engine.run
+
+    async def refuse(sql, **more):
+        if "gone" in sql:
+            raise ReadOnlyQueryRejected("Column 'gone' does not exist.")
+        return await run(sql, **more)
+
+    engine.run = refuse
+    lost, revenue, _, _ = read()["metrics"]
+    assert lost["days"] == [] and lost["said"] == "Column 'gone' does not exist."
+    assert revenue["days"] and revenue["said"] is None
+
+
+def test_metrics_by_day_without_a_semantic_layer(semantic_api) -> None:
+    client, engine, _, _ = semantic_api
+    body = client.get("/api/v1/semantic/by-day?env=prod").json()
+    assert (body["total"], body["metrics"], body["splits"]) == (0, [], [])
+    assert engine.ran == []
+
+
+def test_metrics_by_day_say_when_the_engine_is_away(by_day, semantic_api) -> None:
+    client, engine, _, audits = semantic_api
+
+    async def away(sql, **_more):
+        raise ReadOnlyQueryUnavailable("away")
+
+    engine.run = away
+    assert client.get("/api/v1/semantic/by-day?env=prod").status_code == 503
+    assert [audit["result"]["outcome"] for audit in audits] == ["received", "unavailable"]

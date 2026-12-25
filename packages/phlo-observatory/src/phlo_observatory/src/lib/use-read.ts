@@ -9,6 +9,9 @@ const kept = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 10_000 } },
 })
 
+/** Read everything again. A test starts with it. */
+export const forgetReads = () => kept.clear()
+
 export type Read<T> = {
   value: T | null
   error: string | null

@@ -83,7 +83,7 @@ function Waits({ id, title }: { id: string; title: string | null }) {
     <>
       First{' '}
       <Link
-        to="/services"
+        to="/"
         search={(before) => ({ env: before.env })}
         className="text-link underline-offset-4 hover:underline"
       >

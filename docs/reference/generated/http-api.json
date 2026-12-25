@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 294,
+  "endpoint_count": 295,
   "endpoints": [
     {
       "deprecated": false,
@@ -2723,6 +2723,17 @@
       "operation_id": "v1_semantic_catalog_api_v1_semantic_get",
       "path": "/api/v1/semantic",
       "summary": "V1 Semantic Catalog",
+      "tags": [
+        "v1 semantic layer"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The project's first metrics for each of the last days, and the first of them split up.",
+      "method": "GET",
+      "operation_id": "v1_semantic_by_day_api_v1_semantic_by_day_get",
+      "path": "/api/v1/semantic/by-day",
+      "summary": "V1 Semantic By Day",
       "tags": [
         "v1 semantic layer"
       ]

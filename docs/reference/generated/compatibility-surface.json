@@ -13857,7 +13857,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 294,
+    "http_routes": 295,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14222,6 +14222,7 @@
     "POST /api/v1/schedules/{schedule_id}/{action}",
     "GET /api/v1/search",
     "GET /api/v1/semantic",
+    "GET /api/v1/semantic/by-day",
     "POST /api/v1/semantic/compile",
     "POST /api/v1/semantic/query",
     "GET /api/v1/service-definitions",

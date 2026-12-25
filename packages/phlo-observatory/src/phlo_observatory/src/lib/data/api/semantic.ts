@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, phloApi } from './client'
+import { forAdmins } from './host'
 
 const dimensionSchema = z.object({
   name: z.string(),
@@ -53,6 +54,35 @@ const resultSchema = z.object({
   rows: z.array(z.record(z.string(), z.json())),
   has_more: z.boolean(),
 })
+const byDaySchema = z.object({
+  env: environmentSchema,
+  total: z.number().int().nonnegative(),
+  today: z.string(),
+  counted_at: z.string(),
+  metrics: z.array(
+    z.object({
+      name: z.string(),
+      label: z.string().nullable(),
+      description: z.string().nullable(),
+      days: z.array(
+        z.object({ day: z.string(), value: z.number().nullable() }),
+      ),
+      said: z.string().nullable(),
+    }),
+  ),
+  splits: z.array(
+    z.object({
+      metric: z.string(),
+      label: z.string().nullable(),
+      dimension: z.string(),
+      dimension_label: z.string().nullable(),
+      since: z.string(),
+      until: z.string(),
+      parts: z.array(z.object({ name: z.string(), value: z.number() })),
+    }),
+  ),
+})
+export type SemanticByDay = z.infer<typeof byDaySchema>
 export type SemanticCatalog = z.infer<typeof catalogSchema>
 export type SemanticMetric = z.infer<typeof metricSchema>
 export type SemanticResult = z.infer<typeof resultSchema>
@@ -82,3 +112,15 @@ export const runSemanticQuery = createServerFn({ method: 'POST' })
       timeoutMs: 60_000,
     }),
   )
+
+/** The first metrics for each of the last days. Null in `found` for someone who may not query. */
+export const getSemanticByDay = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema }))
+  .handler(async ({ data: { env } }) => ({
+    found: await forAdmins(
+      phloApi(`api/v1/semantic/by-day?env=${env}`, byDaySchema, {
+        env,
+        timeoutMs: 60_000,
+      }),
+    ),
+  }))

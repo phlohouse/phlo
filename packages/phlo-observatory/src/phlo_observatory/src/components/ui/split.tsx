@@ -10,12 +10,14 @@ import { RowButton } from '@/components/ui/table'
 const room = {
   lg: {
     list: 'lg:grid-cols-2 xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[minmax(560px,2fr)_minmax(0,3fr)]',
+    slim: 'lg:grid-cols-2 xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[560px_minmax(0,1fr)]',
     detail: 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]',
     line: 'lg:border-r lg:border-line',
     shows: 'lg:flex',
   },
   xl: {
     list: 'xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[minmax(560px,2fr)_minmax(0,3fr)]',
+    slim: 'xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[560px_minmax(0,1fr)]',
     detail:
       'xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_400px]',
     line: 'xl:border-r xl:border-line',
@@ -36,8 +38,11 @@ export function Split({
   detail?: React.ReactNode
   /** Someone picked it, so a small screen shows it instead of the list. */
   picked: boolean
-  /** Which of the two keeps its width while the other takes the rest. */
-  side?: 'list' | 'detail'
+  /**
+   * Which of the two keeps its width while the other takes the rest. A `slim` list does not
+   * grow on a wide screen, for a page with a lot to show beside it.
+   */
+  side?: 'list' | 'slim' | 'detail'
   /** The width of screen that has room for both. */
   from?: 'lg' | 'xl'
 }) {

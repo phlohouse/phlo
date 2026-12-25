@@ -178,6 +178,7 @@ _ROUTERS = [
     ("phlo_api.api.v1_terminals", "/api/v1"),
     ("phlo_api.api.v1_metrics", "/api/v1"),
     ("phlo_api.api.v1_semantic", "/api/v1"),
+    ("phlo_api.api.v1_semantic_days", "/api/v1"),
     ("phlo_api.api.v1_connect", "/api/v1"),
     ("phlo_api.api.v1_changes", "/api/v1"),
     ("phlo_api.api.v1_notebooks", "/api/v1"),

@@ -40,6 +40,9 @@ class TableResult:
     duration_ms: float | None = None
     # How many rows it wrote, where the load said so.
     rows: int | None = None
+    # How many different checks of it passed, and how many did not.
+    checks_passed: int = 0
+    checks_failed: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,11 +80,30 @@ def _rows_written(events: Iterable[Mapping[str, Any]]) -> dict[str, int]:
     return found
 
 
+def _checked(events: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, bool]]:
+    """How the checks of each table went. One that ran again counts as it went last."""
+    found: dict[str, dict[str, bool]] = {}
+    for event in events:
+        said = event.get("attributes") or {}
+        asset = (event.get("correlation") or {}).get("asset_key")
+        name, passed = said.get("check_name"), said.get("passed")
+        if event.get("event") == "quality.check" and asset and name and isinstance(passed, bool):
+            found.setdefault(asset, {})[name] = passed
+    return found
+
+
 def _record(run_id: str, events: Sequence[Mapping[str, Any]]) -> RunRecord:
     tree = build_run_tree(run_id, events)
-    rows = _rows_written(events)
+    rows, checked = _rows_written(events), _checked(events)
     tables = tuple(
-        TableResult(asset, part.status, part.last.node.duration_ms, rows.get(asset))
+        TableResult(
+            asset,
+            part.status,
+            part.last.node.duration_ms,
+            rows.get(asset),
+            checks_passed=sum(checked.get(asset, {}).values()),
+            checks_failed=sum(not passed for passed in checked.get(asset, {}).values()),
+        )
         for step in tree.steps
         for asset in step.assets
         # A step of a job that builds no table goes by its own name.
