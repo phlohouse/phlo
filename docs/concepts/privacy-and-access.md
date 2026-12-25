@@ -71,6 +71,8 @@ access_policies:
     row_filter: "country = 'GB'"
 ```
 
+Phlo can also [suggest which columns to hide](../reference/access-policies.md#find-personal-data). It goes by their names and some of their values, and you decide.
+
 The rules apply to people and their roles, so people have to sign in. See [Limit who sees which data](../guides/secure-the-stack.md#limit-who-sees-which-data).
 
 All of this is optional. A new project has none of it, so decide before you load real data about people.

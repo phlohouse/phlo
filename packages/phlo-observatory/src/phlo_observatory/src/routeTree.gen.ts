@@ -23,6 +23,7 @@ import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppNotebooksRouteImport } from './routes/_app/notebooks'
 import { Route as AppPasswordsRouteImport } from './routes/_app/passwords'
 import { Route as AppPeopleRouteImport } from './routes/_app/people'
+import { Route as AppPersonalDataRouteImport } from './routes/_app/personal-data'
 import { Route as AppQueryRouteImport } from './routes/_app/query'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppServicesRouteImport } from './routes/_app/services'
@@ -128,6 +129,11 @@ const AppPasswordsRoute = AppPasswordsRouteImport.update({
 const AppPeopleRoute = AppPeopleRouteImport.update({
   id: '/people',
   path: '/people',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPersonalDataRoute = AppPersonalDataRouteImport.update({
+  id: '/personal-data',
+  path: '/personal-data',
   getParentRoute: () => AppRoute,
 } as any)
 const AppQueryRoute = AppQueryRouteImport.update({
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/notebooks': typeof AppNotebooksRoute
   '/passwords': typeof AppPasswordsRoute
   '/people': typeof AppPeopleRoute
+  '/personal-data': typeof AppPersonalDataRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
   '/services': typeof AppServicesRoute
@@ -383,6 +390,7 @@ export interface FileRoutesByTo {
   '/notebooks': typeof AppNotebooksRoute
   '/passwords': typeof AppPasswordsRoute
   '/people': typeof AppPeopleRoute
+  '/personal-data': typeof AppPersonalDataRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
   '/services': typeof AppServicesRoute
@@ -437,6 +445,7 @@ export interface FileRoutesById {
   '/_app/notebooks': typeof AppNotebooksRoute
   '/_app/passwords': typeof AppPasswordsRoute
   '/_app/people': typeof AppPeopleRoute
+  '/_app/personal-data': typeof AppPersonalDataRoute
   '/_app/query': typeof AppQueryRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/services': typeof AppServicesRoute
@@ -492,6 +501,7 @@ export interface FileRouteTypes {
     | '/notebooks'
     | '/passwords'
     | '/people'
+    | '/personal-data'
     | '/query'
     | '/reports'
     | '/services'
@@ -543,6 +553,7 @@ export interface FileRouteTypes {
     | '/notebooks'
     | '/passwords'
     | '/people'
+    | '/personal-data'
     | '/query'
     | '/reports'
     | '/services'
@@ -596,6 +607,7 @@ export interface FileRouteTypes {
     | '/_app/notebooks'
     | '/_app/passwords'
     | '/_app/people'
+    | '/_app/personal-data'
     | '/_app/query'
     | '/_app/reports'
     | '/_app/services'
@@ -740,6 +752,13 @@ declare module '@tanstack/react-router' {
       path: '/people'
       fullPath: '/people'
       preLoaderRoute: typeof AppPeopleRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/personal-data': {
+      id: '/_app/personal-data'
+      path: '/personal-data'
+      fullPath: '/personal-data'
+      preLoaderRoute: typeof AppPersonalDataRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/query': {
@@ -1016,6 +1035,7 @@ interface AppRouteChildren {
   AppNotebooksRoute: typeof AppNotebooksRoute
   AppPasswordsRoute: typeof AppPasswordsRoute
   AppPeopleRoute: typeof AppPeopleRoute
+  AppPersonalDataRoute: typeof AppPersonalDataRoute
   AppQueryRoute: typeof AppQueryRoute
   AppReportsRoute: typeof AppReportsRoute
   AppServicesRoute: typeof AppServicesRoute
@@ -1066,6 +1086,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppNotebooksRoute: AppNotebooksRoute,
   AppPasswordsRoute: AppPasswordsRoute,
   AppPeopleRoute: AppPeopleRoute,
+  AppPersonalDataRoute: AppPersonalDataRoute,
   AppQueryRoute: AppQueryRoute,
   AppReportsRoute: AppReportsRoute,
   AppServicesRoute: AppServicesRoute,

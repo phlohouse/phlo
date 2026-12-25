@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { tabsOf } from '@/lib/data/api/assets'
 import { hiddenHere, inSql } from '@/lib/table-facts'
+import { PersonalDataOf } from '@/components/access/personal-data'
 import { AccessTab } from '@/components/assets/access'
 import { AddAuditDialog } from '@/components/assets/add-audit-dialog'
 import { BackfillDialog } from '@/components/assets/backfill-dialog'
@@ -358,7 +359,11 @@ export function TableBody(props: BodyProps) {
           data={page.access}
           opened={page.opened}
           queries={page.queries}
-        />
+        >
+          {page.access ? (
+            <PersonalDataOf env={env} table={page.access.table_name} />
+          ) : null}
+        </AccessTab>
       )
     case 'unavailable':
       return (

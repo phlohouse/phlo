@@ -41,6 +41,7 @@ from phlo.rbac.statements import (
     DropUser,
     HiddenChange,
     Mask,
+    NotPersonal,
     Privilege,
     RoleGrant,
     RowFilter,
@@ -198,7 +199,7 @@ class _Editor:
                 self._assign(change)
             case TableGrant():
                 self._grant_tables(change)
-            case Mask() | RowFilter():
+            case Mask() | RowFilter() | NotPersonal():
                 self._hide(change)
 
     # -- roles ---------------------------------------------------------------------------------
@@ -331,6 +332,15 @@ class _Editor:
     # -- tables --------------------------------------------------------------------------------
 
     def _hide(self, change: HiddenChange) -> None:
+        if not isinstance(change, NotPersonal):
+            self._check_who(change)
+        hidden = self._hidden()
+        hidden.make(change)
+        self.did += hidden.did
+        self.notes += hidden.notes
+        hidden.did, hidden.notes = [], []
+
+    def _check_who(self, change: Mask | RowFilter) -> None:
         who = change.who
         hiding = change.instead if isinstance(change, Mask) else change.only
         if who is not None and hiding is not None:
@@ -342,11 +352,6 @@ class _Editor:
                 self.notes.append(
                     f"{ROLES_FILE} does not name {_listed(unknown)}, so check how you wrote that."
                 )
-        hidden = self._hidden()
-        hidden.make(change)
-        self.did += hidden.did
-        self.notes += hidden.notes
-        hidden.did, hidden.notes = [], []
 
     def _hidden(self) -> HiddenEditor:
         self.hidden = self.hidden or HiddenEditor.of(self._root)

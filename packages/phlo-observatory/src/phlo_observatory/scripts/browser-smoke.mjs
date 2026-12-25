@@ -348,6 +348,29 @@ async function decideAccess() {
   await dialogClosed()
 }
 
+/** Has phlo look at every table, hides what it is sure of, and says that a column is fine. */
+async function hidePersonalData() {
+  const press = (name) =>
+    browser('find', 'role', 'button', 'click', '--name', name, '--exact')
+  await browser('open', `${base}/personal-data?env=staging`)
+  await browser('wait', '--text', 'went by the names of the columns')
+  await press('Look at every table')
+  await browser('wait', '--text', 'raw.till_scans')
+  await capture('01zf-personal-data')
+  await press('Hide 2 columns')
+  await browser('wait', '--text', 'EXCEPT ROLE admin;')
+  await capture('01zf-hide')
+  await press('Hide them')
+  await dialogClosed()
+  await browser('wait', '--text', '3 columns to decide about')
+  await press('staging.stg_orders')
+  await browser('wait', '--text', 'customer_name')
+  await press('Not personal data')
+  await press('Stop suggesting it')
+  await dialogClosed()
+  await browser('wait', '--text', '2 columns to decide about')
+}
+
 try {
   let ready = false
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -381,6 +404,7 @@ try {
   await changeModel()
   await lookAfter()
   await decideAccess()
+  await hidePersonalData()
   const before = fixture.requests.length
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500

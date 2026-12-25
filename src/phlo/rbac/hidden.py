@@ -21,8 +21,9 @@ from phlo.config.project_file import (
 )
 from phlo.config.yaml_blocks import render_changes
 from phlo.rbac.refused import AccessRefused
-from phlo.rbac.statements import HiddenChange, Mask, Who
+from phlo.rbac.statements import HiddenChange, Mask, NotPersonal, Who
 from phlo.security.access_policy import KEY, parse_access_policies
+from phlo.security.not_personal import NOT_PERSONAL_KEY, parse_not_personal
 
 _Entry = dict[str, Any]
 # A role or a person, such as ("roles", "analyst").
@@ -40,6 +41,12 @@ class HiddenEditor:
             name: copy.deepcopy(document[KEY])
             for name, document in files.documents.items()
             if isinstance(document.get(KEY), list)
+        }
+        # Columns that someone said are no personal data.
+        self._cleared: dict[str, list[str]] = {
+            name: list(document[NOT_PERSONAL_KEY])
+            for name, document in files.documents.items()
+            if isinstance(document.get(NOT_PERSONAL_KEY), list)
         }
         self.did: list[str] = []
         self.notes: list[str] = []
@@ -61,6 +68,10 @@ class HiddenEditor:
 
     def make(self, change: HiddenChange) -> None:
         """Make one change. Raises ``AccessRefused`` when it cannot be made."""
+        if isinstance(change, NotPersonal):
+            self._clear(change)
+            self._check()
+            return
         what = change.column if isinstance(change, Mask) else None
         instead = change.instead if isinstance(change, Mask) else change.only
         if instead is None:
@@ -87,6 +98,25 @@ class HiddenEditor:
                 if role in [*(entry.get("roles") or ()), *(entry.get("except_roles") or ())]
             }
         )
+
+    # -- what is not personal ------------------------------------------------------------------
+
+    def _clear(self, change: NotPersonal) -> None:
+        named = f"{change.table}.{change.column}"
+        said = f"{change.column} in {change.table}"
+        there = any(
+            one.lower() == named.lower() for names in self._cleared.values() for one in names
+        )
+        if not change.so:
+            if not there:
+                raise AccessRefused(f"Nobody said that {said} is no personal data.")
+            for name, names in self._cleared.items():
+                self._cleared[name] = [one for one in names if one.lower() != named.lower()]
+            self.did.append(f"phlo looks at {said} again when it looks for personal data.")
+            return
+        if not there:
+            self._cleared.setdefault(self._home(change.table), []).append(named)
+        self.did.append(f"{said} counts as no personal data now, so phlo does not suggest it.")
 
     # -- hiding --------------------------------------------------------------------------------
 
@@ -234,20 +264,25 @@ class HiddenEditor:
         says more than one for everyone else, so it goes before those.
         """
         table = str(entry["table"])
-        home = next(
-            (
-                name
-                for name, entries in self._lists.items()
-                if any(_about(e, table) for e in entries)
-            ),
-            f"{ACCESS_TABLES}/{table}.yaml",
-        )
-        entries = self._lists.setdefault(home, [])
+        entries = self._lists.setdefault(self._home(table), [])
         at = next(
             (i for i, one in enumerate(entries) if _about(one, table) and _is_but(one)),
             len(entries),
         )
         entries.insert(len(entries) if _is_but(entry) else at, entry)
+
+    def _home(self, table: str) -> str:
+        """The file with what is there about ``table``, or a new one for it."""
+        prefix = f"{table}.".lower()
+        return next(
+            (
+                name
+                for name in [*self._lists, *self._cleared]
+                if any(_about(entry, table) for entry in self._lists.get(name, ()))
+                or any(one.lower().startswith(prefix) for one in self._cleared.get(name, ()))
+            ),
+            f"{ACCESS_TABLES}/{table}.yaml",
+        )
 
     def _join(self, table: str) -> None:
         """Make one entry of those that hide the same from different people."""
@@ -278,13 +313,13 @@ class HiddenEditor:
 
     def _texts(self) -> dict[str, str]:
         texts = dict(self._files.texts)
-        for name, entries in self._lists.items():
+        for name in dict.fromkeys([*self._lists, *self._cleared]):
             document = self._files.documents.get(name, {})
-            if entries == document.get(KEY, []):
+            now = {KEY: self._lists.get(name, []), NOT_PERSONAL_KEY: self._cleared.get(name, [])}
+            if all(value == document.get(key, []) for key, value in now.items()):
                 continue
-            updated = {key: value for key, value in document.items() if key != KEY or entries}
-            if entries:
-                updated[KEY] = entries
+            updated = {key: value for key, value in document.items() if now.get(key, True)}
+            updated |= {key: value for key, value in now.items() if value}
             if name in texts:
                 texts[name] = render_changes(texts[name], updated)
             else:
@@ -297,6 +332,7 @@ class HiddenEditor:
         try:
             self._after = ProjectFiles.parse(self._texts()).document
             parse_access_policies(self._after)
+            parse_not_personal(self._after)
         except ValueError as exc:
             raise AccessRefused(str(exc)) from exc
 
