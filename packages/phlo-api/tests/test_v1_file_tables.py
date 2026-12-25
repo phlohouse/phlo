@@ -33,7 +33,7 @@ class Store:
 
 
 # The fixture stands in for it.
-_RELOAD = file_tables._reload
+_RELOAD = file_tables.reload_project
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def lake(monkeypatch, tmp_path):
         "create_workflow_with_provider",
         lambda **kwargs: author_csv_table(kwargs["project_root"], kwargs["values"]),
     )
-    monkeypatch.setattr(file_tables, "_reload", reload)
+    monkeypatch.setattr(file_tables, "reload_project", reload)
     monkeypatch.setattr(file_tables, "_removal_store", lambda: store)
     monkeypatch.setattr(engine_columns, "read_columns", AsyncMock(return_value={}))
     monkeypatch.setattr(v1_assets, "_assets", AsyncMock(return_value=[]))

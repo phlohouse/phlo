@@ -324,11 +324,15 @@ const checksSchema = z.object({
     }),
   ),
 })
-const actionResponseSchema = z.object({
+const backfillResponseSchema = z.object({
   env: environmentSchema,
   asset_id: z.string(),
   nessie_ref: z.string(),
-  result: z.record(z.string(), z.json()),
+  result: z.object({
+    accepted: z.boolean(),
+    message: z.string().nullish(),
+    details: z.object({ run_ids: z.array(z.string()).nullish() }).nullish(),
+  }),
 })
 const auditRuleSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('not_null'), column: z.string().min(1) }),
@@ -356,6 +360,8 @@ const auditProposalSchema = z.object({
   failure_policy: z.enum(['block', 'warn']),
   schema_digest: z.string().nullable(),
   table_relation: z.string().nullable(),
+  can_save: z.boolean(),
+  can_open_pull_request: z.boolean(),
 })
 export type ApiAsset = z.infer<typeof assetSchema>
 export type ApiAssetDetail = z.infer<typeof assetDetailSchema>
@@ -371,7 +377,6 @@ const auditTestSchema = z.object({
   source_digest: z.string(),
   env: environmentSchema,
   nessie_ref: z.string(),
-  engine: z.literal('trino'),
   executed_at: z.string(),
   rows_checked: z.number().int().min(0).max(100),
   sampled: z.boolean(),
@@ -776,7 +781,6 @@ export const backfillAsset = createServerFn({ method: 'POST' })
       env: environmentSchema,
       id: z.string().min(1),
       job_name: z.string().min(1),
-      partition_set_name: z.string().min(1),
       selection: z.enum(['explicit', 'latest', 'all']),
       partitions: z.array(z.string().min(1)).max(500),
       idempotency_key: z.string().uuid(),
@@ -786,12 +790,11 @@ export const backfillAsset = createServerFn({ method: 'POST' })
   .handler(({ data }) =>
     phloApi(
       `api/v1/assets/${encodeURIComponent(data.id)}/backfill?env=${data.env}`,
-      actionResponseSchema,
+      backfillResponseSchema,
       {
         env: data.env,
         body: {
           job_name: data.job_name,
-          partition_set_name: data.partition_set_name,
           selection: data.selection,
           partitions: data.selection === 'explicit' ? data.partitions : [],
           dry_run: false,
@@ -832,16 +835,6 @@ export const createAuditProposal = createServerFn({ method: 'POST' })
     ),
   )
 
-export const getAuditProposal = createServerFn({ method: 'GET' })
-  .validator(auditProposalRequest)
-  .handler(({ data }) =>
-    phloApi(
-      `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}?env=${data.env}`,
-      auditProposalSchema,
-      { env: data.env },
-    ),
-  )
-
 export const testAuditProposal = createServerFn({ method: 'POST' })
   .validator(auditProposalRequest)
   .handler(({ data }) =>
@@ -849,6 +842,18 @@ export const testAuditProposal = createServerFn({ method: 'POST' })
       `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}/test?env=${data.env}`,
       auditTestSchema,
       { env: data.env, method: 'POST', timeoutMs: 30000 },
+    ),
+  )
+
+/** Put the check in the project. It runs with the table's next load. */
+export const saveAuditProposal = createServerFn({ method: 'POST' })
+  .validator(auditProposalRequest)
+  .handler(({ data }) =>
+    phloApi(
+      `api/v1/assets/${encodeURIComponent(data.id)}/audits/${data.proposal_id}/save?env=${data.env}`,
+      z.object({ file_path: z.string() }),
+      // The orchestrator may read the whole project again.
+      { env: data.env, method: 'POST', timeoutMs: 90_000 },
     ),
   )
 

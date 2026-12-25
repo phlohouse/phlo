@@ -17,6 +17,7 @@ from phlo.helpers.testing import FakeRuntimeContext
 
 from phlo_transform import assets as assets_module
 from phlo_transform.assets import (
+    _check_words,
     _column_lineage_metadata,
     adapter_args,
     adapter_invocation,
@@ -53,6 +54,13 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     assert specs[1].metadata["transform_test_names"] == ["analytics.orders.generated.not_null_id"]
     assert specs[1].checks[0].name == "analytics_orders_generated_not_null_id"
     assert specs[1].checks[0].description == "id is never empty"
+
+
+def test_a_check_on_several_columns_names_each_of_them() -> None:
+    words = _check_words("gold.sales.generated.unique_city_sold_on", ("sold_on", "city"))
+
+    assert words == "No two rows have the same sold_on and city"
+    assert _check_words("gold.sales.generated.unique_sold_on", ("sold_on",)).endswith("sold_on")
 
 
 def test_logical_keys_keep_the_namespace(

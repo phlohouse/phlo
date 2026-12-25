@@ -173,6 +173,7 @@ _ROUTERS = [
     ("phlo_api.api.v1_uploads", "/api/v1"),
     ("phlo_api.api.v1_upload_ingestion", "/api/v1"),
     ("phlo_api.api.v1_file_tables", "/api/v1"),
+    ("phlo_api.api.v1_saved_checks", "/api/v1"),
     ("phlo_api.api.v1_dropped_tables", "/api/v1"),
     ("phlo_api.api.v1_loads", "/api/v1"),
     ("phlo_api.api.v1_host_jobs", "/api/v1"),

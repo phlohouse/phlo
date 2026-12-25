@@ -425,7 +425,7 @@ LEGACY_REPLACEMENTS: dict[str, tuple[tuple[str, ...], str]] = {
     ),
     "POST /api/observatory/assets/{asset_id}/backfill": (
         ("POST /api/v1/assets/{asset_id}/backfill",),
-        "Requires `env`, `job_name`, `partition_set_name` and an idempotency key. "
+        "Requires `env`, `job_name` and an idempotency key. "
         "A live backfill requires `confirmed: true`.",
     ),
     "GET /api/observatory/assets/{asset_id}/materializations": (

@@ -311,6 +311,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_asset_audit_proposal",
             "v1_asset_audit_proposal_detail",
             "v1_asset_audit_proposal_test",
+            "v1_asset_audit_proposal_save",
             "v1_asset_audit_proposal_pull_request",
         ),
         action=CanonicalAction.ASSET_MANAGE.value,

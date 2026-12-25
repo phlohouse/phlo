@@ -1,6 +1,8 @@
 /** Collects and validates an asset backfill request. */
 import * as React from 'react'
+import { Link } from '@tanstack/react-router'
 import { formatJobLabel } from '@/lib/utils'
+import { errorWords } from '@/lib/words'
 import { backfillAsset } from '@/lib/data/api/assets'
 import { Mono } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
@@ -15,7 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input, Textarea } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Said } from '@/components/ui/notice'
@@ -26,175 +28,45 @@ type State =
   | { kind: 'idle' }
   | { kind: 'pending' }
   | { kind: 'failed'; message: string }
-  | { kind: 'accepted'; ref: string; evidence: string }
+  | {
+      kind: 'accepted'
+      started: boolean
+      message?: string
+      runs: Array<string>
+    }
 
 type Selection = 'explicit' | 'latest' | 'all'
+const selections = [
+  { value: 'explicit', label: 'The ones I name' },
+  { value: 'latest', label: 'The newest' },
+  { value: 'all', label: 'All of them' },
+] satisfies Array<{ value: Selection; label: string }>
 
-function backfillRequestValid(
-  confirmed: boolean,
-  job: string,
-  partitionSet: string,
-  selection: Selection,
-  partitions: Array<string>,
-) {
-  return (
-    confirmed &&
-    Boolean(job) &&
-    Boolean(partitionSet) &&
-    (selection !== 'explicit' || partitions.length > 0)
-  )
-}
-
-function BackfillRequestFields({
-  job,
-  setJob,
-  jobs,
-  partitionSet,
-  setPartitionSet,
-  selection,
-  setSelection,
-  partitionText,
-  setPartitionText,
-  confirmed,
-  setConfirmed,
-  locked,
-  hidden,
-  env,
-}: {
-  job: string
-  setJob: (job: string) => void
-  jobs: Array<string>
-  partitionSet: string
-  setPartitionSet: (partitionSet: string) => void
-  selection: Selection
-  setSelection: (selection: Selection) => void
-  partitionText: string
-  setPartitionText: (partitionText: string) => void
-  confirmed: boolean
-  setConfirmed: (confirmed: boolean) => void
-  locked: boolean
-  hidden: boolean
-  env: Env
-}) {
-  return (
-    <div className={hidden ? 'hidden' : 'flex flex-col gap-[18px]'}>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field>
-          <FieldLabel>Job</FieldLabel>
-          {locked ? (
-            <div className="flex h-9 items-center rounded-lg border border-input bg-card px-3 opacity-50">
-              <Mono>{formatJobLabel(job)}</Mono>
-            </div>
-          ) : (
-            <Select
-              value={job}
-              onValueChange={setJob}
-              className="font-mono text-[13px]"
-              options={jobs.map((name) => ({
-                value: name,
-                label: formatJobLabel(name),
-              }))}
-            />
-          )}
-        </Field>
-        <Field>
-          <FieldLabel>Partition set</FieldLabel>
-          <Input
-            required
-            value={partitionSet}
-            disabled={locked}
-            onChange={(e) => setPartitionSet(e.target.value)}
-            placeholder="orders_daily"
-            className="font-mono text-[13px]"
-          />
-        </Field>
-      </div>
-      <Field>
-        <FieldLabel>Selection</FieldLabel>
-        {locked ? (
-          <div className="text-[13.5px] text-muted-foreground">
-            {selection === 'explicit'
-              ? 'Explicit keys'
-              : selection === 'latest'
-                ? 'Latest partition'
-                : 'All partitions'}
-          </div>
-        ) : (
-          <Segmented
-            value={selection}
-            onValueChange={setSelection}
-            className="self-start"
-            options={[
-              { value: 'explicit', label: 'Explicit keys' },
-              { value: 'latest', label: 'Latest partition' },
-              { value: 'all', label: 'All partitions' },
-            ]}
-          />
-        )}
-      </Field>
-      {selection === 'explicit' ? (
-        <Field>
-          <FieldLabel>Partition keys</FieldLabel>
-          <Textarea
-            required
-            value={partitionText}
-            disabled={locked}
-            onChange={(e) => setPartitionText(e.target.value)}
-            rows={4}
-            placeholder="One key per line or comma-separated"
-            className="font-mono text-[13px]"
-          />
-          <FieldDescription>
-            One key per line or comma-separated.
-          </FieldDescription>
-        </Field>
-      ) : null}
-      <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
-        Cost, bytes, duration, and workload estimates are unavailable. The API
-        validates the partition set before submitting.
-      </p>
-      <CheckLine
-        checked={confirmed}
-        disabled={locked}
-        onCheckedChange={setConfirmed}
-      >
-        I confirm this real backfill in {env}.
-      </CheckLine>
-    </div>
-  )
-}
-
-export function BackfillDialog({
-  open,
-  onClose,
-  assetId,
-  env,
-  jobs,
-}: {
+type BackfillDialogProps = {
   open: boolean
   onClose: () => void
   assetId: string
   env: Env
   jobs: Array<string>
-}) {
+  /** Told which runs were started. */
+  onStarted?: (runs: Array<string>) => void
+}
+
+export function BackfillDialog(props: BackfillDialogProps) {
   const [explicit, setExplicit] = React.useState(false)
   if (explicit)
     return (
-      <ExplicitPartitionBackfillDialog
-        open={open}
-        onClose={onClose}
-        assetId={assetId}
-        env={env}
-        jobs={jobs}
+      <NamedPartsDialog
+        {...props}
+        onClose={() => {
+          setExplicit(false)
+          props.onClose()
+        }}
       />
     )
   return (
     <MaterializeDialog
-      open={open}
-      onClose={onClose}
-      assetId={assetId}
-      env={env}
-      jobs={jobs}
+      {...props}
       modes={['latest', 'backfill']}
       initialMode="backfill"
       onExplicitPartitions={() => setExplicit(true)}
@@ -202,79 +74,70 @@ export function BackfillDialog({
   )
 }
 
-function ExplicitPartitionBackfillDialog({
+function NamedPartsDialog({
   open,
   onClose,
   assetId,
   env,
   jobs,
-}: {
-  open: boolean
-  onClose: () => void
-  assetId: string
-  env: Env
-  jobs: Array<string>
-}) {
+  onStarted,
+}: BackfillDialogProps) {
   const [job, setJob] = React.useState(jobs[0] ?? '')
-  const [partitionSet, setPartitionSet] = React.useState('')
   const [selection, setSelection] = React.useState<Selection>('explicit')
-  const [partitionText, setPartitionText] = React.useState('')
+  const [text, setText] = React.useState('')
   const [confirmed, setConfirmed] = React.useState(false)
   const [state, setState] = React.useState<State>({ kind: 'idle' })
   const key = React.useRef<string | null>(null)
   const submitting = React.useRef(false)
-  const intent = `${job}:${partitionSet}:${selection}:${partitionText}`
-  const storageKey = `phlo:backfill:${env}:${assetId}:${intent}`
-  const partitions = partitionText
+  const storageKey = `phlo:backfill:${env}:${assetId}:${job}:${selection}:${text}`
+  const partitions = text
     .split(/[\n,]/)
     .map((value) => value.trim())
     .filter(Boolean)
-  const requestValid = backfillRequestValid(
-    confirmed,
-    job,
-    partitionSet,
-    selection,
-    partitions,
-  )
+  const valid =
+    confirmed &&
+    Boolean(job) &&
+    (selection !== 'explicit' || partitions.length > 0)
+  const again = () => {
+    sessionStorage.removeItem(storageKey)
+    key.current = null
+    setConfirmed(false)
+    setState({ kind: 'idle' })
+  }
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (submitting.current || state.kind === 'accepted' || !requestValid) return
+    if (submitting.current || state.kind === 'accepted' || !valid) return
     submitting.current = true
     setState({ kind: 'pending' })
     try {
       key.current ??= sessionStorage.getItem(storageKey) ?? crypto.randomUUID()
       sessionStorage.setItem(storageKey, key.current)
-      const response = await backfillAsset({
+      const { result } = await backfillAsset({
         data: {
           env,
           id: assetId,
           job_name: job,
-          partition_set_name: partitionSet,
           selection,
           partitions,
           idempotency_key: key.current,
           confirmed: true,
         },
       })
+      const runs = result.details?.run_ids ?? []
       setState({
         kind: 'accepted',
-        ref: response.nessie_ref,
-        evidence: JSON.stringify(response.result, null, 2),
+        started: result.accepted,
+        message: result.message ?? undefined,
+        runs,
       })
+      if (result.accepted) onStarted?.(runs)
     } catch (error) {
-      setState({
-        kind: 'failed',
-        message:
-          error instanceof Error ? error.message : 'Backfill request failed.',
-      })
+      setState({ kind: 'failed', message: errorWords(error) })
     } finally {
       submitting.current = false
     }
   }
-  const locked =
-    key.current !== null ||
-    state.kind === 'pending' ||
-    state.kind === 'accepted'
+  const locked = key.current !== null || state.kind === 'pending'
   return (
     <Dialog
       open={open}
@@ -290,30 +153,72 @@ function ExplicitPartitionBackfillDialog({
           <DialogHeader className="shrink-0">
             <DialogTitle>Load older days</DialogTitle>
             <DialogDescription>
-              <Mono>{assetId}</Mono> · pinned to {env}
+              <Mono>{assetId}</Mono> · {env}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
-            <BackfillRequestFields
-              job={job}
-              setJob={setJob}
-              jobs={jobs}
-              partitionSet={partitionSet}
-              setPartitionSet={setPartitionSet}
-              selection={selection}
-              setSelection={setSelection}
-              partitionText={partitionText}
-              setPartitionText={setPartitionText}
-              confirmed={confirmed}
-              setConfirmed={setConfirmed}
-              locked={locked}
-              hidden={state.kind === 'accepted'}
-              env={env}
-            />
+            {state.kind === 'accepted' ? (
+              <Outcome state={state} env={env} onAgain={again} />
+            ) : (
+              <>
+                {jobs.length > 1 ? (
+                  <Field>
+                    <FieldLabel htmlFor="bf-job">How to run it</FieldLabel>
+                    <Select
+                      id="bf-job"
+                      value={job}
+                      disabled={locked}
+                      onValueChange={setJob}
+                      options={jobs.map((name) => ({
+                        value: name,
+                        label: formatJobLabel(name),
+                      }))}
+                    />
+                  </Field>
+                ) : null}
+                <Field>
+                  <FieldLabel>Which days or parts</FieldLabel>
+                  <Segmented
+                    aria-label="Which days or parts"
+                    value={selection}
+                    onValueChange={(value) => {
+                      if (!locked) setSelection(value)
+                    }}
+                    className="self-start"
+                    options={selections}
+                  />
+                </Field>
+                {selection === 'explicit' ? (
+                  <Field>
+                    <FieldLabel htmlFor="bf-parts">Their names</FieldLabel>
+                    <Textarea
+                      id="bf-parts"
+                      required
+                      value={text}
+                      disabled={locked}
+                      onChange={(event) => setText(event.target.value)}
+                      rows={4}
+                      placeholder="2026-01-31"
+                      className="font-mono text-[13px]"
+                    />
+                    <FieldDescription>
+                      One on each line, or with commas between them, at most
+                      500.
+                    </FieldDescription>
+                  </Field>
+                ) : null}
+                <CheckLine
+                  checked={confirmed}
+                  disabled={locked}
+                  onCheckedChange={setConfirmed}
+                >
+                  Yes, change {env}.
+                </CheckLine>
+              </>
+            )}
             {state.kind === 'failed' ? (
               <Said tone="bad" as="div">
-                {state.message} Retry reuses the same operation key; inspect run
-                history if the response was lost.
+                {state.message} Trying again never runs it twice.{' '}
                 <Button
                   type="button"
                   variant="outline"
@@ -323,34 +228,7 @@ function ExplicitPartitionBackfillDialog({
                     setState({ kind: 'idle' })
                   }}
                 >
-                  Edit request
-                </Button>
-              </Said>
-            ) : null}
-            {state.kind === 'accepted' ? (
-              <Said tone="info" as="div" className="flex flex-col gap-2">
-                <p className="m-0 break-all">
-                  {job} ·{' '}
-                  {selection === 'explicit'
-                    ? partitions.join(', ')
-                    : `${selection} partitions`}{' '}
-                  · {env}
-                </p>
-                API response on ref {state.ref}. Acceptance is not completion.
-                <pre className="shrink-0 overflow-auto rounded-lg bg-sunken p-3 text-xs">
-                  {state.evidence}
-                </pre>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    sessionStorage.removeItem(storageKey)
-                    key.current = null
-                    setConfirmed(false)
-                    setState({ kind: 'idle' })
-                  }}
-                >
-                  New backfill
+                  Change something
                 </Button>
               </Said>
             ) : null}
@@ -371,20 +249,62 @@ function ExplicitPartitionBackfillDialog({
               size="lg"
               className="h-10 sm:h-9"
               disabled={
-                !requestValid ||
-                state.kind === 'pending' ||
-                state.kind === 'accepted'
+                !valid || state.kind === 'pending' || state.kind === 'accepted'
               }
             >
               {state.kind === 'pending'
-                ? 'Submitting…'
+                ? 'Starting…'
                 : state.kind === 'failed'
-                  ? 'Retry request'
-                  : 'Start backfill'}
+                  ? 'Try again'
+                  : 'Load these days'}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** A few runs by name; with more, all of them are on Runs. */
+const LINKS = 5
+
+function Outcome({
+  state,
+  env,
+  onAgain,
+}: {
+  state: Extract<State, { kind: 'accepted' }>
+  env: Env
+  onAgain: () => void
+}) {
+  const shown = state.runs.slice(0, LINKS)
+  return (
+    <Said
+      tone={state.started ? 'info' : 'bad'}
+      as="div"
+      className="flex flex-col gap-2"
+    >
+      {state.started
+        ? 'It has started. It isn’t done yet: follow it in the runs.'
+        : (state.message ?? 'It did not start.')}
+      {shown.map((run) => (
+        <Link
+          key={run}
+          to="/runs/$runId"
+          params={{ runId: run }}
+          search={{ env }}
+        >
+          See the run {run.slice(0, 8)}
+        </Link>
+      ))}
+      {state.runs.length > shown.length || !shown.length ? (
+        <Link to="/runs" search={{ env }}>
+          See all runs
+        </Link>
+      ) : null}
+      <Button type="button" variant="outline" onClick={onAgain}>
+        Load other days
+      </Button>
+    </Said>
   )
 }

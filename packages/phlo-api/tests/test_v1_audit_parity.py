@@ -8,9 +8,10 @@ from unittest.mock import Mock
 import duckdb
 import pytest
 from phlo.capabilities import get_capability_registry
+from phlo.config.project import clear_config_cache
 from test_v1_api import client as client
 
-from phlo_api.api import v1_assets
+from phlo_api.api import v1_assets, v1_saved_checks
 from phlo_api.api.v1_audit_proposals import (
     AssetAuditProposalRequest,
     evaluate_audit_rules,
@@ -75,12 +76,14 @@ def test_generated_check_policy_reaches_real_runtime(policy, severity, blocking)
         assert result.severity == severity
         assert result.metadata["total_count"] == 4
         rows = connection.execute("SELECT * FROM warehouse.orders").fetchdf().to_dict("records")
-        evaluated = evaluate_audit_rules(_rules(), rows, ["id", "amount"])
+        evaluated = evaluate_audit_rules(_rules(), rows, {"id": "bigint", "amount": "integer"})
         assert [item.failure_count for item in evaluated] == [1, 2, 2]
         assert [item.passed for item in evaluated] == [False, False, False]
         # Both inclusive boundaries pass; asymmetric outside values fail above.
         clean = evaluate_audit_rules(
-            _rules(), [{"id": 5, "amount": -7}, {"id": 8, "amount": 23}], ["id", "amount"]
+            _rules(),
+            [{"id": 5, "amount": "-7.00"}, {"id": 8, "amount": "23.00"}],
+            {"id": "bigint", "amount": "decimal(10,2)"},
         )
         assert all(item.passed for item in clean)
         assert [item.failure_count for item in clean] == [0, 0, 0]
@@ -157,6 +160,12 @@ def test_proposal_dry_run_scope_coverage_and_stale_publication(client, tmp_path,
         ).status_code
         == 422
     )
+    # A range is for numbers.
+    asset.columns[1].type = "varchar"
+    text = http.post(base + "?env=prod", json=body, headers=headers)
+    assert text.status_code == 422
+    assert "amount holds no numbers (varchar)" in text.text
+    asset.columns[1].type = "double"
     # Selected definition/schema scope is sufficient; no materialization is required.
     asset.history_scoped = False
     proposal = http.post(base + "?env=prod", json=body, headers=headers).json()
@@ -172,7 +181,7 @@ def test_proposal_dry_run_scope_coverage_and_stale_publication(client, tmp_path,
     assert execution.status_code == 200, execution.text
     result = execution.json()
     assert result["rows_checked"] == 100 and result["sampled"] is True and result["passed"] is True
-    assert result["engine"] == "trino" and result["nessie_ref"] == "main"
+    assert result["nessie_ref"] == "main"
     assert datetime.fromisoformat(result["executed_at"]).tzinfo is not None
     assert queried == [
         ('SELECT * FROM "test_catalog"."warehouse"."orders" LIMIT 101', "test_catalog", 100)
@@ -220,3 +229,79 @@ def test_proposal_dry_run_scope_coverage_and_stale_publication(client, tmp_path,
     )
     assert response.status_code == 409
     connection.close()
+
+
+def test_a_check_is_saved_in_the_project_unless_that_is_reviewed(client, tmp_path, monkeypatch):
+    http, *_ = client
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "required")
+    monkeypatch.setenv("PHLO_V1_ACTIONS_SINGLE_REPLICA", "1")
+    monkeypatch.setenv("PHLO_V1_ACTIONS_SINGLE_PROCESS", "1")
+    monkeypatch.setenv(
+        "PHLO_API_TOKENS", '{"writer":{"subject":"alice","scopes":["project:write"]}}'
+    )
+    asset = v1_assets.AssetDetail(
+        id="orders",
+        key=["orders"],
+        description=None,
+        compute_kind="sql",
+        group_name=None,
+        is_source=False,
+        dependencies=[],
+        last_materialization_at=None,
+        last_run_id=None,
+        relation="raw.orders",
+        columns=[v1_assets.AssetColumn(name="id", type="bigint", description=None)],
+        schema_observed_at=None,
+    )
+    reloads = []
+
+    async def assets(*args, **kwargs):
+        return [asset]
+
+    async def detail(*args, **kwargs):
+        return asset
+
+    async def reload(location):
+        reloads.append(location)
+
+    monkeypatch.setattr(v1_assets, "_assets", assets)
+    monkeypatch.setattr(v1_assets, "v1_asset_detail", detail)
+    monkeypatch.setattr(v1_saved_checks, "reload_project", reload)
+    base = "/api/v1/assets/orders/audits"
+
+    def propose(kind="not_null"):
+        body = {
+            "check_name": "always_an_id",
+            "rules": [{"kind": kind, "column": "id"}],
+            "idempotency_key": f"{kind}-{len(reloads)}",
+        }
+        return http.post(
+            base + "?env=prod", json=body, headers={"Authorization": "Bearer writer"}
+        ).json()
+
+    def save(proposal):
+        return http.post(
+            f"{base}/{proposal['proposal_id']}/save?env=prod",
+            headers={"Authorization": "Bearer writer"},
+        )
+
+    proposal = propose()
+    assert proposal["can_save"] is True and proposal["can_open_pull_request"] is False
+    saved = save(proposal)
+    assert saved.status_code == 200, saved.text
+    path = tmp_path / saved.json()["file_path"]
+    assert path.read_text() == proposal["source"]
+    assert save(proposal).status_code == 200
+    assert len(reloads) == 1
+
+    other = save(propose("unique"))
+    assert other.status_code == 409 and "already has a check" in other.text
+    assert path.read_text() == proposal["source"]
+
+    path.unlink()
+    (tmp_path / "phlo.yaml").write_text("name: shop\nchanges:\n  review: required\n")
+    clear_config_cache()
+    assert propose()["can_save"] is False
+    assert save(proposal).status_code == 409
+    assert not path.exists()

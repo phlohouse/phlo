@@ -259,7 +259,7 @@ def _said(exc: Exception) -> str:
     return str(exc)
 
 
-def _write(path: Path, data: bytes) -> None:
+def write_file(path: Path, data: bytes) -> None:
     """Put the whole file there at once: a load may be reading it."""
     path.parent.mkdir(parents=True, exist_ok=True)
     # In the same folder, because the API may see each folder as a disk of its own.
@@ -276,7 +276,7 @@ def _write(path: Path, data: bytes) -> None:
 
 
 def _save(spec: CsvTable) -> None:
-    _write(project_root() / contract_path(spec.table), contract_text(spec).encode())
+    write_file(project_root() / contract_path(spec.table), contract_text(spec).encode())
 
 
 def _changed(spec: CsvTable, **changes: Any) -> CsvTable:
@@ -429,7 +429,7 @@ def _view(request: Request, env: Environment, spec: CsvTable) -> FileTable:
 # -- the orchestrator and the table store ----------------------------------------------------
 
 
-async def _reload(location: str, *, gone: str | None = None) -> None:
+async def reload_project(location: str, *, gone: str | None = None) -> None:
     """Have the orchestrator read the project again, and what is kept here with it.
 
     An orchestrator that watches the files itself needs a moment. With ``gone``
@@ -588,7 +588,7 @@ async def v1_file_table_create(
                 f"{spec.folder} already has files in it. Move them, or choose another name."
             )
         first = folder / record.filename
-        await asyncio.to_thread(_write, first, data)
+        await asyncio.to_thread(write_file, first, data)
         try:
             contents = await asyncio.to_thread(read_csv_table, project_root(), spec)
             if contents.problem_count:
@@ -605,7 +605,7 @@ async def v1_file_table_create(
                 contribution_id=kind["id"],
                 values={"csv_table": spec.model_dump(by_alias=True, mode="json")},
             )
-            await _reload(target.dagster_location)
+            await reload_project(target.dagster_location)
         except BaseException as exc:
             # Nothing half made is left in the project.
             first.unlink(missing_ok=True)
@@ -694,7 +694,7 @@ async def v1_file_table_schedule(
         spec = _changed(before, schedule=payload.schedule)
         _save(spec)
         try:
-            await _reload(target.dagster_location)
+            await reload_project(target.dagster_location)
         except BaseException:
             _save(before)
             raise
@@ -753,7 +753,7 @@ async def _add_file(
         path = folder_path(project_root(), spec) / name
         if path.exists() and not replace:
             raise ConflictError(f"{spec.folder} already has a file called {name}.")
-        await asyncio.to_thread(_write, path, data)
+        await asyncio.to_thread(write_file, path, data)
     _audited(
         request,
         "file_table.add_file",
@@ -839,7 +839,7 @@ async def v1_file_table_undo(request: Request, table: str, env: Environment = Qu
             )
         kept = await asyncio.to_thread(_keep_files, spec)
         _forget(table)
-        await _reload(target.dagster_location, gone=asset_id)
+        await reload_project(target.dagster_location, gone=asset_id)
     engine_columns.forget()
     result = TakenBack(table=table, table_removed=removed, files_kept=kept)
     _audited(request, "file_table.undo", table, {}, result.model_dump())

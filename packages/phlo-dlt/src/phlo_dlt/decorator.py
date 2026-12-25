@@ -653,7 +653,7 @@ def phlo_ingestion(
                     name=PANDERA_CONTRACT_CHECK_NAME,
                     asset_key=table_config.ingestion_asset_key,
                     blocking=bool(strict_validation),
-                    description=f"Pandera schema contract for {table_config.table_name}",
+                    description="Every row fits the table's description",
                 )
             )
         if table_config.rejected_rows is not None:

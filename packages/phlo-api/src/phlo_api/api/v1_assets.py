@@ -28,6 +28,7 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_WAP_QUEUE,
 )
 from phlo.capabilities.sql_write import person_of
+from phlo.config.project import load_project_model
 from phlo.descriptions import described, project_descriptions
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
@@ -47,12 +48,14 @@ from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.api.v1_audit_proposals import (
     AssetAuditProposal,
     AssetAuditProposalRequest,
+    AssetAuditProposalView,
     AssetAuditTestResult,
     audit_schema_digest,
     create_audit_proposal,
     evaluate_audit_rules,
     generate_check_file,
     get_audit_proposal,
+    require_fitting_rules,
 )
 from phlo_api.api.v1_git_review import (
     AssetAuditDraftPullRequest,
@@ -65,7 +68,12 @@ from phlo_api.api.v1_git_review import (
 )
 from phlo_api.api.v1_query import QuerySessionView, start_exact_asset_count
 from phlo_api.data_changes import DeclaredTable
-from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+from phlo_api.errors import (
+    BackendUnavailableError,
+    BadGatewayError,
+    NotFoundError,
+    UnprocessableInputError,
+)
 from phlo_api.exported_files import Exported
 from phlo_api.kept import Kept
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
@@ -641,7 +649,6 @@ class MaterializeAssetAction(WireModel):
 
 class BackfillAssetAction(WireModel):
     job_name: str = Field(min_length=1)
-    partition_set_name: str = Field(min_length=1)
     selection: Literal["explicit", "latest", "all"] = "explicit"
     partitions: list[str] = Field(default_factory=list, max_length=500)
     dry_run: bool = True
@@ -2127,13 +2134,15 @@ async def v1_asset_preview(
     return preview
 
 
-@router.post("/assets/{asset_id:path}/audits", response_model=AssetAuditProposal, status_code=202)
+@router.post(
+    "/assets/{asset_id:path}/audits", response_model=AssetAuditProposalView, status_code=202
+)
 async def v1_asset_audit_proposal(
     request: Request,
     asset_id: str,
     payload: AssetAuditProposalRequest,
     env: Environment = Query(),
-) -> AssetAuditProposal:
+) -> AssetAuditProposalView:
     """Propose a new quality check as a change to review. Nothing is installed."""
     from phlo_api.api.operation_controls import (
         IdempotencyConflict,
@@ -2165,6 +2174,7 @@ async def v1_asset_audit_proposal(
             status_code=422,
             detail={"error": "unknown_asset_columns", "columns": unknown_columns},
         )
+    require_fitting_rules(payload.rules, {column.name: column.type for column in detail.columns})
     try:
         file_path, source = generate_check_file(
             matches[0].key,
@@ -2251,18 +2261,18 @@ async def v1_asset_audit_proposal(
         ),
     )
     try:
-        return AssetAuditProposal.model_validate_json(json.dumps(outcome))
+        return _proposal_view(AssetAuditProposal.model_validate_json(json.dumps(outcome)))
     except (TypeError, ValueError) as exc:
         raise BackendUnavailableError("Persisted audit proposal is invalid.") from exc
 
 
-@router.get("/assets/{asset_id:path}/audits/{proposal_id}", response_model=AssetAuditProposal)
+@router.get("/assets/{asset_id:path}/audits/{proposal_id}", response_model=AssetAuditProposalView)
 async def v1_asset_audit_proposal_detail(
     request: Request,
     asset_id: str,
     proposal_id: str,
     env: Environment = Query(),
-) -> AssetAuditProposal:
+) -> AssetAuditProposalView:
     """Read a proposed quality check."""
     from phlo_api.api.operation_controls import project_root, require_scope
 
@@ -2279,7 +2289,25 @@ async def v1_asset_audit_proposal_detail(
         or proposal.nessie_ref != target.nessie_ref
     ):
         raise NotFoundError("Audit proposal was not found.")
-    return proposal
+    return _proposal_view(proposal)
+
+
+def _proposal_view(proposal: AssetAuditProposal) -> AssetAuditProposalView:
+    """With the ways to get it into the project: at once, by a pull request, or neither."""
+    from phlo_api.api.operation_controls import project_root
+
+    try:
+        project_git_review_config()
+        pull_requests = True
+    except GitReviewUnavailable:
+        pull_requests = False
+    reviewed = load_project_model(project_root()).changes.review == "required"
+    return AssetAuditProposalView(
+        **proposal.model_dump(),
+        # A check that takes the place of another one is signed for.
+        can_save=not reviewed and bool(proposal.rules) and proposal.previous_source is None,
+        can_open_pull_request=pull_requests,
+    )
 
 
 async def _require_current_audit_schema(
@@ -2320,9 +2348,11 @@ async def v1_asset_audit_proposal_test(
             evaluate_audit_rules,
             proposal.rules,
             preview.rows,
-            [column.name for column in preview.columns],
+            {column.name: column.type for column in preview.columns},
         )
-    except (ImportError, TypeError, ValueError, KeyError) as exc:
+    except (TypeError, ValueError) as exc:
+        raise UnprocessableInputError("This check does not fit what the column holds.") from exc
+    except (ImportError, KeyError) as exc:
         raise BackendUnavailableError("The validated audit rule runtime is unavailable.") from exc
     result = AssetAuditTestResult(
         proposal_id=proposal.proposal_id,
@@ -2549,7 +2579,7 @@ async def _action_context(
 async def _latest_asset_partition(
     asset_id: str, repository_location: str, repository_name: str
 ) -> str:
-    node = await _scoped_operation_node(asset_id, repository_location, repository_name, limit=1)
+    node = await _scoped_operation_node(asset_id, repository_location, repository_name)
     connection = node.get("partitionKeyConnection")
     if connection is None:
         raise BackendUnavailableError("Asset has no partition-key connection.")
@@ -2570,12 +2600,11 @@ async def _latest_asset_partition(
     return keys[0]
 
 
-async def _validate_backfill_partition_set(
-    partition_set_name: str,
-    job_name: str,
-    repository_location: str,
-    repository_name: str,
-) -> None:
+async def _backfill_partition_set(
+    job_name: str, repository_location: str, repository_name: str
+) -> str:
+    """The name Dagster gives the partitions of a job, once it says the job has them."""
+    partition_set_name = f"{job_name}_partition_set"
     result = await _graphql(
         BACKFILL_PARTITION_SET_QUERY,
         {
@@ -2595,7 +2624,8 @@ async def _validate_backfill_partition_set(
         or origin.get("repositoryLocationName") != repository_location
         or origin.get("repositoryName") != repository_name
     ):
-        raise NotFoundError("Partition set was not found for this asset job.")
+        raise NotFoundError("This job has no days or parts to choose from.")
+    return partition_set_name
 
 
 def _action_result(result: Any) -> dict[str, Any]:
@@ -2606,7 +2636,7 @@ def _action_result(result: Any) -> dict[str, Any]:
     raise BadGatewayError("Dagster returned an invalid action response.")
 
 
-_OPERATION_NODE_QUERY = """query AssetOperationNode($selector: RepositorySelector!, $limit: Int!) {
+_OPERATION_NODE_QUERY = """query AssetOperationNode($selector: RepositorySelector!, $limit: Int!, $cursor: String) {
   repositoryOrError(repositorySelector: $selector) {
     __typename
     ... on Repository {
@@ -2616,7 +2646,7 @@ _OPERATION_NODE_QUERY = """query AssetOperationNode($selector: RepositorySelecto
         tags { key value }
         repository { name location { name } }
         partitionDefinition { type fmt }
-        partitionKeyConnection(limit: $limit, ascending: false) { results cursor hasMore }
+        partitionKeyConnection(limit: $limit, ascending: false, cursor: $cursor) { results cursor hasMore }
       }
     }
   }
@@ -2639,12 +2669,51 @@ _OPERATION_PARTITION_QUERY = """query AssetOperationPartition($selector: Pipelin
 }"""
 
 
+_PARTITIONS_AT_ONCE = 10_000
+
+
 async def _scoped_operation_node(
-    asset_id: str, repository_location: str, repository_name: str, *, limit: int = 501
+    asset_id: str,
+    repository_location: str,
+    repository_name: str,
+    *,
+    every_partition: bool = False,
 ) -> dict[str, Any]:
+    """The action view of one asset, with its newest partition or all of them."""
     model = active_read_model()
     if model is not None:
-        return await _read_model_operation_node(model, asset_id, repository_location, limit)
+        return await _read_model_operation_node(
+            model, asset_id, repository_location, None if every_partition else 1
+        )
+    if not every_partition:
+        return await _repository_node(asset_id, repository_location, repository_name, 1)
+    node = await _repository_node(
+        asset_id, repository_location, repository_name, _PARTITIONS_AT_ONCE
+    )
+    first = page = node.get("partitionKeyConnection")
+    while isinstance(first, dict) and page.get("hasMore"):
+        cursor = page.get("cursor")
+        following = await _repository_node(
+            asset_id, repository_location, repository_name, _PARTITIONS_AT_ONCE, cursor
+        )
+        page = following.get("partitionKeyConnection")
+        if (
+            not isinstance(page, dict)
+            or not isinstance(page.get("results"), list)
+            or page.get("cursor") == cursor
+        ):
+            raise BadGatewayError("Dagster returned no partition keys.")
+        first["results"] = [*first["results"], *page["results"]]
+    return node
+
+
+async def _repository_node(
+    asset_id: str,
+    repository_location: str,
+    repository_name: str,
+    limit: int,
+    cursor: str | None = None,
+) -> dict[str, Any]:
     repository = _response_field(
         await _graphql(
             _OPERATION_NODE_QUERY,
@@ -2654,6 +2723,7 @@ async def _scoped_operation_node(
                     "repositoryName": repository_name,
                 },
                 "limit": limit,
+                "cursor": cursor,
             },
         ),
         "repositoryOrError",
@@ -2683,7 +2753,7 @@ async def _scoped_operation_node(
 
 
 async def _read_model_operation_node(
-    model: Any, asset_id: str, repository_location: str, limit: int
+    model: Any, asset_id: str, repository_location: str, limit: int | None
 ) -> dict[str, Any]:
     """The action view of one asset from the orchestrator's read model."""
     nodes, _ = await read_model_asset_nodes(model, limit_per_asset=0)
@@ -2701,8 +2771,8 @@ async def _read_model_operation_node(
         keys = await orchestrator_call(model.list_partitions(tuple(node["assetKey"]["path"])))
         node["partitionKeyConnection"] = {
             "results": keys[:limit],
-            "cursor": keys[min(limit, len(keys)) - 1] if keys else "",
-            "hasMore": len(keys) > limit,
+            "cursor": keys[:limit][-1] if keys else "",
+            "hasMore": limit is not None and len(keys) > limit,
         }
     else:
         node["partitionKeyConnection"] = None
@@ -2909,12 +2979,17 @@ def _plan_hash(plan: dict[str, Any]) -> str:
 
 
 def _time_range_keys(keys: list[str], fmt: str, start: str | None, end: str | None) -> list[str]:
-    """Use the owning partition definition, never invent hourly/daily keys."""
+    """The keys in a range, out of all of them, newest first. Hourly or daily is never assumed."""
     try:
         first = datetime.fromisoformat(start or "")
         last = datetime.fromisoformat(end or "")
         if first.tzinfo is None or last.tzinfo is None or first >= last:
             raise ValueError("invalid range")
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=422, detail="Choose a start and an end, with the end after the start."
+        ) from exc
+    try:
         times = sorted(
             [(key, datetime.strptime(key, fmt).replace(tzinfo=UTC)) for key in keys],
             key=lambda item: item[1],
@@ -2939,7 +3014,10 @@ def _time_range_keys(keys: list[str], fmt: str, start: str | None, end: str | No
     except (ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=422,
-            detail="Use a non-empty UTC range starting at an available partition boundary; the end is exclusive.",
+            detail=(
+                f"This table has parts from {keys[-1]} up to and including {keys[0]}, in UTC. "
+                "Start where one of them starts, and end where one of them ends."
+            ),
         ) from exc
 
 
@@ -2979,7 +3057,13 @@ async def _materialization_nodes(
                 spec=HTTP_ROUTE_MANIFEST["v1_asset_materialize"],
                 path_params={"asset_id": key},
             )
-        node = await _scoped_operation_node(key, target.dagster_location, repository)
+        node = await _scoped_operation_node(
+            key,
+            target.dagster_location,
+            repository,
+            # The days asked for can be any there are; only how many run is limited.
+            every_partition=payload.mode == "backfill" and key == asset_id,
+        )
         origin = node.get("repository", {})
         if (
             (payload.job_name is not None and payload.job_name not in node.get("jobNames", []))
@@ -3035,7 +3119,8 @@ def _materialization_partition_keys(
             )
             if len(keys) > 500:
                 raise HTTPException(
-                    status_code=422, detail="Time range exceeds the 500-partition action limit."
+                    status_code=422,
+                    detail=f"That is {len(keys)} parts. phlo loads at most 500 at once.",
                 )
         else:
             keys = [available[0]]
@@ -3437,12 +3522,10 @@ async def v1_asset_backfill(
             detail="Partition keys are only accepted for explicit backfill selection.",
         )
     model = active_read_model()
+    partition_set_name = None
     if model is None:
-        await _validate_backfill_partition_set(
-            payload.partition_set_name,
-            payload.job_name,
-            target.dagster_location,
-            repository_name,
+        partition_set_name = await _backfill_partition_set(
+            payload.job_name, target.dagster_location, repository_name
         )
     else:
         require_orchestrator_feature(model, FEATURE_BACKFILL, "backfills")
@@ -3493,6 +3576,7 @@ async def v1_asset_backfill(
             asset_id,
             {
                 **payload.model_dump(exclude={"selection", "confirmed"}),
+                "partition_set_name": partition_set_name,
                 "partitions": partition_keys,
                 "all_partitions": payload.selection == "all",
                 "repository_location_name": target.dagster_location,
@@ -3505,7 +3589,6 @@ async def v1_asset_backfill(
     intent = json.dumps(
         {
             "job_name": payload.job_name,
-            "partition_set_name": payload.partition_set_name,
             "selection": payload.selection,
             "partitions": payload.partitions if payload.selection == "explicit" else [],
             "dry_run": payload.dry_run,
@@ -3528,7 +3611,6 @@ async def v1_asset_backfill(
             auth=auth,
             payload={
                 "job_name": payload.job_name,
-                "partition_set_name": payload.partition_set_name,
                 "selection": payload.selection,
                 "partitions": partition_keys,
                 "all_partitions": payload.selection == "all",
