@@ -209,7 +209,7 @@ class ChangePage(WireModel):
 class NewText(WireModel):
     # The model to change, and its new text.
     model: ModelId
-    sql: _Text = Field(min_length=1)
+    sql: _Text = Field(min_length=1, pattern=r"\S")
 
 
 class NewChange(NewText):
@@ -222,7 +222,7 @@ class NewModel(WireModel):
     """A query that becomes a model of its own."""
 
     name: str = Field(pattern=r"^[a-z_][a-z0-9_]{0,63}$")
-    sql: _Text = Field(min_length=1)
+    sql: _Text = Field(min_length=1, pattern=r"\S")
     note: str = Field(default="", max_length=4000)
     # Where it comes from, for the model's description.
     origin: str | None = Field(default=None, max_length=256, pattern=r"^[^\r\n{}]*$")

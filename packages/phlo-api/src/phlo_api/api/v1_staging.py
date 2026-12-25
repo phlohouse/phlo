@@ -23,6 +23,7 @@ from phlo_api.api import v1, v1_jobs
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
     audit_operation,
+    before_change,
     idempotency_key_target,
     load_operational_settings,
     read_operation_audit,
@@ -661,41 +662,42 @@ async def checks(
         )
 
     async def execute() -> dict[str, Any]:
-        branch = BranchReference(
-            env=env,
-            name=state["staging_ref"],
-            type="BRANCH",
-            hash=state["staging_hash"],
-            protected=True,
-        )
-        check_rows = await asyncio.gather(
-            *[
-                _run_check_job(
-                    env=env,
-                    target=environment_target,
-                    branch=branch,
-                    check_name=kind,
-                    job_name=name,
-                    additional_tags={
-                        "phlo/code_version": state["staging_git_revision"],
-                        "phlo/nessie_hash": state["staging_hash"],
-                        "phlo/promotion_candidate": state["candidate_id"],
-                    },
-                    timeout_seconds=90,
-                )
-                for kind, name in zip(("tests", "contracts", "audits"), names, strict=True)
-            ]
-        )
-        if (await _state())["candidate_id"] != payload.candidate_id:
-            raise HTTPException(
-                409, "The files or tables changed while the checks ran. Run them again."
+        with before_change():
+            branch = BranchReference(
+                env=env,
+                name=state["staging_ref"],
+                type="BRANCH",
+                hash=state["staging_hash"],
+                protected=True,
             )
-        return {
-            "env": env,
-            "candidate_id": payload.candidate_id,
-            "items": [row.model_dump() for row in check_rows],
-            "passed": all(row.status == "passed" for row in check_rows),
-        }
+            check_rows = await asyncio.gather(
+                *[
+                    _run_check_job(
+                        env=env,
+                        target=environment_target,
+                        branch=branch,
+                        check_name=kind,
+                        job_name=name,
+                        additional_tags={
+                            "phlo/code_version": state["staging_git_revision"],
+                            "phlo/nessie_hash": state["staging_hash"],
+                            "phlo/promotion_candidate": state["candidate_id"],
+                        },
+                        timeout_seconds=90,
+                    )
+                    for kind, name in zip(("tests", "contracts", "audits"), names, strict=True)
+                ]
+            )
+            if (await _state())["candidate_id"] != payload.candidate_id:
+                raise HTTPException(
+                    409, "The files or tables changed while the checks ran. Run them again."
+                )
+            return {
+                "env": env,
+                "candidate_id": payload.candidate_id,
+                "items": [row.model_dump() for row in check_rows],
+                "passed": all(row.status == "passed" for row in check_rows),
+            }
 
     return await replay_or_execute_async(
         idempotency_key=idempotency_key,
@@ -730,14 +732,15 @@ async def resync(
 
     async def execute() -> dict[str, Any]:
         async with _PROMOTION_LOCK:
-            prod, staging = await asyncio.gather(_reference(prod_ref), _reference(staging_ref))
-            if (
-                not prod
-                or not staging
-                or prod["hash"] != payload.expected_prod_hash
-                or staging["hash"] != payload.expected_staging_hash
-            ):
-                raise HTTPException(409, "Nessie reference changed; reload and retry.")
+            with before_change():
+                prod, staging = await asyncio.gather(_reference(prod_ref), _reference(staging_ref))
+                if (
+                    not prod
+                    or not staging
+                    or prod["hash"] != payload.expected_prod_hash
+                    or staging["hash"] != payload.expected_staging_hash
+                ):
+                    raise HTTPException(409, "Nessie reference changed; reload and retry.")
             await _nessie(
                 "PUT",
                 f"/api/v1/trees/branch/{quote(staging_ref, safe='')}",
@@ -787,15 +790,16 @@ async def promote(
     )
 
     async def execute() -> dict[str, Any]:
-        settings = await to_thread.run_sync(load_operational_settings)
-        state = await _state()
-        if state["candidate_id"] != payload.candidate_id:
-            raise HTTPException(
-                409, "The files or tables changed since you looked. Look again first."
-            )
-        if not state["code_paths"]:
-            raise HTTPException(409, "These files are already live.")
-        check_rows = await _checks(state)
+        with before_change():
+            settings = await to_thread.run_sync(load_operational_settings)
+            state = await _state()
+            if state["candidate_id"] != payload.candidate_id:
+                raise HTTPException(
+                    409, "The files or tables changed since you looked. Look again first."
+                )
+            if not state["code_paths"]:
+                raise HTTPException(409, "These files are already live.")
+            check_rows = await _checks(state)
         expected = SignatureRequest(
             signer_subject=principal.subject if principal else auth["subject"],
             meaning=SignatureMeaning.APPROVED,
@@ -809,17 +813,18 @@ async def promote(
 
         prod, _, _, _, location = _configured()
         async with _PROMOTION_LOCK:
-            if (await _state())["candidate_id"] != payload.candidate_id:
-                raise HTTPException(
-                    409, "The files or tables changed since you looked. Look again first."
-                )
-            if (
-                await to_thread.run_sync(load_operational_settings)
-            ).settings_revision != settings.settings_revision:
-                raise HTTPException(409, "Governance settings changed; reload and retry.")
-            release_tag = None
-            if settings.sign_release_tags:
-                await _release_signing_config(prod)
+            with before_change():
+                if (await _state())["candidate_id"] != payload.candidate_id:
+                    raise HTTPException(
+                        409, "The files or tables changed since you looked. Look again first."
+                    )
+                if (
+                    await to_thread.run_sync(load_operational_settings)
+                ).settings_revision != settings.settings_revision:
+                    raise HTTPException(409, "Governance settings changed; reload and retry.")
+                release_tag = None
+                if settings.sign_release_tags:
+                    await _release_signing_config(prod)
             v1_admin_identity._consume_signature(
                 v1_admin_identity._authority(), payload.signature_id, expected
             )

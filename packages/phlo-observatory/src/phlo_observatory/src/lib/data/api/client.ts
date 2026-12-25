@@ -293,9 +293,10 @@ export async function parseApiResponse<T>({
                 Number.isInteger(value) &&
                 !Number.isSafeInteger(value)
               ) {
-                if (context?.source && /^-?\d+$/.test(context.source))
-                  return context.source
-                throw new Error('An integer exceeds JavaScript precision.')
+                if (!context?.source)
+                  throw new Error('An integer exceeds JavaScript precision.')
+                // One such as 1e+16 is a float, which has the same value here.
+                return /^-?\d+$/.test(context.source) ? context.source : value
               }
               return value
             },

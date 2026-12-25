@@ -1,5 +1,10 @@
-/** Keeps query drafts in this browser session without writing SQL or rows to storage. */
-import { restoreQueryView } from './data/api/query-view'
+/**
+ * Keeps the open queries of someone. Rows stay in memory and go with the page. The SQL is also
+ * kept in this browser tab, so that a reload loses nothing. It goes with the tab, or when
+ * somebody else signs in.
+ */
+import { z } from 'zod'
+import { queryViewSchema, restoreQueryView } from './data/api/query-view'
 import { firstRows } from './pick-tables'
 import type { PickTable } from './pick-tables'
 import type { QueryView } from './data/api/query-view'
@@ -15,12 +20,18 @@ export type QueryTab = {
   submittedSql?: string
   mode: 'results' | 'plan'
   error?: string
+  /** What went wrong around the query: saving, deleting or downloading it. */
+  trouble?: { words: string; saved?: 'changed' | 'gone' }
+  /** All its rows are on their way to a file. */
+  fetching?: boolean
   /** What a statement did that brings back no rows. */
   said?: string
   pinnedIncident?: string
   dirty?: boolean
   /** The table it was opened to look at, as "raw.orders". */
   table?: string
+  /** The SQL of the link that opened it. */
+  link?: string
 }
 
 export type QueryWorkspace<T> = {
@@ -35,6 +46,98 @@ const workspaces = new Map<
 
 export function queryWorkspaceKey(env: string, actor: string) {
   return JSON.stringify([env, actor])
+}
+
+/** Goes to the tab that is there already, or puts it behind the others. */
+export function withQueryTab(
+  workspace: QueryWorkspace<QueryTab> | undefined,
+  tab: QueryTab,
+  same: (tab: QueryTab) => boolean,
+): QueryWorkspace<QueryTab> {
+  const tabs = workspace?.tabs ?? []
+  const there = tabs.find(same)
+  return {
+    tabs: there ? tabs : [...tabs, tab],
+    activeId: (there ?? tab).id,
+  }
+}
+
+const drafts = 'phlo-query-drafts:'
+const draftSchema = z.object({
+  actor: z.string(),
+  activeId: z.string(),
+  tabs: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        sql: z.string(),
+        dirty: z.boolean().optional(),
+        table: z.string().optional(),
+        link: z.string().optional(),
+        view: queryViewSchema.optional(),
+        saved: z
+          .custom<SavedQuery>(
+            (value) => typeof value === 'object' && value !== null,
+          )
+          .optional(),
+      }),
+    )
+    .min(1),
+})
+
+/** The SQL of the open queries, without anything that came back from them. */
+function draftsOf(actor: string, { tabs, activeId }: QueryWorkspace<QueryTab>) {
+  return JSON.stringify({
+    actor,
+    activeId,
+    tabs: tabs.map(({ id, name, sql, dirty, table, link, view, saved }) => ({
+      id,
+      name,
+      sql,
+      dirty,
+      table,
+      link,
+      view,
+      saved,
+    })),
+  })
+}
+
+/** The open queries from before a reload. */
+export function restoreQueryDrafts(
+  key: string,
+  actor: string,
+): QueryWorkspace<QueryTab> | undefined {
+  if (typeof window === 'undefined') return
+  try {
+    const kept = draftSchema.parse(
+      JSON.parse(window.sessionStorage.getItem(drafts + key) ?? 'null'),
+    )
+    if (kept.actor !== actor) return
+    return {
+      activeId: kept.activeId,
+      tabs: kept.tabs.map((tab) => ({ ...tab, mode: 'results' })),
+    }
+  } catch {
+    // Nothing was kept, or this browser keeps nothing.
+    return
+  }
+}
+
+function forgetDrafts(actor: string) {
+  try {
+    for (const key of Object.keys(window.sessionStorage))
+      if (key.startsWith(drafts)) {
+        const kept = draftSchema.safeParse(
+          JSON.parse(window.sessionStorage.getItem(key) ?? 'null'),
+        )
+        if (!kept.success || kept.data.actor !== actor)
+          window.sessionStorage.removeItem(key)
+      }
+  } catch {
+    // This browser keeps nothing, so there is nothing to forget.
+  }
 }
 
 /** Goes to the tab that looks at the table, or opens one. */
@@ -87,6 +190,11 @@ export function storeQueryWorkspace(
 ) {
   if (typeof window === 'undefined') return
   workspaces.set(key, { actor, workspace })
+  try {
+    window.sessionStorage.setItem(drafts + key, draftsOf(actor, workspace))
+  } catch {
+    // It is full or turned off. The page still asks before it lets work go.
+  }
 }
 
 export function clearQueryWorkspacesForOtherActors(actor: string) {
@@ -94,8 +202,10 @@ export function clearQueryWorkspacesForOtherActors(actor: string) {
   for (const [key, value] of workspaces) {
     if (value.actor !== actor) workspaces.delete(key)
   }
+  forgetDrafts(actor)
 }
 
+/** Lets go of the rows. The SQL stays for a reload. */
 export function clearQueryWorkspaces() {
   if (typeof window === 'undefined') return
   workspaces.clear()

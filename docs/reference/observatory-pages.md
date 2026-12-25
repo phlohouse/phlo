@@ -1,6 +1,6 @@
 # Pages of Observatory
 
-What each page of Observatory is for, in the order of the menu. To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
+What each page of Observatory is for, in the order of the menu. **Search or do**, at the top, finds a page, a table, a saved query or a notebook. To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
 
 Your role decides what you can do on a page. [The roles to start with](auth-and-access.md#the-roles-to-start-with) lists them. A page whose part is not installed says what is missing.
 
@@ -39,6 +39,14 @@ When memory or a disk runs short, that is a line under what needs someone.
 | **Changes** | See changes to models that are not live yet. Review one, or undo one that went live |
 | **Branches** | Make a [branch](../guides/manage-catalog-branches-and-migrations.md) of all tables, compare it and merge it. **Checked first** has the runs that wait for [approval](write-audit-publish.md). Only a lake has branches |
 | **Terminal** | Type commands on the lakehouse's computer. It is off until you [turn it on](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
+
+On **Query**:
+
+- `DESCRIBE raw.orders`, `SHOW TABLES`, `SHOW SCHEMAS`, `SHOW COLUMNS FROM raw.orders` and `EXPLAIN SELECT ...` work on every engine, for the tables that you may see.
+- The page shows the first 1,000 rows of an answer. **Download all rows** gets the rest too, up to 100,000 rows, 2 MB and two minutes.
+- A saved query is for everyone in the project and keeps the SQL as you typed it. The **...** menu renames it, saves a copy or deletes it.
+- **What was asked before** has the queries that finished. You see your own SQL there, and only who ran the others.
+- A reload keeps your SQL in that browser tab, until you close the tab. The rows are not kept, so run it again.
 
 **Staging** opens from Branches. It [brings tested code to production](staging-promotions.md), for teams that keep two copies of a project.
 

@@ -970,6 +970,7 @@ function NotebookWorkspace({
           saveState={notebook.saveState}
           saveError={notebook.saveError}
           runBlocked={runBlocked}
+          canEdit={access.edit}
           message={kernel.message}
           onReload={() => {
             dropDraft(env, path)

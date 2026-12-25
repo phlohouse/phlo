@@ -63,8 +63,15 @@ const messageOf = (error: unknown) => {
   return data && typeof error.data === 'string' ? error.data : undefined
 }
 
+/** What browsers say when nothing answers at all. */
+const noAnswer = /^(?:Failed to fetch|Load failed|NetworkError\b)/
+
 /** Why something did not work, for the person who asked for it. */
-export const errorWords = (error: unknown) =>
+export const errorWords = (error: unknown) => {
+  const message = messageOf(error)
+  if (message === undefined) return 'It did not work. Try it again.'
+  if (noAnswer.test(message))
+    return 'Observatory did not answer. It may be starting again, so try it in a moment.'
   // The explanation is enough here; an error without one keeps its reference.
-  messageOf(error)?.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '') ??
-  'It did not work. Try it again.'
+  return message.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '')
+}

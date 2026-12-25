@@ -19,7 +19,7 @@ import os
 import sqlite3
 import time
 from collections import OrderedDict, deque
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -204,6 +204,31 @@ class MutationDeferred(MutationRejected):
     Retry safety does not guarantee eventual success: a retained terminal
     journal entry can permanently refuse the same operation id.
     """
+
+
+class NothingChanged(Exception):
+    """Carries a failure from ``before_change`` to the operation controls, which unpack it."""
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__(str(error))
+        self.error = error
+
+
+@contextmanager
+def before_change() -> Generator[None]:
+    """Wrap the part of ``execute`` that only reads and checks.
+
+    Whatever fails in here failed before anything was changed, so the target is
+    free for the next attempt. Without this, one failed look (a stale version, a
+    service that is down) keeps an unknown outcome, which refuses the target for good.
+    The caller still gets the failure itself.
+    """
+    try:
+        yield
+    except (MutationRejected, NothingChanged):
+        raise
+    except Exception as exc:
+        raise NothingChanged(exc) from exc
 
 
 class IdempotencyConflict(HTTPException):
@@ -541,6 +566,11 @@ def replay_or_execute(
             state=_STATE_SAFE_TO_RETRY if isinstance(exc, MutationDeferred) else _STATE_FAILED,
         )
         raise
+    except NothingChanged as exc:
+        _fail_idempotency_claim(
+            key_hash=key_hash, operation=operation, target=target, state=_STATE_SAFE_TO_RETRY
+        )
+        raise exc.error from exc.error.__cause__
     except BaseException:
         _fail_idempotency_claim(key_hash=key_hash, operation=operation, target=target)
         raise
@@ -607,6 +637,15 @@ async def replay_or_execute_async(
             state=_STATE_SAFE_TO_RETRY if isinstance(exc, MutationDeferred) else _STATE_FAILED,
         )
         raise
+    except NothingChanged as exc:
+        await asyncio.to_thread(
+            _fail_idempotency_claim,
+            key_hash=key_hash,
+            operation=operation,
+            target=target,
+            state=_STATE_SAFE_TO_RETRY,
+        )
+        raise exc.error from exc.error.__cause__
     except BaseException:
         # Provider raised after the claim: record an unknown outcome so later
         # callers receive a stable 409 and never re-invoke the provider.

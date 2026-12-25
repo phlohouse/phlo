@@ -154,7 +154,7 @@ function AppLayout() {
       initial={availability}
     >
       <AssistantProvider env={env}>
-        <TerminalsProvider>
+        <TerminalsProvider role={me.role}>
           <RunsProvider env={env}>
             <CommandPaletteProvider env={env} menu={menu}>
               <div className="flex h-dvh overflow-hidden bg-background">

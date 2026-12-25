@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -58,6 +59,7 @@ from phlo_api.api.v1_audit_proposals import (
 from phlo_api.api.v1_git_review import (
     AssetAuditDraftPullRequest,
     AssetAuditPublishRequest,
+    GitReviewConfig,
     GitReviewConflict,
     GitReviewUnavailable,
     project_git_review_client,
@@ -1799,6 +1801,7 @@ async def v1_table_rollback(
     from phlo_api.api.operation_controls import (
         MutationDeferred,
         audit_operation,
+        before_change,
         enforce_rate_limit,
         replay_or_execute_async,
         require_scope,
@@ -1824,7 +1827,8 @@ async def v1_table_rollback(
     action_target = f"{auth['subject']}:{env}:{name}@{target.nessie_ref}:rollback:{digest}"
 
     async def execute() -> dict[str, Any]:
-        store = table_revision_store()
+        with before_change():
+            store = table_revision_store()
         try:
             result = await asyncio.to_thread(
                 lambda: store.rollback_table(
@@ -2141,6 +2145,7 @@ async def v1_asset_audit_proposal(
     """Propose a new quality check as a change to review. Nothing is installed."""
     from phlo_api.api.operation_controls import (
         IdempotencyConflict,
+        NothingChanged,
         audit_operation,
         enforce_rate_limit,
         idempotency_key_target,
@@ -2227,7 +2232,10 @@ async def v1_asset_audit_proposal(
                 previous_source=previous_source,
             )
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            raise BackendUnavailableError("Audit proposal storage is unavailable.") from exc
+            # The proposal is stored by its own content, so storing it again is safe.
+            raise NothingChanged(
+                BackendUnavailableError("Audit proposal storage is unavailable.")
+            ) from exc
         return proposal.model_dump(mode="json")
 
     outcome = await replay_or_execute_async(
@@ -2354,6 +2362,37 @@ async def v1_asset_audit_proposal_test(
     return result
 
 
+async def _publish_audit_draft(
+    config: GitReviewConfig,
+    proposal: AssetAuditProposal,
+    authorize: Callable[[], None] | None,
+) -> AssetAuditDraftPullRequest:
+    """Open the draft pull request, and tell a failed look apart from a failed write."""
+    from phlo_api.api.operation_controls import MutationRejected, NothingChanged
+
+    writing = False
+
+    def before_write() -> None:
+        nonlocal writing
+        if authorize is not None:
+            authorize()
+        writing = True
+
+    try:
+        async with project_git_review_client(config) as client:
+            return await publish_project_draft_pr(
+                client, config, proposal, before_write=before_write
+            )
+    except GitReviewConflict as exc:
+        # The publisher reports these conflicts before any signature or Git write.
+        raise MutationRejected(
+            status_code=409, detail={"error": "audit_proposal_branch_conflict"}
+        ) from exc
+    except (GitReviewUnavailable, httpx.HTTPError) as exc:
+        error = BackendUnavailableError("Project Git review is unavailable.")
+        raise (error if writing else NothingChanged(error)) from exc
+
+
 @router.post(
     "/assets/{asset_id:path}/audits/{proposal_id}/pull-request",
     response_model=AssetAuditDraftPullRequest,
@@ -2369,7 +2408,6 @@ async def v1_asset_audit_proposal_pull_request(
     """Open a draft pull request for a proposed quality check."""
     from phlo_api.api.operation_controls import (
         IdempotencyConflict,
-        MutationRejected,
         audit_operation,
         enforce_rate_limit,
         idempotency_key_target,
@@ -2449,23 +2487,11 @@ async def v1_asset_audit_proposal_pull_request(
         )
 
     async def execute() -> dict[str, Any]:
-        try:
-            async with project_git_review_client(config) as client:
-                result = await publish_project_draft_pr(
-                    client,
-                    config,
-                    proposal,
-                    before_write=authorize_write
-                    if proposal.previous_source_digest is not None
-                    else None,
-                )
-        except GitReviewConflict as exc:
-            # The publisher reports these conflicts before any signature or Git write.
-            raise MutationRejected(
-                status_code=409, detail={"error": "audit_proposal_branch_conflict"}
-            ) from exc
-        except (GitReviewUnavailable, httpx.HTTPError) as exc:
-            raise BackendUnavailableError("Project Git review is unavailable.") from exc
+        result = await _publish_audit_draft(
+            config,
+            proposal,
+            authorize_write if proposal.previous_source_digest is not None else None,
+        )
         if proposal.previous_source_digest is not None:
             from phlo_api.api import v1_admin_identity
 
@@ -3293,6 +3319,7 @@ async def v1_asset_materialize(
     from phlo_api.api.operation_controls import (
         MutationDeferred,
         audit_operation,
+        before_change,
         enforce_rate_limit,
         replay_or_execute_async,
         require_scope,
@@ -3333,8 +3360,7 @@ async def v1_asset_materialize(
             )
         if model is not None:
             return await _read_model_launch(model, asset_id, request)
-        if provider is None:
-            raise BackendUnavailableError("The orchestrator is unavailable.")
+        assert provider is not None  # Checked before the first run starts.
         return _action_result(await provider.materialize_asset(asset_id, request))
 
     write_ref = payload.write_ref or target.nessie_ref
@@ -3361,14 +3387,18 @@ async def v1_asset_materialize(
     }
 
     async def execute() -> dict[str, Any]:
+        with before_change():
+            if not wap and model is None and provider is None:
+                raise BackendUnavailableError("The orchestrator is unavailable.")
         if payload.mode is not None:
-            plan = await _materialization_plan(request, env, asset_id, payload)
-            if payload.plan_hash != _plan_hash(plan):
-                # Refused before any run starts: the caller may refresh and retry.
-                raise MutationDeferred(
-                    status_code=409,
-                    detail="The ref, job revision, selection or partition config changed. Refresh the estimate.",
-                )
+            with before_change():
+                plan = await _materialization_plan(request, env, asset_id, payload)
+                if payload.plan_hash != _plan_hash(plan):
+                    # Refused before any run starts: the caller may refresh and retry.
+                    raise MutationDeferred(
+                        status_code=409,
+                        detail="The ref, job revision, selection or partition config changed. Refresh the estimate.",
+                    )
             results = await _launch_plan_runs(
                 launch, plan, payload, subject=auth["subject"], asset_id=asset_id, tags=tags
             )
@@ -3426,6 +3456,7 @@ async def v1_asset_backfill(
     """Start runs for past partitions of one asset."""
     from phlo_api.api.operation_controls import (
         audit_operation,
+        before_change,
         enforce_rate_limit,
         replay_or_execute_async,
         require_scope,
@@ -3484,7 +3515,8 @@ async def v1_asset_backfill(
     async def execute() -> dict[str, Any]:
         if wap and not payload.dry_run:
             if payload.selection == "all":
-                keys = await _all_partition_keys(model, provider, asset_id)
+                with before_change():
+                    keys = await _all_partition_keys(model, provider, asset_id)
             else:
                 keys = partition_keys
             return await _queue_wap_backfill(
@@ -3505,8 +3537,9 @@ async def v1_asset_backfill(
                 dry_run=payload.dry_run,
                 tags=tags,
             )
-        if provider is None:
-            raise BackendUnavailableError("The orchestrator is unavailable.")
+        with before_change():
+            if provider is None:
+                raise BackendUnavailableError("The orchestrator is unavailable.")
         result = await provider.backfill_asset(
             asset_id,
             {
@@ -3584,11 +3617,14 @@ async def _queue_wap_backfill(
     environment: str,
 ) -> dict[str, Any]:
     """A Write-Audit-Publish backfill: one queued launch per partition, oldest first."""
+    from phlo_api.api.operation_controls import before_change
+
     keys = sorted(dict.fromkeys(partitions))
-    if not keys:
-        raise HTTPException(status_code=422, detail="No partitions were selected.")
-    if len(keys) > 500:
-        raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
+    with before_change():
+        if not keys:
+            raise HTTPException(status_code=422, detail="No partitions were selected.")
+        if len(keys) > 500:
+            raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
     queued: list[str] = []
     # Queue every partition first, in order (their place in line), then ask
     # the orchestrator to start them a few at a time, so a large backfill
@@ -3640,13 +3676,16 @@ async def _read_model_backfill(
     tags: dict[str, str],
 ) -> dict[str, Any]:
     """One run per partition, oldest first; the orchestrator runs them one at a time."""
-    if all_partitions:
-        partitions = await orchestrator_call(model.list_partitions(tuple(asset_id.split("/"))))
-    keys = sorted(dict.fromkeys(partitions))
-    if not keys:
-        raise HTTPException(status_code=422, detail="No partitions were selected.")
-    if len(keys) > 500:
-        raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
+    from phlo_api.api.operation_controls import before_change
+
+    with before_change():
+        if all_partitions:
+            partitions = await orchestrator_call(model.list_partitions(tuple(asset_id.split("/"))))
+        keys = sorted(dict.fromkeys(partitions))
+        if not keys:
+            raise HTTPException(status_code=422, detail="No partitions were selected.")
+        if len(keys) > 500:
+            raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
     base = {"operation": "backfill_asset", "asset_key_path": asset_id, "dry_run": dry_run}
     if dry_run:
         return {

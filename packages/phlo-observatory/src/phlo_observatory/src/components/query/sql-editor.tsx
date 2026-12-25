@@ -1,6 +1,6 @@
 /** Configures the SQL editor with Phlo styling and catalog completion. */
 import * as React from 'react'
-import { Compartment, EditorState } from '@codemirror/state'
+import { Annotation, Compartment, EditorState } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -157,6 +157,9 @@ export const markNew = (before: string | undefined): Extension =>
         ),
       )
 
+/** Marks a change that somebody did not type here, such as another query opened. */
+const fromOutside = Annotation.define<true>()
+
 /**
  * SQL editor on CodeMirror 6: highlighting, what to complete a word with, ⌘/Ctrl-Enter runs. The view is created once on the client; external `value` changes
  * are synced with a transaction. On the server a same-size <pre> stands in, so there is no jump.
@@ -233,7 +236,11 @@ export function SqlEditor({
         autocorrect: 'off',
       }),
       EditorView.updateListener.of((u) => {
-        if (u.docChanged) cb.current.onChange(u.state.doc.toString())
+        if (
+          u.docChanged &&
+          !u.transactions.some((change) => change.annotation(fromOutside))
+        )
+          cb.current.onChange(u.state.doc.toString())
       }),
     ]
     const v = new EditorView({
@@ -262,7 +269,10 @@ export function SqlEditor({
     if (!v) return
     const cur = v.state.doc.toString()
     if (cur !== value)
-      v.dispatch({ changes: { from: 0, to: cur.length, insert: value } })
+      v.dispatch({
+        changes: { from: 0, to: cur.length, insert: value },
+        annotations: fromOutside.of(true),
+      })
   }, [value])
 
   return (

@@ -499,7 +499,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | --- | --- |
 | `POST /api/v1/queries` | Run SQL: a query, or a change to the tables that your role lets you change. |
 | `POST /api/v1/queries/explain` | Show how the engine would run a query, without running it. |
-| `GET /api/v1/queries/history` | List the queries that finished. Their SQL and rows are left out. |
+| `GET /api/v1/queries/history` | List the queries that finished, with your own SQL. That of others is left out. |
 | `GET /api/v1/queries/saved` | List the saved queries. |
 | `POST /api/v1/queries/saved` | Save a query. |
 | `DELETE /api/v1/queries/saved/{query_id}` | Delete a saved query. |

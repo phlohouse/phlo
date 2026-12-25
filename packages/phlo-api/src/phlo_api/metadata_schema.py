@@ -23,6 +23,7 @@ API = SchemaComponent(
             offline=True,
             ready=configurable_environments_ready,
         ),
+        sql_step(__file__, 6, "005_query_as_typed.sql", name="query_as_typed"),
     ),
 )
 

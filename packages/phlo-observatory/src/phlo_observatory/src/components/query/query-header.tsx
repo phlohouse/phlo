@@ -81,12 +81,85 @@ function Tabs({ queries }: { queries: Queries }) {
   )
 }
 
+/** Opens one of the dialogs for the query in front. */
+type Ask = (dialog: 'rename' | 'copy' | 'delete' | 'pin') => void
+
+/** What else can be done with the query in front. */
+function More({
+  queries,
+  canExplain,
+  onAsk,
+}: {
+  queries: Queries
+  canExplain: boolean
+  onAsk: Ask
+}) {
+  const { tab, isPending } = queries
+  const remove = useActionPermission('v1_saved_query_delete')
+  const update = useActionPermission('v1_saved_query_update')
+  const create = useActionPermission('v1_saved_query_create')
+  const explain = useActionPermission('v1_query_explain')
+  const running = isRunning(tab)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="More for this query"
+        className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+      >
+        <EllipsisIcon />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          disabled={running || isPending || !canExplain || !explain.allowed}
+          onClick={() => queries.show('plan')}
+        >
+          Show how it is worked out
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={
+            !tab.session?.result ||
+            !tab.session.evidence_available ||
+            tab.mode === 'plan'
+          }
+          onClick={() => onAsk('pin')}
+        >
+          Keep the answer with an incident
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={isPending || (Boolean(tab.saved) && !update.allowed)}
+          onClick={() => onAsk('rename')}
+        >
+          Rename it
+        </DropdownMenuItem>
+        {tab.saved ? (
+          <>
+            <DropdownMenuItem
+              disabled={!create.allowed || isPending || !tab.sql.trim()}
+              onClick={() => onAsk('copy')}
+            >
+              Save it as a new query
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={!remove.allowed || isPending}
+              onClick={() => onAsk('delete')}
+            >
+              Delete this saved query
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        <DropdownMenuItem onClick={queries.close}>Close it</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function QueryHeader({
   queries,
   tables,
   canExplain,
   onSave,
-  onPin,
+  onAsk,
 }: {
   queries: Queries
   /** The list of tables, for a small screen. */
@@ -94,12 +167,10 @@ export function QueryHeader({
   /** Whether the query engine can say how it would answer. */
   canExplain: boolean
   onSave: () => void
-  onPin: () => void
+  onAsk: Ask
 }) {
   const { tab, isPending } = queries
   const [listOpen, setListOpen] = React.useState(false)
-  const remove = useActionPermission('v1_saved_query_delete')
-  const explain = useActionPermission('v1_query_explain')
   const running = isRunning(tab)
   React.useEffect(() => setListOpen(false), [tab.id])
   return (
@@ -122,44 +193,7 @@ export function QueryHeader({
             {tables}
           </PopoverContent>
         </Popover>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label="More for this query"
-            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-          >
-            <EllipsisIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              disabled={running || isPending || !canExplain || !explain.allowed}
-              onClick={() => queries.show('plan')}
-            >
-              Show how it is worked out
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={
-                !tab.session?.result ||
-                !tab.session.evidence_available ||
-                tab.mode === 'plan'
-              }
-              onClick={onPin}
-            >
-              Keep the answer with an incident
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {tab.saved ? (
-              <DropdownMenuItem
-                disabled={!remove.allowed || isPending}
-                onClick={() => void queries.remove()}
-              >
-                Delete this saved query
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem onClick={queries.close}>
-              Close it
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <More queries={queries} canExplain={canExplain} onAsk={onAsk} />
         <ActionButton
           operation={
             tab.saved ? 'v1_saved_query_update' : 'v1_saved_query_create'
