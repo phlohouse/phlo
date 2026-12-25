@@ -137,14 +137,14 @@ function NotReady({
         'phlo settings set terminal.enabled=true',
       ] as const)
   return (
-    <div className="flex max-w-[640px] flex-col items-start gap-3 text-[13px]">
+    <div className="flex flex-col items-start gap-3 text-[13px]">
       <Heading>{title}</Heading>
       <p className="m-0 text-text-2">{about}</p>
       <div className="w-full">
         <CommandLine command={command} />
       </div>
       {access.on || access.signed_in ? null : (
-        <Notice tone="warn">
+        <Notice tone="warn" className="w-full">
           Nobody signs in to this lakehouse. With terminals on, everyone who can
           open Observatory gets this shell.
         </Notice>

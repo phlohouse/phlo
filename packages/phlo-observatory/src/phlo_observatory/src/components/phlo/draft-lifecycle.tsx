@@ -141,16 +141,12 @@ export function DraftLifecycleActions({
         />
       ) : null}
       {downloaded ? (
-        <Said as="span" className="max-w-sm">
+        <Said as="span">
           Definition exported for external review. No data, access grants or
           publication included.
         </Said>
       ) : null}
-      {error && !open ? (
-        <Said tone="bad" className="max-w-sm">
-          {error}
-        </Said>
-      ) : null}
+      {error && !open ? <Said tone="bad">{error}</Said> : null}
       <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
         <DialogContent>
           <DialogHeader>

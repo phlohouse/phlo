@@ -23,6 +23,9 @@ type Props = {
 const DX = 76
 const MAIN_Y = 64
 const BRANCH_Y = 22
+const MAX_ZOOM = 1.15
+/** Room beside the drawing, on the right for the label of the last commit. */
+const ROOM = { left: 12, right: 56 }
 
 type Kind = 'main' | 'main-head' | 'branch' | 'branch-head' | 'ghost'
 type CommitData = {
@@ -308,8 +311,13 @@ function Flow(props: Props & { label: string }) {
       colorMode={theme}
       fitView
       fitViewOptions={{
-        padding: { top: '26px', bottom: '28px', left: '12px', right: '56px' },
-        maxZoom: narrow ? 1 : 1.15,
+        padding: {
+          top: '26px',
+          bottom: '28px',
+          left: `${ROOM.left}px`,
+          right: `${ROOM.right}px`,
+        },
+        maxZoom: narrow ? 1 : MAX_ZOOM,
         minZoom: narrow ? 1 : 0.6,
       }}
       minZoom={0.5}
@@ -341,13 +349,10 @@ function Flow(props: Props & { label: string }) {
 }
 
 /** Fork-and-merge sketch: the comparison target along the bottom lane, the branch above it. */
-export function BranchGraph({
-  name,
-  targetName,
-  graph,
-  commits,
-  conflicting,
-}: Props) {
+export function BranchGraph(props: Props) {
+  const { name, targetName, graph, commits, conflicting } = props
+  // As wide as the drawing at its largest, so it starts at the left and a long name has room.
+  const { width } = build(props)
   const n = graph.commits.length
   const label =
     name === targetName
@@ -363,10 +368,8 @@ export function BranchGraph({
       <div
         role="group"
         aria-label={label}
-        className={cn(
-          'max-w-[820px]',
-          n > 0 || name !== targetName ? 'h-[132px]' : 'h-[88px]',
-        )}
+        className={n > 0 || name !== targetName ? 'h-[132px]' : 'h-[88px]'}
+        style={{ maxWidth: ROOM.left + width * MAX_ZOOM + ROOM.right }}
       >
         <ClientOnly fallback={<Skeleton className="h-full w-full" />}>
           <Flow

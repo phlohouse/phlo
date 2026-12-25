@@ -128,7 +128,7 @@ export function HistoryTab({
     )
   return (
     <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
-      <p className="m-0 max-w-[90ch] text-[13px] text-text-2">
+      <p className="m-0 text-[13px] text-text-2">
         {file
           ? `Each time it was written in the last 7 days.${kept ? ` Every version of it is kept in ${kept}.` : ''}`
           : versions

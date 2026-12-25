@@ -127,7 +127,7 @@ export function Start({
 }) {
   const start = useNewFile(env)
   return (
-    <div className="flex max-w-[1100px] flex-col gap-8">
+    <div className="flex flex-col gap-8">
       {sources ? (
         <PageTitle title="Your lakehouse is ready. Put something in it.">
           Pick any one of these to begin. Everything you do here can be undone.
