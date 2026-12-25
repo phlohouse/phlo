@@ -521,6 +521,24 @@ def count_query_statements(
         return [(row[0], row[1]) for row in cur.fetchall()]
 
 
+def statements_by_person(
+    env: Environment, nessie_ref: str, since: datetime
+) -> list[tuple[str, str, int]]:
+    """Each statement, who ran it, and how often.
+
+    A statement is for its writer's eyes only. Whoever calls this may show others what
+    several people ask alike, and never what one person wrote in it.
+    """
+    with _transaction() as connection, connection.cursor() as cur:
+        cur.execute(
+            """SELECT statement,actor,count(*) FROM phlo.query_execution
+               WHERE env=%s AND nessie_ref=%s AND completed_at >= %s
+               GROUP BY statement,actor ORDER BY count(*) DESC LIMIT 5000""",
+            (env, nessie_ref, since),
+        )
+        return [(row[0], row[1], row[2]) for row in cur.fetchall()]
+
+
 def load_query_execution(query_id: str, env: Environment, actor: str) -> dict[str, Any] | None:
     """Return confidential evidence only to its initiating actor in the same environment."""
     with _transaction() as connection, connection.cursor() as cur:

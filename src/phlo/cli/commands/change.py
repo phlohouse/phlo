@@ -89,8 +89,12 @@ def _errors(answer: dict[str, Any], otherwise: str) -> str:
 
 def _what_to_build(root: Path, change: Change) -> tuple[list[str], list[str]]:
     """What the change's try built, or would build; also shows that the project still loads."""
+    from phlo.changes import words
     from phlo.tries.records import list_records
 
+    words.check(root, change)
+    if not words.builds(change):
+        return [], []
     for tried in list_records():
         if (tried.change, tried.digest) == (change.id, change.digest) and tried.assets:
             return [asset["key"] for asset in tried.assets], tried.not_run
@@ -122,11 +126,13 @@ def _reload() -> None:
 
 def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
     """Load the files where the runs are, build the tables, and write down how it went."""
-    from phlo.changes import records
+    from phlo.changes import records, words
 
     step.build, step.said = "failed", "It was cut off before the tables were built."
     try:
-        _reload()
+        # What phlo reads itself is there at once.
+        if not all(words.only_for_phlo(file) for file in outcome.live.files):
+            _reload()
         if build and step.assets:
             click.echo(f"Building {len(step.assets)} tables", err=True)
             code, answer = _phlo("materialize", "--select", ",".join(step.assets))
@@ -273,7 +279,7 @@ def live_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> No
     assets, left_out = _what_to_build(root, change)
     if not yes and not output_json:
         click.echo("Files:  " + ", ".join(file.path for file in change.files))
-        click.echo("Builds: " + ("nothing now" if no_build else ", ".join(assets)))
+        click.echo("Builds: " + ("nothing now" if no_build or not assets else ", ".join(assets)))
     confirm_action(f"Put {change.id} live?", yes=yes or output_json, abort=True)
     # The files may have changed while the project was checked or the question was open.
     live.check_ready(root, change, review_required=required)

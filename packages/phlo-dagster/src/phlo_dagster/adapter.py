@@ -579,7 +579,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             **policies,
         )
         def _asset_fn(context) -> Iterable[Any]:
-            """Execute capability asset logic and yield materializations or check results."""
+            # No docstring: Dagster would show it as the description of a table that has none.
             yield from _execute_asset(context, spec)
 
         return _asset_fn

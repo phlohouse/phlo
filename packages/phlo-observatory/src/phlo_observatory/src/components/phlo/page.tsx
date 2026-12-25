@@ -22,7 +22,11 @@ export function PageHeader({
   meta?: React.ReactNode
   /** Narrows the page, or picks what it shows. */
   views?: React.ReactNode
-  crumbs?: Array<{ label: string; to: string; search?: { kind: 'file' } }>
+  crumbs?: Array<{
+    label: string
+    to: string
+    search?: { kind: 'file' } | { show: 'assistant' }
+  }>
   actions?: React.ReactNode
   className?: string
 }) {

@@ -95,6 +95,7 @@ export function modelAnswers() {
       state: undone ? 'undone' : isLive ? 'live' : 'draft',
       files: 1,
       new_model: false,
+      builds: true,
       added: 1,
       removed: 1,
       tried: tried ? 'success' : null,

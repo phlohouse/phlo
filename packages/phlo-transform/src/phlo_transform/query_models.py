@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 from phlo.capabilities.model_promotion import (
@@ -11,6 +12,8 @@ from phlo.capabilities.model_promotion import (
     PromotedFile,
 )
 from phlo.capabilities.read_only_query import unreadable_sql
+from phlo.description_files import WordsFor
+from phlo.descriptions import plan_words
 
 from phlo_transform.settings import get_settings
 from phlo_transform.workspace import find_workspace
@@ -54,8 +57,9 @@ class QueryModels:
         catalog: str,
         dialect: str,
         about: str = "",
+        columns: Mapping[str, str] | None = None,
     ) -> list[PromotedFile]:
-        """Return the model's file; raise when the query cannot become one."""
+        """Return the model's file and its words; raise when the query cannot become one."""
         if not _MODEL.fullmatch(model):
             raise ModelPromotionInvalid("Model names use lowercase letters, digits and '_'.")
         workspace = find_workspace(project, get_settings(project))
@@ -65,14 +69,22 @@ class QueryModels:
         if any(file.stem == model for file in models.rglob("*.sql")):
             raise ModelPromotionConflict(f"There is a model called {model} already.")
         target = models / NAMESPACE / f"{model}.sql"
-        said = [*about.splitlines(), f"Made from {origin}."]
-        head = "\n".join(f"-- {line}".rstrip() for line in said)
+        words = plan_words(
+            project.resolve(),
+            WordsFor(
+                table=f"{NAMESPACE}.{model}",
+                asset=model,
+                description=about or f"Made from {origin}.",
+                columns=columns or {},
+            ),
+        )
         return [
             PromotedFile(
                 path=target.relative_to(project.resolve()).as_posix(),
-                content=f"{head}\n\n{_body(sql, catalog, dialect)}\n",
+                content=f"-- Made from {origin}.\n\n{_body(sql, catalog, dialect)}\n",
                 exists=target.exists(),
-            )
+            ),
+            *(PromotedFile(path=file.path, content=file.content, exists=False) for file in words),
         ]
 
 

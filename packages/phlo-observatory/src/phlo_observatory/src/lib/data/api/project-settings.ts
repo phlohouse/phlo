@@ -5,6 +5,7 @@ import { phloApi } from './client'
 import { fileChangeSchema, forAdmins, inEnv, lookSchema } from './host'
 
 export const groups = [
+  'assistant',
   'runs',
   'tables',
   'changes',
@@ -27,6 +28,10 @@ const settingSchema = z.object({
   // Another setting that has to be on first, by its place in phlo.yaml.
   needs: z.string().nullable(),
   ready: z.boolean(),
+  // It means something only while another setting has one of these values.
+  only_when: z
+    .object({ name: z.string(), values: z.array(z.json()) })
+    .nullable(),
   // What turns it on at the lakehouse's computer, where no page may.
   command: z.string().nullable(),
 })

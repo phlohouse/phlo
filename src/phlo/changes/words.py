@@ -1,0 +1,73 @@
+"""Which changes only say something about tables, so that no table has to be built for them."""
+
+from __future__ import annotations
+
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+import yaml
+
+from phlo.changes.copy_of_project import with_change
+from phlo.changes.records import Change, ChangedFile
+from phlo.descriptions import FOLDER, read_descriptions
+from phlo.exceptions import PhloConfigError
+from phlo.semantic.definitions import SEMANTIC_DIRECTORY, load_semantic_layer
+from phlo.semantic.errors import SemanticError
+from phlo.yaml_reader import load_yaml
+
+# Says nothing by itself about what a table holds.
+_NAMES = frozenset({"name", "version"})
+
+
+def builds(change: Change) -> bool:
+    """Whether the change can make a table hold something else."""
+    return not all(_only_words(file) for file in change.files)
+
+
+def only_for_phlo(file: ChangedFile) -> bool:
+    """Whether only phlo reads the file, and reads it anew each time."""
+    return PurePosixPath(file.path).parts[0] in (FOLDER, SEMANTIC_DIRECTORY)
+
+
+def check(root: Path, change: Change) -> None:
+    """Refuse a change that would leave descriptions or metrics that cannot be read."""
+    if not any(only_for_phlo(file) for file in change.files):
+        return
+    with with_change(root, change) as copy:
+        read_descriptions(copy)
+        try:
+            load_semantic_layer(copy)
+        except SemanticError as exc:
+            raise PhloConfigError(
+                message=f"{change.id} cannot go live", suggestions=[str(exc)]
+            ) from exc
+
+
+def _only_words(file: ChangedFile) -> bool:
+    if only_for_phlo(file) or file.path.endswith(".md"):
+        return True
+    if not file.path.endswith((".yml", ".yaml")):
+        return False
+    try:
+        before, after = (_meaning(load_yaml(text or "")) for text in (file.before, file.content))
+    except yaml.YAMLError:
+        return False
+    # A file that is new, and one that says nothing, mean the same.
+    return (before or {}) == (after or {})
+
+
+def _meaning(data: Any) -> Any:
+    """``data`` without its descriptions, and without what is only named to be described."""
+    if isinstance(data, dict):
+        kept = {
+            key: said
+            for key, value in data.items()
+            if key != "description" and (said := _meaning(value)) not in (None, [], {})
+        }
+        return {} if set(kept) <= _NAMES else kept
+    if isinstance(data, list):
+        return [said for item in data if (said := _meaning(item)) not in (None, [], {})]
+    return data
+
+
+__all__ = ["builds", "check", "only_for_phlo"]

@@ -40,6 +40,12 @@ _QUERY = {
     "v1_metric_model_preview",
     "v1_semantic_query",
 }
+_ASSISTANT = {"v1_assistant_ask", "v1_assistant_test"}
+_WORDS = {
+    "v1_descriptions_save",
+    "v1_semantic_descriptions_save",
+    "v1_semantic_metrics_add",
+}
 _CSV = {
     "v1_csv_upload",
     "v1_csv_upload_review",
@@ -80,6 +86,8 @@ _OPERATIONS = (
     | _WAP
     | _STAGING
     | _CHANGES
+    | _ASSISTANT
+    | _WORDS
     | {
         "v1_signature_create",
         "v1_metric_model_create",

@@ -28,16 +28,18 @@ def _plan(project: Path, model: str = "late_orders", sql: str = "select 1 as n")
     )
 
 
-def test_a_query_becomes_one_file_that_reads_other_models(project: Path) -> None:
+def test_a_query_becomes_a_model_that_reads_others_and_its_description(project: Path) -> None:
     assert isinstance(QueryModels(), ModelPromotion)
 
-    (file,) = _plan(project, sql="select id from lake.silver.orders o")
+    file, words = _plan(project, sql="select id from lake.silver.orders o")
 
     assert file.path == "transforms/queries/late_orders.sql"
     assert file.exists is False
     assert "Made from a query." in file.content
     assert "silver.orders AS o" in file.content
     assert "lake." not in file.content
+    assert words.path == "descriptions/queries.late_orders.yml"
+    assert "description: Made from a query." in words.content
 
 
 @pytest.mark.parametrize(

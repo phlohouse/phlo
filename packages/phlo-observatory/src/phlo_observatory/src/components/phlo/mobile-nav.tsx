@@ -1,6 +1,7 @@
 /** The menu on phones: the five areas along the bottom, and the pages of one along the top. */
 import { Link } from '@tanstack/react-router'
 import { SearchIcon } from 'lucide-react'
+import { AskIconButton } from '@/components/ask/chat'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -56,6 +57,7 @@ export function MobileTopBar({
       >
         <SearchIcon className="size-[18px]" />
       </Button>
+      <AskIconButton />
       <NotificationsButton key={env} env={env} />
       <ThemeToggleButton />
     </header>

@@ -35,7 +35,7 @@ const catalog: SemanticCatalog = {
       label: null,
       description: null,
       dimensions: ['status', 'ordered_at'],
-      measures: ['order_total'],
+      measures: [{ name: 'order_total', label: null, description: null }],
     },
   ],
   metrics: [

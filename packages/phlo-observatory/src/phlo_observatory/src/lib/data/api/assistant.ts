@@ -1,0 +1,373 @@
+/** Ask phlo: the project's language model, what people asked it, and the words they saved. */
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { environmentSchema, phloApi, query } from './client'
+import { forAdmins } from './host'
+
+const count = z.number().int().nonnegative()
+const inEnv = z.object({ env: environmentSchema })
+const one = inEnv.extend({ id: z.string().min(1).max(64) })
+
+const stateSchema = z.object({
+  env: environmentSchema,
+  enabled: z.boolean(),
+  ready: z.boolean(),
+  why: z.string().nullable(),
+  model: z.string(),
+  sql_model: z.string().nullable(),
+  where: z.string().nullable(),
+  stays_here: z.boolean(),
+  shows_rows: z.boolean(),
+  shows_errors: z.boolean(),
+  shows_logs: z.boolean(),
+  used: z.object({ tokens: count, limit: count, asks: count, people: count }),
+  answer_seconds: z.number().nullable(),
+  last: z
+    .object({ at: z.string(), works: z.boolean(), why: z.string().nullable() })
+    .nullable(),
+})
+
+const askSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  chat: z.string().nullable(),
+  text: z.string().nullable(),
+  asked_at: z.string(),
+  finished_at: z.string().nullable(),
+  state: z.enum(['working', 'done', 'failed', 'stopped']),
+  doing: z.string().nullable(),
+  said: z.string(),
+  result: z.record(z.string(), z.json()).nullable(),
+  why: z.string().nullable(),
+  model: z.string(),
+  shown: z.array(z.string()),
+})
+
+const recordedSchema = askSchema.extend({
+  person: z.string(),
+  role: z.string().nullable(),
+  provider: z.string(),
+  read: count,
+  wrote: count,
+  sent: z.array(
+    z.object({
+      model: z.string(),
+      task: z.string(),
+      turns: z.array(
+        z.object({
+          who: z.string(),
+          text: z.string(),
+          calls: z
+            .array(
+              z.object({
+                name: z.string(),
+                given: z.record(z.string(), z.json()),
+              }),
+            )
+            .optional(),
+        }),
+      ),
+    }),
+  ),
+})
+
+const text = z.string().max(8000)
+const sql = z.string().max(100_000)
+const name = z.string().min(1).max(512)
+const aboutSchema = z.object({
+  table: name.optional(),
+  run: name.optional(),
+  sql: sql.optional(),
+})
+const newAskSchema = z.object({
+  kind: z.enum([
+    'descriptions',
+    'semantic_descriptions',
+    'sql',
+    'fix',
+    'models',
+    'metrics',
+    'explain',
+    'chat',
+  ]),
+  text: text.optional(),
+  sql: sql.optional(),
+  error: text.optional(),
+  asset_id: name.optional(),
+  columns: z.array(name).max(2000).optional(),
+  table: z.boolean().optional(),
+  run_id: name.optional(),
+  chat: z.string().max(64).optional(),
+  about: aboutSchema.optional(),
+})
+
+export type RecordedAsk = z.infer<typeof recordedSchema>
+export type AssistantState = z.infer<typeof stateSchema>
+export type Ask = z.infer<typeof askSchema>
+export type NewAsk = z.infer<typeof newAskSchema>
+export type AskAbout = z.infer<typeof aboutSchema>
+
+const problem = z.string().nullable()
+/** SQL that was written or repaired. Its problem is what the engine still says. */
+export const writtenSqlSchema = z.object({
+  sql: z.string(),
+  note: z.string(),
+  problem,
+  tables: z.array(z.string()),
+})
+const draftSchema = z.object({ text: z.string(), unsure: z.string() })
+export const draftedColumnsSchema = z.object({
+  description: draftSchema.nullable(),
+  columns: z.array(draftSchema.extend({ name: z.string() })),
+})
+export const semanticPartSchema = z.enum([
+  'model',
+  'entity',
+  'dimension',
+  'measure',
+  'metric',
+])
+export const draftedMetricWordsSchema = z.object({
+  items: z.array(
+    draftSchema.extend({
+      part: semanticPartSchema,
+      model: z.string().nullable(),
+      name: z.string(),
+    }),
+  ),
+})
+export const modelIdeasSchema = z.object({
+  items: z.array(
+    z.object({
+      name: z.string(),
+      why: z.string(),
+      times: count,
+      people: count,
+      sql: z.string(),
+      problem,
+      columns: z.array(z.object({ name: z.string(), text: z.string() })),
+      checks: z.array(z.string()),
+      built_from: z.array(z.string()),
+    }),
+  ),
+  asked: count,
+  days: count,
+})
+const definition = z.record(z.string(), z.json())
+export const metricIdeasSchema = z.object({
+  items: z.array(
+    z.object({
+      name: z.string(),
+      label: z.string(),
+      description: z.string(),
+      how: z.string(),
+      measure: definition.nullable(),
+      metric: definition,
+      needs: z.array(z.string()),
+      problem,
+    }),
+  ),
+  splits: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string(),
+      dimension: definition,
+    }),
+  ),
+})
+export const explainedSchema = z.object({
+  cause: z.string(),
+  fix: z.string(),
+  fixes: z.array(
+    z.object({ model: z.string(), path: z.string(), sql: z.string() }),
+  ),
+})
+export const chatPartsSchema = z.object({
+  steps: z
+    .array(
+      z.object({
+        kind: z.enum(['search', 'table', 'lineage', 'metrics', 'run', 'query']),
+        text: z.string(),
+      }),
+    )
+    .default([]),
+  queries: z.array(z.object({ sql: z.string(), problem })).default([]),
+  tables: z
+    .array(z.object({ name: z.string(), asset_id: z.string() }))
+    .default([]),
+})
+
+export const getAssistant = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    phloApi(`api/v1/assistant?${query({ env })}`, stateSchema, { env }),
+  )
+
+/** It answers at once, with a question that is still being worked on. */
+export const askAssistant = createServerFn({ method: 'POST' })
+  .validator(inEnv.extend({ ask: newAskSchema }))
+  .handler(({ data: { env, ask } }) =>
+    phloApi(`api/v1/assistant/asks?${query({ env })}`, askSchema, {
+      env,
+      body: ask,
+      timeoutMs: 30_000,
+    }),
+  )
+
+export const getAsk = createServerFn({ method: 'GET' })
+  .validator(one)
+  .handler(({ data: { env, id } }) =>
+    phloApi(
+      `api/v1/assistant/asks/${encodeURIComponent(id)}?${query({ env })}`,
+      askSchema,
+      { env },
+    ),
+  )
+
+export const stopAsk = createServerFn({ method: 'POST' })
+  .validator(one)
+  .handler(({ data: { env, id } }) =>
+    phloApi(
+      `api/v1/assistant/asks/${encodeURIComponent(id)}?${query({ env })}`,
+      askSchema,
+      { env, method: 'DELETE' },
+    ),
+  )
+
+/** Asks the model one short question, also while it is turned off for everybody else. */
+export const testAssistant = createServerFn({ method: 'POST' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    phloApi(`api/v1/assistant/test?${query({ env })}`, askSchema, {
+      env,
+      method: 'POST',
+      timeoutMs: 30_000,
+    }),
+  )
+
+/** The models that the provider says it has, for people who may change the settings. */
+export const getModelNames = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    phloApi(
+      `api/v1/assistant/models?${query({ env })}`,
+      z.object({ items: z.array(z.string()), why: z.string().nullable() }),
+      { env, timeoutMs: 30_000 },
+    ),
+  )
+
+/** Everything that went out lately. Null for someone who is no admin. */
+export const getAsked = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    forAdmins(
+      phloApi(
+        `api/v1/assistant/record?${query({ env, limit: 200 })}`,
+        z.object({ env: environmentSchema, items: z.array(recordedSchema) }),
+        { env },
+      ),
+    ),
+  )
+
+export const getChats = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    phloApi(
+      `api/v1/assistant/chats?${query({ env })}`,
+      z.object({
+        items: z.array(
+          z.object({ id: z.string(), title: z.string(), last_at: z.string() }),
+        ),
+      }),
+      { env },
+    ),
+  )
+
+export const getChat = createServerFn({ method: 'GET' })
+  .validator(one)
+  .handler(({ data: { env, id } }) =>
+    phloApi(
+      `api/v1/assistant/chats/${encodeURIComponent(id)}?${query({ env })}`,
+      z.object({ id: z.string(), items: z.array(askSchema) }),
+      { env },
+    ),
+  )
+
+export const deleteChat = createServerFn({ method: 'POST' })
+  .validator(one)
+  .handler(({ data: { env, id } }) =>
+    phloApi(
+      `api/v1/assistant/chats/${encodeURIComponent(id)}?${query({ env })}`,
+      z.string(),
+      {
+        env, // The API answers with nothing once it is gone.
+        method: 'DELETE',
+        responseType: 'text',
+      },
+    ),
+  )
+
+const savedSchema = z.object({
+  change: z.string(),
+  state: z.enum(['live', 'waits_for_review', 'waits_for_someone']),
+})
+export type SavedWords = z.infer<typeof savedSchema>
+const words = z.string().max(2000)
+
+/** Says what a table and its columns are. An empty text takes the old one away. */
+export const saveDescriptions = createServerFn({ method: 'POST' })
+  .validator(
+    inEnv.extend({
+      asset_id: name,
+      description: words.optional(),
+      columns: z.record(z.string(), words),
+    }),
+  )
+  .handler(({ data: { env, ...body } }) =>
+    phloApi(`api/v1/descriptions?${query({ env })}`, savedSchema, {
+      env,
+      body,
+      timeoutMs: 120_000,
+    }),
+  )
+
+export const saveMetricDescriptions = createServerFn({ method: 'POST' })
+  .validator(
+    inEnv.extend({
+      items: z
+        .array(
+          z.object({
+            part: semanticPartSchema,
+            name,
+            model: z.string().optional(),
+            description: words,
+          }),
+        )
+        .min(1),
+    }),
+  )
+  .handler(({ data: { env, items } }) =>
+    phloApi(`api/v1/semantic/descriptions?${query({ env })}`, savedSchema, {
+      env,
+      body: { items },
+      timeoutMs: 120_000,
+    }),
+  )
+
+/** Keeps new metrics for a table as a change, and gives its id. */
+export const addMetrics = createServerFn({ method: 'POST' })
+  .validator(
+    inEnv.extend({
+      asset_id: name,
+      dimensions: z.array(definition),
+      measures: z.array(definition),
+      metrics: z.array(definition),
+    }),
+  )
+  .handler(({ data: { env, ...body } }) =>
+    phloApi(
+      `api/v1/semantic/metrics?${query({ env })}`,
+      z.object({ id: z.string() }),
+      { env, body, timeoutMs: 60_000 },
+    ),
+  )

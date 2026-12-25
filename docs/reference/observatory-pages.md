@@ -22,7 +22,7 @@ When memory or a disk runs short, that is a line under what needs someone.
 
 | Page | What you do there |
 | --- | --- |
-| **Tables** | Find a table, look at its rows, columns, checks and history, and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
+| **Tables** | Find a table, look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
 | **Sources** | See where data comes from. Add a source, or [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table) |
 | **Data products** | [Group tables](../guides/govern-a-dataset.md#group-tables-into-a-data-product) that belong together, with an owner and a purpose |
 | **Metrics** | Pick a number such as revenue, and what to split it by. [Define metrics](../guides/define-metrics.md) |
@@ -70,8 +70,11 @@ These pages are mostly for administrators.
 | **Audit log** | See who changed what, and save the list as a CSV file. It is empty until you [turn it on](auth-and-access.md#record-who-did-what) |
 | **Settings** | Change the settings that people change most. See [Configuration](configuration.md#change-a-setting) |
 
+**What people asked** opens from Settings, under **Ask phlo and drafts**. It has every question to the language model, who asked it and what the model was shown.
+
 ## On every page
 
+- **Ask phlo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-phlo.md).
 - `Ctrl+K` (`⌘K` on a Mac) goes to a table, a page or an action.
 - Your name, at the bottom of the menu, has your role. If you have several, [work in one of them](auth-and-access.md#work-in-one-role) there.
 - The menu at the top changes the [environment](../guides/set-up-observatory-locally.md#show-more-than-one-environment), if your project has more than one.

@@ -1,9 +1,18 @@
 /** Renders the small Markdown subset notebooks use, as React elements and never raw HTML. */
-import type * as React from 'react'
+import * as React from 'react'
+import { cn } from '@/lib/utils'
 
-function inline(text: string, key: string): Array<React.ReactNode> {
+/** What stands in place of some code, such as a link for the name of a table. */
+type CodeLink = (code: string) => React.ReactNode | undefined
+
+function inline(
+  text: string,
+  key: string,
+  linkOf?: CodeLink,
+): Array<React.ReactNode> {
   const parts: Array<React.ReactNode> = []
-  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_)/g
+  const pattern = // An underscore inside a word is a name's own, as in dim_products.
+    /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|(?<!\w)_[^_\s][^_]*_(?!\w))/g
   let last = 0
   let index = 0
   for (const match of text.matchAll(pattern)) {
@@ -11,7 +20,12 @@ function inline(text: string, key: string): Array<React.ReactNode> {
     if (at > last) parts.push(text.slice(last, at))
     const token = match[0]
     const id = `${key}-${index++}`
-    if (token.startsWith('`'))
+    const link = token.startsWith('`')
+      ? linkOf?.(token.slice(1, -1))
+      : undefined
+    if (link !== undefined)
+      parts.push(<React.Fragment key={id}>{link}</React.Fragment>)
+    else if (token.startsWith('`'))
       parts.push(
         <code
           key={id}
@@ -35,7 +49,7 @@ function inline(text: string, key: string): Array<React.ReactNode> {
 
 type Block =
   | { kind: 'heading'; level: number; text: string }
-  | { kind: 'list'; items: Array<string> }
+  | { kind: 'list'; numbered: boolean; items: Array<string> }
   | { kind: 'code'; text: string }
   | { kind: 'paragraph'; text: string }
 
@@ -69,12 +83,18 @@ export function markdownBlocks(source: string): Array<Block> {
       })
       continue
     }
-    const item = /^[-*]\s+(.*)$/.exec(trimmed)
-    if (item) {
+    const item = /^([-*]|\d{1,3}[.)])\s+(.*)$/.exec(trimmed)
+    // Only a 1 starts a list right below text, where another number can be a year.
+    if (
+      item &&
+      (!/^\d/.test(item[1]) || !paragraph.length || +item[1].slice(0, -1) === 1)
+    ) {
       flush()
       const previous = blocks.at(-1)
-      if (previous?.kind === 'list') previous.items.push(item[1])
-      else blocks.push({ kind: 'list', items: [item[1]] })
+      const numbered = /^\d/.test(item[1])
+      if (previous?.kind === 'list' && previous.numbered === numbered)
+        previous.items.push(item[2])
+      else blocks.push({ kind: 'list', numbered, items: [item[2]] })
       continue
     }
     if (!trimmed) flush()
@@ -84,10 +104,23 @@ export function markdownBlocks(source: string): Array<Block> {
   return blocks
 }
 
-export function Markdown({ source }: { source: string }) {
+export function Markdown({
+  source,
+  linkOf,
+  className,
+}: {
+  source: string
+  linkOf?: CodeLink
+  className?: string
+}) {
   const blocks = markdownBlocks(source)
   return (
-    <div className="flex max-w-[90ch] flex-col gap-2 text-[13.5px] leading-6 text-text-2">
+    <div
+      className={cn(
+        'flex max-w-[90ch] flex-col gap-2 text-[13.5px] leading-6 text-text-2',
+        className,
+      )}
+    >
       {blocks.map((block, index) => {
         const key = String(index)
         if (block.kind === 'heading') {
@@ -103,18 +136,26 @@ export function Markdown({ source }: { source: string }) {
                   : 'text-[15px] font-semibold text-foreground'
               }
             >
-              {inline(block.text, key)}
+              {inline(block.text, key, linkOf)}
             </Tag>
           )
         }
-        if (block.kind === 'list')
+        if (block.kind === 'list') {
+          const List = block.numbered ? 'ol' : 'ul'
           return (
-            <ul key={key} className="list-disc pl-5">
+            <List
+              key={key}
+              className={cn(
+                'm-0 pl-5',
+                block.numbered ? 'list-decimal' : 'list-disc',
+              )}
+            >
               {block.items.map((text, item) => (
-                <li key={item}>{inline(text, `${key}-${item}`)}</li>
+                <li key={item}>{inline(text, `${key}-${item}`, linkOf)}</li>
               ))}
-            </ul>
+            </List>
           )
+        }
         if (block.kind === 'code')
           return (
             <pre
@@ -124,7 +165,11 @@ export function Markdown({ source }: { source: string }) {
               {block.text}
             </pre>
           )
-        return <p key={key}>{inline(block.text, key)}</p>
+        return (
+          <p key={key} className="m-0">
+            {inline(block.text, key, linkOf)}
+          </p>
+        )
       })}
     </div>
   )

@@ -163,12 +163,27 @@ Each method returns a list. Write only those that you need.
 | Watch the stack | `get_monitoring_sources`, `get_observability_backends`, `get_event_sources` |
 | Give metrics to a BI tool | `get_semantic_sinks` |
 | Serve tables through an API | `get_api_backends` |
+| Answer questions with a language model | [`get_model_providers`](#a-language-model) |
 | Explain how to connect a tool | `get_connect_endpoints`, `get_connect_clients` |
 | Check that the setup is secure | `get_security_advisor_checks` |
 
 What the provider object must be able to do is in [`phlo.capabilities.interfaces`](../../src/phlo/capabilities/interfaces.py). The values that these methods return are in [`phlo.capabilities.specs`](../../src/phlo/capabilities/specs.py).
 
 A package that brings a new kind of endpoint can also teach the tools that Phlo already knows to use it. Return a `ConnectClient` with the tool's name, such as `metabase`, and a `ClientRoute` for the endpoint's protocol. Phlo adds it to the ways that the tool has.
+
+### A language model
+
+`get_model_providers` adds a choice for [`assistant.provider`](configuration.md#assistant). Return a `ModelProviderSpec` with a name and a provider that has:
+
+- `title`, what people call it.
+- `address`, or `None` when the project says where the server is.
+- `needs_key`, whether it cannot do without `PHLO_ASSISTANT_KEY`.
+- `models(endpoint)`, the names of the models it has.
+- `ask(endpoint, question, on_text)`, which asks once and tells `on_text` each piece of the answer as it arrives.
+
+Raise `ModelUnavailable` with a sentence for people when there is no answer. The types are in [`phlo.capabilities.model_providers`](../../src/phlo/capabilities/model_providers.py).
+
+A package that keeps descriptions of tables in files of its own, as dbt does, can write them too: see `plan_descriptions` of a transformation provider.
 
 ### Which package is used
 

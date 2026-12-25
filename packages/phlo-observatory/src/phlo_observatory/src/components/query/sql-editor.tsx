@@ -146,7 +146,7 @@ export const phloHighlight = HighlightStyle.define([
 const newLine = Decoration.line({ class: 'cm-new-line' })
 
 /** Marks the lines that are not in the text the person started from. */
-const markNew = (before: string | undefined): Extension =>
+export const markNew = (before: string | undefined): Extension =>
   before === undefined
     ? []
     : EditorView.decorations.compute(['doc'], (state) =>

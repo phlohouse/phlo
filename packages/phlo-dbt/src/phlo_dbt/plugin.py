@@ -33,6 +33,7 @@ from phlo.capabilities import (
     WorkflowWizardField,
 )
 from phlo.capabilities.specs import AssetSpec
+from phlo.description_files import PlannedFile, WordsFor
 from phlo.plugins.base import (
     AssetProviderPlugin,
     PluginMetadata,
@@ -313,6 +314,12 @@ class DbtTransformationProvider(TransformationProviderPlugin):
             for dbt_project in get_settings(project).dbt_project_paths
             for folder in model_folders(dbt_project)
         ]
+
+    def plan_descriptions(self, project: Path, words: WordsFor) -> list[PlannedFile] | None:
+        """Return the dbt YAML that describes a model with the new words in it."""
+        from phlo_dbt.descriptions import plan_descriptions
+
+        return plan_descriptions(project, self.get_model_folders(project), words)
 
     def get_model_promotion(self):
         """Return how a query becomes a dbt model."""

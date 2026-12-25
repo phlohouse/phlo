@@ -73,6 +73,12 @@ def _execute(fn, **kwargs):
     return execute(context)
 
 
+def test_a_table_without_a_description_shows_none():
+    spec = AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda _: []))
+    asset = adapter.DagsterOrchestratorAdapter()._build_asset(spec)
+    assert not asset.descriptions_by_key.get(dg.AssetKey(["orders"]))
+
+
 def test_asset_policies():
     spec = AssetSpec(
         key="raw.orders",

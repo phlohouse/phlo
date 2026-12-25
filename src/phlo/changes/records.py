@@ -77,6 +77,8 @@ class Change(BaseModel):
 
     id: str = Field(pattern=_ID.pattern)
     model: str = Field(min_length=1, max_length=512)
+    # Other models whose files it changes too.
+    also: list[str] = Field(default_factory=list, max_length=19)
     # What it is for, in the author's words.
     note: str = Field(default="", max_length=4000)
     by: str

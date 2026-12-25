@@ -1,0 +1,868 @@
+"""Ask phlo: what the model gets to see, what is done with its answers, and who may ask."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+from collections import OrderedDict
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from phlo.assistant import Assistant
+from phlo.capabilities import ModelProviderSpec, clear_capabilities, register_capability
+from phlo.capabilities.model_providers import (
+    ModelAnswer,
+    ModelEndpoint,
+    ModelQuestion,
+    ModelTurn,
+    ModelUnavailable,
+    OnWords,
+    ToolCall,
+)
+from phlo.config_schema import AssistantConfig
+from phlo.semantic import SemanticLayer
+from security_test_support import (
+    _regulated_api_boundary,  # noqa: F401  # reason: a fixture
+    authenticated_client,
+)
+
+from phlo_api.api import operation_controls
+from phlo_api.assistant import chat, failures, metric_ideas, model_ideas, sql, work
+from phlo_api.assistant import descriptions as drafts
+from phlo_api.assistant.asking import Asking, Stopped, read_object, read_sql
+from phlo_api.assistant.failures import explain_failure
+from phlo_api.assistant.lookups import LookupRefused
+from phlo_api.assistant.schema_text import KnownTable, pick_tables
+from phlo_api.assistant.store import AskStore
+
+SALES = KnownTable(
+    "gold.daily_sales",
+    {"sold_on": "DATE", "city": "VARCHAR", "revenue": "DECIMAL"},
+    "Sales for each day and city.",
+    {"revenue": "What customers paid."},
+)
+ORDERS = KnownTable("silver.orders", {"id": "BIGINT", "city": "VARCHAR"})
+Reply = str | tuple[ToolCall, ...] | Exception
+
+
+@dataclass
+class Model:
+    """A model that answers what a test tells it to, and remembers what it was asked."""
+
+    replies: list[Reply] = field(default_factory=list)
+    asked: list[ModelQuestion] = field(default_factory=list)
+    counts: bool = True
+    title: str = "Stand-in"
+    address: str | None = None
+    needs_key: bool = False
+
+    async def models(self, endpoint: ModelEndpoint) -> list[str]:
+        return ["one", "two"]
+
+    async def ask(
+        self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+    ) -> ModelAnswer:
+        self.asked.append(question)
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        if isinstance(reply, tuple):
+            return ModelAnswer(ModelTurn("model", "", reply), read=10, wrote=1)
+        await on_text(reply)
+        read, wrote = (100, 10) if self.counts else (None, None)
+        return ModelAnswer(ModelTurn("model", reply), read=read, wrote=wrote)
+
+    @property
+    def seen(self) -> str:
+        """Everything that went to it."""
+        return "\n".join(
+            [
+                text
+                for item in self.asked
+                for text in (item.task, *(turn.text for turn in item.turns))
+            ]
+        )
+
+
+@dataclass
+class Looks:
+    """What the API would answer, by path."""
+
+    answers: dict[str, Any] = field(default_factory=dict)
+    # What the query engine says about SQL that has one of these in it.
+    refuses: dict[str, str] = field(default_factory=dict)
+    env: str = "dev"
+
+    async def get(self, path: str, **asked: Any) -> Any:
+        if path not in self.answers:
+            raise LookupRefused(f"There is no {path}.")
+        return self.answers[path]
+
+    async def table(self, asset: str) -> dict[str, Any]:
+        return await self.get(f"assets/{asset}")
+
+    async def model_sql(self, asset: str) -> str | None:
+        found = self.answers.get(f"transform/models/{asset}/source")
+        return found["sql"] if found else None
+
+    async def engine(self) -> dict[str, Any]:
+        return {"display_name": "DuckDB", "sql_dialect": "duckdb", "can_explain": True}
+
+    async def explain(self, text: str) -> str | None:
+        return next((why for part, why in self.refuses.items() if part in text), None)
+
+
+def _table(name: str, columns: Mapping[str, str | None], **more: Any) -> dict[str, Any]:
+    return {
+        "id": name.split(".")[-1],
+        "relation": name,
+        "description": None,
+        "columns": [
+            {"name": column, "type": "VARCHAR", "description": said}
+            for column, said in columns.items()
+        ],
+        "dependencies": [],
+        "downstream": [],
+        "owner": None,
+        "last_materialization_at": None,
+        "row_count": None,
+        **more,
+    }
+
+
+@pytest.fixture
+def ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[str, Any]]:
+    """Runs one job against a stand-in, and gives what the page would get."""
+
+    async def tables(_: Any) -> list[KnownTable]:
+        return [SALES, ORDERS]
+
+    for module in (sql, model_ideas, metric_ideas, chat, failures):
+        monkeypatch.setattr(module, "known_tables", tables)
+
+    def run(
+        job: Callable[[Asking], Any], model: Model, looks: Looks | None = None, **given: Any
+    ) -> dict[str, Any]:
+        settings = AssistantConfig(
+            enabled=True, model="words", **given.pop("settings", {"sql_model": "sql"})
+        )
+        store = AskStore(tmp_path)
+        ask_id = store.begin(
+            env="dev",
+            kind="chat",
+            person="ada",
+            role=None,
+            chat=None,
+            given=given,
+            provider="own",
+            model="words",
+        )
+        asking = Asking(
+            id=ask_id,
+            assistant=Assistant(settings, model, ModelEndpoint("http://model/v1")),
+            lookups=looks or Looks(),  # ty: ignore[invalid-argument-type]  # reason: a stand-in for the API
+            store=store,
+            given=given,
+            person="ada",
+            today="Friday 25 December 2026",
+        )
+        result = asyncio.run(job(asking))
+        return {**result, "shown": asking.shown, "said": asking.said}
+
+    return run
+
+
+# -- reading answers -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Counts it.\n```sql\nselect 1;\n```", ("select 1", "Counts it.")),
+        ("```\nselect 1\n```\nDone.", ("select 1", "Done.")),
+        ("```sql\nselect 1", ("select 1", "")),
+        (
+            "Here:\nwith a as (select 1) select * from a",
+            ("with a as (select 1) select * from a", "Here:"),
+        ),
+        ("I cannot do that.", ("", "I cannot do that.")),
+    ],
+)
+def test_sql_is_found_in_what_a_model_writes(text: str, found: tuple[str, str]) -> None:
+    assert read_sql(text) == found
+
+
+def test_a_model_that_goes_on_is_stopped(ask: Callable[..., Any]) -> None:
+    class Rambling(Model):
+        async def ask(self, _: Any, question: ModelQuestion, on_text: OnWords) -> ModelAnswer:
+            for piece in (
+                "Sales",
+                ".\n```sql\nselect 1",
+                "\n``",
+                "`",
+                "\nWait, that is",
+                " wrong.",
+            ):
+                await on_text(piece)
+            raise AssertionError("It went on.")
+
+    found = ask(sql.write_sql, Rambling(), text="One")
+    assert (found["sql"], found["note"]) == ("select 1", "Sales.")
+
+
+def test_an_object_is_found_in_what_a_model_writes() -> None:
+    assert read_object('Sure! {"a": "two\nlines"} Good luck.') == {"a": "two\nlines"}
+    assert read_object("[1]") is None
+    assert read_object('{"a": ') is None
+
+
+# -- SQL -----------------------------------------------------------------------------------
+
+
+def test_sql_comes_from_the_sql_model_and_is_checked(ask: Callable[..., Any]) -> None:
+    model = Model(
+        [
+            "Sales.\n```sql\nselect city, sum(revenue) as sold from gold.daily_sales group by city\n```"
+        ]
+    )
+    found = ask(sql.write_sql, model, text="Sales per city")
+    assert found["note"] == "Sales."
+    assert found["problem"] is None
+    assert found["tables"] == ["gold.daily_sales"]
+    assert model.asked[0].model == "sql"
+    assert "Today is" not in model.seen
+    assert "revenue DECIMAL  -- What customers paid." in model.seen
+
+
+def test_sql_that_the_engine_refuses_is_written_again(ask: Callable[..., Any]) -> None:
+    wrong = "```sql\nselect town from gold.daily_sales\n```"
+    model = Model([wrong, "Cities.\n```sql\nselect city from gold.daily_sales\n```"])
+    found = ask(sql.write_sql, model, Looks(refuses={"town": "no such column"}), text="Cities")
+    assert (found["sql"], found["problem"]) == ("select city from gold.daily_sales", None)
+    # A small model finds the right name when it is told what there is.
+    told = model.asked[1].turns[-1].text
+    assert "There is no town there. gold.daily_sales has only: sold_on, city, revenue." in told
+
+
+def test_a_question_about_now_comes_with_the_date(ask: Callable[..., Any]) -> None:
+    model = Model(["```sql\nselect city from gold.daily_sales\n```"])
+    ask(sql.write_sql, model, text="Cities that sold last week")
+    assert "Today is Friday 25 December 2026." in model.seen
+    # A model that hears the date for no reason answers for that day only.
+    model = Model(["```sql\nselect city from gold.daily_sales\n```"])
+    ask(sql.write_sql, model, text="Revenue per city", sql="select * from gold.daily_sales limit 9")
+    assert "Today is" not in model.seen
+    assert "gold.daily_sales has city, revenue by itself" in model.seen
+
+
+def test_dates_and_limits_that_nobody_asked_for_go(ask: Callable[..., Any]) -> None:
+    adds = "```sql\nselect city from gold.daily_sales where sold_on >= '2023-01-01' limit 10\n```"
+    model = Model([adds, "```sql\nselect city from gold.daily_sales\n```"])
+    found = ask(sql.write_sql, model, text="Revenue per city")
+    told = model.asked[1].turns[-1].text
+    assert "It keeps only some dates, by 2023-01-01. Nobody asked for that." in told
+    assert "It stops after 10 rows. Nobody asked for that." in told
+    assert found["sql"] == "select city from gold.daily_sales"
+    # What the question speaks of, or what was there before, can stay.
+    for given in (
+        {"text": "The top cities since January"},
+        {"text": "Only York", "sql": "select * from x where a > '2023-01-01' limit 5"},
+    ):
+        ask(sql.write_sql, model := Model([adds]), **given)
+        assert len(model.asked) == 1
+
+
+def test_sql_that_stays_wrong_says_so(ask: Callable[..., Any]) -> None:
+    model = Model(["```sql\nselect town from gold.daily_sales\n```"] * 3)
+    found = ask(sql.write_sql, model, Looks(refuses={"town": "no such column"}), text="Cities")
+    assert found["problem"] == "no such column"
+
+
+@pytest.mark.parametrize(
+    ("join", "repeats"),
+    [
+        ("p.id = s.product_id", False),
+        ("s.category = p.category", True),
+        ("s.category = p.category and s.product_id = p.id", False),
+        # Nobody said what is different in each row of either.
+        ("s.category = o.category", False),
+    ],
+)
+def test_a_join_that_counts_rows_twice(join: str, repeats: bool) -> None:
+    query = f"select 1 from gold.sales s, gold.products p, gold.other o where {join}"
+    found = sql.repeated_rows(query, "duckdb", {"gold.products": "id"})
+    assert bool(found) is repeats
+    if repeats:
+        assert "because gold.products has one row for each id." in found[0]
+
+
+def test_the_model_hears_of_one_table_that_has_it_all() -> None:
+    from phlo_api.assistant.schema_text import has_it_all
+
+    assert has_it_all([ORDERS, SALES], "Revenue per city, highest first") == (
+        "gold.daily_sales has city, revenue by itself, so you may need no other table."
+    )
+    assert has_it_all([ORDERS, SALES], "Which id is in which city and revenue?") == ""
+    assert has_it_all([ORDERS, SALES], "Hello") == ""
+
+
+@pytest.mark.parametrize("text", ["drop table gold.daily_sales", "select 1; select 2"])
+def test_only_one_query_that_reads(ask: Callable[..., Any], text: str) -> None:
+    found = ask(sql.write_sql, Model([f"```sql\n{text}\n```"] * 3), text="Do it")
+    assert found["problem"] == "It has to be one query that only reads."
+
+
+def test_an_error_goes_out_only_when_it_may(ask: Callable[..., Any]) -> None:
+    fixed = "Fixed.\n```sql\nselect city from gold.daily_sales\n```"
+    given = {"sql": "select cty from gold.daily_sales", "error": "bad value 'Ada'"}
+    kept, sent = Model([fixed]), Model([fixed])
+    assert "the error" not in ask(sql.fix_sql, kept, **given)["shown"]
+    assert "Ada" not in kept.seen
+    found = ask(sql.fix_sql, sent, **given, settings={"show_errors": True})
+    assert "the error" in found["shown"]
+    assert "Ada" in sent.seen
+
+
+def test_the_tables_a_question_is_about() -> None:
+    many = [KnownTable(f"raw.t{number}", {"id": "INT"}) for number in range(30)]
+    picked = pick_tables([*many, SALES, ORDERS], "revenue for each city", ["silver.orders"])
+    assert [table.name for table in picked[:2]] == ["silver.orders", "gold.daily_sales"]
+    assert len(picked) < 15
+
+
+# -- descriptions --------------------------------------------------------------------------
+
+
+def _answer(**fields: Any) -> str:
+    return json.dumps(fields)
+
+
+def test_only_what_has_no_words_is_described(ask: Callable[..., Any]) -> None:
+    looks = Looks(
+        {
+            "assets/sales": _table(
+                "gold.sales", {"City": None, "revenue": "What was paid.", "_dlt_id": None}
+            ),
+            "assets/sales/preview": {"rows": [{"City": "York"}]},
+        }
+    )
+    drafted = {"name": "city", "text": "Where  it was sold.", "unsure": ""}
+    model = Model([_answer(text="Sales.", unsure=""), _answer(columns=[drafted])])
+    found = ask(drafts.describe_table, model, looks, asset_id="sales", table=True)
+    assert found["description"] == {"text": "Sales.", "unsure": ""}
+    assert found["columns"] == [{"name": "City", "text": "Where it was sold.", "unsure": ""}]
+    # Nobody allowed rows.
+    assert "York" not in model.seen
+    assert "a few rows" not in found["shown"]
+
+    model = Model([_answer(columns=[drafted])])
+    found = ask(drafts.describe_table, model, looks, asset_id="sales", settings={"show_rows": True})
+    assert "York" in model.seen
+    assert "a few rows" in found["shown"]
+
+
+def test_parts_of_metrics_are_found_by_number_or_name() -> None:
+    parts = [{"name": "orders"}, {"name": "revenue"}, {"name": "revenue"}, {"name": "city"}]
+    items = [
+        {"name": "1", "text": "a"},
+        {"name": "2: revenue", "text": "b"},
+        {"name": "revenue", "text": "which?"},
+        {"name": "City", "text": "d"},
+    ]
+    found = [(part["name"], draft["text"]) for part, draft in drafts._in_order(parts, items)]
+    assert found == [("orders", "a"), ("revenue", "b"), ("city", "d")]
+
+
+def test_an_answer_that_cannot_be_read_is_asked_for_again(ask: Callable[..., Any]) -> None:
+    looks = Looks({"assets/sales": _table("gold.sales", {"city": None})})
+    good = _answer(columns=[{"name": "city", "text": "Where.", "unsure": ""}])
+    model = Model(["Certainly!", good])
+    assert ask(drafts.describe_table, model, looks, asset_id="sales")["columns"]
+    with pytest.raises(ModelUnavailable, match="A larger one may do better"):
+        ask(drafts.describe_table, Model(["No", "No"]), looks, asset_id="sales")
+
+
+# -- models and metrics --------------------------------------------------------------------
+
+
+def test_a_model_is_drafted_from_words(ask: Callable[..., Any]) -> None:
+    idea = {
+        "name": "gold.City Sales",
+        "why": "Saves adding up.",
+        "columns": [{"name": "SOLD", "text": "What was paid."}, {"name": "gone", "text": "?"}],
+        "checks": ["", "Returns count too."],
+    }
+    # sqlglot reads the join in the wrong place, and writes it where the file needs it.
+    query = "SELECT s.city, sum(s.revenue) AS sold FROM gold.daily_sales s GROUP BY s.city"
+    model = Model(
+        [_answer(**idea, sql="select * from gold.daily_sales"), _answer(**idea, sql=query)]
+    )
+    found = ask(model_ideas.suggest_models, model, text="sales per city")
+    (item,) = found["items"]
+    assert item["name"] == "city_sales"
+    assert item["columns"] == [
+        {"name": "city", "text": ""},
+        {"name": "sold", "text": "What was paid."},
+    ]
+    assert item["checks"] == ["Returns count too."]
+    assert item["built_from"] == ["gold.daily_sales"]
+    assert item["problem"] is None
+    assert "It has to end with a select that names its columns." in model.asked[1].turns[0].text
+
+
+def test_a_table_for_each_week_has_one_row_for_a_week(ask: Callable[..., Any]) -> None:
+    idea = {"name": "weekly", "why": "", "columns": [], "checks": []}
+    each_day = "select date_trunc('week', sold_on) as week, revenue from gold.daily_sales"
+    model = Model([_answer(**idea, sql=each_day)] * 3)
+    (item,) = ask(model_ideas.suggest_models, model, text="sales per week")["items"]
+    assert "It has no group by" in model.asked[1].turns[0].text
+    # It can still be what someone wants, so it is something to check and not a mistake.
+    assert item["problem"] is None
+    assert "It has no group by" in item["checks"][0]
+
+
+@pytest.mark.parametrize("name", ["orders", "daily_orders", "order_count"])
+def test_a_number_that_a_column_already_has_is_found(name: str) -> None:
+    draft = metric_ideas._Draft(
+        SemanticLayer((), ()), None, {"city": "VARCHAR", "orders": "BIGINT"}
+    )
+    assert draft._total(name) == "orders"
+    assert draft._total("rows") is None
+
+
+def test_what_others_looked_for_stays_theirs() -> None:
+    known = {"gold.daily_sales"}
+    query = "select sum(revenue) from gold.daily_sales where city = '{}'"
+    asked = [
+        (query.format("York"), "ada", 1),
+        (query.format("Leeds"), "bob", 4),
+        # Not often enough, not of a known table, and no work.
+        ("select max(revenue) from gold.daily_sales", "bob", 1),
+        ("select count(*) from hr.pay", "bob", 9),
+        ("select * from gold.daily_sales", "bob", 9),
+    ]
+    (habit,) = model_ideas._group(asked, "duckdb", known, "ada")
+    assert (habit.times, habit.people) == (5, {"ada", "bob"})
+    shown = "\n".join(habit.wordings)
+    assert "York" in shown
+    assert "Leeds" not in shown
+
+
+def test_metrics_are_checked_one_by_one(
+    ask: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(metric_ideas, "semantic_layer", lambda: None)
+    said = {"label": "L", "description": "D."}
+    answer = _answer(
+        counted=[
+            {"name": "sold", "agg": "sum", "expr": "revenue", **said},
+            {"name": "late", "agg": "count", "expr": "promised_at", **said},
+            {"name": "odd", "agg": "sum", "expr": "city", **said},
+            {"name": "typical", "agg": "avg", "expr": "revenue", **said},
+            {"name": "daily_revenue", "agg": "count", "expr": "1", **said},
+        ],
+        divided=[
+            {"name": "share", "top": "sold", "bottom": "sold", **said},
+            {"name": "gone", "top": "sold", "bottom": "odd", **said},
+            {"name": "twice", "top": "typical", "bottom": "sold", **said},
+        ],
+        split_by=[
+            {"name": "sold_on", "description": "When.", "kind": "categorical"},
+            {"name": "nothing", "description": "?", "kind": "categorical"},
+        ],
+    )
+    looks = Looks(
+        {"semantic": {}, "assets/daily_sales": _table("gold.daily_sales", {})},
+        refuses={"sum(city)": "cannot add up text"},
+    )
+    found = ask(metric_ideas.suggest_metrics, Model([answer]), looks, asset_id="daily_sales")
+    items = {item["name"]: item for item in found["items"]}
+    assert items["sold"]["problem"] is None
+    # Each row has a total already, so counting the rows would count something else.
+    assert items["daily_revenue"]["how"] == "sum(revenue)"
+    assert "no promised_at column" in items["late"]["problem"]
+    assert items["odd"]["problem"] == "The query engine cannot count it this way."
+    assert items["share"]["needs"] == ["sold"]
+    assert "no number called odd" in items["gone"]["problem"]
+    assert "typical is an average already" in items["twice"]["problem"]
+    # The type of the column says that it is a time, whatever the model thinks.
+    assert [split["dimension"]["type"] for split in found["splits"]] == ["time"]
+
+
+# -- failed runs ---------------------------------------------------------------------------
+
+
+def _failed_run() -> Looks:
+    return Looks(
+        {
+            "runs/r1/story": {
+                "run": {"created_at": "today", "state": "failed"},
+                "reason": {
+                    "kind": "error",
+                    "title": "Column cty not found",
+                    "detail": "near 'Ada'",
+                    "file": None,
+                    "line": None,
+                    "subject": "cty",
+                },
+                "tables": [{"asset_id": "sales", "state": "failed", "stages": []}],
+                "last_worked_at": None,
+                "probably": [],
+            },
+            "assets/sales": _table("gold.sales", {"city": None}),
+            "transform/models/sales/source": {
+                "path": "sales.sql",
+                "sql": "select cty from silver.orders group by cty",
+                "fixed_because": None,
+            },
+        }
+    )
+
+
+def test_a_fix_changes_only_what_is_there_once(ask: Callable[..., Any]) -> None:
+    edits = [
+        {"model": "gold.sales", "find": "select cty", "replace": "select city as cty"},
+        {"model": "sales", "find": "nowhere", "replace": "x"},
+        {"model": "other", "find": "a", "replace": "b"},
+    ]
+    model = Model([_answer(cause="A  name.", fix="Change it.", edits=edits)])
+    found = ask(explain_failure, model, _failed_run(), run_id="r1")
+    assert (found["cause"], found["fix"]) == ("A name.", "Change it.")
+    assert found["fixes"] == [
+        {
+            "model": "sales",
+            "path": "sales.sql",
+            "sql": "select city as cty from silver.orders group by cty",
+        }
+    ]
+    assert "Ada" not in model.seen
+
+    model = Model([_answer(cause="", fix="", edits=[])])
+    ask(explain_failure, model, _failed_run(), run_id="r1", settings={"show_errors": True})
+    assert "Ada" in model.seen
+
+
+def test_the_table_that_failed_need_not_be_the_one_that_is_wrong(ask: Callable[..., Any]) -> None:
+    """``sales`` gave ``city`` another name, so ``report`` cannot be built from it."""
+
+    def source(name: str, text: str) -> dict[str, Any]:
+        return {"path": f"{name}.sql", "sql": text, "fixed_because": None}
+
+    report = "select d.city, count(*) as days from gold.daily_sales d group by d.city"
+    renames = "select id, city as town from silver.orders"
+    looks = _failed_run()
+    looks.answers |= {
+        "runs/r1/story": {
+            **looks.answers["runs/r1/story"],
+            "reason": {
+                "kind": "column",
+                "title": "The column d.city is missing",
+                "detail": "near 'Ada'",
+                "subject": "d.city",
+            },
+            "tables": [
+                {"asset_id": "daily_sales", "state": "failed", "stages": []},
+                {"asset_id": "report", "state": "held", "stages": []},
+            ],
+        },
+        "assets/daily_sales": _table("gold.daily_sales", {"city": None}),
+        "assets/report": _table("gold.report", {"city": None, "days": None}),
+        "transform/models/daily_sales/source": source("daily_sales", renames),
+        "transform/models/report/source": source("report", report),
+    }
+
+    def edits(put: str) -> str:
+        edit = {"model": "report", "find": "d.city", "replace": put}
+        return _answer(cause="It was renamed.", fix="Read town.", edits=[edit])
+
+    # A wrong name, and then the right one, which would give the table's own column another name.
+    model = Model([edits("d.place"), edits("d.town")])
+    found = ask(explain_failure, model, looks, run_id="r1")
+    assert "gold.daily_sales has only: id, town." in model.asked[0].turns[0].text
+    assert "The column d.city is missing" in model.seen
+    assert "There is no place there" in model.asked[1].turns[0].text
+    assert found["fixes"] == []
+
+    keeps = _answer(
+        cause="It was renamed.",
+        fix="Read town.",
+        edits=[
+            {"model": "report", "find": "select d.city", "replace": "select d.town as city"},
+            {"model": "report", "find": "by d.city", "replace": "by d.town"},
+        ],
+    )
+    model = Model([edits("d.town"), keeps])
+    found = ask(explain_failure, model, looks, run_id="r1")
+    assert 'Keep the name with "as city"' in model.asked[1].turns[0].text
+    (fix,) = found["fixes"]
+    assert fix["sql"] == (
+        "select d.town as city, count(*) as days from gold.daily_sales d group by d.town"
+    )
+    assert "Ada" not in model.seen
+
+    # Someone put the name back since, so there is nothing left to change.
+    put_back = "select id, city from silver.orders"
+    looks.answers["transform/models/daily_sales/source"] = source("daily_sales", put_back)
+    model = Model([keeps])
+    found = ask(explain_failure, model, looks, run_id="r1")
+    assert "put this right after the run" in model.seen
+    assert found["fixes"] == []
+
+
+# -- chat ----------------------------------------------------------------------------------
+
+
+def _lakehouse() -> Looks:
+    return Looks(
+        {
+            "assets": {
+                "items": [{"id": "daily_sales", "relation": "gold.daily_sales"}],
+                "next_cursor": None,
+            },
+            "assets/daily_sales": _table("gold.daily_sales", {"city": None}),
+            "assets/daily_sales/preview": {"rows": [{"city": "York"}]},
+        }
+    )
+
+
+def test_the_chat_looks_things_up_before_it_answers(ask: Callable[..., Any]) -> None:
+    look = ToolCall("c1", "look_at_table", {"table": "daily_sales"})
+    model = Model([(look,), "It is `gold.daily_sales`."])
+    found = ask(chat.answer, model, _lakehouse(), text="What is it?")
+    assert found["said"] == "It is `gold.daily_sales`."
+    assert found["steps"] == [{"kind": "table", "text": "What daily_sales is"}]
+    assert found["tables"] == [{"name": "gold.daily_sales", "asset_id": "daily_sales"}]
+    answered = model.asked[1].turns[-1]
+    assert (answered.who, answered.call_id) == ("tool", "c1")
+    assert "table gold.daily_sales" in answered.text
+
+
+def test_the_chat_sees_rows_only_when_it_may(ask: Callable[..., Any]) -> None:
+    look = ToolCall("c1", "first_rows", {"table": "gold.daily_sales"})
+    model = Model([(look,), "No."])
+    ask(chat.answer, model, _lakehouse(), text="Show me")
+    assert "first_rows" not in {tool.name for tool in model.asked[0].tools}
+    assert model.asked[1].turns[-1].text == "There is no such tool."
+
+    model = Model([(look,), "York."])
+    found = ask(chat.answer, model, _lakehouse(), text="Show me", settings={"show_rows": True})
+    assert "York" in model.asked[1].turns[-1].text
+    assert "a few rows" in found["shown"]
+
+
+def test_a_query_of_the_chat_stands_beside_its_words(ask: Callable[..., Any]) -> None:
+    query = "select city from gold.daily_sales"
+    call = ToolCall("c1", "write_query", {"question": "Cities"})
+    model = Model([(call,), f"Cities.\n```sql\n{query}\n```", f"All cities.\n```sql\n{query}\n```"])
+    found = ask(chat.answer, model, _lakehouse(), text="Which cities this month?")
+    assert found["queries"] == [{"sql": query, "problem": None}]
+    # It wrote the query in its answer too, which the page shows once.
+    assert found["said"] == "All cities."
+    assert "Which cities this month?" in model.asked[1].turns[0].text
+
+
+def test_the_chat_stops_looking_in_the_end(ask: Callable[..., Any]) -> None:
+    look = (ToolCall("c1", "look_at_table", {"table": "nothing"}),)
+    model = Model([*[look] * 7, "I could not find it."])
+    found = ask(chat.answer, model, _lakehouse(), text="What is it?")
+    assert found["said"] == "I could not find it."
+    assert [item.no_more_calls for item in model.asked] == [False] * 7 + [True]
+
+
+# -- what it costs, and stopping -----------------------------------------------------------
+
+
+def test_a_month_has_a_limit(ask: Callable[..., Any], tmp_path: Path) -> None:
+    query = "```sql\nselect 1\n```"
+    settings = {"monthly_limit": 100}
+    ask(sql.write_sql, Model([query]), text="One", settings=settings)
+    store = AskStore(tmp_path)
+    assert store.used_since(datetime.now(UTC) - timedelta(hours=1)).tokens == 110
+    with pytest.raises(ModelUnavailable, match="This month's limit is used up"):
+        ask(sql.write_sql, Model([query]), text="One", settings=settings)
+
+
+def test_a_server_that_does_not_count_is_counted(ask: Callable[..., Any], tmp_path: Path) -> None:
+    ask(sql.write_sql, Model(["```sql\nselect 1\n```"], counts=False), text="One")
+    assert AskStore(tmp_path).used_since(datetime.now(UTC) - timedelta(hours=1)).tokens > 100
+
+
+def test_a_question_can_be_stopped(ask: Callable[..., Any], tmp_path: Path) -> None:
+    class Slow(Model):
+        async def ask(self, *_: Any) -> ModelAnswer:
+            store = AskStore(tmp_path)
+            store.stop(store.recent("dev", 1)[0].id)
+            await asyncio.sleep(60)
+            raise AssertionError("It went on.")
+
+    began = time.monotonic()
+    with pytest.raises(Stopped):
+        ask(sql.write_sql, Slow(), text="One")
+    assert time.monotonic() - began < 10
+
+
+def test_what_is_old_is_forgotten_and_still_counts(tmp_path: Path) -> None:
+    store = AskStore(tmp_path)
+    ask_id = store.begin(
+        env="dev",
+        kind="chat",
+        person="ada",
+        role=None,
+        chat="c",
+        given={"text": "Who is Bob?"},
+        provider="own",
+        model="m",
+    )
+    store.end(ask_id, "done", said="A person.", read=5, wrote=1)
+    # A question that is just being stopped goes out of the list with its chat.
+    asked = {"env": "dev", "kind": "chat", "person": "ada", "role": None, "provider": "own"}
+    store.begin(**asked, chat="d", given={"text": "Hm"}, model="m")
+    assert store.forget_chat("d", "ada")
+    assert [chat.id for chat in store.chats("ada", "dev", 5)] == ["c"]
+    store.tidy(keep_days=0)
+    assert store.chat("c", "ada") == []
+    kept = store.recent("dev", 5)[-1]
+    assert (kept.given, kept.said, kept.read) == ({}, "", 5)
+
+
+# -- the API -------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def model() -> Iterator[Model]:
+    held = Model()
+    clear_capabilities("model_provider")
+    register_capability("model_provider", ModelProviderSpec(name="own", provider=held))
+    yield held
+    clear_capabilities("model_provider")
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv(
+        "PHLO_V1_ENVIRONMENTS",
+        json.dumps({"dev": {"dagster_location": "phlo", "nessie_ref": "main"}}),
+    )
+    monkeypatch.setattr(operation_controls, "_RATE_LIMITS", OrderedDict())
+
+    async def says_hello(asking: Asking) -> dict[str, Any]:
+        turns = [*asking.earlier, ModelTurn("person", asking.given["text"])]
+        await asking.ask("Be nice.", turns, aloud=True)
+        return {"queries": []}
+
+    monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "chat": says_hello})
+    _configure(tmp_path)
+    return tmp_path
+
+
+def _configure(root: Path, **more: Any) -> None:
+    settings = {"enabled": True, "address": "http://model/v1", "model": "words", **more}
+    (root / "phlo.yaml").write_text(json.dumps({"name": "shop", "assistant": settings}))
+
+
+def _finished(client: TestClient, answer: Any) -> dict[str, Any]:
+    assert answer.status_code == 202, answer.text
+    ask_id = answer.json()["id"]
+    for _ in range(100):
+        now = client.get(f"/api/v1/assistant/asks/{ask_id}?env=dev").json()
+        if now["state"] != "working":
+            return now
+        time.sleep(0.05)
+    raise AssertionError("It never finished.")
+
+
+@pytest.fixture
+def viewer(project: Path, model: Model) -> Iterator[TestClient]:
+    # Entered, so that what works behind a request goes on after it.
+    with authenticated_client("analyst") as client:
+        yield client
+
+
+def test_it_is_off_until_a_project_turns_it_on(
+    viewer: TestClient, project: Path, model: Model
+) -> None:
+    (project / "phlo.yaml").write_text("name: shop\n")
+    state = viewer.get("/api/v1/assistant?env=dev").json()
+    assert (state["enabled"], state["ready"]) == (False, False)
+    refused = viewer.post("/api/v1/assistant/asks?env=dev", json={"kind": "chat", "text": "Hi"})
+    assert refused.status_code == 409
+    assert "Ask phlo is off" in refused.text
+    assert not model.asked
+
+
+def test_a_chat_goes_on_and_stays_with_its_person(viewer: TestClient, model: Model) -> None:
+    model.replies = ["Hello.", "Hello again."]
+    first = _finished(
+        viewer, viewer.post("/api/v1/assistant/asks?env=dev", json={"kind": "chat", "text": "Hi"})
+    )
+    assert (first["state"], first["said"]) == ("done", "Hello.")
+    more = {"kind": "chat", "text": "And?", "chat": first["chat"]}
+    _finished(viewer, viewer.post("/api/v1/assistant/asks?env=dev", json=more))
+    assert [turn.text for turn in model.asked[1].turns] == ["Hi", "Hello.", "And?"]
+    (listed,) = viewer.get("/api/v1/assistant/chats?env=dev").json()["items"]
+    assert (listed["id"], listed["title"]) == (first["chat"], "Hi")
+
+    other = {"X-Test-Subject": "test:someone-else"}
+    chat_url = f"/api/v1/assistant/chats/{first['chat']}?env=dev"
+    ask_url = f"/api/v1/assistant/asks/{first['id']}?env=dev"
+    for url in (chat_url, ask_url):
+        assert viewer.get(url, headers=other).status_code == 404
+        assert viewer.delete(url, headers=other).status_code == 404
+    assert viewer.get("/api/v1/assistant/chats?env=dev", headers=other).json()["items"] == []
+    assert (
+        viewer.post("/api/v1/assistant/asks?env=dev", json=more, headers=other).status_code == 404
+    )
+
+    assert viewer.delete(chat_url).status_code == 204
+    assert viewer.get(chat_url).status_code == 404
+
+
+def test_why_there_is_no_answer(viewer: TestClient, model: Model) -> None:
+    model.replies = [
+        ModelUnavailable("Nothing answers at http://model/v1."),
+        RuntimeError("secret"),
+    ]
+    ask_it = {"kind": "chat", "text": "Hi"}
+    now = _finished(viewer, viewer.post("/api/v1/assistant/asks?env=dev", json=ask_it))
+    assert (now["state"], now["why"]) == ("failed", "Nothing answers at http://model/v1.")
+    now = _finished(viewer, viewer.post("/api/v1/assistant/asks?env=dev", json=ask_it))
+    assert "secret" not in now["why"]
+
+
+@pytest.mark.parametrize(
+    "body", [{"kind": "sql"}, {"kind": "explain"}, {"kind": "chat"}, {"kind": "test"}]
+)
+def test_a_question_needs_its_parts(viewer: TestClient, body: dict[str, Any]) -> None:
+    assert viewer.post("/api/v1/assistant/asks?env=dev", json=body).status_code == 422
+
+
+def test_admins_try_it_and_see_who_asked_what(
+    project: Path, model: Model, regulated_api_boundary: None
+) -> None:
+    _configure(project, enabled=False)
+    with authenticated_client("analyst") as client:
+        for method, path in (("POST", "test"), ("GET", "record"), ("GET", "models")):
+            answer = client.request(method, f"/api/v1/assistant/{path}?env=dev")
+            assert answer.status_code == 403, path
+    model.replies = ["Yes."]
+    with authenticated_client("admin") as client:
+        now = _finished(client, client.post("/api/v1/assistant/test?env=dev"))
+        assert now["state"] == "done"
+        assert client.get("/api/v1/assistant/models?env=dev").json()["items"] == ["one", "two"]
+        (item,) = client.get("/api/v1/assistant/record?env=dev").json()["items"]
+    assert (item["person"], item["model"], item["read"]) == ("test:admin", "words", 100)
+    assert item["sent"][0]["turns"] == [{"who": "person", "text": "Are you there?"}]
+
+
+def test_a_key_that_is_needed(viewer: TestClient, model: Model) -> None:
+    model.needs_key = True
+    state = viewer.get("/api/v1/assistant?env=dev").json()
+    assert (state["enabled"], state["ready"]) == (True, False)
+    assert "Save it as PHLO_ASSISTANT_KEY" in state["why"]

@@ -13,9 +13,12 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
+
+if TYPE_CHECKING:
+    from phlo.description_files import PlannedFile, WordsFor
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +109,15 @@ class TransformationProviderPlugin(Plugin, ABC):
         A change made in Observatory can only write there (``phlo.changes``).
         """
         return []
+
+    def plan_descriptions(self, project: Path, words: WordsFor) -> list[PlannedFile] | None:
+        """Return the provider's own files that would describe a model, or None.
+
+        ``words.model_file`` says which model. None means that the model is not
+        this provider's, or that it has no home of its own for descriptions, so
+        that they go in the project's ``descriptions/`` (``phlo.descriptions``).
+        """
+        return None
 
     def get_model_promotion(self) -> Any | None:
         """Return how a query becomes this provider's models, or None.

@@ -12,6 +12,7 @@ import click
 import yaml
 from pydantic import ValidationError
 
+from phlo.assistant import installed_providers
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services import setting_change
 from phlo.cli.commands.services.utils import project_settings
@@ -30,6 +31,7 @@ _GROUPS = {
     "changes": "Changes to models",
     "alerts": "Alerts",
     "ask": "Questions and notebooks",
+    "assistant": "Ask phlo and drafts",
     "machine": "This computer",
     "security": "Security",
 }
@@ -138,11 +140,16 @@ def _services(root: Path) -> list[ServiceDefinition]:
 
 
 def _cards(root: Path, config: dict[str, Any]) -> list[SettingCard]:
+    services = _services(root)
     return settings_of(
-        _services(root),
+        services,
         containers=not runs_without_containers(root),
         # Someone who turned it on without them has to find it here to turn it off.
         branches=is_on(config, "wap.enabled") or _catalog_has_branches(),
+        # The API is what asks a model, so without it there is nothing to set.
+        model_providers=(
+            installed_providers() if any(item.name == "phlo-api" for item in services) else ()
+        ),
     )
 
 
@@ -177,6 +184,9 @@ def _described(card: SettingCard, config: dict[str, Any]) -> dict[str, Any]:
         "choices": choices,
         "needs": card.needs,
         "ready": card.needs is None or is_on(config, card.needs),
+        "only_when": {"name": card.only_when[0], "values": list(card.only_when[1])}
+        if card.only_when
+        else None,
         # What turns it on, where this setting's own switch may not.
         "command": f"phlo settings set {card.name}=true" if card.from_here_only else None,
     }

@@ -26,7 +26,13 @@ const modelSchema = z.object({
   label: z.string().nullable(),
   description: z.string().nullable(),
   dimensions: z.array(z.string()),
-  measures: z.array(z.string()),
+  measures: z.array(
+    z.object({
+      name: z.string(),
+      label: z.string().nullable(),
+      description: z.string().nullable(),
+    }),
+  ),
 })
 const catalogSchema = z.object({
   env: environmentSchema,

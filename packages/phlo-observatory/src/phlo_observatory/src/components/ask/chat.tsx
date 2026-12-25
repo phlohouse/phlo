@@ -1,0 +1,734 @@
+/** Ask phlo: a chat beside any page, that looks things up and changes nothing. */
+import * as React from 'react'
+import { Link, useRouterState } from '@tanstack/react-router'
+import {
+  ArrowUpIcon,
+  ChartNoAxesColumnIcon,
+  CodeIcon,
+  DatabaseIcon,
+  HistoryIcon,
+  SearchIcon,
+  SparklesIcon,
+  SquareIcon,
+  SquarePenIcon,
+  Trash2Icon,
+  WaypointsIcon,
+  WorkflowIcon,
+  XIcon,
+} from 'lucide-react'
+import {
+  askAssistant,
+  chatPartsSchema,
+  deleteChat,
+  getChat,
+  getChats,
+} from '@/lib/data/api/assistant'
+import { markNames } from '@/lib/table-links'
+import { dayAndClock, moment, useTimeZone } from '@/lib/time'
+import { useAsk } from '@/lib/use-ask'
+import { useRead } from '@/lib/use-read'
+import { cn } from '@/lib/utils'
+import { counted, errorWords, tableName } from '@/lib/words'
+import { answersFrom, useAssistant } from '@/components/ask/assistant'
+import { SqlText } from '@/components/ask/sql-text'
+import { Markdown } from '@/components/notebooks/markdown'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Fold } from '@/components/ui/fold'
+import { Heading } from '@/components/ui/heading'
+import {
+  Bubble,
+  Marker,
+  Message,
+  MessageContent,
+} from '@/components/ui/message'
+import { Notice, Said } from '@/components/ui/notice'
+import { Textarea } from '@/components/ui/input'
+import { Kbd } from '@/components/ui/separator'
+import type { Ask, AskAbout } from '@/lib/data/api/assistant'
+import type { Asking } from '@/lib/use-ask'
+import type { Env } from '@/lib/data/types'
+
+const stepIcons = {
+  search: SearchIcon,
+  table: DatabaseIcon,
+  lineage: WaypointsIcon,
+  metrics: ChartNoAxesColumnIcon,
+  run: WorkflowIcon,
+  query: CodeIcon,
+}
+
+/** What the page beside the chat is about, as the chat takes it along. */
+function usePageAbout(): { about: AskAbout; name: string } | null {
+  const { chosen, sql } = useAssistant()
+  const on = useRouterState({
+    select: (state) => {
+      const { params, search, routeId } = state.matches.at(-1) ?? {}
+      const has = { ...search, ...params } as Record<string, unknown>
+      const text = (key: string) =>
+        typeof has[key] === 'string' ? has[key] : undefined
+      return JSON.stringify({
+        table: text('assetId') ?? text('model') ?? text('table'),
+        run: text('runId') ?? text('run'),
+        query: routeId === '/_app/query',
+      })
+    },
+  })
+  return React.useMemo(() => {
+    const page = JSON.parse(on) as {
+      table?: string
+      run?: string
+      query: boolean
+    }
+    const about = chosen ?? { table: page.table, run: page.run }
+    if (about.run) return { about: { run: about.run }, name: 'this run' }
+    if (about.table)
+      return { about: { table: about.table }, name: tableName(about.table) }
+    if (!page.query) return null
+    return {
+      // Read when it is asked, since people go on typing.
+      get about() {
+        return sql.current.trim() ? { sql: sql.current } : {}
+      },
+      name: 'your query',
+    }
+  }, [chosen, on, sql])
+}
+
+export function ChatPanel() {
+  const { env, state, ready, shows, open, setOpen } = useAssistant()
+  React.useEffect(() => {
+    if (!shows) return
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'j' ||
+        document.querySelector('[role="dialog"]')
+      )
+        return
+      event.preventDefault()
+      setOpen(!open)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [shows, open, setOpen])
+  // It stays in place while it is closed, so that the chat goes on where it was.
+  return shows ? (
+    <section
+      aria-label="Ask phlo"
+      hidden={!open}
+      className={cn(
+        'fixed inset-0 z-50 min-h-0 flex-col bg-card lg:inset-y-2 lg:right-2 lg:left-auto lg:w-[400px] lg:rounded-xl lg:border lg:border-border-card lg:shadow-dialog min-[87.5rem]:static min-[87.5rem]:z-auto min-[87.5rem]:my-2 min-[87.5rem]:mr-2 min-[87.5rem]:shrink-0 min-[87.5rem]:shadow-none',
+        open ? 'flex' : 'hidden',
+      )}
+    >
+      {ready ? (
+        <Chat key={env} env={env} open={open} onClose={() => setOpen(false)} />
+      ) : (
+        <>
+          <Top onClose={() => setOpen(false)} />
+          <div className="flex flex-col gap-2 p-3 text-[13px]">
+            <Notice tone="warn">{state?.why ?? 'It cannot answer now.'}</Notice>
+            <Link
+              to="/settings"
+              search={{ env, show: 'assistant' }}
+              className="text-link underline-offset-4 hover:underline"
+            >
+              Who answers is in Settings
+            </Link>
+          </div>
+        </>
+      )}
+    </section>
+  ) : null
+}
+
+function Top({
+  children,
+  onClose,
+}: {
+  children?: React.ReactNode
+  onClose: () => void
+}) {
+  return (
+    <header className="flex min-h-[42px] shrink-0 items-center gap-1 border-b border-line py-1 pr-2 pl-3">
+      <SparklesIcon className="mr-1.5 size-4 text-link" aria-hidden />
+      <Heading level={2} className="mr-auto">
+        Ask phlo
+      </Heading>
+      {children}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Close"
+        title="Close"
+        onClick={onClose}
+      >
+        <XIcon />
+      </Button>
+    </header>
+  )
+}
+
+function Chat({
+  env,
+  open,
+  onClose,
+}: {
+  env: Env
+  open: boolean
+  onClose: () => void
+}) {
+  const asking = useAsk(env)
+  // The questions before the one that is being answered, or was answered last.
+  const [before, setBefore] = React.useState<Array<Ask>>([])
+  const [text, setText] = React.useState('')
+  const [sent, setSent] = React.useState<string | null>(null)
+  const [listing, setListing] = React.useState(false)
+  const { asked } = asking
+  const all = asked ? [...before, asked] : before
+  const chat = all.at(-1)?.chat ?? undefined
+
+  const start = () => {
+    asking.stop()
+    setBefore([])
+    setSent(null)
+    setListing(false)
+  }
+  const ask = async (words: string, about: AskAbout) => {
+    if (asking.busy || !words.trim()) return
+    setBefore(all)
+    setSent(words)
+    setText('')
+    setListing(false)
+    let went = false
+    await asking.run(async () => {
+      const first = await askAssistant({
+        data: { env, ask: { kind: 'chat', text: words, chat, about } },
+      })
+      went = true
+      setSent(null)
+      return first
+    })
+    // It never arrived, so people keep what they wrote.
+    if (!went) {
+      setSent(null)
+      setText((now) => now || words)
+    }
+  }
+  const show = async (id: string) => {
+    const found = await getChat({ data: { env, id } })
+    asking.stop()
+    setBefore(found.items)
+    setListing(false)
+  }
+  return (
+    <>
+      <Top onClose={onClose}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="New chat"
+          title="New chat"
+          onClick={start}
+        >
+          <SquarePenIcon />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Earlier chats"
+          title="Earlier chats"
+          aria-pressed={listing}
+          onClick={() => setListing(!listing)}
+        >
+          <HistoryIcon />
+        </Button>
+      </Top>
+      {listing ? (
+        <Earlier
+          env={env}
+          now={chat}
+          onShow={show}
+          onForgot={(id) => id === chat && start()}
+        />
+      ) : (
+        <Talk
+          env={env}
+          all={all}
+          sent={sent}
+          asking={asking}
+          onAsk={(words) => void ask(words, {})}
+        />
+      )}
+      <Composer
+        open={open}
+        text={text}
+        busy={asking.busy}
+        onWords={setText}
+        onSend={(about) => void ask(text.trim(), about)}
+        onStop={() => {
+          // What it had said so far stays, as its server keeps it too.
+          if (asked) setBefore([...before, { ...asked, state: 'stopped' }])
+          asking.stop()
+          setSent(null)
+        }}
+      />
+    </>
+  )
+}
+
+function Talk({
+  env,
+  all,
+  sent,
+  asking,
+  onAsk,
+}: {
+  env: Env
+  all: Array<Ask>
+  sent: string | null
+  asking: Asking
+  onAsk: (words: string) => void
+}) {
+  const zone = useTimeZone()
+  const end = React.useRef<HTMLDivElement>(null)
+  const follows = React.useRef(true)
+  const last = all.at(-1)
+  React.useEffect(() => {
+    // Whoever scrolled up to read something is left there.
+    if (follows.current && end.current)
+      end.current.scrollTop = end.current.scrollHeight
+  }, [all.length, sent, last?.said, last?.state, last?.doing])
+  React.useEffect(() => {
+    follows.current = true
+  }, [sent])
+  if (!all.length && !sent && !asking.trouble) return <Empty onAsk={onAsk} />
+  return (
+    <div
+      ref={end}
+      className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-3"
+      onScroll={({ currentTarget: at }) => {
+        follows.current = at.scrollHeight - at.scrollTop - at.clientHeight < 40
+      }}
+    >
+      {all.length ? (
+        <Marker>{dayAndClock(all[0].asked_at, zone)}</Marker>
+      ) : null}
+      {all.map((one) => (
+        <Exchange key={one.id} env={env} ask={one} />
+      ))}
+      {sent ? <Asked>{sent}</Asked> : null}
+      {asking.trouble && last?.state !== 'failed' ? (
+        <Notice tone="bad">{asking.trouble}</Notice>
+      ) : null}
+    </div>
+  )
+}
+
+function Asked({ children }: { children: string }) {
+  return (
+    <Message align="end">
+      <MessageContent>
+        <Bubble>{children}</Bubble>
+      </MessageContent>
+    </Message>
+  )
+}
+
+/** A question with its answer, or as much of the answer as there is. */
+function Exchange({ env, ask }: { env: Env; ask: Ask }) {
+  const parts = chatPartsSchema.safeParse(ask.result ?? {})
+  const { steps, queries, tables } = parts.success
+    ? parts.data
+    : chatPartsSchema.parse({})
+  const working = ask.state === 'working'
+  const linkOf = (code: string) => {
+    const name = code.toLowerCase()
+    const table = tables.find(
+      (one) => one.name === name || one.name.split('.').at(-1) === name,
+    )
+    return table ? (
+      <Link
+        to="/assets/$assetId"
+        params={{ assetId: table.asset_id }}
+        search={{ env }}
+        className="font-mono text-[12.5px] text-link hover:underline"
+      >
+        {code}
+      </Link>
+    ) : undefined
+  }
+  return (
+    <>
+      <Asked>{ask.text ?? ''}</Asked>
+      <Message>
+        <MessageContent>
+          {steps.length ? (
+            <Fold
+              title={`Looked up ${counted(steps.length, 'thing')}`}
+              open={working}
+              className="text-muted-foreground"
+            >
+              <ul className="m-0 ml-[5px] flex list-none flex-col gap-1.5 border-l border-line py-0.5 pl-3.5 text-[12.5px]">
+                {steps.map(({ kind, text }, index) => {
+                  const Icon = stepIcons[kind]
+                  return (
+                    <li key={index} className="flex items-start gap-2">
+                      <Icon className="mt-[3px] size-3 shrink-0" aria-hidden />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {text}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Fold>
+          ) : null}
+          {ask.said ? (
+            <Markdown
+              source={markNames(
+                ask.said,
+                tables.map(({ name }) => name),
+              )}
+              linkOf={linkOf}
+              className="text-[13px] leading-normal text-foreground"
+            />
+          ) : null}
+          {queries.map((query, index) => (
+            <QueryBlock key={index} env={env} {...query} />
+          ))}
+          {working ? (
+            <Said className="flex items-center gap-2">
+              <span className="size-1.5 animate-pulse rounded-full bg-link" />
+              {ask.doing ?? 'Thinking'}…
+            </Said>
+          ) : ask.state === 'stopped' ? (
+            <Said>You stopped it.</Said>
+          ) : ask.state === 'failed' ? (
+            <Notice tone="bad">{ask.why}</Notice>
+          ) : null}
+        </MessageContent>
+      </Message>
+    </>
+  )
+}
+
+function QueryBlock({
+  env,
+  sql,
+  problem,
+}: {
+  env: Env
+  sql: string
+  problem: string | null
+}) {
+  return (
+    <div className="shrink-0 overflow-hidden rounded-lg border border-border">
+      <SqlText className="max-h-72 overflow-y-auto bg-sunken">{sql}</SqlText>
+      {problem ? (
+        <Notice tone="warn" strip className="border-b-0">
+          The query engine does not take it yet: {problem}
+        </Notice>
+      ) : null}
+      <div className="flex items-center gap-1.5 border-t border-line px-2 py-1.5">
+        <Link
+          to="/query"
+          search={{ env, sql }}
+          className={buttonVariants({ size: 'sm' })}
+        >
+          Open in Query
+        </Link>
+        <CopyButton text={sql} />
+      </div>
+    </div>
+  )
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = React.useState(false)
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={() =>
+        void navigator.clipboard.writeText(text).then(
+          () => {
+            setCopied(true)
+            window.setTimeout(() => setCopied(false), 2000)
+          },
+          // The browser can refuse. The text can still be selected.
+          () => undefined,
+        )
+      }
+    >
+      {copied ? 'Copied' : 'Copy'}
+    </Button>
+  )
+}
+
+const ideas = {
+  table: [
+    'What is this table, and who uses it?',
+    'What would break if a column here got another name?',
+  ],
+  run: ['Why did this run fail, and what does it hold up?'],
+  sql: ['What does this query count?'],
+  any: [
+    'What went wrong this week?',
+    'Which tables should I start with?',
+    'What metrics do we have?',
+  ],
+}
+
+/** Before the first question: what it can do, and a few to start with. */
+function Empty({ onAsk }: { onAsk: (words: string) => void }) {
+  const { state } = useAssistant()
+  const page = usePageAbout()
+  const own = page
+    ? page.about.run
+      ? ideas.run
+      : page.about.table
+        ? ideas.table
+        : ideas.sql
+    : []
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3">
+      <div className="mt-auto flex flex-col gap-3 text-[13px]">
+        <div>
+          <Heading level={3}>Ask about your lakehouse</Heading>
+          <p className="m-0 mt-1 text-muted-foreground">
+            It can look up tables, metrics, lineage and runs that your role can
+            see. It can’t change anything
+            {state?.shows_rows ? '.' : ', and it does not see rows.'}
+          </p>
+        </div>
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+          {[...own, ...ideas.any].slice(0, 4).map((one) => (
+            <li key={one}>
+              <Button
+                variant="outline"
+                className="h-auto w-full justify-start py-1.5 text-left whitespace-normal lg:h-auto"
+                onClick={() => onAsk(one)}
+              >
+                {one}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
+function Composer({
+  open,
+  text,
+  busy,
+  onWords,
+  onSend,
+  onStop,
+}: {
+  open: boolean
+  text: string
+  busy: boolean
+  onWords: (text: string) => void
+  onSend: (about: AskAbout) => void
+  onStop: () => void
+}) {
+  const { state } = useAssistant()
+  const page = usePageAbout()
+  const [left, setLeft] = React.useState<string | null>(null)
+  const taken = page && left !== page.name ? page : null
+  const field = React.useRef<HTMLTextAreaElement>(null)
+  React.useEffect(() => {
+    if (open) field.current?.focus()
+  }, [open])
+  const send = () => {
+    if (!busy && text.trim()) onSend(taken?.about ?? {})
+  }
+  return (
+    <form
+      className="shrink-0 px-3 pb-2.5"
+      onSubmit={(event) => {
+        event.preventDefault()
+        send()
+      }}
+    >
+      <div className="rounded-xl border border-input bg-card focus-within:border-primary">
+        <Textarea
+          ref={field}
+          aria-label="Ask phlo"
+          rows={2}
+          maxLength={8000}
+          placeholder={
+            taken ? `Ask about ${taken.name}, or anything else` : 'Ask anything'
+          }
+          className="field-sizing-content block max-h-40 min-h-[52px] border-0 bg-transparent pt-2.5 pb-1 text-[16px] placeholder:text-muted-foreground focus-visible:ring-0 lg:text-[13px]"
+          value={text}
+          onChange={(event) => onWords(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key !== 'Enter' ||
+              event.shiftKey ||
+              event.nativeEvent.isComposing
+            )
+              return
+            event.preventDefault()
+            send()
+          }}
+        />
+        <div className="flex items-center gap-1.5 px-2 pb-2">
+          {taken ? (
+            <span className="inline-flex h-6 min-w-0 items-center gap-1.5 rounded-md bg-soft pr-1 pl-2 text-[12.5px] text-text-2">
+              {taken.name === 'your query' ? (
+                <CodeIcon className="size-3 shrink-0" aria-hidden />
+              ) : taken.name === 'this run' ? (
+                <WorkflowIcon className="size-3 shrink-0" aria-hidden />
+              ) : (
+                <DatabaseIcon className="size-3 shrink-0" aria-hidden />
+              )}
+              <span className="truncate">{taken.name}</span>
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                aria-label={`Leave out ${taken.name}`}
+                className="size-4 rounded lg:size-4"
+                onClick={() => setLeft(taken.name)}
+              >
+                <XIcon className="size-3" />
+              </Button>
+            </span>
+          ) : null}
+          {busy ? (
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="secondary"
+              className="ml-auto rounded-full"
+              aria-label="Stop"
+              onClick={onStop}
+            >
+              <SquareIcon className="fill-current" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="icon-sm"
+              className="ml-auto rounded-full"
+              aria-label="Send"
+              disabled={!text.trim()}
+            >
+              <ArrowUpIcon />
+            </Button>
+          )}
+        </div>
+      </div>
+      <p className="m-0 px-1 pt-1.5 text-xs text-muted-foreground">
+        Answers come from {answersFrom(state)}. Check what matters.
+      </p>
+    </form>
+  )
+}
+
+/** The chats that someone had before. Only they see them. */
+function Earlier({
+  env,
+  now,
+  onShow,
+  onForgot,
+}: {
+  env: Env
+  now: string | undefined
+  onShow: (id: string) => Promise<void>
+  onForgot: (id: string) => void
+}) {
+  const zone = useTimeZone()
+  const [gone, setGone] = React.useState<Array<string>>([])
+  const [error, setError] = React.useState<string | null>(null)
+  // Read again each time the list opens, since a chat may have been added.
+  const [opened] = React.useState(() => Date.now())
+  const read = useRead(['chats', env, opened], () =>
+    getChats({ data: { env } }),
+  )
+  const chats = (read.value?.items ?? []).filter(({ id }) => !gone.includes(id))
+  const attempt = (work: Promise<unknown>) =>
+    work.catch((reason: unknown) => setError(errorWords(reason)))
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
+      <Said tone="bad" className="px-1">
+        {error ?? read.error}
+      </Said>
+      {read.value && !chats.length ? (
+        <Said className="px-1">You have no earlier chats.</Said>
+      ) : null}
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+        {chats.map((chat) => (
+          <li key={chat.id} className="flex items-center gap-1">
+            <Button
+              variant="item"
+              aria-current={chat.id === now ? 'true' : undefined}
+              className="min-w-0 flex-1"
+              onClick={() => void attempt(onShow(chat.id))}
+            >
+              <span className="min-w-0 flex-1 truncate">{chat.title}</span>
+              <span className="shrink-0 text-[12px] text-muted-foreground">
+                {moment(chat.last_at, zone, Date.now())}
+              </span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Delete the chat “${chat.title}”`}
+              title="Delete"
+              onClick={() =>
+                void attempt(
+                  deleteChat({ data: { env, id: chat.id } }).then(() => {
+                    setGone((all) => [...all, chat.id])
+                    onForgot(chat.id)
+                  }),
+                )
+              }
+            >
+              <Trash2Icon />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Opens the chat from the menu. It shows only when an admin turned it on. */
+export function AskButton() {
+  const { shows, open, setOpen } = useAssistant()
+  return shows ? (
+    <Button
+      variant="outline"
+      size="lg"
+      aria-pressed={open}
+      onClick={() => setOpen(!open)}
+      className="w-full justify-start gap-2.5 px-2.5 aria-pressed:border-primary-line aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
+    >
+      <SparklesIcon className="size-4 text-link" />
+      <span>Ask phlo</span>
+      <Kbd className="ml-auto">⌘J</Kbd>
+    </Button>
+  ) : null
+}
+
+/** The same on a phone, where the menu is at the bottom. */
+export function AskIconButton() {
+  const { shows, setOpen } = useAssistant()
+  return shows ? (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Ask phlo"
+      className="size-11"
+      onClick={() => setOpen(true)}
+    >
+      <SparklesIcon className="size-[18px] text-link" />
+    </Button>
+  ) : null
+}

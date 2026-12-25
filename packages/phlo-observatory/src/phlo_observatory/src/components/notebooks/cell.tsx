@@ -17,6 +17,7 @@ import {
   engineChoice,
   engineChoices,
 } from '@/lib/notebook'
+import { AskLine, FixButton, useSqlWriter } from '@/components/ask/ask-line'
 import { CellEditor } from '@/components/notebooks/cell-editor'
 import { Markdown } from '@/components/notebooks/markdown'
 import {
@@ -49,6 +50,7 @@ import {
 import type { CellState, EngineChoice, NotebookCell } from '@/lib/notebook'
 import type { CellRun, CellTable } from '@/lib/data/api/notebooks'
 import type { QueryResult } from '@/lib/data/api/query'
+import type { SqlWriter } from '@/components/ask/ask-line'
 import type { CompletionSource } from '@codemirror/autocomplete'
 
 function asResult(table: CellTable): QueryResult {
@@ -102,7 +104,7 @@ function RunStatus({ state }: { state?: CellState }) {
 /** A query engine's own code, such as COLUMN_NOT_FOUND. The text already says it. */
 const engineCode = /^[A-Z][A-Z_]+$/
 
-function Outputs({ run }: { run: CellRun }) {
+function Outputs({ run, writer }: { run: CellRun; writer?: SqlWriter }) {
   const shown = run.outputs.filter(
     (output) =>
       output.type !== 'stream' ||
@@ -136,6 +138,11 @@ function Outputs({ run }: { run: CellRun }) {
                   </pre>
                 </>
               )}
+              {writer?.ready ? (
+                <div className="mt-2">
+                  <FixButton writer={writer} error={output.text ?? ''} />
+                </div>
+              ) : null}
             </Notice>
           )
         return (
@@ -244,6 +251,16 @@ type CellProps = {
   actions: CellActions
 }
 
+/** SQL that the project's own engine runs, and not DuckDB beside the notebook. */
+function useRunsOnSelected(cell: NotebookCell) {
+  const engines = useQueryEngines()
+  return (
+    cell.kind === 'sql' &&
+    cell.engine !== 'duckdb' &&
+    onSelectedEngine(engines, cell)
+  )
+}
+
 function CellMenu({
   cell,
   index,
@@ -254,13 +271,8 @@ function CellMenu({
 }: Pick<CellProps, 'cell' | 'index' | 'count' | 'actions' | 'editable'> & {
   onEdit?: () => void
 }) {
-  const engines = useQueryEngines()
   // Pipeline models run on the selected engine, so only its cells can become one.
-  const keepable =
-    cell.kind === 'sql' &&
-    cell.engine !== 'duckdb' &&
-    onSelectedEngine(engines, cell) &&
-    !!actions.makeTable
+  const keepable = useRunsOnSelected(cell) && !!actions.makeTable
   if (!editable && !keepable) return null
   return (
     <DropdownMenu>
@@ -439,9 +451,11 @@ function StaleNote({
 function CellResults({
   cell,
   state,
+  writer,
 }: {
   cell: NotebookCell
   state?: CellState
+  writer?: SqlWriter
 }) {
   return (
     <>
@@ -450,7 +464,7 @@ function CellResults({
           {state.message}
         </Notice>
       ) : null}
-      {state?.run ? <Outputs run={state.run} /> : null}
+      {state?.run ? <Outputs run={state.run} writer={writer} /> : null}
       {state?.run?.table ? (
         <TableOutput
           table={state.run.table}
@@ -559,12 +573,49 @@ function EngineBadge({
   )
 }
 
+/** The editor, with the line above it that writes SQL while the cell is picked. */
+function CellSource({
+  props: { cell, selected, canRun, actions, editable = true, complete },
+  label,
+  writer,
+}: {
+  props: CellProps
+  label: string
+  writer: SqlWriter | undefined
+}) {
+  const engine = useEngineLabel(cell)
+  return (
+    <>
+      {writer && (selected || writer.busy) ? (
+        <AskLine writer={writer} run="run the cell" />
+      ) : null}
+      <CellEditor
+        value={cell.source}
+        onChange={(source) => actions.change({ source })}
+        onRun={canRun ? actions.run : undefined}
+        language={cell.kind === 'sql' ? 'sql' : 'python'}
+        label={`${cellLabel(cell, engine)} for ${label}`}
+        complete={complete}
+        readOnly={!editable}
+        before={writer?.before}
+      />
+    </>
+  )
+}
+
 function CodeCell(props: CellProps) {
   const { cell, index, state, staleFrom, selected, canRun, actions } = props
-  const { editable = true, edited, complete, runBlocked } = props
+  const { editable = true, edited, runBlocked } = props
   const engine = useEngineLabel(cell)
   const running = state?.status === 'running'
   const label = cell.name ?? `cell ${index + 1}`
+  // SQL is written for the selected engine, from tables that only it can read.
+  const written = useRunsOnSelected(cell) && editable
+  const writer = useSqlWriter({
+    of: cell.id,
+    sql: cell.source,
+    onWrite: (source) => actions.change({ source }),
+  })
   return (
     <section
       id={`cell-${cell.id}`}
@@ -602,14 +653,10 @@ function CodeCell(props: CellProps) {
         />
         <CellMenu {...props} />
       </header>
-      <CellEditor
-        value={cell.source}
-        onChange={(source) => actions.change({ source })}
-        onRun={canRun ? actions.run : undefined}
-        language={cell.kind === 'sql' ? 'sql' : 'python'}
-        label={`${cellLabel(cell, engine)} for ${label}`}
-        complete={complete}
-        readOnly={!editable}
+      <CellSource
+        props={props}
+        label={label}
+        writer={written ? writer : undefined}
       />
       {staleFrom ? (
         <StaleNote
@@ -618,7 +665,11 @@ function CodeCell(props: CellProps) {
           onRun={actions.run}
         />
       ) : null}
-      <CellResults cell={cell} state={state} />
+      <CellResults
+        cell={cell}
+        state={state}
+        writer={written ? writer : undefined}
+      />
     </section>
   )
 }

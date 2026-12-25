@@ -15,6 +15,8 @@ What each file in a Phlo project is for, which ones you edit, and which template
 | `workflows/transforms/dbt/` | dbt models, if you use dbt |
 | `transforms/` and `phlo.toml` | SQL models and their settings, if you use Phlo Transform |
 | `contracts/` | Promises about tables that other people use. With Phlo Transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
+| `semantic/` | [Metrics](../guides/define-metrics.md), if you define any |
+| `descriptions/` | What tables and columns are, when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model) |
 | `access/` | Who may do what (`roles.yaml` and `policies.yaml`), once permissions are on, and [who sees which data](access-policies.md) (`tables/`) |
 | `data/` | Small files that the project reads, such as a sample CSV |
 | `plugins/` | Packages of your own that add to Phlo |

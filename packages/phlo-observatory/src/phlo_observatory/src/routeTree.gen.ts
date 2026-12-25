@@ -49,6 +49,7 @@ import { Route as AppPipelinesTimelineRouteImport } from './routes/_app/pipeline
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
 import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
+import { Route as AppSettingsAskedRouteImport } from './routes/_app/settings/asked'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppUpgradesIndexRouteImport } from './routes/_app/upgrades/index'
 import { Route as AppUpgradesMoveRouteImport } from './routes/_app/upgrades/move'
@@ -260,6 +261,11 @@ const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   path: '/settings/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsAskedRoute = AppSettingsAskedRouteImport.update({
+  id: '/settings/asked',
+  path: '/settings/asked',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsAuditLogRoute = AppSettingsAuditLogRouteImport.update({
   id: '/settings/audit-log',
   path: '/settings/audit-log',
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
+  '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
@@ -396,6 +403,7 @@ export interface FileRoutesByTo {
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
+  '/settings/asked': typeof AppSettingsAskedRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
@@ -449,6 +457,7 @@ export interface FileRoutesById {
   '/_app/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
+  '/_app/settings/asked': typeof AppSettingsAskedRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
@@ -502,6 +511,7 @@ export interface FileRouteTypes {
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
     | '/runs/$runId'
+    | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
     | '/io/terminals/$id'
@@ -553,6 +563,7 @@ export interface FileRouteTypes {
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
     | '/runs/$runId'
+    | '/settings/asked'
     | '/settings/audit-log'
     | '/upgrades/move'
     | '/io/terminals/$id'
@@ -605,6 +616,7 @@ export interface FileRouteTypes {
     | '/_app/pipelines/$jobName'
     | '/_app/pipelines/timeline'
     | '/_app/runs/$runId'
+    | '/_app/settings/asked'
     | '/_app/settings/audit-log'
     | '/_app/upgrades/move'
     | '/io/terminals/$id'
@@ -912,6 +924,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/asked': {
+      id: '/_app/settings/asked'
+      path: '/settings/asked'
+      fullPath: '/settings/asked'
+      preLoaderRoute: typeof AppSettingsAskedRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/audit-log': {
       id: '/_app/settings/audit-log'
       path: '/settings/audit-log'
@@ -1016,6 +1035,7 @@ interface AppRouteChildren {
   AppPipelinesJobNameRoute: typeof AppPipelinesJobNameRoute
   AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
+  AppSettingsAskedRoute: typeof AppSettingsAskedRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppUpgradesMoveRoute: typeof AppUpgradesMoveRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
@@ -1065,6 +1085,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPipelinesJobNameRoute: AppPipelinesJobNameRoute,
   AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
+  AppSettingsAskedRoute: AppSettingsAskedRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppUpgradesMoveRoute: AppUpgradesMoveRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,

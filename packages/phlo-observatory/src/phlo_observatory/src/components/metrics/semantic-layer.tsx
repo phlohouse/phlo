@@ -53,9 +53,12 @@ export function semanticSql(
 export function SemanticLayerView({
   catalog,
   env,
+  children,
 }: {
   catalog: SemanticCatalog
   env: string
+  /** Shown beside the metrics, instead of the form that runs them. */
+  children?: React.ReactNode
 }) {
   const [metrics, setMetrics] = React.useState<Array<string>>(
     catalog.metrics.slice(0, 1).map((metric) => metric.name),
@@ -168,8 +171,10 @@ export function SemanticLayerView({
           notebooks and BI tools count them the same way.
         </Said>
       </SideList>
+      {children}
       <section
         aria-label="Run them"
+        hidden={Boolean(children)}
         className="flex min-w-0 shrink-0 flex-col gap-2.5 px-3 py-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-auto"
       >
         <fieldset className="m-0 border-0 p-0">

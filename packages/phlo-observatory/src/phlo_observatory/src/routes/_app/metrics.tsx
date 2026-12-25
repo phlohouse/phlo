@@ -1,10 +1,15 @@
 /** The metrics the project defines in semantic/*.yml, and drafts of new ones. */
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { PlusIcon, SigmaIcon } from 'lucide-react'
+import { PlusIcon, SigmaIcon, SparklesIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getMetricModel, getMetricsWorkspace } from '@/lib/data/api/metrics'
 import { getSemanticCatalog } from '@/lib/data/api/semantic'
+import { useAssistant } from '@/components/ask/assistant'
+import { MetricWords } from '@/components/ask/metric-words'
+import { SuggestedMetrics } from '@/components/ask/suggested-metrics'
+import { useActionPermission } from '@/components/phlo/action-availability'
+import { Button } from '@/components/ui/button'
 import { SemanticLayerView } from '@/components/metrics/semantic-layer'
 import { DraftLifecycleActions } from '@/components/phlo/draft-lifecycle'
 import { MetricModelEditor } from '@/components/metrics/model-editor'
@@ -109,6 +114,7 @@ function MetricsPage() {
       <SemanticPage
         semantic={data.semantic}
         env={data.env}
+        sources={data.sources}
         switcher={switcher}
       />
     )
@@ -424,27 +430,72 @@ function MetricsViewSwitch({
 function SemanticPage({
   semantic,
   env,
+  sources,
   switcher,
 }: {
   semantic: SemanticState
   env: string
+  sources: Array<{ id: string; relation: string | null }>
   switcher: React.ReactNode
 }) {
+  const { ready } = useAssistant()
+  const suggests =
+    useActionPermission('v1_semantic_metrics_add').allowed && ready
+  const [beside, setBeside] = React.useState<'metrics' | 'words' | null>(null)
+  const { catalog } = semantic
+  const close = () => setBeside(null)
+  const shown =
+    beside === 'metrics' ? (
+      <SuggestedMetrics sources={sources} onClose={close} />
+    ) : beside === 'words' && catalog ? (
+      <MetricWords env={env} catalog={catalog} onClose={close} />
+    ) : null
   return (
     <>
-      <PageHeader title="Metrics" views={switcher} />
+      <PageHeader
+        title="Metrics"
+        views={switcher}
+        actions={
+          semantic.error ? null : (
+            <>
+              {catalog?.configured ? (
+                <Button
+                  variant="outline"
+                  aria-pressed={beside === 'words'}
+                  onClick={() => setBeside('words')}
+                >
+                  Descriptions
+                </Button>
+              ) : null}
+              {suggests ? (
+                <Button
+                  variant="outline"
+                  aria-pressed={beside === 'metrics'}
+                  onClick={() => setBeside('metrics')}
+                >
+                  <SparklesIcon /> Suggest metrics
+                </Button>
+              ) : null}
+            </>
+          )
+        }
+      />
       {semantic.error ? (
         <Said tone="bad" className="px-3 py-2">
           {semantic.error}
         </Said>
-      ) : semantic.catalog?.configured ? (
-        <SemanticLayerView key={env} catalog={semantic.catalog} env={env} />
+      ) : catalog?.configured ? (
+        <SemanticLayerView key={env} catalog={catalog} env={env}>
+          {shown}
+        </SemanticLayerView>
       ) : (
-        <EmptyState title="There are no metrics yet" className="m-3">
-          Write them in <code>semantic/*.yml</code> in the project. This page,
-          the Query page, notebooks and BI tools then all count them the same
-          way.
-        </EmptyState>
+        (shown ?? (
+          <EmptyState title="There are no metrics yet" className="m-3">
+            Write them in <code>semantic/*.yml</code> in the project. This page,
+            the Query page, notebooks and BI tools then all count them the same
+            way.
+          </EmptyState>
+        ))
       )}
     </>
   )

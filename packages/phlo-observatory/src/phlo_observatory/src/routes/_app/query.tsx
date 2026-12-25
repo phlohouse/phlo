@@ -2,6 +2,8 @@
 import * as React from 'react'
 import { createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { z } from 'zod'
+import { AskLine, useSqlWriter } from '@/components/ask/ask-line'
+import { useOpenSql } from '@/components/ask/assistant'
 import { getQueryWorkspace } from '@/lib/data/api/query'
 import { queryWorkspaceKey } from '@/lib/query-workspace'
 import { useActionPermission } from '@/components/phlo/action-availability'
@@ -244,6 +246,12 @@ function Workspace({
     },
   })
   const { tab } = queries
+  const writer = useSqlWriter({
+    of: tab.id,
+    sql: tab.sql,
+    onWrite: queries.write,
+  })
+  useOpenSql(tab.sql)
   const beside = useBeside(queries)
   const [dialog, setDialog] = React.useState<
     'name' | 'pin' | 'notebook' | 'table'
@@ -302,6 +310,7 @@ function Workspace({
               aria-labelledby={`query-tab-${tab.id}`}
               className="flex min-h-full min-w-0 flex-col lg:h-full lg:min-h-0"
             >
+              <AskLine key={`ask-${tab.id}`} writer={writer} run="press Run" />
               <div
                 className="shrink-0"
                 style={{ height: editorHeight(tab.sql) }}
@@ -312,6 +321,7 @@ function Workspace({
                   onChange={queries.write}
                   onRun={() => void queries.run()}
                   complete={complete}
+                  before={writer.before}
                   label={`SQL of ${tab.name}`}
                   className="h-full"
                 />
@@ -326,6 +336,7 @@ function Workspace({
                 queries={queries}
                 env={env}
                 canWrite={canWrite}
+                writer={writer}
                 picked={beside.at}
                 onPick={beside.pick}
               />

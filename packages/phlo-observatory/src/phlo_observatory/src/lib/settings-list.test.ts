@@ -33,6 +33,7 @@ const setting = (
     { value: true, label: 'On' },
   ],
   needs: null,
+  only_when: null,
   ready: true,
   command: null,
   ...more,

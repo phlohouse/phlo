@@ -206,7 +206,7 @@ def test_a_query_becomes_a_new_model_in_a_change(
     path = "workflows/transforms/native/transforms/top.sql"
 
     class Provider:
-        def plan(self, project, *, origin, sql, model, catalog, dialect, about):
+        def plan(self, project, *, origin, sql, model, catalog, dialect, about, columns):
             return [PromotedFile(path=path, content=f"-- {origin}\n{sql}\n", exists=False)]
 
     engine = SimpleNamespace(display_name="Trino", sql_dialect="trino")

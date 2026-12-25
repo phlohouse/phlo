@@ -190,7 +190,7 @@ export function TableActions({
         }}
         className={buttonVariants()}
       >
-        <CodeIcon /> Ask a question
+        <CodeIcon /> Open in Query
       </Link>
     </>
   )

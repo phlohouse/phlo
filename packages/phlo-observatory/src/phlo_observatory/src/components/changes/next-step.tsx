@@ -174,7 +174,11 @@ function InReview(props: Props) {
   return (
     <Card
       title="Put this live?"
-      about="Its tables are built again straight away. People who read them see the old numbers until that is done."
+      about={
+        change.builds
+          ? 'Its tables are built again straight away. People who read them see the old numbers until that is done.'
+          : 'No table is built again for it.'
+      }
     >
       {sending ? (
         <SendBack {...props} onClose={() => setSending(false)} />
@@ -195,6 +199,16 @@ function InWriting(props: Props) {
   const { change } = props
   const run = change.tries.find((item) => item.current)
   const required = change.review_required
+  if (!change.builds)
+    return (
+      <Card
+        title={required ? 'Ask someone to look at it' : 'Put it live?'}
+        about="No table is built again for it, so there is nothing to try first."
+      >
+        {required ? null : <PutLive {...props} />}
+        <Ask {...props} first={required} />
+      </Card>
+    )
   if (!run)
     return (
       <Card

@@ -224,6 +224,7 @@ export function hostAnswers() {
     choices: onOff,
     needs: null,
     ready: true,
+    only_when: null,
     command: null,
     ...more,
   })

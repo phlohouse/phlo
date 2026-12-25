@@ -51,6 +51,7 @@ from phlo.capabilities.interfaces import (
     WorkflowAuthoringProvider,
     WorkflowValidator,
 )
+from phlo.capabilities.model_providers import ModelProvider
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.refs import is_owned_ref
 from phlo.capabilities.runtime import RuntimeContext
@@ -554,6 +555,16 @@ class ConnectionTypeSpec:
 
     name: str
     provider: ConnectionType
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class ModelProviderSpec:
+    """Model provider capability: one ``assistant.provider`` of ``phlo.yaml`` (``own``, ...)."""
+
+    name: str
+    provider: ModelProvider
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

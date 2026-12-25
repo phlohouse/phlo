@@ -40,7 +40,7 @@ describe('notebook cells', () => {
     expect(blocks).toEqual([
       { kind: 'heading', level: 1, text: 'Title' },
       { kind: 'paragraph', text: '<img src=x onerror=alert(1)>' },
-      { kind: 'list', items: ['a', 'b'] },
+      { kind: 'list', numbered: false, items: ['a', 'b'] },
     ])
     render(
       <NotebookCellView

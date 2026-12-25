@@ -30,6 +30,7 @@ from phlo.capabilities.specs import (
     MaintenanceExecutorSpec,
     MaintenanceReadModelSpec,
     MetadataCatalogSpec,
+    ModelProviderSpec,
     MonitoringSourceSpec,
     ObjectStoreSpec,
     ObservabilityBackendSpec,
@@ -170,6 +171,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_connection_types(self) -> Iterable[ConnectionTypeSpec]:
         """Return connection type capability specs (``phlo.yaml`` ``connections:``) of this plugin."""
+        return []
+
+    def get_model_providers(self) -> Iterable[ModelProviderSpec]:
+        """Return model provider capability specs (``assistant.provider``) of this plugin."""
         return []
 
     def get_alert_sources(self) -> Iterable[AlertSourceSpec]:

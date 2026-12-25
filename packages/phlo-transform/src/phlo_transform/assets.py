@@ -815,7 +815,8 @@ def build_workspace_asset_specs(
             AssetSpec(
                 key=key,
                 group=model.group,
-                description=f"Made by the query in {model.path or model.name}.",
+                # The SQL says how it is made. What it is, people say in `descriptions/`.
+                description=None,
                 kinds={"transform", "sql", model.materialization},
                 tags={
                     "tool": "phlo-transform",

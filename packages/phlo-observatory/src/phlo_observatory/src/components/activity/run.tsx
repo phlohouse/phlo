@@ -1,6 +1,11 @@
 /** One run: how far it got, why it stopped, and what that means for its tables. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
+import {
+  ExplainButton,
+  Explained,
+  useExplain,
+} from '@/components/ask/explained'
 import { getActivityRuns, getReason, getRunPage } from '@/lib/data/api/activity'
 import { cancelRun, cancellableStatus } from '@/lib/data/api/pipelines'
 import { runReportIdentity } from '@/lib/data/api/reports'
@@ -330,6 +335,7 @@ function Happened({
 }) {
   const { run, reason } = story
   const only = onlyTable(story)
+  const explaining = useExplain(run.run_id)
   const steps = only?.stages.length ? (
     <Block title="Steps">
       <SpanBars label="How far it got" bars={stepBars(only)} />
@@ -339,6 +345,7 @@ function Happened({
     run.state === 'failed' ? (
       <Block title="What to check">
         <Fixes env={env} story={story} />
+        <ExplainButton {...explaining} />
       </Block>
     ) : null
   return (
@@ -351,6 +358,7 @@ function Happened({
       ) : (
         (steps ?? fixes)
       )}
+      {fixes ? <Explained run={run.run_id} explaining={explaining} /> : null}
       {alone ? null : (
         <FewLines
           env={env}

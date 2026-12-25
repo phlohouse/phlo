@@ -89,6 +89,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Hide columns, rows or tables from some people | `access_policies` | [Limit who sees what](access-policies.md) |
 | Decide who may use the API and Observatory | [`authentication`](#authentication), [`api`](#api) | [Sign-in and permissions](auth-and-access.md) |
 | Stop long queries, or record every query | `trino` | [Trino limits and query log](trino-settings.md) |
+| Let a language model write SQL and drafts in Observatory | [`assistant`](#assistant) | [Ask phlo](../guides/ask-phlo.md) |
 | Let notebooks reach the network | [`notebooks`](#notebooks) | [Use notebooks](../guides/use-notebooks.md) |
 | Open a terminal from Observatory | [`terminal`](#terminal) | [Monitor and debug](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
 | Give your own workflows settings | [`settings`, `workflows`](#settings-and-workflows) | |
@@ -426,6 +427,25 @@ retention:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `false` | Lets administrators open a shell on this computer from Observatory. It is the shell of the person who started Phlo. Observatory can turn it off, and can turn it on only while no other computer can open it. Anywhere else, use `uv run phlo settings set terminal.enabled=true`. It needs macOS or Linux, and the helper. |
+
+### `assistant`
+
+The language model that helps in Observatory. It is off until you turn it on. [Ask phlo](../guides/ask-phlo.md) has the steps, and says what the model sees.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | Turns on **Ask phlo**, and the drafts of descriptions, SQL, models and metrics. |
+| `provider` | `own` | Who answers: `own` for a server that speaks OpenAI's chat completions, such as Ollama, `openai`, `anthropic`, or one that another package adds. |
+| `address` | none | Where your own server is, as the computer that runs Phlo opens it, such as `http://localhost:11434/v1`. A hosted provider needs none. |
+| `model` | none | The model that answers. |
+| `sql_model` | same as `model` | Another model of the same provider that writes SQL. |
+| `show_rows` | `false` | Lets the model see rows that the person asking may read. Hidden columns stay hidden. |
+| `show_errors` | `false` | Lets the model see the error of a failed run or query. |
+| `show_logs` | `false` | Lets the model see the last lines of a failed run's log. |
+| `monthly_limit` | `0` | The most tokens a month, read and written together. `0` means no limit. |
+| `keep_days` | `90` | Days that Phlo keeps chats, and the record of what the model was sent. |
+
+The key of the provider is the project secret `PHLO_ASSISTANT_KEY`: `uv run phlo secrets set PHLO_ASSISTANT_KEY`. Phlo reads `assistant` again for each question, so nothing restarts when you change it.
 
 ### `tls`
 

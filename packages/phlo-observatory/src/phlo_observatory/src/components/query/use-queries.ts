@@ -205,7 +205,8 @@ export function useQueries({
         data: { env, sql: item.sql },
       })
       if (isCurrentQueryResponse(mounted.current, env, session.env))
-        patch(item.id, { session })
+        // One that failed at once is over, so nobody asks again how it went.
+        patch(item.id, { session, error: session.error ?? undefined })
     })
   }
 

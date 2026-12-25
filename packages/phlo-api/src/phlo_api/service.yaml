@@ -115,6 +115,8 @@ compose:
         NESSIE_HOST: nessie
         NESSIE_PORT: 19120
         PHLO_PROJECT_PATH: /app
+        # What this container calls the computer it runs on, for a language model there.
+        PHLO_HOST_ADDRESS: host.docker.internal
         # Observatory notebooks. Kernels run on the phlo-notebook-kernels service
         # (profile notebooks), never in this container; everything is off unless set.
         PHLO_NOTEBOOK_KERNELS: ${PHLO_NOTEBOOK_KERNELS:-}
@@ -130,6 +132,9 @@ compose:
     command: ["python", "-m", "uvicorn", "phlo_api.main:app", "--host", "0.0.0.0", "--port", "4000"]
     ports:
         - "${PHLO_API_PORT:-4000}:4000"
+    # Docker on Linux does not know this name by itself.
+    extra_hosts:
+        - "host.docker.internal:host-gateway"
     volumes:
         - ../:/app:ro
         - ./logs:/app/.phlo/logs
@@ -405,6 +410,11 @@ env_vars:
     PHLO_NOTEBOOK_GATEWAY_URL:
         default: "http://phlo-notebook-kernels:8890"
         description: Notebook kernel host URL as the API container reaches it
+    PHLO_ASSISTANT_KEY:
+        default: ""
+        description: Key of the model that answers in Observatory, from OpenAI, Anthropic or your own server; not generated
+        secret: true
+        generate: false
     PHLO_NOTEBOOK_GATEWAY_TOKEN:
         default: ""
         description: Bearer token shared by the API and the notebook kernel host
@@ -516,6 +526,7 @@ secret_env:
         PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD:-}
         PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING:-}
         PHLO_V1_GIT_REVIEW_TOKEN: ${PHLO_V1_GIT_REVIEW_TOKEN:-}
+        PHLO_ASSISTANT_KEY: ${PHLO_ASSISTANT_KEY:-}
         PHLO_API_OPERATION_CONTROLS_DB_URL: ${PHLO_API_OPERATION_CONTROLS_DB_URL:-}
         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
         PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}

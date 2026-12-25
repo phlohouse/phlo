@@ -374,7 +374,7 @@ class DbtSpecTranslator:
                 table_columns.append(
                     {
                         "name": str(col_name),
-                        "type": str(col_info.get("data_type", "unknown")),
+                        "type": str(col_info.get("data_type") or "unknown"),
                         "description": str(col_info.get("description", "")),
                     }
                 )

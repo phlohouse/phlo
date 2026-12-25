@@ -14,6 +14,7 @@ can plan a promotion without loading dbt.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +121,7 @@ class DbtModelPromotion:
         catalog: str,
         dialect: str,
         about: str = "",
+        columns: Mapping[str, str] | None = None,
     ) -> list[PromotedFile]:
         """Return the model and its description; raise when it cannot be promoted."""
         if not _MODEL.fullmatch(model):
@@ -137,6 +139,16 @@ class DbtModelPromotion:
                     {
                         "name": model,
                         "description": about or f"Made from {origin} in Observatory.",
+                        **(
+                            {
+                                "columns": [
+                                    {"name": name, "description": text}
+                                    for name, text in columns.items()
+                                ]
+                            }
+                            if columns
+                            else {}
+                        ),
                     }
                 ],
             }

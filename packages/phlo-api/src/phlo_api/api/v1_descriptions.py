@@ -1,0 +1,219 @@
+"""Say what a table, a column or a metric is, from the page that shows it.
+
+The words go in the project's own files as a change (:mod:`phlo.changes`). When
+nobody has to review changes, and the person may put them live, that happens at
+once: nothing is built for it. Otherwise the change waits like any other.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+from typing import Annotated, Any, Literal
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.changes import model_files
+from phlo.changes.records import ChangedFile
+from phlo.description_files import PlannedFile, WordsFor
+from phlo.descriptions import plan_words
+from phlo.exceptions import PhloConfigError
+from phlo.semantic import edit as semantic_edit
+from phlo.semantic.definitions import Dimension, Measure, Metric
+from phlo.semantic.errors import SemanticError
+from pydantic import Field, StringConstraints, ValidationError
+
+from phlo_api.api.operation_controls import project_root
+from phlo_api.api.v1_assets import AssetDetail, v1_asset_detail
+from phlo_api.api.v1_changes import (
+    ChangeView,
+    forget_tables,
+    put_live,
+    review_required,
+    write_change,
+)
+from phlo_api.api.v1_host_jobs import finished_on_host
+from phlo_api.errors import ConflictError, PhloApiError, UnprocessableInputError
+from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.v1_contract import Environment, WireModel
+
+router = APIRouter(tags=["v1 descriptions"])
+
+# One line: it stands in a table's row, and in a file with one line for each column.
+Words = Annotated[str, StringConstraints(max_length=2000, strip_whitespace=True)]
+
+
+class NewDescriptions(WireModel):
+    """What to say about one table. An empty text takes the old one away."""
+
+    asset_id: str = Field(min_length=1, max_length=512)
+    description: Words | None = None
+    columns: dict[str, Words] = Field(default_factory=dict, max_length=2000)
+
+
+class SemanticWords(WireModel):
+    part: semantic_edit.SemanticPart
+    name: str = Field(min_length=1, max_length=64)
+    # Which semantic model a dimension or a measure is part of.
+    model: str | None = Field(default=None, max_length=64)
+    description: Words
+
+
+class NewSemanticDescriptions(WireModel):
+    items: list[SemanticWords] = Field(min_length=1, max_length=500)
+
+
+class NewSemanticMetrics(WireModel):
+    """Metrics for one table, written the way ``semantic/*.yml`` has them."""
+
+    asset_id: str = Field(min_length=1, max_length=512)
+    dimensions: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    measures: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    metrics: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+
+
+class SavedDescriptions(WireModel):
+    # The change that has them, to undo it or to have it reviewed.
+    change: str
+    state: Literal["live", "waits_for_review", "waits_for_someone"]
+
+
+@router.post("/descriptions", response_model=SavedDescriptions)
+async def v1_descriptions_save(
+    request: Request, body: NewDescriptions, env: Environment = Query()
+) -> SavedDescriptions:
+    """Say what a table and its columns are."""
+    table = await _table(request, env, body.asset_id)
+    if unknown := sorted(
+        {name.lower() for name in body.columns} - {column.name.lower() for column in table.columns}
+    ):
+        raise UnprocessableInputError(f"{table.id} has no column called {unknown[0]}.")
+    if body.description is None and not body.columns:
+        raise UnprocessableInputError("Nothing is different yet.")
+    words = WordsFor(
+        table=table.relation or table.id,
+        asset=table.id,
+        model_file=_model_file(table),
+        description=body.description,
+        columns=body.columns,
+    )
+    count = len(body.columns) + (body.description is not None)
+    note = f"Describe {table.id}" if count == 1 else f"Describe {table.id}: {count} descriptions"
+    return await _save(request, env, table.id, note, lambda root: plan_words(root, words))
+
+
+@router.post("/semantic/descriptions", response_model=SavedDescriptions)
+async def v1_semantic_descriptions_save(
+    request: Request, body: NewSemanticDescriptions, env: Environment = Query()
+) -> SavedDescriptions:
+    """Say what semantic models, their parts and metrics are."""
+    words = [
+        semantic_edit.Words(part=item.part, name=item.name, model=item.model, text=item.description)
+        for item in body.items
+    ]
+    subject = words[0].name if len(words) == 1 else f"{len(words)} metrics and their parts"
+    return await _save(
+        request,
+        env,
+        "semantic",
+        f"Describe {subject}",
+        lambda root: semantic_edit.plan_words(root, words),
+    )
+
+
+@router.post("/semantic/metrics", response_model=ChangeView, status_code=201)
+async def v1_semantic_metrics_add(
+    request: Request, body: NewSemanticMetrics, env: Environment = Query()
+) -> dict[str, Any]:
+    """Keep new metrics for a table as a change, to look at before it goes live."""
+    table = await _table(request, env, body.asset_id)
+    if table.relation is None:
+        raise UnprocessableInputError(f"{table.id} is not a table.")
+    try:
+        new = semantic_edit.NewMetrics(
+            table=table.relation,
+            model=table.id.replace("/", ".").split(".")[-1].lower(),
+            description=table.description,
+            dimensions=[Dimension.model_validate(item) for item in body.dimensions],
+            measures=[Measure.model_validate(item) for item in body.measures],
+            metrics=[Metric.model_validate(item) for item in body.metrics],
+        )
+    except ValidationError as exc:
+        raise UnprocessableInputError(
+            str(exc.errors()[0]["msg"]).removeprefix("Value error, ")
+        ) from exc
+    if not (new.dimensions or new.measures or new.metrics):
+        raise UnprocessableInputError("Nothing is different yet.")
+    names = ", ".join(metric.name for metric in new.metrics) or table.id
+    files = await asyncio.to_thread(_changed, lambda root: [semantic_edit.plan_metrics(root, new)])
+    return await write_change(request, "semantic", files, f"Add metrics: {names}"[:4000])
+
+
+async def _table(request: Request, env: Environment, asset_id: str) -> AssetDetail:
+    await enforce_http_operation(
+        request, HTTP_ROUTE_MANIFEST["v1_asset_detail"], {"asset_id": asset_id}
+    )
+    scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
+    return await v1_asset_detail(scoped, asset_id, env)
+
+
+def _model_file(table: AssetDetail) -> str | None:
+    if table.transform is None or not table.transform.path:
+        return None
+    root = project_root().resolve()
+    path = Path(table.transform.workspace or root, table.transform.path).resolve()
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else None
+
+
+def _changed(plan: Callable[[Path], list[PlannedFile]]) -> list[ChangedFile]:
+    """The planned files beside what they say now."""
+    root = project_root()
+    try:
+        files = [
+            ChangedFile(
+                path=file.path, before=model_files.read(root, file.path), content=file.content
+            )
+            for file in plan(root)
+        ]
+    except PhloConfigError as exc:
+        raise UnprocessableInputError(" ".join([f"{exc.message}.", *exc.suggestions])) from exc
+    except SemanticError as exc:
+        raise UnprocessableInputError(str(exc)) from exc
+    files = [file for file in files if file.before != file.content]
+    if not files:
+        raise UnprocessableInputError("Nothing is different yet.")
+    return files
+
+
+async def _save(
+    request: Request,
+    env: Environment,
+    about: str,
+    note: str,
+    plan: Callable[[Path], list[PlannedFile]],
+) -> SavedDescriptions:
+    files = await asyncio.to_thread(_changed, plan)
+    change = (await write_change(request, about, files, note))["id"]
+    if await asyncio.to_thread(review_required, project_root()):
+        return SavedDescriptions(change=change, state="waits_for_review")
+    try:
+        await enforce_http_operation(request, HTTP_ROUTE_MANIFEST["v1_change_live"], {"env": env})
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        return SavedDescriptions(change=change, state="waits_for_someone")
+    try:
+        job = await put_live(request, change)
+        done = await finished_on_host(
+            job["id"], then=f"It is change {change}.", code="descriptions_wait"
+        )
+    except PhloApiError as exc:
+        exc.message = f"{exc.message} Nothing is lost: it is kept as change {change}."
+        raise
+    if done.state != "done":
+        raise ConflictError(
+            f"{done.said or 'The files could not be written.'} It is kept as change {change}."
+        )
+    forget_tables()
+    return SavedDescriptions(change=change, state="live")

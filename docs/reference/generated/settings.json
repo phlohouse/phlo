@@ -1,5 +1,5 @@
 {
-  "field_count": 412,
+  "field_count": 413,
   "model_count": 61,
   "models": [
     {
@@ -408,6 +408,17 @@
             "PHLO_EVIDENCE_HMAC_KEY"
           ],
           "name": "phlo_evidence_hmac_key",
+          "required": false
+        },
+        {
+          "alias": "PHLO_HOST_ADDRESS",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Set by phlo in a container: the name under which it reaches the computer it runs on.",
+          "environment_names": [
+            "PHLO_HOST_ADDRESS"
+          ],
+          "name": "phlo_host_address",
           "required": false
         },
         {
