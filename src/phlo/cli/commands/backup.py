@@ -35,13 +35,14 @@ def _alert_backup_failed(error: str, command: str = "phlo backup create") -> Non
     """
     from datetime import UTC, datetime
 
-    from phlo.alerts.core import AlertEvent, alerts_enabled, notify
+    from phlo.alerts.core import AlertEvent, alerts_enabled
+    from phlo.alerts.outbox import deliver
 
     try:
         if not alerts_enabled(Path.cwd()):
             return
         now = datetime.now(UTC)
-        notify(
+        problems = deliver(
             [
                 AlertEvent(
                     kind="backup_failed",
@@ -54,6 +55,11 @@ def _alert_backup_failed(error: str, command: str = "phlo backup create") -> Non
             ],
             Path.cwd(),
         )
+        if problems:
+            click.echo(
+                f"Warning: could not send the backup alert, phlo tries again: {'; '.join(problems)}",
+                err=True,
+            )
     except Exception as exc:  # the backup error is what the operator must see
         click.echo(f"Warning: could not send the backup alert: {exc}", err=True)
 

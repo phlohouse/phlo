@@ -218,6 +218,26 @@ def metrics_export(export_format: str, output: Path, period: int, output_json: b
     Prometheus text also holds the table maintenance metrics.
     """
     metrics = collect_summary(_root(), period_hours=period)
+    try:
+        _write_export(metrics, export_format, output)
+    except OSError as exc:
+        raise user_error(f"could not write {output}: {exc.strerror or exc}") from exc
+    if output_json:
+        click.echo(
+            json_envelope(
+                data={
+                    "format": export_format,
+                    "output": str(output),
+                    "period_hours": period,
+                    "exported": True,
+                }
+            )
+        )
+        return
+    console.print(f"[green]✓[/green] Metrics exported to {output}")
+
+
+def _write_export(metrics: SummaryMetrics, export_format: str, output: Path) -> None:
     if export_format == "json":
         output.write_text(json.dumps(_export_row(metrics), indent=2), encoding="utf-8")
     elif export_format == "csv":
@@ -232,19 +252,6 @@ def metrics_export(export_format: str, output: Path, period: int, output_json: b
         output.write_text(
             render_prometheus(metrics) + render_maintenance_prometheus(), encoding="utf-8"
         )
-    if output_json:
-        click.echo(
-            json_envelope(
-                data={
-                    "format": export_format,
-                    "output": str(output),
-                    "period_hours": period,
-                    "exported": True,
-                }
-            )
-        )
-        return
-    console.print(f"[green]✓[/green] Metrics exported to {output}")
 
 
 def _export_row(metrics: SummaryMetrics) -> dict[str, object]:

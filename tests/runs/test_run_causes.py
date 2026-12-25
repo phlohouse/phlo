@@ -255,6 +255,15 @@ def test_a_run_that_was_over_is_read_whole_from_every_file_with_more_of_it(root:
     assert len(index._events["r1"]) == len(index.events("r1")) == 3
 
 
+def test_a_run_that_went_silent_ends_without_anything_new_in_its_journal(root: Path) -> None:
+    index, since = RunIndex(root), NOW - timedelta(hours=24)
+    _write(root, _failed("r1", "raw/orders", "boom")[0])
+    [record] = index.runs(since, now=NOW).values()
+    assert record.status == "running", "its other steps may still come"
+    [record] = index.runs(since, now=NOW + timedelta(minutes=2)).values()
+    assert record.status == "failed"
+
+
 # -- the lines of a run ---------------------------------------------------------------------------
 
 

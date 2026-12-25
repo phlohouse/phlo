@@ -25,13 +25,16 @@ def project_name() -> str | None:
 
 
 def send(events: list[AlertEvent]) -> None:
-    """Send alerts when ``phlo.yaml`` asks for them; a delivery failure is logged, not raised."""
-    from phlo.alerts import alerts_enabled, notify
+    """Send alerts when ``phlo.yaml`` asks for them.
+
+    What a destination does not take now is sent again later; a failure is never raised.
+    """
+    from phlo.alerts import alerts_enabled, deliver
 
     if not events or not alerts_enabled():
         return
     try:
-        notify(events)
+        deliver(events)
     except Exception as exc:  # noqa: BLE001  # reason: an alert outage must not change the run's outcome
         logger.warning("dbos_alert_delivery_failed", error=str(exc), events=len(events))
 

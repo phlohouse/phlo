@@ -93,6 +93,8 @@ def redact_sensitive_fields(data: MutableMapping[str, Any]) -> None:
             data[key] = None
         elif isinstance(value, str):
             data[key] = redact_sensitive_text(value)
+        elif isinstance(value, BaseException):
+            data[key] = redact_sensitive_text(repr(value))
         elif isinstance(value, MutableMapping):
             redact_sensitive_fields(value)
         elif isinstance(value, (list, tuple)):

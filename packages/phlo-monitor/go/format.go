@@ -1,8 +1,10 @@
 package main
 
 import (
+	"crypto/sha1"
 	"fmt"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -126,8 +128,15 @@ func plural(n int, one, many string) string {
 	return many
 }
 
-// short is the first eight characters of a run id, as phlo writes it.
+var kindPrefixed = regexp.MustCompile(`^[a-z_]+__\S`)
+
+// short is eight characters that name a run, as phlo's short_run_id writes them.
+// Airflow's ids (manual__<time>) all start alike, so theirs come from a hash.
 func short(id string) string {
+	if kindPrefixed.MatchString(id) {
+		sum := sha1.Sum([]byte(id))
+		return fmt.Sprintf("%x", sum)[:8]
+	}
 	if len(id) > 8 {
 		return id[:8]
 	}
