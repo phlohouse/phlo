@@ -394,7 +394,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 
 | Variable | What it does |
 | --- | --- |
-| `PHLO_MCP_API_BASE_URL` | Address of the API that the MCP server uses. Default: `http://127.0.0.1:4000`. |
+| `PHLO_MCP_API_BASE_URL` | Address of the API that the MCP server uses. Without it, the API of this computer at the project's PHLO_API_PORT, or at port 4000. |
 | `PHLO_MCP_API_TOKEN` | Token with which the MCP server signs in to the API. |
 | `PHLO_MCP_ENABLE_WRITE_TOOLS` | With true, agents can also change things, and not only read. Default: `false`. |
 | `PHLO_MCP_HOST` | The address that the MCP server listens on. Default: `127.0.0.1`. |

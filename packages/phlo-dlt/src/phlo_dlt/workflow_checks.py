@@ -24,6 +24,7 @@ def check_dlt_workflow(workflow: IngestionWorkflow) -> list[WorkflowFinding]:
         asset.key: asset.run.freshness_hours if asset.run is not None else None
         for asset in workflow.assets
     }
+    whole = {asset.key for asset in workflow.assets if asset.partitions is None}
     for name, func, config in _dlt_functions(workflow.module):
         key = config.asset_key or f"dlt_{config.table_name}"
         for label, value in (("table_name", config.table_name), ("unique_key", config.unique_key)):
@@ -32,7 +33,9 @@ def check_dlt_workflow(workflow: IngestionWorkflow) -> list[WorkflowFinding]:
                     WorkflowFinding("error", f"{label} {value!r} must be snake_case", key)
                 )
         argument = "data_interval" if config.interval_column else "partition_date"
-        if not _accepts(func, argument):
+        # Without partitions there is no date to pass, so the function may go without.
+        may_omit = key in whole and not config.interval_column and _accepts(func)
+        if not may_omit and not _accepts(func, argument):
             loaded = "time window" if config.interval_column else "partition"
             findings.append(
                 WorkflowFinding(
@@ -60,9 +63,9 @@ def _dlt_functions(module: Any) -> list[tuple[str, Callable[..., Any], Any]]:
     ]
 
 
-def _accepts(func: Callable[..., Any], argument: str) -> bool:
+def _accepts(func: Callable[..., Any], *arguments: str) -> bool:
     try:
-        inspect.signature(func).bind(**{argument: None})
+        inspect.signature(func).bind(**dict.fromkeys(arguments))
     except (TypeError, ValueError):
         return False
     return True

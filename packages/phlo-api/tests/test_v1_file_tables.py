@@ -281,6 +281,33 @@ def test_the_sample_has_one_mistake_to_practise_on(lake):
     assert lake.client.post(_url("/practice")).status_code == 409
 
 
+def test_a_change_is_saved_only_by_who_may_and_one_at_a_time(lake, monkeypatch):
+    saved, save = [], file_tables._save
+
+    def alone(spec):
+        assert file_tables._LOCK.locked()
+        saved.append(spec)
+        save(spec)
+
+    _create(lake)
+    monkeypatch.setattr(file_tables, "_save", alone)
+    changes = [
+        ("PUT", "/checks", {"checks": [{"column": "country", "rule": "required"}]}),
+        ("PUT", "/schedule", {"schedule": "0 7 * * *"}),
+        ("PUT", "/expectation", {"within_hours": 24}),
+        ("POST", "/set-aside", {"rows": [{"file": "orders.csv", "row": 2}]}),
+    ]
+    viewer = authenticated_client("viewer")
+    for method, rest, body in changes:
+        assert viewer.request(method, _url(rest), json=body).status_code == 403
+    assert viewer.post(_url("/practice")).status_code == 403
+    assert saved == []
+    for number, (method, rest, body) in enumerate(changes, start=1):
+        answer = lake.client.request(method, _url(rest), json=body)
+        assert answer.status_code == 200, answer.text
+        assert len(saved) == number
+
+
 def _asset(name, dependencies=(), relation=None):
     return SimpleNamespace(id=name, dependencies=[list(dependencies)], relation=relation)
 

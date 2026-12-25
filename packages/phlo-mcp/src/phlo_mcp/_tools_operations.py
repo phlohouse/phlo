@@ -206,7 +206,7 @@ def _register_write_tools(
         reason: str | None = None,
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
-        """Cancel a started run.
+        """Cancel a run that waits or runs.
 
         A live cancel needs dry_run=false and confirmed=true.
         """

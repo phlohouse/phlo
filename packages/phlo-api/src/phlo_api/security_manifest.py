@@ -39,6 +39,7 @@ from phlo_api.api.authorization import (
     get_request_correlation_id,
     resolve_request_principal,
 )
+from phlo_api.api.operation_controls import token_withholds
 from phlo_api.route_table import flat_routes
 from phlo_api.sql_access import KNOWS_TABLES, some_table_allows
 
@@ -59,6 +60,8 @@ class OperationSpec:
     enough_on_a_table: tuple[str, ...] = ()
     resource_keys: tuple[str, ...] = ()
     resource_sources: tuple[tuple[str, str], ...] = ()
+    # What a token that names its scopes needs, where the action alone does not say it.
+    scope: str | None = None
     methods: tuple[str, ...] = ()
     path: str | None = None
     endpoint: str | None = None
@@ -82,6 +85,7 @@ def _specs(
     resource_sources: tuple[tuple[str, str], ...] = (),
     any_signed_in: bool = False,
     enough_on_a_table: tuple[str, ...] = (),
+    scope: str | None = None,
 ) -> tuple[OperationSpec, ...]:
     return tuple(
         OperationSpec(
@@ -93,6 +97,7 @@ def _specs(
             resource_sources=resource_sources,
             any_signed_in=any_signed_in,
             enough_on_a_table=enough_on_a_table,
+            scope=scope,
         )
         for name in names
     )
@@ -167,11 +172,19 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_staging_checks", "v1_staging_resync", "v1_staging_promote"),
+        ("v1_staging_checks", "v1_staging_resync"),
         action=CanonicalAction.CATALOG_MANAGE.value,
         resource_type="catalog",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
+    ),
+    *_specs(
+        ("v1_staging_promote",),
+        action=CanonicalAction.CATALOG_MANAGE.value,
+        resource_type="catalog",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        scope="project:write",
     ),
     *_specs(
         (
@@ -210,10 +223,17 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_assistant_test",
             "v1_admin_access_change",
             "v1_admin_service_account_create",
-            "v1_signature_create",
         ),
         action=CanonicalAction.ADMIN_MANAGE.value,
         resource_type="admin",
+    ),
+    *_specs(
+        ("v1_signature_create",),
+        action=CanonicalAction.ADMIN_MANAGE.value,
+        resource_type="admin",
+        # A signature does nothing by itself. What it is for asks for its own rights.
+        any_signed_in=True,
+        scope="lakehouse:operate",
     ),
     *_specs(
         (
@@ -319,6 +339,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="asset",
         resource_keys=("env", "asset_id"),
         resource_sources=(("env", "query"), ("asset_id", "path")),
+        scope="project:write",
     ),
     *_specs(
         ("v1_asset_runs",),
@@ -519,6 +540,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         ("v1_change_review", "v1_change_live", "v1_change_undo"),
         action=CanonicalAction.ASSET_MANAGE.value,
+        scope="project:write",
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
@@ -549,6 +571,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
+        # The route itself asks about the table.
+        enough_on_a_table=(CanonicalAction.DATASET_QUERY.value,),
     ),
     *_specs(
         (
@@ -581,6 +605,10 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_csv_upload",
+            # Everyone reviews and removes only their own uploads.
+            "v1_csv_upload_review",
+            "v1_csv_upload_archive",
+            "v1_csv_upload_reclaim",
             "v1_csv_destination",
             "v1_sample_orders",
             "v1_file_table_create",
@@ -611,8 +639,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         (
-            "v1_csv_upload_archive",
-            "v1_csv_upload_reclaim",
             "v1_csv_candidate_reconcile",
             "v1_file_table_undo",
         ),
@@ -623,12 +649,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         (
-            "v1_csv_upload_review",
             "v1_file_table_load",
-            "v1_file_table_checks",
-            "v1_file_table_schedule",
-            "v1_file_table_expectation",
-            "v1_file_table_set_aside",
             "v1_csv_candidate_plan",
             "v1_csv_candidate_load",
         ),
@@ -636,6 +657,19 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
+    ),
+    *_specs(
+        (
+            "v1_file_table_checks",
+            "v1_file_table_schedule",
+            "v1_file_table_expectation",
+            "v1_file_table_set_aside",
+        ),
+        action=CanonicalAction.DATASET_WRITE.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        scope="project:write",
     ),
     *_specs(
         ("v1_data_products", "v1_data_product", "v1_data_product_export"),
@@ -1013,6 +1047,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="maintenance",
         resource_keys=("operation",),
         resource_sources=(("operation", "body"),),
+        scope="lakehouse:operate",
     ),
 )
 
@@ -1258,7 +1293,7 @@ async def resolve_resource(
         raise HTTPException(status_code=400, detail={"error": "missing_resource"})
     return ResourceRef(
         resource_type=spec.resource_type,
-        resource_id=resource_id or get_process_settings().get("PHLO_PROJECT_NAME", "project"),
+        resource_id=resource_id or "project",
         attributes={"project": get_process_settings().get("PHLO_PROJECT_NAME", "project")},
     )
 
@@ -1311,6 +1346,23 @@ _INCIDENT_ROUTE_NAMES = frozenset(
         "put_asset_incident_policy",
     }
 )
+
+
+def needed_scope(spec: OperationSpec) -> str | None:
+    """The scope without which a token that names its scopes may not do this.
+
+    Reading asks for none here, since every token may look at something. A few
+    routes that read ask for ``lakehouse:read`` themselves.
+    """
+    if spec.scope is not None:
+        return spec.scope
+    if spec.action.startswith("admin."):
+        return "admin"
+    if spec.action.endswith(_READ_ONLY_ACTION_SUFFIXES):
+        return None
+    if spec.action in {CanonicalAction.OBJECT_WRITE.value, CanonicalAction.DATA_CATALOG_EDIT.value}:
+        return "project:write"
+    return "lakehouse:operate"
 
 
 def _is_v1_operation(operation_name: str) -> bool:
@@ -1434,6 +1486,29 @@ def _audit_decision(
             ) from exc
 
 
+def audit_table_refusal(request: Request, code: str) -> None:
+    """Record that a route refused somebody a table, after the first check let them in."""
+    spec = getattr(request.state, "operation_spec", None)
+    if spec is None or not (audit_enabled() or is_regulated()):
+        return
+    actor = get_request_principal(request)
+    if actor is None:
+        return
+    _audit_decision(
+        EnforcementContext.get_instance().canonicalize(actor)
+        if is_regulated()
+        else resolve_request_principal(request, require_auth=True),
+        spec,
+        ResourceRef(
+            resource_type="dataset", resource_id=f"env={request.query_params.get('env', '')}"
+        ),
+        allowed=False,
+        reason_code=code,
+        policy_id=None,
+        correlation_id=get_request_correlation_id(request),
+    )
+
+
 async def enforce_http_operation(
     request: Request,
     spec: OperationSpec,
@@ -1451,6 +1526,15 @@ async def enforce_http_operation(
         _raise_unauthorized()
     _validate_v1_principal_and_selection(request, spec, auth_principal)
     _require_role_held(request, auth_principal)
+    scope = needed_scope(spec)
+    if scope is not None and token_withholds(request, scope):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "error": "forbidden",
+                "reason": f"This token takes the scope {scope} for that.",
+            },
+        )
     if spec.any_signed_in:
         return
 
@@ -1555,12 +1639,26 @@ def install_manifest_enforcement(app: Any) -> None:
             # application operation; the actual request remains protected.
             if request.method == "OPTIONS":
                 return await call_next(request)
+            if "\x00" in request.url.path or b"%00" in request.scope.get("query_string", b""):
+                # No name has this character, and databases refuse it.
+                response = JSONResponse(
+                    status_code=400,
+                    content={
+                        "error": {
+                            "code": "bad_input",
+                            "message": "The address has a NUL character.",
+                        }
+                    },
+                )
+                response.headers.setdefault("x-request-id", request_id)
+                return response
             resolved = _route_for_request(app, request)
             if resolved is None:
                 response = await call_next(request)
                 response.headers.setdefault("x-request-id", request_id)
                 return response
             spec, path_params = resolved
+            request.state.operation_spec = spec
             try:
                 await enforce_http_operation(request, spec, path_params)
                 if spec.operation_name == "v1_events":

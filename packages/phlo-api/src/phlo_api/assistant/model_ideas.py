@@ -245,8 +245,8 @@ def _group(
     for habit in often:
         shown = {
             wording
-            if person in habit.by[wording] or len(habit.by[wording]) > 1
-            # What someone else alone looked for stays theirs.
+            if person in habit.by[wording]
+            # What other people looked for stays theirs.
             else _without_values(wording, dialect): times
             for wording, times in habit.wordings.items()
         }

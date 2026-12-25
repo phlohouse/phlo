@@ -40,10 +40,10 @@ from phlo.plugins.observatory_settings import (
 )
 from phlo.security.mode import requires_http_authorization
 
-from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
+from phlo_api.api.authentication import API_TOKENS, CURRENT_ROLE, get_request_principal
 from phlo_api.api.authorization import get_authorization_mode
 from phlo_api.errors import BackendUnavailableError
-from phlo_api.settings import get_deployment_settings, get_process_settings
+from phlo_api.settings import get_deployment_settings
 from phlo_api.settings import get_settings as get_api_settings
 
 _TOKEN_CONFIG_ENV = "PHLO_API_TOKENS"
@@ -238,7 +238,7 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
         # A token that names a scope of Phlo goes no further, whatever the person's groups
         # and roles allow.
         scopes = _principal_scopes(principal.claims, principal.attributes, ())
-        if scopes.isdisjoint(_SCOPES):
+        if scopes.isdisjoint(_SCOPES) and principal.issuer != API_TOKENS:
             scopes = _principal_scopes(principal.claims, principal.attributes, principal.groups)
             if required_scope not in scopes and "admin" not in scopes:
                 # Roles granted in the project's authorization (``phlo authz``)
@@ -250,22 +250,9 @@ def require_scope(request: Request, required_scope: str) -> dict[str, Any]:
             status_code=403, detail={"error": "forbidden", "required_scope": required_scope}
         )
 
-    token = _bearer_token(request)
-    token_config = _load_token_config()
-    token_data = token_config.get(token) if token else None
-    if token_data is None:
-        raise HTTPException(
-            status_code=401, detail={"error": "unauthorized", "reason": "missing_or_invalid_token"}
-        )
-
-    scopes = _principal_scopes(
-        token_data.get("claims", {}), token_data.get("attributes", {}), token_data.get("scopes", ())
+    raise HTTPException(
+        status_code=401, detail={"error": "unauthorized", "reason": "missing_or_invalid_token"}
     )
-    if required_scope not in scopes and "admin" not in scopes:
-        raise HTTPException(
-            status_code=403, detail={"error": "forbidden", "required_scope": required_scope}
-        )
-    return {"subject": str(token_data.get("subject") or "token"), "scopes": sorted(scopes)}
 
 
 def token_withholds(request: Request, scope: str) -> bool:
@@ -277,7 +264,8 @@ def token_withholds(request: Request, scope: str) -> bool:
     if principal is None:
         return False
     named = _principal_scopes(principal.claims, principal.attributes, ())
-    return not named.isdisjoint(_SCOPES) and named.isdisjoint({scope, "admin"})
+    limited = not named.isdisjoint(_SCOPES) or principal.issuer == API_TOKENS
+    return limited and named.isdisjoint({scope, "admin"})
 
 
 def enforce_rate_limit(subject: str, operation: str) -> None:
@@ -926,23 +914,6 @@ def _scope_values(value: Any) -> list[str]:
     if isinstance(value, (list, tuple, set)):
         return [str(item) for item in value]
     return [str(value)]
-
-
-def _bearer_token(request: Request) -> str | None:
-    header = request.headers.get("authorization", "")
-    if not header.lower().startswith("bearer "):
-        return None
-    return header[7:]
-
-
-def _load_token_config() -> dict[str, dict[str, Any]]:
-    raw = get_process_settings().phlo_api_tokens
-    if not raw:
-        return {}
-    payload = json.loads(raw)
-    if not isinstance(payload, dict):
-        raise HTTPException(status_code=500, detail=f"{_TOKEN_CONFIG_ENV} must be a JSON object")
-    return {str(key): value for key, value in payload.items() if isinstance(value, dict)}
 
 
 def _operation_limit(operation: str) -> int:

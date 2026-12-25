@@ -88,3 +88,15 @@ def test_snake_case_names_and_cron_are_checked(tmp_path) -> None:
 
     assert any("day of month field" in message for message in messages)
     assert "table_name 'Orders' must be snake_case" in messages
+
+
+def test_a_load_without_partitions_needs_no_partition_date(tmp_path) -> None:
+    decorator = (
+        "@phlo.ingest.dlt(table_name='orders', unique_key='id', group='shop', "
+        "validation_schema=Orders, partitioned=False, freshness_hours=(1, 24))\n"
+    )
+    without = _write(tmp_path, decorator + "def orders():\n    return []")
+    assert check_workflow_file(without).valid
+
+    asks_more = _write(tmp_path, decorator + "def orders(day):\n    return []")
+    assert not check_workflow_file(asks_more).valid

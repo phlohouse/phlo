@@ -105,7 +105,9 @@ async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Mode
         lines.append(f"{reason['title']}.")
     elif reason:
         lines.append("What the error says is not shown to you.")
-    if settings.show_logs and (written := await _lines(lookups, run)):
+    if settings.show_logs and (
+        written := await _lines(lookups, run, with_error=settings.show_errors)
+    ):
         asking.show("the lines of the log around it")
         lines.append(f"The log around it:\n{written}")
     models = _Models()
@@ -248,7 +250,8 @@ async def _model(asking: Asking, asset: str, models: dict[str, dict[str, Any]]) 
     return f"The model {asset}:\n{source['sql'][:_MOST_SQL]}"
 
 
-async def _lines(lookups: Lookups, run: str) -> str:
+async def _lines(lookups: Lookups, run: str, *, with_error: bool) -> str:
+    """The log around the first error, or only what came before it."""
     page = await lookups.get(f"runs/{run}/lines", level="problems", limit=1)
     first = page["first_error"]
     if first is None:
@@ -256,7 +259,11 @@ async def _lines(lookups: Lookups, run: str) -> str:
     near = await lookups.get(
         f"runs/{run}/lines", after=max(first - _MOST_LINES // 2, 0), limit=_MOST_LINES
     )
-    return "\n".join(f"{line['level']}: {line['text'][:500]}" for line in near["items"])
+    items = near["items"]
+    if not with_error:
+        # Warnings are left out too: a load that tries again warns with the same error.
+        items = [line for line in items if line["number"] < first and line["level"] != "warning"]
+    return "\n".join(f"{line['level']}: {line['text'][:500]}" for line in items)
 
 
 def _model_called(name: str, models: Mapping[str, Any]) -> str | None:

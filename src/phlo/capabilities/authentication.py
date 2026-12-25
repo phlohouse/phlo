@@ -711,12 +711,13 @@ class JWTAuthenticationProvider(AuthenticationProvider):
             if not self._validate_claims(claims):
                 return None
 
+            email = claims.get("email")
             principal = AuthPrincipal(
                 subject=claims.get("sub", ""),
                 principal_type="user",
                 issuer=claims.get("iss"),
-                email=claims.get("email"),
-                groups=tuple(claims.get("groups", [])),
+                email=email if isinstance(email, str) else None,
+                groups=_claimed_groups(claims.get("groups")),
                 claims=claims,
                 attributes={
                     "name": claims.get("name", ""),
@@ -780,11 +781,15 @@ class JWTAuthenticationProvider(AuthenticationProvider):
             return False
 
         exp = claims.get("exp", 0)
+        iat = claims.get("iat", 0)
+        if not (_is_time(exp) and _is_time(iat)):
+            logger.warning("jwt_time_invalid")
+            return False
+
         if exp < now - self._leeway:
             logger.warning("jwt_token_expired", exp=exp, now=now)
             return False
 
-        iat = claims.get("iat", 0)
         if iat > now + self._leeway:
             logger.warning("jwt_token_future", iat=iat, now=now)
             return False
@@ -804,6 +809,24 @@ class JWTAuthenticationProvider(AuthenticationProvider):
                 return False
 
         return True
+
+
+def _is_time(value: object) -> bool:
+    """Whether a claim is a moment that a date can hold."""
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and 0 <= value <= 253402300799
+    )
+
+
+def _claimed_groups(value: object) -> tuple[str, ...]:
+    """Read the groups of a token: a list, or names with commas between them."""
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, list):
+        return ()
+    return tuple(group.strip() for group in value if isinstance(group, str) and group.strip())
 
 
 def base64url_decode(data: str | bytes) -> bytes:
