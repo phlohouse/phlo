@@ -394,6 +394,8 @@ def test_a_test_that_also_reads_a_model_outside_the_run_is_run_after_it(
     monkeypatch.setattr(assets_module, "run_json", answer)
     specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
 
+    # Nothing in the SQL of `b` reads `a`, but its test does.
+    assert "a" in specs["b"].deps
     result = specs["b"].run.group.fn(FakeRuntimeContext(), frozenset({"b"}))
 
     assert asked[1][:5] == ["test", "--select", "analytics.a", "--select", "analytics.b"]

@@ -116,7 +116,8 @@ def test_a_new_model_in_a_custom_model_folder_makes_the_manifest_old(tmp_path: P
     assert not _manifest_current(tmp_path, manifest, None)
 
 
-def test_ensure_compiled_passes_on_what_dbt_said(monkeypatch, tmp_path: Path) -> None:
+@pytest.mark.parametrize("crashed", [False, True])
+def test_ensure_compiled_passes_on_what_dbt_said(monkeypatch, tmp_path: Path, crashed) -> None:
     (tmp_path / "dbt_project.yml").write_text("name: demo\n")
     monkeypatch.setattr("phlo_dbt.transformer.ensure_dbt_profile", lambda *_a, **_k: None)
     output = (
@@ -124,9 +125,11 @@ def test_ensure_compiled_passes_on_what_dbt_said(monkeypatch, tmp_path: Path) ->
         "\x1b[0m10:00:01  Encountered an error:\n"
         "Compilation Error\n  Model 'orders' depends on a node named 'gone'\n"
     )
+    # A crash says why on stderr, after the usual lines on stdout.
+    said, more = output.split("\x1b[0m10:00:01") if crashed else (output, "")
     monkeypatch.setattr(
         "phlo_dbt.transformer.subprocess.run",
-        lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 2, stdout=output, stderr=""),
+        lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 2, stdout=said, stderr=more),
     )
     problems: list[str] = []
 

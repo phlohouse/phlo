@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+import yaml
 from phlo.description_files import WordsFor
 
 from phlo_dbt.descriptions import plan_descriptions
@@ -68,15 +69,33 @@ def test_a_model_of_another_tool_is_not_dbts(folder: Path) -> None:
     assert plan_descriptions(folder.parents[1], [folder], other) is None
 
 
-def test_words_about_a_version_go_to_the_model_it_is_of(folder: Path) -> None:
+def test_words_about_a_version_go_to_that_version(folder: Path) -> None:
     (folder / "orders.sql").rename(folder / "orders_v2.sql")
     (folder / "schema.yml").write_text(
-        "version: 2\nmodels:\n  - name: orders\n    versions: [{v: 1}, {v: 2}]\n"
+        "version: 2\nmodels:\n  - name: orders\n    description: Orders.\n"
+        "    columns: [{name: id, description: Its number.}]\n"
+        "    versions:\n      - v: 1\n      - v: 2\n        description: Old words.\n"
     )
-    said = WordsFor("marts.orders_v2", "orders_v2", "dbt/models/orders_v2.sql", description="Each.")
+    said = WordsFor(
+        "marts.orders_v2",
+        "orders_v2",
+        "dbt/models/orders_v2.sql",
+        description="New words.",
+        columns={"id": "Its new number."},
+    )
 
     planned = plan_descriptions(folder.parents[1], [folder], said)
 
     assert planned is not None
     assert planned[0].path == "dbt/models/schema.yml"
-    assert "  - name: orders\n" in planned[0].content and "Each." in planned[0].content
+    (orders,) = yaml.safe_load(planned[0].content)["models"]
+    assert orders["description"] == "Orders."
+    assert orders["columns"] == [{"name": "id", "description": "Its number."}]
+    assert orders["versions"] == [
+        {"v": 1},
+        {
+            "v": 2,
+            "description": "New words.",
+            "columns": [{"name": "id", "description": "Its new number."}],
+        },
+    ]

@@ -17,6 +17,7 @@ same way it answers the API.
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import pairwise
 
 import sqlglot
 from sqlglot import exp
@@ -83,15 +84,15 @@ def parse_semantic_sql(
     where = statement.args.get("where")
     having = statement.args.get("having")
     order = statement.args.get("order")
-    # These engines put NULL last by themselves, so somebody wrote it when it comes first.
-    nulls_last = Dialect.get_or_raise(dialect).NULL_ORDERING == "nulls_are_last"
+    # Read from the words: in the tree, it can also be what the engine does by itself.
+    words = [token.text.upper() for token in Dialect.get_or_raise(dialect).tokenize(sql)]
+    if ("NULLS", "FIRST") in pairwise(words):
+        raise SemanticQueryError("NULLS FIRST is not supported; empty values come last")
     order_by: list[str] = []
     for item in order.expressions if order is not None else []:
         target = item.this
         if not isinstance(target, exp.Column):
             raise SemanticQueryError("order by the names of selected metrics and dimensions")
-        if nulls_last and item.args.get("nulls_first"):
-            raise SemanticQueryError("NULLS FIRST is not supported; empty values come last")
         order_by.append(("-" if item.args.get("desc") else "") + target.name)
     return replace(
         query,

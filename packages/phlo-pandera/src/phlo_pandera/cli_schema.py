@@ -206,7 +206,7 @@ def show(output_json: bool, schema_name: str, iceberg: bool):
             error=str(e),
         )
         raise user_error(
-            "could not show schema",
+            f"could not show schema: {e}",
             details={"Schema": schema_name},
             run="phlo schema list",
         ) from e
@@ -469,7 +469,8 @@ def _pandera_to_iceberg_example(schema_cls) -> str:
     lines = ["schema:"]
     for field in PanderaSchemaExtractor().extract(schema_cls).fields:
         lines.append(f"  {field.name}:")
-        lines.append(f"    type: {_ICEBERG_TYPES[field.dtype]}")
+        # A decimal has the same name in Iceberg.
+        lines.append(f"    type: {_ICEBERG_TYPES.get(field.dtype, field.dtype)}")
         lines.append(f"    required: {str(not field.nullable).lower()}")
     return "\n".join(lines)
 

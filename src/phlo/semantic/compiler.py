@@ -114,6 +114,10 @@ class _Leaf:
     filters: tuple[str, ...]
 
 
+def _is_a_number_but_zero(node: exp.Expr) -> bool:
+    return isinstance(node, exp.Literal) and not node.is_string and float(node.this) != 0
+
+
 @dataclass
 class _Plan:
     leaves: dict[tuple[str, str, tuple[str, ...]], _Leaf] = field(default_factory=dict)
@@ -386,7 +390,7 @@ class SemanticCompiler:
             if isinstance(node, exp.Column):
                 item = inputs.get(node.name) or MetricInput(name=node.name)
                 return parse(f"({self._input_sql(plan, item, filters)})", what="metric")
-            if isinstance(node, exp.Div) and not isinstance(node.expression, exp.Literal):
+            if isinstance(node, exp.Div) and not _is_a_number_but_zero(node.expression):
                 # As in a ratio, a division by zero has no result on any engine.
                 node.set("expression", exp.func("NULLIF", node.expression, exp.Literal.number(0)))
             return node

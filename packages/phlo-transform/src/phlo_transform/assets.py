@@ -881,7 +881,8 @@ def build_workspace_asset_specs(
     # an earlier Dagster step before its descendants can execute. So must the
     # parents of a model whose texts phlo reads before it runs the engine.
     graph = {
-        key: {keys[dep] for dep in model.depends_on if dep in keys} for key, model in models.items()
+        key: {keys[dep] for dep in workspace.built_before(model.name) if dep in keys}
+        for key, model in models.items()
     }
     asking = {key for key, model in models.items() if uses_ai_functions(workspace, model)}
     stages: dict[str, int] = {}
@@ -909,7 +910,7 @@ def build_workspace_asset_specs(
     specs: list[AssetSpec] = []
     for model in workspace.models:
         key = keys[model.name]
-        deps = [keys[dep] for dep in model.depends_on if dep in keys]
+        deps = [keys[dep] for dep in workspace.built_before(model.name) if dep in keys]
         source_assets = [
             workspace.source_assets[source]
             for source in model.sources

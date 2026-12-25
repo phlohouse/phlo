@@ -70,6 +70,12 @@ def test_a_clause_that_would_change_the_answer_is_not_left_out(shop, clause) -> 
         parse_semantic_sql(
             f"SELECT region, revenue FROM semantic.metrics {clause}", shop, dialect="duckdb"
         )
+    with pytest.raises(SemanticQueryError, match="NULLS FIRST"):
+        parse_semantic_sql(
+            "SELECT region, revenue FROM semantic.metrics ORDER BY region DESC nulls first",
+            shop,
+            dialect="snowflake",
+        )
     with pytest.raises(SemanticQueryError, match="DISTINCT ON"):
         parse_semantic_sql(
             "SELECT DISTINCT ON (region) region, revenue FROM semantic.metrics", shop

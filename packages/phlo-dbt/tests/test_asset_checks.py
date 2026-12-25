@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import pytest
+
 from phlo_dbt.asset_checks import (
     dbt_asset_check_index,
     dbt_asset_check_names,
@@ -268,7 +270,8 @@ def _outcomes(manifest: dict, results: list[dict], selected: set[str]) -> dict:
     )
 
 
-def test_a_test_that_dbt_only_warns_about_does_not_block() -> None:
+@pytest.mark.parametrize("tags", [[], ["blocking"]])
+def test_a_test_that_dbt_only_warns_about_blocks_only_with_the_tag(tags) -> None:
     manifest = {
         "nodes": {
             "model.p.orders": {"resource_type": "model", "name": "orders"},
@@ -276,6 +279,7 @@ def test_a_test_that_dbt_only_warns_about_does_not_block() -> None:
                 "resource_type": "test",
                 "name": "not_null_orders_id",
                 "config": {"severity": "warn"},
+                "tags": tags,
                 "test_metadata": {"name": "not_null"},
                 "attached_node": "model.p.orders",
             },
@@ -293,8 +297,10 @@ def test_a_test_that_dbt_only_warns_about_does_not_block() -> None:
     )
 
     (check,) = [item for item in outcomes["orders"] if hasattr(item, "passed")]
-    assert not spec.blocking
-    assert (check.passed, check.severity) == (False, "warn")
+    (built,) = [item for item in outcomes["orders"] if not hasattr(item, "passed")]
+    assert spec.blocking is bool(tags)
+    assert (check.passed, check.severity) == (False, spec.severity)
+    assert built.status == ("failure" if tags else "success")
 
 
 def test_an_ephemeral_model_succeeds_without_a_dbt_result() -> None:

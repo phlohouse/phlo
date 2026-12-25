@@ -129,6 +129,7 @@ def dbt_asset_outcomes(
             or bool(missing_tests)
             or any(
                 check.metadata.get("status") in {"fail", "error", "runtime error"}
+                or (check.metadata.get("status") == "warn" and check.severity == "error")
                 for check in owned
             )
         )
@@ -380,8 +381,10 @@ def extract_dbt_asset_checks(
             severity_label = _severity_for_dbt_test(test_type=resolved.test_type, tags=tags)
             severity = severity_label or "error"
         elif status == "warn":
-            # dbt says a warning is all this is, whatever kind of test it was.
-            severity = "warn"
+            # dbt says a warning is all this is, unless a tag says that it blocks.
+            severity = _severity_for_dbt_test(
+                test_type=resolved.test_type, tags=tags, configured="warn"
+            )
         else:
             severity = "error"
 

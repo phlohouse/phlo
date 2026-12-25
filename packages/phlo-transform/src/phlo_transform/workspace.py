@@ -108,12 +108,10 @@ class TransformWorkspace:
     source_assets: dict[str, str] = field(default_factory=dict)
     schedules: dict[str, str] = field(default_factory=dict)
     _tests_of: dict[str, tuple[WorkspaceTest, ...]] = field(init=False, repr=False, compare=False)
+    _built_before: dict[str, tuple[str, ...]] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        """Give each test to one model: the last one that is built of those it reads.
-
-        The others are built before the test can say anything.
-        """
+        """Give each test to one model, which is built after the others that it reads."""
 
         depends_on = {model.name: model.depends_on for model in self.models}
         depth: dict[str, int] = {}
@@ -125,6 +123,20 @@ class TransformWorkspace:
                 last = max(test.targets, key=lambda name: (depth.get(name, 0), name))
                 tests_of[last] = (*tests_of.get(last, ()), test)
         object.__setattr__(self, "_tests_of", tests_of)
+        # Every step leads to a later model by depth and name, so they cannot form a circle.
+        built_before = {
+            model.name: tuple(
+                sorted(
+                    {
+                        *model.depends_on,
+                        *(name for test in tests_of.get(model.name, ()) for name in test.targets),
+                    }
+                    - {model.name}
+                )
+            )
+            for model in self.models
+        }
+        object.__setattr__(self, "_built_before", built_before)
 
     def cron_for(self, model_name: str) -> str | None:
         """Return the cron the project gives a model; the last pattern that fits decides."""
@@ -145,6 +157,11 @@ class TransformWorkspace:
         """Return a model by logical name."""
 
         return next((model for model in self.models if model.name == name), None)
+
+    def built_before(self, model_name: str) -> tuple[str, ...]:
+        """Return the models that have to be there first: for its SQL, and for its tests."""
+
+        return self._built_before.get(model_name, ())
 
     def tests_for(self, model_name: str) -> tuple[WorkspaceTest, ...]:
         """Return the tests that run once a model is built."""

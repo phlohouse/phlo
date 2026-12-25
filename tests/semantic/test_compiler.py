@@ -165,6 +165,17 @@ def test_a_division_by_zero_in_a_derived_metric_is_null(shop_project, shop_db) -
     assert rows == [("done", pytest.approx(1 / 3)), ("open", None)]
 
 
+@pytest.mark.parametrize("zero", ["0", "0.0"])
+def test_a_division_by_a_written_zero_is_null(shop_project, shop_db, zero) -> None:
+    file = shop_project / "semantic" / "shop.yml"
+    file.write_text(
+        file.read_text()
+        + f'  - {{name: odd, type: derived, expr: "order_volume / {zero}", '
+        + "metrics: [{name: order_volume}]}\n"
+    )
+    assert _rows(load_semantic_layer(shop_project), shop_db, metrics=("odd",)) == [(None,)]
+
+
 def test_a_foreign_key_keeps_the_values_its_table_does_not_know(shop, shop_db) -> None:
     rows = _rows(shop, shop_db, metrics=("order_volume",), dimensions=("customer",))
     assert (

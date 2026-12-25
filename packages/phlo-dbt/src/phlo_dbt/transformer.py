@@ -266,6 +266,11 @@ def _written_at(path: Path) -> int | None:
     return path.stat().st_mtime_ns if path.exists() else None
 
 
+def _output(result: subprocess.CompletedProcess) -> str:
+    """All that dbt wrote. A crash is on stderr, after the usual lines on stdout."""
+    return "\n".join(part for part in (result.stdout, result.stderr) if part)
+
+
 def _what_dbt_said(output: str) -> str:
     """dbt's error without its colours, the times and the lines about starting up."""
     lines = [
@@ -315,9 +320,9 @@ def _parse_manifest(
             "dbt_parse_failed",
             project_dir=str(dbt_project_path),
             returncode=result.returncode,
-            output=(result.stdout or result.stderr or "")[-2000:],
+            output=_output(result)[-2000:],
         )
-        problems.append(_what_dbt_said(result.stdout or result.stderr or ""))
+        problems.append(_what_dbt_said(_output(result)))
         return False
 
     try:
@@ -559,7 +564,7 @@ class DbtTransformer(BaseTransformer):
         results = artifact_path / "run_results.json"
         before = _written_at(results)
         result = self._run_build_once(args, artifact_path)
-        said = result.stdout or result.stderr or ""
+        said = _output(result)
         nothing_built = result.returncode != 0 and _written_at(results) == before
         if nothing_built and _LOST_A_RACE.search(said):
             log_event(self.logger, "warning", "dbt_build_retried", reason=_what_dbt_said(said))
@@ -707,9 +712,7 @@ class DbtTransformer(BaseTransformer):
                 )
 
                 if result.returncode != 0:
-                    raise RuntimeError(
-                        f"dbt build failed: {_what_dbt_said(result.stdout or result.stderr)}"
-                    )
+                    raise RuntimeError(f"dbt build failed: {_what_dbt_said(_output(result))}")
 
                 elapsed = time.time() - start_time
 

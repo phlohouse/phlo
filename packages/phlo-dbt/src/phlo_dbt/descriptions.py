@@ -31,9 +31,8 @@ def plan_descriptions(
         text = path.read_text(encoding="utf-8") if path.is_file() else "version: 2\n"
         text = add(text, ["models"], _entry(name, words))
         return [PlannedFile(path.relative_to(project).as_posix(), text)]
-    path, index, entry = found
+    path, at, entry = found
     text = path.read_text(encoding="utf-8")
-    at: list[str | int] = ["models", index]
     if words.description is not None:
         text = put(text, [*at, "description"], words.description)
     known = {
@@ -59,8 +58,8 @@ def _entry(name: str, words: WordsFor) -> dict[str, Any]:
     }
 
 
-def _entries(folder: Path, name: str) -> Iterator[tuple[Path, int, dict[str, Any]]]:
-    """Each place where dbt's YAML already says something about the model."""
+def _entries(folder: Path, name: str) -> Iterator[tuple[Path, list[str | int], dict[str, Any]]]:
+    """Each place where dbt's YAML already says something about the model in the file ``name``."""
     for path in sorted([*folder.rglob("*.yml"), *folder.rglob("*.yaml")]):
         try:
             data = load_yaml(path.read_text(encoding="utf-8"))
@@ -68,18 +67,16 @@ def _entries(folder: Path, name: str) -> Iterator[tuple[Path, int, dict[str, Any
             continue
         models = data.get("models") if isinstance(data, dict) else None
         for index, entry in enumerate(models if isinstance(models, list) else []):
-            if isinstance(entry, dict) and name in _files_of(entry):
-                yield path, index, entry
-
-
-def _files_of(entry: dict[str, Any]) -> set[str]:
-    """The names, without ``.sql``, of the files that hold the model of ``entry``."""
-    name = str(entry.get("name"))
-    versions = [version for version in entry.get("versions") or () if isinstance(version, dict)]
-    return {
-        name,
-        *(str(version.get("defined_in") or f"{name}_v{version.get('v')}") for version in versions),
-    }
+            if not isinstance(entry, dict):
+                continue
+            # What a version does not say itself, dbt takes from the model.
+            for position, version in enumerate(entry.get("versions") or ()):
+                if isinstance(version, dict) and name == str(
+                    version.get("defined_in") or f"{entry.get('name')}_v{version.get('v')}"
+                ):
+                    yield path, ["models", index, "versions", position], version
+            if entry.get("name") == name:
+                yield path, ["models", index], entry
 
 
 __all__ = ["plan_descriptions"]

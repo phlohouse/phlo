@@ -600,3 +600,16 @@ def test_schema_diff_says_why_it_cannot_read_the_old_schema(shop) -> None:
 
     assert result.exit_code != 0
     assert "Reason:" in result.output
+
+
+def test_the_iceberg_type_of_a_decimal() -> None:
+    from decimal import Decimal
+
+    import pandera.pandas as pa
+
+    from phlo_pandera.cli_schema import _pandera_to_iceberg_example
+
+    class Prices(pa.DataFrameModel):
+        price: Decimal
+
+    assert "type: decimal(38,9)" in _pandera_to_iceberg_example(Prices)
