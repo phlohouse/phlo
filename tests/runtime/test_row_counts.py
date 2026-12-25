@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -17,8 +18,15 @@ from phlo.capabilities import (
     get_capability_registry,
     register_capability,
 )
+from phlo.exceptions import PhloConfigError
 from phlo.hooks import QualityResultEvent, get_hook_bus
-from phlo.row_counts import check_limits, row_count_check
+from phlo.row_counts import (
+    check_limits,
+    forget_counts,
+    publish_counts,
+    row_count_check,
+    validate_watched_tables,
+)
 
 
 class Engine:
@@ -30,16 +38,28 @@ class Engine:
     def query(self, sql: str) -> QueryRows:
         if "information_schema" in sql:
             return QueryRows(["n"], ["bigint"], [(int(self.ref in self.tables),)])
-        assert sql == 'SELECT COUNT(*) FROM "raw"."orders"'
-        return QueryRows(["n"], ["bigint"], [(self.tables[self.ref],)])
+        source = sql.removeprefix("SELECT COUNT(*) FROM ")
+        ref = self.ref
+        if source.startswith('"copy_'):
+            ref, source = source.removeprefix('"copy_').split('".', 1)
+        assert source.removeprefix('"iceberg".') == '"raw"."orders"'
+        return QueryRows(["n"], ["bigint"], [(self.tables[ref],)])
 
     def is_nan(self, expression: str) -> str:
         return f"isnan({expression})"
 
 
-class RefEngine(Engine):
-    def for_ref(self, ref: str) -> RefEngine:
-        return RefEngine(self.tables, ref)
+class CopyEngine(Engine):
+    """Reads each private copy under a catalog of its own, as Trino and DuckDB do."""
+
+    def provision_ref_query_catalog(self, ref: str) -> str:
+        return f"copy_{ref}"
+
+    def drop_ref_query_catalog(self, ref: str) -> None: ...
+
+
+def use(engine: Engine) -> None:
+    register_capability("query_engine", QueryEngineSpec(name="test", provider=engine))
 
 
 @pytest.fixture(autouse=True)
@@ -59,7 +79,7 @@ def runtime(run_id: str = "run", **tags: str) -> Any:
 def load(rows: int, limits: dict[str, float], **tags: str):
     """Load ``raw.orders`` so that it has this many rows, and check it."""
     tables = {"main": rows}
-    register_capability("query_engine", QueryEngineSpec(name="test", provider=Engine(tables)))
+    use(Engine(tables))
     check = row_count_check("raw.orders", limits)
     assert check.fn is not None
     return check.fn(runtime(**tags))
@@ -103,25 +123,79 @@ def test_each_environment_has_its_own_count() -> None:
     assert load(100, {"warn": 0.1}).passed
 
 
-def test_a_staged_table_is_compared_with_the_live_one_and_not_noted(project: Path) -> None:
-    tables = {"main": 100, "pipeline-run-1": 20}
-    register_capability("query_engine", QueryEngineSpec(name="test", provider=RefEngine(tables)))
-    check = row_count_check("raw.orders", {"fail": 0.5}).fn
+def on_a_copy(ref: str, table: str = "raw.orders"):
+    check = row_count_check(table, {"fail": 0.5}).fn
     assert check is not None
+    return check(runtime(ref=ref))
 
-    staged = check(runtime(**{"phlo/wap_branch": "pipeline-run-1"}))
+
+def test_a_staged_table_is_compared_with_the_live_one() -> None:
+    tables = {"main": 100, "pipeline-run-1": 20}
+    use(CopyEngine(tables))
+
+    staged = on_a_copy("pipeline-run-1")
     assert not staged.passed
     assert staged.metadata["row_count_before"] == 100
-    assert not (project / ".phlo" / "state" / "row-counts").exists()
+    assert not on_a_copy("pipeline-run-1", "iceberg.raw.orders").passed
 
     del tables["main"]
-    assert check(runtime(**{"phlo/wap_branch": "pipeline-run-1"})).passed
+    assert on_a_copy("pipeline-run-1").passed
 
 
-def test_a_try_does_not_change_what_the_next_load_is_compared_with() -> None:
+def test_a_published_load_is_what_the_next_one_is_compared_with() -> None:
+    load(100, {"fail": 0.3})
+    use(CopyEngine({"main": 100, "pipeline-run-1": 120, "pipeline-run-2": 140}))
+    assert on_a_copy("pipeline-run-1").passed
+    assert on_a_copy("pipeline-run-2").passed
+
+    forget_counts("pipeline-run-2")
+    publish_counts("pipeline-run-2", "main")
+    assert load(125, {"fail": 0.3}).metadata["row_count_before"] == 100
+
+    publish_counts("pipeline-run-1", "main")
+    assert load(135, {"fail": 0.3}).metadata["row_count_before"] == 120
+
+
+def test_only_the_counts_of_a_staged_run_can_be_forgotten() -> None:
+    with pytest.raises(ValueError, match="main"):
+        forget_counts("main")
+
+
+def test_a_try_does_not_change_what_the_next_load_is_compared_with(project: Path) -> None:
     load(100, {"warn": 0.5})
-    assert not load(10, {"warn": 0.5}, ref="try-orders-20261225120000").passed
+    use(CopyEngine({"main": 100, "try-orders-20261225120000": 10}))
+    assert not on_a_copy("try-orders-20261225120000").passed
     assert load(100, {"warn": 0.5}).metadata["row_count_before"] == 100
+    folders = (project / ".phlo" / "state" / "row-counts").iterdir()
+    assert [folder.name for folder in folders] == ["main"]
+
+
+def test_an_engine_that_cannot_read_a_copy_says_so_and_does_not_count_the_live_table() -> None:
+    use(Engine({"main": 100}))
+    with pytest.raises(PhloConfigError, match="cannot read the private copy"):
+        on_a_copy("pipeline-run-1")
+
+
+@pytest.mark.parametrize("writers", [0, 1, 2])
+def test_a_table_needs_one_asset_that_writes_it(
+    writers: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    said: list[str] = []
+    monkeypatch.setattr("phlo.row_counts.logger.warning", lambda text, **_: said.append(text))
+    for number in range(writers):
+        metadata = {"phlo/relation": "raw.orders"}
+        spec = AssetSpec(key=f"load_{number}", group="shop", description=None, metadata=metadata)
+        register_capability("asset", spec)
+
+    @phlo.observe(table="raw.orders", row_count_change={"warn": 0.3})
+    def raw_orders() -> None: ...
+
+    registry = get_capability_registry()
+    keys = {asset.key for asset in registry.list("asset")}
+    refused = pytest.raises(PhloConfigError, match="load_0, load_1") if writers == 2 else None
+    with refused or nullcontext():
+        validate_watched_tables(registry.list("check"), keys)
+    assert bool(said) == (writers == 0)
 
 
 def test_observe_puts_the_check_on_the_asset_that_writes_the_table() -> None:

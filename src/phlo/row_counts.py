@@ -16,19 +16,21 @@ from __future__ import annotations
 import json
 import math
 import os
-from collections.abc import Mapping
+import shutil
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from phlo.capabilities.interfaces import TabularQueryEngine
-from phlo.capabilities.refs import is_owned_ref
-from phlo.capabilities.registry import check_asset_key
+from phlo.capabilities.interfaces import RefQueryCatalogManager, TabularQueryEngine
+from phlo.capabilities.refs import is_owned_ref, is_try_ref, is_wap_ref
+from phlo.capabilities.registry import assets_read_through, check_asset_key
 from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.capabilities.specs import AssetCheckSpec, CheckResult
 from phlo.config.env import resolve_project_root
+from phlo.config.project import get_default_environment_ref
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.emitters import QualityResultEventContext, QualityResultEventEmitter
 from phlo.hooks.events import HookCorrelation
@@ -84,16 +86,17 @@ def row_count_check(table: str, limits: Mapping[str, float]) -> AssetCheckSpec:
 def _check(
     runtime: RuntimeContext, asset_key: str, table: str, limits: Mapping[str, float]
 ) -> CheckResult:
-    engine_name, live = _engine(runtime)
+    engine_name, engine = _engine(runtime)
     ref = routing_from_context(runtime).ref
-    # DuckDB has no refs of its own; a run on a copy has the copy attached.
-    engine: Any = live.for_ref(ref) if ref and hasattr(live, "for_ref") else live
-    rows = _count(engine, table)
     on_a_copy = is_owned_ref(ref)
-    record = _record_path(table, None if on_a_copy else ref)
-    if on_a_copy and engine is not live:
-        before = _count(live, table) if _exists(live, table) else None
+    record = _record_path(table, ref)
+    if ref and on_a_copy:
+        rows = _count(engine, table, _copy_catalog(engine_name, engine, ref))
+        before = _count(engine, table) if _exists(engine, table) else None
     else:
+        # An environment has a ref of its own, on engines that know refs.
+        reader = engine.for_ref(ref) if ref and hasattr(engine, "for_ref") else engine
+        rows = _count(reader, table)
         before = _noted(record)
 
     change = abs(rows - before) / before if before else None
@@ -105,7 +108,8 @@ def _check(
         ),
         None,
     )
-    if not on_a_copy and level != "fail":
+    # A try is never published, so nothing is compared with it later.
+    if level != "fail" and not is_try_ref(ref):
         _note(record, rows)
 
     metadata: dict[str, Any] = {"table": table, "row_count": rows, "limits": dict(limits)}
@@ -148,8 +152,25 @@ def _engine(runtime: RuntimeContext) -> tuple[str, Any]:
     return found.name, found.provider
 
 
-def _count(engine: TabularQueryEngine, table: str) -> int:
-    source = ".".join('"' + part.replace('"', '""') + '"' for part in table.split("."))
+def _copy_catalog(engine_name: str, engine: Any, ref: str) -> str:
+    """The catalog under which ``engine`` reads the private copy ``ref``."""
+    if not isinstance(engine, RefQueryCatalogManager):
+        raise PhloConfigError(
+            message=(
+                f"The {engine_name!r} query engine cannot read the private copy {ref!r}, "
+                "so row_count_change cannot count its rows"
+            ),
+            suggestions=["Remove row_count_change from @phlo.observe"],
+        )
+    return engine.provision_ref_query_catalog(ref)
+
+
+def _count(engine: TabularQueryEngine, table: str, catalog: str | None = None) -> int:
+    parts = table.split(".")
+    if catalog is not None:
+        # The table may name the live catalog, and the copy has its own.
+        parts = [catalog, *parts[-2:]]
+    source = ".".join('"' + part.replace('"', '""') + '"' for part in parts)
     return int(engine.query(f"SELECT COUNT(*) FROM {source}").rows[0][0])
 
 
@@ -159,7 +180,8 @@ def _exists(engine: TabularQueryEngine, table: str) -> bool:
     schema = f"lower(table_schema) = {_text(before[-1])} AND " if before else ""
     found = engine.query(
         "SELECT COUNT(*) FROM information_schema.tables "
-        f"WHERE {schema}lower(table_name) = {_text(name)}"
+        # DuckDB lists every attached catalog here, a private copy too.
+        f"WHERE table_catalog = current_catalog AND {schema}lower(table_name) = {_text(name)}"
     )
     return bool(found.rows[0][0])
 
@@ -168,10 +190,54 @@ def _text(name: str) -> str:
     return "'" + name.lower().replace("'", "''") + "'"
 
 
+def _folder(ref: str | None, root: Path | None = None) -> Path:
+    # A run without a ref writes the project's default environment. A ref can hold a slash.
+    name = ref or get_default_environment_ref()[1]
+    return (root or resolve_project_root(None)) / RECORDS / quote(name, safe="")
+
+
 def _record_path(table: str, ref: str | None) -> Path:
-    # A name can hold characters that a file name cannot, and the ref a slash.
-    name = f"{quote(ref or 'main', safe='')}@{quote(table.lower(), safe='.')}.json"
-    return resolve_project_root(None) / RECORDS / name
+    return _folder(ref) / f"{quote(table.lower(), safe='.')}.json"
+
+
+def publish_counts(ref: str, target_ref: str, root: Path | None = None) -> None:
+    """Make the counts of a published run the ones the next load is compared with."""
+    target = _folder(target_ref, root)
+    for staged in sorted(_folder(ref, root).glob("*.json")):
+        target.mkdir(parents=True, exist_ok=True)
+        staged.replace(target / staged.name)
+    forget_counts(ref, root)
+
+
+def forget_counts(ref: str, root: Path | None = None) -> None:
+    """Remove the counts of a run that is not published."""
+    if not is_wap_ref(ref):
+        raise ValueError(f"{ref!r} is not a write-audit-publish run")
+    shutil.rmtree(_folder(ref, root), ignore_errors=True)
+
+
+def validate_watched_tables(checks: Iterable[AssetCheckSpec], keys: Collection[str]) -> None:
+    """Say so when a row count check has no single asset to run with.
+
+    Two writers are refused: the table is only complete once both ran. No writer
+    is a warning, since its provider may not have listed its assets yet, such as
+    dbt before its first parse.
+    """
+    for check in checks:
+        if check.name != CHECK_NAME or check.table is None or check.asset_key in keys:
+            continue
+        writers = assets_read_through(check.table)
+        if writers:
+            raise PhloConfigError(
+                message=(
+                    f"row_count_change on {check.table} needs one asset that writes the table, "
+                    f"and {len(writers)} do: {', '.join(writers)}"
+                ),
+                suggestions=["Remove row_count_change from @phlo.observe for this table"],
+            )
+        logger.warning(
+            "row_count_change is not checked: no asset writes the table", table=check.table
+        )
 
 
 def _noted(path: Path) -> int | None:

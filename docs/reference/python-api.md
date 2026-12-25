@@ -279,10 +279,10 @@ def daily_sales_observation() -> None: ...
 
 With `row_count_change`, Phlo counts the rows of the table after each load and compares them with the load before. Here a table that grows or shrinks by more than 30% gets a warning, and one that changes by more than 60% fails the run. You can give `warn`, `fail` or both.
 
-- The check is called `row_count_change`. You find it with the other checks of the asset that writes the table, so exactly one asset must write it.
+- The check is called `row_count_change`. You find it with the other checks of the asset that writes the table, so exactly one asset must write it. With two, Phlo refuses to load the project. With none, it logs a warning.
 - The first load has nothing to compare with, so it passes. So does a load after one that left the table empty.
-- A load that fails the check is not used for the next comparison. The next one is compared with the last good load. If the change was right, raise `fail` for one load.
-- With [write, audit, publish](../concepts/write-audit-publish.md), the staged table is compared with the live one.
+- A load above `fail` is not used for the next comparison. The next one is compared with the last load that was not. If the change was right, raise `fail` for one load. A load that only gets a warning is used.
+- With [write, audit, publish](../concepts/write-audit-publish.md), the staged table is compared with the live one, and later loads with what was published. A `phlo try` is compared with the live table too, and changes nothing for later loads.
 
 ### `contract`
 

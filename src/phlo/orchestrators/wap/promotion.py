@@ -1395,8 +1395,21 @@ def _finalize_wap_promotion(
     if not _reconcile_promoted_wap_run(run, instance, report=True):
         write_wap_report(logical_run_id, evidence_completeness="unknown")
     _release_exports(logical_run_id)
+    _publish_row_counts(branch_name, _publication_target(run))
     instance.mark_promoted(run.run_id)
     return write_wap_report(logical_run_id, delivery_complete=True)
+
+
+def _publish_row_counts(branch_name: str, target_ref: str) -> None:
+    """Compare the next load with the tables as this run published them."""
+    from phlo.row_counts import publish_counts
+
+    if not _is_owned_wap_branch(branch_name):
+        return
+    try:
+        publish_counts(branch_name, target_ref, _project_root())
+    except OSError:  # the publication itself already happened
+        logger.warning("wap_row_counts_publish_failed", branch_name=branch_name, exc_info=True)
 
 
 def _release_exports(logical_run_id: str) -> None:
@@ -1686,6 +1699,7 @@ def _carry_out_discards(
     orchestrator run of its logical id: a run that published anything, or
     still has a run going, keeps its branch.
     """
+    from phlo.row_counts import forget_counts
     from phlo.wap_discard import WapDiscards, discard_refusal
 
     discards = WapDiscards(_project_root())
@@ -1716,6 +1730,7 @@ def _carry_out_discards(
         if not _cleanup_owned_wap_branch(catalog, branch_name, query_catalog_manager):
             logger.warning("wap_discard_incomplete", run_id=logical_run_id, branch_name=branch_name)
             continue
+        forget_counts(branch_name, _project_root())
         write_wap_report(
             logical_run_id,
             status="cleanup_complete",
@@ -1777,6 +1792,8 @@ def cleanup_wap_branches(instance: WapRunStore) -> str | None:
     identity; the physical Dagster run ID is used only for status.
 
     """
+    from phlo.row_counts import forget_counts
+
     if (skip := _wap_disabled_skip(WAP_STRATEGY_BRANCH)) is not None:
         return skip
     catalog = _load_versioned_catalog()
@@ -1915,6 +1932,8 @@ def cleanup_wap_branches(instance: WapRunStore) -> str | None:
             failure_reason=None if cleanup_complete else "branch_cleanup_incomplete",
         )
         if cleanup_complete:
+            if not report or report.get("merge_state") != "merged":
+                forget_counts(branch.name, _project_root())
             deleted += 1
             logger.info(
                 "wap_branch_cleaned_up",
