@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-25). Amends [ADR 0146](0146-a-helper-on-the-host.md), decision 2, and [ADR 0153](0153-a-terminal-in-a-page.md).
+Accepted (2026-12-25). Amends [ADR 0146](0146-a-helper-on-the-host.md), decision 2, and [ADR 0153](0153-a-terminal-in-a-page.md). Amended by [ADR 0187](0187-hand-out-a-shell-or-a-password-only-at-the-computer.md): a page may do it while nobody at another computer can open it.
 
 - Decision owner: Phlo project maintainers
 - Applies to `phlo.hostjobs.kinds`, `POST /api/v1/host-helper`, `phlo.hostjobs.terminal_shell`, and Observatory's shared command line.

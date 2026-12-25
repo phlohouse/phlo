@@ -425,7 +425,7 @@ retention:
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Lets administrators open a shell on this computer from Observatory. It is the shell of the person who started Phlo. Observatory can turn it off but not on: use `uv run phlo settings set terminal.enabled=true`. It needs macOS or Linux, and the helper. |
+| `enabled` | `false` | Lets administrators open a shell on this computer from Observatory. It is the shell of the person who started Phlo. Observatory can turn it off, and can turn it on only while no other computer can open it. Anywhere else, use `uv run phlo settings set terminal.enabled=true`. It needs macOS or Linux, and the helper. |
 
 ### `tls`
 

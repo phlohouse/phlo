@@ -1,6 +1,7 @@
 /** Connect BI tools, SQL clients and engines: pick a tool, copy its values and steps. */
 import * as React from 'react'
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react'
+import { CommandLine } from '@/components/activity/command-line'
 import { Mono } from '@/components/phlo/status'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { FactStrip, Facts } from '@/components/ui/facts'
@@ -257,14 +258,11 @@ function Recipe({
       {recipe.secrets.length ? (
         <Block title="Passwords and keys">
           <Said>
-            They stay in the project. To see{' '}
+            They stay in the project. Only the lakehouse’s own computer can show{' '}
             <code className="font-mono">&lt;{recipe.secrets[0]}&gt;</code> and
-            the others, run{' '}
-            <code className="font-mono">
-              phlo connect {client.name} --show-secrets
-            </code>{' '}
-            in the project’s folder.
+            the others:
           </Said>
+          <CommandLine command={`phlo connect ${client.name} --show-secrets`} />
         </Block>
       ) : null}
       {said.length ? (

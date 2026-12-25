@@ -54,7 +54,7 @@ class SettingCard:
     at_least: int | None = None
     # Set when the key holds a list of names, and this setting is one of them.
     member: str | None = None
-    # It gives a page more power over this computer, so no page can turn it on.
+    # It gives pages more power over this computer, so a page that others can open cannot turn it on.
     from_here_only: bool = False
 
     @property

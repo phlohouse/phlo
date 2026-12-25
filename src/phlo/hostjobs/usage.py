@@ -9,12 +9,10 @@ so that the page can show how the last day went.
 from __future__ import annotations
 
 import contextlib
-import os
 import subprocess
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
@@ -23,6 +21,8 @@ from pydantic import BaseModel, Field, ValidationError
 
 from phlo.config.project import runs_without_containers
 from phlo.hostjobs import store
+from phlo.hostjobs.processes import Process, list_processes, service_processes
+from phlo.hostjobs.reach import UNKNOWN, why_others_can
 from phlo.infrastructure.container_activity import ContainerActivity
 from phlo.infrastructure.container_backend import select_project_container_backend
 from phlo.infrastructure.container_usage import ContainerUsage
@@ -90,6 +90,8 @@ class Usage(BaseModel):
 
     seen_at: datetime
     services: list[ServiceUsage]
+    # Why someone at another computer may be able to open it, or None when nobody can.
+    others_can: str | None = UNKNOWN
 
 
 class ServicePoint(BaseModel):
@@ -177,7 +179,11 @@ class Watch:
             self._reader = self._reader or _reader(self._root)
             services = self._reader()
             _describe(services)
-            usage = Usage(seen_at=datetime.now(UTC), services=services)
+            usage = Usage(
+                seen_at=datetime.now(UTC),
+                services=services,
+                others_can=why_others_can(self._root),
+            )
             store.write_private(self._root / store.RECORDS / _FILE, usage.model_dump_json())
             if keeps:
                 self._keep(usage)
@@ -292,14 +298,6 @@ def _moment(text: str) -> datetime | None:
     return None
 
 
-def service_processes(root: Path) -> dict[str, bool]:
-    """The services that were started as processes here, and whether each still runs."""
-    return {
-        name: isinstance(pid := entry.get("pid"), int) and _alive(pid)
-        for name, entry in sorted(read_native_state(root).items())
-    }
-
-
 def service_usage(root: Path, processors: Processors, listed: list[Process]) -> list[ServiceUsage]:
     """Each service is a process with a group of its own; what the group uses, it uses."""
     memory, cpu = Counter[int](), processors.since_last_time(listed)
@@ -321,63 +319,6 @@ def service_usage(root: Path, processors: Processors, listed: list[Process]) -> 
             )
         )
     return services
-
-
-def _alive(pid: int) -> bool:
-    if os.name == "nt":
-        return True  # Signal 0 would end the process on Windows.
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        pass
-    return True
-
-
-@dataclass(frozen=True)
-class Process:
-    """One process, and the group it belongs to."""
-
-    pid: int
-    group: int
-    memory_bytes: int
-    #: Processor time since it started.
-    seconds: float
-
-
-def list_processes() -> list[Process]:
-    """Every process of this computer."""
-    if os.name == "nt":
-        return []
-    listed = subprocess.run(
-        ["ps", "-A", "-o", "pid=,pgid=,rss=,time="],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=10,
-    )
-    processes = []
-    for line in listed.stdout.splitlines():
-        with contextlib.suppress(ValueError):
-            pid, group, kilobytes, spent = line.split()
-            processes.append(
-                Process(int(pid), int(group), int(kilobytes) * 1024, _spent(int(pid), spent))
-            )
-    return processes
-
-
-def _spent(pid: int, spent: str) -> float:
-    """Processor seconds. Linux's ``ps`` rounds to a whole one, so ask the kernel there."""
-    with contextlib.suppress(OSError, ValueError, IndexError):
-        # The name, in brackets, can hold spaces and brackets of its own.
-        counts = Path(f"/proc/{pid}/stat").read_text("utf-8").rpartition(")")[2].split()
-        return (int(counts[11]) + int(counts[12])) / os.sysconf("SC_CLK_TCK")
-    days, _, clock = spent.rpartition("-")
-    seconds = 0.0
-    for part in clock.split(":"):
-        seconds = seconds * 60 + float(part)
-    return int(days or 0) * 86_400 + seconds
 
 
 class Processors:

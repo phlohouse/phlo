@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from phlo.hostjobs import usage
+from phlo.hostjobs import processes, usage
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample
 
@@ -120,9 +120,9 @@ def test_a_process_and_its_children_count_as_one_service(tmp_path: Path) -> None
             json.dumps({"api": {"pid": process.pid, "started_at": 1_700_000_000.0}})
         )
         processors = usage.Processors()
-        [first] = usage.service_usage(tmp_path, processors, usage.list_processes())
+        [first] = usage.service_usage(tmp_path, processors, processes.list_processes())
         time.sleep(1.5)
-        [service] = usage.service_usage(tmp_path, processors, usage.list_processes())
+        [service] = usage.service_usage(tmp_path, processors, processes.list_processes())
     finally:
         os.killpg(process.pid, signal.SIGKILL)
         process.wait()
@@ -131,7 +131,7 @@ def test_a_process_and_its_children_count_as_one_service(tmp_path: Path) -> None
     assert service.cpu_percent and 1 < service.cpu_percent < 250
     assert service.running and service.since == datetime.fromtimestamp(1_700_000_000, UTC)
     assert service.memory_bytes and service.memory_bytes > 1024 * 1024
-    [gone] = usage.service_usage(tmp_path, processors, usage.list_processes())
+    [gone] = usage.service_usage(tmp_path, processors, processes.list_processes())
     assert (gone.running, gone.since, gone.memory_bytes) == (False, None, None)
     assert gone.cpu_percent is None
 
@@ -142,7 +142,7 @@ def test_a_process_and_its_children_count_as_one_service(tmp_path: Path) -> None
 )
 def test_processor_time_is_read_as_macos_and_linux_write_it(spent: str, seconds: float) -> None:
     no_such_process = 2**30
-    assert usage._spent(no_such_process, spent) == seconds
+    assert processes._spent(no_such_process, spent) == seconds
 
 
 def test_containers_show_their_memory_and_how_long_they_are_up(

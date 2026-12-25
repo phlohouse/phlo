@@ -116,7 +116,9 @@ describe('ConnectView', () => {
     expect(screen.getByRole('heading', { name: 'Power BI' })).toBeTruthy()
     expect(screen.getByText('localhost:10005')).toBeTruthy()
     expect(screen.getByText('Choose Get Data > Starburst.')).toBeTruthy()
-    expect(screen.getByText('phlo connect powerbi --show-secrets')).toBeTruthy()
+    expect(
+      screen.getByText('uv run phlo connect powerbi --show-secrets'),
+    ).toBeTruthy()
     expect(screen.getByText('Only read as phlo-reader')).toBeTruthy()
   })
 

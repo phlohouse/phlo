@@ -1,7 +1,7 @@
 ### Added
 - phlo: a puddle can add a tool that only runs in a container, such as notebooks. Only that tool needs Docker
   or Podman, and everything else keeps running without. `phlo services`, backups, restores, new passwords,
-  storage and the monitor include it (ADR 0187)
+  storage and the monitor include it (ADR 0188)
 - phlo: a tool says with `no_use_without_containers` in its `tool` block why it does not work on a puddle, and
   `phlo services tools` and the Tools page show it
 - phlo: a service that runs as a process says with `dev.for_containers` how a tool in a container reaches it

@@ -14,14 +14,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from phlo.hostjobs.usage import (
-    Process,
-    Processors,
-    ServiceUsage,
-    list_processes,
-    service_processes,
-    service_usage,
-)
+from phlo.hostjobs.processes import Process, list_processes, service_processes
+from phlo.hostjobs.usage import Processors, ServiceUsage, service_usage
 from phlo.infrastructure.container_activity import ContainerActivity, ContainerDetail
 from phlo.infrastructure.container_backend import select_project_container_backend
 from phlo.infrastructure.container_usage import (

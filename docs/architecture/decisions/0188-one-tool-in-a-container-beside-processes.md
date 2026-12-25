@@ -1,4 +1,4 @@
-# ADR 0187: A project without containers can run one tool in a container
+# ADR 0188: A project without containers can run one tool in a container
 
 ## Status
 
@@ -22,7 +22,7 @@ The choice was all or nothing because Phlo asked one question, "does this projec
 5. **A process gets a tool's published port.** Manifests give addresses as containers see them. Phlo puts `127.0.0.1` and the port of this computer in their place.
 6. **No container engine means no change.** Adding a tool looks for one before it installs or writes anything, and says what is missing.
 7. **A tool says itself why it is no use here.** `tool.no_use_without_containers` is a sentence that the Tools page shows. So Phlo has no list of tools that work.
-8. **Everything that works on services covers both.** Stop, start, status, logs, ports, backup, restore, new passwords, storage and the monitor take processes and tools together.
+8. **Everything that works on services covers both.** Stop, start, status, logs, ports, backup, restore, new passwords, storage and the monitor take processes and tools together. So does the check of [ADR 0187](0187-hand-out-a-shell-or-a-password-only-at-the-computer.md): a tool that other computers can reach counts.
 
 ## Consequences
 

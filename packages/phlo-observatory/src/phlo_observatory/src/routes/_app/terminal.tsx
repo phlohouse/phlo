@@ -133,7 +133,9 @@ function NotReady({
       ] as const)
     : ([
         'Terminals are turned off',
-        'A terminal here is a shell of the person who started phlo, and can do all that they can. So a page cannot turn it on. Someone at the lakehouse’s computer can, in the project’s folder:',
+        access.not_from_here === null
+          ? 'A terminal here is a shell of the person who started phlo, and can do all that they can. Only this computer can open Observatory now, so you can turn it on from here:'
+          : 'A terminal here is a shell of the person who started phlo, and can do all that they can. So only the lakehouse’s own computer can turn it on, in the project’s folder:',
         'phlo settings set terminal.enabled=true',
       ] as const)
   return (
@@ -143,6 +145,11 @@ function NotReady({
       <div className="w-full">
         <CommandLine command={command} />
       </div>
+      {access.on || access.not_from_here === null ? null : (
+        <p className="m-0 text-text-3">
+          Why not from this page: {access.not_from_here}
+        </p>
+      )}
       {access.on || access.signed_in ? null : (
         <Notice tone="warn" className="w-full">
           Nobody signs in to this lakehouse. With terminals on, everyone who can

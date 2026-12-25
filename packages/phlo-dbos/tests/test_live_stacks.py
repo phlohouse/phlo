@@ -279,8 +279,13 @@ def test_a_puddle_runs_only_added_tools_in_containers() -> None:
 
     def tables() -> list[str]:
         """What the tool sees in PostgreSQL, which is a process of this machine."""
-        answer = requests.get(project.url("pgweb", "/api/objects"), timeout=30)
-        assert answer.ok, answer.text
+
+        def ask() -> requests.Response:
+            answer = requests.get(project.url("pgweb", "/api/objects"), timeout=30)
+            assert answer.ok, answer.text
+            return answer
+
+        answer = wait_until(ask, describe="pgweb")
         return [table["name"] for table in answer.json()["phlo"]["table"]]
 
     with live_project(
