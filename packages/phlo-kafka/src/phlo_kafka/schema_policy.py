@@ -1,34 +1,60 @@
-"""Schema policy enforcement for Kafka consumer assets.
+"""Check a batch's values against the types a Kafka consumer asset declares.
 
-New nullable fields may auto-register through opted-in table stores. Existing
-field definitions require explicit migration, even when the audit below
-considers a type widening compatible. Incompatible changes halt the consumer,
-retain the source offsets uncommitted, and route the offending records to the dead-letter topic
-so an explicit schema migration is required before the pipeline resumes.
+New fields may be added through opted-in table stores. A value that does not fit
+the declared type of its field halts the consumer: the offsets stay uncommitted
+and the records that do not fit go to the dead-letter topic, so an explicit schema
+migration is required before the pipeline resumes.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-WIDENING_RULES: dict[str, set[str]] = {
-    "int": {"long", "float", "double"},
-    "long": {"float", "double"},
-    "float": {"double"},
+import pyarrow as pa
+from phlo.exceptions import PhloConfigError
+
+# Each declared type: the kinds of JSON value it holds, and its Arrow type. The
+# Arrow type is None where the values themselves decide it.
+_WHOLE = frozenset({"int"})
+_NUMBER = frozenset({"int", "float"})
+_NESTED = frozenset({"object", "array"})
+DECLARED_TYPES: dict[str, tuple[frozenset[str], pa.DataType | None]] = {
+    "int": (_WHOLE, pa.int64()),
+    "integer": (_WHOLE, pa.int64()),
+    "long": (_WHOLE, pa.int64()),
+    "bigint": (_WHOLE, pa.int64()),
+    "float": (_NUMBER, pa.float64()),
+    "double": (_NUMBER, pa.float64()),
+    "string": (frozenset({"string"}), pa.string()),
+    "boolean": (frozenset({"boolean"}), pa.bool_()),
+    "object": (_NESTED, None),
+    "array": (_NESTED, None),
 }
 
 
 @dataclass(frozen=True)
 class SchemaDecision:
-    """Outcome of evaluating records against the destination schema."""
+    """Outcome of checking records against the declared field types."""
 
     decision: str  # "compatible" | "incompatible"
     reason: str | None = None
-    new_fields: list[str] = field(default_factory=list)
+    offending: list[dict[str, Any]] = field(default_factory=list)
 
 
-def _normalizes_to(value: Any) -> str:
+def check_declared_types(schema: Mapping[str, str]) -> None:
+    """Refuse a declared type that no JSON value can be checked against."""
+    unknown = {name: kind for name, kind in schema.items() if kind.lower() not in DECLARED_TYPES}
+    if unknown:
+        name, kind = next(iter(unknown.items()))
+        raise PhloConfigError(
+            message=f"Kafka schema declares {name!r} as {kind!r}, which is not a known type",
+            suggestions=[f"Use one of: {', '.join(DECLARED_TYPES)}"],
+        )
+
+
+def _kind(value: Any) -> str:
     if isinstance(value, bool):
         return "boolean"
     if isinstance(value, int):
@@ -37,45 +63,41 @@ def _normalizes_to(value: Any) -> str:
         return "float"
     if isinstance(value, str):
         return "string"
-    return "other"
-
-
-def classify_field_change(*, field_name: str, existing_type: str, incoming_type: str) -> str:
-    """Classify one field type change as "safe", "warning", or "breaking"."""
-    existing = existing_type.lower()
-    incoming = incoming_type.lower()
-    if existing == incoming or incoming in WIDENING_RULES.get(existing, set()):
-        return "safe"
-    return "breaking"
+    return "array" if isinstance(value, list) else "object"
 
 
 def evaluate_field_types(
-    *, existing_schema: dict[str, str], records: list[dict[str, Any]]
+    *, existing_schema: Mapping[str, str], records: list[dict[str, Any]]
 ) -> SchemaDecision:
-    """Compare record value types against the existing typed schema.
-
-    Incompatible (breaking) type conflicts make the batch ineligible for the
-    destination; the caller must dead-letter the batch and retain offsets.
-    """
+    """Compare record values against the declared types, and name the records that do not fit."""
+    reason: str | None = None
+    offending: list[dict[str, Any]] = []
     for record in records:
-        for key, value in record.items():
-            existing_type = existing_schema.get(key)
-            if existing_type is None or value is None:
+        for name, value in record.items():
+            declared = existing_schema.get(name)
+            if declared is None or value is None:
                 continue
-            incoming = _normalizes_to(value)
-            if (
-                classify_field_change(
-                    field_name=key,
-                    existing_type=existing_type,
-                    incoming_type=incoming,
+            if (kind := _kind(value)) not in DECLARED_TYPES[declared.lower()][0]:
+                reason = reason or (
+                    f"Field {name!r} changed from {declared!r} to {kind!r}; "
+                    "a schema migration is required."
                 )
-                == "breaking"
-            ):
-                return SchemaDecision(
-                    decision="incompatible",
-                    reason=(
-                        f"Field {key!r} changed from {existing_type!r} to {incoming!r}; "
-                        "a schema migration is required."
-                    ),
-                )
+                offending.append(record)
+                break
+    if offending:
+        return SchemaDecision(decision="incompatible", reason=reason, offending=offending)
     return SchemaDecision(decision="compatible")
+
+
+def records_table(records: list[dict[str, Any]], schema: Mapping[str, str]) -> pa.Table:
+    """The records as Arrow, with every field that any of them has, in its declared type."""
+    names = list(dict.fromkeys(name for record in records for name in record))
+    return pa.table(
+        {
+            name: pa.array(
+                [record.get(name) for record in records],
+                DECLARED_TYPES[schema[name].lower()][1] if name in schema else None,
+            )
+            for name in names
+        }
+    )

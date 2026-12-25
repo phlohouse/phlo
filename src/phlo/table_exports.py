@@ -10,8 +10,9 @@ project's own.
 from __future__ import annotations
 
 import csv
+import json
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -125,9 +126,11 @@ def _columns(engine: TabularQueryEngine, table: str) -> list[str]:
 
 
 def _sorted(rows: Sequence[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
-    def key(row: tuple[Any, ...]) -> list[tuple[bool, Any]]:
-        # The pair keeps a null from being compared with a value.
-        return [(value is None, "" if value is None else value) for value in row]
+    def key(row: tuple[Any, ...]) -> list[tuple[int, Any]]:
+        # Nulls, and the NaN that is neither more nor less than a number, come last.
+        return [
+            (2, "") if value is None else (1, "") if value != value else (0, value) for value in row
+        ]
 
     try:
         return sorted(rows, key=key)
@@ -139,7 +142,19 @@ def _write_csv(path: Path, result: QueryRows) -> None:
     with path.open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(result.columns)
-        writer.writerows(result.rows)
+        writer.writerows([_csv_value(value) for value in row] for row in result.rows)
+
+
+def _csv_value(value: Any) -> Any:
+    """A value as other programs read it: JSON for nested ones, and true, false and hex."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, bytes | bytearray | memoryview):
+        return bytes(value).hex()
+    if isinstance(value, Mapping | list | tuple | set | frozenset):
+        items = sorted(value, key=repr) if isinstance(value, set | frozenset) else value
+        return json.dumps(items, default=str, ensure_ascii=False)
+    return value
 
 
 def _write_parquet(path: Path, result: QueryRows) -> None:
@@ -179,6 +194,8 @@ def _arrow_type(type_name: str) -> Any | None:
     import pyarrow as pa
 
     name = type_name.strip().lower()
+    if name.endswith("]"):
+        return None  # a list, whatever its items are
     while wrapped := re.fullmatch(r"(?:nullable|lowcardinality)\((.*)\)", name):
         name = wrapped.group(1)
     if decimal := re.fullmatch(r"(?:decimal|numeric)\((\d+)\s*,\s*(\d+)\)", name):

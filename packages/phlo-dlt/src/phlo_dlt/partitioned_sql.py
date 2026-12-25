@@ -231,7 +231,9 @@ def _hinted_type(hint: Mapping[str, Any]) -> pa.DataType | None:
     """Return the Arrow type DLT stages for a column ``data_type`` hint, or None."""
     data_type = hint.get("data_type")
     if data_type == "decimal":
-        return pa.decimal128(hint.get("precision") or 38, hint.get("scale") or 9)
+        return pa.decimal128(
+            hint.get("precision") or 38, 9 if hint.get("scale") is None else hint["scale"]
+        )
     return _HINT_TYPES.get(str(data_type))
 
 
