@@ -11,11 +11,11 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 
 from __future__ import annotations
 
-import getpass
 import sys
 
 import click
 
+from phlo.cli._local_user import local_user
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, json_envelope
@@ -35,7 +35,7 @@ def _actor() -> str:
     subject = CliPrincipalResolver.resolve().subject
     if subject and subject != "anonymous":
         return subject
-    return f"local:{getpass.getuser()}"
+    return f"local:{local_user()}"
 
 
 @wap_group.command("list", cls=PhloCommand)

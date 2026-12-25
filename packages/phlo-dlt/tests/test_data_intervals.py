@@ -3,10 +3,10 @@
 from contextlib import closing
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import dlt
-import pyarrow.parquet as pq
 import pytest
 from phlo.capabilities import DataInterval, RuntimeRouting
 from phlo.hooks import get_hook_bus
@@ -106,9 +106,8 @@ def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, 
     try:
         first = run(start, start + timedelta(hours=23))
         assert first.status == "success"
-        assert [
-            row["id"] for row in pq.read_table(first.metadata["parquet_paths"][0]).to_pylist()
-        ] == [1]
+        # The staged copy is gone once the rows are in the table.
+        assert not Path(first.metadata["parquet_paths"][0]).exists()
         assert ids() == [1]  # End-boundary record belongs to the next interval.
         save_source_state(*KEPT_STATE, cursor_before)
         rows.append({"id": 4, "updated_at": start + timedelta(hours=22)})

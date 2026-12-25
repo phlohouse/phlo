@@ -11,6 +11,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 
+import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -193,7 +194,7 @@ def test_strict_domain_quality_failure_preserves_main_through_wap_and_evidence(
 
     assert [(result.check_name, result.passed) for result in results] == [
         ("pandera_contract", True),
-        ("quality_<lambda>", False),
+        ("quality_check_1", False),
     ]
     assert store.rows("main") == main_before
     assert store.catalog_hash("main") == main_hash_before
@@ -227,7 +228,7 @@ def test_strict_domain_quality_failure_preserves_main_through_wap_and_evidence(
             "project-domain-quality", "run-domain-quality-failure"
         )
     }
-    assert quality == {"pandera_contract": True, "quality_<lambda>": False}
+    assert quality == {"pandera_contract": True, "quality_check_1": False}
     stage_providers = {
         (stage["stage_type"], stage["provider"])
         for stage in evidence_store.list_stages(
@@ -254,6 +255,7 @@ def test_blessed_decorator_persists_runtime_correlation(monkeypatch, tmp_path) -
         "phlo_dlt.decorator._resolve_table_store_capability",
         lambda _runtime: (SimpleNamespace(), "test-store"),
     )
+    pd.DataFrame([{"id": 1}]).to_parquet(tmp_path / "staged.parquet")
     monkeypatch.setattr(
         "phlo_dlt.executor.extract_to_parquet",
         lambda **_kwargs: DltStagingResult([tmp_path / "staged.parquet"], 0.01, None),
@@ -468,6 +470,7 @@ def test_blessed_decorator_persists_runtime_correlation_through_sqlite(
         "phlo_dlt.decorator._resolve_table_store_capability",
         lambda _runtime: (SimpleNamespace(), "test-store"),
     )
+    pd.DataFrame([{"id": 1}]).to_parquet(tmp_path / "staged.parquet")
     monkeypatch.setattr(
         "phlo_dlt.executor.extract_to_parquet",
         lambda **_kwargs: DltStagingResult([tmp_path / "staged.parquet"], 0.01, None),
@@ -609,6 +612,7 @@ def test_dlt_emits_explicit_project_correlation_gap(monkeypatch, tags, configure
         table_store_resource=SimpleNamespace(),
         dlt_source_func=lambda partition_date: None,
         validate=False,
+        allow_empty=True,
     )
 
     result = ingester.run_ingestion(partition_key="2026-03-05")

@@ -148,6 +148,7 @@ You can also hide personal data with `pii`, delete old rows with `retention`, an
 | `image` | `.png`, `.jpg`, `.tif` and other images | size, format, EXIF | none (text in images needs an OCR parser package) |
 | `email` | `.eml`, IMAP messages | from, to, subject, date | the body; attachments become child files |
 | `zip` | `.zip` | member count | none; members become child files |
+| `gzip` | `.gz` | none | none; the file inside becomes a child file |
 
 ## 6. Add a parser for another format
 
@@ -184,11 +185,11 @@ Register it in that package's `pyproject.toml`, then add the package to your pro
 acme = "phlo_acme_files:PlateReaderParser"
 ```
 
-Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts` later, so slow work in the generator runs only once. When you change what the parser returns, change `version` too, then run a full refresh to read existing files again.
+Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts` later, so slow work in the generator runs only once. When you change what the parser returns, change `version` too. The next run then reads the files it reads again.
 
 ## How changes are detected
 
-Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It updates this record only after the tables were written, so the next run after a failure tries the same files again.
+Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It reads the file again if another parser, or another version of the parser, now reads it, or if you raised `max_file_bytes` above its size. Files and folders whose name starts with a dot are left out. Phlo updates this record only after the tables were written, so the next run after a failure tries the same files again.
 
 Run a full refresh, which reads every file again without creating duplicates, in two cases: the record is lost, or your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published.
 

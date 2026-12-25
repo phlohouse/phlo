@@ -256,3 +256,18 @@ def test_resolvers_return_empty_when_provider_missing(monkeypatch, resolver_name
     monkeypatch.setattr(conn_mod, "resolve_capability", lambda *_args, **_kwargs: None)
 
     assert getattr(conn_mod, resolver_name)() == {}
+
+
+def test_a_connection_without_its_secret_stops_only_a_run_that_names_it(monkeypatch) -> None:
+    """An installed package whose service was never set up must not stop other loads."""
+    from phlo.config.secrets import MissingSecretError
+
+    from phlo_sling import connections
+
+    def missing() -> dict:
+        raise MissingSecretError("POSTGRES_PASSWORD")
+
+    monkeypatch.setattr(connections, "_resolve_postgres_connection", missing)
+    assert "PHLO_POSTGRES" not in connections.resolve_phlo_connections(["OTHER", None])
+    with pytest.raises(MissingSecretError):
+        connections.resolve_phlo_connections(["phlo_postgres"])

@@ -7,6 +7,7 @@ DLT sees rows in flight, so the transform is attached before anything is staged.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import lru_cache
 from typing import Any
 
 from phlo.exceptions import PhloConfigError
@@ -54,7 +55,13 @@ def apply_pii_policy(
             suggestions=[f"Set {PII_KEY_NAME} in the project secrets"],
         )
     source = _as_source(dlt_source, name, policy="pii")
-    transform = make_item_transform(policy, key)
+    # DLT names columns after its own rule, so "emailAddress" lands in "email_address".
+    naming = source.schema.naming
+    transform = make_item_transform(
+        {naming.normalize_path(column): action for column, action in policy.items()},
+        key,
+        column_name=lru_cache(maxsize=4096)(naming.normalize_identifier),
+    )
     for resource in list(source.resources.selected.values()):
         resource.add_map(transform)
     return source

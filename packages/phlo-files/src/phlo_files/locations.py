@@ -15,6 +15,7 @@ import fnmatch
 import imaplib
 import json
 import mimetypes
+import os
 import posixpath
 import re
 import ssl
@@ -101,7 +102,10 @@ class Location(Protocol):
 
 def media_type_for(name: str) -> str:
     """Guess a media type from a file name."""
-    guessed = mimetypes.guess_type(name, strict=False)[0]
+    guessed, compression = mimetypes.guess_type(name, strict=False)
+    if compression:
+        # "orders.csv.gz" is a gzip file; the CSV is what it holds.
+        return f"application/{compression}"
     if guessed:
         return guessed
     if name.lower().endswith(".eml"):
@@ -251,7 +255,9 @@ def _sftp_filesystem(url: str, credentials: Any, options: Mapping[str, Any]) -> 
     host = urlsplit(url).hostname
     if not host:
         raise PhloConfigError(message="files: an SFTP location needs a host")
-    return SFTPFileSystem(host, **arguments)
+    # Without a connection of its own, a run would get one that an earlier run or
+    # sensor check opened, and keep failing after the server had dropped it.
+    return SFTPFileSystem(host, skip_instance_cache=True, **arguments)
 
 
 class FsspecLocation:
@@ -306,9 +312,33 @@ class FsspecLocation:
                 ) from exc
             raise
 
+    def _list_folder(self) -> Iterator[ListedFile]:
+        """List a folder without globbing, which would read "[1]" in its name as a pattern."""
+        root = Path(unquote(urlsplit(self.url).path))
+        for folder, folders, names in os.walk(root, followlinks=True):
+            folders[:] = [name for name in folders if not name.startswith(".")]
+            for name in names:
+                file = Path(folder) / name
+                if name.startswith(".") or not file.is_file():
+                    continue
+                details = file.stat()
+                modified = datetime.fromtimestamp(details.st_mtime, UTC)
+                path = file.relative_to(root).as_posix()
+                yield ListedFile(
+                    path=path,
+                    name=name,
+                    media_type=media_type_for(path),
+                    size=details.st_size,
+                    modified_at=modified,
+                    fingerprint=f"{details.st_size}:{modified.isoformat()}",
+                )
+
     def list(self) -> Iterator[ListedFile]:
         from dlt.common.storages.fsspec_filesystem import glob_files
 
+        if self.protocol == "file":
+            yield from self._list_folder()
+            return
         for item in glob_files(self.fs, self.url, "**", fetch_file_info=True):
             modified = item.get("modification_date")
             size = item.get("size_in_bytes")
@@ -333,7 +363,9 @@ class FsspecLocation:
             return handle.read()
 
     def close(self) -> None:
-        return None
+        if self.protocol == "sftp":
+            sftp: Any = self.fs
+            sftp.client.close()
 
 
 _FETCH = re.compile(rb"UID (\d+)|RFC822\.SIZE (\d+)|INTERNALDATE \"([^\"]+)\"")
