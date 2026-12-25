@@ -11,6 +11,7 @@ import { failureMarks } from '@/lib/marks'
 import { isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
 import { servicesNow, troubled } from '@/lib/services'
+import { linesOf, runningShort } from '@/lib/system-health'
 import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
 import { useNarrow } from '@/lib/use-narrow'
 import { useRefresh } from '@/lib/use-refresh'
@@ -24,6 +25,7 @@ import { Start } from '@/components/file-tables/start'
 import { Day, DayInFull, DaySide, useDay } from '@/components/home/day'
 import { Later } from '@/components/home/later'
 import { useRestart } from '@/components/host/restart'
+import { HealthPane } from '@/components/host/health-pane'
 import { LastDay, ServicePane } from '@/components/host/service-pane'
 import { servicesDown } from '@/components/phlo/nav-badges'
 import { PageBody, PageHeader } from '@/components/phlo/page'
@@ -51,8 +53,10 @@ import type { Steps } from '@/components/activity/cause'
 import type { HomeView, Problem } from '@/lib/home'
 import type { Activity, FailureReason, Upcoming } from '@/lib/data/api/activity'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
+import type { HostHealth, HostServices } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
 import type { ServiceNow } from '@/lib/services'
+import type { Short } from '@/lib/system-health'
 
 type Services = ObservatoryServiceList['items']
 type Held = Awaited<ReturnType<typeof getWapRuns>>['items'][number]
@@ -91,7 +95,7 @@ const parseTeams = (stored: unknown) =>
     : []
 
 function HomePage() {
-  const { env, activity, services, workspaceFeatures } =
+  const { env, activity, services, health, workspaceFeatures } =
     getRouteApi('/_app').useLoaderData()
   if (!activity)
     return (
@@ -112,6 +116,7 @@ function HomePage() {
       env={env}
       activity={activity}
       services={services}
+      health={health}
       canAsk={workspaceFeatures?.query !== false}
     />
   )
@@ -182,17 +187,46 @@ function useTeams(env: Env, activity: Activity) {
   }
 }
 
+/** What the computer runs out of, each with its last day and what uses it. */
+function healthRows(
+  env: Env,
+  health: HostHealth | null,
+  short: Array<Short>,
+  services: HostServices['items'],
+  now: string,
+): Array<Pickable> {
+  const lines = (health?.machines ?? []).flatMap(linesOf)
+  // Containers all run on the last machine, which is often the only one.
+  const last = health?.machines.at(-1)
+  return short
+    .flatMap(({ id }) => lines.filter((line) => line.id === id))
+    .map((item) => ({
+      id: `health:${item.id}`,
+      pane: (steps) => (
+        <HealthPane
+          env={env}
+          line={item}
+          services={item.machine.id === last?.id ? services : null}
+          now={now}
+          {...steps}
+        />
+      ),
+    }))
+}
+
 type Pickable = { id: string; pane: (steps: Steps) => React.ReactNode }
 
 function Home({
   env,
   activity,
   services,
+  health,
   canAsk,
 }: {
   env: Env
   activity: Activity
   services: Services | null
+  health: HostHealth | null
   canAsk: boolean
 }) {
   const { approvals, upcoming, seen, host } = Route.useLoaderData()
@@ -207,6 +241,7 @@ function Home({
   const all = services ? servicesNow(services, seen) : []
   const wrong = troubled(all)
   const down = wrong.filter(({ mark }) => mark === 'bad').length
+  const short = health ? runningShort(health) : []
   const day = {
     env,
     read: useDay(env, teams.shown),
@@ -214,6 +249,8 @@ function Home({
     activity,
     services: all,
     down,
+    health,
+    short,
     teams: teams.shown,
     zone,
   }
@@ -253,6 +290,7 @@ function Home({
         />
       ),
     })),
+    ...healthRows(env, health, short, seen.items, now),
     ...approvals.map((run) => ({
       id: `approval:${run.logical_run_id}`,
       pane: (steps: Steps) => (
@@ -265,7 +303,8 @@ function Home({
     })),
     ...fixed.map(reasonPane),
   ]
-  const needs = view.problems.length + wrong.length + approvals.length
+  const needs =
+    view.problems.length + wrong.length + short.length + approvals.length
   // What someone picked can be over by now.
   const chosen = rows.some(({ id }) => id === pick)
   const picking = usePicked(
@@ -297,7 +336,7 @@ function Home({
             />
           ) : null
         }
-        meta={homeTitle(view, down)}
+        meta={homeTitle(view, down, short)}
         actions={
           <>
             {canAsk ? (
@@ -365,6 +404,16 @@ function Home({
                     now={now}
                     {...line(`service:${service.id}`)}
                   />
+                ))}
+                {short.map(({ id, mark, title, says }) => (
+                  <PickLine
+                    key={id}
+                    mark={<StateMark tone={mark} />}
+                    title={title}
+                    {...line(`health:${id}`)}
+                  >
+                    {says}
+                  </PickLine>
                 ))}
                 {approvals.map((run) => (
                   <PickLine
