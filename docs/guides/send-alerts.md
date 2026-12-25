@@ -79,7 +79,7 @@ It loaded 12 rows for 2026-12-24. It usually loads 900 to 1,100.
 
 You set no limits. Phlo compares a load with the loads of the last 100 days, and with those of the same weekday and hour once there are five of them. It tells you about less than half of the lowest, or more than one and a half times the highest. The load itself goes on.
 
-- **For the first two weeks it says nothing**, because it has to see some weekends first. If the table has a partition for each day, you can [load the days before](load-older-data.md), and it learns from those at once.
+- **For the first two weeks it says nothing**, because it has to see some weekends first. If the table has a partition for each day, you can load [the days before](../concepts/assets-partitions-and-schedules.md#partitions), and it learns from those at once.
 - **Several unusual loads in a row send one message.** After five in a row over at least four days, Phlo takes the new size as normal and learns again.
 - **What happens each month stops being news.** After three times in 100 days, you do not hear about it again.
 - **Phlo knows the size of most loads from the tool that ran them.** Some do not say it, such as phlo-transform. Phlo counts the rows of those tables after each load, but only while this alert is on. It then compares all the rows of the table. It does not count views.

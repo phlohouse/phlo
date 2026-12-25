@@ -27,7 +27,7 @@ import json
 import math
 import os
 import time
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatchcase
@@ -205,8 +205,9 @@ def _path(root: Path, environment: str, asset_key: str) -> Path:
 
 
 def _load(value: Mapping[str, Any]) -> LoadSize:
-    moments = {name: datetime.fromisoformat(value[name]) for name in ("at", "of")}
-    return LoadSize(**{**value, **moments})
+    rest = {name: each for name, each in value.items() if name not in ("at", "of")}
+    at, of = (datetime.fromisoformat(value[name]) for name in ("at", "of"))
+    return LoadSize(at=at, of=of, **rest)
 
 
 def _document(path: Path) -> dict[str, Any]:
@@ -253,7 +254,7 @@ def _write(path: Path, record: _Record) -> None:
 
 
 @contextlib.contextmanager
-def _alone(folder: Path) -> Iterator[None]:
+def _alone(folder: Path) -> Generator[None]:
     """Hold the folder's lock: partitions of one table can load at the same time."""
     folder.mkdir(parents=True, exist_ok=True)
     until = time.monotonic() + _LOCK_SECONDS
@@ -383,11 +384,11 @@ def _note_load(runtime: RuntimeContext, asset_key: str, rows: int | None) -> Non
 
 def _rows_counted(runtime: RuntimeContext, asset_key: str, root: Path) -> int | None:
     """All rows of the table an asset writes, when an alert needs them."""
-    from phlo.alerts.core import alerts_setting
     from phlo.capabilities.registry import get_capability_registry
+    from phlo.config.project import load_project_model
     from phlo.row_counts import rows_after_load
 
-    setting = alerts_setting(root)
+    setting = load_project_model(root).alerts
     if (
         setting is None
         or "load_unusual" not in setting.events
