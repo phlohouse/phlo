@@ -162,6 +162,8 @@ def test_secrets_are_taken_out_in_the_shapes_errors_write_them(text: str) -> Non
         "the token expired after 3 tries",
         "GET http://api:8080/users?page=2 answered 500",
         "s3://lake/raw/orders@v2/part-0.parquet",
+        "GET https://shop.example.com:8443?next=/a/b@c answered 500",
+        "see https://shop.example.com:8443#/a/b@c",
         "KeyError: 'monkey_key' at line 3",
         "column password is missing",
     ],

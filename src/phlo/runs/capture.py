@@ -514,8 +514,13 @@ def _own_error(error: BaseException) -> tuple[dict[str, Any], BaseException | No
                 }
                 own = current
                 break
-        # The innermost cause names the line that actually failed.
-        current = current.__cause__ or (
-            None if current.__suppress_context__ else current.__context__
+        # The innermost cause names the line that actually failed. dlt keeps it on
+        # ``exception`` and phlo's own errors on ``cause``, chained or not.
+        wrapped = getattr(current, "exception", None) or getattr(current, "cause", None)
+        current = (
+            wrapped
+            if isinstance(wrapped, BaseException)
+            else current.__cause__
+            or (None if current.__suppress_context__ else current.__context__)
         )
     return found, own

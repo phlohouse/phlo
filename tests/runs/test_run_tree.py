@@ -813,6 +813,29 @@ def test_a_step_records_the_projects_own_error_a_library_wrapped(
     )
 
 
+def test_the_projects_own_error_is_found_where_dlt_keeps_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class PipelineStepFailed(Exception):
+        exception: Exception
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    source = tmp_path / "orders.py"
+    source.write_text("def orders():\n    raise ValueError('the file has no rows')\n")
+    names: dict[str, Any] = {}
+    exec(compile(source.read_text(), str(source), "exec"), names)
+    wrapper = PipelineStepFailed("Pipeline execution failed with load id 1766397")
+    try:
+        names["orders"]()
+    except ValueError as inner:
+        wrapper.exception = inner
+    described = capture.describe_error(wrapper)
+    assert (described["error_type"], described["error_message"]) == (
+        "ValueError",
+        "the file has no rows",
+    )
+
+
 def test_generated_code_is_not_the_projects_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

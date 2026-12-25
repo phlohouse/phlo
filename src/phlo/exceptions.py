@@ -12,7 +12,7 @@ from phlo.docs_links import docs_url
 
 _KEY_VALUE_SENSITIVE_PATTERN = re.compile(
     r"(?<![?&])\b((?:[\w-]+[_-])?(?:password|passwd|token|secret|api[_-]key|apikey"
-    r"|credential|secret[_-]key|access[_-]key)|accountkey)\b[\"']?\s*[:=]\s*(?:\"[^\"]*\"|'[^']*'|[^\s,;&]+)",
+    r"|credential|secret[_-]key|access[_-]key)|accountkey)\b[\"']?\s*[:=]\s*(?:\"[^\"]*\"|'[^']*'|<redacted>|[^\s,;&]+)",
     re.IGNORECASE,
 )
 _AUTHORIZATION_HEADER_PATTERN = re.compile(
@@ -20,7 +20,9 @@ _AUTHORIZATION_HEADER_PATTERN = re.compile(
     re.IGNORECASE,
 )
 # A password that was not quoted for a URL, so that parsing ends the host at its slash.
-_URL_PASSWORD_PATTERN = re.compile(r"(?<=://)[^\s/@:]*:(?!\d+/)[^\s@\"'<>]*/[^\s@\"'<>]*@")
+_URL_PASSWORD_PATTERN = re.compile(
+    r"(?<=://)[^\s/@:]*:(?!\d+(?:[/?#]|$))[^\s@\"'<>]*/[^\s@\"'<>]*@"
+)
 _AUTHORIZATION_SENSITIVE_PATTERN = re.compile(r"\b(authorization|bearer)\b\s+\S+", re.IGNORECASE)
 _CONNECTION_STRING_SENSITIVE_PATTERN = re.compile(
     r"\b(connection\s+string)\b\s*[:=]\s*.+?(?=(?:[,;]\s+\w+\s*[:=])|\n|$)",
@@ -73,7 +75,10 @@ def _redact_url(match: re.Match[str]) -> str:
     except ValueError:
         return candidate
 
-    netloc = parsed.netloc.rsplit("@", maxsplit=1)[-1]
+    # The path behind a host such as ``client_secret=abc`` is no part of the secret.
+    netloc = _KEY_VALUE_SENSITIVE_PATTERN.sub(
+        r"\1=<redacted>", parsed.netloc.rsplit("@", maxsplit=1)[-1]
+    )
     query: list[str] = []
     for parameter in parsed.query.split("&"):
         name, separator, value = parameter.partition("=")

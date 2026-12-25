@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import Any
 
 from phlo.runs.code_version import CodeVersion, from_attributes
@@ -588,7 +589,9 @@ def _file_nodes(
     return steps
 
 
-def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
+def build_run_tree(
+    run_id: str, events: Iterable[Mapping[str, Any]], *, now: datetime | None = None
+) -> RunTree:
     """Build the tree of one run from its events."""
     everything = list(events)
     private = any(e.get("event") == PRIVATE_RUN_EVENT for e in everything)
@@ -654,7 +657,7 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
         # a run cut off before that only gets the sensor's, later): every
         # step having reported, and nothing after it for a while, is as
         # finished as this view can know.
-        quiet = quiet_for(tree.ended_at)
+        quiet = quiet_for(tree.ended_at, now)
         tree.finished = bool(tree.steps) and not tree.open_work() and quiet >= SETTLES_AFTER
         tree.silent = quiet >= SILENT_AFTER or tree.lost_to is not None
     if tree.duration_ms is None and tree.steps:

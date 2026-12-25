@@ -200,7 +200,11 @@ def _resolve(url: str, where: str) -> ResolvedDestination:
     """The installed destination that delivers to ``url``; ``where`` names it in errors."""
     _ensure_discovered()
     installed = _destinations()
-    scores = [(provider.match(url), name, provider) for name, provider in installed]
+    try:
+        scores = [(provider.match(url), name, provider) for name, provider in installed]
+    except ValueError as exc:
+        # Not named: what is wrong with an address can quote the credential in it.
+        raise AlertsConfigError(f"{where}: this is not a valid URL.") from exc
     scores = [item for item in scores if item[0] > 0]
     if not scores:
         available = ", ".join(sorted(name for name, _ in installed)) or "none installed"

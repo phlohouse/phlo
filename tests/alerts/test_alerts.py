@@ -6,6 +6,7 @@ import os
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from click.testing import CliRunner
@@ -197,6 +198,19 @@ def test_an_alert_waits_for_a_secret_that_is_missing(tmp_path: Path, monkeypatch
     monkeypatch.setenv("HOOK_URL", "hook://there")
     assert outbox.deliver_waiting(root) == 1
     assert [url for url, _ in hook.sent] == ["hook://there"]
+
+
+def test_an_address_that_is_no_url_does_not_keep_alerts_from_the_others(tmp_path: Path) -> None:
+    class Parsing(Recorder):
+        def match(self, url: str) -> int:
+            urlsplit(url)
+            return super().match(url)
+
+    good = _destination("good", Parsing("good"))
+    root = _project(tmp_path, 'alerts: ["http://[bad", "good://y"]')
+    (problem,) = outbox.deliver([_event()], root)
+    assert "alerts.to[1]: this is not a valid URL" in problem
+    assert len(good.sent) == 1
 
 
 def test_an_alert_is_given_up_after_days_and_dropped_when_nobody_wants_it(
