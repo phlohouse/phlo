@@ -34,4 +34,6 @@ def describe(change: ServiceChange) -> None:
         click.echo(f"{need.service} waits for {need.setting}: {need.description}")
     for taken in change.taken_ports:
         click.echo(f"{taken.service} needs port {taken.port}, which another program uses.")
+    if change.no_containers:
+        click.echo(f"It needs Docker or Podman on this computer. {change.no_containers}")
     click.echo("Nothing was changed.")

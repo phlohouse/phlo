@@ -20,8 +20,14 @@ export function ToolChanges({
     <>
       {why ? (
         <Notice tone="bad" strip>
-          {why} Stop that program, or give {tool.title} another port with{' '}
-          <code>phlo services ports</code>.
+          {why}
+          {change.taken_ports.length ? (
+            <>
+              {' '}
+              Stop that program, or give {tool.title} another port with{' '}
+              <code>phlo services ports</code>.
+            </>
+          ) : null}
         </Notice>
       ) : null}
       {needs.length ? (
@@ -41,7 +47,7 @@ export function ToolChanges({
         title={tool.added ? 'What removing it changes' : 'What will change'}
       >
         <div className="flex flex-col gap-2">
-          <PointList points={points(change)} />
+          <PointList points={points(tool, change)} />
           {complete ? null : (
             <p className="m-0 text-text-2">
               phlo knows the rest once the package is in the project.

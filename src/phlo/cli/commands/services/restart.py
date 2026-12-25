@@ -47,7 +47,7 @@ def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[
         from phlo.cli.commands.services import containerless
 
         processes.refuse_container_options(refused)
-        processes.stop(names)
+        containerless.stop(names)
         containerless.start(names)
         return names
     if (any(refused.values()) and not names) or not _only_processes(names):

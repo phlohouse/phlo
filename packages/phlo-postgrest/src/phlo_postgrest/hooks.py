@@ -27,7 +27,9 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
+import psycopg2
 from phlo.config.env import project_env_value
+from phlo.config.project import runs_without_containers
 from phlo.infrastructure.config import get_project_name_from_config, load_infrastructure_config
 from phlo.logging import get_logger, setup_logging
 
@@ -218,11 +220,31 @@ def _discover_schemas_via_docker(db_uri: str) -> list[str]:
     return schemas
 
 
+def _run_on_process(user: str, database: str, sql: str) -> None:
+    """Run SQL on a PostgreSQL that is a process of this computer."""
+    root = Path.cwd()
+    connection = psycopg2.connect(
+        host="127.0.0.1",
+        port=int(project_env_value("POSTGRES_PORT", project_root=root) or 10000),
+        dbname=database,
+        user=user,
+        password=project_env_value("POSTGRES_PASSWORD", project_root=root),
+    )
+    try:
+        with connection, connection.cursor() as cursor:
+            cursor.execute(sql)
+    finally:
+        connection.close()
+
+
 def _run_psql(db_uri: str, sql: str) -> None:
-    """Run a SQL statement in the configured PostgreSQL container."""
+    """Run a SQL statement in the project's PostgreSQL, in its container if it has one."""
     db_parts = _parse_db_uri(db_uri)
     if not db_parts["username"] or not db_parts["database"]:
         raise ValueError("db-uri must include username and database")
+    if runs_without_containers(Path.cwd()):
+        _run_on_process(db_parts["username"], db_parts["database"], sql)
+        return
 
     postgres_container = _resolve_container_name("postgres")
     cmd = ["docker", "exec"]

@@ -1,7 +1,8 @@
 """Back up and restore a project that runs without containers.
 
-Its tables, databases, secrets and run history are files in ``.phlo``, so the
-set has one part, ``project``. The project's services are stopped and commands
+Its tables, databases, secrets and run history are files in ``.phlo``, the part
+``project`` of the set. A tool that runs in a container beside its processes has
+its data in volumes, the part ``volumes``. The project's services are stopped and commands
 that start runs are held off while the files are read or replaced, so the set
 describes one instant.
 """
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from phlo.backup import project_files
+from phlo.backup.stack import ComposeStack
 from phlo.cache_folders import is_cache
 from phlo.deploy import hold
 
@@ -21,7 +23,16 @@ from phlo.deploy import hold
 _WAIT_SECONDS = 1800
 # Kept out: what a restore must not bring back, and what only says what runs now.
 _LEFT_OUT = frozenset(
-    {"backups", "upgrade-backups", "logs", "native-logs", "native-processes.json", "deploy"}
+    {
+        "backups",
+        "upgrade-backups",
+        "logs",
+        "native-logs",
+        "native-processes.json",
+        "deploy",
+        # The helper keeps running, and holds a lock in here.
+        "host-jobs",
+    }
 )
 
 
@@ -30,6 +41,10 @@ class ProjectServices(Protocol):
 
     def running_services(self) -> list[str]:
         """The services whose process is alive."""
+        ...
+
+    def containers(self) -> ComposeStack | None:
+        """The stack of the tools that run in containers, or None without any."""
         ...
 
     def stop(self, services: Sequence[str]) -> None:

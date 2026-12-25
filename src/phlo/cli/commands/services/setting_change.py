@@ -19,7 +19,7 @@ import click
 
 from phlo import secret_rotation as rotation
 from phlo.cli.commands.services import processes
-from phlo.cli.commands.services.change_plan import changed_services, is_job
+from phlo.cli.commands.services.change_plan import changed_services
 from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.utils import PlannedStack, plan_stack, write_stack
 from phlo.cli.output import user_error
@@ -27,6 +27,7 @@ from phlo.cli.settings_files import write_settings
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_file import FileChange, read_project_files
 from phlo.logging import get_logger
+from phlo.plugins.compose.beside_processes import is_job
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.setting_card import SettingCard
 from phlo.project_settings import ORCHESTRATOR

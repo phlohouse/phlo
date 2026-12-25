@@ -40,7 +40,7 @@ Phlo finds every Python file below `workflows/`. You do not need to list them an
 | `trino/`, `dagster/`, `minio/` and others | The files of each service |
 | `volumes/`, `state/`, `logs/`, `audit/` | Data and records that services write while they run |
 
-A puddle runs without Docker, so it has no `docker-compose.yml`. Its tables are also in `.phlo/`: deleting that folder deletes your data.
+A puddle runs without Docker, so it has no `docker-compose.yml`, unless you add a tool that only runs in a container. The file then has that tool and what it needs. A puddle's tables are also in `.phlo/`: deleting that folder deletes your data.
 
 `.phlo/.gitignore` already keeps passwords and data out of Git.
 

@@ -13,7 +13,9 @@ from pathlib import Path
 
 import pytest
 
+from phlo.infrastructure.container_activity import ContainerDetail, ContainerLine
 from phlo.infrastructure.container_usage import ContainerUsageSample
+from phlo.monitor import processes
 from phlo.monitor.lakehouse import ApiTarget, resolve_target
 from phlo.monitor.processes import ProcessRuntime
 from phlo.monitor.services import ServiceMonitor
@@ -82,3 +84,49 @@ def test_a_runtime_that_counts_everything_leaves_nothing_out() -> None:
 
     assert _not_counted([]) == ()
     assert _not_counted([ContainerUsageSample("a", 1, 1, None, 0, 0, 0, 0)]) == ()
+
+
+def test_a_tool_in_a_container_is_shown_beside_the_processes(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n  postgres: {image: way}\n  pgweb: {image: pgweb}\n"
+    )
+
+    def container(service: str) -> ContainerDetail:
+        return ContainerDetail(
+            service=service,
+            name=f"shop-{service}-1",
+            container_id=service,
+            hostname=service,
+            status="running",
+            started_at="",
+            finished_at="",
+            exit_code=None,
+            out_of_memory=False,
+            restart_count=0,
+            memory_limit=None,
+        )
+
+    class Engine:
+        def project_events(self, *_a, **_k): ...
+        def watch_events_command(self): ...
+        def runtime_capacity(self): ...
+
+        def project_container_details(self, _project: str) -> list[ContainerDetail]:
+            return [container("postgres"), container("pgweb")]
+
+        def container_usage(self, containers: list[str]) -> list[ContainerUsageSample]:
+            return [ContainerUsageSample(name, 1.0, 1024, None, 0, 0, 0, 0) for name in containers]
+
+        def container_output(self, name: str, **_kwargs) -> list[ContainerLine]:
+            return [ContainerLine("", f"{name} wrote this")]
+
+    monkeypatch.setattr(processes, "select_project_container_backend", Engine)
+    monkeypatch.setattr(processes, "get_project_name", lambda: "shop")
+    runtime = ProcessRuntime(project)
+    names = [detail.name for detail in runtime.project_container_details("shop")]
+    assert names == ["api", "shop-pgweb-1"]
+    samples = runtime.container_usage(names)
+    assert samples and [sample.container for sample in samples] == names
+    assert runtime.last_output("shop-pgweb-1", 5) == ["shop-pgweb-1 wrote this"]

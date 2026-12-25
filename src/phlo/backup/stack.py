@@ -92,10 +92,21 @@ def require_containers(project_dir: Path) -> None:
 class ComposeStack:
     """A project's Compose stack, addressed only through its files on disk."""
 
-    def __init__(self, project_dir: Path, *, backend: ContainerBackend | None = None) -> None:
+    def __init__(
+        self,
+        project_dir: Path,
+        *,
+        backend: ContainerBackend | None = None,
+        beside_processes: bool = False,
+    ) -> None:
+        """Address the stack; ``beside_processes`` allows one that only holds added tools."""
         self.project_dir = Path(project_dir).resolve()
         self.phlo_dir = self.project_dir / ".phlo"
-        require_containers(self.project_dir)
+        configured = _read_backend_name(self.project_dir)
+        if beside_processes:
+            configured = "auto" if configured == "none" else configured
+        else:
+            require_containers(self.project_dir)
         if not (self.phlo_dir / "docker-compose.yml").is_file():
             raise StackError(
                 f"{self.project_dir} has no .phlo/docker-compose.yml. "
@@ -103,7 +114,7 @@ class ComposeStack:
             )
         self.project_name = project_name(self.project_dir)
         self.backend = backend or select_container_backend(
-            cli_backend=None, config_backend=_read_backend_name(self.project_dir)
+            cli_backend=None, config_backend=configured
         )
         self._model: StackModel | None = None
 

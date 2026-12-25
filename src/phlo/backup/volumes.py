@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack
+from phlo.plugins.compose.tls import SETUP_IMAGE
 
 Progress = Callable[[str], None]
 
@@ -61,11 +62,10 @@ def volumes_to_copy(stack: ComposeStack) -> dict[str, str]:
 
 
 def helper_image(stack: ComposeStack) -> str:
-    """Return an image the stack already uses that has a POSIX shell and tar."""
+    """Return an image that has a POSIX shell and tar, one the stack already uses if it can."""
     postgres = stack.model().services.get(POSTGRES_SERVICE)
-    if postgres is None or not postgres.image:
-        raise RuntimeError("the project's Compose files define no postgres image")
-    return postgres.image
+    # Tools beside processes may have no such image: PostgreSQL is a process there.
+    return postgres.image if postgres is not None and postgres.image else SETUP_IMAGE
 
 
 def disk_usage(stack: ComposeStack, names: list[str]) -> int:

@@ -242,7 +242,8 @@ def create_backup(
     turns that off), and it removes what an interrupted earlier run left.
 
     ``services`` are the processes of a project without containers. Its backup
-    is a copy of its files, always taken while they are stopped.
+    is a copy of its files, always taken while they are stopped, and of the data
+    of tools that run in containers beside them.
     """
     project_dir = Path(project_dir).resolve()
     if services is not None:
@@ -400,17 +401,25 @@ def _back_up_folder(
         root.chmod(0o700)
         _remove_unfinished(project_dir, progress)
         if space_check:
+            tools = services.containers()
+            in_volumes = list(volumes.volumes_to_copy(tools).values()) if tools else []
             _require_free_space(
-                project_files.size_bytes(project_dir, folder.state_paths(project_dir)), root
+                project_files.size_bytes(project_dir, folder.state_paths(project_dir))
+                + (volumes.disk_usage(tools, in_volumes) if tools else 0),
+                root,
             )
         staging.mkdir(mode=0o700)
         stopped = services.running_services()
         try:
             with folder.quiet(project_dir, services, progress):
                 progress("Copying tables, secrets and project state")
-                part = project_files.backup(
-                    project_dir, folder.state_paths(project_dir), staging / "project"
-                )
+                parts = {
+                    "project": project_files.backup(
+                        project_dir, folder.state_paths(project_dir), staging / "project"
+                    )
+                }
+                if tools := services.containers():
+                    parts["volumes"] = volumes.backup(tools, staging / "volumes", progress)
         except Exception:
             shutil.rmtree(staging, ignore_errors=True)
             raise
@@ -423,7 +432,7 @@ def _back_up_folder(
             "paused_services": stopped,
             "images": {},
             "running_services": stopped,
-            "parts": {"project": part},
+            "parts": parts,
         }
         outside = _object_store_outside_stack(project_dir)
         if outside:
@@ -867,12 +876,20 @@ def _restore_folder(
 ) -> RestoreResult:
     backup_id = str(manifest["backup_id"])
     part = manifest["parts"]["project"]
+    in_volumes = manifest["parts"].get("volumes")
     with _project_lock(project_dir):
         try:
             with folder.quiet(project_dir, services, progress) as running:
                 progress("Putting tables, secrets and project state back")
                 folder.restore(project_dir, set_dir, part)
-                if problems := project_files.reconcile(project_dir, part):
+                problems = project_files.reconcile(project_dir, part)
+                # The Compose file is back by now, so this finds the tools of the backup.
+                if in_volumes and (tools := services.containers()):
+                    restored = volumes.restore(tools, set_dir / "volumes", in_volumes, progress)
+                    problems += volumes.reconcile(in_volumes, restored)
+                elif in_volumes:
+                    problems.append("the data of its tools has no Compose file to go with")
+                if problems:
                     raise BackupError(
                         f"restore of {backup_id} did not match the backup:\n  "
                         + "\n  ".join(problems)

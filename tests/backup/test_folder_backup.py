@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo.backup import create_backup, restore_backup, verify_backup
+from phlo.backup import create_backup, engine, restore_backup, verify_backup
 from phlo.backup.engine import BackupError
 from phlo.backup.schedule import run_job
 from phlo.backup.stack import StackError
@@ -23,6 +23,9 @@ class _Services:
         self.calls: list[str] = []
         self.refuse_start = False
         self.started_a_run: bool | None = None
+
+    def containers(self) -> None:
+        return None
 
     def running_services(self) -> list[str]:
         return list(self.up)
@@ -139,3 +142,52 @@ def test_the_nightly_backup_deletes_the_ones_that_are_too_old(project: Path) -> 
     [deleted] = second["prune"]["local"]["deleted"]
     [kept] = [path.name for path in (project / ".phlo" / "backups").glob("*Z-*")]
     assert {deleted, kept} == {first["backup_id"], second["backup_id"]}
+
+
+def test_what_tools_keep_in_volumes_goes_along(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A tool in a container beside the processes has its data outside the project's folder."""
+    tools = object()
+    volume = {"notes": b"first"}
+
+    class WithTools(_Services):
+        def containers(self) -> object:
+            return tools
+
+    def back_up(stack: object, folder: Path, _progress: object) -> dict[str, object]:
+        assert stack is tools
+        folder.mkdir()
+        (folder / "notes").write_bytes(volume["notes"])
+        return {"files": []}
+
+    def restore(stack: object, folder: Path, _part: object, _progress: object) -> dict[str, object]:
+        assert stack is tools
+        volume["notes"] = (folder / "notes").read_bytes()
+        return {}
+
+    monkeypatch.setattr(engine.volumes, "volumes_to_copy", lambda _stack: {"notes": "shop_notes"})
+    monkeypatch.setattr(engine.volumes, "disk_usage", lambda _stack, names: len(names))
+    monkeypatch.setattr(engine.volumes, "backup", back_up)
+    monkeypatch.setattr(engine.volumes, "restore", restore)
+    monkeypatch.setattr(engine.volumes, "reconcile", lambda _part, _restored: [])
+    backup = create_backup(project, services=WithTools(project))
+    volume["notes"] = b"changed"
+
+    with pytest.raises(BackupError, match="the data of its tools"):
+        restore_backup(
+            project, backup.backup_id, confirm=backup.backup_id, services=_Services(project)
+        )
+    restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=WithTools(project))
+    assert volume["notes"] == b"first"
+
+
+def test_the_lock_of_the_running_helper_stays_out(project: Path) -> None:
+    """A restore that replaced it would let a second helper start beside the first."""
+    jobs = project / ".phlo" / "host-jobs"
+    jobs.mkdir()
+    (jobs / "helper.lock").write_text("mine")
+    backup = create_backup(project, services=_Services(project))
+    (jobs / "helper.lock").write_text("still mine")
+    restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=_Services(project))
+    assert (jobs / "helper.lock").read_text() == "still mine"

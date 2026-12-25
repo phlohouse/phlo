@@ -1,6 +1,6 @@
 /** What the Tools pages say about a tool and about what adding or removing it changes. */
 import { describe, expect, it } from 'vitest'
-import { caution, grouped, obstacle, points, state } from './tools'
+import { canChange, caution, grouped, obstacle, points, state } from './tools'
 import type { Tool, ToolChange } from './data/api/tools'
 
 const tool = (more: Partial<Tool> = {}): Tool => ({
@@ -14,7 +14,8 @@ const tool = (more: Partial<Tool> = {}): Tool => ({
   running: false,
   failing: false,
   installed: true,
-  needs_containers: false,
+  in_container: false,
+  no_use: null,
   support: 'supported_core',
   port: null,
   page: null,
@@ -28,13 +29,14 @@ const change = (more: Partial<ToolChange> = {}): ToolChange => ({
   passwords: [],
   needs: [],
   taken_ports: [],
+  no_containers: null,
   settings: [],
   complete: true,
   ...more,
 })
 const part = (name: string) => ({ name, description: `What ${name} does` })
 const words = (more: Partial<ToolChange>) =>
-  points(change(more)).map((point) => point.words)
+  points(tool(), change(more)).map((point) => point.words)
 
 describe('how a tool stands', () => {
   it('does not call one that keeps stopping a running one', () => {
@@ -75,12 +77,12 @@ describe('what a change does', () => {
       'Hasura stops',
       '2 new passwords',
     ])
-    expect(points(change())).toEqual([])
+    expect(points(tool(), change())).toEqual([])
   })
 
   it('says who notices that a service starts again', () => {
     const more = (names: Array<string>) =>
-      points(change({ restarts: names.map(part) }))[0].more
+      points(tool(), change({ restarts: names.map(part) }))[0].more
     expect(more(['phlo-api'])).toBe('These pages come back by themselves.')
     expect(more(['dagster'])).toBe(
       'A run that is going on then can be cut off.',
@@ -96,5 +98,30 @@ describe('what a change does', () => {
     expect(
       obstacle(change({ taken_ports: [{ service: 'superset', port: 8088 }] })),
     ).toContain('Superset needs port 8088')
+  })
+})
+
+describe('a tool in a lakehouse without containers', () => {
+  it('says that it needs Docker, and that the rest does not', () => {
+    const [point] = points(tool({ in_container: true }), change())
+    expect(point.words).toBe('It runs in a container')
+    expect(point.more).toContain('Docker or Podman')
+    expect(points(tool({ in_container: true, added: true }), change())).toEqual(
+      [],
+    )
+  })
+
+  it('cannot be added while this computer has no Docker', () => {
+    expect(obstacle(change({ no_containers: 'Docker is not running.' }))).toBe(
+      'This needs Docker or Podman on the lakehouse’s computer. Docker is not running.',
+    )
+  })
+
+  it('cannot be added when it is no use here, and can still be removed', () => {
+    const noUse = 'It asks Trino.'
+    expect(canChange(tool({ no_use: noUse }))).toBe(false)
+    expect(state(tool({ no_use: noUse })).words).toBe('Doesn’t work here')
+    expect(canChange(tool({ no_use: noUse, added: true }))).toBe(true)
+    expect(canChange(tool({ in_container: true }))).toBe(true)
   })
 })

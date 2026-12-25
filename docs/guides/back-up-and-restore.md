@@ -11,7 +11,7 @@ A [puddle](run-a-puddle-or-pond.md) has everything on this page except [backups 
 ## Before you start
 
 - Run the commands in your project's folder.
-- Docker (or Podman) must be running, unless your project is a puddle. The stack itself can be running or stopped.
+- Docker (or Podman) must be running, unless your project is a puddle without [tools in containers](add-a-tool.md#on-a-puddle). The stack itself can be running or stopped.
 - If your tables are in your own cloud bucket, the backup does not contain their files. Turn on versioning in the bucket itself. See [Keep tables in your own bucket](keep-tables-in-your-bucket.md).
 - The services stop while the backup runs and start again afterwards. If you cannot have that, see [Keep the stack running](#keep-the-stack-running).
 

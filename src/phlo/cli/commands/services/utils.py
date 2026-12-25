@@ -875,13 +875,13 @@ def issue_certificates(
         click.echo(f"Issued TLS certificates: {', '.join(result.issued)}")
 
 
-def container_limits(project_config: dict) -> ContainerLimits:
+def container_limits(project_config: dict, *, backend_name: str | None = None) -> ContainerLimits:
     """Read phlo.yaml log rotation and memory limits for the project's container backend."""
     from phlo.infrastructure.container_backend import project_compose_logging
 
     try:
         return ContainerLimits.from_project_config(
-            project_config, render_logging=project_compose_logging()
+            project_config, render_logging=project_compose_logging(cli_backend=backend_name)
         )
     except ValueError as exc:
         raise user_error("invalid phlo.yaml", details={"infrastructure": str(exc)}) from exc

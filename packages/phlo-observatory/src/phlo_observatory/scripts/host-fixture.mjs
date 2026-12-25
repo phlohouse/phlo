@@ -62,7 +62,8 @@ const tool = (name, title, does, more = {}) => ({
   running: false,
   failing: false,
   installed: true,
-  needs_containers: false,
+  in_container: false,
+  no_use: null,
   support: 'supported_core',
   port: null,
   page: null,
@@ -78,6 +79,7 @@ const change = (more) => ({
   passwords: [],
   needs: [],
   taken_ports: [],
+  no_containers: null,
   settings: [
     {
       path: 'config/services.yaml',

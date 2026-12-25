@@ -21,6 +21,7 @@ from pydantic import ValidationError
 from phlo_api.api import v1, v1_assets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.observatory_api import observatory_services, settings
+from phlo_api.observatory_api.observatory_models import ObservatoryHealth
 from phlo_api.v1_contract import EnvironmentTarget
 
 
@@ -952,4 +953,39 @@ def test_the_services_of_a_stack_without_containers_are_its_processes(monkeypatc
     file.write_text("name: shop\n")
     clear_config_cache()
     assert v1._process_snapshots(target) == {}
+    clear_config_cache()
+
+
+def test_tools_in_containers_are_seen_beside_the_processes(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    clear_config_cache()
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninfrastructure:\n  container_backend: none\n")
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo/native-processes.json").write_text(
+        json.dumps({"postgres": {"pid": os.getpid()}})
+    )
+    target = EnvironmentTarget(dagster_location="here", nessie_ref="main", compose_project="shop")
+
+    def statuses() -> dict[str, str]:
+        return {item.id: item.status for item in asyncio.run(v1._service_snapshots(target))}
+
+    # Without such a tool, nothing asks for containers.
+    monkeypatch.setattr(v1, "load_docker_containers", lambda: pytest.fail("asked for containers"))
+    found = statuses()
+    assert (found["postgres"], found["pgweb"]) == ("healthy", "unknown")
+
+    (tmp_path / ".phlo/docker-compose.yml").write_text(
+        "services:\n  postgres: {image: way}\n"
+        "  pgweb: {image: pgweb}\n  phlo-notebook-kernels: {image: kernels}\n"
+    )
+    observed = {
+        name: ("running", ObservatoryHealth(state=state, message="Up"))
+        for name, state in (("postgres", "error"), ("pgweb", "ok"))
+    }
+    monkeypatch.setattr(v1, "load_docker_containers", list)
+    monkeypatch.setattr(v1, "scoped_service_observations", lambda *_args: observed)
+    found = statuses()
+    # What has the name of a process in a container only leads to that process.
+    assert found["postgres"] == "healthy" and found["pgweb"] == "healthy"
+    assert found["phlo-notebook-kernels"] == "unhealthy"
     clear_config_cache()

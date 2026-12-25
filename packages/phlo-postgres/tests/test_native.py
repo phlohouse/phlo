@@ -91,8 +91,25 @@ def test_data_outlives_the_server_and_a_new_password_replaces_the_old_one(folder
             cursor.execute("show dynamic_shared_memory_type")
             assert cursor.fetchone() == ("mmap",)
         connection.close()
+        # By this a tool in a container reaches the server.
+        assert (folder / ".phlo" / native.SOCKET_DIRECTORY / f".s.PGSQL.{port}").exists()
         with pytest.raises(psycopg2.OperationalError, match="authentication"):
             _connect("first'one", port)
+
+
+@needs_server
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() != 0, reason="only root runs it as another user"
+)
+def test_a_restored_folder_of_root_is_given_to_the_server_again(folder: Path) -> None:
+    port = free_port()
+    with _served(folder, "first", port):
+        _connect("first", port).close()
+    data = folder / native.DATA_DIRECTORY
+    for path in (data, *data.rglob("*")):
+        os.chown(path, 0, 0)
+    with _served(folder, "first", port):
+        _connect("first", port).close()
 
 
 def test_an_empty_password_is_refused(tmp_path: Path) -> None:

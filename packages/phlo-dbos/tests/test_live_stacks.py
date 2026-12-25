@@ -3,7 +3,8 @@
 Each starts a fresh project with nothing but ``--stack``, loads data with dlt,
 builds a phlo-transform model from it and reads the result back. A puddle does
 that on this machine with no container running, and so do the Observatory and
-the services it needs once they are added. A pond does it in its worker
+the services it needs once they are added. A tool that only runs in a container
+gets one there, beside them. A pond does it in its worker
 container, and must leave the catalogue in the stack's PostgreSQL and the
 tables' files in SeaweedFS, with nothing of the lake on disk.
 """
@@ -231,6 +232,49 @@ def test_a_puddle_takes_an_observatory_without_containers() -> None:
             project.phlo("services", "stop", check=False)
         assert {row["state"] for row in project.phlo_json("services", "status")} == {"exited"}
         assert not (project.phlo_dir / "docker-compose.yml").exists()
+
+
+def test_a_puddle_runs_only_an_added_tool_in_a_container() -> None:
+    def containers() -> list[str]:
+        listed = subprocess.run(
+            ["docker", "ps", "--filter", f"label=com.docker.compose.project={project.name}"]
+            + ["--format", '{{.Label "com.docker.compose.service"}}'],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return sorted(listed.stdout.split())
+
+    def tables() -> list[str]:
+        """What the tool sees in PostgreSQL, which is a process of this machine."""
+        answer = requests.get(project.url("pgweb", "/api/objects"), timeout=30)
+        assert answer.ok, answer.text
+        return [table["name"] for table in answer.json()["phlo"]["tables"]]
+
+    with live_project(
+        "puddle-tool", template="csv-batch", stack="puddle", services=False
+    ) as project:
+        try:
+            project.phlo("services", "add", "phlo-api", timeout=600)
+            assert containers() == []
+            project.phlo("services", "add", "pgweb", timeout=600)
+            running = {row["service"] for row in project.phlo_json("services", "status")}
+            assert running == {"postgres", "phlo-api", "dbos-worker", "pgweb"}
+            # The one called postgres only leads to the process.
+            assert containers() == ["pgweb", "postgres"]
+            seen = tables()
+
+            project.phlo("secrets", "rotate", "POSTGRES_PASSWORD", "--yes", timeout=300)
+            assert tables() == seen
+            backup = project.phlo_json("backup", "create", timeout=600)["backup_id"]
+            project.phlo("restore", backup, "--confirm", backup, timeout=600)
+            assert tables() == seen
+
+            project.phlo("services", "remove", "pgweb", "--yes", timeout=300)
+            assert containers() == []
+            assert not (project.phlo_dir / "docker-compose.yml").exists()
+        finally:
+            project.phlo("services", "stop", check=False)
 
 
 @pytest.fixture(scope="module")

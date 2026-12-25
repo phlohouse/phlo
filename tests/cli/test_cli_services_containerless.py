@@ -11,6 +11,7 @@ import socket
 import subprocess
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -22,8 +23,16 @@ import yaml
 from click.testing import CliRunner, Result
 from phlo_testing.live import free_port
 
+from phlo.backup.stack import StackError
 from phlo.capabilities.registry import clear_capabilities
-from phlo.cli.commands.services import containerless, processes, project_before
+from phlo.cli.commands.services import (
+    container_tools,
+    containerless,
+    first_start,
+    processes,
+    project_before,
+    tool_containers,
+)
 from phlo.cli.main import cli
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_secrets import read_project_secrets
@@ -374,3 +383,221 @@ def test_a_service_needs_what_its_manifest_names_unless_dev_says_otherwise() -> 
         "plain",
     ]
     assert [item.name for item in processes.with_needs(["alone"], known, "dbos")] == ["alone"]
+
+
+class _Engine:
+    """A container engine that keeps what it was asked to run."""
+
+    def __init__(self, root: Path) -> None:
+        self.root, self.up, self.missing = root, set[str](), None
+        self.fails = False
+
+    def start(self, *, service_names: list[str], **_kwargs: object) -> None:
+        if self.fails:
+            raise first_start.NotStarted("notes did not start: no disk")
+        self.up |= set(service_names)
+
+    def compose(self, command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        assert "down" in command, command
+        self.up.clear()
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    def remove(self, _phlo_dir: Path, _project: str, names: list[str]) -> bool:
+        self.up -= set(names)
+        return True
+
+    def file(self) -> dict[str, Any]:
+        return yaml.safe_load((self.root / ".phlo" / "docker-compose.yml").read_text())["services"]
+
+
+@pytest.fixture
+def engine(
+    project: Path, services: dict[str, ServiceDefinition], monkeypatch: pytest.MonkeyPatch
+) -> _Engine:
+    """An engine, and tools for it: one alone, and one that needs the store."""
+    engine = _Engine(project)
+    services["store"].dev["for_containers"] = {
+        "image": "way:1",
+        "compose": {"environment": {"STORE_PORT": "${STORE_PORT}"}},
+    }
+    services["screen"].env_vars["NOTES_URL"] = {"default": "http://notes:80"}
+    card = {"title": "Notes", "does": "Write notes.", "group": "look", "add_as": "notebook"}
+    more: dict[str, Any] = {"image": "notes:1", "default": False}
+    services["notes"] = ServiceDefinition.from_dict(
+        {
+            "name": "notes",
+            "description": "notes",
+            "category": "core",
+            "tool": card,
+            "compose": {"ports": ["18090:80"]},
+            "client_settings": {"orchestrator": {"environment": {"NOTES_ON": "yes"}}},
+            **more,
+        },
+        None,
+    )
+    services["reader"] = ServiceDefinition.from_dict(
+        {
+            "name": "reader",
+            "description": "reader",
+            "category": "core",
+            "tool": {"title": "Reader", "does": "Read the store.", "group": "look"},
+            "depends_on": ["store"],
+            **more,
+        },
+        None,
+    )
+    monkeypatch.setattr(container_tools, "why_no_containers", lambda: engine.missing)
+    monkeypatch.setattr(container_tools, "engine", lambda: "docker")
+    monkeypatch.setattr(container_tools, "start_new", engine.start)
+    monkeypatch.setattr(container_tools, "finish_setup", lambda **_kwargs: None)
+    monkeypatch.setattr(container_tools, "run_compose", engine.compose)
+    monkeypatch.setattr(container_tools, "remove_containers", engine.remove)
+    monkeypatch.setattr(tool_containers, "running_services", lambda *_args: sorted(engine.up))
+    monkeypatch.setattr(containerless, "project_volumes", lambda *_args, **_kwargs: set())
+    monkeypatch.setattr(containerless, "remove_new_volumes", lambda *_args, **_kwargs: None)
+    return engine
+
+
+def _pids(project: Path) -> dict[str, int]:
+    state = json.loads((project / ".phlo" / "native-processes.json").read_text())
+    return {name: entry["pid"] for name, entry in state.items()}
+
+
+def test_a_tool_runs_in_a_container_beside_the_processes(project: Path, engine: _Engine) -> None:
+    _phlo("services", "add", "screen")
+    before = _pids(project)
+
+    added = _phlo("services", "add", "notebook")  # The name that people type.
+
+    assert added.exit_code == 0, added.output
+    assert engine.up == {"notes"} and set(engine.file()) == {"notes"}
+    assert _running() == {"store", "screen", "runner", "notes"}
+    # Only the process that is told about the tool restarts.
+    after = _pids(project)
+    assert {name for name in before if before[name] != after[name]} == {"screen"}
+    # And it finds the tool at its port here, not at its container's name.
+    given = processes.native_service_values(project)("screen")
+    assert given["NOTES_ON"] == "yes" and given["NOTES_URL"] == "http://127.0.0.1:18090"
+
+    assert _phlo("services", "stop").exit_code == 0
+    assert _running() == set()
+    assert _phlo("services", "start").exit_code == 0
+    assert _running() == {"store", "screen", "runner", "notes"}
+
+    removed = _phlo("services", "remove", "notebook", "--yes")
+    assert removed.exit_code == 0, removed.output
+    assert engine.up == set() and _running() == {"store", "screen", "runner"}
+    assert not (project / ".phlo" / "docker-compose.yml").exists()
+
+
+def test_a_tool_reaches_a_process_by_its_service_name(project: Path, engine: _Engine) -> None:
+    added = _phlo("services", "add", "reader")
+    assert added.exit_code == 0, added.output
+    # The store is a process, and what has its name in a container only leads to it.
+    assert set(engine.file()) == {"store", "reader"} and engine.file()["store"]["image"] == "way:1"
+    assert _running() == {"store", "reader"}
+    assert tool_containers.names(project) == ["reader"]
+    # The way stays for as long as a tool needs it.
+    _phlo("services", "add", "notebook")
+    _phlo("services", "remove", "reader", "--yes")
+    assert engine.up == {"notes"} and _running() == {"notes"}
+
+
+def test_a_tool_without_docker_is_refused_before_anything_changes(
+    project: Path, engine: _Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _phlo("services", "add", "store")
+    engine.missing = "Neither is installed here."
+    monkeypatch.setattr(containerless, "_install", lambda _names: pytest.fail("installed"))
+    before = {path: path.read_bytes() for path in project.rglob("*") if path.is_file()}
+
+    refused = _phlo("services", "add", "notes")
+
+    assert refused.exit_code == 1
+    assert "Notes runs in a container, which needs Docker or Podman" in refused.output
+    assert "Neither is installed here." in refused.output
+    assert {path: path.read_bytes() for path in before} == before and _running() == {"store"}
+    assert json.loads(_phlo("services", "add", "notes", "--check", "--json").stdout)["data"][
+        "no_containers"
+    ]
+
+
+def test_without_such_a_tool_nothing_asks_for_an_engine(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def asked(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("asked for a container engine")
+
+    monkeypatch.setattr("phlo.infrastructure.container_backend.select_container_backend", asked)
+    for command in (
+        ("add", "screen"),
+        ("status",),
+        ("list",),
+        ("ports",),
+        ("tools",),
+        ("restart",),
+        ("stop",),
+        ("start",),
+        ("remove", "screen", "--yes"),
+    ):
+        done = _phlo("services", *command)
+        assert done.exit_code == 0, done.output
+
+
+@pytest.mark.parametrize("clears", [True, False])
+def test_a_tool_that_does_not_start_leaves_the_project_as_it_was(
+    project: Path, engine: _Engine, monkeypatch: pytest.MonkeyPatch, clears: bool
+) -> None:
+    _phlo("services", "add", "screen")
+    before = (project / "phlo.yaml").read_bytes()
+    engine.fails = True
+    if not clears:  # The engine went away in between.
+        gone = subprocess.CompletedProcess([], 1, "", "")
+        monkeypatch.setattr(container_tools, "run_compose", lambda *_args, **_kwargs: gone)
+
+    failed = _phlo("services", "add", "notes")
+
+    assert failed.exit_code == 1
+    assert "no disk" in failed.output and "The project is as it was before." in failed.output
+    assert ("Could not stop notes" in failed.output) is not clears
+    assert (project / "phlo.yaml").read_bytes() == before
+    assert not (project / ".phlo" / "docker-compose.yml").exists()
+    assert _running() == {"store", "screen", "runner"}
+
+
+def test_a_tool_that_is_of_no_use_here_says_why(project: Path, engine: _Engine, services) -> None:
+    services["notes"] = replace(
+        services["notes"],
+        tool=replace(services["notes"].tool, no_use_without_containers="It shows containers."),
+    )
+    refused = _phlo("services", "add", "notes")
+    assert refused.exit_code != 0
+    assert "Notes does not work in this lakehouse. It shows containers." in refused.output
+
+
+def test_processes_and_tools_are_one_stack(project: Path, engine: _Engine, monkeypatch) -> None:
+    _phlo("services", "add", "notes")
+    _phlo("services", "add", "store")
+    asked: list[object] = []
+
+    class Containers:
+        def wait_healthy(self, names: list[str], _timeout: float) -> list[str]:
+            asked.append(names)
+            return names
+
+        def last_words(self, name: str) -> list[str]:
+            return [f"{name} wrote this"]
+
+    monkeypatch.setattr(tool_containers, "stack", lambda _root: Containers())
+    stack = containerless.ProcessStack(project)
+    assert stack.running_services() == ["notes", "store"]
+    assert stack.wait_healthy(["notes", "store"], 1) == ["notes"] and asked == [["notes"]]
+    assert stack.last_words("notes") == ["notes wrote this"]
+    assert stack.last_words("store") == ["serving"]
+    stack.stop(["notes"])
+    assert engine.up == set() and stack.running_services() == ["store"]
+    stack.start(["notes"])
+    assert stack.running_services() == ["notes", "store"]
+    engine.fails = True
+    with pytest.raises(StackError, match="no disk"):
+        stack.start(["notes"])

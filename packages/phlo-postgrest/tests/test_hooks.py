@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from unittest.mock import MagicMock
 
 
 def test_reload_schema_notifies_postgrest(monkeypatch, tmp_path):
@@ -202,3 +203,25 @@ def test_shipped_config_only_names_schemas_that_exist_on_a_fresh_database() -> N
     config = hooks._read_config_values(template)
 
     assert config["db-schemas"] == "public"
+
+
+def test_a_postgres_that_is_a_process_is_asked_directly(monkeypatch, tmp_path):
+    """Without containers for its own services, there is no container to run psql in."""
+    from phlo_postgrest import hooks
+
+    (tmp_path / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("POSTGRES_PORT", "10321")
+    monkeypatch.setenv("POSTGRES_PASSWORD", "secret")
+    connected = MagicMock()
+    connect = MagicMock(return_value=connected)
+    monkeypatch.setattr(hooks.psycopg2, "connect", connect)
+    monkeypatch.setattr(hooks.subprocess, "run", MagicMock(side_effect=AssertionError))
+
+    hooks._run_psql("postgresql://phlo:other@postgres:5432/shop", "SELECT 1;")
+
+    connect.assert_called_once_with(
+        host="127.0.0.1", port=10321, dbname="shop", user="phlo", password="secret"
+    )
+    connected.cursor().__enter__().execute.assert_called_once_with("SELECT 1;")
+    connected.close.assert_called_once_with()

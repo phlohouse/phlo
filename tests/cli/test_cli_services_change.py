@@ -14,7 +14,7 @@ import yaml
 from click.testing import CliRunner
 
 from phlo.cli.commands.services import add as add_module
-from phlo.cli.commands.services import change_plan, project_before, running
+from phlo.cli.commands.services import change_plan, first_start, project_before, running
 from phlo.cli.commands.services import remove as remove_module
 from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.plugins.discovery import ServiceDefinition
@@ -125,9 +125,9 @@ def test_adding_writes_the_build_inputs_and_certificates_and_undoing_takes_them_
 
     def not_started(*_args: object, **_kwargs: object) -> None:
         written.update(_files(project))
-        raise add_module.NotStarted("no disk")
+        raise first_start.NotStarted("no disk")
 
-    monkeypatch.setattr(add_module, "_start_services", not_started)
+    monkeypatch.setattr(add_module, "start_new", not_started)
     monkeypatch.setattr(running, "run_compose", lambda cmd, **_: CompletedProcess(cmd, 0, "", ""))
 
     assert CliRunner().invoke(add_module.add_cmd, ["vault"]).exit_code == 1
@@ -191,14 +191,15 @@ def test_a_service_that_does_not_start_leaves_no_trace(
         removed.append(cmd)
         return CompletedProcess(cmd, 0, listed, "")
 
-    def never(**_kwargs: object) -> list[str]:
-        raise click.ClickException("not ready")
+    class Never:
+        def wait_healthy(self, names: list[str], _timeout: float) -> list[str]:
+            return names
 
-    monkeypatch.setattr(add_module, "run_compose", compose)
+    monkeypatch.setattr(first_start, "run_compose", compose)
     monkeypatch.setattr(running, "run_compose", engine)
-    monkeypatch.setattr(add_module, "_wait_for_services_ready", never)
-    monkeypatch.setattr(add_module, "broken_among", lambda *_args: ["charts"])
-    monkeypatch.setattr(add_module, "_why_broken", lambda _names: "charts did not start: no disk")
+    monkeypatch.setattr(first_start, "_stack", Never)
+    monkeypatch.setattr(first_start, "broken_among", lambda *_args: ["charts"])
+    monkeypatch.setattr(first_start, "_why_broken", lambda _names: "charts did not start: no disk")
     before = _files(project)
 
     failed = CliRunner().invoke(add_module.add_cmd, ["charts"])

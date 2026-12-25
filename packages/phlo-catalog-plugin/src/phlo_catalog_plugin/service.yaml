@@ -9,6 +9,8 @@ tool:
   group: find
   keeps: What people wrote in it is kept, and is back when you add it again.
   opens: "8085"
+  no_use_without_containers: >-
+    It needs the pg_trgm extension of PostgreSQL, which the PostgreSQL of this lakehouse comes without.
 
 image: ghcr.io/phlohouse/phlo-catalog:sha-787627c@sha256:69d6408292e5d9b6b32ef8e08bd2417ff054c09a7e20307356e92442a5bf74a9
 

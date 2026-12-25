@@ -54,13 +54,21 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
         phlo services status --json
     """
     if runs_without_containers(Path.cwd()):
-        from phlo.cli.commands.services import processes
+        from phlo.cli.commands.services import containerless, tool_containers
 
-        _report_native_only(
-            _running_native_services(Path.cwd(), parse_service_args(service)),
-            output_json,
-            stopped=processes.stopped(parse_service_args(service)),
-        )
+        asked = parse_service_args(service)
+        rows: list[dict[str, object]] = _running_native_services(Path.cwd(), asked) + [
+            {
+                "service": name,
+                "name": name,
+                "state": "running",
+                "status": "Up (in a container)",
+                "ports": [],
+            }
+            for name in tool_containers.running(Path.cwd())
+            if not asked or name in asked
+        ]
+        _report_native_only(rows, output_json, stopped=containerless.stopped(asked))
         return
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()

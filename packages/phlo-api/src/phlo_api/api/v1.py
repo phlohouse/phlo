@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from time import monotonic
 from typing import Annotated, Any
 from urllib.parse import urlsplit
@@ -33,6 +34,7 @@ from phlo.hostjobs.usage import service_processes
 from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.infrastructure.service_states import State
 from phlo.infrastructure.utils import stack_name
+from phlo.plugins.compose import beside_processes
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.runs import journal, recorder
 from phlo.security import enforce, is_regulated
@@ -378,11 +380,16 @@ def _recorded_service_snapshots(target: EnvironmentTarget) -> dict[str, ServiceS
     return snapshots
 
 
+def _has_processes(root: Path, target: EnvironmentTarget) -> bool:
+    """Whether the target is this project, and its own services are processes."""
+    here = stack_name(get_project_name_from_config(root), root)
+    return runs_without_containers(root) and target.compose_project == here
+
+
 def _process_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
     """The services of a stack without containers: processes beside this one."""
     root = project_root()
-    here = stack_name(get_project_name_from_config(root), root)
-    if not runs_without_containers(root) or target.compose_project != here:
+    if not _has_processes(root, target):
         return {}
     return {
         name: ServiceSnapshot(
@@ -423,11 +430,27 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
     }
     items.update(await run_sync(_recorded_service_snapshots, target))
     items.update(await run_sync(_process_snapshots, target))
-    if target.compose_project:
+    root = project_root()
+    here_as_processes = _has_processes(root, target)
+    if target.compose_project and (beside_processes.names(root) or not here_as_processes):
         containers = await run_sync(load_docker_containers)
         observations = await run_sync(
             scoped_service_observations, target.compose_project, containers
         )
+        if here_as_processes:
+            # A container with the name of a process only leads to that process.
+            tools = set(beside_processes.names(root))
+            observations = {name: seen for name, seen in observations.items() if name in tools}
+            for name in set(beside_processes.lasting(root)) - observations.keys():
+                items[name] = ServiceSnapshot(
+                    id=name,
+                    status="unhealthy",
+                    observed_at=datetime.now(UTC),
+                    response_time_seconds=None,
+                    runtime_state="stopped",
+                    definition_state="configured",
+                    reason="container_gone",
+                )
         for name, (runtime, health) in observations.items():
             status = (
                 "unhealthy"

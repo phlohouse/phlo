@@ -14,7 +14,7 @@ from typing import Any, Literal, get_args
 # share it with programs, or run the lakehouse itself.
 ToolGroup = Literal["look", "bring_in", "find", "share", "run"]
 
-_KEYS = {"title", "does", "group", "keeps", "add_as", "opens"}
+_KEYS = {"title", "does", "group", "keeps", "add_as", "opens", "no_use_without_containers"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +32,14 @@ class ToolCard:
     # Where people use it: the container port of its web page, or a page of Observatory
     # such as "/notebooks". Without one, it works in the background.
     opens: str | None = None
+    # Why it is no use in a lakehouse whose own services run without containers. A tool that
+    # leaves this out runs in a container there, beside them.
+    no_use_without_containers: str | None = None
+
+    @property
+    def page(self) -> str | None:
+        """The page of Observatory that shows the tool, for one that has no web page itself."""
+        return self.opens if self.opens and self.opens.startswith("/") else None
 
     @classmethod
     def parse(cls, owner: str, value: Any) -> ToolCard | None:

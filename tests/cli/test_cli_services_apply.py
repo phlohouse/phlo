@@ -95,8 +95,7 @@ def test_a_process_that_stops_while_it_reads_its_settings_did_not_start(
     monkeypatch.setattr(
         containerless, "ServiceDiscovery", lambda: SimpleNamespace(discover=lambda: known)
     )
-    monkeypatch.setattr(containerless, "_load_native_state", lambda root: {})
-    monkeypatch.setattr(containerless, "_running", lambda state: next(looks, []))
+    monkeypatch.setattr(containerless, "running", lambda root: next(looks, []))
     monkeypatch.setattr(containerless, "sleep", lambda seconds: None)
     logs = tmp_path / ".phlo/native-logs"
     logs.mkdir(parents=True)
@@ -105,5 +104,5 @@ def test_a_process_that_stops_while_it_reads_its_settings_did_not_start(
     assert processes.wait_healthy(["worker"], 60) == ["worker"]
     assert processes.last_words("worker") == ["starting", "cannot read RUNS"]
     # One with an address answered already, so nobody waits for it.
-    monkeypatch.setattr(containerless, "_running", lambda state: ["api"])
+    monkeypatch.setattr(containerless, "running", lambda root: ["api"])
     assert processes.wait_healthy(["api"], 60) == []

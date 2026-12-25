@@ -6,7 +6,7 @@ A stack is the set of programs that store your tables, run your queries and star
 
 | Stack | Choose it when | Needs Docker |
 | --- | --- | --- |
-| `puddle` | You work alone, on one machine | No |
+| `puddle` | You work alone, on one machine | Only for [some tools](add-a-tool.md#on-a-puddle), if you add them |
 | `pond` | A small team shares one machine | Yes |
 | `lake` | Many people and tools use the data at once | Yes |
 

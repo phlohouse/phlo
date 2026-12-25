@@ -130,6 +130,7 @@ tool:
 | `keeps` | Optional. What is still there after someone removes it. |
 | `opens` | Optional. The port of its web page inside the container, in quotes, or a page of Observatory such as `/notebooks`. |
 | `add_as` | Optional. What to type after `phlo services add`, if that is not the service's name. |
+| `no_use_without_containers` | Optional. Why the tool is no use on a puddle, in one or two sentences. People read it on the Tools page. |
 
 Leave the block out for a helper, such as a setup job. It then comes and goes with the tool that needs it.
 
@@ -212,6 +213,19 @@ dev:
 
 A credential that the service sets in its own data each time it starts goes in
 `dev.sets_at_start`. Rotating it then only restarts the process.
+
+A tool without `dev.command` runs in a container beside those processes, once
+someone adds it. Two things make that work:
+
+- **The tool reaches a process.** If your service runs as a process and a tool
+  has it in `depends_on`, add `dev.for_containers`: an `image`, a `compose`
+  block and `files` for a small container that passes connections on. It gets
+  your service's name on the tool's network. `phlo-postgres` has an example.
+- **A process reaches the tool.** Name the tool's address in
+  `client_settings` or `provides` as other containers see it, such as
+  `http://mydb:8080`. Phlo gives processes the published port instead, so
+  publish it under `compose.ports`. Python packages that the process needs for
+  the tool go in the tool's own `dev.packages`.
 
 ### Say how a credential rotates
 

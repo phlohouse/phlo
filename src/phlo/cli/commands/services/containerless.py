@@ -1,26 +1,36 @@
 """Run a project's services as processes instead of containers, for ``phlo services``.
 
 ``infrastructure: {container_backend: none}`` in phlo.yaml asks for this, and ``phlo init``
-writes it for a stack whose data and orchestrator are on this machine. Nothing is rendered
-for a container runtime: each service runs the command under ``dev`` in its manifest, with
-the packages it names there. Only the services phlo.yaml enables run, and what they need.
+writes it for a stack whose data and orchestrator are on this machine. Each service runs the
+command under ``dev`` in its manifest, with the packages it names there. Only the services
+phlo.yaml enables run, and what they need. A tool that only runs in a container does so
+beside them (``container_tools``); without one, no container runtime is needed.
 """
 
 from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic, sleep
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import click
 
-from phlo.cli.commands.services.change_plan import Part, ServiceChange, with_added, with_removed
-from phlo.cli.commands.services.init import _write_settings, set_up
+from phlo.cli.commands.services import container_tools, processes, tool_containers
+from phlo.cli.commands.services.change_plan import (
+    Part,
+    ServiceChange,
+    add_what_is_missing,
+    with_added,
+    with_removed,
+)
+from phlo.cli.commands.services.first_start import NotStarted
+from phlo.cli.commands.services.init import set_up
 from phlo.cli.commands.services.preflight import wait_for_dashboard
 from phlo.cli.commands.services.processes import (
     PROJECT_FILE,
@@ -31,27 +41,37 @@ from phlo.cli.commands.services.processes import (
     _watch_native_services,
     install_service_packages,
     native_service_values,
-    stop,
 )
 from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.required_env import _preflight_required_env_vars
+from phlo.cli.commands.services.running import project_volumes, remove_new_volumes
+from phlo.cli.commands.services.tool_containers import containers_in, is_process
 from phlo.cli.commands.services.utils import (
+    PlannedStack,
     _load_native_state,
     project_settings,
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
 from phlo.cli.settings_files import write_settings
-from phlo.config.layout import ACCESS, OLD_ACCESS, access_files_to_move
+from phlo.config.layout import ACCESS, OLD_ACCESS, access_files_to_move, env_defaults_path
 from phlo.config.project_file import (
     FileChange,
     changed_names,
     read_project_files,
 )
+from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
+from phlo.plugins.compose.beside_processes import is_job
 from phlo.plugins.compose.native import NativeProcessManager
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.plugins.discovery.tool_card import ToolCard
+from phlo.plugins.registry_client import list_registry_plugins
 from phlo.upgrade.engine import CommandResult
+
+if TYPE_CHECKING:
+    from phlo.backup.stack import ComposeStack
+    from phlo.secret_rotation import RotationStack
 
 logger = get_logger(__name__)
 
@@ -60,6 +80,40 @@ _COMMAND_SECONDS = 600
 # How long a service that answers nowhere has to stay up before it counts as started.
 _WATCH_SECONDS = 5
 _LAST_LINES = 10
+
+
+def running(root: Path) -> list[str]:
+    """The project's services that run now: its processes, and its tools in containers."""
+    return sorted({*processes.running(root), *tool_containers.running(root)})
+
+
+def stopped(names: Iterable[str] = ()) -> list[str]:
+    """The enabled services, and those they need, that are not running."""
+    names, root = list(names), Path.cwd()
+    up, lasting = running(root), tool_containers.lasting(root)
+    return [
+        service.name
+        for service in _selected(_enabled(root))
+        if service.name not in up
+        and (not names or service.name in names)
+        and (is_process(service) or service.tool is not None or service.name in lasting)
+    ]
+
+
+def stop(names: Iterable[str] = ()) -> list[str]:
+    """Stop the named services, or all; what others need stops last. Returns the stopped ones."""
+    names = list(names)
+    return [*container_tools.stop(Path.cwd(), names), *processes.stop(names)]
+
+
+def _named(names: Iterable[str]) -> list[str]:
+    """The services that these names stand for: a tool can have a name of its own."""
+    known = ServiceDiscovery().discover()
+    found: list[str] = []
+    for name in names:
+        tools = [item.name for item in known.values() if item.tool and item.tool.add_as == name]
+        found += [name] if name in known or not tools else tools
+    return list(dict.fromkeys(found))
 
 
 def _install(names: Iterable[str]) -> list[str]:
@@ -121,59 +175,172 @@ def _settings(changed: dict) -> list[FileChange]:
     return read_project_files(Path.cwd()).changed(changed)
 
 
+def _change(
+    changed: dict, *, starting: Collection[str] = (), stopping: Collection[str] = ()
+) -> tuple[ServiceChange, PlannedStack]:
+    """What going to the settings ``changed`` does here, worked out without changing anything."""
+    root = Path.cwd()
+    known = ServiceDiscovery().discover()
+    config = project_settings(root)
+    enabled = _enabled(root)
+    after_names = (set(enabled) | set(starting)) - set(stopping)
+    before = container_tools.plan(root, _selected(enabled), config)
+    after = container_tools.plan(root, _selected(sorted(after_names)), changed)
+    up = running(root)
+    new = [item for item in _selected(starting) if item.name not in up]
+    rendered = after.rendered() if after.compose else {}
+    jobs = {name for name, spec in rendered.items() if is_job(spec)}
+    packages = _missing_packages(_selected(starting))
+    again = set(container_tools.restarts(root, before, after, up, packages=bool(packages)))
+    change = ServiceChange(
+        starts=_parts(item for item in new if item.name not in jobs),
+        prepares=_parts(item for item in new if item.name in jobs),
+        stops=_parts(known[name] for name in sorted(stopping) if name in up),
+        restarts=_parts(known[name] for name in sorted(again - set(stopping))),
+        packages=packages,
+        settings=_settings(changed),
+    )
+    if new:
+        add_what_is_missing(change, after, changed, root / ".phlo", {item.name for item in new})
+    tools = containers_in(new)
+    if tools and (why := container_tools.why_no_containers()):
+        change.no_containers = why
+    return change, after
+
+
 def check_add(names: list[str]) -> ServiceChange:
     """What adding these would change. Nothing is changed or installed."""
     from phlo.cli.commands.services.uninstalled import packages_of
 
     if not names:
         raise click.ClickException("Specify a service name.")
+    names = _named(names)
     known = ServiceDiscovery().discover()
     changed = with_added(project_settings(Path.cwd()), names)
     if missing := [name for name in names if name not in known]:
         return ServiceChange(
-            packages=packages_of(missing), settings=_settings(changed), complete=False
+            packages=packages_of(missing),
+            settings=_settings(changed),
+            complete=False,
+            no_containers=container_tools.why_no_containers() if _cards_to_come(missing) else None,
         )
-    running = set(_running(_load_native_state(Path.cwd())))
-    wanted = _selected(names)
-    return ServiceChange(
-        starts=_parts(service for service in wanted if service.name not in running),
-        packages=_missing_packages(wanted),
-        settings=_settings(changed),
-    )
+    return _change(changed, starting=names)[0]
+
+
+def _cards_of(services: Iterable[ServiceDefinition]) -> list[ToolCard]:
+    return [service.tool for service in containers_in(services) if service.tool]
+
+
+def _cards_to_come(names: Iterable[str]) -> list[ToolCard]:
+    """The tools among ``names`` whose package is not installed; they run in containers.
+
+    A service that can run as a process comes with the packages of this kind of project.
+    """
+    known = ServiceDiscovery().discover()
+    cards = [
+        plugin.tool
+        for plugin in list_registry_plugins()
+        if plugin.name in names and plugin.name not in known and plugin.tool
+    ]
+    for card in cards:
+        processes.refuse_no_use(card)
+    return cards
+
+
+def _require_engine(tools: list[ToolCard]) -> None:
+    """Refuse a tool that runs in a container on a computer that cannot run one now."""
+    if tools and (why := container_tools.why_no_containers()):
+        raise container_tools.no_containers_error(tools, why)
+
+
+def _refuse_impossible(change: ServiceChange) -> None:
+    """Say what is in the way of a change before anything is changed."""
+    if change.no_containers:
+        known = ServiceDiscovery().discover()
+        _require_engine(_cards_of(known[part.name] for part in change.starts))
+    if change.taken_ports:
+        raise change.port_taken()
 
 
 def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
-    """Install services, enable them in phlo.yaml and start them."""
+    """Install services, enable them in phlo.yaml and start them.
+
+    When a new service does not start, the project is put back as it was.
+    """
     from phlo.config.project import clear_config_cache
 
     if not names:
         raise click.ClickException("Specify a service name.")
-    before = ProjectBefore.of(Path.cwd())
-    already = set(_running(_load_native_state(Path.cwd())))
+    root = Path.cwd()
+    before = ProjectBefore.of(root)
+    already = set(running(root))
+    installed = set(before.packages)
+    known = ServiceDiscovery().discover()
+    # Before anything is installed; what a new package brings with it is looked at after.
+    cards = _cards_to_come(names)
+    if start_now and all(name in known for name in _named(names)):
+        cards = _cards_of(_selected(_named(names)))
+    if start_now:
+        _require_engine(cards)
+    _install(_named(names))
+    try:
+        names = _named(names)
+        added = set(installed_packages()) - installed
+        config = project_settings(root)
+        change, stack = _change(with_added(config, names), starting=names)
+        if added:
+            again = container_tools.restarts(
+                root, stack, stack, set(processes.running(root)), packages=True
+            )
+            change.restarts = _parts(
+                service
+                for name, service in ServiceDiscovery().discover().items()
+                if name in {*again, *(part.name for part in change.restarts)}
+            )
+        if start_now:
+            _refuse_impossible(change)
+    except click.ClickException:
+        # The project keeps no package it cannot use.
+        before.put_back()
+        raise
     result: dict[str, object] = {
         "profiles": [],
         "services": names,
         "enabled": names,
-        "installed_packages": bool(_install(names)),
+        "installed_packages": bool(added),
         "started": False,
     }
-    settings = _settings(with_added(project_settings(Path.cwd()), names))
-    write_settings(Path.cwd(), settings)
+    before.keep_generated(root / ".phlo", stack)
+    # Asked by name, since the project says it has no containers until its first tool is there.
+    engine = container_tools.engine() if stack.compose and start_now else None
+    volumes = project_volumes(get_project_name(), engine=engine) if engine else None
+    write_settings(root, change.settings)
     clear_config_cache()
-    click.echo(f"Updated: {changed_names(settings)}")
+    click.echo(f"Updated: {changed_names(change.settings)}")
+    restarts = [part.name for part in change.restarts]
     try:
         set_up()
         if start_now:
             start(names)
+            # Last, so that nothing else has noticed a service that did not start.
+            processes.restart(restarts)
             result["started"] = True
-    except click.ClickException as exc:
+    except (click.ClickException, NotStarted) as exc:
         click.echo("Putting the project back as it was...")
-        if new := set(_running(_load_native_state(Path.cwd()))) - already:
-            stop(sorted(new))
+        if new := set(processes.running(root)) - already:
+            processes.stop(sorted(new))
+        if engine:
+            try:
+                container_tools.clear(root, already)
+            except click.ClickException as left:
+                click.echo(f"Warning: {left.format_message()}", err=True)
+            remove_new_volumes(get_project_name(), volumes, engine=engine)
         before.put_back()
         clear_config_cache()
+        if down := already & set(restarts) - set(processes.running(root)):
+            processes.restart(down)
         raise user_error(
-            f"{exc.format_message()}\nThe project is as it was before.",
+            f"{_said(exc)}\nThe project is as it was before.",
             reason_code="service_not_started",
         ) from exc
     return result
@@ -184,14 +351,16 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
     root = Path.cwd()
     names = list(names)
     services = _selected(names or _enabled(root))
+    tools = {service.name for service in containers_in(services)}
     if not services:
         click.echo("No services are enabled. Add one with: phlo services add observatory")
         return
     _move_access_files(root)
     if _is_set_up(root, services):
         # What phlo.yaml says now, such as another port, without a separate step.
-        config = project_settings(root)
-        _write_settings(root / ".phlo", _selected(_enabled(root)), config)
+        stack = container_tools.plan(root, _selected(_enabled(root)), project_settings(root))
+        env_defaults_path(root / ".phlo").write_text(stack.env, encoding="utf-8")
+        container_tools.write(root, stack)
     else:
         set_up()
     _preflight_required_env_vars(phlo_dir=root / ".phlo", project_root=root, services=services)
@@ -199,15 +368,20 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
         # What the named services need keeps running when it already does.
         running = set(_running(_load_native_state(root)))
         services = [item for item in services if item.name in names or item.name not in running]
+    services = [item for item in services if item.name not in tools]
     show = any(service.name == "observatory" for service in services)
     # Wait for the dashboard before following: following only ends with Ctrl-C.
-    _start_native_processes(
-        services, get_project_name(), uuid4().hex, True, True, lambda _names: None
-    )
+    if services:
+        _start_native_processes(
+            services, get_project_name(), uuid4().hex, True, True, lambda _names: None
+        )
     from phlo.cli.commands.helper import start_with_services
 
     # Observatory asks it for what only this machine can do.
     start_with_services(root, {service.name for service in services})
+    if tools:
+        # After the processes, which they may need, and which run without any engine.
+        container_tools.start(root, tools)
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:
@@ -262,6 +436,8 @@ def _show_observatory(root: Path, timeout: float) -> None:
 def _going(name: str) -> list[ServiceDefinition]:
     """The service and what only it needed, or an error when it cannot go."""
     enabled = _enabled(Path.cwd())
+    asked = name
+    name = next((found for found in _named([name]) if found in enabled), asked)
     if name not in enabled:
         raise user_error(
             f"{name} is not enabled in {PROJECT_FILE}",
@@ -292,47 +468,85 @@ def _without(names: list[str]) -> dict:
 
 def check_remove(name: str) -> ServiceChange:
     """What removing the service would change. Nothing is changed."""
-    going = _going(name)
-    running = _running(_load_native_state(Path.cwd()))
-    return ServiceChange(
-        stops=_parts(service for service in going if service.name in running),
-        settings=_settings(_without([service.name for service in going])),
-    )
+    going = [service.name for service in _going(name)]
+    return _change(_without(going), stopping=going)[0]
 
 
 def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
     """Take a service out of phlo.yaml and stop it, with what only it needed."""
     from phlo.config.project import clear_config_cache
 
+    root = Path.cwd()
     going = [service.name for service in _going(name)]
-    click.echo(f"This removes {', '.join(going)}. The data in .phlo is kept.", err=True)
+    tools = [item for item in tool_containers.names(root) if item in going]
+    if tools and keep_running:
+        raise click.UsageError(f"--keep-running is for processes, and {name} is in a container.")
+    if tools and (why := container_tools.why_no_containers()):
+        # Its container would come back with the engine, and nothing here would know of it.
+        raise user_error(
+            f"{name} runs in a container, so removing it needs Docker or Podman",
+            details=[why],
+            run="phlo doctor",
+            reason_code="container_backend_unavailable",
+        )
+    change, stack = _change(_without(going), stopping=going)
+    click.echo(f"This removes {', '.join(going)}. Its data is kept.", err=True)
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
     if not keep_running:
-        stop(going)
-    write_settings(Path.cwd(), _settings(_without(going)))
+        processes.stop(going)
+    write_settings(root, change.settings)
     clear_config_cache()
+    if stack.compose or tools:
+        container_tools.write(root, stack)
+    if change.restarts:
+        env_defaults_path(root / ".phlo").write_text(stack.env, encoding="utf-8")
+        processes.restart(part.name for part in change.restarts)
     return going
 
 
 def logs(names: list[str], *, follow: bool, tail: int) -> None:
     """Print what services wrote, newest last, and with ``follow`` what they write next."""
+    from phlo.cli.infrastructure.compose import compose_base_cmd
+
+    root, names = Path.cwd(), _named(names)
     folder = Path.cwd() / ".phlo" / "native-logs"
     files = {path.stem: path for path in sorted(folder.glob("*.log"))}
-    if unknown := [name for name in names if name not in files]:
+    tools = tool_containers.names(root)
+    if unknown := [name for name in names if name not in files and name not in tools]:
         raise user_error(
             f"no log for {', '.join(unknown)}",
-            details=[f"Services with logs: {', '.join(files) or 'none'}"],
+            details=[f"Services with logs: {', '.join([*files, *tools]) or 'none'}"],
             run="phlo services status",
         )
-    chosen = [files[name] for name in names] if names else list(files.values())
-    if not chosen:
+    chosen = [files[name] for name in names if name in files] if names else list(files.values())
+    commands = []
+    if chosen:
+        commands.append(["tail", "-n", str(tail), *(["-F"] if follow else []), *map(str, chosen)])
+    if wanted := [name for name in tools if not names or name in names]:
+        rendered = tool_containers.rendered(root)
+        profiles = sorted({p for name in wanted for p in rendered[name].get("profiles") or ()})
+        base = compose_base_cmd(
+            phlo_dir=root / ".phlo", project_name=get_project_name(), profiles=profiles
+        )
+        said = ["logs", "--tail", str(tail), *(["--follow"] if follow else [])]
+        commands.append([*base, *said, *wanted])
+    if not commands:
         click.echo("No service has run here yet.")
         return
-    command = ["tail", "-n", str(tail), *(["-F"] if follow else []), *map(str, chosen)]
     try:
-        subprocess.run(command, check=False)
+        if follow:
+            # Side by side, since neither ends by itself.
+            for reading in [subprocess.Popen(command) for command in commands]:
+                reading.wait()
+        else:
+            for command in commands:
+                subprocess.run(command, check=False)
     except KeyboardInterrupt:
         logger.debug("services_logs_interrupted")
+
+
+def _said(failure: Exception) -> str:
+    return failure.format_message() if isinstance(failure, click.ClickException) else str(failure)
 
 
 def rotated_services(root: Path) -> list[ServiceDefinition]:
@@ -351,15 +565,31 @@ def rotated_services(root: Path) -> list[ServiceDefinition]:
 
 
 class ProcessStack:
-    """The project's running processes, for ``phlo secrets rotate`` and ``phlo backup``."""
+    """The project's processes and its tools in containers, as one stack.
+
+    For what works on running services, such as ``phlo secrets rotate`` and ``phlo backup``.
+    """
 
     def __init__(self, root: Path) -> None:
-        """Address the processes of the project at ``root``."""
+        """Address the services of the project at ``root``."""
         self.root = root
 
+    def _tool(self, service: str) -> RotationStack | None:
+        """The stack of containers that runs ``service``, or None for a process."""
+        found = tool_containers.names(self.root)
+        return tool_containers.stack(self.root) if service in found else None
+
+    def containers(self) -> ComposeStack | None:
+        """The tools in containers, for a backup of what they keep in volumes."""
+        from phlo.backup.stack import ComposeStack
+
+        if not tool_containers.names(self.root):
+            return None
+        return ComposeStack(self.root, beside_processes=True)
+
     def running_services(self) -> list[str]:
-        """The services whose process is alive."""
-        return sorted(_running(_load_native_state(self.root)))
+        """The services that run now."""
+        return running(self.root)
 
     def recreate(self, services: Sequence[str]) -> None:
         """Restart ``services`` with the project's present settings."""
@@ -373,8 +603,8 @@ class ProcessStack:
             with redirect_stdout(sys.stderr):
                 stop(services)
                 start(services)
-        except click.ClickException as exc:
-            raise RotationError(exc.format_message()) from exc
+        except (click.ClickException, NotStarted) as exc:
+            raise RotationError(_said(exc)) from exc
 
     def stop(self, services: Sequence[str]) -> None:
         """Stop ``services`` and wait until they are gone."""
@@ -393,8 +623,8 @@ class ProcessStack:
         try:
             with redirect_stdout(sys.stderr):
                 change(services)
-        except click.ClickException as exc:
-            raise StackError(exc.format_message()) from exc
+        except (click.ClickException, NotStarted) as exc:
+            raise StackError(_said(exc)) from exc
 
     def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]:
         """The services that are not running.
@@ -403,6 +633,11 @@ class ProcessStack:
         worker, can still stop while it reads its settings, so it is watched for some seconds.
         """
         known = ServiceDiscovery().discover()
+        tools = set(tool_containers.lasting(self.root)).intersection(services)
+        if tools and (stack := tool_containers.stack(self.root)):
+            unhealthy = stack.wait_healthy(sorted(tools), timeout)
+            rest = [name for name in services if is_process(known[name])]
+            return sorted([*unhealthy, *(self.wait_healthy(rest, timeout) if rest else [])])
         silent = {name for name in services if not known[name].dev.get("health_check")}
         until = monotonic() + min(timeout, _WATCH_SECONDS)
         while True:
@@ -413,6 +648,8 @@ class ProcessStack:
 
     def last_words(self, service: str) -> list[str]:
         """The last lines a service wrote."""
+        if tool := self._tool(service):
+            return tool.last_words(service)
         path = self.root / ".phlo" / "native-logs" / f"{service}.log"
         if not path.is_file():
             return []
@@ -421,7 +658,9 @@ class ProcessStack:
     def exec_input(
         self, service: str, argv: Sequence[str], *, input: str | None, user: str | None = None
     ) -> CommandResult:
-        """Run a command here with the environment the service's process gets."""
+        """Run a command with the environment of the service: here, or in its container."""
+        if tool := self._tool(service):
+            return tool.exec_input(service, argv, input=input, user=user)
         environment = NativeProcessManager(self.root).environment_of(
             ServiceDiscovery().discover()[service], native_service_values(self.root)(service)
         )
@@ -438,5 +677,7 @@ class ProcessStack:
         return CommandResult(completed.returncode, completed.stdout, completed.stderr)
 
     def run_input(self, service: str, argv: Sequence[str], *, input: str | None) -> CommandResult:
-        """Run a command here with the environment the service's process gets."""
+        """Run a command with the environment of the service: here, or in a container like its own."""
+        if tool := self._tool(service):
+            return tool.run_input(service, argv, input=input)
         return self.exec_input(service, argv, input=input)

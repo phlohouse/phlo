@@ -396,13 +396,14 @@ def _registry(deployment: ApiDeploymentSettings) -> Any:
 def _kernels_off(deployment: ApiDeploymentSettings) -> str | None:
     """Why no notebook can run in this deployment, or None when kernels can start."""
     if not deployment.notebook_kernels:
-        if runs_without_containers(project_root()):
-            return (
-                "Cells run in a container, and this project runs without containers. "
-                "To run SQL, use the Query page."
-            )
+        needs = (
+            " They run in a container, so this needs Docker or Podman."
+            if runs_without_containers(project_root())
+            else ""
+        )
         return (
-            "Notebook kernels are not installed. Add them with: uv run phlo services add notebooks"
+            f"Notebook kernels are not installed.{needs} "
+            "Add them with: uv run phlo services add notebooks"
         )
     if not deployment.query_single_process or deployment.web_concurrency != 1:
         return (
