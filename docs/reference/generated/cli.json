@@ -15340,7 +15340,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Seconds to wait for every started service to report ready (default 60, or 180 with Observatory). Raise it on slow hosts, such as a small container VM.",
+          "help": "Seconds to wait for every started service to report ready (default 60, or 180 with Observatory; 180 for each one that runs without a container). Raise it on slow hosts, such as a small container VM.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

@@ -387,7 +387,13 @@ def start(
     # Wait for the dashboard before following: following only ends with Ctrl-C.
     if services:
         _start_native_processes(
-            services, get_project_name(), uuid4().hex, True, True, lambda _names: None
+            services,
+            get_project_name(),
+            uuid4().hex,
+            True,
+            True,
+            lambda _names: None,
+            ready_timeout=timeout,
         )
     from phlo.cli.commands.helper import start_with_services
 
