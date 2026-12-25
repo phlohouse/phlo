@@ -40,6 +40,10 @@ class DatasetConstraintCheck(QualityCheck):
             return "grain_" + "_".join(self.rule.columns)
         return self.rule.parameters["name"]
 
+    def checks_empty_data(self) -> bool:
+        """A total can be lost with all of its rows."""
+        return True
+
     def execute(self, df: pd.DataFrame, context: RuntimeContext | None) -> QualityCheckResult:
         """Reject a dataframe fallback rather than silently scanning full tables."""
         raise ValueError("Dataset constraints require the query-backed phlo.quality.rules path")

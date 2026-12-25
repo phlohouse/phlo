@@ -138,6 +138,24 @@ class SchemaCheck(QualityCheck):
                 failure_message=f"Schema validation failed with {len(failure_cases)} errors",
             )
 
+        except pa_errors.SchemaError as err:
+            # Without lazy validation Pandera stops at the first problem.
+            cases = err.failure_cases
+            return QualityCheckResult(
+                passed=False,
+                metric_name="schema_check",
+                metric_value={"schema_valid": False},
+                metadata={
+                    "schema_name": getattr(self.schema, "__name__", str(type(self.schema))),
+                    "rows_evaluated": len(df),
+                    "failed_checks": len(cases) if isinstance(cases, pd.DataFrame) else 1,
+                    "sample_failures": cases.head(10).to_dict(orient="records")
+                    if isinstance(cases, pd.DataFrame)
+                    else [{"failure_case": str(cases)}],
+                },
+                failure_message=f"Schema validation failed: {err}",
+            )
+
         except Exception as exc:
             logger.exception(
                 "schema_check_execution_failed",

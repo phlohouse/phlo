@@ -43,7 +43,7 @@ def orders_are_valid() -> None: ...
 | `table` | required | The table to check. |
 | `rules` | required | The rules. |
 | `blocking` | `True` | A failure stops the run. With `False` it is a warning. |
-| `full_table` | `False` | Reads every row. Without it, a table that is loaded by day is checked for the day that was just loaded. |
+| `full_table` | `False` | Reads every row. Without it, a table that is loaded by day is checked for the day that was just loaded, or for the last seven days when the run has no day. A table without the column `_phlo_partition_date`, such as one that a model builds, is always read as a whole. |
 | `asset_key` | the asset that writes the table | The asset that the check belongs to. |
 | `provider_name` | `"pandera"` | The package that runs the check. |
 
@@ -102,6 +102,8 @@ from phlo_pandera import NullCheck, RangeCheck
 def orders_quality() -> None: ...
 ```
 
+A table without rows passes, except for `CountCheck(min_rows=1)` and the checks that [compare two tables](#compare-two-tables).
+
 `allow_threshold` is the share of rows that may fail: `0.01` is one in a hundred. It is `0.0` unless you change it.
 
 | Check | Options | Passes when |
@@ -127,7 +129,7 @@ CustomSQLCheck(
 
 ### Compare two tables
 
-These check the decorator's table, the *target*, against a `source_table`.
+These check the decorator's table, the *target*, against a `source_table`. They run on the project's query engine, and read the source for the same days as the target.
 
 | Check | What it compares | Options of its own |
 | --- | --- | --- |
@@ -135,7 +137,7 @@ These check the decorator's table, the *target*, against a `source_table`.
 | `KeyParityCheck` | Which keys exist, so it also finds a lost row that a double row hides. | `key_columns` |
 | `AggregateConsistencyCheck` | One total. | `aggregate_column` in the target, `source_expression` such as `SUM(price)`, `group_by` |
 | `MultiAggregateConsistencyCheck` | Several totals in one query. | `aggregates`, a list of `AggregateSpec(name, expression, target_column)`, and `group_by` |
-| `ChecksumReconciliationCheck` | Every value, row by row. | `target_table`, `key_columns`, `columns`, `hash_algorithm`, `float_precision`, and `sample` or `limit` for big tables |
+| `ChecksumReconciliationCheck` | Every value, row by row. | `key_columns`, `columns`, `float_precision`, and `sample` or `limit` for big tables |
 
 They share these options:
 
@@ -147,6 +149,13 @@ They share these options:
 | `absolute_tolerance` | none | How much may differ, as a number. `KeyParityCheck` does not have it. |
 | `where_clause` | none | Only source rows that match this SQL condition. `ChecksumReconciliationCheck` does not have it. |
 
+Know this too:
+
+- Without `group_by`, the column in the target is added up and compared with one total.
+- With `group_by`, a group that only one of the tables has is a difference.
+- `ChecksumReconciliationCheck` reads the columns that it compares into memory. Without `columns` it compares all of them, except the ones that a load adds, such as `_phlo_run_id`.
+- If the source has no column for the day, set `partition_column=""` to read all of it, or `full_table=True` on the decorator to read all of both.
+
 ## Freshness
 
 A freshness check compares the newest time in a column with now. Exactly the limit still passes.
@@ -156,7 +165,9 @@ A freshness check compares the newest time in a column with now. Exactly the lim
 | `timestamp_column` | required | The column with the time. |
 | `max_age_hours` | required | The oldest that the newest row may be. |
 | `reference_time` | now | Compare with this time instead, to check an old load. |
-| `require_timestamps` | `False` | Fail when the column holds no time at all, or there are no rows. Times without a zone count as UTC. |
+| `require_timestamps` | `False` | Fail when the column holds no time at all, or there are no rows. |
+
+Times without a zone count as UTC.
 
 It has limits:
 
@@ -181,7 +192,7 @@ def orders_quality() -> None: ...
 
 - `freshness_column` turns the promise into a check. Without it, the SLA is only information.
 - `freshness_reference_time` compares with another time than now. It must have a time zone.
-- Here, times without a zone count as UTC, and a column without any time fails.
+- Here, a column without any time fails.
 - `@phlo.contract` and `@phlo.publish` also take an SLA, but only write it down. Give the same SLA to the quality decorator to check it.
 - If you also list a `FreshnessCheck` for the same column with another limit, Phlo refuses both.
 
@@ -192,8 +203,8 @@ The [IoT example](../../examples/lakehouses/iot-telemetry/README.md#check-event-
 | Setting | A failure |
 | --- | --- |
 | `blocking=True` (the default) | Fails the run, and later steps do not start. |
-| `blocking=False` | Is a warning. The run goes on. |
-| `warn_threshold=0.1`, on `@phlo.quality.pandera` | Is a warning while at most 10% of the rows are bad. |
+| `blocking=False` | Is a warning. The run goes on, and a staged table is still published. |
+| `warn_threshold=0.1`, on `@phlo.quality.pandera` | Is a warning while at most 10% of the rows are bad. A failure that is not about single rows, such as a missing column, still fails the run. |
 | A schema passed to `@phlo.ingest.dlt` | Fails the run before the write. |
 
 These checks run after the rows are written. To keep bad rows from your readers, turn on [write, audit, publish](../concepts/write-audit-publish.md).

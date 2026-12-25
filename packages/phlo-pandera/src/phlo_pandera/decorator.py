@@ -22,10 +22,9 @@ from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_sla
 from phlo.logging import get_logger
 
-from phlo_pandera.checks import FreshnessCheck, QualityCheck, QualityCheckResult
+from phlo_pandera.checks import QualityCheck, QualityCheckResult
 from phlo_pandera.checks_extra import SchemaCheck
 from phlo_pandera.contract import PANDERA_CONTRACT_CHECK_NAME, QualityCheckContract
-from phlo_pandera.dataset_constraints import DatasetConstraintCheck
 from phlo_pandera.decorator_helpers import (
     QueryCheckRunner,
     _build_metadata,
@@ -35,6 +34,9 @@ from phlo_pandera.decorator_helpers import (
     _load_data,
     _make_emitters,
     _repro_sql,
+    failed_share,
+    scope_query,
+    tell_apart,
 )
 from phlo_pandera.helpers import freshness_check_from_sla
 from phlo_pandera.partitioning import PartitionScope, apply_partition_scope, get_partition_key
@@ -48,7 +50,6 @@ def phlo_pandera(
     table: str,
     checks: list[QualityCheck],
     asset_key: str | None = None,
-    group: str | None = None,
     blocking: bool = True,
     partition_aware: bool = True,
     warn_threshold: float = 0.0,
@@ -139,6 +140,7 @@ def phlo_pandera(
             rolling_window_days,
             table,
             contract_tags,
+            blocking,
             bind_table,
         )
 
@@ -204,6 +206,7 @@ def _register_quality_checks(
                 logger.info("validating_partition", partition_key=partition_key)
 
             try:
+                final_query, scope = scope_query(runtime, sql_query, backend, scope)
                 df = QueryCheckRunner(runtime, final_query, backend, non_schema_checks, scope=scope)
             except Exception as exc:
                 # The run log shows only this message, so it carries the reason.
@@ -244,14 +247,8 @@ def _register_quality_checks(
                     },
                 )
 
-            # Preserve the empty-partition skip for legacy checks. An explicit
-            # freshness promise or dataset constraint must evaluate empty data.
             checks_to_run = [
-                check
-                for check in non_schema_checks
-                if not df.empty
-                or isinstance(check, DatasetConstraintCheck)
-                or (isinstance(check, FreshnessCheck) and check.require_timestamps)
+                check for check in non_schema_checks if not df.empty or check.checks_empty_data()
             ]
             if not checks_to_run:
                 logger.warning("No rows returned; marking check as skipped.")
@@ -321,6 +318,7 @@ def _register_quality_checks(
                     )
                     all_passed = False
 
+            check_results = tell_apart(checks_to_run, check_results)
             metadata = _build_metadata(df, check_results)
             contract = QualityCheckContract(
                 source="phlo",
@@ -335,7 +333,7 @@ def _register_quality_checks(
 
             passed_count = sum(1 for r in check_results if r.passed)
             failed_count = sum(1 for r in check_results if not r.passed)
-            failure_fraction = failed_count / len(check_results) if check_results else 0.0
+            failure_fraction = failed_share(check_results, len(df))
 
             summary = f"{passed_count}/{len(check_results)} quality checks passed"
             if failed_count > 0:
@@ -351,6 +349,7 @@ def _register_quality_checks(
                 passed=all_passed,
                 failure_fraction=failure_fraction,
                 warn_threshold=warn_threshold,
+                blocking=blocking,
             )
             if severity == "warn":
                 logger.warning(
@@ -445,6 +444,7 @@ def _register_schema_checks(
     rolling_window_days: int | None,
     table: str,
     contract_tags: dict[str, str],
+    blocking: bool,
     bind_table: str | None,
 ) -> None:
     if schema_checks:
@@ -468,6 +468,7 @@ def _register_schema_checks(
                 logger.info("validating_partition", partition_key=partition_key)
 
             try:
+                final_query, scope = scope_query(runtime, sql_query, backend, scope)
                 df = _load_data(runtime, final_query, backend)
             except Exception as exc:
                 # The run log shows only this message, so it carries the reason.
@@ -577,7 +578,7 @@ def _register_schema_checks(
                 repro_sql=_repro_sql(final_query),
                 sample=failures,
             )
-            severity = severity_for_pandera_contract(passed=all_passed)
+            severity = severity_for_pandera_contract(passed=all_passed, blocking=blocking)
             event_metadata = _contract_metadata(contract)
             event_metadata["schemas"] = schema_names
             event_metadata["table"] = table
@@ -618,7 +619,7 @@ def _register_schema_checks(
             name=PANDERA_CONTRACT_CHECK_NAME,
             asset_key=asset_key_value,
             fn=pandera_contract_check,
-            blocking=True,
+            blocking=blocking,
             description=f"Pandera schema contract for {table}",
             tags=dict(contract_tags),
             table=bind_table,
