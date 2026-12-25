@@ -26,6 +26,7 @@ import { Beside, InOrder, Quiet, WithNext } from '@/components/file-tables/path'
 import { PickFile } from '@/components/file-tables/pick-file'
 import { useLoad } from '@/components/file-tables/use-load'
 import { later } from '@/components/file-tables/later'
+import { NoFileTable } from '@/components/file-tables/no-table'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
@@ -54,6 +55,7 @@ export const Route = createFileRoute('/_app/file-tables/$table/fix')({
   },
   head: ({ params }) => ({ meta: [{ title: `Fix ${params.table} · phlo` }] }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: NoFileTable,
   component: FixPage,
 })
 

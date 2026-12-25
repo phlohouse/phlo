@@ -2,9 +2,17 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { transformRunSchema } from './transform'
-import { environmentSchema, optionalRead, phloApi, query } from './client'
+import {
+  environmentSchema,
+  optionalRead,
+  orNotFound,
+  phloApi,
+  query,
+} from './client'
+import { getDroppedTables } from './dropped-tables'
 import { jobsSchema } from './pipelines'
 import { readTableAbout, readTableMap } from './tables'
+import type { DroppedTable } from './dropped-tables'
 
 const exactCountSubmissionSchema = z.object({
   env: environmentSchema,
@@ -631,20 +639,45 @@ export const getAssetChecks = createServerFn({ method: 'GET' })
   .validator(assetRequest.pick({ env: true, id: true }))
   .handler(({ data: { env, id } }) => readChecks(env, id))
 
+/** The drop that took the table away, when the lakehouse has no table for it now. */
+async function droppedFrom(
+  env: string,
+  { relation, current_snapshot_id: version }: ApiAssetDetail,
+): Promise<DroppedTable | null> {
+  if (!relation || version) return null
+  const lately = await optionalRead(
+    getDroppedTables({ data: { env, days: 30 } }),
+  )
+  if (lately.state !== 'available') return null
+  return (
+    lately.data.items.find(
+      ({ table, name_taken: taken }) =>
+        !taken && table.toLowerCase() === relation.toLowerCase(),
+    ) ?? null
+  )
+}
+
 export const getAssetDetail = createServerFn({ method: 'GET' })
   .validator(assetRequest)
   .handler(async ({ data: { env, id, tab } }) => {
     const [asset, jobs] = await Promise.all([
-      phloApi(
-        `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
-        assetDetailSchema,
+      orNotFound(
+        phloApi(
+          `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
+          assetDetailSchema,
+        ),
       ),
       phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env }),
     ])
     const matchingJobs = jobs.items.filter((job) =>
       job.selected_assets.some((key) => key.join('/') === asset.key.join('/')),
     )
-    const base = { asset, jobs: matchingJobs, env }
+    const base = {
+      asset,
+      jobs: matchingJobs,
+      env,
+      dropped: await droppedFrom(env, asset),
+    }
     try {
       return {
         ...base,
