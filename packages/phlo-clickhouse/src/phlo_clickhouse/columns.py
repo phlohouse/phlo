@@ -7,7 +7,7 @@ destination (:mod:`phlo_clickhouse.export_destination`).
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import NamedTuple
 
 import pyarrow as pa
@@ -34,6 +34,8 @@ _ARROW_TYPES = {
 # DateTime64 keeps nothing outside these years; ClickHouse stores the nearest moment instead.
 _FIRST_MOMENT = datetime(1900, 1, 1, tzinfo=UTC)
 _LAST_MOMENT = datetime(2299, 12, 31, 23, 59, 59, tzinfo=UTC)
+# A `Date` column of an older table keeps fewer years than `Date32`.
+_FIRST_SHORT_DATE, _LAST_SHORT_DATE = date(1970, 1, 1), date(2149, 6, 6)
 _PARTITION_KEYS = {
     "identity": "{0}",
     "year": "toYear({0})",
@@ -202,6 +204,8 @@ def _converted(column: pa.ChunkedArray, target: TableColumn, table_name: str) ->
         return column.cast(_ARROW_TYPES.get(target.base_type, pa.string()))
     if pa.types.is_timestamp(column.type):
         _check_moments(column, target, table_name)
+    if pa.types.is_date(column.type) and target.base_type == "Date":
+        _check_short_dates(column, target, table_name)
     wanted = _arrow_type(target.base_type)
     if wanted is None or wanted == column.type:
         return column
@@ -221,6 +225,16 @@ def _arrow_type(base_type: str) -> pa.DataType | None:
             pa.decimal128(precision, scale) if precision <= 38 else pa.decimal256(precision, scale)
         )
     return _ARROW_TYPES.get(base_type)
+
+
+def _check_short_dates(column: pa.ChunkedArray, target: TableColumn, table_name: str) -> None:
+    bounds = pc.call_function("min_max", [column.cast(pa.date32())])
+    for value in (bounds["min"].as_py(), bounds["max"].as_py()):
+        if value is not None and not _FIRST_SHORT_DATE <= value <= _LAST_SHORT_DATE:
+            raise ValueError(
+                f"The column {target.name} of {table_name} holds {value}, and its type Date "
+                "keeps 1970 to 2149 only. Change the column to Date32."
+            )
 
 
 def _check_moments(column: pa.ChunkedArray, target: TableColumn, table_name: str) -> None:

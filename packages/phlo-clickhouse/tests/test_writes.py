@@ -130,6 +130,13 @@ def test_an_existing_table_gets_new_columns_and_keeps_its_types() -> None:
         store.ensure_table(table_name="raw.orders", schema=schema)
 
 
+def test_an_older_table_keeps_its_date_column() -> None:
+    store = FakeServer([("born", "Nullable(Date)", "")])
+    store.ensure_table(table_name="raw.people", schema=pa.schema([("born", pa.date32())]))
+    assert not [statement for statement in store.did if statement.startswith("ALTER")]
+    assert _fit("born", "Date", [date(1990, 5, 1)])["born"].to_pylist() == [date(1990, 5, 1)]
+
+
 def test_columns_keep_what_the_schema_says() -> None:
     schema = pa.schema(
         [
@@ -184,6 +191,7 @@ def test_values_arrive_as_they_are() -> None:
         ("Int64", [1, None], "cannot be empty, and 1 rows"),
         ("Int8", [300], "is Int8, and the data holds int64"),
         ("Int64", ["a"], "is Int64, and the data holds string"),
+        ("Date", [date(1955, 3, 2)], "keeps 1970 to 2149 only"),
         ("DateTime64(6, 'UTC')", [datetime(1755, 1, 1, tzinfo=UTC)], "from 1900 to 2299"),
     ],
 )

@@ -25,6 +25,8 @@ def _protected_main(monkeypatch: pytest.MonkeyPatch) -> None:
         "SHOW COLUMNS FROM orders",
         "EXPLAIN SELECT 1",
         "EXPLAIN DELETE FROM orders",
+        "EXPLAIN ANALYZE SELECT 1",
+        "/* slow? */ explain analyze -- why\n verbose SELECT * FROM orders",
     ],
 )
 def test_reading_main_is_allowed(sql: str) -> None:
@@ -36,6 +38,9 @@ def test_reading_main_is_allowed(sql: str) -> None:
     [
         "DELETE FROM orders",
         "EXPLAIN ANALYZE DELETE FROM orders",
+        "EXPLAIN ANALYZE VERBOSE INSERT INTO orders SELECT 1",
+        "EXPLAIN ANALYZE SELECT * FROM TABLE(system.query(query => 'DELETE FROM orders'))",
+        "EXPLAIN ANALYZE EXPLAIN ANALYZE DELETE FROM orders",
         "CREATE SCHEMA raw",
         "SELECT * FROM TABLE(system.query(query => 'DELETE FROM orders'))",
         "SELECT 1; DELETE FROM orders",

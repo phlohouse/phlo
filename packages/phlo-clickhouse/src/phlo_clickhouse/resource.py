@@ -372,7 +372,7 @@ class ClickHouseResource(TableStore):
             if column is None:
                 # The rows that are there have no value for it.
                 changes.append(f"ADD COLUMN IF NOT EXISTS {name} Nullable({kind})")
-            elif column.base_type != kind:
+            elif column.base_type != kind and (column.base_type, kind) != ("Date", "Date32"):
                 raise PhloConfigError(
                     message=(
                         f"The column {item.name} of {table_name} is {column.base_type}, "

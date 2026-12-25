@@ -22,6 +22,7 @@ from phlo.capabilities.read_only_query import (
     unreadable_sql,
 )
 from phlo.config.project import get_default_environment_ref
+from phlo.sql_changes import table_sources
 from sqlglot import exp, parse
 from sqlglot.errors import SqlglotError
 
@@ -77,7 +78,7 @@ class ClickHouseReadOnlyQuery:
             raise ReadOnlyQueryInvalid(
                 "SQL mutations are not allowed, including inside query expressions."
             )
-        for table in statement.find_all(exp.Table):
+        for table in table_sources(statement, "clickhouse"):
             alias = table.args.get("alias")
             # A call such as file('x') can parse as a table with a column-alias list.
             if not isinstance(table.this, exp.Identifier) or (alias and alias.args.get("columns")):

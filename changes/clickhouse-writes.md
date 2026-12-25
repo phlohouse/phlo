@@ -12,5 +12,8 @@
 - phlo-clickhouse: dropped tables that cannot come back are not listed
 - phlo-clickhouse: a table preview names its column types
 
+### Changed
+- phlo-clickhouse: new tables keep decimals as `Decimal` and dates as `Date32`. In an older table, dates stay `Date`; a decimal column is `String` there, and the load says which `ALTER TABLE` changes it
+
 ### Removed
 - phlo-clickhouse: `CLICKHOUSE_HTTPS_PORT`, `CLICKHOUSE_TLS_CERT_FILE`, `CLICKHOUSE_TLS_KEY_FILE`, `CLICKHOUSE_MAX_MEMORY_USAGE` and `CLICKHOUSE_MAX_SERVER_MEMORY_USAGE_RATIO`, which did nothing

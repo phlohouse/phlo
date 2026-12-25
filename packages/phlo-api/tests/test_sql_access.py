@@ -93,7 +93,10 @@ def test_a_function_that_could_read_any_table_is_refused(dialect, sql):
         ("SELECT joinGet('hr.pay', 'x', id) FROM raw.a", {"raw.a", "hr.pay"}),
         ("SELECT * FROM raw.a FINAL ARRAY JOIN tags", {"raw.a"}),
         # ClickHouse tells V from v.
-        ("WITH V AS (SELECT 1) SELECT * FROM v", {"default.v"}),
+        ("WITH V AS (SELECT 1) SELECT * FROM v", {"lake.v"}),
+        # A bare name is in the project's database, and `default` is another one.
+        ("SELECT * FROM orders JOIN lake.pay USING (id)", {"lake.orders", "lake.pay"}),
+        ("SELECT * FROM default.orders", {"default.orders"}),
     ],
 )
 def test_clickhouse_names_tables_in_other_places_too(sql, tables):

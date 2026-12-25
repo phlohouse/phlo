@@ -2,16 +2,25 @@
 
 from __future__ import annotations
 
+import re
+
 from phlo.cli.sql import first_sql_verb, runs_what_it_explains
 from phlo.plugins.observatory_settings import get_operational_settings
 from sqlglot import exp, parse
 from sqlglot.errors import ParseError
+
+_BLANK = r"(?:\s|--[^\n]*\n|/\*.*?\*/)"
+_EXPLAIN_ANALYZE = re.compile(
+    rf"{_BLANK}*EXPLAIN{_BLANK}+ANALYZE{_BLANK}+(?:VERBOSE{_BLANK}+)?", re.IGNORECASE | re.DOTALL
+)
 
 
 def require_governed_sql(sql: str, *, ref: str | None, catalog: str | None) -> None:
     """Allow reads and provably branch-scoped writes when main is protected."""
     if not get_operational_settings().protect_main:
         return
+    if explained := _EXPLAIN_ANALYZE.match(sql):
+        sql = sql[explained.end() :]  # It runs the statement, so that one's rules count.
     try:
         statements = [item for item in parse(sql, read="trino") if item is not None]
     except ParseError as exc:

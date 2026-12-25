@@ -22,7 +22,9 @@ from phlo.sql_literals import with_exact_decimals
 
 MAX_SQL_BYTES = 64 * 1024
 # Where an engine looks for a table that a query names without its schema.
-_DEFAULT_SCHEMA = {"duckdb": "main", "clickhouse": "default"}
+_DEFAULT_SCHEMA = {"duckdb": "main"}
+# Dialects without schemas: the catalogue is the database that such a table is in.
+_CATALOG_IS_SCHEMA = frozenset({"clickhouse"})
 # Dialects in which `V` and `v` are two names.
 _CASE_COUNTS = frozenset({"clickhouse"})
 _FILES = (".parquet", ".csv", ".json", ".ndjson", ".xlsx")
@@ -70,7 +72,7 @@ def tables_read(sql: str, *, dialect: str, catalog: str) -> set[str]:
     return {
         table_name(table, dialect=dialect, catalog=catalog)
         for statement in _parse(sql, dialect)
-        for table in _sources(statement, dialect)
+        for table in table_sources(statement, dialect)
         if not is_cte(table, dialect=dialect)
     }
 
@@ -92,7 +94,7 @@ def refuse_table_functions(statement: exp.Expr) -> None:
             raise ReadOnlyQueryInvalid("Table functions are not allowed.")
 
 
-def _sources(statement: exp.Expr, dialect: str) -> list[exp.Table]:
+def table_sources(statement: exp.Expr, dialect: str) -> list[exp.Table]:
     """Every table that ``statement`` names, wherever the dialect lets it stand."""
     refuse_table_functions(statement)
     found = list(statement.find_all(exp.Table))
@@ -160,7 +162,7 @@ def read_change(
     becomes = _new_name(statement, target, names)
     reads = {
         names.table(table)
-        for table in _sources(statement, dialect)
+        for table in table_sources(statement, dialect)
         if table is not target and not _names_the_new(table) and not is_cte(table, dialect=dialect)
     }
     filled_by = statement.expression if kind == "create_table" else None
@@ -418,7 +420,7 @@ def table_name(table: exp.Table, *, dialect: str, catalog: str) -> str:
     """The ``schema.name`` of a table, however the query spells it."""
     if not isinstance(table.this, exp.Identifier):
         raise ReadOnlyQueryInvalid("Table functions are not allowed.")
-    default = _DEFAULT_SCHEMA.get(dialect, "")
+    default = catalog if dialect in _CATALOG_IS_SCHEMA else _DEFAULT_SCHEMA.get(dialect, "")
     schema = table.db
     if schema.lower() == catalog.lower() and not table.catalog and default:
         # DuckDB reads lake.orders as the table orders of the catalogue lake.
