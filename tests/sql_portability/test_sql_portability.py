@@ -328,3 +328,21 @@ def test_a_name_that_only_one_engine_has_to_quote_is_no_issue() -> None:
     sql = "select country from default.orders"
     assert check_sql(sql, read="duckdb", write="trino") == []
     assert check_sql(sql, read="trino", write="duckdb") == []
+
+
+def test_what_is_in_a_jinja_comment_stays_there() -> None:
+    sql = "{# old: {{ ref('gone') }} {{ config(alias='x') }} #}\nselect nvl(a, 0) as a from t\n"
+
+    ported = port_sql(sql, read="snowflake", write="trino").sql
+
+    assert ported is not None
+    assert "{# old: {{ ref('gone') }} {{ config(alias='x') }} #}" in ported
+    assert ported.count("{{") == 2
+
+
+def test_a_quote_in_a_string_runs_on_an_engine_that_only_doubles_quotes() -> None:
+    assert check_sql("select 'it''s' as a", read="snowflake", write="duckdb") == []
+
+    escaped = port_sql("select 'it\\'s' as a", read="snowflake", write="duckdb")
+
+    assert escaped.sql is not None and "'it''s'" in escaped.sql
