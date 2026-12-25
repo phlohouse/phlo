@@ -94,6 +94,13 @@ def check_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
     return policies
 
 
+def hides_columns(project_config: Mapping[str, Any]) -> bool:
+    """Whether the selected query engine can apply ``access_policies``."""
+    discover_capabilities()
+    enforcers = {spec.name for spec in get_capability_registry().list(CAPABILITY)}
+    return selected_query_engine(project_config) in enforcers
+
+
 def plan_access_change(root: Path, changes: Sequence[AccessChange]) -> AccessPlan:
     """Work out a change of access, and have the query engine agree to what it hides.
 

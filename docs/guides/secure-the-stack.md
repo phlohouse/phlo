@@ -187,6 +187,8 @@ access_policies:
     row_filter: "region = 'EU'"
 ```
 
+If you do not know which columns to hide, ask Phlo. `uv run phlo authz personal-data`, or the page **Personal data** in Observatory, lists columns that [look like personal data](../reference/access-policies.md#find-personal-data) and that everyone can read. You decide about each.
+
 On a lake, this one lets the Trino user `consumer_a` see only the tables listed. Tables you add later stay hidden from them:
 
 ```yaml

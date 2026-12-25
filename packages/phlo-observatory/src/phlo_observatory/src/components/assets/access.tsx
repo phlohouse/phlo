@@ -406,11 +406,14 @@ export function AccessTab({
   data,
   opened,
   queries,
+  children,
 }: {
   asset: ApiAssetDetail
   data: TableAccess | null
   opened: ApiAssetUsage | null
   queries: ApiAssetQueryUsage | null
+  /** What else there is to decide about who sees it. */
+  children?: React.ReactNode
 }) {
   const hides = data?.status === 'protected'
   return (
@@ -419,6 +422,7 @@ export function AccessTab({
         {data ? (
           <>
             <AccessSummary data={data} />
+            {children}
             {hides ? (
               <>
                 <ColumnTable

@@ -66,6 +66,7 @@ These pages are mostly for administrators.
 | **Backups** | [Make a backup](../guides/back-up-and-restore.md), check it, put it back, or make one every day |
 | **Storage** | See what takes up space, and [tidy tables](../guides/maintain-a-table.md) |
 | **People and access** | [Give people roles](auth-and-access.md#change-who-may-do-what), make roles, and make tokens for programs. Pick a person to see what they can do |
+| **Personal data** | See which columns [look like personal data](access-policies.md#find-personal-data) and are open to everyone. Hide each one, or say that it is not personal data |
 | **Passwords and keys** | See how old each password is and what reads it, and [change it](../guides/manage-secrets.md) |
 | **Audit log** | See who changed what, and save the list as a CSV file. It is empty until you [turn it on](auth-and-access.md#record-who-did-what) |
 | **Settings** | Change the settings that people change most. See [Configuration](configuration.md#change-a-setting) |
