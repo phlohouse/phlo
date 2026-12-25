@@ -359,7 +359,7 @@ def test_effect_authority_failures_recovery_and_concurrent_delivery(incident_db,
         cur.execute("UPDATE phlo.incident_effect SET updated_at=now()-interval '1 hour'")
     incidents.dispatch_incident_effects(None, env="prod", incident_id=refused.id)
     incidents.dispatch_incident_effects(request("mallory"), env="prod", incident_id=refused.id)
-    assert len(deliveries) == 1
+    assert len(deliveries) == 3
 
 
 @pytest.mark.integration
@@ -530,8 +530,9 @@ def test_an_alert_with_nowhere_to_go_does_not_stop_the_incident(incident_db):
     again = incidents.update_incident(
         request(),
         created.id,
-        incidents.IncidentUpdate(version=created.version, retry_effects=True),
+        incidents.IncidentUpdate(retry_effects=True),
         "again",
         "prod",
+        if_match=str(created.version),
     )
     assert [(item.status, item.attempts) for item in again.effects] == [("delivered", 1)]

@@ -1,8 +1,9 @@
 /** Defines the incident detail route and loads its timeline and follow-ups. */
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { shortIncidentId } from '@/lib/incident-id'
 import { getIncidentDetail } from '@/lib/data/api/incidents'
 import { PageHeader } from '@/components/phlo/page'
+import { Missing } from '@/components/phlo/states'
 import { IncidentDetail } from '@/components/incidents/detail'
 import { IncidentActions } from '@/components/incidents/header-actions'
 
@@ -19,6 +20,12 @@ export const Route = createFileRoute('/_app/incidents/$incidentId')({
       },
     ],
   }),
+  notFoundComponent: () => (
+    <Missing
+      title="There is no such incident"
+      action={<Link to="/incidents">See all incidents</Link>}
+    />
+  ),
   component: IncidentPage,
 })
 

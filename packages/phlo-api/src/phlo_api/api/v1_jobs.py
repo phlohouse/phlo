@@ -1709,7 +1709,7 @@ async def v1_schedule_action(
 # A run waiting for its turn can be cancelled as well as one at work.
 _ACTION_STATUSES = {
     "cancel": frozenset({"QUEUED", "STARTING", "STARTED"}),
-    "retry": frozenset({"FAILURE"}),
+    "retry": frozenset({"FAILURE", "CANCELED"}),
 }
 
 
@@ -1776,7 +1776,8 @@ async def _act_on_run(
                 run_id,
                 {
                     "dry_run": False,
-                    "strategy": "FROM_FAILURE",
+                    # Nothing failed in a cancelled run, so there is no failure to start from.
+                    "strategy": "FROM_FAILURE" if run.status == "FAILURE" else "ALL_STEPS",
                     "idempotency_key": payload.idempotency_key,
                     "tags": {"environment": env, "phlo/ref": target.nessie_ref},
                 },

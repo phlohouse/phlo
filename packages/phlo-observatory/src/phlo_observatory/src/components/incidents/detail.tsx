@@ -2,7 +2,8 @@
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
 import { dayAndClock, useTimeZone } from '@/lib/time'
-import { counted, tableName } from '@/lib/words'
+import { counted, listed, tableName } from '@/lib/words'
+import { deliveries } from '@/components/incidents/events'
 import { FollowUps } from '@/components/incidents/follow-ups'
 import { IncidentHistory } from '@/components/incidents/history'
 import {
@@ -219,7 +220,6 @@ function whereFrom(timeline: Detail['timeline'], env: string): Array<Fact> {
     'branch',
     'branch_name',
     'source_ref',
-    'source',
     'ref',
   ])
   const job = incidentEvidenceValue(timeline, ['job', 'job_name', 'pipeline'])
@@ -318,17 +318,16 @@ function About({
   )
 }
 
-const deliveries = {
-  notification: {
-    delivered: 'People were told',
-    failed: 'Nobody could be told',
-    waits: 'phlo is telling people',
-  },
-  pause: {
-    delivered: 'The tables that use it are paused',
-    failed: 'The tables that use it could not be paused',
-    waits: 'phlo is pausing the tables that use it',
-  },
+type Effect = IncidentRecord['effects'][number]
+
+/** How it went, or that there was nothing to do. */
+function effectWords({ kind, status, schedules }: Effect) {
+  const known = status === 'delivered' || status === 'failed'
+  if (kind === 'pause' && status === 'delivered')
+    return schedules?.length
+      ? `Paused: ${listed(schedules.map(formatJobLabel), schedules.length)}`
+      : 'There was nothing to pause: no gold table with a schedule is built from it'
+  return deliveries[kind][known ? status : 'waits']
 }
 
 function Sent({
@@ -346,7 +345,6 @@ function Sent({
       <Lines label="What phlo did">
         {effects.map((effect) => {
           const { status } = effect
-          const known = status === 'delivered' || status === 'failed'
           return (
             <React.Fragment key={effect.id}>
               <Line
@@ -367,7 +365,7 @@ function Sent({
                     : null
                 }
               >
-                {deliveries[effect.kind][known ? status : 'waits']}
+                {effectWords(effect)}
               </Line>
               {effect.error ? (
                 <li>

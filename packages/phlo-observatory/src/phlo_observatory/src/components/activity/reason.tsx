@@ -1,5 +1,5 @@
 /** Says in words why loads failed. */
-import { standingJobs } from '@/lib/reasons'
+import { missingWords, standingJobs } from '@/lib/reasons'
 import { formatJobLabel } from '@/lib/utils'
 import {
   are,
@@ -20,10 +20,12 @@ export function stoppedTables(
   reason: FailureReason,
   stopped: number,
   files = filesIn(reason),
+  /** Whose tables to count. */
+  teams = reason.teams,
 ) {
-  if (stopped <= 3 && reason.affected.length >= stopped)
-    return listed(reason.affected.slice(0, stopped).map(tableName))
-  const teams = reason.teams
+  const names = teams.flatMap((team) => team.names).toSorted()
+  if (stopped <= 3 && names.length >= stopped)
+    return listed(names.slice(0, stopped).map(tableName))
   const where =
     teams.length > 1
       ? ` in ${counted(teams.length, 'team')}`
@@ -85,6 +87,7 @@ export function reasonStory(
 ) {
   return [
     stopped ? tableStory(reason, stopped) : '',
+    reason.missing_count ? `Still missing: ${missingWords(reason)}.` : '',
     jobs.length ? jobStory(jobs) : '',
   ]
     .filter(Boolean)

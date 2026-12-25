@@ -192,6 +192,21 @@ export class PhloApiError extends Error {
   }
 }
 
+/** The answer about one thing, or the page that says it does not exist. */
+export async function orNotFound<T>(request: Promise<T>) {
+  try {
+    return await request
+  } catch (error) {
+    if (error instanceof PhloApiError && error.status === 404)
+      // The router knows a missing thing by this mark.
+      throw Object.assign(new Error(error.message), {
+        isNotFound: true,
+        data: error.message,
+      })
+    throw error
+  }
+}
+
 /** Optional reads may fail independently; identity and permission failures may not. */
 export async function optionalRead<T>(request: Promise<T>) {
   try {

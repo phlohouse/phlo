@@ -83,6 +83,18 @@ export function HeldTables({
       cell: (table) => (table.kind === 'file' ? '' : number(table.uses)),
     },
   ]
+  if (tables.some(({ missing }) => missing.length))
+    columns.splice(3, 0, {
+      key: 'missing',
+      head: 'Still missing',
+      width: '150px',
+      title: (table) =>
+        table.missing.map(({ partition }) => partition).join(', ') || undefined,
+      cell: ({ missing }) =>
+        missing.length > 1
+          ? `${missing[0].partition} and ${number(missing.length - 1)} more`
+          : (missing[0]?.partition ?? ''),
+    })
   if (tables.some(({ description }) => description))
     columns.push({
       key: 'about',

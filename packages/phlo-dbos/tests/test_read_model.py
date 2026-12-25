@@ -188,6 +188,7 @@ def test_a_waiting_launch_is_cancelled_by_the_worker(shop, published, monkeypatc
     worker.Launcher(shop.store, shop.locks, 4).tick()
     assert ask(published.get_run(launched.run_id)).status == "CANCELED"
     assert "wrong day" in ask(published.run_events(launched.run_id))[-1].message
+    assert ask(published.retry(launched.run_id)).tags["phlo/retry_of"] == launched.run_id
     with pytest.raises(OrchestratorActionRefused, match="already ended"):
         ask(published.cancel(launched.run_id))
 

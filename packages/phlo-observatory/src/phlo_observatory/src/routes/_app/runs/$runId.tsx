@@ -1,14 +1,14 @@
 /** One run on a page of its own, with all of its log. */
 import * as React from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { getRunPage } from '@/lib/data/api/activity'
-import { clock, useTimeZone } from '@/lib/time'
+import { moment, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { StateBadge, runName } from '@/components/activity/run-list'
 import { RunLog } from '@/components/activity/run-lines'
 import { RunView, runTitle } from '@/components/activity/run'
 import { PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
+import { Missing, PageSkeleton } from '@/components/phlo/states'
 import { Pane } from '@/components/ui/split'
 
 export const Route = createFileRoute('/_app/runs/$runId')({
@@ -21,6 +21,14 @@ export const Route = createFileRoute('/_app/runs/$runId')({
     ],
   }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: () => (
+    <Missing
+      title="There is no such run"
+      action={<Link to="/runs">See all runs</Link>}
+    >
+      phlo keeps runs for 30 days, so it can be older than that.
+    </Missing>
+  ),
   component: RunPage,
 })
 
@@ -36,7 +44,7 @@ function RunPage() {
     <>
       <PageHeader
         crumbs={[{ label: 'Runs', to: '/runs' }]}
-        title={`${runTitle(story)}, ${clock(run.started_at ?? run.created_at, zone)}`}
+        title={`${runTitle(story)}, ${moment(run.started_at ?? run.created_at, zone, page.observed_at)}`}
         meta={<StateBadge state={run.state} />}
       />
       <Pane>

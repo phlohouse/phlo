@@ -1,7 +1,7 @@
 /** Validates and executes incident, follow-up, and subscription operations. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { environmentSchema, phloApi } from './client'
+import { environmentSchema, orNotFound, phloApi } from './client'
 import { getAssetDetail } from './assets'
 import { runSchema } from './pipelines'
 
@@ -31,6 +31,8 @@ export const incidentSchema = z.object({
         status: z.enum(['pending', 'delivering', 'delivered', 'failed']),
         attempts: z.number().int(),
         error: z.string().nullable(),
+        /** What a pause is for. Null for a notification. */
+        schedules: z.array(z.string()).nullable(),
       }),
     )
     .default([]),
@@ -184,7 +186,9 @@ export const getIncidentDetail = createServerFn({ method: 'GET' })
   .handler(async ({ data: { env, id } }) => {
     const encoded = encodeURIComponent(id)
     const [incident, timeline, followUps] = await Promise.all([
-      phloApi(`api/v1/incidents/${encoded}?env=${env}`, incidentSchema),
+      orNotFound(
+        phloApi(`api/v1/incidents/${encoded}?env=${env}`, incidentSchema),
+      ),
       phloApi(
         `api/v1/incidents/${encoded}/timeline?env=${env}`,
         timelineSchema,
