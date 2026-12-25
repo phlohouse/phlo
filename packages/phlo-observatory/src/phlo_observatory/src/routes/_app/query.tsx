@@ -272,7 +272,7 @@ function Asking({
       />
       <DeleteDialog
         name={tab.saved?.name ?? tab.name}
-        shared={tab.saved?.scope !== 'user' && saving.personal}
+        shared={tab.saved?.scope === 'workspace'}
         open={dialog === 'delete'}
         onClose={onClose}
         onDelete={() => void remove()}

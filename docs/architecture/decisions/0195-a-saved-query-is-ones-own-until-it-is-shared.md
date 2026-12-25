@@ -16,7 +16,7 @@ Every saved query was for everyone, and whoever had the right to write could cha
 1. **There are two kinds.** A query has the scope `user` or `workspace`, and the name of who saved it first.
 2. **A new query is one's own.** Sharing is a step that somebody takes, because taking back what others already saw is harder.
 3. **Nobody else sees a `user` query**, administrators included. The API answers as if it did not exist. The audit log has a digest of its SQL and not the text, as for every query.
-4. **Saving one's own takes the right to run queries** (`dataset.query`). Saving, changing or deleting one of the workspace takes `object.write`, as before.
+4. **Saving one's own takes the right to run queries** (`dataset.query`). Saving, changing or deleting one of the workspace takes `object.write`, as before. A token that names its scopes needs `project:write` for either, so that one for reading changes nothing that its owner saved.
 5. **Sharing moves the query**, and does not copy it, so there is one text to keep right. Only its owner can take it back. Others can save a copy of their own.
 6. **Without sign-in there is one list.** Everyone is the same user there, so a query cannot be kept from anybody, and phlo does not pretend that it is.
 7. **Names and the limit of 100 count per list**: each person's own, and the workspace's. A name that is taken in somebody else's list is not given away.

@@ -840,6 +840,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             CanonicalAction.DATASET_QUERY.value,
             CanonicalAction.DATASET_WRITE.value,
         ),
+        # A token that names its scopes is not a person at the Query page. One for reading must
+        # not change what its owner saved.
         scope="project:write",
     ),
     *_specs(
