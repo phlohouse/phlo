@@ -12376,7 +12376,7 @@
         {
           "default": true,
           "envvar": null,
-          "help": "Check that constraints are defined.",
+          "help": "Suggest constraints for number columns without any.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -12394,7 +12394,7 @@
         {
           "default": true,
           "envvar": null,
-          "help": "Check that fields have descriptions.",
+          "help": "Suggest descriptions for columns without one.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

@@ -99,7 +99,7 @@ def _forward(
             else settings
         )
         adapter, environment = adapter_invocation(
-            None, effective, infer=False, discover=True, binary=workspace.binary
+            None, effective, infer=False, discover=True, binary=workspace.binary, ref=ref
         )
     asks = command in {"plan", "run"} and any(
         uses_ai_functions(workspace, model) for model in workspace.models
@@ -358,6 +358,7 @@ def test_cmd(select: tuple[str, ...], ref: str | None, adapter: str | None, as_j
         as_json=as_json,
         include_adapter=True,
         adapter_override=adapter,
+        ref=ref,
     )
 
 

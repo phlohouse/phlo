@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from phlo.capabilities import (
     AssetCheckSpec,
@@ -20,6 +21,7 @@ from phlo.capabilities import (
 from phlo.capabilities.registry import check_asset_key
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_sla
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
@@ -132,6 +134,7 @@ def phlo_pandera(
 
         _register_schema_checks(
             schema_checks,
+            func,
             sql_query,
             asset_key_value,
             full_table,
@@ -431,11 +434,38 @@ def _register_quality_checks(
             tags=dict(contract_tags),
             table=bind_table,
         )
-        register_capability("check", quality_spec)
+        _register_check(quality_spec, func)
+
+
+# The file that declared each check's function, kept with the function itself.
+_DECLARED_IN: WeakKeyDictionary[Callable, str] = WeakKeyDictionary()
+
+
+def _register_check(spec: AssetCheckSpec, func: Callable) -> None:
+    """Register a check, unless another file's function already has its name on that table.
+
+    The later one would take the place of the first, which would then never run.
+    A module that is imported again replaces its own checks.
+    """
+    source = getattr(getattr(func, "__code__", None), "co_filename", None)
+    if source and spec.fn is not None:
+        _DECLARED_IN[spec.fn] = source
+    for existing in get_capability_registry().list("check"):
+        if (existing.asset_key, existing.name) != (spec.asset_key, spec.name):
+            continue
+        other = _DECLARED_IN.get(existing.fn) if existing.fn is not None else None
+        if source and other and other != source:
+            raise PhloConfigError(
+                message=f"Two checks of {spec.asset_key} are named {spec.name!r}, "
+                f"in {other} and {source}",
+                suggestions=["Give one of the two functions another name"],
+            )
+    register_capability("check", spec)
 
 
 def _register_schema_checks(
     schema_checks: list[SchemaCheck],
+    func: Callable,
     sql_query: str,
     asset_key_value: str,
     full_table: bool,
@@ -448,6 +478,8 @@ def _register_schema_checks(
     bind_table: str | None,
 ) -> None:
     if schema_checks:
+        # A load's own schema check has the plain name, and both must run.
+        check_name = f"{PANDERA_CONTRACT_CHECK_NAME}_{getattr(func, '__name__', 'quality_check')}"
 
         def pandera_contract_check(runtime: RuntimeContext) -> CheckResult:
             """Run schema-based checks against the scoped partition and emit a CheckResult."""
@@ -497,7 +529,7 @@ def _register_schema_checks(
                 event_metadata = _contract_metadata(contract)
                 event_metadata.update({"reason": "query_failed", "error": str(exc), "table": table})
                 emitter.emit_result(
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     passed=False,
                     severity="error",
                     check_type="pandera",
@@ -505,7 +537,7 @@ def _register_schema_checks(
                 )
                 return CheckResult(
                     passed=False,
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     asset_key=bound_key,
                     severity="error",
                     metadata={
@@ -531,7 +563,7 @@ def _register_schema_checks(
                 event_metadata["note"] = "no_data"
                 event_metadata["table"] = table
                 emitter.emit_result(
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     passed=True,
                     check_type="pandera",
                     metadata=event_metadata,
@@ -544,7 +576,7 @@ def _register_schema_checks(
                 )
                 return CheckResult(
                     passed=True,
-                    check_name=PANDERA_CONTRACT_CHECK_NAME,
+                    check_name=check_name,
                     asset_key=bound_key,
                     metadata={
                         **contract.to_metadata(),
@@ -583,7 +615,7 @@ def _register_schema_checks(
             event_metadata["schemas"] = schema_names
             event_metadata["table"] = table
             emitter.emit_result(
-                check_name=PANDERA_CONTRACT_CHECK_NAME,
+                check_name=check_name,
                 passed=all_passed,
                 severity=severity,
                 check_type="pandera",
@@ -609,14 +641,14 @@ def _register_schema_checks(
             )
             return CheckResult(
                 passed=all_passed,
-                check_name=PANDERA_CONTRACT_CHECK_NAME,
+                check_name=check_name,
                 asset_key=bound_key,
                 severity=severity,
                 metadata={**contract.to_metadata(), "schemas": schema_names},
             )
 
         pandera_spec = AssetCheckSpec(
-            name=PANDERA_CONTRACT_CHECK_NAME,
+            name=check_name,
             asset_key=asset_key_value,
             fn=pandera_contract_check,
             blocking=blocking,
@@ -624,7 +656,7 @@ def _register_schema_checks(
             tags=dict(contract_tags),
             table=bind_table,
         )
-        register_capability("check", pandera_spec)
+        _register_check(pandera_spec, func)
 
 
 def get_quality_checks() -> list[AssetCheckSpec]:

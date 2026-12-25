@@ -25,13 +25,13 @@ logger = get_logger(__name__)
     "--check-constraints/--no-check-constraints",
     default=True,
     show_default=True,
-    help="Check that constraints are defined.",
+    help="Suggest constraints for number columns without any.",
 )
 @click.option(
     "--check-descriptions/--no-check-descriptions",
     default=True,
     show_default=True,
-    help="Check that fields have descriptions.",
+    help="Suggest descriptions for columns without one.",
 )
 @json_option
 def validate_schema(
@@ -42,8 +42,9 @@ def validate_schema(
 ):
     """Check a Pandera schema file.
 
-    Checks DataFrameModel syntax, field descriptions, constraints, and type
-    annotations; exits 0 when valid and 1 when issues are found.
+    Exits 0 when every DataFrameModel in the file builds a schema, and 1 when
+    one does not. Missing descriptions and constraints are suggestions: they
+    are listed, and do not make a schema invalid.
 
     Example:
         ```bash
@@ -111,7 +112,9 @@ def validate_schema(
 
     # Summary
     if all_valid:
-        console.print("\n[bold green]✓ All schemas are valid![/bold green]")
+        suggestions = sum(len(result["warnings"]) for result in results)
+        listed = f", with {suggestions} suggestion(s) above" if suggestions else ""
+        console.print(f"\n[bold green]✓ All schemas are valid{listed}[/bold green]")
     else:
         console.print("\n[bold yellow]⚠ Some issues found (see above)[/bold yellow]")
         sys.exit(1)

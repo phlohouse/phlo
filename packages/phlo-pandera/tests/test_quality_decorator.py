@@ -21,6 +21,7 @@ import pandera.pandas as pa
 import pytest
 from phlo.capabilities import RuntimeRouting
 from phlo.contracts import SLA
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_pandera import (
@@ -1297,3 +1298,37 @@ def test_rules_take_a_reference_to_an_asset():
             SimpleNamespace(run_id="r", partition_key=None, resources={"duckdb": connection})
         )
     assert result.passed, result.metadata
+
+
+def test_every_schema_check_of_a_table_is_kept():
+    class Ids(pa.DataFrameModel):
+        id: int
+
+    def one():
+        pass
+
+    def two():
+        pass
+
+    for func in (one, two):
+        phlo_pandera("raw.orders", [SchemaCheck(schema=Ids)])(func)
+
+    # The name without a function is the one of the load's own schema.
+    assert [spec.name for spec in get_quality_checks()] == [
+        "pandera_contract_one",
+        "pandera_contract_two",
+    ]
+
+
+def test_two_files_cannot_give_one_check_name_to_a_table():
+    def checks_of(path: str):
+        namespace: dict = {}
+        exec(compile("def checks():\n    pass\n", path, "exec"), namespace)  # noqa: S102  # reason: two source files
+        return namespace["checks"]
+
+    declare = phlo_pandera("raw.orders", [CountCheck(min_rows=1)])
+    declare(checks_of("workflows/a.py"))
+    declare(checks_of("workflows/a.py"))
+
+    with pytest.raises(PhloConfigError, match=r"named 'checks', in workflows/a.py and"):
+        declare(checks_of("workflows/b.py"))
