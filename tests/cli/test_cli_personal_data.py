@@ -14,6 +14,7 @@ from click.testing import CliRunner
 from phlo.application import discovery
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalogRelations,
+    ReadOnlyQueryInvalid,
     ReadOnlyQueryRejected,
 )
 from phlo.cli.commands import personal_data as command
@@ -32,6 +33,8 @@ class _Engine:
         return "lake"
 
     def validate(self, sql: str, _scope: str) -> str:
+        if "barred" in sql:
+            raise ReadOnlyQueryInvalid("No.")
         return sql
 
     def catalog_relations(self, _scope: str) -> ReadOnlyCatalogRelations:
@@ -60,6 +63,7 @@ def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     database.execute("CREATE TABLE stock.items (name VARCHAR, supplier_phone VARCHAR)")
     database.execute("CREATE TABLE stock.locked (email VARCHAR)")
+    database.execute("CREATE TABLE stock.barred (id INTEGER)")
     engine = SimpleNamespace(name="example", engine=_Engine(database), scope="lake", env="dev")
     monkeypatch.setattr(discovery, "discover_capabilities", lambda: None)
     monkeypatch.setattr(run, "resolve_semantic_engine", lambda _env: engine)
@@ -84,7 +88,7 @@ def test_it_goes_by_names_and_values_and_shows_no_value(shop: Path) -> None:
         ("stock.items.supplier_phone", "phone"),
         ("stock.locked.email", "email"),
     }
-    assert data["not_read"] == ["stock.locked"]
+    assert data["not_read"] == ["stock.barred", "stock.locked"]
     hide = {one["column"]: one["hide_sql"] for one in data["columns"]}
     assert hide["birth_date"] == (
         "ALTER TABLE sales.customers ALTER COLUMN birth_date "

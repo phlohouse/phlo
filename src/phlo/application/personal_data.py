@@ -18,7 +18,9 @@ from typing import Any
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryBudget,
     ReadOnlyQueryEngine,
+    ReadOnlyQueryInvalid,
     ReadOnlyQueryLimitExceeded,
+    ReadOnlyQueryRejected,
 )
 from phlo.security.access_policy import AccessPolicies, parse_access_policies
 from phlo.security.not_personal import parse_not_personal
@@ -135,7 +137,11 @@ async def _some_rows(
         f"{_beginning(column, kind)} AS c{at}" for at, (column, kind) in enumerate(columns.items())
     )
     source = ".".join(_in_engine(part) for part in table.split("."))
-    sql = engine.validate(f"SELECT {selected} FROM {source}", scope)
+    try:
+        sql = engine.validate(f"SELECT {selected} FROM {source}", scope)
+    except ReadOnlyQueryInvalid as exc:
+        # Nobody wrote this query, so it is one more reason why a table cannot be read.
+        raise ReadOnlyQueryRejected(f"The query engine does not allow it: {exc}") from exc
     for rows in _FEWER_ROWS:
         budget = ReadOnlyQueryBudget(
             rows=rows,

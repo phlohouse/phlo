@@ -408,13 +408,13 @@ def _leaves(values: Iterable[Any]) -> Iterable[str]:
 def words_of(name: str) -> list[str]:
     """The words in ``customerEmail``, ``CUSTOMER_EMAIL`` or ``customer-email``."""
     words = [word.lower() for word in _WORDS.findall(name)]
-    return [part for word in words for part in _JOINED.get(word, word).split()]
+    return [part for word in words for part in _JOINED.get(_one(word), word).split()]
 
 
 def _one(word: str) -> str:
     """A word without the s of several."""
-    if word == "addresses":
-        return "address"
+    if word.endswith("addresses"):
+        return word.removesuffix("es")
     return word if len(word) < 4 or word.endswith(("ss", "us", "is")) else word.removesuffix("s")
 
 
