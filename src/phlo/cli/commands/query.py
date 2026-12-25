@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import getpass
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -115,6 +114,8 @@ def query_cmd(
 
 def _print(selected: Any, statement: str | None, result: dict[str, Any], output_json: bool) -> None:
     if output_json:
+        from phlo.orchestrators.results import json_safe
+
         click.echo(
             json_envelope(
                 data={
@@ -123,8 +124,7 @@ def _print(selected: Any, statement: str | None, result: dict[str, Any], output_
                     "env": selected.env,
                     "sql": statement,
                     "columns": result["columns"],
-                    # Engine values (dates, decimals) as JSON values.
-                    "rows": json.loads(json.dumps(result["rows"], default=str)),
+                    "rows": json_safe(result["rows"]),
                     "has_more": result["has_more"],
                 }
             )

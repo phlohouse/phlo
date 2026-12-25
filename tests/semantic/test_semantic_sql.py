@@ -51,3 +51,45 @@ def test_other_sql_is_left_alone(shop) -> None:
 def test_unsupported_semantic_sql_is_refused(shop, sql, message) -> None:
     with pytest.raises(SemanticQueryError, match=message):
         parse_semantic_sql(sql, shop)
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "GROUP BY status",
+        "GROUP BY region, orders.status",
+        "GROUP BY ROLLUP (region)",
+        "ORDER BY region NULLS FIRST",
+        "LIMIT 40 PERCENT",
+        "QUALIFY row_number() OVER () = 1",
+        "USING SAMPLE 1 ROWS",
+    ],
+)
+def test_a_clause_that_would_change_the_answer_is_not_left_out(shop, clause) -> None:
+    with pytest.raises(SemanticQueryError):
+        parse_semantic_sql(
+            f"SELECT region, revenue FROM semantic.metrics {clause}", shop, dialect="duckdb"
+        )
+    with pytest.raises(SemanticQueryError, match="DISTINCT ON"):
+        parse_semantic_sql(
+            "SELECT DISTINCT ON (region) region, revenue FROM semantic.metrics", shop
+        )
+
+
+def test_the_result_is_what_the_sql_says(shop, shop_db) -> None:
+    def rows(sql: str):
+        compiled = rewrite_semantic_sql(sql, shop, dialect="duckdb")
+        assert compiled is not None
+        found = shop_db.execute(compiled.sql)
+        names = [column[0] for column in found.description]
+        assert names == [column.name for column in compiled.columns]
+        return names, found.fetchall()
+
+    assert rows("SELECT region FROM semantic.metrics LIMIT 1 OFFSET 1") == (["region"], [("US",)])
+    # The columns come in the order of the SELECT.
+    assert rows(
+        "SELECT M.Order_Volume AS n, m.region FROM semantic.metrics AS m "
+        "WHERE m.Region = 'EU' GROUP BY m.region ORDER BY m.n"
+    ) == (["n", "region"], [(2, "EU")])
+    grouped = "SELECT order_volume AS n, region AS r FROM semantic.metrics GROUP BY "
+    assert rows(grouped + "r") == rows(grouped + "2") == rows(grouped + "ALL")

@@ -79,6 +79,25 @@ def column_names(sql: str) -> list[str]:
     return names
 
 
+def check_expression(sql: str, *, what: str) -> None:
+    """Refuse a definition that is no plain expression over the columns of one row."""
+    try:
+        found = sqlglot.parse_one(f"SELECT (\n{sql}\n)").expressions
+    except SqlglotError as exc:
+        raise SemanticQueryError(f"{what} is not valid SQL: {sql!r}") from exc
+    if (
+        len(found) != 1
+        or not isinstance(found[0], exp.Paren)
+        or isinstance(found[0].this, (exp.Alias, exp.Star))
+    ):
+        raise SemanticQueryError(f"{what} is not an expression: {sql!r}")
+    if found[0].find(exp.AggFunc, exp.Window, exp.Query) is not None:
+        raise SemanticQueryError(
+            f"{what} has an aggregate, a window function or a subquery in it: {sql!r}. "
+            "Say how to add rows up with the agg of a measure"
+        )
+
+
 def undbt(sql: str) -> str:
     """Rewrite dbt's ``{{ Dimension('a__b') }}`` filter syntax to plain names."""
     sql = _DBT_TIME_DIMENSION.sub(

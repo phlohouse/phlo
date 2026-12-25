@@ -12,6 +12,7 @@ from phlo.semantic import (
     SemanticQuery,
     SemanticQueryError,
     available_dimensions,
+    load_semantic_layer,
     resolve_dimension,
 )
 from phlo.semantic.compiler import build_dataset
@@ -125,3 +126,62 @@ def test_flattened_dataset_reproduces_the_metrics(shop, shop_db) -> None:
         dimensions=("region",),
     )
     assert rows == direct
+
+
+def test_a_count_is_zero_where_one_of_two_models_has_no_rows(shop_project, shop_db) -> None:
+    file = shop_project / "semantic" / "shop.yml"
+    layer_text = file.read_text().replace(
+        "agg: sum, expr: amount}\nmetrics:",
+        "agg: sum, expr: amount}\n      - {name: refund_rows, agg: count}\nmetrics:",
+    )
+    file.write_text(
+        layer_text
+        + "  - {name: refund_count, type: simple, measure: refund_rows}\n"
+        + '  - {name: kept_orders, type: derived, expr: "order_volume - refund_count"}\n'
+    )
+    layer = load_semantic_layer(shop_project)
+
+    rows = _rows(
+        layer, shop_db, metrics=("refund_count", "kept_orders", "refunded"), dimensions=("region",)
+    )
+
+    # A sum over nothing stays NULL, as in SQL.
+    assert rows == [("EU", 1, 1, Decimal("20.0")), ("US", 0, 1, None), (None, 0, 1, None)]
+
+
+def test_a_division_by_zero_in_a_derived_metric_is_null(shop_project, shop_db) -> None:
+    file = shop_project / "semantic" / "shop.yml"
+    file.write_text(
+        file.read_text()
+        + '  - {name: per_order, type: derived, expr: "1 / done", '
+        + "metrics: [{name: order_volume, alias: done, filter: \"orders__status = 'done'\"}]}\n"
+    )
+    rows = _rows(
+        load_semantic_layer(shop_project),
+        shop_db,
+        metrics=("per_order",),
+        dimensions=("orders__status",),
+    )
+    assert rows == [("done", pytest.approx(1 / 3)), ("open", None)]
+
+
+def test_a_foreign_key_keeps_the_values_its_table_does_not_know(shop, shop_db) -> None:
+    rows = _rows(shop, shop_db, metrics=("order_volume",), dimensions=("customer",))
+    assert (
+        rows
+        == shop_db.execute(
+            "SELECT customer_id, count(*) FROM marts.orders GROUP BY 1 ORDER BY 1"
+        ).fetchall()
+    )
+
+
+def test_a_dimension_named_like_an_entity_is_listed_under_its_own_name(shop_project) -> None:
+    file = shop_project / "semantic" / "shop.yml"
+    file.write_text(
+        file.read_text().replace("- {name: region}", "- {name: region}\n      - {name: order}")
+    )
+    layer = load_semantic_layer(shop_project)
+    names = available_dimensions(layer)
+    assert len(set(names)) == len(names)
+    assert resolve_dimension(layer, "customers__order").model.name == "customers"
+    assert "customers__order" in names
