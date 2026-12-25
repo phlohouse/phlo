@@ -29,7 +29,6 @@ from phlo_api.observatory_api.observatory_models import (
     ObservatoryHealth,
     ObservatoryOperation,
     ObservatoryResourceRef,
-    ObservatorySavedQueryRequest,
 )
 from phlo_api.observatory_api.observatory_operation_journal import (
     append_operation,
@@ -37,10 +36,6 @@ from phlo_api.observatory_api.observatory_operation_journal import (
     load_operation_journal,
     operation_from_action_result,
     record_action_result,
-)
-from phlo_api.observatory_api.observatory_saved_queries import (
-    load_saved_queries,
-    save_query,
 )
 
 
@@ -63,10 +58,7 @@ def test_forced_concurrent_writes_preserve_saved_queries_and_journal_records(
     def save(name: str) -> None:
         try:
             barrier.wait()
-            save_query(
-                tmp_path,
-                ObservatorySavedQueryRequest(name=name, sql="select * from raw.orders limit 1"),
-            )
+            mutate_collection(tmp_path, "v1_saved_queries", lambda items: [*items, {"id": name}])
         except BaseException as exc:  # pragma: no cover - asserted below
             failures.append(exc)
 
@@ -94,34 +86,16 @@ def test_forced_concurrent_writes_preserve_saved_queries_and_journal_records(
         thread.join()
 
     assert failures == []
-    assert {query.name for query in load_saved_queries(tmp_path)} == {"one", "two"}
+    assert {query["id"] for query in load_collection(tmp_path, "v1_saved_queries")} == {
+        "one",
+        "two",
+    }
     assert {operation.id for operation in load_operation_journal(tmp_path)} == {"op-one", "op-two"}
-
-
-def test_migrates_valid_legacy_json_once_without_cross_project_state(tmp_path: Path) -> None:
-    legacy_path = tmp_path / ".phlo/observatory/saved_queries.json"
-    legacy_path.parent.mkdir(parents=True)
-    legacy_bytes = b'{\n  "items": [{"id":"legacy","name":"Legacy","sql":"select * from raw.orders limit 1","branch":null,"created_at":"2026-01-01T00:00:00+00:00","updated_at":"2026-01-01T00:00:00+00:00","metadata":{}}]\n}\n'
-    legacy_path.write_bytes(legacy_bytes)
-
-    migrated = load_saved_queries(tmp_path)
-    other_project = tmp_path / "other"
-
-    assert [query.id for query in migrated] == ["legacy"]
-    assert legacy_path.read_bytes() == legacy_bytes
-    assert load_saved_queries(other_project) == []
-    service = get_settings_service()
-    assert service.get(SettingsScope.GLOBAL, state_namespace(tmp_path, "saved_queries")) is not None
-    assert (
-        service.get(SettingsScope.GLOBAL, state_namespace(other_project, "saved_queries"))
-        is not None
-    )
 
 
 @pytest.mark.parametrize(
     ("collection", "filename"),
     [
-        ("saved_queries", "observatory/saved_queries.json"),
         ("operation_journal", "observatory/operation_journal.json"),
         ("v1_saved_queries", "observatory/v1_saved_queries.json"),
         ("v1_audit_proposals", "observatory/v1_audit_proposals.json"),
@@ -161,9 +135,9 @@ def test_collection_rejects_corrupt_payload_without_replacing_it(
     tmp_path: Path, durable: bool, payload: dict
 ) -> None:
     service = get_settings_service()
-    namespace = state_namespace(tmp_path, "saved_queries")
+    namespace = state_namespace(tmp_path, "v1_saved_queries")
     state = {"schema_version": 1, **payload}
-    path = tmp_path / ".phlo/observatory/saved_queries.json"
+    path = tmp_path / ".phlo/observatory/v1_saved_queries.json"
     if durable:
         service.put(SettingsScope.GLOBAL, namespace, state)
     else:
@@ -171,9 +145,9 @@ def test_collection_rejects_corrupt_payload_without_replacing_it(
         path.write_text(json.dumps(payload), encoding="utf-8")
 
     with pytest.raises(StorageCorruptionError, match="durable state is unavailable"):
-        load_collection(tmp_path, "saved_queries")
+        load_collection(tmp_path, "v1_saved_queries")
     with pytest.raises(StorageCorruptionError, match="durable state is unavailable"):
-        mutate_collection(tmp_path, "saved_queries", lambda items: [])
+        mutate_collection(tmp_path, "v1_saved_queries", lambda items: [])
     if durable:
         assert service.get(SettingsScope.GLOBAL, namespace).settings == state
     else:
@@ -182,18 +156,15 @@ def test_collection_rejects_corrupt_payload_without_replacing_it(
 
 
 def test_malformed_legacy_json_is_preserved_and_never_replaced(tmp_path: Path) -> None:
-    path = tmp_path / ".phlo/observatory/saved_queries.json"
+    path = tmp_path / ".phlo/observatory/v1_saved_queries.json"
     path.parent.mkdir(parents=True)
     original = b"{ definitely not json"
     path.write_bytes(original)
 
     with pytest.raises(StorageCorruptionError, match="durable state is unavailable"):
-        load_saved_queries(tmp_path)
+        load_collection(tmp_path, "v1_saved_queries")
     with pytest.raises(StorageCorruptionError, match="durable state is unavailable"):
-        save_query(
-            tmp_path,
-            ObservatorySavedQueryRequest(name="new", sql="select * from raw.orders limit 1"),
-        )
+        mutate_collection(tmp_path, "v1_saved_queries", lambda items: [*items, {"id": "new"}])
 
     assert path.read_bytes() == original
 

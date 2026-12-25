@@ -279,6 +279,8 @@ class AskStore:
         now = datetime.now(UTC)
         before = min(now - timedelta(days=keep_days), month_start(now)).isoformat()
         words = (now - timedelta(days=keep_days)).isoformat()
+        if not (self._folder / _FILE).exists():
+            return
         with self._open() as db:
             db.execute("DELETE FROM asks WHERE asked_at < ?", (before,))
             db.execute(

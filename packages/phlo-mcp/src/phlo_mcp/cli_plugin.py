@@ -11,6 +11,7 @@ Exposes the phlo_mcp MCP server through phlo.plugins.base CLI plugin registratio
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tomllib
 from pathlib import Path
@@ -147,16 +148,16 @@ def prompts_cmd(output_json: bool) -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def install_cmd(client: str, enable_write_tools: bool, dry_run: bool, output_json: bool) -> None:
     """Print or write an MCP client configuration snippet."""
-    snippet = {"mcpServers": {"phlo": _server_launch(Path.cwd(), write_tools=enable_write_tools)}}
-    target = _client_config_target(client)
+    launch = _server_launch(Path.cwd(), write_tools=enable_write_tools)
+    target, key, entry = _client_config(client, launch)
     if not dry_run:
-        _write_client_config(target, snippet)
+        _write_client_config(target, key, entry)
     payload = {
         "client": client,
         "target": str(target),
         "dry_run": dry_run,
         "written": not dry_run,
-        "config": snippet,
+        "config": {key: {"phlo": entry}},
     }
     if output_json:
         click.echo(json_envelope(data=payload))
@@ -197,33 +198,45 @@ def _server_launch(start: Path, *, write_tools: bool = False) -> dict[str, Any]:
     return {"command": shutil.which("phlo") or "phlo", "args": serve}
 
 
-def _write_client_config(target: Path, snippet: dict[str, Any]) -> None:
+def _write_client_config(target: Path, key: str, entry: dict[str, Any]) -> None:
+    """Add phlo to the servers in the client's file, and leave its other settings alone."""
     target.parent.mkdir(parents=True, exist_ok=True)
     existing: dict[str, Any] = {}
-    if target.exists():
+    text = target.read_text(encoding="utf-8") if target.exists() else ""
+    if text.strip():
         try:
-            loaded = json.loads(target.read_text(encoding="utf-8"))
+            loaded = json.loads(text)
         except json.JSONDecodeError as exc:
-            raise click.ClickException(f"Cannot update invalid JSON config: {target}") from exc
+            raise click.ClickException(
+                f"Cannot update {target}, because it isn't plain JSON (it may have comments). "
+                f'Add this to it yourself: "{key}": {json.dumps({"phlo": entry})}'
+            ) from exc
         if isinstance(loaded, dict):
             existing = loaded
         else:
             raise click.ClickException(f"Cannot update non-object JSON config: {target}")
-    servers = existing.setdefault("mcpServers", {})
+    servers = existing.setdefault(key, {})
     if not isinstance(servers, dict):
-        raise click.ClickException(f"Cannot update config with non-object mcpServers: {target}")
-    servers.update(snippet["mcpServers"])
-    target.write_text(json.dumps(existing, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        raise click.ClickException(f"Cannot update config with non-object {key}: {target}")
+    servers["phlo"] = entry
+    target.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
 
 
-def _client_config_target(client: str) -> Path:
+def _client_config(client: str, launch: dict[str, Any]) -> tuple[Path, str, dict[str, Any]]:
+    """The file that a client reads its servers from, the setting they are under, and phlo's entry."""
     home = Path.home()
-    return {
-        "claude-code": home / ".claude.json",
-        "amp": home / ".config" / "amp" / "mcp.json",
-        "cursor": home / ".cursor" / "mcp.json",
-        "vscode": home / ".vscode" / "mcp.json",
-    }[client]
+    if client == "amp":
+        # Amp reads its servers from its settings, which may be a file with comments.
+        folder = home / ".config" / "amp"
+        with_comments = folder / "settings.jsonc"
+        target = with_comments if with_comments.exists() else folder / "settings.json"
+        return target, "amp.mcpServers", launch
+    if client == "vscode":
+        # VS Code's agents share one file, which COPILOT_HOME can move.
+        folder = Path(os.environ.get("COPILOT_HOME") or home / ".copilot")
+        return folder / "mcp-config.json", "mcpServers", {"type": "stdio", **launch, "tools": ["*"]}
+    target = home / (".claude.json" if client == "claude-code" else ".cursor/mcp.json")
+    return target, "mcpServers", launch
 
 
 McpCliPlugin = cli_command_plugin_class(

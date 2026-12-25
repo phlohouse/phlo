@@ -17,6 +17,7 @@ Core enforcement must NOT import FastAPI, Click, or Dagster/Starlette types.
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
@@ -213,13 +214,15 @@ def enforce(
     surface: str = "unknown",
     correlation_id: str | None = None,
     require_durable_audit: bool = False,
+    otherwise: Callable[[AuthorizationPolicyBackend, Principal], bool] | None = None,
 ) -> EnforcementResult:
     """Make an authorization decision and emit a canonical audit event.
 
     Core enforcement entrypoint for surface adapters: canonicalizes the
     principal, resolves the PDP, and returns an allow, deny, or error
     EnforcementResult. With ``require_durable_audit``, a permitted operation
-    fails closed unless its audit event persists to a durable sink.
+    fails closed unless its audit event persists to a durable sink. ``otherwise`` can
+    still let in someone whom the backend refuses; the event has the final answer.
     """
     ctx = EnforcementContext.get_instance()
 
@@ -245,6 +248,11 @@ def enforce(
         decision: AuthorizationDecision = backend.explain_decision(
             canonical_principal, action, resource, context
         )
+        allowed = decision.allowed or (
+            otherwise is not None
+            and decision.reason_code != "backend_unavailable"
+            and otherwise(backend, canonical_principal)
+        )
     except Exception:
         logger.exception("authorization_backend_failed")
         return EnforcementResult.error(
@@ -252,7 +260,7 @@ def enforce(
             explanation="Authorization backend failed",
         )
 
-    if decision.allowed:
+    if allowed:
         result = EnforcementResult.allow()
     else:
         result = EnforcementResult.deny(

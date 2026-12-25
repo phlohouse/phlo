@@ -1135,7 +1135,7 @@
     },
     {
       "deprecated": false,
-      "description": "List the contracts of the tables.",
+      "description": "List the contracts of the tables, and those that SQL models carry themselves.",
       "method": "GET",
       "operation_id": "v1_get_contracts_api_v1_contracts_get",
       "path": "/api/v1/contracts",

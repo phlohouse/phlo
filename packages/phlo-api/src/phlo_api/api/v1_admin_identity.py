@@ -597,8 +597,8 @@ async def v1_admin_service_account_create(
     try:
         await make_access_change(giving(account.subject))
     except Exception:
-        # Nobody saw the token yet, and without roles it would only confuse.
-        await asyncio.to_thread(authority.revoke_service_account, account.subject, account.version)
+        # Nobody saw the token yet, and the same request has to work when it is sent again.
+        await asyncio.to_thread(authority.discard_service_account, account.subject)
         raise
     return ServiceAccountCreated(account=_view_service_account(account), token=token)
 

@@ -10,6 +10,7 @@ from phlo.capabilities.asset_roles import (
     DESCRIPTION_TAG,
     GENERATED,
     is_transform,
+    promised_columns,
     supports_full_refresh,
 )
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
@@ -731,6 +732,24 @@ def test_scheduled_models_carry_their_cron(
     specs = build_workspace_asset_specs(tmp_path, transform_settings)
 
     assert [spec.run.cron for spec in specs] == [None, "0 6 * * *"]
+
+
+def test_a_model_declares_the_columns_its_contract_promises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transform_settings, fake_workspace
+) -> None:
+    from dataclasses import replace
+
+    promised = {"id": "bigint"}
+    monkeypatch.setattr(
+        "phlo_transform.assets.load_workspace",
+        lambda *args, **kwargs: replace(
+            fake_workspace, contracts={fake_workspace.models[1].name: promised}
+        ),
+    )
+
+    specs = build_workspace_asset_specs(tmp_path, transform_settings)
+
+    assert [promised_columns(spec) for spec in specs] == [None, promised]
 
 
 def _capture_runs(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:

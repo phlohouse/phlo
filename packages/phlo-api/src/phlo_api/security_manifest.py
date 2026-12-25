@@ -1559,6 +1559,10 @@ async def enforce_http_operation(
             surface="phlo-api",
             correlation_id=correlation_id,
             require_durable_audit=_requires_durable_audit(spec.action),
+            otherwise=lambda backend, who: (
+                bool(spec.enough_on_a_table)
+                and some_table_allows(backend, who.roles, spec.enough_on_a_table)
+            ),
         )
         if result.variant == "error":
             raise HTTPException(
@@ -1567,11 +1571,6 @@ async def enforce_http_operation(
             )
         if result.allowed:
             return
-        if spec.enough_on_a_table:
-            enforcement = EnforcementContext.get_instance()
-            roles = enforcement.canonicalize(auth_principal).roles
-            if some_table_allows(enforcement.authorization_backend, roles, spec.enough_on_a_table):
-                return
         raise HTTPException(
             status_code=403,
             detail={"error": "forbidden", "reason": "access_denied"},

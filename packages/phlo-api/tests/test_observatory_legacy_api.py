@@ -12,7 +12,6 @@ from security_test_support import authenticated_client
 from phlo_api.observatory_api import (
     extension_settings,
     extensions,
-    settings,
 )
 
 
@@ -91,48 +90,18 @@ def test_extension_handlers_list_details_and_reject_missing_assets(monkeypatch) 
     assert exc.value.status_code == 400
 
 
-@pytest.mark.anyio
-async def test_observatory_settings_handlers_use_settings_service(monkeypatch) -> None:
-    record = SimpleNamespace(settings={"version": 1}, updated_at="2026-06-26T00:00:00")
-    service = SimpleNamespace(
-        get=lambda *_args: record,
-        put=lambda *_args, **_kwargs: record,
-    )
-    monkeypatch.setattr(settings, "get_settings_service", lambda: service)
-    monkeypatch.setattr(settings, "check_admin_read", lambda *_args: None)
-    monkeypatch.setattr(settings, "check_admin_manage", lambda *_args: None)
-    request = SimpleNamespace()
-
-    assert (await settings.get_observatory_settings(request)).settings == {"version": 1}
-    payload = settings.ObservatorySettingsPayload(settings={"version": 1})
-    assert (
-        await settings.put_observatory_settings(request, payload)
-    ).updated_at == record.updated_at
-
-
-@pytest.mark.anyio
-async def test_extension_settings_handlers_use_manifest_scope_and_defaults(monkeypatch) -> None:
-    manifest_settings = SimpleNamespace(
-        scope="extension",
-        settings_schema={"type": "object"},
-        defaults={"theme": "dark"},
-    )
-    extension = SimpleNamespace(
-        get_manifest=lambda: SimpleNamespace(settings=manifest_settings),
-    )
-    record = SimpleNamespace(settings={"theme": "light"}, updated_at="2026-06-26T00:00:00")
-    service = SimpleNamespace(
-        get=lambda *_args: None,
-        put=lambda *_args, **_kwargs: record,
-    )
+def test_extension_settings_are_the_stored_ones_or_the_defaults(monkeypatch) -> None:
+    manifest_settings = SimpleNamespace(scope="extension", defaults={"theme": "dark"})
+    extension = SimpleNamespace(get_manifest=lambda: SimpleNamespace(settings=manifest_settings))
+    stored: list[object] = []
+    service = SimpleNamespace(get=lambda *_args: stored[0] if stored else None)
     monkeypatch.setattr(extension_settings, "get_observatory_extension", lambda _name: extension)
     monkeypatch.setattr(extension_settings, "get_settings_service", lambda: service)
 
-    assert (await extension_settings.get_extension_settings("demo")).settings == {"theme": "dark"}
-    payload = extension_settings.ExtensionSettingsPayload(settings={"theme": "light"})
-    assert (await extension_settings.put_extension_settings("demo", payload)).settings == {
-        "theme": "light"
-    }
+    fetch = extension_settings.fetch_extension_settings
+    assert fetch("demo").settings == {"theme": "dark"}
+    stored.append(SimpleNamespace(settings={"theme": "light"}, updated_at="2026-06-26T00:00:00"))
+    assert fetch("demo").settings == {"theme": "light"}
 
 
 _SSRF_LOKI_OVERRIDE = "http://169.254.169.254/latest/meta-data/#"
@@ -199,94 +168,6 @@ def test_log_labels_come_from_the_installed_log_reader(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"labels": ["level", "job"]}
-
-
-# ---------------------------------------------------------------------------
-# Observatory settings storage unavailable → 503 (issue #626)
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.anyio
-async def test_observatory_settings_get_returns_503_when_storage_unavailable(monkeypatch) -> None:
-    """GET /api/observatory/settings must return 503 when durable storage is unavailable."""
-    from phlo.plugins.observatory_settings import StorageUnavailableError
-
-    def _unavailable() -> None:
-        raise StorageUnavailableError("Settings storage is unavailable")
-
-    monkeypatch.setattr(settings, "get_settings_service", _unavailable)
-    monkeypatch.setattr(settings, "check_admin_read", lambda *_args: None)
-    request = SimpleNamespace()
-
-    with pytest.raises(HTTPException) as exc:
-        await settings.get_observatory_settings(request)
-    assert exc.value.status_code == 503
-    assert "unavailable" in exc.value.detail.lower()
-
-
-@pytest.mark.anyio
-async def test_observatory_settings_put_returns_503_when_storage_unavailable(monkeypatch) -> None:
-    """PUT /api/observatory/settings must return 503 when durable storage is unavailable."""
-    from phlo.plugins.observatory_settings import StorageUnavailableError
-
-    def _unavailable() -> None:
-        raise StorageUnavailableError("Settings storage is unavailable")
-
-    monkeypatch.setattr(settings, "get_settings_service", _unavailable)
-    monkeypatch.setattr(settings, "check_admin_manage", lambda *_args: None)
-    payload = settings.ObservatorySettingsPayload(settings={"version": 1})
-    request = SimpleNamespace()
-
-    with pytest.raises(HTTPException) as exc:
-        await settings.put_observatory_settings(request, payload)
-    assert exc.value.status_code == 503
-    assert "unavailable" in exc.value.detail.lower()
-
-
-@pytest.mark.anyio
-async def test_extension_settings_get_returns_503_when_storage_unavailable(monkeypatch) -> None:
-    """GET extension settings must return 503 when durable storage is unavailable."""
-    from phlo.plugins.observatory_settings import StorageUnavailableError
-
-    def _unavailable() -> None:
-        raise StorageUnavailableError("Settings storage is unavailable")
-
-    monkeypatch.setattr(extension_settings, "get_settings_service", _unavailable)
-    monkeypatch.setattr(extension_settings, "get_observatory_extension", lambda _name: None)
-    # The extension lookup will return None → 404 before storage is called,
-    # so mock a valid extension to reach the storage call.
-    manifest_settings = SimpleNamespace(scope="extension", settings_schema=None, defaults=None)
-    extension = SimpleNamespace(get_manifest=lambda: SimpleNamespace(settings=manifest_settings))
-    monkeypatch.setattr(extension_settings, "get_observatory_extension", lambda _name: extension)
-
-    with pytest.raises(HTTPException) as exc:
-        await extension_settings.get_extension_settings("demo")
-    assert exc.value.status_code == 503
-    assert "unavailable" in exc.value.detail.lower()
-
-
-@pytest.mark.anyio
-async def test_extension_settings_put_returns_503_when_storage_unavailable(monkeypatch) -> None:
-    """PUT extension settings must return 503 when durable storage is unavailable."""
-    from phlo.plugins.observatory_settings import StorageUnavailableError
-
-    def _unavailable() -> None:
-        raise StorageUnavailableError("Settings storage is unavailable")
-
-    monkeypatch.setattr(extension_settings, "get_settings_service", _unavailable)
-    manifest_settings = SimpleNamespace(
-        scope="extension",
-        settings_schema={"type": "object"},
-        defaults=None,
-    )
-    extension = SimpleNamespace(get_manifest=lambda: SimpleNamespace(settings=manifest_settings))
-    monkeypatch.setattr(extension_settings, "get_observatory_extension", lambda _name: extension)
-    payload = extension_settings.ExtensionSettingsPayload(settings={"theme": "dark"})
-
-    with pytest.raises(HTTPException) as exc:
-        await extension_settings.put_extension_settings("demo", payload)
-    assert exc.value.status_code == 503
-    assert "unavailable" in exc.value.detail.lower()
 
 
 class _UndecodableResponse(_Response):

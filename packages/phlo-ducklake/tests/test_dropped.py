@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from phlo.capabilities import DroppedTableStore, TableNameTaken
+from phlo.capabilities import DroppedTableStore, TableColumnsGone, TableNameTaken
 
 from phlo_ducklake.connection import by_a_person
 from phlo_ducklake.resource import DuckLakeResource
@@ -113,6 +113,42 @@ def test_its_history_goes_on_before_the_drop(lake: DuckLakeResource) -> None:
     # Forty-nine rows and one more, from before one was deleted.
     lake.rollback_table(table_name="shop.back", snapshot_id=older[-3].snapshot_id, ref="main")
     assert lake.count_rows(table_name="shop.back") == 51
+
+
+def test_the_history_of_a_table_that_is_built_again_goes_on(lake: DuckLakeResource) -> None:
+    _sql(
+        lake,
+        "CREATE TABLE lake.shop.sales AS SELECT 'York' AS city, 5 AS sold, 1 AS old",
+        "ALTER TABLE lake.shop.sales RENAME COLUMN sold TO pieces",
+        "CREATE OR REPLACE TABLE lake.shop.sales AS "
+        "SELECT 1 AS id, 'York' AS city, 5::BIGINT AS pieces",
+        "CREATE OR REPLACE TABLE lake.shop.sales AS "
+        "SELECT 7::BIGINT AS pieces, 'Leeds' AS city, 2 AS id",
+    )
+
+    table = lake.get_catalog().load_table("shop.sales")
+    schemas = table.schemas()
+    versions = [
+        {field.name: field.field_id for field in schemas[snapshot.schema_id].fields}
+        for snapshot in table.snapshots()
+    ]
+    # A column that stays has one number, whatever its place or type is.
+    assert versions == [
+        {"city": 1, "sold": 2, "old": 3},
+        {"city": 1, "pieces": 2, "old": 3},
+        {"id": 4, "city": 1, "pieces": 2},
+        {"pieces": 2, "city": 1, "id": 4},
+    ]
+    lake.rollback_table(
+        table_name="shop.sales", snapshot_id=table.snapshots()[2].snapshot_id, ref="main"
+    )
+    assert _sql(lake, "SELECT id, city, pieces FROM lake.shop.sales") == [(1, "York", 5)]
+    # The version before it had a column that the table has no more.
+    with pytest.raises(TableColumnsGone, match="no longer has old"):
+        lake.rollback_table(
+            table_name="shop.sales", snapshot_id=table.snapshots()[1].snapshot_id, ref="main"
+        )
+    assert lake.count_rows(table_name="shop.sales") == 1
 
 
 def test_a_name_that_is_taken_is_never_overwritten(lake: DuckLakeResource) -> None:

@@ -32,6 +32,7 @@ from phlo.capabilities.interfaces import (
     DroppedTable,
     EngineAttachment,
     LakeSize,
+    TableColumnsGone,
     TableExport,
     TableStateObservation,
     TableStoreSupport,
@@ -815,13 +816,20 @@ class DuckLakeResource:
             names = names_of(conn, self.settings.metadata_database(), name)
             old = next((named for named in names if named.covers(version)), None)
             then = TableName(old.namespace, old.table) if old else name
-            with _labelled_transaction(conn, self.catalog_name, name, "rollback"):
-                conn.execute(
-                    "CREATE TEMP TABLE phlo_rollback AS SELECT * FROM "
-                    f"{then.qualified(self.catalog_name)} AT (VERSION => {version})"
+            source = f"{then.qualified(self.catalog_name)} AT (VERSION => {version})"
+            described = conn.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()
+            had = [column for column, *_ in described]
+            schema = self._table_schema(conn, name)
+            gone = [column for column in had if schema is None or column not in schema.names]
+            if gone:
+                raise TableColumnsGone(
+                    f"{name} no longer has {', '.join(gone)}, so the rows of that version do not fit."
                 )
+            with _labelled_transaction(conn, self.catalog_name, name, "rollback"):
+                conn.execute(f"CREATE TEMP TABLE phlo_rollback AS SELECT * FROM {source}")
                 conn.execute(f"DELETE FROM {qualified}")
-                conn.execute(f"INSERT INTO {qualified} SELECT * FROM phlo_rollback")
+                # The columns can have had another order then.
+                conn.execute(f"INSERT INTO {qualified} BY NAME SELECT * FROM phlo_rollback")
         return {"rolled_back_to": version}
 
     # -- Copying between stores (TableTransferStore) -----------------------

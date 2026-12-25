@@ -98,7 +98,7 @@ async def v1_extension_settings(request: Request, name: str) -> ExtensionSetting
     """Read the settings of a package that adds pages to Observatory."""
     reject_unknown_query(request, _NO_QUERY)
     try:
-        stored = await run_sync(extension_settings._fetch_settings_sync, name)
+        stored = await run_sync(extension_settings.fetch_extension_settings, name)
     except HTTPException as exc:
         raise _typed_error(exc) from exc
     except RuntimeError as exc:

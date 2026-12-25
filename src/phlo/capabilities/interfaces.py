@@ -83,6 +83,10 @@ class StaleTableRevision(ValueError):
     """The table changed since the caller confirmed its revision."""
 
 
+class TableColumnsGone(ValueError):
+    """The table no longer has a column that the version to go back to has."""
+
+
 @runtime_checkable
 class TableRemovalStore(Protocol):
     """Optional table-store capability to take a whole table away."""

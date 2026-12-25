@@ -25,6 +25,10 @@ from phlo_api.assistant.lookups import Lookups
 
 # How often the page can see something new, and how soon a question stops.
 _TOLD_EVERY = 0.4
+# What only goes out when a setting allows it.
+ROWS = "a few rows"
+ERROR_TEXT = "the error text"
+LOG_LINES = "the lines of the log around it"
 _LETTERS_IN_A_TOKEN = 4
 _FENCE = re.compile(r"```[a-zA-Z]*\n?(.*?)(?:```|\Z)", re.DOTALL)
 _BARE = re.compile(r"^\s*(?:select|with)\b", re.IGNORECASE | re.MULTILINE)

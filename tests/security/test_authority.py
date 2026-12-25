@@ -47,6 +47,18 @@ def test_service_account_creation_key_prevents_duplicate_secret_issuance() -> No
     assert authority.authenticate_service_token(token) == (account.subject, "scheduler")
 
 
+def test_a_creation_that_is_undone_gives_its_key_back() -> None:
+    authority = _authority()
+    kept, _ = authority.create_service_account(name="other")
+    keyed = {"name": "scheduler", "idempotency_key": "one", "actor_subject": "admin-id"}
+    account, token = authority.create_service_account(**keyed)
+    authority.discard_service_account(account.subject)
+
+    assert [item.subject for item in authority.service_accounts()] == [kept.subject]
+    assert authority.authenticate_service_token(token) is None
+    assert authority.create_service_account(**keyed)[0].name == "scheduler"
+
+
 def test_signatures_are_actor_action_target_version_bound_and_single_use() -> None:
     authority = _authority()
     expected = SignatureRequest(

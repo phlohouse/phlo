@@ -35,9 +35,9 @@ from security_test_support import (
 )
 
 from phlo_api.api import operation_controls
-from phlo_api.assistant import chat, failures, metric_ideas, model_ideas, sql, work
+from phlo_api.assistant import chat, failures, metric_ideas, model_ideas, sql, tidying, work
 from phlo_api.assistant import descriptions as drafts
-from phlo_api.assistant.asking import Asking, Stopped, read_object, read_sql
+from phlo_api.assistant.asking import ROWS, Asking, Stopped, read_object, read_sql
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
@@ -962,6 +962,64 @@ def test_a_chat_goes_on_and_stays_with_its_person(viewer: TestClient, model: Mod
 
     assert viewer.delete(chat_url).status_code == 204
     assert viewer.get(chat_url).status_code == 404
+
+
+def test_an_answer_about_rows_does_not_go_out_again_when_rows_may_not(
+    viewer: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hello = work._JOBS["chat"]
+
+    async def sees_rows(asking: Asking) -> dict[str, Any]:
+        if asking.assistant.settings.show_rows and not asking.earlier:
+            asking.show(ROWS)
+        return await hello(asking)
+
+    monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "chat": sees_rows})
+    model.replies = ["Bob lives in York.", "Yes, in York.", "I cannot say.", "Fine."]
+    asks = "/api/v1/assistant/asks?env=dev"
+    _configure(project, show_rows=True)
+    first = _finished(viewer, viewer.post(asks, json={"kind": "chat", "text": "Where is Bob?"}))
+    more = {"kind": "chat", "text": "Sure?", "chat": first["chat"]}
+    second = _finished(viewer, viewer.post(asks, json=more))
+    # It did not look at rows itself, and its answer repeats what is in them.
+    assert second["shown"] == [ROWS]
+    assert "York" in model.asked[1].turns[1].text
+
+    _configure(project, show_rows=False)
+    third = _finished(viewer, viewer.post(asks, json=more))
+    turns = [turn.text for turn in model.asked[2].turns]
+    assert [turns[0], turns[2], turns[4]] == ["Where is Bob?", "Sure?", "Sure?"]
+    assert "York" not in " ".join(turns)
+    assert third["shown"] == []
+    _finished(viewer, viewer.post(asks, json=more))
+    assert model.asked[3].turns[-2].text == "I cannot say."
+
+
+def test_old_questions_go_when_nobody_asks_anything_new(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tidying.tidy(project)
+    assert not (project / ".phlo" / "state" / "assistant").exists()
+    store = AskStore(project)
+    asked = {"env": "dev", "kind": "chat", "person": "ada", "role": None, "provider": "own"}
+    store.begin(**asked, chat="c", given={"text": "Who is Bob?"}, model="m")
+    # Also when nobody can ask any more.
+    _configure(project, enabled=False, keep_days=1)
+    tidying.tidy(project)
+    assert store.chat("c", "ada")
+
+    class Later(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return datetime.now(tz) + timedelta(days=2)
+
+    monkeypatch.setattr("phlo.asks.datetime", Later)
+    with authenticated_client("analyst"):
+        for _ in range(100):
+            if not store.chat("c", "ada"):
+                return
+            time.sleep(0.05)
+    raise AssertionError("It is still there.")
 
 
 def test_sql_needs_nobody_for_the_chat(

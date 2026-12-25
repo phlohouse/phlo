@@ -17,6 +17,7 @@ from phlo.capabilities.runtime import configured_project_id
 from pydantic import AwareDatetime
 
 from phlo_api.api import v1_assets as assets
+from phlo_api.api import v1_jobs as jobs
 from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.api.v1_pages import decode_cursor, decode_offset, encode_cursor
 from phlo_api.errors import (
@@ -29,7 +30,7 @@ from phlo_api.errors import (
 from phlo_api.orchestrator_reads import active_read_model, require_feature
 from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.run_evidence import get_run_evidence_store
-from phlo_api.v1_contract import Environment, WireModel
+from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 asset insights"])
 
@@ -542,16 +543,24 @@ def _load_table(table_name: str, ref: str) -> Any:
 
 
 def _schema_versions(
-    table_name: str, ref: str, snapshot_ids: tuple[int, int | None]
+    table_name: str, ref: str, versions: tuple[int | datetime, int | datetime | None]
 ) -> list[tuple[int, int, list[SchemaField]] | None]:
-    """Resolve each snapshot on ``ref`` to its schema; ``None`` selects the current snapshot."""
+    """Resolve each version on ``ref`` to its schema.
+
+    A version is a snapshot, the time that it was the newest at, or ``None`` for the current one.
+    """
     table = _load_table(table_name, ref)
     schemas = table.schemas()
     resolved: list[tuple[int, int, list[SchemaField]] | None] = []
-    for snapshot_id in snapshot_ids:
-        snapshot = (
-            table.current_snapshot() if snapshot_id is None else table.snapshot_by_id(snapshot_id)
-        )
+    for version in versions:
+        if version is None:
+            snapshot = table.current_snapshot()
+        elif isinstance(version, int):
+            snapshot = table.snapshot_by_id(version)
+        else:
+            until = version.timestamp() * 1000
+            there = [item for item in table.snapshots() if item.timestamp_ms <= until]
+            snapshot = max(there, key=lambda item: item.timestamp_ms, default=None)
         schema = schemas.get(snapshot.schema_id) if snapshot is not None else None
         if snapshot is None or schema is None:
             resolved.append(None)
@@ -574,8 +583,12 @@ def _schema_versions(
     return resolved
 
 
-def _run_snapshot(request: Request, run_id: str, table_name: str) -> tuple[int, Any]:
-    """Return the final snapshot a run wrote to ``table_name`` and when the run finished."""
+def _run_snapshot(request: Request, run_id: str, table_name: str) -> tuple[int | None, Any]:
+    """Return the final snapshot a run wrote to ``table_name`` and when the run finished.
+
+    The snapshot is None when the run built the table with an engine that does not say which
+    snapshot that made.
+    """
     project_id = (configured_project_id() or "").strip()
     if not project_id:
         raise BackendUnavailableError("Run evidence project identity is not configured.")
@@ -587,20 +600,21 @@ def _run_snapshot(request: Request, run_id: str, table_name: str) -> tuple[int, 
         raise BackendUnavailableError("Run evidence storage is unavailable.") from exc
     if run is None:
         raise NotFoundError(f"Run {run_id} has no recorded evidence.")
-    writes = [
+    outputs = [
         item
         for item in resources
-        if item.get("role") == "output"
-        and item.get("table_name") == table_name
-        and item.get("snapshot_after")
+        if item.get("role") == "output" and item.get("table_name") == table_name
     ]
+    writes = [item for item in outputs if item.get("snapshot_after")]
     if writes:
         latest_attempt = max(int(item.get("attempt") or 1) for item in writes)
         writes = [item for item in writes if int(item.get("attempt") or 1) == latest_attempt]
     after = {str(item["snapshot_after"]) for item in writes}
     final = after - {str(item.get("snapshot_before")) for item in writes}
+    if not outputs:
+        raise NotFoundError(f"Run {run_id} did not write this asset's table.")
     if not after:
-        raise NotFoundError(f"Run {run_id} recorded no snapshot for this asset's table.")
+        return None, None
     if len(final) != 1:
         raise ConflictError(f"Run {run_id} recorded ambiguous snapshots for this asset's table.")
     try:
@@ -613,6 +627,19 @@ def _run_snapshot(request: Request, run_id: str, table_name: str) -> tuple[int, 
     except ValueError:
         observed = None
     return snapshot_id, observed if observed is not None and observed.tzinfo else None
+
+
+async def _run_version(
+    request: Request, target: EnvironmentTarget, run_id: str, table_name: str
+) -> tuple[int | datetime, datetime | None]:
+    """What a run left ``table_name`` as: a snapshot, or whichever was the newest when it ended."""
+    snapshot, observed = await asyncio.to_thread(_run_snapshot, request, run_id, table_name)
+    if snapshot is not None:
+        return snapshot, observed
+    run, _ = await jobs._scoped_run(run_id, target.dagster_location, target.nessie_ref)
+    if run.ended_at is None:
+        raise ConflictError(f"Run {run_id} has not ended.")
+    return run.ended_at, run.ended_at
 
 
 def _schema_changes(before: list[SchemaField], after: list[SchemaField]) -> list[SchemaChange]:
@@ -684,11 +711,11 @@ async def v1_asset_schema_diff(
 ) -> AssetSchemaDiff:
     """Compare the table schema a run wrote with a later run's, or with the current schema.
 
-    Each run resolves through its recorded run evidence to the final Iceberg
-    snapshot it wrote to the asset's table. The snapshot must be part of the
-    table history on the environment's Nessie ref; fields are matched by
-    Iceberg field ID, so a rename is reported once, not as a removal and an
-    addition.
+    Each run resolves through its recorded run evidence to the final snapshot it
+    wrote to the asset's table. For a model it is the newest snapshot from
+    before the run ended. The snapshot must be part of the table's history on the
+    environment's ref; fields are matched by field ID, so a rename is reported
+    once, not as a removal and an addition.
     """
     allowed = frozenset({"env", "from_run", "to_run"})
     target = _target(request, env, allowed_query=allowed)
@@ -697,18 +724,16 @@ async def v1_asset_schema_diff(
     if asset.relation is None:
         raise NotFoundError("Asset has no declared physical table.")
     table_name = asset.relation
-    from_snapshot, from_observed = await asyncio.to_thread(
-        _run_snapshot, request, from_run, table_name
-    )
-    to_snapshot, to_observed = (
-        await asyncio.to_thread(_run_snapshot, request, to_run, table_name)
+    from_version, from_observed = await _run_version(request, target, from_run, table_name)
+    to_version, to_observed = (
+        await _run_version(request, target, to_run, table_name)
         if to_run is not None
         else (None, None)
     )
     try:
         resolved = await asyncio.wait_for(
             asyncio.to_thread(
-                _schema_versions, table_name, target.nessie_ref, (from_snapshot, to_snapshot)
+                _schema_versions, table_name, target.nessie_ref, (from_version, to_version)
             ),
             timeout=_ICEBERG_READ_TIMEOUT_SECONDS,
         )

@@ -22,6 +22,8 @@ _TOLD_EVERY = 0.5
 _LETTERS_IN_A_TOKEN = 4
 # So many different texts in a row without an answer mean that the model is the problem.
 _GIVE_UP_AFTER = 3
+# An answer that cannot be read may be about the one text. So many in a row are about the model.
+_GIVE_UP_AFTER_UNREADABLE = 10
 # How many of the texts the record shows. They are all of the same kind.
 _RECORDED = 20
 _LONGEST_ANSWER = 2000
@@ -59,6 +61,7 @@ class _Batch:
     found: dict[str, str | None] = field(default_factory=dict)
     done: int = 0
     failed_in_a_row: int = 0
+    unreadable_in_a_row: int = 0
 
 
 # Told how far it is, in words, each time that this changes.
@@ -199,6 +202,9 @@ class TextQuestions:
             except _UnreadableError as exc:
                 self.unanswered += 1
                 self.why = str(exc)
+                batch.unreadable_in_a_row += 1
+                if batch.unreadable_in_a_row >= _GIVE_UP_AFTER_UNREADABLE:
+                    raise ModelUnavailable(self.why) from exc
             except ModelUnavailable as exc:
                 self.unanswered += 1
                 self.why = str(exc)
@@ -206,7 +212,7 @@ class TextQuestions:
                 if batch.failed_in_a_row >= _GIVE_UP_AFTER:
                     raise
             else:
-                batch.failed_in_a_row = 0
+                batch.failed_in_a_row = batch.unreadable_in_a_row = 0
                 batch.found[text] = answer
                 await asyncio.to_thread(answers.keep, {text: answer})
             batch.done += 1

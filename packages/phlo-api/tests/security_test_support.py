@@ -164,23 +164,21 @@ def _regulated_api_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PHLO_REGULATED", "true")
     monkeypatch.setattr(security_manifest, "is_regulated", lambda: True)
 
-    def enforce_with_test_backend(*, principal, action, resource, context, **_kwargs):  # noqa: ANN001
+    def enforce_with_test_backend(
+        *, principal: Any, action: Any, resource: Any, context: Any, otherwise: Any = None, **_: Any
+    ) -> EnforcementResult:
         backend = security_manifest.get_authorization_backend()
         if backend is None:
             return EnforcementResult.error(reason_code="backend_unavailable")
         test_role = principal.attributes.get("test_principal")
-        decision = backend.explain_decision(
-            Principal(
-                subject=principal.subject,
-                principal_type=principal.principal_type,
-                roles=(test_role,) if isinstance(test_role, str) else principal.groups,
-                attributes=principal.attributes,
-            ),
-            action,
-            resource,
-            context,
+        who = Principal(
+            subject=principal.subject,
+            principal_type=principal.principal_type,
+            roles=(test_role,) if isinstance(test_role, str) else principal.groups,
+            attributes=principal.attributes,
         )
-        if decision.allowed:
+        decision = backend.explain_decision(who, action, resource, context)
+        if decision.allowed or (otherwise is not None and otherwise(backend, who)):
             return EnforcementResult.allow()
         return EnforcementResult.deny(reason_code=decision.reason_code)
 

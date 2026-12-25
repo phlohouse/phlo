@@ -195,7 +195,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/contracts` | List the contracts of the tables. |
+| `GET /api/v1/contracts` | List the contracts of the tables, and those that SQL models carry themselves. |
 | `GET /api/v1/contracts/{table_name}` | Read the contract of one table. |
 
 ### data-products

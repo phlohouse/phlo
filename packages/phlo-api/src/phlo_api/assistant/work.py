@@ -9,11 +9,11 @@ from datetime import datetime
 from typing import Any, Literal
 
 from phlo.asks import Ask, AskStore
-from phlo.assistant import Assistant
+from phlo.assistant import Assistant, AssistantConfig
 from phlo.capabilities.model_providers import ModelTurn, ModelUnavailable
 from phlo.config.project import project_timezone
 
-from phlo_api.assistant.asking import Asking, Stopped
+from phlo_api.assistant.asking import ERROR_TEXT, LOG_LINES, ROWS, Asking, Stopped
 from phlo_api.assistant.chat import answer
 from phlo_api.assistant.descriptions import describe_metrics, describe_table
 from phlo_api.assistant.failures import explain_failure
@@ -78,6 +78,7 @@ def start(
     earlier: list[Ask],
 ) -> None:
     """Work on a question that is written down already."""
+    turns, again = _remembered(earlier, assistant.settings)
     asking = Asking(
         id=ask,
         assistant=assistant,
@@ -86,8 +87,10 @@ def start(
         given=given,
         person=person,
         today=datetime.now(project_timezone()).strftime("%A %d %B %Y"),
-        earlier=_remembered(earlier),
+        earlier=turns,
     )
+    # What an earlier answer says goes out again with it.
+    asking.show(*again)
     task = asyncio.create_task(_work(kind, asking), name=f"assistant-{ask}")
     _at_work[ask] = task
     task.add_done_callback(lambda _: _at_work.pop(ask, None))
@@ -127,16 +130,28 @@ async def _work(kind: AskKind, asking: Asking) -> None:
         )
 
 
-def _remembered(earlier: list[Ask]) -> list[ModelTurn]:
+def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[ModelTurn], list[str]]:
+    """The last turns of a chat, and which rows, errors and logs their answers may repeat."""
+    allowed = {
+        ROWS: settings.show_rows,
+        ERROR_TEXT: settings.show_errors,
+        LOG_LINES: settings.show_logs,
+    }
     turns: list[ModelTurn] = []
+    again: list[str] = []
     for ask in [item for item in earlier if item.state == "done"][-_REMEMBERED:]:
         queries = (ask.result or {}).get("queries") or []
-        said = "\n\n".join([ask.said, *(f"```sql\n{item['sql']}\n```" for item in queries)])
+        seen = [what for what in ask.shown if what in allowed]
+        if all(allowed[what] for what in seen):
+            again += seen
+            said = "\n\n".join([ask.said, *(f"```sql\n{item['sql']}\n```" for item in queries)])
+        else:
+            said = "(This answer is left out. You may no longer see what it was about.)"
         turns += [
             ModelTurn("person", str(ask.given.get("text", ""))[:_LONGEST_REMEMBERED]),
             ModelTurn("model", said[:_LONGEST_REMEMBERED]),
         ]
-    return turns
+    return turns, again
 
 
 __all__ = ["AskKind", "start"]
