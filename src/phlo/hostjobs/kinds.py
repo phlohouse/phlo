@@ -247,6 +247,8 @@ class HostJobKind:
     only_here: bool = False
     # What it prints is a password, so it is deleted soon after.
     private: bool = False
+    # Has a route of its own, which checks more than whether an administrator asks.
+    own_route: bool = False
 
 
 def _restart(details: Services) -> Command:
@@ -340,18 +342,21 @@ KINDS: dict[str, HostJobKind] = {
                 ["try", "run", details.model, "--change", details.change, "--json"]
             ),
             alone=False,
+            own_route=True,
         ),
         HostJobKind(
             name="changes.live",
             title="Put a change live",
             details=AChange,
             command=lambda details: Command(["change", "live", details.change, "--json"]),
+            own_route=True,
         ),
         HostJobKind(
             name="changes.undo",
             title="Undo a change",
             details=AChange,
             command=lambda details: Command(["change", "undo", details.change, "--json"]),
+            own_route=True,
         ),
         HostJobKind(
             name="tries.discard",
@@ -359,6 +364,7 @@ KINDS: dict[str, HostJobKind] = {
             details=ATryName,
             command=lambda details: Command(["try", "discard", details.name, "--yes", "--json"]),
             alone=False,
+            own_route=True,
         ),
         HostJobKind(
             name="backups.look",
@@ -565,6 +571,7 @@ KINDS: dict[str, HostJobKind] = {
             title="Change who may do what",
             details=AccessSql,
             command=_access,
+            own_route=True,
         ),
         HostJobKind(
             name="upgrades.look",

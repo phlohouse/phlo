@@ -315,12 +315,11 @@ def drop_expired_tries(lake: _Lake | None = None) -> list[str]:
 
 def sample_try(record: TryRecord, tables: Sequence[str] | None = None, *, limit: int = 5) -> dict:
     """Read sample rows of a try's compared tables, by ``schema.table``."""
-    from phlo.config.project import load_project_config
-    from phlo.security.access_policy import parse_access_policies
+    from phlo.security.policies_now import project_policies
 
     lake = _resolve_lake()
     before, after = lake.catalog(record.base_ref), lake.catalog(record.ref)
-    policies = parse_access_policies(load_project_config())
+    policies = project_policies()
     wanted = [item for item in record.comparisons if tables is None or item.table in tables]
     return {
         item.table: sample_table(

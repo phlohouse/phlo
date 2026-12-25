@@ -84,6 +84,7 @@ from phlo_api.orchestrator_reads import require_feature as require_orchestrator_
 from phlo_api.orchestrator_reads import run_row as orchestrator_run_row
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.settings import get_deployment_settings
+from phlo_api.sql_access import access_of
 from phlo_api.usage import QueryUsagePage, read_query_usage
 from phlo_api.v1_contract import (
     Environment,
@@ -2062,6 +2063,7 @@ async def v1_asset_preview(
         raise NotFoundError("Asset was not found.")
     if not matches[0].relation:
         raise BackendUnavailableError("Asset has no declared physical relation for preview.")
+    access_of(request, env).require_read([matches[0].relation])
     where = ""
     find = find.strip()
     if predicates or find:

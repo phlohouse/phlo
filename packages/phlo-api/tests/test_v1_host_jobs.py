@@ -5,6 +5,7 @@ from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from phlo.capabilities import AuthResult
 from phlo.hostjobs import health, store, usage
 from security_test_support import authenticated_client
 
@@ -76,6 +77,34 @@ def test_only_what_is_on_the_list_can_be_asked_for(root, body):
     _helper(root)
     assert authenticated_client("admin").post("/api/v1/host-jobs", json=body).status_code == 422
     assert not list(store.requests(root))
+
+
+@pytest.mark.parametrize("kind", ["access.change", "changes.live", "changes.undo", "tries.discard"])
+def test_what_has_a_route_of_its_own_is_not_taken_here(root, kind):
+    _helper(root)
+    body = {"kind": kind, "details": {}}
+    refused = authenticated_client("admin").post("/api/v1/host-jobs", json=body)
+    assert refused.status_code == 422
+    assert "route of its own" in refused.text
+    assert not list(store.requests(root))
+
+
+def test_the_second_factor_is_needed_to_stop_asking_for_it(root, monkeypatch):
+    _helper(root)
+    client = authenticated_client("admin")
+
+    def ask(change):
+        body = {"kind": "settings.set", "details": {"changes": [change]}}
+        return client.post("/api/v1/host-jobs", json=body)
+
+    assert ask("api.second_factor=true").status_code == 202
+    monkeypatch.setattr("phlo_api.second_factor.needs_second_factor", lambda: True)
+    nobody = AuthResult(authenticated=False, reason_code="no_session")
+    monkeypatch.setattr("phlo_api.second_factor.authenticate_request", lambda _request: nobody)
+    refused = ask("api.second_factor=false")
+    assert refused.status_code == 403
+    assert refused.json()["error"]["code"] == "second_factor_required"
+    assert ask("api.audit=true").status_code == 202
 
 
 def test_alerts_say_where_they_go_without_the_secret(root):
