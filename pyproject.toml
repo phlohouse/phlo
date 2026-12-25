@@ -108,6 +108,7 @@ dependencies = [
     "click>=8.3.3",
     "rich>=13.0",
     "httpx>=0.28.1",
+    "psutil>=7.0",
     "PyJWT[crypto]>=2.15.0",
     "cryptography>=45.0",
     "pyrage>=1.4.0",

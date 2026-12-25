@@ -1,9 +1,9 @@
-"""How each service is and what it uses, now and over the last day, for the Services page.
+"""How each service and the computer are doing, now and over the last day, for their pages.
 
 Only the host can see this, and asking costs it a second or two of work. So the
-API leaves a mark when someone looks, and the helper reads the services every few
-seconds for as long as someone does. Otherwise it reads them every five minutes,
-so that the page can show how the last day went.
+API leaves a mark when someone looks, and the helper reads them every few seconds
+for as long as someone does. Otherwise it reads them every five minutes, so that
+the pages can show how the last day went, and alerts can say when little is left.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from phlo.config.project import runs_without_containers
-from phlo.hostjobs import store
+from phlo.hostjobs import health, store
 from phlo.hostjobs.processes import Process, list_processes, service_processes
 from phlo.hostjobs.reach import UNKNOWN, why_others_can
 from phlo.infrastructure.container_activity import ContainerActivity
@@ -43,6 +43,8 @@ _KEPT = timedelta(hours=25)
 #: How long one point of the history stands for.
 SLOT = timedelta(minutes=30)
 _CLOSE_TO_LIMIT = 0.9
+#: A processor that is this long at work is not just busy with a load.
+_BUSY_FOR = timedelta(minutes=30)
 
 ServiceMark = Literal["ok", "warn", "bad", "off"]
 _WORST_FIRST: tuple[ServiceMark, ...] = ("bad", "warn", "ok", "off")
@@ -101,11 +103,22 @@ class ServicePoint(BaseModel):
     cpu_percent: float | None = None
 
 
-class _Kept(BaseModel):
-    """What is kept of one reading, by service."""
+class MachinePoint(BaseModel):
+    """One machine over half an hour: the most it used, and the least that was left."""
 
     at: datetime
-    services: dict[str, tuple[ServiceMark, int | None, float | None]]
+    memory_bytes: int | None = None
+    cpu_percent: float | None = None
+    # By disk.
+    free_bytes: dict[str, int] = Field(default_factory=dict)
+
+
+class _Kept(BaseModel):
+    """What is kept of one reading, by service and by machine."""
+
+    at: datetime
+    services: dict[str, tuple[ServiceMark, int | None, float | None]] = Field(default_factory=dict)
+    machines: dict[str, MachinePoint] = Field(default_factory=dict)
 
 
 def someone_looks(root: Path) -> None:
@@ -154,18 +167,39 @@ def last_day(root: Path) -> dict[str, list[ServicePoint]]:
     return {service: [found[slot] for slot in sorted(found)] for service, found in slots.items()}
 
 
+def machines_last_day(root: Path) -> dict[str, list[MachinePoint]]:
+    """How each machine did over the last 24 hours. A half hour nobody read is left out."""
+    since = datetime.now(UTC) - timedelta(hours=24)
+    slots: dict[str, dict[int, MachinePoint]] = defaultdict(dict)
+    width = SLOT.total_seconds()
+    for reading in _kept(root):
+        if reading.at < since:
+            continue
+        slot = int(reading.at.timestamp() // width)
+        for machine, seen in reading.machines.items():
+            point = slots[machine].setdefault(
+                slot, MachinePoint(at=datetime.fromtimestamp(slot * width, UTC))
+            )
+            point.memory_bytes = _most(point.memory_bytes, seen.memory_bytes)
+            point.cpu_percent = _most(point.cpu_percent, seen.cpu_percent)
+            for disk, free in seen.free_bytes.items():
+                point.free_bytes[disk] = min(free, point.free_bytes.get(disk, free))
+    return {machine: [found[slot] for slot in sorted(found)] for machine, found in slots.items()}
+
+
 def _most[N: (int, float)](one: N | None, other: N | None) -> N | None:
     return other if one is None else one if other is None else max(one, other)
 
 
 class Watch:
-    """Reads the services often while someone looks, and now and then for the history."""
+    """Reads services and machines often while someone looks, and now and then for the history."""
 
     def __init__(self, root: Path) -> None:
         self._root = root
         # Never, on any clock: a machine that has just started counts from nought.
         self._read_at = self._kept_at = float("-inf")
         self._reader: Callable[[], list[ServiceUsage]] | None = None
+        self._machines = health.Machines(root)
 
     def look(self) -> None:
         """Read them, when someone looked lately or the history has a gap coming."""
@@ -173,22 +207,19 @@ class Watch:
         keeps = now - self._kept_at >= _KEEP_EVERY
         if not keeps and (now - self._read_at < _READ_EVERY or not self._someone_looked()):
             return
+        # Apart, so that a container runtime that is down does not hide how the computer is.
+        kept = _Kept(at=datetime.now(UTC))
         try:
-            self._reader = self._reader or _reader(self._root)
-            services = self._reader()
-            _describe(services)
-            usage = Usage(
-                seen_at=datetime.now(UTC),
-                services=services,
-                others_can=why_others_can(self._root),
-            )
-            store.write_private(self._root / store.RECORDS / _FILE, usage.model_dump_json())
-            if keeps:
-                self._keep(usage)
+            kept.services = self._look_at_services()
         except Exception:  # noqa: BLE001  # reason: a reading that fails must not end the helper
             logger.warning("service_usage_unreadable", exc_info=True)
+        try:
+            kept.machines = self._look_at_machines()
+        except Exception:  # noqa: BLE001  # reason: a reading that fails must not end the helper
+            logger.warning("computer_health_unreadable", exc_info=True)
         self._read_at = time.monotonic()
         if keeps:
+            self._keep(kept)
             self._kept_at = self._read_at
 
     def _someone_looked(self) -> bool:
@@ -197,14 +228,52 @@ class Watch:
         except OSError:
             return False
 
-    def _keep(self, usage: Usage) -> None:
-        reading = _Kept(
-            at=usage.seen_at,
-            services={
-                item.service: (item.mark, item.memory_bytes, item.cpu_percent)
-                for item in usage.services
-            },
+    def _look_at_services(self) -> dict[str, tuple[ServiceMark, int | None, float | None]]:
+        self._reader = self._reader or _reader(self._root)
+        services = self._reader()
+        _describe(services)
+        usage = Usage(
+            seen_at=datetime.now(UTC),
+            services=services,
+            others_can=why_others_can(self._root),
         )
+        store.write_private(self._root / store.RECORDS / _FILE, usage.model_dump_json())
+        return {item.service: (item.mark, item.memory_bytes, item.cpu_percent) for item in services}
+
+    def _look_at_machines(self) -> dict[str, MachinePoint]:
+        now, machines = datetime.now(UTC), self._machines.read()
+        for machine in machines:
+            if self._is_busy_for_long(machine, now):
+                machine.processor.mark = "warn"
+        health.keep_health(self._root, health.Health(seen_at=now, machines=machines))
+        return {
+            machine.id: MachinePoint(
+                at=now,
+                memory_bytes=machine.memory.used_bytes,
+                cpu_percent=machine.processor.percent,
+                free_bytes={
+                    disk.id: disk.free_bytes
+                    for disk in machine.disks
+                    if disk.free_bytes is not None
+                },
+            )
+            for machine in machines
+        }
+
+    def _is_busy_for_long(self, machine: health.Machine, now: datetime) -> bool:
+        """Whether every reading of the last half hour, and this one, had it at work."""
+        if (machine.processor.percent or 0.0) < health.BUSY_PERCENT:
+            return False
+        lately = [
+            (point.cpu_percent or 0.0) >= health.BUSY_PERCENT
+            for reading in _kept(self._root)
+            if now - reading.at <= _BUSY_FOR and (point := reading.machines.get(machine.id))
+        ]
+        return len(lately) >= _BUSY_FOR.total_seconds() // _KEEP_EVERY - 1 and all(lately)
+
+    def _keep(self, reading: _Kept) -> None:
+        if not reading.services and not reading.machines:
+            return
         lines = [item.model_dump_json() for item in (*_kept(self._root), reading)]
         store.write_private(self._root / store.RECORDS / _HISTORY, "\n".join(lines) + "\n")
 

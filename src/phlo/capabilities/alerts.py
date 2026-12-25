@@ -27,18 +27,21 @@ AlertKind = Literal[
     "backup_failed",
     "service_unhealthy",
     "service_recovered",
+    "computer_low",
+    "computer_recovered",
     "test",
 ]
 AlertSeverityName = Literal["info", "warning", "error", "critical"]
 
-# Kinds an operator can switch off with ``alerts.events``; recovery follows its
-# unhealthy kind and a test is always sent.
+# Kinds an operator can switch off with ``alerts.events``; a recovery follows the
+# kind it ends and a test is always sent.
 ALERT_KINDS: tuple[str, ...] = (
     "run_failed",
     "check_failed",
     "approval_waiting",
     "backup_failed",
     "service_unhealthy",
+    "computer_low",
 )
 
 

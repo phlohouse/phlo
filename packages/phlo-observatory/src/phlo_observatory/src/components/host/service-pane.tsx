@@ -2,10 +2,10 @@
 import { Link } from '@tanstack/react-router'
 import { getActivityLogs } from '@/lib/data/api/activity'
 import {
+  daySlots,
   dayTicks,
   serviceMarks,
   serviceMarksWords,
-  serviceSlots,
 } from '@/lib/marks'
 import { lasting, moment, span, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
@@ -13,7 +13,8 @@ import { memory } from '@/lib/words'
 import { LogLines, plainLines } from '@/components/activity/run-lines'
 import { Button } from '@/components/ui/button'
 import { FactStrip, Facts } from '@/components/ui/facts'
-import { Marks, StateMark, Trend } from '@/components/ui/marks'
+import { DayTrend } from '@/components/host/day-trend'
+import { Marks, StateMark } from '@/components/ui/marks'
 import { Notice, Said } from '@/components/ui/notice'
 import { Ready } from '@/components/ui/ready'
 import {
@@ -115,37 +116,24 @@ export function ServicePane({
   )
 }
 
-/** A line needs two looks at it. */
-const drawable = (points: Array<number | null>) =>
-  points.filter((each) => each !== null).length > 1
-
 /** Its memory and processor over the last day. */
 function Day({ host, zone, now }: { host: OnHost; zone: string; now: string }) {
-  const slots = serviceSlots(host.history, now)
+  const slots = daySlots(host.history, now)
   const limit = host.memory_limit_bytes
   const ticks = dayTicks(now, zone)
-  const memories = slots.map((slot) => slot?.memory_bytes ?? null)
-  const cpus = slots.map((slot) => slot?.cpu_percent ?? null)
-  const nothing = (
-    <Said>phlo has only just begun to look. It fills up over the day.</Said>
-  )
   return (
     <BlockPair>
       <Block
         title="Memory, 24 hours"
         aside={limit ? `Limit ${memory(limit, null)}` : null}
       >
-        {drawable(memories) ? (
-          <Trend
-            label="Memory over the last 24 hours"
-            points={memories}
-            ticks={ticks}
-            tone={host.close_to_limit ? 'warn' : 'primary'}
-            most={limit ?? undefined}
-          />
-        ) : (
-          nothing
-        )}
+        <DayTrend
+          label="Memory over the last 24 hours"
+          points={slots.map((slot) => slot?.memory_bytes ?? null)}
+          ticks={ticks}
+          tone={host.close_to_limit ? 'warn' : 'primary'}
+          most={limit ?? undefined}
+        />
       </Block>
       <Block
         title="Processor, 24 hours"
@@ -153,15 +141,11 @@ function Day({ host, zone, now }: { host: OnHost; zone: string; now: string }) {
           host.cpu_percent === null ? null : `Now ${percent(host.cpu_percent)}`
         }
       >
-        {drawable(cpus) ? (
-          <Trend
-            label="Share of one processor core over the last 24 hours"
-            points={cpus}
-            ticks={ticks}
-          />
-        ) : (
-          nothing
-        )}
+        <DayTrend
+          label="Share of one processor core over the last 24 hours"
+          points={slots.map((slot) => slot?.cpu_percent ?? null)}
+          ticks={ticks}
+        />
       </Block>
     </BlockPair>
   )

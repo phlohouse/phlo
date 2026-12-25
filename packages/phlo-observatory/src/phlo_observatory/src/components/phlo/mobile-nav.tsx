@@ -5,7 +5,14 @@ import { NotificationsButton } from '@/components/notifications/inbox'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { pageKey } from './nav-items'
-import { BrandMark, EnvSwitcher, NavPageLink, useCurrentPage } from './sidebar'
+import {
+  BrandMark,
+  EnvSwitcher,
+  NavPageLink,
+  badgeTones,
+  ofWholeArea,
+  useCurrentPage,
+} from './sidebar'
 import { ObservatoryRole } from './role-picker'
 import { ThemeToggleButton } from './theme-switch'
 import { useCommandPalette } from './command-palette'
@@ -111,7 +118,7 @@ export function MobileTabBar({
         const first = area.pages[0]
         if (!first) return null
         const on = current?.area === area.id
-        const badge = badges[area.id]
+        const badge = ofWholeArea(badges[area.id])
         return (
           <NavPageLink
             key={area.id}
@@ -125,19 +132,20 @@ export function MobileTabBar({
           >
             <span className="relative">
               <area.Icon className="size-5" strokeWidth={1.7} />
-              {badge && badge.count > 0 ? (
+              {badge ? (
                 <span
                   aria-hidden
-                  className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] leading-4 text-white"
+                  className={cn(
+                    'absolute -top-1.5 -right-2.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4',
+                    badgeTones[badge.tone],
+                  )}
                 >
                   {badge.count}
                 </span>
               ) : null}
             </span>
             {area.label}
-            {badge && badge.count > 0 ? (
-              <span className="sr-only">, {badge.says}</span>
-            ) : null}
+            {badge ? <span className="sr-only">, {badge.says}</span> : null}
           </NavPageLink>
         )
       })}

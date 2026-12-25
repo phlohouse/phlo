@@ -1,10 +1,12 @@
-/** Counts what needs attention, for the numbers beside Runs and Lakehouse in the menu. */
+/** Counts what needs attention, for the numbers beside areas and pages in the menu. */
 import { environmentServices, serviceHealthTone } from '@/lib/data/api/client'
 import { isStanding } from '@/lib/reasons'
-import { counted } from '@/lib/words'
-import type { NavBadges } from './sidebar'
+import { runningShort } from '@/lib/system-health'
+import { counted, listed } from '@/lib/words'
+import type { NavBadge, NavBadges } from './sidebar'
 import type { Activity } from '@/lib/data/api/activity'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
+import type { HostHealth } from '@/lib/data/api/host'
 
 /** The reasons that still stop tables from loading, or jobs from working. */
 export const standingReasons = (activity: Activity) =>
@@ -18,15 +20,35 @@ export const servicesDown = (services: ObservatoryServiceList['items']) =>
 export function navBadges(
   activity: Activity | null,
   services: ObservatoryServiceList['items'] | null,
+  health: HostHealth | null,
 ): NavBadges {
   const failing = activity ? standingReasons(activity).length : 0
   const down = services ? servicesDown(services).length : 0
-  return {
-    runs: { count: failing, says: counted(failing, 'problem'), page: '/runs' },
-    lakehouse: {
-      count: down,
-      says: `${counted(down, 'service')} down`,
-      page: '/services',
-    },
+  const short = health ? runningShort(health) : []
+  const badges: Record<'runs' | 'lakehouse', Array<NavBadge>> = {
+    runs: [
+      {
+        count: failing,
+        tone: 'bad',
+        says: counted(failing, 'problem'),
+        page: '/runs',
+      },
+    ],
+    lakehouse: [
+      {
+        count: down,
+        tone: 'bad',
+        says: `${counted(down, 'service')} down`,
+        page: '/services',
+      },
+      {
+        count: short.length,
+        tone: short.some(({ mark }) => mark === 'bad') ? 'bad' : 'warn',
+        says: listed(short.map(({ title }) => title)),
+        page: '/system-health',
+      },
+    ],
   }
+  const needed = (all: Array<NavBadge>) => all.filter(({ count }) => count > 0)
+  return { runs: needed(badges.runs), lakehouse: needed(badges.lakehouse) }
 }

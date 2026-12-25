@@ -8,7 +8,8 @@ Get a message in Slack, by email or in another system when something goes wrong.
 - a file you expect does not come,
 - a run waits for someone to approve it (see [write-audit-publish](../concepts/write-audit-publish.md)),
 - `phlo backup create` fails,
-- a service turns unhealthy, and again when it recovers.
+- a service turns unhealthy, and again when it recovers,
+- the lakehouse's computer has [little memory or disk left](monitor-and-debug.md#see-whether-the-computer-runs-short), and again when it has enough.
 
 ## Before you start
 
@@ -36,7 +37,7 @@ These forms work:
 | URL | Goes to |
 | --- | --- |
 | `https://hooks.slack.com/services/...` | Slack, as a message with severity colour. |
-| `pagerduty://<routing key>` | PagerDuty Events API v2. A recovered service resolves the incident its alert opened. |
+| `pagerduty://<routing key>` | PagerDuty Events API v2. When a service recovers, or the computer has room again, the incident is resolved. |
 | `smtp://user:password@mail.example.com:587?to=ops@example.com` | Email. Separate several receivers with commas, and add `&from=` to set the sender. The connection is encrypted with STARTTLS. Use `smtps://` if your server uses port 465, or add `&starttls=false` if it has no encryption. |
 | any other `https://` or `http://` URL | A generic webhook. It receives the event as JSON (`"schema": "phlo.alert.v1"`, with `kind`, `title`, `message`, `severity`, `subject`, `run_id`, `project`, `occurred_at`). |
 
@@ -61,10 +62,10 @@ alerts:
   to:
     - ${SLACK_WEBHOOK}
     - smtp://${SMTP_USER}:${SMTP_PASSWORD}@mail.example.com:587?to=ops@example.com
-  events: [run_failed, check_failed, backup_failed, service_unhealthy]
+  events: [run_failed, check_failed, backup_failed, service_unhealthy, computer_low]
 ```
 
-All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_failed` and `service_unhealthy`. Without `events` you get all of them. Apply a change with `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
+All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. Apply a change with `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
 
 ## What to expect
 
@@ -72,6 +73,7 @@ All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_fai
 - **A late table** is reported once, and again only if it catches up and becomes late again. A table that has never been loaded counts as late.
 - **A file that does not come** is reported once. For a table made from files, set how long is too long on its **Keep it up to date** page, or as `expect_within_hours` in `workflows/files/<table>.yml`.
 - **An unhealthy service** is reported once, and once more when it is healthy again. If Phlo cannot find out how the services are, it tells you that too.
+- **Little memory or disk** is reported once, again if it gets worse, and once more when there has been enough for half an hour. Memory has to be short for five minutes first, because one large question can need it all for a moment. This needs the [helper](monitor-and-debug.md#restart-a-service-from-the-browser), which `phlo services start` starts.
 - **A failed backup** is reported by the backup command itself.
 - **The same alert can arrive twice.** If one of your destinations does not answer, Phlo tries again a minute later, at all of them.
 - **If Dagster is down, no alerts are sent**, because Dagster sends them. On a server, set a [heartbeat](run-in-production.md#6-hear-about-problems), so that something outside it tells you.

@@ -58,6 +58,7 @@ These pages are mostly for administrators.
 | Page | What you do there |
 | --- | --- |
 | **Services** | See whether each program runs and how much memory it uses, and [restart one](../guides/monitor-and-debug.md#restart-a-service-from-the-browser) |
+| **System health** | See how much memory, processor and disk the [lakehouse's computer](../guides/monitor-and-debug.md#see-whether-the-computer-runs-short) has left, and what uses it |
 | **Tools** | [Add or remove a tool](../guides/add-a-tool.md) such as Superset |
 | **Upgrades** | [Move to a newer Phlo](../guides/upgrade-phlo.md), or to [another stack](../guides/move-between-stacks.md), and go back |
 | **Backups** | [Make a backup](../guides/back-up-and-restore.md), check it, put it back, or make one every day |

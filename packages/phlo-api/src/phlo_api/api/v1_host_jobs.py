@@ -20,7 +20,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Query, Request
 from phlo.alerts import alerts_by_hand, alerts_setting
 from phlo.config.env import load_project_env
-from phlo.hostjobs import store, usage
+from phlo.hostjobs import health, store, usage
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.hostjobs.kinds import KINDS, UnknownHostJob, kind_of
 from phlo.logging import get_logger
@@ -49,6 +49,8 @@ router = APIRouter(tags=["v1 host jobs"])
 
 _ID = re.compile(r"[0-9a-f]{32}")
 _SEEN_WITHIN = timedelta(minutes=2)
+# The host reads every five minutes when nobody looks, and a computer fills up slower than that.
+_HEALTH_WITHIN = timedelta(minutes=10)
 _CHANGES_WITHIN = 60.0
 _LOOKS_EVERY = 0.2
 
@@ -118,6 +120,60 @@ class HostServices(WireModel):
     items: list[ServiceUsage]
 
 
+class MachineMemory(WireModel):
+    total_bytes: int | None
+    # Without what the system would give back at once.
+    used_bytes: int | None
+    mark: health.HealthMark
+
+
+class MachineProcessor(WireModel):
+    # Of all cores together, so 100 is everything there is.
+    percent: float | None
+    # Never bad: a busy processor is slow, and nothing fails.
+    mark: health.HealthMark
+
+
+class MachineDisk(WireModel):
+    # The disk with the project's folder, or the one where containers keep their data.
+    id: health.DiskId
+    total_bytes: int | None
+    free_bytes: int | None
+    mark: health.HealthMark
+
+
+class MachinePoint(WireModel):
+    """Half an hour of one machine: the most it used, and the least that was left."""
+
+    at: AwareDatetime
+    memory_bytes: int | None
+    cpu_percent: float | None
+    # By disk.
+    free_bytes: dict[str, int]
+
+
+class Machine(WireModel):
+    # The computer itself, or the machine of the containers where that is another one.
+    id: health.MachineId
+    # The worst of its memory and disks. A processor does not run out.
+    mark: health.HealthMark
+    cores: int | None
+    memory: MachineMemory
+    processor: MachineProcessor
+    disks: list[MachineDisk]
+    # The last 24 hours, oldest first. A half hour nobody looked at is left out.
+    history: list[MachinePoint]
+
+
+class HostHealth(WireModel):
+    # Nothing when the host has not looked lately, or its helper is not there.
+    seen_at: AwareDatetime | None
+    # Fine, getting full, as good as full, or not known: the worst of the machines.
+    mark: health.HealthMark
+    # The computer first. There is a second one where containers run in a virtual machine.
+    machines: list[Machine]
+
+
 class Alerts(WireModel):
     on: bool
     # Where they go, without what is secret in it. Known when they were turned on from here.
@@ -169,6 +225,35 @@ async def v1_host_services(request: Request) -> dict[str, Any]:
                 "history": [point.model_dump() for point in past.get(item.service, [])],
             }
             for item in seen.services
+        ],
+    }
+
+
+@router.get("/host-health", response_model=HostHealth)
+async def v1_host_health(request: Request, look: bool = Query(default=True)) -> dict[str, Any]:
+    """How much memory, processor and disk is left, now and over the last 24 hours.
+
+    The host reads this every five minutes, and every ten seconds while someone asks here.
+    With ``look`` off the question does not count as such, for a mark that is on every page.
+    """
+    require_scope(request, "lakehouse:read")
+    root = project_root()
+    if look:
+        await asyncio.to_thread(usage.someone_looks, root)
+    seen = await asyncio.to_thread(health.last_health, root)
+    if seen is None or datetime.now(UTC) - seen.seen_at > _HEALTH_WITHIN:
+        return {"seen_at": None, "mark": "unknown", "machines": []}
+    past = await asyncio.to_thread(usage.machines_last_day, root)
+    return {
+        "seen_at": seen.seen_at,
+        "mark": health.worst(machine.mark for machine in seen.machines),
+        "machines": [
+            {
+                **machine.model_dump(),
+                "mark": machine.mark,
+                "history": [point.model_dump() for point in past.get(machine.id, [])],
+            }
+            for machine in seen.machines
         ],
     }
 

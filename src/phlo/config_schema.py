@@ -846,7 +846,12 @@ class RetentionRuleConfig(BaseModel):
 
 
 AlertEventKind = Literal[
-    "run_failed", "check_failed", "approval_waiting", "backup_failed", "service_unhealthy"
+    "run_failed",
+    "check_failed",
+    "approval_waiting",
+    "backup_failed",
+    "service_unhealthy",
+    "computer_low",
 ]
 _ALERT_EVENT_KINDS: tuple[AlertEventKind, ...] = (
     "run_failed",
@@ -854,6 +859,7 @@ _ALERT_EVENT_KINDS: tuple[AlertEventKind, ...] = (
     "approval_waiting",
     "backup_failed",
     "service_unhealthy",
+    "computer_low",
 )
 
 
