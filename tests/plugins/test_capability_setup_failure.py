@@ -48,9 +48,8 @@ def test_optional_setup_failure_is_skipped(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_two_providers_cannot_have_an_asset_with_one_name(monkeypatch: pytest.MonkeyPatch) -> None:
     """The second would take the place of the first, which then never runs."""
-    monkeypatch.setattr(
-        discovery, "iter_provider_capabilities", lambda _: [("asset", [AssetSpec(key="orders")])]
-    )
+    asset = AssetSpec(key="orders", group="shop", description=None)
+    monkeypatch.setattr(discovery, "iter_provider_capabilities", lambda _: [("asset", [asset])])
     monkeypatch.setattr(discovery, "register_capability", lambda *_: None)
     owners = {"orders": "loads"}
 

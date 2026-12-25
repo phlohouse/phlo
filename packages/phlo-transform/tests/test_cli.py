@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -50,6 +51,19 @@ def test_check_forwards_json_flag(monkeypatch: pytest.MonkeyPatch, cli_env: Path
     assert result.exit_code == 0
     assert calls == [(["check"], ["--json"])]
     assert result.output.strip() == '{"ok": true}'
+
+
+def test_check_reports_two_models_with_one_asset_name(
+    monkeypatch: pytest.MonkeyPatch, cli_env: Path, fake_workspace
+) -> None:
+    twin = replace(fake_workspace.models[0], name="gold.orders")
+    changed = replace(fake_workspace, models=(*fake_workspace.models, twin))
+    monkeypatch.setattr(cli_plugin, "_require_workspace", lambda settings: changed)
+
+    result = CliRunner().invoke(cli_plugin.transform_group, ["check"])
+
+    assert result.exit_code != 0
+    assert "asset key collision: 'orders'" in str(result.exception)
 
 
 def test_run_forwards_selection_and_exit_code(

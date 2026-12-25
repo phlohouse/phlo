@@ -116,7 +116,8 @@ def _asset_key(model: WorkspaceModel, mode: str) -> str:
     return model.leaf_name if mode == "leaf" else model.name
 
 
-def _key_map(workspace: TransformWorkspace, mode: str) -> dict[str, str]:
+def asset_keys(workspace: TransformWorkspace, mode: str) -> dict[str, str]:
+    """Return the asset key of each model, refusing two models with one key."""
     keys: dict[str, str] = {}
     owners: dict[str, str] = {}
     for model in workspace.models:
@@ -469,7 +470,7 @@ def _column_lineage_metadata(
     if not isinstance(columns, list):
         return {}
 
-    keys = _key_map(workspace, settings.asset_key_mode)
+    keys = asset_keys(workspace, settings.asset_key_mode)
     lineage: dict[str, list[Any]] = {}
     for column in columns:
         if not isinstance(column, dict):
@@ -561,7 +562,7 @@ def _run_models(
     if copy is not None:
         environment.update(state_environment(workspace))
     args.extend(["--jobs", str(settings.jobs)])
-    events = RunEvents(workspace, models, runtime, _key_map(workspace, settings.asset_key_mode))
+    events = RunEvents(workspace, models, runtime, asset_keys(workspace, settings.asset_key_mode))
     events.start()
     try:
         if reads_answers(workspace, [model.name for model in models.values()]):
@@ -839,7 +840,7 @@ def build_workspace_asset_specs(
     if workspace is None:
         return []
     mode = settings.asset_key_mode
-    keys = _key_map(workspace, mode)
+    keys = asset_keys(workspace, mode)
     models = {keys[model.name]: model for model in workspace.models}
 
     def _group_runner(runtime: RuntimeContext, selected: frozenset[str]) -> RunGroupResult:
@@ -990,6 +991,7 @@ def build_transform_asset_specs(project_root: Path | None = None) -> list[AssetS
 __all__ = [
     "adapter_args",
     "adapter_invocation",
+    "asset_keys",
     "build_transform_asset_specs",
     "build_workspace_asset_specs",
     "has_dbt_project",

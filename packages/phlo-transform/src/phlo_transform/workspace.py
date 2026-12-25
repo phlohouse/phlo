@@ -27,6 +27,7 @@ from phlo_transform.settings import TransformSettings
 logger = get_logger(__name__)
 
 WORKSPACE_MARKER = "phlo.toml"
+_PROVIDER_TABLES = ("sources", "schedules")
 _SKIPPED_PARTS = {".phlo", ".venv", "dbt_packages", "node_modules", "target"}
 
 
@@ -233,7 +234,26 @@ def load_source_assets(root: Path) -> dict[str, str]:
     """
 
     sources = _provider_table(root, "sources")
-    return {str(source): asset for source, asset in sources.items() if isinstance(asset, str)}
+    if wrong := [source for source, asset in sources.items() if not isinstance(asset, str)]:
+        raise _unusable(
+            root,
+            "sources",
+            [f"{source}: name the asset in quotes" for source in wrong],
+            'Write a line such as "raw.orders" = "my_asset", with the table in quotes too',
+        )
+    return dict(sources)
+
+
+def _unusable(
+    root: Path, table: str, problems: list[str], suggestion: str
+) -> PhloCapabilitySetupError:
+    return PhloCapabilitySetupError(
+        capability="transform",
+        required=True,
+        message=f"[phlo_transform.{table}] in {root / WORKSPACE_MARKER} cannot be used: "
+        + "; ".join(problems),
+        suggestions=[suggestion],
+    )
 
 
 def _provider_table(root: Path, name: str) -> dict[str, Any]:
@@ -249,6 +269,13 @@ def _provider_table(root: Path, name: str) -> dict[str, Any]:
         )
         return {}
     section = payload.get("phlo_transform")
+    if isinstance(section, dict) and (unknown := sorted(section.keys() - _PROVIDER_TABLES)):
+        raise _unusable(
+            root,
+            unknown[0],
+            ["nothing reads it"],
+            f"Phlo reads {' and '.join(f'[phlo_transform.{known}]' for known in _PROVIDER_TABLES)}",
+        )
     table = section.get(name) if isinstance(section, dict) else None
     return table if isinstance(table, dict) else {}
 
@@ -270,13 +297,7 @@ def load_schedules(root: Path, models: tuple[WorkspaceModel, ...]) -> dict[str, 
         if not any(fnmatchcase(model.name, pattern) for model in models):
             problems.append(f"{pattern}: no model has a name like this")
     if problems:
-        raise PhloCapabilitySetupError(
-            capability="transform",
-            required=True,
-            message=f"[phlo_transform.schedules] in {root / WORKSPACE_MARKER} cannot be used: "
-            + "; ".join(problems),
-            suggestions=['Write a line such as "gold.*" = "0 6 * * *"'],
-        )
+        raise _unusable(root, "schedules", problems, 'Write a line such as "gold.*" = "0 6 * * *"')
     return {str(pattern): str(cron) for pattern, cron in schedules.items()}
 
 
@@ -381,8 +402,7 @@ def load_workspace(
                 + (f": {detail[-1]}" if detail else "")
             ),
             suggestions=[
-                f"Run: phlo-transform --root {root} check",
-                "Fix the reported diagnostics and retry",
+                "Fix what it names, then run: phlo transform check",
             ],
         )
     sources = tuple(

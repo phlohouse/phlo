@@ -26,7 +26,7 @@ from phlo.config.transformation import (
 )
 from phlo.plugins.base import cli_command_plugin_class
 
-from phlo_transform.assets import adapter_invocation
+from phlo_transform.assets import adapter_invocation, asset_keys
 from phlo_transform.authorization import get_transform_adapter
 from phlo_transform.binary import (
     Invocation,
@@ -69,12 +69,11 @@ def _require_workspace(settings: TransformSettings) -> TransformWorkspace:
     if workspace is None:
         raise user_error(
             "no phlo-transform workspace found",
-            missing=project_root / "workflows" / "transforms",
+            missing=project_root / "phlo.toml",
             details=[
-                "Create a workspace with: phlo-transform init",
-                "Or set PHLO_TRANSFORM_ROOT to an existing workspace",
+                "Create phlo.toml with the line [transform] in it, and put models in transforms/",
+                "Or set PHLO_TRANSFORM_ROOT to the folder that has one",
             ],
-            run="phlo-transform init",
         )
     return workspace
 
@@ -233,7 +232,9 @@ def install_cmd(output_json: bool, from_source: bool, force: bool) -> None:
 def check_cmd(as_json: bool) -> None:
     """Compile the workspace and print diagnostics."""
     settings = _settings()
-    _forward(_require_workspace(settings), "check", [], settings=settings, as_json=as_json)
+    workspace = _require_workspace(settings)
+    asset_keys(workspace, settings.asset_key_mode)
+    _forward(workspace, "check", [], settings=settings, as_json=as_json)
 
 
 @transform_group.command("plan")
