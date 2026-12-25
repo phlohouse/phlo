@@ -1,0 +1,234 @@
+"""The built-in functions of the SQL engines that phlo moves SQL between.
+
+sqlglot passes a function that it does not know through unchanged, and gives
+some of the others a name that the target does not have. These lists are the
+engines' own: ``SHOW FUNCTIONS`` of Trino 484, and ``duckdb_functions()`` of
+DuckDB 2.0.1 with its json and icu extensions, without internal ones.
+"""
+
+from __future__ import annotations
+
+_TRINO = """
+abs acos all_match any_match any_value approx_distinct approx_most_frequent approx_percentile
+approx_set arbitrary arrays_overlap array_agg array_distinct array_except array_first
+array_histogram array_intersect array_join array_last array_max array_min array_position
+array_remove array_sort array_union asin atan atan2 at_timezone avg bar beta_cdf bing_tile
+bing_tiles_around bing_tile_at bing_tile_coordinates bing_tile_polygon bing_tile_quadkey
+bing_tile_zoom_level bitwise_and bitwise_and_agg bitwise_left_shift bitwise_not bitwise_or
+bitwise_or_agg bitwise_right_shift bitwise_right_shift_arithmetic bitwise_xor bitwise_xor_agg
+bit_count bool_and bool_or cardinality cbrt ceil ceiling char2hexint checksum chr classify
+codepoint color combinations concat concat_ws contains contains_sequence convex_hull_agg corr
+cos cosh cosine_distance cosine_similarity count count_if covar_pop covar_samp crc32 cume_dist
+current_date current_groups current_timezone date date_add date_diff date_format date_parse
+date_trunc day day_of_month day_of_week day_of_year degrees dense_rank dot_product dow doy e
+element_at empty_approx_set ends_with euclidean_distance evaluate_classifier_predictions every
+exclude_columns exp features filter first_value flatten floor format_datetime format_number
+from_base from_base32 from_base64 from_base64url from_big_endian_32 from_big_endian_64
+from_encoded_polyline from_geojson_geometry from_hex from_ieee754_32 from_ieee754_64
+from_iso8601_date from_iso8601_timestamp from_iso8601_timestamp_nanos from_unixtime
+from_unixtime_nanos from_utf8 geometric_mean geometry_collect_agg geometry_from_hadoop_shape
+geometry_invalid_reason geometry_nearest_points geometry_to_bing_tiles geometry_union
+geometry_union_agg greatest great_circle_distance hamming_distance hash_counts histogram
+hmac_md5 hmac_sha1 hmac_sha256 hmac_sha512 hour human_readable_seconds index infinity
+intersection_cardinality inverse_beta_cdf inverse_normal_cdf is_finite is_infinite
+is_json_scalar is_nan jaccard_index json_array_contains json_array_get json_array_length
+json_extract json_extract_scalar json_format json_parse json_scalar json_size kurtosis lag
+last_day_of_month last_value lead learn_classifier learn_libsvm_classifier
+learn_libsvm_regressor learn_regressor least length levenshtein_distance line_interpolate_point
+line_interpolate_points line_locate_point listagg ln log log10 log2 lower lpad ltrim luhn_check
+make_set_digest map map_agg map_concat map_entries map_filter map_from_entries map_keys
+map_union map_values map_zip_with max max_by md5 merge merge_set_digest millisecond min minute
+min_by mod month multimap_agg multimap_from_entries murmur3 nan ngrams none_match normalize
+normal_cdf now nth_value ntile numeric_histogram objectid objectid_timestamp parse_data_size
+parse_datetime parse_duration parse_presto_data_size percent_rank pi pow power qdigest_agg
+quantile_at_value quarter radians rand random rank reduce reduce_agg regexp_count regexp_extract
+regexp_extract_all regexp_like regexp_position regexp_replace regexp_split regress
+regr_intercept regr_slope render repeat replace reverse rgb round row_number rpad rtrim second
+sequence sha1 sha256 sha512 shuffle sign simplify_geometry sin sinh skewness slice soundex
+spatial_partitioning spatial_partitions split split_part split_to_map split_to_multimap
+spooky_hash_v2_32 spooky_hash_v2_64 sqrt starts_with stddev stddev_pop stddev_samp strpos
+st_area st_asbinary st_asewkb st_asewkt st_astext st_boundary st_buffer st_centroid st_collect
+st_contains st_convexhull st_coorddim st_crosses st_difference st_dimension st_disjoint
+st_distance st_endpoint st_envelope st_envelopeaspts st_equals st_exteriorring st_force2d
+st_force3d st_geometries st_geometryfromtext st_geometryn st_geometrytype st_geomfrombinary
+st_geomfromewkt st_geomfromkml st_interiorringn st_interiorrings st_intersection st_intersects
+st_isclosed st_isempty st_isring st_issimple st_isvalid st_length st_linefromtext st_linemerge
+st_linestring st_makeline st_makepolygon st_minimumboundingcircle st_multi st_multipoint
+st_normalize st_numgeometries st_numinteriorring st_numpoints st_orientedenvelope st_overlaps
+st_point st_pointn st_pointonsurface st_points st_polygon st_polygonize st_reduceprecision
+st_relate st_setsrid st_srid st_startpoint st_symdifference st_touches st_transform
+st_transformxy st_union st_voronoipolygons st_within st_x st_xmax st_xmin st_y st_ymax st_ymin
+st_z substr substring sum tan tanh tdigest_agg timestamp_objectid timezone timezone_hour
+timezone_minute title_case to_base to_base32 to_base64 to_base64url to_big_endian_32
+to_big_endian_64 to_char to_date to_encoded_polyline to_geojson_geometry to_geometry to_hex
+to_ieee754_32 to_ieee754_64 to_iso8601 to_milliseconds to_spherical_geography to_timestamp
+to_unixtime to_utf8 transform transform_keys transform_values translate trim trim_array truncate
+typeof t_cdf t_pdf upper url_decode url_encode url_extract_fragment url_extract_host
+url_extract_parameter url_extract_path url_extract_port url_extract_protocol url_extract_query
+uuid values_at_quantiles value_at_quantile variance variant_is_null var_pop var_samp week
+week_of_year width_bucket wilson_interval_lower wilson_interval_upper with_timezone word_stem
+xxhash64 year year_of_week yow zip zip_with
+"""
+
+# The engines have these too, but as part of their grammar.
+_TRINO_GRAMMAR = """
+cast coalesce current_catalog current_schema current_time current_timestamp current_user extract
+format grouping if json_array json_arrayagg json_exists json_object json_objectagg json_query
+json_table json_value localtime localtimestamp map nullif position row table try try_cast unnest
+"""
+
+_DUCKDB = """
+abs acos acosh add add_grammar_extension add_parquet_key age aggregate ago alias any_value apply
+approx_count_distinct approx_quantile approx_top_k arbitrary argmax argmin arg_max arg_max_null
+arg_max_nulls_last arg_min arg_min_null arg_min_nulls_last array_agg array_aggr array_aggregate
+array_append array_apply array_cat array_concat array_contains array_cosine_distance
+array_cosine_similarity array_cross_product array_distance array_distinct array_dot_product
+array_extract array_filter array_grade_up array_has array_has_all array_has_any array_indexof
+array_inner_product array_intersect array_length array_negative_dot_product
+array_negative_inner_product array_pop_back array_pop_front array_position array_prepend
+array_push_back array_push_front array_reduce array_resize array_reverse array_reverse_sort
+array_select array_slice array_sort array_to_json array_to_string array_to_string_comma_default
+array_transform array_unique array_value array_where array_zip arrow_scan arrow_scan_dumb ascii
+asin asinh assert_true atan atan2 atanh avg bar base64 bin binom bitstring bitstring_agg
+bitstring_byte_comparable bit_and bit_count bit_length bit_or bit_position bit_xor bool_and
+bool_or can_cast_implicitly cardinality cast_to_type cbrt ceil ceiling century character_length
+char_length checkpoint chr collate_aa collate_af collate_am collate_ar collate_ar_sa collate_as
+collate_az collate_bal collate_be collate_bg collate_blo collate_bn collate_bo collate_br
+collate_bs collate_ca collate_ceb collate_chr collate_cs collate_cu collate_cy collate_da
+collate_de collate_de_at collate_dsb collate_dz collate_ee collate_el collate_en collate_en_us
+collate_eo collate_es collate_et collate_fa collate_fa_af collate_ff collate_fi collate_fil
+collate_fo collate_fr collate_fr_ca collate_fy collate_ga collate_gl collate_gu collate_ha
+collate_haw collate_he collate_he_il collate_hi collate_hr collate_hsb collate_hu collate_hy
+collate_id collate_id_id collate_ig collate_is collate_it collate_ja collate_ka collate_kk
+collate_kl collate_km collate_kn collate_ko collate_kok collate_ku collate_ky collate_lb
+collate_lij collate_lkt collate_ln collate_lo collate_lt collate_lv collate_mk collate_ml
+collate_mn collate_mr collate_ms collate_mt collate_my collate_nb collate_nb_no collate_ne
+collate_nl collate_nn collate_no collate_noaccent collate_nso collate_om collate_or collate_pa
+collate_pa_in collate_pl collate_ps collate_pt collate_ro collate_ru collate_sa collate_se
+collate_sgs collate_si collate_sk collate_sl collate_smn collate_sq collate_sr collate_sr_ba
+collate_sr_me collate_sr_rs collate_ssy collate_st collate_sv collate_sw collate_ta collate_te
+collate_th collate_tk collate_tn collate_to collate_tr collate_ug collate_uk collate_ur
+collate_uz collate_vi collate_vo collate_wae collate_wo collate_xh collate_yi collate_yo
+collate_zh collate_zh_cn collate_zh_hk collate_zh_mo collate_zh_sg collate_zh_tw collate_zu
+collations col_description combine combine_aggr concat concat_ws constant_or_null contains
+copy_database corr cos cosh cot count countif count_if count_star covar_pop covar_samp
+create_external_resource create_sort_key cume_dist current_catalog current_connection_id
+current_database current_date current_localtime current_localtimestamp current_query
+current_query_id current_role current_schema current_schemas current_setting
+current_transaction_id current_user currval damerau_levenshtein database_list database_size
+datediff datepart datesub datetrunc date_add date_diff date_part date_sub date_trunc day dayname
+dayofmonth dayofweek dayofyear days_in_month decade decimal_average decimal_division decode
+degrees dense_rank deregister_external_resource destroy_external_resource
+disable_checkpoint_on_shutdown disable_logging disable_object_cache disable_optimizer
+disable_print_progress_bar disable_profile disable_profiling disable_progress_bar
+disable_verification disable_verify_parallelism divide editdist3 element_at
+enable_checkpoint_on_shutdown enable_logging enable_object_cache enable_optimizer
+enable_print_progress_bar enable_profile enable_profiling enable_progress_bar
+enable_verification encode ends_with entropy enum_code enum_first enum_last enum_range
+enum_range_boundary epoch epoch_ms epoch_ns epoch_us equi_width_bins era error even exp
+extension_versions factorial favg fdiv fill filter finalize first first_value flatten floor fmod
+format formatreadabledecimalsize formatreadablesize format_bytes format_pg_type format_type
+from_base64 from_binary from_hex from_json from_json_strict fsum functions gamma gcd
+generate_series generate_subscripts gen_random_uuid geomean geometric_mean getvariable get_bit
+get_block_size get_current_time get_current_timestamp get_type glob grade_up greatest
+greatest_common_divisor group_concat hamming hash hex histogram histogram_exact histogram_values
+hive_partition_component hour icu_calendar_names icu_collate_aa icu_collate_af icu_collate_am
+icu_collate_ar icu_collate_ar_sa icu_collate_as icu_collate_az icu_collate_bal icu_collate_be
+icu_collate_bg icu_collate_blo icu_collate_bn icu_collate_bo icu_collate_br icu_collate_bs
+icu_collate_ca icu_collate_ceb icu_collate_chr icu_collate_cs icu_collate_cu icu_collate_cy
+icu_collate_da icu_collate_de icu_collate_de_at icu_collate_dsb icu_collate_dz icu_collate_ee
+icu_collate_el icu_collate_en icu_collate_en_us icu_collate_eo icu_collate_es icu_collate_et
+icu_collate_fa icu_collate_fa_af icu_collate_ff icu_collate_fi icu_collate_fil icu_collate_fo
+icu_collate_fr icu_collate_fr_ca icu_collate_fy icu_collate_ga icu_collate_gl icu_collate_gu
+icu_collate_ha icu_collate_haw icu_collate_he icu_collate_he_il icu_collate_hi icu_collate_hr
+icu_collate_hsb icu_collate_hu icu_collate_hy icu_collate_id icu_collate_id_id icu_collate_ig
+icu_collate_is icu_collate_it icu_collate_ja icu_collate_ka icu_collate_kk icu_collate_kl
+icu_collate_km icu_collate_kn icu_collate_ko icu_collate_kok icu_collate_ku icu_collate_ky
+icu_collate_lb icu_collate_lij icu_collate_lkt icu_collate_ln icu_collate_lo icu_collate_lt
+icu_collate_lv icu_collate_mk icu_collate_ml icu_collate_mn icu_collate_mr icu_collate_ms
+icu_collate_mt icu_collate_my icu_collate_nb icu_collate_nb_no icu_collate_ne icu_collate_nl
+icu_collate_nn icu_collate_no icu_collate_noaccent icu_collate_nso icu_collate_om icu_collate_or
+icu_collate_pa icu_collate_pa_in icu_collate_pl icu_collate_ps icu_collate_pt icu_collate_ro
+icu_collate_ru icu_collate_sa icu_collate_se icu_collate_sgs icu_collate_si icu_collate_sk
+icu_collate_sl icu_collate_smn icu_collate_sq icu_collate_sr icu_collate_sr_ba icu_collate_sr_me
+icu_collate_sr_rs icu_collate_ssy icu_collate_st icu_collate_sv icu_collate_sw icu_collate_ta
+icu_collate_te icu_collate_th icu_collate_tk icu_collate_tn icu_collate_to icu_collate_tr
+icu_collate_ug icu_collate_uk icu_collate_ur icu_collate_uz icu_collate_vi icu_collate_vo
+icu_collate_wae icu_collate_wo icu_collate_xh icu_collate_yi icu_collate_yo icu_collate_zh
+icu_collate_zh_cn icu_collate_zh_hk icu_collate_zh_mo icu_collate_zh_sg icu_collate_zh_tw
+icu_collate_zu icu_sort_key if ilike_escape import_database index_key inet_client_addr
+inet_client_port inet_server_addr inet_server_port instr invoke in_search_path isfinite isinf
+isnan isodow isoyear is_histogram_other_bin jaccard jaro_similarity jaro_winkler_similarity json
+json_array json_array_length json_contains json_copy_strftime_if_date
+json_copy_strftime_if_timestamp json_deep_merge json_deserialize_sql json_each
+json_execute_serialized_sql json_exists json_extract json_extract_path json_extract_path_text
+json_extract_string json_group_array json_group_object json_group_structure json_insert
+json_keys json_merge_patch json_merge_patch_diff json_normalize json_object json_pretty
+json_quote json_remove json_replace json_serialize_plan json_serialize_sql json_set
+json_strip_nulls json_structure json_transform json_transform_strict json_tree json_type
+json_valid json_value julian kahan_sum kurtosis kurtosis_pop lag last last_day last_value lcase
+lcm lead least least_common_multiple left left_grapheme len length length_grapheme levenshtein
+lgamma like_escape list listagg list_aggr list_aggregate list_any_value list_append list_apply
+list_approx_count_distinct list_avg list_bit_and list_bit_or list_bit_xor list_bool_and
+list_bool_or list_cat list_concat list_contains list_cosine_distance list_cosine_similarity
+list_count list_distance list_distinct list_dot_product list_element list_entropy list_extract
+list_filter list_first list_grade_up list_has list_has_all list_has_any list_histogram
+list_indexof list_inner_product list_intersect list_kurtosis list_kurtosis_pop list_last
+list_mad list_max list_median list_min list_mode list_negative_dot_product
+list_negative_inner_product list_pack list_position list_prepend list_product list_reduce
+list_resize list_reverse list_reverse_sort list_select list_sem list_skewness list_slice
+list_sort list_stddev_pop list_stddev_samp list_string_agg list_sum list_transform list_unique
+list_value list_var_pop list_var_samp list_where list_zip ln log log10 log2 lower lpad ltrim
+lttb mad make_date make_time make_timestamp make_timestamptz make_timestamp_ms make_timestamp_ns
+make_type map map_concat map_contains map_contains_entry map_contains_value map_entries
+map_extract map_extract_value map_from_entries map_keys map_to_pg_oid map_type_id_to_pg_oid
+map_values max max_by md5 md5_number md5_number_lower md5_number_upper mean median metadata_info
+microsecond millennium millisecond min minute min_by mismatches mod mode month monthname
+multiply nanosecond nextafter nextval nfc_normalize normalized_interval not_ilike_escape
+not_like_escape now nth_value ntile nullif obj_description octet_length ord overlay pandas_scan
+parquet_bloom_probe parquet_file_metadata parquet_full_metadata parquet_kv_metadata
+parquet_metadata parquet_page_index parquet_scan parquet_schema parse_dirname parse_dirpath
+parse_duckdb_log_message parse_filename parse_formatted_bytes parse_path path_join percent_rank
+pi platform position pow power prefix printf product python_arrow_scan python_map_function
+quantile quantile_cont quantile_disc quarter query query_table radians random range rank
+rank_dense read_blob read_csv read_csv_auto read_duckdb read_json read_json_auto
+read_json_objects read_json_objects_auto read_ndjson read_ndjson_auto read_ndjson_objects
+read_parquet read_single_csv_file read_single_json_file read_single_parquet_file read_text
+reduce regexp_escape regexp_extract regexp_extract_all regexp_full_match regexp_matches
+regexp_replace regexp_split_to_array regexp_split_to_table register_external_resource
+register_external_resource_type regr_avgx regr_avgy regr_count regr_intercept regr_r2 regr_slope
+regr_sxx regr_sxy regr_syy remap_struct remove_grammar_extension repeat repeat_row replace
+replace_type reservoir_quantile reverse right right_grapheme round roundbankers round_even row
+row_number row_to_json rpad rtrim second sem seq_scan session_user setseed setval set_bit sha1
+sha256 shobj_description show show_databases show_tables show_tables_expanded sign signbit sin
+sinh skewness sleep_ms sniff_csv split split_part sqrt starts_with stats stddev stddev_pop
+stddev_samp storage_info strftime string_agg string_split string_split_regex string_to_array
+strip_accents strlen strpos strptime struct_concat struct_contains struct_extract
+struct_extract_at struct_has struct_indexof struct_insert struct_keys struct_pack
+struct_position struct_update struct_values str_split str_split_regex st_asbinary st_asgeojson
+st_astext st_aswkb st_aswkt st_crs st_geomfromgeojson st_geomfromwkb st_intersects_extent
+st_setcrs substr substring substring_grapheme subtract suffix sum sumkahan summary
+sum_no_overflow switch table_info tan tanh timetz_byte_comparable timezone timezone_hour
+timezone_minute time_bucket today to_aggregate_state to_base to_base64 to_binary to_centuries
+to_days to_decades to_hex to_hours to_json to_microseconds to_millennia to_milliseconds
+to_minutes to_months to_quarters to_seconds to_timestamp to_weeks to_years transaction_timestamp
+translate trim trunc truncate_duckdb_logs try_strptime txid_current typeof ucase unbin unhex
+unicode union_extract union_tag union_value unnest unpivot_list upper url_decode url_encode user
+user_agent uuid uuidv4 uuidv7 uuid_extract_timestamp uuid_extract_version variance
+variant_array_length variant_bytes_to_variant variant_comparator variant_contains variant_exists
+variant_extract variant_extract_string variant_group_array variant_group_object variant_keys
+variant_normalize variant_to_parquet_variant variant_type variant_typeof var_pop var_samp
+vector_type verify_parallelism version vertex_extract wavg week weekday weekofyear weighted_avg
+which_secret write_log xor year yearweek
+"""
+
+_DUCKDB_GRAMMAR = """
+cast coalesce columns current_catalog current_schema current_time current_timestamp current_user
+exists extract grouping localtime localtimestamp overlay position substring trim try try_cast
+"""
+
+FUNCTIONS = {
+    "duckdb": frozenset((_DUCKDB + _DUCKDB_GRAMMAR).upper().split()),
+    "trino": frozenset((_TRINO + _TRINO_GRAMMAR).upper().split()),
+}
+"""Upper-case names by sqlglot dialect, for the engines whose list phlo has."""
