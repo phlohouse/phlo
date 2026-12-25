@@ -12,6 +12,7 @@ from typing import Any
 import click
 import yaml
 
+from phlo.cli.commands.services.utils import inline_service_definitions
 from phlo.cli.output import echo_json, json_option
 from phlo.config.project_file import read_project_document
 from phlo.config.project_secrets import read_project_secrets
@@ -153,12 +154,6 @@ def _select_services(
         if isinstance(cfg, dict) and cfg.get("enabled") is False
     }
 
-    inline_services = [
-        ServiceDefinition.from_inline(name, cfg)
-        for name, cfg in user_overrides.items()
-        if isinstance(cfg, dict) and cfg.get("type") == "inline"
-    ]
-
     default_services = discovery.get_default_services(disabled_services=disabled_services)
     blocked = disabled_with_dependents(all_services.values(), disabled_services)
     profile_services = [
@@ -167,4 +162,4 @@ def _select_services(
         if service.profile and service.name not in blocked
     ]
 
-    return default_services + profile_services + inline_services
+    return default_services + profile_services + inline_service_definitions(config)

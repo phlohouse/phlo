@@ -52,8 +52,13 @@ def test_project_overrides_replace_and_remove_limits(tmp_path) -> None:
         overrides={
             "trino": {"memory": "6g", "logging": {"max_size": "1g", "max_files": 2}},
             "postgres": {"memory": "unlimited"},
+            "minio": {"logging": {"max_size": "20m"}},
+            "dagster": {"logging": {"max_files": 9}},
         },
     )
+    # What a service leaves out follows the whole stack.
+    assert services["minio"]["logging"]["options"] == {"max-size": "20m", "max-file": "5"}
+    assert services["dagster"]["logging"]["options"] == {"max-size": "50m", "max-file": "9"}
     assert services["trino"]["mem_limit"] == "6g"
     assert services["trino"]["logging"]["options"] == {"max-size": "1g", "max-file": "2"}
     assert "mem_limit" not in services["postgres"]

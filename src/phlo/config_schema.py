@@ -252,6 +252,15 @@ class LogRotationConfig(BaseModel):
     max_files: int = Field(default=3, ge=1, strict=True, description="Log files kept.")
 
 
+class ServiceLogRotationConfig(BaseModel):
+    """Log rotation of one service; what it leaves out follows the whole stack."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_size: ByteSize | None = Field(default=None, description="Size at which a log file rotates.")
+    max_files: int | None = Field(default=None, ge=1, strict=True, description="Log files kept.")
+
+
 class ServiceFileOverride(BaseModel):
     """Read a project-owned overlay or whole-file replacement."""
 
@@ -321,9 +330,9 @@ class ServiceOverride(BaseModel):
             "Memory limit (e.g. 4g) replacing the package default; 'unlimited' removes it."
         ),
     )
-    logging: LogRotationConfig | None = Field(
+    logging: ServiceLogRotationConfig | None = Field(
         default=None,
-        description="Log rotation for this service, replacing the stack-wide setting.",
+        description="Log rotation for this service; what it leaves out follows `infrastructure.logging`.",
     )
     authorization: ApiAuthorizationConfig | None = Field(
         default=None,

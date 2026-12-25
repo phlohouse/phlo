@@ -69,7 +69,7 @@ from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare
 from phlo.plugins.compose.service_files import ServiceFilePlan, prepare_service_files
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
-from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.plugins.discovery.services import ServiceDiscovery, disabled_with_dependents
 from phlo.rbac.starting_rules import starting_rules
 from phlo.security.access_policy import AccessPolicies, unlisted_query_readers
 from phlo.utils import dedupe_preserve_order
@@ -741,18 +741,25 @@ def get_profile_service_names(profile_names: tuple[str, ...]) -> list[str]:
 
 
 def inline_service_definitions(config: dict | None) -> list[ServiceDefinition]:
-    """Return inline services declared in the project's ``services`` mapping."""
+    """Return the inline services the project declares and has not switched off.
+
+    One that depends on a service that is switched off stays out too, as a
+    default service does.
+    """
     services_config = config.get("services", {}) if isinstance(config, dict) else {}
     if not isinstance(services_config, dict):
         return []
 
-    return [
+    declared = [
         ServiceDefinition.from_inline(name, service_config)
         for name, service_config in services_config.items()
         if isinstance(name, str)
         and isinstance(service_config, dict)
         and service_config.get("type") == "inline"
     ]
+    _, disabled = get_enabled_disabled_service_names(config)
+    blocked = disabled_with_dependents(declared, disabled)
+    return [service for service in declared if service.name not in blocked]
 
 
 def expand_service_dependencies(
