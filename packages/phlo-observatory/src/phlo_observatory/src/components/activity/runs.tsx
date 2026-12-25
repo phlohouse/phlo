@@ -34,7 +34,10 @@ export function RunsProvider({
 }) {
   const router = useRouter()
   const terminals = useTerminals()
-  const work = useHostJob(env, () => void router.invalidate())
+  const work = useHostJob(env, () => {
+    void router.invalidate()
+    void terminals?.look()
+  })
   const [shown, setShown] = React.useState<{
     command: string
     known: KnownCommand
@@ -58,6 +61,7 @@ export function RunsProvider({
           }
         : null
     const known = knownCommand(command)
+    if (known?.onlyHere && access.not_from_here !== null) return null
     return known && (() => start(command, known))
   }
   return (
@@ -67,6 +71,7 @@ export function RunsProvider({
         <RunDialog
           command={shown.command}
           first={shown.known.first}
+          onlyHere={shown.known.onlyHere}
           work={work}
           onRun={() =>
             void work.ask({
@@ -87,12 +92,14 @@ export function RunsProvider({
 function RunDialog({
   command,
   first,
+  onlyHere,
   work: { job, busy, away, error },
   onRun,
   onClose,
 }: {
   command: string
   first?: Array<string>
+  onlyHere?: true
   work: ReturnType<typeof useHostJob>
   onRun: () => void
   onClose: () => void
@@ -110,13 +117,7 @@ function RunDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
           {started ? (
-            <HostProgress
-              job={job}
-              away={away}
-              open
-              doing="Running on the lakehouse’s computer"
-              done={job?.lines.length ? 'Done.' : 'Done. It said nothing.'}
-            />
+            <Answer job={job} away={away} isValue={onlyHere && !first} />
           ) : first ? (
             <Bullets points={first} />
           ) : null}
@@ -135,6 +136,29 @@ function RunDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** How it is going and what it says. A password is there to be taken along. */
+function Answer({
+  job,
+  away,
+  isValue,
+}: {
+  job: HostJobWithLines | null
+  away: boolean
+  isValue?: boolean
+}) {
+  if (isValue && job?.state === 'done' && job.lines.length === 1)
+    return <CommandLine command={job.lines[0]} prompt="" what="the value" />
+  return (
+    <HostProgress
+      job={job}
+      away={away}
+      open
+      doing="Running on the lakehouse’s computer"
+      done={job?.lines.length ? 'Done.' : 'Done. It said nothing.'}
+    />
   )
 }
 

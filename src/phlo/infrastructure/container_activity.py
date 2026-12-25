@@ -21,6 +21,7 @@ from typing import Any, Protocol, runtime_checkable
 
 PROJECT_LABELS = ("com.docker.compose.project", "io.podman.compose.project")
 SERVICE_LABELS = ("com.docker.compose.service", "io.podman.compose.service")
+_THIS_COMPUTER = ("127.0.0.1", "::1")
 _TIMEOUT_SECONDS = 20.0
 
 # Runtime event name -> the action phlo reports.
@@ -70,6 +71,8 @@ class ContainerDetail:
     memory_limit: int | None
     health: str | None = None
     ports: tuple[str, ...] = ()
+    # Whether it takes connections from other computers.
+    open_to_others: bool = False
 
 
 @dataclass(frozen=True)
@@ -290,6 +293,19 @@ def parse_detail(raw: Mapping[str, Any]) -> ContainerDetail | None:
         memory_limit=limit if limit and limit > 0 else None,
         health=str(health) if health else None,
         ports=_published_ports(_mapping(raw.get("NetworkSettings")).get("Ports")),
+        open_to_others=_is_open_to_others(raw),
+    )
+
+
+def _is_open_to_others(raw: Mapping[str, Any]) -> bool:
+    """Whether a port is published beyond this computer, or all of them on its own network."""
+    if _mapping(raw.get("HostConfig")).get("NetworkMode") == "host":
+        return True
+    ports = _mapping(_mapping(raw.get("NetworkSettings")).get("Ports"))
+    return any(
+        _mapping(binding).get("HostIp") not in _THIS_COMPUTER
+        for bindings in ports.values()
+        for binding in bindings or []
     )
 
 

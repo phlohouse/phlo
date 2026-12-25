@@ -74,13 +74,39 @@ it('says what a command changes before it runs', async () => {
 })
 
 it('has no Run for who may not, or for a command it does not know', () => {
-  show('phlo secrets get TOKEN')
+  show('phlo secrets export')
   expect(run()).toBeNull()
   cleanup()
   shell.access = null
   show('phlo why orders')
   expect(run()).toBeNull()
   expect(screen.getByRole('button', { name: 'Copy the command' })).toBeTruthy()
+})
+
+it('shows a password only where nobody at another computer can open the page', async () => {
+  shell.access = { on: false, not_from_here: 'Others can reach observatory.' }
+  show('phlo secrets get TOKEN')
+  expect(run()).toBeNull()
+  cleanup()
+  shell.access = { on: false, not_from_here: null }
+  api.getHostJob.mockResolvedValue({ ...job, state: 'done', lines: ['s3cret'] })
+  show('phlo secrets get TOKEN')
+  await userEvent.click(run()!)
+  expect(api.askHost).toHaveBeenCalledWith({
+    data: { env: 'prod', kind: 'secrets.show', details: { name: 'TOKEN' } },
+  })
+  await screen.findByText('s3cret', {}, { timeout: 5000 })
+  expect(screen.getByRole('button', { name: 'Copy the value' })).toBeTruthy()
+})
+
+it('looks again at who may have a terminal after one is turned on', async () => {
+  shell.access = { on: false, not_from_here: null }
+  api.getHostJob.mockResolvedValue({ ...job, state: 'done' })
+  show('phlo settings set terminal.enabled=true')
+  await userEvent.click(run()!)
+  expect(screen.getByText(/can then open a shell/)).toBeTruthy()
+  await userEvent.click(run()!)
+  await vi.waitFor(() => expect(shell.look).toHaveBeenCalled(), 5000)
 })
 
 it('starts the helper where it can, and says why it did not start', async () => {

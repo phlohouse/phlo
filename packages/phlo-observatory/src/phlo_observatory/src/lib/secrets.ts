@@ -63,7 +63,7 @@ export function whyNot({ waits_for, why_not }: Secret) {
 export function whatSwappingDoes(secrets: Array<Secret>) {
   const inside = [...new Set(secrets.flatMap(({ changed_in }) => changed_in))]
   return [
-    'phlo makes a new value. Nobody gets to see it.',
+    'phlo makes a new value. It is not shown.',
     ...(inside.length
       ? [`It is changed inside ${listed(inside, inside.length)} first.`]
       : []),

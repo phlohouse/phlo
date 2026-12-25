@@ -308,24 +308,26 @@ Where a page of Observatory shows a command, an administrator can press the **Ru
 - The command goes on if you close the page. `uv run phlo helper status` lists it.
 - Terminals can stay off for this. The page cannot run a command of your own, only those that Phlo shows.
 
-These have only a copy button, because the page would hand out a password or a shell:
+These hand out a password or a shell, so they have the button only while nobody at another computer can open Observatory:
 
 - `phlo secrets get` and `phlo connect --show-secrets`
 - `phlo settings set terminal.enabled=true`
+
+Phlo checks that every service listens only to its own computer, and that you opened Observatory there at an address like `localhost`. Otherwise you copy the command and run it at that computer. A password is not kept in the log of what ran.
 
 `phlo helper start` has the button too in a project without containers. In other projects Observatory runs in a container, and cannot start a program outside it.
 
 ### Open a terminal in the browser
 
-Observatory can give administrators a terminal on the computer that runs Phlo, under **Build**, **Terminal**. It is off until you turn it on. In the project's folder on that computer, run:
+Observatory can give administrators a terminal on the computer that runs Phlo, under **Build**, **Terminal**. It is off until you turn it on. If only that computer can open Observatory, press **Run it** on the Terminal page. Otherwise, run this in the project's folder there:
 
 ```bash
 uv run phlo settings set terminal.enabled=true
 ```
 
-A terminal is a real shell of the person who started Phlo, and it can do everything that person can. That is why no page can turn it on. A page can turn it off again, under **Settings**.
+A terminal is a real shell of the person who started Phlo, and it can do everything that person can. That is why a page that others can open cannot turn it on. Any administrator can turn it off again, under **Settings**.
 
-**Warning:** in a project without sign-in, everyone who can open Observatory gets this shell. [Turn on sign-in](secure-the-stack.md#sign-in-for-the-web-pages) before other machines can reach it.
+**Warning:** in a project without sign-in, everyone who can open Observatory gets this shell. [Turn on sign-in](secure-the-stack.md#sign-in-for-the-web-pages), or turn terminals off, before other machines can reach it.
 
 - It opens in the project's folder with the project's Python environment active, so `phlo` and `python` work as they are, without `uv run`. Your own shell settings still count. This is for bash, zsh, fish and sh.
 - **Keep it below other pages** keeps the terminal in sight while you go through Observatory. Commands on other pages then have a button that types them for you. You press Enter.

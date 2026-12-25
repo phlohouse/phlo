@@ -24,8 +24,9 @@ from pathlib import Path
 from typing import IO, Any
 
 from phlo.hostjobs import store, terminals
-from phlo.hostjobs.kinds import HostJobKind, checked, shown
+from phlo.hostjobs.kinds import KINDS, HostJobKind, checked, shown
 from phlo.hostjobs.lines import JSON_LINES_ENV
+from phlo.hostjobs.reach import why_others_can
 from phlo.hostjobs.usage import Watch
 from phlo.logging import get_logger
 from phlo.process_lock import hold_lock, lock_file, lock_is_free
@@ -37,6 +38,8 @@ JOB_ENV = "UNDER_PHLO_HOST_JOB"
 _LOOK_EVERY = 0.5
 _SAY_EVERY = 5.0
 _SIDE_BY_SIDE = 3
+# A page asks once a second how a job goes.
+_PRIVATE_FOR = 30.0
 _KEPT_JOBS = 300
 _WIDE = "110"
 _WARNING = "Warning: "
@@ -45,6 +48,15 @@ _WARNING = "Warning: "
 def job_at_hand() -> str | None:
     """The job that this process runs for, or None for a command someone typed."""
     return os.environ.get(JOB_ENV)
+
+
+def asked_at_this_computer(root: Path) -> bool:
+    """Whether someone typed this command here, or pressed a button that works only here."""
+    job_id = job_at_hand()
+    if job_id is None:
+        return True
+    job = store.find(root, job_id)
+    return job is not None and job.kind in KINDS and KINDS[job.kind].only_here
 
 
 @dataclass
@@ -67,6 +79,8 @@ class Helper:
         self._terminals: list[subprocess.Popen[bytes]] = []
         self._said_at = 0.0
         self._watch = Watch(root)
+        # What printed a password, and when that goes.
+        self._private: dict[str, float] = {}
 
     def run(self) -> None:
         """Work until asked to go, or until the project is gone."""
@@ -81,6 +95,7 @@ class Helper:
             elif not self._running:
                 break
             self._say()
+            self._forget_private()
             self._watch.look()
             if not self._running and not self.leaving and _version() != self.version:
                 # An upgrade put another phlo here. Go on as that one.
@@ -90,6 +105,7 @@ class Helper:
                     sys.executable, [sys.executable, "-m", "phlo.hostjobs.helper", str(self.root)]
                 )
             time.sleep(_LOOK_EVERY)
+        self._forget_private(everything=True)
         self._say(leaving=True)
 
     def leave(self, *_: object) -> None:
@@ -107,9 +123,18 @@ class Helper:
         with contextlib.suppress(OSError):
             store.write_private(self.root / store.RECORDS / "helper.json", state.model_dump_json())
 
+    def _forget_private(self, *, everything: bool = False) -> None:
+        """Delete the passwords that a page had time to read."""
+        for job_id, until in list(self._private.items()):
+            if everything or time.monotonic() >= until:
+                (self.root / store.RECORDS / f"{job_id}.log").unlink(missing_ok=True)
+                del self._private[job_id]
+
     def _close_left_open(self) -> None:
         """A job without a process was cut off, by a crash or a reboot."""
         for job in store.everything(self.root, _KEPT_JOBS):
+            if job.kind in KINDS and KINDS[job.kind].private:
+                (self.root / store.RECORDS / f"{job.id}.log").unlink(missing_ok=True)
             if job.state == "running":
                 job.state, job.finished_at = "interrupted", datetime.now(UTC)
                 job.said = "The computer or phlo stopped before this was finished."
@@ -143,6 +168,12 @@ class Helper:
                 or len(self._running) >= _SIDE_BY_SIDE
             ):
                 return  # In the order they were asked for.
+            if kind.only_here and (why := why_others_can(self.root)):
+                job.state, job.finished_at = "refused", datetime.now(UTC)
+                job.said = f"A page does this only while nobody else can open it. {why}"
+                store.keep(self.root, job)
+                store.discard(self.root, name)
+                continue
             job.details = shown(details)
             self._start(job, kind, details)
             store.discard(self.root, name)
@@ -221,6 +252,8 @@ class Helper:
                 errors = answer.get("errors") or store.lines(self.root, job.id, 3)
                 job.said = "\n".join(map(str, errors)) or f"It ended with exit code {code}."
             store.keep(self.root, job)
+            if running.kind.private:
+                self._private[job.id] = time.monotonic() + _PRIVATE_FOR
             if running.kind.looks:
                 store.forget_older_looks(self.root, job)
             running.answer.unlink(missing_ok=True)

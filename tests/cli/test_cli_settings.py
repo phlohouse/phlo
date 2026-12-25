@@ -15,6 +15,7 @@ from click.testing import CliRunner, Result
 from phlo.cli.commands import settings as settings_module
 from phlo.cli.commands.services import setting_change
 from phlo.config.layout import SHARED_LAYOUT_MARKER
+from phlo.hostjobs import store
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.plugins.discovery import ServiceDefinition
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -329,6 +330,23 @@ def test_a_page_can_turn_terminals_off_and_not_on(
     monkeypatch.setenv(JOB_ENV, "job")
     assert _run("set", "terminal.enabled=false").exit_code == 0
     assert _saved(project) == {"name": "shop"}
+
+
+@pytest.mark.parametrize(("kind", "turns_on"), [("terminal.on", True), ("settings.set", False)])
+def test_the_button_that_works_only_at_this_computer_turns_terminals_on(
+    project: Path,
+    containers: Containers,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    turns_on: bool,
+) -> None:
+    monkeypatch.setattr(settings_module.os, "name", "posix")
+    details = {} if kind == "terminal.on" else {"changes": ["terminal.enabled=true"]}
+    job = store.ask(project, kind, details, "dana")
+    store.keep(project, job)
+    monkeypatch.setenv(JOB_ENV, job.id)
+    assert (_run("set", "terminal.enabled=true").exit_code == 0) is turns_on
+    assert ("terminal" in _saved(project)) is turns_on
 
 
 def test_alerts_keep_their_address_when_one_kind_goes_off(project: Path) -> None:

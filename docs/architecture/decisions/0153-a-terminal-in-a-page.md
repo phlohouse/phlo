@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-24). Amends [ADR 0146](0146-a-helper-on-the-host.md), decision 2.
+Accepted (2026-12-24). Amends [ADR 0146](0146-a-helper-on-the-host.md), decision 2. Amended by [ADR 0187](0187-hand-out-a-shell-or-a-password-only-at-the-computer.md): a page may do it while nobody at another computer can open it.
 
 - Decision owner: Phlo project maintainers
 - Applies to `terminal.enabled` in `phlo.yaml`, `phlo.hostjobs.terminals`, `/api/v1/host-terminals`, and Observatory's Terminal page.
