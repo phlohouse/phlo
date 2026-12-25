@@ -144,6 +144,25 @@ def test_table_store_that_cannot_attach_is_refused(monkeypatch: pytest.MonkeyPat
         engine.table_store_attachment(read_only=True)
 
 
+def test_a_branch_the_store_cannot_attach_is_refused_and_not_read_from_the_live_tables(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import phlo.capabilities as capabilities
+
+    class IcebergLike:
+        def engine_attachment(
+            self, engine: str, *, read_only: bool = False, ref: str | None = None
+        ) -> EngineAttachment | None:
+            return None if ref else EngineAttachment(alias="iceberg", path=":memory:")
+
+    monkeypatch.setattr(
+        capabilities, "resolve_capability", lambda *a, **k: _Resolution(IcebergLike(), "iceberg")
+    )
+    staged = DuckDBEngine().for_ref("pipeline-run-1")
+    with pytest.raises(PhloConfigError, match="cannot read 'pipeline-run-1' of the 'iceberg'"):
+        staged.query("SELECT 1")
+
+
 def test_missing_table_store_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     import phlo.application.discovery as discovery
     import phlo.capabilities as capabilities

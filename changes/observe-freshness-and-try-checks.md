@@ -1,3 +1,8 @@
+### Changed
+- phlo-duckdb: in a write-audit-publish run on Iceberg, a quality check, table
+  export or SQL helper that uses DuckDB now fails, because DuckDB cannot read the
+  staged branch. It read the published tables before. Use Trino for these
+
 ### Fixed
 - phlo: `@phlo.observe(freshness_hours=...)` now makes the table late after that
   many hours without a load, which shows in Observatory and sends an alert.

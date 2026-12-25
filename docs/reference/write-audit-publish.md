@@ -32,6 +32,7 @@ A run reads its own branch, so each step sees the rows that the step before it w
 - **dbt**: a source reads the branch if its `database` is the lake's catalogue, `iceberg`. Phlo writes a macro for this, `macros/phlo/route_sources.sql`. If your project has its own `source` macro, Phlo leaves it alone, and you must send sources to the branch yourself.
 - **Phlo Transform**: sources and models read the branch.
 - **Python**: `query_scalar`, `read_table` and the other readers in `phlo.helpers.io` read the branch if you give them `runtime`.
+- **Quality checks and table exports**: they read the branch through their query engine, so use one that can, such as Trino. DuckDB cannot read a branch of Iceberg tables, and then the check or export fails.
 
 Exported files are written during the run, but they are not delivered until it is published. A run that is never published delivers nothing.
 

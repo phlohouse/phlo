@@ -74,6 +74,13 @@ def test_the_shorter_time_holds(own: tuple[int, int], window: tuple[int, int]) -
     assert windows() == {"sales": window}
 
 
+def test_clearing_the_declarations_clears_the_limit() -> None:
+    writer("sales")
+    watch(24)
+    phlo.clear_flow_declarations()
+    assert windows() == {"sales": None}
+
+
 def test_every_asset_that_writes_the_table_gets_the_limit() -> None:
     writer("north")
     writer("south")

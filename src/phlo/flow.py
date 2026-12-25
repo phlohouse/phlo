@@ -22,7 +22,7 @@ from phlo._flow_authoring import (
     contract_metadata,
     normalize_asset_deps,
 )
-from phlo.capabilities.registry import register_capability
+from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, FreshnessLimitSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.row_counts import row_count_check
@@ -268,8 +268,9 @@ def get_observe_assets() -> list[AssetSpec]:
 
 
 def clear_observe_assets() -> None:
-    """Clear registered observe asset specs."""
+    """Clear registered observe asset specs, and the freshness limits they set."""
     _OBSERVE_ASSETS.clear()
+    clear_capabilities("freshness_limit")
 
 
 def get_backfill_assets() -> list[AssetSpec]:
