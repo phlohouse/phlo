@@ -68,6 +68,10 @@ export function kept({ keep_days: days, keep_last: last }: Backups) {
   return 'Old ones are never deleted.'
 }
 
+/** Whether the project has a schedule that this computer leaves to another one. */
+export const isElsewhere = ({ state, installed }: Backups['schedule']) =>
+  state !== 'off' && !installed
+
 /** What is wrong with the schedule, for someone who relies on it. */
 export function trouble(
   schedule: Backups['schedule'],

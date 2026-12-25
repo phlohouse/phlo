@@ -144,7 +144,7 @@ export function hostAnswers() {
   const backups = {
     not_possible: null,
     backups: [],
-    schedule: { state: 'off' },
+    schedule: { state: 'off', installed: false },
     keep_days: null,
     keep_last: null,
     online: false,
@@ -360,7 +360,7 @@ export function hostAnswers() {
       }),
     'backups.schedule.on': ({ cron, keep_days: days }) =>
       Object.assign(backups, {
-        schedule: { state: 'never_run', schedule: cron },
+        schedule: { state: 'never_run', installed: true, schedule: cron },
         keep_days: days,
       }),
     'upgrades.plan': () => Object.assign(upgrades, { plan: plan() }),

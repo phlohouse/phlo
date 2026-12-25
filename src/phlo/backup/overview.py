@@ -52,7 +52,10 @@ def schedule_report(root: Path, config: BackupConfig) -> dict[str, Any]:
     report["scheduler"] = entry.scheduler
     installed = schedule.installed_expression(entry.entry) if entry.scheduler == "cron" else None
     if config.schedule and not entry.entry:
-        report["problem"] = "backup.schedule is set but nothing is installed on this host"
+        report["problem"] = (
+            "phlo.yaml has a backup schedule, but this computer does not run it. "
+            "To run it here: phlo backup schedule enable"
+        )
     elif installed and config.schedule and installed != config.schedule:
         report["problem"] = (
             f"the installed schedule ({installed}) differs from backup.schedule; "

@@ -36,6 +36,8 @@ const backupsSchema = lookSchema(
           error: z.string().nullable(),
         })
         .optional(),
+      // Whether this computer makes them. Another copy of the project may do it instead.
+      installed: z.boolean(),
       problem: z.string().optional(),
     }),
     keep_days: z.number().nullable(),
