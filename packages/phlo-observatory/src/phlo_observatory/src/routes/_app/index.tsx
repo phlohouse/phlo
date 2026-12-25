@@ -110,7 +110,12 @@ function HomePage() {
       </>
     )
   return isNew(activity) ? (
-    <NewProject env={env} activity={activity} services={services} />
+    <NewProject
+      env={env}
+      activity={activity}
+      services={services}
+      health={health}
+    />
   ) : (
     <Home
       env={env}
@@ -131,13 +136,16 @@ function NewProject({
   env,
   activity,
   services,
+  health,
 }: {
   env: Env
   activity: Activity
   services: Services | null
+  health: HostHealth | null
 }) {
   useRefresh(30)
   const down = services ? servicesDown(services) : []
+  const short = health ? runningShort(health) : []
   const described = activity.tables.total
   return (
     <>
@@ -145,15 +153,22 @@ function NewProject({
         title="Home"
         meta="New project"
         actions={
-          services ? (
-            <Link to="/services" search={{ env }}>
-              <Badge variant={down.length ? 'bad' : 'ok'}>
-                {down.length
-                  ? `${counted(down.length, 'service')} down`
-                  : 'All services running'}
-              </Badge>
-            </Link>
-          ) : undefined
+          <>
+            {short.map(({ id, mark, title }) => (
+              <Link key={id} to="/system-health" search={{ env, pick: id }}>
+                <Badge variant={mark}>{title}</Badge>
+              </Link>
+            ))}
+            {services ? (
+              <Link to="/services" search={{ env }}>
+                <Badge variant={down.length ? 'bad' : 'ok'}>
+                  {down.length
+                    ? `${counted(down.length, 'service')} down`
+                    : 'All services running'}
+                </Badge>
+              </Link>
+            ) : null}
+          </>
         }
       />
       <PageBody>
