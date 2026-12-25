@@ -1,7 +1,7 @@
 name: macOS
 
 # Runs phlo on Macs once a day: the workspace tests, a puddle with no container
-# running, and the Docker stacks through Colima. It is apart from Nightly because
+# running, one with tools in containers, and the Docker stacks through Colima. It is apart from Nightly because
 # GitHub often has no Mac free and cancels a job after 15 minutes of waiting;
 # macos-ask-again.yml asks for those jobs again each hour until they have run.
 # Only the schedule starts it: nothing else in the repository may use a Mac.
@@ -60,12 +60,13 @@ jobs:
           uv sync --python 3.12 --all-packages --extra native --locked
           make observatory-server
 
+      # The puddle with tools in containers needs Colima, so it runs with the pond.
       - name: Load, build, query, try, deploy and look at a fresh puddle
         env:
           PHLO_LIVE_ROOT: ${{ runner.temp }}/phlo-live
         run: >-
           uv run --locked python -m pytest -p scripts.ci_required -o addopts=
-          -m live -k puddle --tb=short packages/phlo-dbos/tests
+          -m live -k "puddle and not added_tools" --tb=short packages/phlo-dbos/tests
 
   # course.yml says what this proves. Chapter 5 needs a Linux server.
   course:
@@ -167,7 +168,7 @@ jobs:
       - name: Install the complete service workspace
         run: |
           uv python install 3.12
-          uv sync --python 3.12 --all-packages --locked
+          uv sync --python 3.12 --all-packages --extra native --locked
 
       # Colima shares only the home folder with its VM.
       - name: Run the golden path from a fresh lake
@@ -185,6 +186,17 @@ jobs:
           export PHLO_LIVE_ROOT="$HOME/phlo-live"
           uv run --locked python -m pytest -p scripts.ci_required -o addopts= \
             -m live -k pond --tb=short packages/phlo-dbos/tests
+
+      # Containers run in a virtual machine here, so they reach the puddle's own
+      # PostgreSQL through the Mac's port and not through its socket.
+      - name: Add tools in containers to a fresh puddle
+        if: ${{ !cancelled() && matrix.stack == 'pond' }}
+        env:
+          PHLO_LIVE_PATIENCE: "6"
+        run: |
+          export PHLO_LIVE_ROOT="$HOME/phlo-live"
+          uv run --locked python -m pytest -p scripts.ci_required -o addopts= \
+            -m live -k added_tools --tb=short packages/phlo-dbos/tests
 
       - name: Show container state and logs
         if: failure()

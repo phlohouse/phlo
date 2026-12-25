@@ -234,7 +234,39 @@ def test_a_puddle_takes_an_observatory_without_containers() -> None:
         assert not (project.phlo_dir / "docker-compose.yml").exists()
 
 
-def test_a_puddle_runs_only_an_added_tool_in_a_container() -> None:
+def _count_in_a_notebook(project: LiveProject) -> str:
+    """Run one Python cell as Observatory does, and return what it says."""
+    empty = {"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+    project.write("notebooks/sum.ipynb", json.dumps(empty))
+    api = project.url("phlo-api")
+    kernels = f"{api}/api/v1/notebooks/kernels"
+    known = requests.get(f"{api}/api/v1/environments", timeout=30).json()
+    query = {"env": known["default_environment"]}
+
+    def kernel() -> dict[str, object]:
+        [found] = requests.get(kernels, params=query, timeout=30).json()
+        assert found["status"] == "idle", found
+        return found
+
+    started = requests.post(kernels, params=query, json={"path": "sum.ipynb"}, timeout=120)
+    assert started.ok, started.text
+    wait_until(kernel, describe="the notebook's kernel")
+    runs = f"{kernels}/{started.json()['id']}/runs"
+    cell = {"kind": "python", "source": "print(sum(range(10)))"}
+    run = requests.post(runs, params=query, json=cell, timeout=60)
+    assert run.ok, run.text
+
+    def finished() -> dict[str, object]:
+        seen = requests.get(f"{runs}/{run.json()['id']}", params=query, timeout=30).json()
+        assert seen["status"] != "running", seen
+        return seen
+
+    done = wait_until(finished, describe="the cell")
+    assert done["status"] == "ok", done
+    return done["result"]["outputs"][0]["text"].strip()
+
+
+def test_a_puddle_runs_only_added_tools_in_containers() -> None:
     def containers() -> list[str]:
         listed = subprocess.run(
             ["docker", "ps", "--filter", f"label=com.docker.compose.project={project.name}"]
@@ -270,6 +302,10 @@ def test_a_puddle_runs_only_an_added_tool_in_a_container() -> None:
             project.phlo("restore", backup, "--confirm", backup, timeout=600)
             assert tables() == seen
 
+            # The API reaches the notebooks' container from outside of it.
+            project.phlo("services", "add", "notebooks", timeout=1800)
+            assert _count_in_a_notebook(project) == "45"
+            project.phlo("services", "remove", "notebooks", "--yes", timeout=300)
             project.phlo("services", "remove", "pgweb", "--yes", timeout=300)
             assert containers() == []
             assert not (project.phlo_dir / "docker-compose.yml").exists()
