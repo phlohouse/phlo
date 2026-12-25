@@ -409,3 +409,40 @@ def test_writers_and_readers_take_turns_on_a_shared_lake(
         assert max(pool.map(use, range(64))) <= 16
     with lake_connection(lake_settings, read_only=True) as conn:
         assert conn.execute("SELECT count(*) FROM lake.main.t").fetchone() == (16,)
+
+
+def test_a_reader_does_not_take_the_engine_that_another_is_about_to_find(
+    lake_settings: DuckLakeSettings, started: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with lake_connection(lake_settings, read_only=True):
+        pass
+    attachment = connection.lake_attachment(lake_settings, read_only=True)
+    directory = lake_settings.extension_directory()
+    looking, joined = Event(), Event()
+    real = connection._take_engine
+
+    def take(*wanted: object) -> object:
+        # The first to come here saw that nobody reads, and has not taken an engine yet.
+        if not looking.is_set():
+            looking.set()
+            joined.wait(timeout=0.5)
+        return real(*wanted)  # ty: ignore[invalid-argument-type]  # reason: passed on as they came
+
+    monkeypatch.setattr(connection, "_take_engine", take)
+
+    def join() -> None:
+        looking.wait(timeout=30)
+        shared = connection._join(directory, attachment)
+        shared.session().close()
+        joined.set()
+
+    with ThreadPoolExecutor(2) as pool:
+        first = pool.submit(connection._start_if_none, directory, attachment)
+        second = pool.submit(join)
+        first.result()
+        second.result()
+    [shared] = connection._shared
+    connection._leave(shared, spoiled=False)
+    assert shared.engine is not None
+    shared.engine.root.close()
+    assert len(started) == 1

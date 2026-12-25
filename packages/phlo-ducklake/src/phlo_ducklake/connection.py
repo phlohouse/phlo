@@ -392,7 +392,8 @@ def _start_if_none(extension_directory: str, attachment: EngineAttachment) -> No
 
 
 def _join(extension_directory: str, attachment: EngineAttachment) -> _Shared:
-    with _shared_lock:
+    # Not while someone looks for an engine: joining takes the one they are about to find.
+    with _starting_lock, _shared_lock:
         for shared in _shared:
             if shared.serves(extension_directory, attachment):
                 break
@@ -562,6 +563,11 @@ def lake_connection(
 
     With a catalogue that is a file, one writer or several readers of this process
     have it at a time; the others wait here.
+
+    Readers at the same time share one DuckDB, each in a session with its own
+    temporary tables. A setting of the whole DuckDB that one of them changes holds
+    for the others until the last one is done, so only read here. SQL that a person
+    wrote runs in a DuckDB of its own (``phlo_duckdb.sessions``).
     """
     settings = settings or get_settings()
     if read_only:
