@@ -28,7 +28,7 @@ With `pii` or `on_schema_change`, Sling writes to a temporary file first. Phlo a
 
 ## Keep every version
 
-`merge_strategy="history"` adds a row for each version of a thing and never changes one that is there.
+`merge_strategy="history"` adds a row for each version of a thing and never changes one that is there. It needs Iceberg as the table format.
 
 ```python
 import phlo

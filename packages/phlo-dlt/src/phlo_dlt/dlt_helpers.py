@@ -41,7 +41,7 @@ import os
 import shutil
 import tempfile
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import AsyncIterable, Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -891,7 +891,11 @@ def rows_as_resource(source: Any, table_schema: Any, name: str) -> Any:
     if hasattr(source, "resources") or callable(getattr(source, "apply_hints", None)):
         return source
     frames = (pd.DataFrame, pa.Table, pa.RecordBatch)
-    if isinstance(source, (str, bytes, Mapping)) or not isinstance(source, (Iterable, *frames)):
+    if isinstance(source, Mapping):
+        # An API that answers with one object: one row.
+        source = [source]
+    rows = (Iterable, AsyncIterable, *frames)
+    if isinstance(source, (str, bytes)) or not isinstance(source, rows):
         return source
     if isinstance(source, frames) or not isinstance(table_schema, pa.Schema):
         return dlt.resource(source, name=name)

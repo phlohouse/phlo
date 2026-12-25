@@ -211,3 +211,11 @@ def test_conforming_leaves_files_that_already_fit(tmp_path: Path):
     before = path.stat().st_mtime_ns
     conform_to_declared_types([path], _schema())
     assert path.stat().st_mtime_ns == before
+
+
+def test_one_object_and_an_async_generator_are_rows(load):
+    async def pages():
+        yield {"id": 2}
+
+    assert load(lambda: {"id": 1}, table_schema=_schema()) == [{"id": 1}]
+    assert load(pages, table_schema=_schema()) == [{"id": 1}, {"id": 2}]

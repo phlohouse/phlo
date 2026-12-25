@@ -8,6 +8,7 @@
 - phlo-dlt: accept declared decimals, 32-bit numbers and times on the first load, and
   whole numbers, dates and empty values that fit the contract
 - phlo-dlt: a function that returns `None` fails unless `allow_empty` is set
+- phlo-dlt: a function may return one dict, or be an async generator
 - phlo-files: read folders with brackets in their name, `.gz` files, forwarded e-mails, very
   long CSV cells and files with an unknown character set
 - phlo-files: a file that cannot be read no longer fails the others, and a new parser
