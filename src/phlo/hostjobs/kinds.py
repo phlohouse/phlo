@@ -195,6 +195,12 @@ class ALoad(AnAsset):
     partition: _NAME | None = None
 
 
+class AClient(_Details):
+    """A program that connects to the lakehouse, as ``phlo connect`` names it."""
+
+    client: _NAME
+
+
 class AModel(_Details):
     """A model as the project's files have it now."""
 
@@ -237,6 +243,10 @@ class HostJobKind:
     looks: bool = False
     # Made to be read by a person, so what it prints is the answer. It gives no ``--json``.
     prints: bool = False
+    # Hands out a shell or a password, so only while nobody at another computer can ask.
+    only_here: bool = False
+    # What it prints is a password, so it is deleted soon after.
+    private: bool = False
 
 
 def _restart(details: Services) -> Command:
@@ -665,6 +675,34 @@ KINDS: dict[str, HostJobKind] = {
             details=AStoragePlace,
             command=lambda details: Command(["storage", "clear", details.place, "--yes"]),
             prints=True,
+        ),
+        HostJobKind(
+            name="secrets.show",
+            title="Show a password",
+            details=ASecret,
+            command=lambda details: Command(["secrets", "get", details.name]),
+            alone=False,
+            prints=True,
+            only_here=True,
+            private=True,
+        ),
+        HostJobKind(
+            name="connect.show",
+            title="Show how to connect, with passwords",
+            details=AClient,
+            command=lambda details: Command(["connect", details.client, "--show-secrets"]),
+            alone=False,
+            prints=True,
+            only_here=True,
+            private=True,
+        ),
+        HostJobKind(
+            name="terminal.on",
+            title="Turn on terminals",
+            details=Nothing,
+            command=lambda _details: Command(["settings", "set", "terminal.enabled=true"]),
+            prints=True,
+            only_here=True,
         ),
         HostJobKind(
             name="secrets.vaults",

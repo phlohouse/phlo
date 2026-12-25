@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { phloApi, servicesSchema } from './client'
+import { aboutThePage, phloApi, servicesSchema } from './client'
 
 const requestHeaders = vi.hoisted(() => new Map<string, string>())
 vi.mock('@tanstack/react-start', () => ({
@@ -14,6 +14,21 @@ vi.mock('@tanstack/react-start/server', () => ({
 afterEach(() => {
   requestHeaders.clear()
   vi.unstubAllEnvs()
+})
+
+describe('where the page is open', () => {
+  it('passes on what the browser said, and that something stands in between', () => {
+    requestHeaders.set('host', 'localhost:3001')
+    requestHeaders.set('phlo-page-host', 'made-up')
+    expect(aboutThePage()).toEqual({ 'phlo-page-host': 'localhost:3001' })
+    requestHeaders.set('origin', 'http://localhost:3001')
+    requestHeaders.set('x-forwarded-for', '192.168.1.20')
+    expect(aboutThePage()).toEqual({
+      'phlo-page-host': 'localhost:3001',
+      'phlo-page-origin': 'http://localhost:3001',
+      'phlo-page-passed-on': 'x-forwarded-for',
+    })
+  })
 })
 
 describe('authenticated Node forwarding', () => {

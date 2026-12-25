@@ -1,6 +1,7 @@
 /** One thing to choose in Settings: what it is, what it does, and the choice. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
+import { CommandLine } from '@/components/activity/command-line'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/checkbox'
@@ -32,7 +33,7 @@ export function SettingRow({
   const waits = waitsFor(rows, row, draft)
   return (
     <li className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1.5 border-b border-line-soft px-3 py-1.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_240px]">
-      <span className="min-w-0">
+      <div className="min-w-0">
         <span className="flex flex-wrap items-center gap-x-2">
           <span id={id} className="font-medium">
             {row.title}
@@ -43,16 +44,16 @@ export function SettingRow({
         </span>
         <span className="block text-[12.5px] leading-snug text-muted-foreground">
           {waits ? <Waits id={waits.id} title={waits.title} /> : row.does}
-          {isOutOfReach(row) ? (
-            <span className="block">
-              No page can turn this on. At the lakehouse’s computer, run{' '}
-              <code className="font-mono [overflow-wrap:anywhere]">
-                {row.command}
-              </code>
-            </span>
-          ) : null}
+          {isOutOfReach(row)
+            ? ' Only the lakehouse’s own computer can turn this on:'
+            : null}
         </span>
-      </span>
+        {isOutOfReach(row) && row.command ? (
+          <div className="my-1.5">
+            <CommandLine command={row.command} />
+          </div>
+        ) : null}
+      </div>
       <span className="flex min-w-0 items-center gap-3 sm:justify-end">
         {isChosen(row, draft) && !waits ? (
           <Button

@@ -22,7 +22,7 @@ from phlo.alerts import alerts_by_hand, alerts_setting
 from phlo.config.env import load_project_env
 from phlo.hostjobs import store, usage
 from phlo.hostjobs.helper import JOB_ENV
-from phlo.hostjobs.kinds import UnknownHostJob, kind_of
+from phlo.hostjobs.kinds import KINDS, UnknownHostJob, kind_of
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 from pydantic import AwareDatetime, Field
@@ -33,9 +33,11 @@ from phlo_api.api.operation_controls import (
     project_root,
     require_scope,
 )
+from phlo_api.api.page_origin import why_not_from_here
 from phlo_api.errors import (
     BackendUnavailableError,
     ConflictError,
+    ForbiddenError,
     NotFoundError,
     UnprocessableInputError,
 )
@@ -360,8 +362,19 @@ async def finished_on_host(
 
 @router.post("/host-jobs", response_model=HostJob, status_code=202)
 async def v1_host_job_ask(request: Request, body: NewHostJob) -> dict[str, Any]:
-    """Ask the host for something on the list. It starts within a second or so."""
-    return await ask_host(require_scope(request, "admin"), body.kind, body.details)
+    """Ask the host for something on the list. It starts within a second or so.
+
+    What hands out a shell or a password is only for the lakehouse's own computer.
+    """
+    auth = require_scope(request, "admin")
+    if body.kind in KINDS and KINDS[body.kind].only_here:
+        await _require_this_computer(request, auth)
+    return await ask_host(auth, body.kind, body.details)
+
+
+async def _require_this_computer(request: Request, auth: dict[str, Any]) -> None:
+    if why := await asyncio.to_thread(why_not_from_here, request, auth, project_root()):
+        raise ForbiddenError(f"This works only at the lakehouse's own computer. {why}")
 
 
 @router.get("/host-jobs/{job_id}", response_model=HostJobWithLines)
@@ -369,9 +382,11 @@ async def v1_host_job(
     request: Request, job_id: str, last: int = Query(default=200, ge=1, le=2000)
 ) -> dict[str, Any]:
     """One request: how it is going, and what the command says."""
-    require_scope(request, "admin")
+    auth = require_scope(request, "admin")
     root = project_root()
     job = await asyncio.to_thread(store.find, root, job_id) if _ID.fullmatch(job_id) else None
     if job is None:
         raise NotFoundError("There is no such request.")
+    if job.kind in KINDS and KINDS[job.kind].private:
+        await _require_this_computer(request, auth)
     return {**job_wire(job), "lines": await asyncio.to_thread(store.lines, root, job.id, last)}

@@ -498,6 +498,48 @@ def test_a_shown_command_runs_as_it_is_shown(kind: str, details: dict, words: st
             kinds.checked(kind, {name: bad})
 
 
+@pytest.mark.parametrize("kind", ["secrets.show", "connect.show", "terminal.on"])
+def test_nothing_that_hands_out_a_password_or_a_shell_runs_while_others_can_ask(
+    root: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    monkeypatch.setattr(helper_module, "why_others_can", lambda _root: "Others can reach trino.")
+    details = {"secrets.show": {"name": "TOKEN"}, "connect.show": {"client": "duckdb"}}
+    asked = store.ask(root, kind, details.get(kind, {}), "dana")
+    _work(root)
+    job = _done(root, asked)
+    assert (job.state, "Others can reach trino." in str(job.said)) == ("refused", True)
+    assert store.lines(root, job.id) == []
+
+
+def test_a_password_is_deleted_once_the_page_had_time_to_read_it(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(helper_module, "why_others_can", lambda _root: None)
+    helper = Helper(root)
+
+    def show() -> store.Job:
+        asked = store.ask(root, "secrets.show", {"name": "TOKEN"}, "dana")
+        until = time.monotonic() + 20
+        while _done(root, asked).state != "done" and time.monotonic() < until:
+            helper._take()
+            helper._finish()
+            time.sleep(0.02)
+        return _done(root, asked)
+
+    job = show()
+    helper._forget_private()
+    assert any("secrets" in line for line in store.lines(root, job.id))
+    monkeypatch.setattr(helper_module, "_PRIVATE_FOR", 0.0)
+    later = show()
+    helper._forget_private()
+    assert store.lines(root, later.id) == []
+    # The helper was cut off before it could.
+    assert store.lines(root, job.id)
+    Helper(root)._close_left_open()
+    assert store.lines(root, job.id) == []
+    assert _done(root, job).state == "done"
+
+
 def test_every_command_a_page_may_run_is_one_that_phlo_has(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -516,6 +558,8 @@ def test_every_command_a_page_may_run_is_one_that_phlo_has(
         kinds.ATryName: {"name": "a-1"},
         kinds.AStoragePlace: {"place": "computer:images"},
         kinds.AReviewedPlan: {"token": "a" * 64},
+        kinds.ASecret: {"name": "A"},
+        kinds.AClient: {"client": "duckdb"},
         kinds.Nothing: {},
     }
     for entry in kinds.KINDS.values():

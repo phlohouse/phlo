@@ -33,7 +33,7 @@ uv run phlo connect powerbi
 uv run phlo connect duckdb --show-secrets
 ```
 
-The steps show a placeholder for each password, such as `<TRINO_READER_PASSWORD>`. Add `--show-secrets` to fill in the real ones.
+The steps show a placeholder for each password, such as `<TRINO_READER_PASSWORD>`. Add `--show-secrets` to fill in the real ones. The Connect page of Observatory has a button for that while only your own computer can open it.
 
 The next section is about a puddle or a pond. For a lake, go on with step 3.
 

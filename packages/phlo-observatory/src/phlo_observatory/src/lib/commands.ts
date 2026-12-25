@@ -4,6 +4,8 @@ import type { HostAsk } from './use-host-job'
 export type KnownCommand = HostAsk & {
   /** What someone should know before it runs. Without any, it only looks, and runs at once. */
   first?: Array<string>
+  /** It hands out a shell or a password, so it runs only at the lakehouse's own computer. */
+  onlyHere?: true
 }
 
 const NAME = String.raw`([A-Za-z0-9](?:[\w.-]*\w)?)`
@@ -44,6 +46,26 @@ const known: Array<
     (change) => ({ kind: 'changes.show', details: { change } }),
   ],
   [`try run ${ASSET}`, (model) => ({ kind: 'models.try', details: { model } })],
+  [
+    `secrets get ${NAME}`,
+    (name) => ({ kind: 'secrets.show', details: { name }, onlyHere: true }),
+  ],
+  [
+    `connect ${NAME} --show-secrets`,
+    (client) => ({ kind: 'connect.show', details: { client }, onlyHere: true }),
+  ],
+  [
+    'settings set terminal.enabled=true',
+    () => ({
+      kind: 'terminal.on',
+      details: {},
+      onlyHere: true,
+      first: [
+        'Administrators can then open a shell here. It can do all that the person who started phlo can.',
+        'Before you let other computers open Observatory, turn on sign-in, or turn terminals off again under Settings.',
+      ],
+    }),
+  ],
   ['secrets use --help', () => ({ kind: 'secrets.vaults', details: {} })],
   ['services ports', () => ({ kind: 'services.ports', details: {} })],
   ['plugin search ingestion', () => ({ kind: 'sources.search', details: {} })],

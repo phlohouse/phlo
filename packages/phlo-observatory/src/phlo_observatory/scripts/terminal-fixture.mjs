@@ -40,6 +40,7 @@ export function terminalAnswers() {
         helper_running: true,
         can_start_helper: false,
         signed_in: true,
+        not_from_here: 'Other computers can reach observatory.',
         items: [...open].map(([key, { opened_at }]) => ({
           id: key,
           opened_at,

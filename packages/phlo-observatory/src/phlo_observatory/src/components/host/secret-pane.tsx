@@ -113,7 +113,7 @@ export function SecretPane({
         {secret.has_value ? (
           <Block title="To see it">
             <p className="m-0 mb-2 text-text-2">
-              These pages never show a value. On the lakehouse’s computer:
+              Only the lakehouse’s own computer can show the value:
             </p>
             <CommandLine command={`phlo secrets get ${secret.name}`} />
           </Block>
