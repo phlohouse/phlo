@@ -56,6 +56,21 @@ def test_secrets_a_person_saved_for_duckdb_stay_out(
         assert conn.execute("SELECT count(*) FROM duckdb_secrets()").fetchall() == [(0,)]
 
 
+def test_a_ducklake_catalogue_in_postgres_is_reached(tmp_path: Path) -> None:
+    # DuckLake looks for a secret first, and with saved secrets turned off that search fails.
+    lake = EngineAttachment(
+        alias="lake",
+        path="ducklake:postgres:postgresql://nobody@127.0.0.1:1/none",
+        options={"data_path": str(tmp_path)},
+        extensions=("ducklake", "postgres"),
+    )
+    with (
+        contextlib.closing(engine.start_duckdb(lake)) as conn,
+        pytest.raises(duckdb.Error, match="Unable to connect to Postgres"),
+    ):
+        conn.execute(f"ATTACH '{lake.path}' AS lake (DATA_PATH '{tmp_path}')")
+
+
 @pytest.mark.parametrize(
     ("sql", "message"),
     [

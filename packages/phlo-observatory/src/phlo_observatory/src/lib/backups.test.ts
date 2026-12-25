@@ -97,5 +97,6 @@ it('says what is wrong with the schedule', () => {
 it('knows a schedule that another computer runs', () => {
   expect(isElsewhere({ state: 'never_run', installed: false })).toBe(true)
   expect(isElsewhere({ state: 'never_run', installed: true })).toBe(false)
-  expect(isElsewhere({ state: 'off', installed: false })).toBe(false)
+  for (const state of ['off', 'ok', 'failed', 'missed'] as const)
+    expect(isElsewhere({ state, installed: false })).toBe(false)
 })
