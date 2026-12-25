@@ -44,7 +44,7 @@ def test_a_branch_with_a_slash_is_one_path_segment(monkeypatch) -> None:
 @pytest.mark.parametrize("status", [401, 403, 500, 503])
 def test_an_answer_that_is_not_404_is_not_a_missing_branch(monkeypatch, status: int) -> None:
     monkeypatch.setattr(requests, "get", lambda url, **_kwargs: _answer(status, {}))
-    monkeypatch.setattr("phlo_nessie.resource.time.sleep", lambda _seconds: None)
+    monkeypatch.setattr("phlo_nessie.resource.time", SimpleNamespace(sleep=lambda _seconds: None))
 
     with pytest.raises(requests.HTTPError, match=str(status)):
         NessieResource("http://nessie:19120").get_branch_hash("main")

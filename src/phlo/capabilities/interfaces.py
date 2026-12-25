@@ -1539,6 +1539,31 @@ class CatalogTableVersions(Protocol):
 
 
 @runtime_checkable
+class BranchRowWriter(Protocol):
+    """A table store that can write rows to one snapshot branch of a table.
+
+    A catalog that keeps candidates as branches of a table lands their rows
+    through this, so they are typed and matched as in every other load.
+    """
+
+    def merge_rows_into_branch(
+        self,
+        table: Any,
+        rows: list[dict[str, Any]],
+        *,
+        branch: str,
+        unique_key: Sequence[str],
+        table_name: str,
+    ) -> None:
+        """Replace the rows of ``branch`` that have the same key and add the others, in one commit.
+
+        ``table`` is the catalog's own open table. Raises ValueError for rows
+        that do not fit its columns or lack a key.
+        """
+        ...
+
+
+@runtime_checkable
 class CatalogDroppedTables(Protocol):
     """A catalog that still knows the tables that were dropped from it.
 

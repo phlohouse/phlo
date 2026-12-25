@@ -35,8 +35,14 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
-from phlo.capabilities.interfaces import CandidateSnapshot, IndependentReviewRequired, ReleaseRecord
-from phlo.exceptions import PhloTableError
+from phlo.capabilities import resolve_capability
+from phlo.capabilities.interfaces import (
+    BranchRowWriter,
+    CandidateSnapshot,
+    IndependentReviewRequired,
+    ReleaseRecord,
+)
+from phlo.exceptions import PhloConfigError, PhloTableError
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
 
@@ -212,9 +218,11 @@ class PolarisSnapshotPromotionCatalog:
         *,
         store: Any | None = None,
         table_opener: Any | None = None,
+        row_writer: BranchRowWriter | None = None,
     ) -> None:
         self._store = store
         self._table_opener = table_opener
+        self._row_writer = row_writer
         self._injected_backend = store is not None or table_opener is not None
 
     def wap_backend_identity(self) -> dict[str, str]:
@@ -241,6 +249,18 @@ class PolarisSnapshotPromotionCatalog:
         from phlo_polaris.catalog_backend import load_pyiceberg_catalog
 
         return load_pyiceberg_catalog().load_table(table_name)
+
+    def _rows_writer(self) -> BranchRowWriter:
+        """The project's table store, which knows how to fit rows to a table."""
+        if self._row_writer is not None:
+            return self._row_writer
+        found = resolve_capability("table_store")
+        if found is None or not isinstance(found.provider, BranchRowWriter):
+            raise PhloConfigError(
+                message="The project's table store cannot write rows to a candidate branch",
+                suggestions=["Select a table store that can, such as iceberg"],
+            )
+        return found.provider
 
     # -- Candidate lifecycle ------------------------------------------------
 
@@ -327,8 +347,6 @@ class PolarisSnapshotPromotionCatalog:
                 suggestions=["Call create_candidate before writing candidate rows."],
             )
 
-        from phlo_iceberg.tables import merge_rows_into_branch
-
         candidate_rows = list(rows)
         if unique_key:
             latest: dict[tuple[Any, ...], dict[str, Any]] = {}
@@ -340,7 +358,7 @@ class PolarisSnapshotPromotionCatalog:
             # Rows without a key are left for the merge to count and refuse.
             if not any(None in key for key in latest):
                 candidate_rows = list(latest.values())
-        merge_rows_into_branch(
+        self._rows_writer().merge_rows_into_branch(
             table, candidate_rows, branch=ref, unique_key=unique_key or (), table_name=table_name
         )
         return {

@@ -13,6 +13,7 @@ from threading import Event, Lock
 
 import pyarrow as pa
 import pytest
+from phlo_iceberg.resource import IcebergResource
 from pyiceberg.catalog.sql import SqlCatalog
 
 from phlo_polaris.promotion import (
@@ -70,7 +71,9 @@ def catalog(tmp_path):
 
 def _provider(catalog):
     return PolarisSnapshotPromotionCatalog(
-        store=IcebergReleaseStore(catalog=catalog), table_opener=catalog.load_table
+        store=IcebergReleaseStore(catalog=catalog),
+        table_opener=catalog.load_table,
+        row_writer=IcebergResource(),
     )
 
 

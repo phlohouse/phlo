@@ -273,9 +273,10 @@ def _ensure_plan_supported(migrator: Any, plan: SchemaMigrationPlan) -> None:
     if not unsupported:
         return
     rendered = ", ".join(unsupported)
-    raise click.ClickException(
+    raise user_error(
         "Schema migration plan contains unsupported change type(s) for the selected "
-        f"schema migrator: {rendered}. `phlo migrate schema plan` says what to do instead."
+        f"schema migrator: {rendered}. The plan says what to do instead.",
+        run="phlo migrate schema plan",
     )
 
 

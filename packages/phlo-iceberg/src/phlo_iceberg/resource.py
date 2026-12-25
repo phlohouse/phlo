@@ -111,6 +111,7 @@ from phlo_iceberg.tables import (
     ensure_table,
     get_table_stats,
     list_table_snapshots,
+    merge_rows_into_branch,
     merge_to_table,
     overwrite_table,
     rollback_table_to_snapshot,
@@ -1621,6 +1622,20 @@ class IcebergResource:
 
         return retention.count_rows_older_than(
             table_name=table_name, column=column, cutoff=cutoff, ref=override_ref or self.ref
+        )
+
+    def merge_rows_into_branch(
+        self,
+        table: Table,
+        rows: list[dict[str, Any]],
+        *,
+        branch: str,
+        unique_key: Sequence[str],
+        table_name: str,
+    ) -> None:
+        """Replace rows by key on one snapshot branch of an open table, in one commit."""
+        merge_rows_into_branch(
+            table, rows, branch=branch, unique_key=unique_key, table_name=table_name
         )
 
     def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
