@@ -6,7 +6,7 @@ import { FactStrip, Facts } from '@/components/ui/facts'
 import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
 import { Block, BlockPair, PickHeader } from '@/components/ui/split'
-import { standing, taken, why } from '@/lib/backups'
+import { becomes, standing, taken, why } from '@/lib/backups'
 import { markOf } from '@/lib/marks'
 import { memory } from '@/lib/words'
 import type { Steps } from '@/components/activity/cause'
@@ -80,7 +80,7 @@ export function BackupPane({
           <Block title="If you go back">
             <Bullets
               points={[
-                'Tables, run history, settings and passwords become what they were then.',
+                ...becomes(backup),
                 'You lose what was loaded or changed since.',
                 'Everything stops while it goes on, these pages too.',
               ]}
@@ -89,7 +89,7 @@ export function BackupPane({
           <Block title="What stays the same">
             <Bullets
               points={[
-                'Files you keep in git, such as models and pipelines.',
+                'Models and pipelines. Those go back with git.',
                 'The backups you have.',
               ]}
             />

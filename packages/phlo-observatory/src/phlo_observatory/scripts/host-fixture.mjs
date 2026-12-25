@@ -144,7 +144,7 @@ export function hostAnswers() {
   const backups = {
     not_possible: null,
     backups: [],
-    schedule: { state: 'off', installed: false },
+    schedule: { state: 'off', installed: false, why_not: null },
     keep_days: null,
     keep_last: null,
     online: false,
@@ -356,11 +356,17 @@ export function hostAnswers() {
         reason: 'manual',
         phlo_version: upgrades.release,
         size_bytes: 86_000_000_000,
+        has_settings: true,
         checked: { at: now(), ok: true, problems: [] },
       }),
     'backups.schedule.on': ({ cron, keep_days: days }) =>
       Object.assign(backups, {
-        schedule: { state: 'never_run', installed: true, schedule: cron },
+        schedule: {
+          state: 'never_run',
+          installed: true,
+          why_not: null,
+          schedule: cron,
+        },
         keep_days: days,
       }),
     'upgrades.plan': () => Object.assign(upgrades, { plan: plan() }),

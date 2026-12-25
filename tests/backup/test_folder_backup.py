@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo.backup import create_backup, engine, restore_backup, verify_backup
+from phlo.backup import create_backup, engine, restore_backup, settings_files, verify_backup
 from phlo.backup.engine import BackupError
 from phlo.backup.schedule import run_job
 from phlo.backup.stack import StackError
@@ -191,3 +191,49 @@ def test_the_lock_of_the_running_helper_stays_out(project: Path) -> None:
     (jobs / "helper.lock").write_text("still mine")
     restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=_Services(project))
     assert (jobs / "helper.lock").read_text() == "still mine"
+
+
+def test_a_restore_brings_back_the_settings_and_who_may_do_what(project: Path) -> None:
+    services = _Services(project)
+    main, roles = project / "phlo.yaml", project / "access" / "roles.yaml"
+    main.write_text(main.read_text() + "include:\n  - settings/*.yaml\n")
+    (project / "settings").mkdir()
+    (project / "settings" / "alerts.yaml").write_text("alerts: {}\n")
+    roles.parent.mkdir()
+    roles.write_text("ana: viewer\n")
+    then = main.read_text()
+    backup = create_backup(project, services=services)
+    [listed] = engine.list_backups(project)
+    assert listed["has_settings"] is True
+
+    main.write_text(then + "timezone: Europe/London\n")
+    roles.write_text("{}\n")
+    (project / "access" / "tables").mkdir()
+    (project / "access" / "tables" / "orders.yaml").write_text("access_policies: {}\n")
+    (project / "settings" / "later.yaml").write_text("api: {}\n")
+    (project / "workflows").mkdir()
+
+    restore_backup(project, backup.path, confirm=backup.path.name, services=services)
+
+    assert (main.read_text(), roles.read_text()) == (then, "ana: viewer\n")
+    assert not (project / "access" / "tables").exists()
+    # Both would count again, because the settings include the whole folder.
+    assert [path.name for path in (project / "settings").iterdir()] == ["alerts.yaml"]
+    assert (project / "workflows").is_dir()
+
+
+def test_a_backup_without_settings_leaves_those_of_now_alone(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = _Services(project)
+    with monkeypatch.context() as before_settings_were_in_it:
+        before_settings_were_in_it.setattr(settings_files, "paths", lambda _project: [])
+        backup = create_backup(project, services=services)
+    [listed] = engine.list_backups(project)
+    assert listed["has_settings"] is False
+    text = (project / "phlo.yaml").read_text() + "timezone: Europe/London\n"
+    (project / "phlo.yaml").write_text(text)
+
+    restore_backup(project, backup.path, confirm=backup.path.name, services=services)
+
+    assert (project / "phlo.yaml").read_text() == text

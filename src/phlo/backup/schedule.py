@@ -84,8 +84,8 @@ def _read_crontab(run: Callable[..., subprocess.CompletedProcess[str]]) -> list[
         completed = run(["crontab", "-l"], capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
         raise ScheduleError(
-            "crontab is not installed; install cron (e.g. `apt install cron`) or run "
-            "`phlo backup run` from another scheduler"
+            "this computer has no cron, which starts work at a set time. Install it, for "
+            "example with `apt install cron`, or have another scheduler run `phlo backup run`"
         ) from exc
     if completed.returncode != 0:
         # "no crontab for <user>" is an empty table, anything else is a failure.
@@ -186,6 +186,8 @@ class Installed:
 
     scheduler: str
     entry: str | None
+    # Why nothing can be scheduled on this computer.
+    why_not: str | None = None
 
 
 def install(
@@ -258,8 +260,8 @@ def installed(
         )
     try:
         lines = _read_crontab(run)
-    except ScheduleError:
-        return Installed("cron", None)
+    except ScheduleError as exc:
+        return Installed("cron", None, why_not=str(exc))
     return Installed(
         "cron", next((line for line in lines if _is_ours(line, project_dir, job)), None)
     )

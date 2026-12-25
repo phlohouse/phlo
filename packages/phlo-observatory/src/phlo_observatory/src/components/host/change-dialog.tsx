@@ -101,17 +101,24 @@ export function HostChangeDialog({
                 finished && children ? startOver() : go()
               }
             >
-              {busy && !job?.left_alone
-                ? change.doing
-                : finished
-                  ? again
-                  : change.action}
+              {buttonWords(change, busy, job, again)}
             </Button>
           )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Nothing is being done while nobody is there to do it, whatever was asked. */
+function buttonWords(
+  { doing, action }: HostChange,
+  busy: boolean,
+  job: HostJob | null,
+  again: string,
+) {
+  if (busy && !job?.left_alone) return doing
+  return job && isOver(job) ? again : action
 }
 
 /** Where something was filled in, that may be what was wrong. */

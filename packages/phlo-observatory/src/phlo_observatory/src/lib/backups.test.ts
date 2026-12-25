@@ -25,7 +25,7 @@ const found = (
   more: Partial<Backups> = {},
 ): Backups => ({
   backups,
-  schedule: { state: 'off', installed: false },
+  schedule: { state: 'off', installed: false, why_not: null },
   keep_days: null,
   keep_last: null,
   online: false,
@@ -76,16 +76,16 @@ it('says how long backups are kept', () => {
 })
 
 it('says what is wrong with the schedule', () => {
-  const installed = true
-  expect(trouble({ state: 'ok', installed }, 'UTC', now)).toBeNull()
-  expect(trouble({ state: 'missed', installed }, 'UTC', now)).toContain(
+  const here = { installed: true, why_not: null }
+  expect(trouble({ state: 'ok', ...here }, 'UTC', now)).toBeNull()
+  expect(trouble({ state: 'missed', ...here }, 'UTC', now)).toContain(
     'did not happen',
   )
   expect(
     trouble(
       {
         state: 'failed',
-        installed,
+        ...here,
         last_run: { finished_at: now, error: 'Disk full.' },
       },
       'UTC',
@@ -95,8 +95,12 @@ it('says what is wrong with the schedule', () => {
 })
 
 it('knows a schedule that another computer runs', () => {
-  expect(isElsewhere({ state: 'never_run', installed: false })).toBe(true)
-  expect(isElsewhere({ state: 'never_run', installed: true })).toBe(false)
+  expect(
+    isElsewhere({ state: 'never_run', installed: false, why_not: null }),
+  ).toBe(true)
+  expect(
+    isElsewhere({ state: 'never_run', installed: true, why_not: null }),
+  ).toBe(false)
   for (const state of ['off', 'ok', 'failed', 'missed'] as const)
-    expect(isElsewhere({ state, installed: false })).toBe(false)
+    expect(isElsewhere({ state, installed: false, why_not: null })).toBe(false)
 })

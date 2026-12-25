@@ -1,5 +1,6 @@
 ### Changed
 - phlo-api: `GET /api/v1/admin/audit/records` gives the newest events first, with how many there are and everyone and everything they name; go on with `before`
+- phlo: a backup has `phlo.yaml`, the files it includes and `access/` in it, and a restore puts them back
 
 ### Fixed
 - phlo-observatory: the audit log finds every event, however long the log is, and says so when nothing is being recorded
@@ -8,3 +9,4 @@
 - phlo-observatory: while phlo's API does not answer, an open page stays with what it showed, the menu stays on the others, and every page goes on by itself when the API is back
 - phlo-observatory: something that phlo's helper left half done says so instead of going on for ever, and every page that needs the helper offers to start it
 - phlo-observatory: after a change, a page says that it is looking again while it still shows how things were before
+- phlo-observatory: Backups says that this computer has no cron before someone fills in a time, and `phlo backup schedule status` says it too
