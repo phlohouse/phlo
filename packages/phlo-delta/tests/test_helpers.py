@@ -3,11 +3,8 @@ and table maintenance recommendations."""
 
 from unittest.mock import MagicMock, patch
 
-import pyarrow as pa
-
 from phlo_delta.helpers import (
     identity_partition,
-    load_table_schema,
     maintenance_recommendations,
     recommend_table_maintenance,
     table_exists,
@@ -41,20 +38,6 @@ def test_table_exists_returns_false_when_delta_table_open_fails() -> None:
         patch("phlo_delta.tables._default_storage_options", return_value={}),
     ):
         assert table_exists("raw.missing") is False
-
-
-def test_load_table_schema_returns_pyarrow_schema() -> None:
-    schema = pa.schema([pa.field("id", pa.string())])
-    table = MagicMock()
-    table.schema.return_value.to_pyarrow.return_value = schema
-    delta_table_cls = MagicMock(return_value=table)
-
-    with (
-        patch("phlo_delta.tables._load_deltalake", return_value=(delta_table_cls, MagicMock())),
-        patch("phlo_delta.tables._resolve_table_uri", return_value="s3://lake/raw/events"),
-        patch("phlo_delta.tables._default_storage_options", return_value={}),
-    ):
-        assert load_table_schema("raw.events") == schema
 
 
 def test_identity_partition_returns_delta_partition_columns() -> None:

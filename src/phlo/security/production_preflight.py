@@ -116,9 +116,6 @@ class ProductionReadinessReasonCode(StrEnum):
     BACKEND_READINESS_BLOCKED = "backend_readiness_blocked"
 
 
-# Backends the production profile removes from public host interfaces.
-_PROTECTED_SERVICES = frozenset({"postgres", "minio", "nessie", "trino"})
-
 # Password defaults that are rejected in production (mirrors
 # phlo.cli.commands.services.init and phlo.plugins.compose.generator).
 _ALLOW_DEFAULT_CREDENTIALS_ENV = "PHLO_ALLOW_DEFAULT_CREDENTIALS"
@@ -1407,7 +1404,9 @@ def _check_network_protected_ports(context: _CheckContext) -> ProductionReadines
             remediation="",
             source=source,
         )
-    selected_protected = [name for name in services if name in _PROTECTED_SERVICES]
+    from phlo.plugins.discovery.internal_services import internal_services
+
+    selected_protected = internal_services(services)
     if not selected_protected:
         return ProductionReadinessCheck(
             id=ProductionReadinessCheckId.NETWORK_PROTECTED_PORTS,

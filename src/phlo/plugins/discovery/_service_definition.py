@@ -314,6 +314,9 @@ class ServiceDefinition:
     # running project code (``phlo_dev``) also joins, so code there can reach it
     # while the network stays internal to them.
     project_code_networks: list[str] = field(default_factory=list)
+    # A backend that only the stack's other services talk to. The production profile
+    # publishes none of its ports and gives it no route, and the checks insist on it.
+    internal: bool = False
     file_validator: Callable[[str, str], None] | None = field(
         default=None, repr=False, compare=False
     )
@@ -399,6 +402,18 @@ class ServiceDefinition:
         field(default=None, repr=False, compare=False)
     )
 
+    def _check_reach(self) -> None:
+        """Reject a definition that is unclear about who may reach the service."""
+        if not isinstance(self.project_code_networks, list) or any(
+            not isinstance(name, str) or name not in self.networks
+            for name in self.project_code_networks
+        ):
+            raise ValueError(
+                f"{self.name}: project_code_networks must name networks this service declares"
+            )
+        if not isinstance(self.internal, bool):
+            raise ValueError(f"{self.name}: internal must be true or false")
+
     def _check_external(self) -> None:
         """An external service runs outside the stack: nothing to render or wait for."""
         if not isinstance(self.external, bool):
@@ -430,13 +445,7 @@ class ServiceDefinition:
             or not re.fullmatch(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*", self.enabled_by)
         ):
             raise ValueError(f"{self.name}: enabled_by must be a dotted phlo.yaml key")
-        if not isinstance(self.project_code_networks, list) or any(
-            not isinstance(name, str) or name not in self.networks
-            for name in self.project_code_networks
-        ):
-            raise ValueError(
-                f"{self.name}: project_code_networks must name networks this service declares"
-            )
+        self._check_reach()
         self._check_external()
         if "depends_on" in self.compose:
             raise ValueError(f"{self.name}: declare dependencies only in top-level depends_on")
@@ -584,6 +593,7 @@ class ServiceDefinition:
             client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
+            internal=data.get("internal", False),
             external=data.get("external", False),
             tool=ToolCard.parse(data["name"], data.get("tool")),
             settings=SettingCard.parse_all(data["name"], data.get("settings")),
@@ -636,6 +646,7 @@ class ServiceDefinition:
             client_of=data.get("client_of") or [],
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
+            internal=data.get("internal", False),
             external=data.get("external", False),
             tool=ToolCard.parse(data["name"], data.get("tool")),
             settings=SettingCard.parse_all(data["name"], data.get("settings")),

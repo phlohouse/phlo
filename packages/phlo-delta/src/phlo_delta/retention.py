@@ -17,11 +17,7 @@ import pyarrow as pa
 from phlo.exceptions import PhloConfigError
 
 from phlo_delta.settings import get_settings
-from phlo_delta.tables import _load_deltalake, _resolve_table_uri
-
-
-def _quote(column: str) -> str:
-    return '"' + column.replace('"', '""') + '"'
+from phlo_delta.tables import _load_deltalake, _resolve_table_uri, quote_identifier
 
 
 def _literal(value: str) -> str:
@@ -55,7 +51,7 @@ def retention_predicate(schema: pa.Schema, column: str, cutoff: datetime) -> str
             message=f"retention column {column!r} is {column_type}, not a date or timestamp",
             suggestions=["Age rows by a date, timestamp or ISO date string column"],
         )
-    return f"{_quote(column)} < {_literal(literal)}"
+    return f"{quote_identifier(column)} < {_literal(literal)}"
 
 
 def _open(table_name: str) -> Any:
@@ -74,10 +70,7 @@ def _schema(table: Any) -> pa.Schema:
     return table.to_pyarrow_dataset().schema
 
 
-def count_rows_older_than(*, table_name: str, column: str, cutoff: datetime) -> int:
-    """Count rows with ``column`` before ``cutoff``; LookupError when the table is absent."""
-    table = _open(table_name)
-    predicate = retention_predicate(_schema(table), column, cutoff)
+def _count(table: Any, predicate: str) -> int:
     query_builder = importlib.import_module("deltalake").QueryBuilder
     result = (
         query_builder()
@@ -88,11 +81,39 @@ def count_rows_older_than(*, table_name: str, column: str, cutoff: datetime) -> 
     return int(pa.table(result).column("matched")[0].as_py())
 
 
+def _older_than(table: Any, table_name: str, column: str, cutoff: datetime) -> str:
+    """The filter for the old rows; refuses text that does not sort by age."""
+    schema = _schema(table)
+    predicate = retention_predicate(schema, column, cutoff)
+    column_type = schema.field(column).type
+    if pa.types.is_string(column_type) or pa.types.is_large_string(column_type):
+        ident = quote_identifier(column)
+        others = _count(
+            table,
+            f"{ident} IS NOT NULL AND NOT regexp_like({ident}, '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}')",
+        )
+        if others:
+            raise PhloConfigError(
+                message=f"{table_name}.{column} has {others} value(s) that do not start with a "
+                "date such as 2026-12-01, so phlo cannot tell which rows are old. "
+                "Nothing was deleted.",
+                suggestions=[
+                    "Age rows by a date or timestamp column, or write the text as 2026-12-01"
+                ],
+            )
+    return predicate
+
+
+def count_rows_older_than(*, table_name: str, column: str, cutoff: datetime) -> int:
+    """Count rows with ``column`` before ``cutoff``; LookupError when the table is absent."""
+    table = _open(table_name)
+    return _count(table, _older_than(table, table_name, column, cutoff))
+
+
 def delete_rows_older_than(*, table_name: str, column: str, cutoff: datetime) -> dict[str, int]:
     """Delete rows with ``column`` before ``cutoff`` and return ``rows_deleted``."""
     table = _open(table_name)
-    predicate = retention_predicate(_schema(table), column, cutoff)
-    metrics = table.delete(predicate)
+    metrics = table.delete(_older_than(table, table_name, column, cutoff))
     return {"rows_deleted": int(metrics.get("num_deleted_rows") or 0)}
 
 

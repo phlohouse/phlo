@@ -5,6 +5,8 @@ upgrade:
   image_change: blocked
 category: core
 default: false
+# Only the stack's own services talk to it, so --production closes its ports.
+internal: true
 
 # The object-store role. Enabling seaweedfs in phlo.yaml puts it in place of
 # MinIO for every object-store consumer (Trino, Nessie, Dagster, ...).

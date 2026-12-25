@@ -27,7 +27,10 @@ class SeaweedfsSettings(BaseConfig):
     def model_post_init(self, __context: Any) -> None:
         """Resolve the host and port for where phlo runs (in the stack or on the host)."""
         host, port = resolve_host(
-            self.seaweedfs_host, self.seaweedfs_s3_port, port_env_var="SEAWEEDFS_S3_PORT"
+            self.seaweedfs_host,
+            self.seaweedfs_s3_port,
+            port_env_var="SEAWEEDFS_S3_PORT",
+            service=("seaweedfs", 8333),
         )
         object.__setattr__(self, "seaweedfs_host", host)
         object.__setattr__(self, "seaweedfs_s3_port", port)

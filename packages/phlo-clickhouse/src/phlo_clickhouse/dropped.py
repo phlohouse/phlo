@@ -18,8 +18,9 @@ _DELAY = (
     "SELECT toInt64(value) FROM system.server_settings "
     "WHERE name = 'database_atomic_delay_before_drop_table_sec'"
 )
-# What CREATE OR REPLACE calls the table that it replaced, right before it drops it.
-_REPLACED = "_tmp_replace_"
+# What CREATE OR REPLACE calls the table that it replaced, right before it drops it, and where
+# a materialized view keeps its rows, which comes back only with the view.
+_HIDDEN = ("_tmp_replace_", ".inner")
 
 
 class Server(Protocol):
@@ -45,6 +46,8 @@ def dropped_tables(
     for database, table, uuid, until, delay in store.execute(
         "SELECT database, table, toString(uuid), toUnixTimestamp(table_dropped_time), "
         f"({_DELAY}) FROM system.dropped_tables WHERE database != 'system' "
+        # A table of a dropped database has no place to come back to.
+        "AND database IN (SELECT name FROM system.databases) "
         "ORDER BY table_dropped_time DESC, index DESC"
     ):
         name = f"{database}.{table}"
@@ -52,7 +55,7 @@ def dropped_tables(
         at = kept_until - timedelta(seconds=int(delay or 0))
         if (
             name in seen
-            or str(table).startswith(_REPLACED)
+            or str(table).startswith(_HIDDEN)
             or table_name not in (None, name)
             or (since is not None and at < since)
             or (ignored is not None and ignored(name))

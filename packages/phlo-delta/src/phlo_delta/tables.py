@@ -31,6 +31,7 @@ from typing import Any, cast
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from phlo.exceptions import PhloConfigError
 from phlo.helpers import deduplicate_arrow_by_unique_key
 from phlo.logging import get_logger
 
@@ -239,6 +240,21 @@ def append_to_table(
     return result
 
 
+def quote_identifier(name: str) -> str:
+    """Quote a column name for a Delta SQL expression."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _refuse_new_columns(table: DeltaTable, incoming: pa.Schema, table_name: str) -> None:
+    """Refuse columns that the table lacks, which a Delta merge would leave out unsaid."""
+    held = {field.name for field in table.schema().fields}
+    if new := [name for name in incoming.names if name not in held]:
+        raise PhloConfigError(
+            message=f"The data has column(s) that {table_name} does not have: {', '.join(new)}",
+            suggestions=["Add the columns to the table, or leave them out of the data"],
+        )
+
+
 def merge_to_table(
     table_name: str,
     data_path: str | Path,
@@ -256,7 +272,9 @@ def merge_to_table(
     Batch-local duplicate keys are deduplicated deterministically before
     the merge executes. Returns rows_inserted, rows_updated, and rows_deleted
     counts. Raises ValueError when unique_key is missing from the data
-    columns or an unsupported deduplication option is requested.
+    columns or an unsupported deduplication option is requested, and
+    PhloConfigError when a key is null or the data has a column that the table
+    does not have.
 
     Args:
         table_name: Fully qualified table name (namespace.table).
@@ -299,6 +317,12 @@ def merge_to_table(
                 f"Unique key '{unique_key}' not found in data. "
                 f"Available columns: {arrow_table.schema.names}"
             )
+        if nulls := arrow_table.column(unique_key).null_count:
+            raise PhloConfigError(
+                message=f"Merge key {unique_key!r} is null in {nulls} staged row(s), so they "
+                f"cannot be matched with rows of {table_name}",
+                suggestions=["Fill in the key, leave those rows out, or load with append"],
+            )
 
         arrow_table, _removed = deduplicate_arrow_by_unique_key(
             arrow_table,
@@ -308,10 +332,12 @@ def merge_to_table(
         )
 
         dt = delta_table_cls(table_uri, storage_options=opts)
+        _refuse_new_columns(dt, arrow_table.schema, table_name)
+        key = quote_identifier(unique_key)
         merge_result = (
             dt.merge(
                 source=arrow_table,
-                predicate=f"target.{unique_key} = source.{unique_key}",
+                predicate=f"target.{key} = source.{key}",
                 source_alias="source",
                 target_alias="target",
             )
@@ -526,7 +552,9 @@ def remove_orphan_files(
         # Bypasses Delta's built-in 7-day minimum retention so the caller's
         # retain_hours is honored exactly; without this flag shorter windows
         # are silently widened to the default.
-        removed = dt.vacuum(retention_hours=retain_hours, enforce_retention_duration=False)
+        removed = dt.vacuum(
+            retention_hours=retain_hours, dry_run=False, enforce_retention_duration=False
+        )
     except Exception as exc:
         logger.error(
             "delta_vacuum_failed",
@@ -568,12 +596,11 @@ def get_table_stats(
     delta_table_cls, _write_deltalake = _load_deltalake()
 
     dt = delta_table_cls(table_uri, storage_options=opts)
-    dt_runtime = dt
-    files = dt_runtime.files()
+    files = dt.file_uris()
     metadata = dt.metadata()
     version = dt.version()
 
-    total_size_bytes = sum(dt_runtime.get_add_actions().to_pydict().get("size", []))
+    total_size_bytes = sum(pa.table(dt.get_add_actions()).column("size_bytes").to_pylist())
 
     return {
         "table_name": table_name,

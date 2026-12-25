@@ -28,90 +28,16 @@ from phlo.capabilities.export_destinations import (
     ExportDeliveryError,
     ExportTarget,
     check_table_options,
-    json_nested_columns,
     read_arrow,
     split_table,
     table_loads,
 )
 
+from phlo_clickhouse.columns import clickhouse_type, insert_ready, quote_identifier
+
 _SETTINGS = ("password",)
 _LEDGER = "phlo_export_deliveries"
 _TIMEOUT_SECONDS = 30
-
-
-def _clickhouse_type(data_type: Any) -> str:
-    import pyarrow as pa
-
-    types = pa.types
-    if types.is_dictionary(data_type):
-        return _clickhouse_type(data_type.value_type)
-    simple = [
-        (types.is_boolean, "Bool"),
-        (types.is_int8, "Int8"),
-        (types.is_int16, "Int16"),
-        (types.is_int32, "Int32"),
-        (types.is_int64, "Int64"),
-        (types.is_uint8, "UInt8"),
-        (types.is_uint16, "UInt16"),
-        (types.is_uint32, "UInt32"),
-        (types.is_uint64, "UInt64"),
-        (types.is_float16, "Float32"),
-        (types.is_float32, "Float32"),
-        (types.is_float64, "Float64"),
-        (types.is_date, "Date32"),
-    ]
-    for check, name in simple:
-        if check(data_type):
-            return name
-    if types.is_timestamp(data_type):
-        return f"DateTime64(6, '{_zone(data_type.tz)}')" if data_type.tz else "DateTime64(6)"
-    if types.is_decimal(data_type):
-        return f"Decimal({data_type.precision}, {data_type.scale})"
-    return "String"
-
-
-def _zone(name: str) -> str:
-    """The time zone as ClickHouse knows it: it has no offsets such as ``+00:00``.
-
-    The column stores the moment in any case; its zone only says how it is shown.
-    """
-    return "UTC" if name[0] in "+-" else name
-
-
-def _insert_ready(table: Any) -> Any:
-    """Columns ClickHouse's Arrow reader takes as they are declared."""
-    import pyarrow as pa
-
-    table = json_nested_columns(table)
-    for index, column_field in enumerate(table.schema):
-        data_type = column_field.type
-        if pa.types.is_dictionary(data_type):
-            data_type = data_type.value_type
-            table = table.set_column(index, column_field.name, table.column(index).cast(data_type))
-        if pa.types.is_float16(data_type):
-            table = table.set_column(
-                index, column_field.name, table.column(index).cast(pa.float32())
-            )
-        elif _clickhouse_type(data_type) == "String" and not (
-            pa.types.is_string(data_type)
-            or pa.types.is_large_string(data_type)
-            or pa.types.is_binary(data_type)
-            or pa.types.is_large_binary(data_type)
-        ):
-            table = table.set_column(
-                index, column_field.name, table.column(index).cast(pa.string())
-            )
-        elif pa.types.is_timestamp(data_type) and data_type.unit != "us":
-            table = table.set_column(
-                index,
-                column_field.name,
-                table.column(index).cast(pa.timestamp("us", data_type.tz), safe=False),
-            )
-    return table
-
-
-def _quote(name: str) -> str:
-    return "`" + name.replace("\\", "\\\\").replace("`", "\\`") + "`"
 
 
 def _database(target: ExportTarget) -> str:
@@ -144,10 +70,11 @@ def _first_line(exc: Exception) -> str:
 
 
 def _load(client: Any, database: str, table: str, data: Any, mode: str) -> int:
-    data = _insert_ready(data)
-    target = f"{_quote(database)}.{_quote(table)}"
+    data = insert_ready(data)
+    target = f"{quote_identifier(database)}.{quote_identifier(table)}"
     columns = ", ".join(
-        f"{_quote(item.name)} Nullable({_clickhouse_type(item.type)})" for item in data.schema
+        f"{quote_identifier(item.name)} Nullable({clickhouse_type(item.type)})"
+        for item in data.schema
     )
     exists = bool(
         client.command(
@@ -159,7 +86,7 @@ def _load(client: Any, database: str, table: str, data: Any, mode: str) -> int:
         client.insert_arrow(table, data, database=database)
         return data.num_rows
     staging = f"{table}__phlo_{hashlib.sha256(table.encode()).hexdigest()[:8]}"
-    staged = f"{_quote(database)}.{_quote(staging)}"
+    staged = f"{quote_identifier(database)}.{quote_identifier(staging)}"
     client.command(f"DROP TABLE IF EXISTS {staged}")
     client.command(f"CREATE TABLE {staged} ({columns}) ENGINE = MergeTree ORDER BY tuple()")
     client.insert_arrow(staging, data, database=database)
@@ -204,7 +131,7 @@ class ClickHouseTableDestination:
         database = _database(target)
         tables = [split_table(name, database) for _, name in loads]
         checksum = hashlib.sha256(delivery.manifest_bytes()).hexdigest()
-        ledger = f"{_quote(database)}.{_LEDGER}"
+        ledger = f"{quote_identifier(database)}.{_LEDGER}"
         location = _location(target, database)
         client = _client(target)
         try:

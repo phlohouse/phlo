@@ -56,6 +56,9 @@ def test_regulated_backend_boundary_rejects_published_or_routed_backend(
             "minio": {"labels": ["traefik.enable=true"]},
             "nessie": {"network_mode": "host"},
             "trino": {},
+            "clickhouse": {"ports": ["8123:8123"]},
+            # Its package is not installed here; the generated file says what it is.
+            "vault": {"ports": ["9000:9000"], "labels": {"phlo.internal": "true"}},
             "dagster": {"ports": ["10006:3000"]},
         },
     )
@@ -67,6 +70,9 @@ def test_regulated_backend_boundary_rejects_published_or_routed_backend(
     assert "postgres publishes host ports" in result.message
     assert "minio has public Traefik labels" in result.message
     assert "nessie uses host networking" in result.message
+    assert "clickhouse publishes host ports" in result.message
+    assert "vault publishes host ports" in result.message
+    assert "dagster" not in result.message
 
 
 def test_regulated_backend_boundary_requires_a_production_render(

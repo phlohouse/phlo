@@ -59,11 +59,11 @@ def load_extensions(conn: duckdb.DuckDBPyConnection, extensions: Iterable[str]) 
             conn.load_extension(name)
         except duckdb.Error:
             conn.install_extension(name)
-            # All rows: a result that is still open would refuse the load below.
-            [(folder,)] = conn.execute("SELECT current_setting('extension_directory')").fetchall()
-            if folder:
-                mark_cache(Path(folder))
             conn.load_extension(name)
+    # DuckDB can also have installed them by itself, on the load.
+    [(folder,)] = conn.execute("SELECT current_setting('extension_directory')").fetchall()
+    if folder and Path(folder).is_dir():
+        mark_cache(Path(folder))
 
 
 def attach_options_sql(options: Mapping[str, Any]) -> str:

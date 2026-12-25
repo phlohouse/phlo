@@ -8,6 +8,8 @@ from typing import Any
 
 from phlo.capabilities.interfaces import LakeSize, TableSize
 
+from phlo_ducklake.names import TableName
+
 
 def lake_size(
     conn: Any, metadata: str, *, cutoff: datetime, table_names: Collection[str] | None
@@ -32,25 +34,26 @@ def lake_size(
         "coalesce(sum(f.file_size_bytes) FILTER (WHERE CAST(e.snapshot_time AS TIMESTAMPTZ) < ?), 0) AS freeable "
         f"FROM files f LEFT JOIN {metadata}.ducklake_snapshot e ON e.snapshot_id = f.end_snapshot "
         "GROUP BY f.table_id) "
-        "SELECT s.schema_name || '.' || t.table_name, "
+        "SELECT s.schema_name, t.table_name, "
         "t.end_snapshot IS NULL AND s.end_snapshot IS NULL, "
         "coalesce(z.now_bytes, 0), coalesce(z.now_files, 0), coalesce(z.old_bytes, 0), "
         "coalesce(z.old_files, 0), coalesce(z.freeable, 0) "
         f"FROM {metadata}.ducklake_table t "
         f"JOIN {metadata}.ducklake_schema s USING (schema_id) "
-        "LEFT JOIN sizes z ON z.table_id = t.table_id ORDER BY 1",
+        "LEFT JOIN sizes z ON z.table_id = t.table_id ORDER BY 1, 2",
         [cutoff],
     ).fetchall()
     tables: list[TableSize] = []
     loose_bytes = loose_files = 0
-    for name, there, now_bytes, now_files, old_bytes, old_files, freeable in rows:
+    for schema, table, there, now_bytes, now_files, old_bytes, old_files, freeable in rows:
+        name = str(TableName(schema, table))
         if not there:
             loose_bytes += int(now_bytes) + int(old_bytes)
             loose_files += int(now_files) + int(old_files)
         elif table_names is None or name in table_names:
             tables.append(
                 TableSize(
-                    table=str(name),
+                    table=name,
                     bytes=int(now_bytes),
                     files=int(now_files),
                     old_bytes=int(old_bytes),

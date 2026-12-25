@@ -46,19 +46,26 @@ from phlo_ducklake.connection import (
     quote_identifier,
     retry_transient,
 )
-from phlo_ducklake.dropped import bringing_back, dropped_tables, names_in_use, names_of
+from phlo_ducklake.dropped import (
+    bringing_back,
+    dropped_tables,
+    names_in_use,
+    names_of,
+)
 from phlo_ducklake.names import TableName
 from phlo_ducklake.schema import (
     SCHEMA_POLICIES,
     SchemaPolicy,
-    TableSchemaMismatch,
     align,
     arrow_table,
     create_table_sql,
+    is_untyped,
     pandera_to_arrow,
     plan_write,
+    stored_schema,
     table_arrow_schema,
     validate_declared_schema,
+    without_untyped,
 )
 from phlo_ducklake.settings import DuckLakeSettings, get_settings
 
@@ -196,6 +203,7 @@ class DuckLakeResource:
             )
         name = self._name(table_name)
         partitions = _partition_sql(partition_spec)
+        schema = without_untyped(schema)
         # Runs starting together may race to create the schema; the loser retries.
         return retry_transient(
             lambda: self._ensure_table_once(name, schema, partitions, schema_policy)
@@ -207,37 +215,44 @@ class DuckLakeResource:
         schema: pa.Schema,
         partitions: Sequence[str],
         schema_policy: SchemaPolicy,
-        *,
-        recreate: bool = False,
     ) -> pa.Schema:
-        """Create or check the table; ``recreate`` replaces one whose columns do not fit."""
         with self.connect() as conn:
             existing = self._table_schema(conn, name)
             if existing is not None:
-                try:
-                    validate_declared_schema(
-                        existing, schema, table_name=str(name), schema_policy=schema_policy
-                    )
-                except TableSchemaMismatch:
-                    if not recreate:
-                        raise
-                else:
-                    return existing
-            with _labelled_transaction(conn, self.catalog_name, name, "create"):
-                if existing is not None:
-                    conn.execute(f"DROP TABLE {name.qualified(self.catalog_name)}")
-                conn.execute(
-                    f"CREATE SCHEMA IF NOT EXISTS "
-                    f"{quote_identifier(self.catalog_name)}.{quote_identifier(name.namespace)}"
+                validate_declared_schema(
+                    existing, schema, table_name=str(name), schema_policy=schema_policy
                 )
-                conn.execute(create_table_sql(name.qualified(self.catalog_name), schema))
                 if partitions:
-                    conn.execute(
-                        f"ALTER TABLE {name.qualified(self.catalog_name)} "
-                        f"SET PARTITIONED BY ({', '.join(partitions)})"
-                    )
+                    self._warn_other_partitions(conn, name, partitions)
+                return existing
+            stored_schema(schema)
+            with _labelled_transaction(conn, self.catalog_name, name, "create"):
+                self._create(conn, name, schema, partitions)
             logger.info("ducklake_table_created", table_name=str(name))
             return self._table_schema(conn, name) or schema
+
+    def _create(
+        self, conn: Any, name: TableName, schema: pa.Schema, partitions: Sequence[str]
+    ) -> None:
+        """Create the table in the open transaction."""
+        qualified = name.qualified(self.catalog_name)
+        conn.execute(
+            f"CREATE SCHEMA IF NOT EXISTS "
+            f"{quote_identifier(self.catalog_name)}.{quote_identifier(name.namespace)}"
+        )
+        conn.execute(create_table_sql(qualified, schema))
+        if partitions:
+            conn.execute(f"ALTER TABLE {qualified} SET PARTITIONED BY ({', '.join(partitions)})")
+
+    def _warn_other_partitions(self, conn: Any, name: TableName, partitions: Sequence[str]) -> None:
+        held = _partition_sql(_table_partition_spec(conn, self.settings, name), check=False)
+        if held != list(partitions):
+            logger.warning(
+                f"partition_spec asks for ({', '.join(partitions)}), but {name} is partitioned by "
+                f"({', '.join(held) or 'nothing'}). It counts only when a table is created, so "
+                "the table stays as it is.",
+                table_name=str(name),
+            )
 
     def table_exists(self, table_name: str) -> bool:
         name = self._name(table_name)
@@ -277,6 +292,7 @@ class DuckLakeResource:
                 raise PhloConfigError(
                     message=f"Table {name} does not exist; ensure_table creates it first"
                 )
+            incoming = _without_untyped_extras(incoming, target)
             additions = plan_write(
                 incoming.schema, target, table_name=str(name), schema_policy=schema_policy
             )
@@ -427,6 +443,7 @@ class DuckLakeResource:
                 raise PhloConfigError(
                     message=f"Table {name} does not exist; ensure_table creates it first"
                 )
+            incoming = _without_untyped_extras(incoming, target)
             additions = plan_write(
                 incoming.schema, target, table_name=str(name), schema_policy=schema_policy
             )
@@ -737,12 +754,16 @@ class DuckLakeResource:
         check_ref(override_ref)
         name = self._name(table_name)
         qualified = name.qualified(self.catalog_name)
-        with (
-            self.connect() as conn,
-            _labelled_transaction(conn, self.catalog_name, name, "delete"),
-        ):
-            deleted = _first_row(conn.execute(f"DELETE FROM {qualified} WHERE {predicate}"))
-        return {"rows_deleted": int(deleted[0]) if deleted else 0}
+
+        def delete() -> int:
+            with (
+                self.connect() as conn,
+                _labelled_transaction(conn, self.catalog_name, name, "delete"),
+            ):
+                deleted = _first_row(conn.execute(f"DELETE FROM {qualified} WHERE {predicate}"))
+            return int(deleted[0]) if deleted else 0
+
+        return {"rows_deleted": retry_transient(delete)}
 
     # -- Readback ----------------------------------------------------------
 
@@ -804,25 +825,45 @@ class DuckLakeResource:
         """Restore the table's rows as of ``snapshot_id`` as a new snapshot.
 
         DuckLake history is append-only, so a rollback writes the old contents
-        forward; the snapshots in between stay readable until they expire.
+        forward; the snapshots in between stay readable until they expire. A
+        column that was added since stays, without values, and one that was
+        dropped since comes back.
         """
         name = self._name(table_name)
         version = int(snapshot_id)
+        retry_transient(lambda: self._rollback_once(name, version))
+        return {"rolled_back_to": version}
+
+    def _rollback_once(self, name: TableName, version: int) -> None:
         qualified = name.qualified(self.catalog_name)
         with self.connect() as conn:
             # The table can have had another name then. Read before the transaction: a SQLite
             # catalogue that is being read cannot commit.
-            names = names_of(conn, self.settings.metadata_database(), name)
+            metadata = self.settings.metadata_database()
+            names = names_of(conn, metadata, name)
             old = next((named for named in names if named.covers(version)), None)
-            then = TableName(old.namespace, old.table) if old else name
+            if old is None:
+                raise LookupError(f"Table {name} did not exist at snapshot {version}")
+            source = (
+                f"{TableName(old.namespace, old.table).qualified(self.catalog_name)} "
+                f"AT (VERSION => {version})"
+            )
+            columns, dropped = _pair_columns(
+                _numbered_columns(conn, metadata, old.table_id, source, version),
+                _numbered_columns(conn, metadata, names[0].table_id, qualified, None),
+                same_table=old.table_id == names[0].table_id,
+                version=version,
+            )
+            into = ", ".join(quote_identifier(now) for _then, now in columns)
+            values = ", ".join(quote_identifier(then) for then, _now in columns)
             with _labelled_transaction(conn, self.catalog_name, name, "rollback"):
-                conn.execute(
-                    "CREATE TEMP TABLE phlo_rollback AS SELECT * FROM "
-                    f"{then.qualified(self.catalog_name)} AT (VERSION => {version})"
-                )
+                conn.execute(f"CREATE TEMP TABLE phlo_rollback AS SELECT * FROM {source}")
                 conn.execute(f"DELETE FROM {qualified}")
-                conn.execute(f"INSERT INTO {qualified} SELECT * FROM phlo_rollback")
-        return {"rolled_back_to": version}
+                for column, kind in dropped:
+                    conn.execute(
+                        f"ALTER TABLE {qualified} ADD COLUMN {quote_identifier(column)} {kind}"
+                    )
+                conn.execute(f"INSERT INTO {qualified} ({into}) SELECT {values} FROM phlo_rollback")
 
     # -- Copying between stores (TableTransferStore) -----------------------
 
@@ -835,7 +876,7 @@ class DuckLakeResource:
                 "WHERE table_catalog = ? AND table_type = 'BASE TABLE' ORDER BY 1, 2",
                 [self.catalog_name],
             ).fetchall()
-        return [f"{namespace}.{table}" for namespace, table in rows]
+        return [str(TableName(namespace, table)) for namespace, table in rows]
 
     def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
         """Return the table's exact row count."""
@@ -898,38 +939,52 @@ class DuckLakeResource:
         replace: bool = False,
         override_ref: str | None = None,
     ) -> dict[str, int]:
-        """Create the table from the export's schema and load its files in one snapshot."""
+        """Create the table from the export's schema and load its files in one snapshot.
+
+        With ``replace``, a table whose columns differ gets those of the export.
+        """
         check_ref(override_ref)
         name = self._name(export.table_name)
-        qualified = name.qualified(self.catalog_name)
-        with self.connect() as conn:
-            row = (
-                _first_row(conn.execute(f"SELECT count(*) FROM {qualified}"))
-                if self._table_schema(conn, name) is not None
-                else None
-            )
-        existing = int(row[0]) if row else 0
-        if existing and not replace:
-            raise PhloConfigError(
-                message=f"Table {name} already has {existing} rows",
-                suggestions=["Pass --replace to replace them"],
-            )
         partitions = _partition_sql(list(export.partition_spec) or None)
-        # Replacing the rows replaces the columns too when another engine typed them differently.
-        retry_transient(
-            lambda: self._ensure_table_once(
-                name,
-                export.schema,
-                partitions,
-                "additive" if replace else "strict",
-                recreate=replace,
-            )
+        stored = stored_schema(export.schema)
+        return retry_transient(
+            lambda: self._import_once(name, export, stored, partitions, replace=replace)
         )
+
+    def _import_once(
+        self,
+        name: TableName,
+        export: TableExport,
+        stored: pa.Schema,
+        partitions: Sequence[str],
+        *,
+        replace: bool,
+    ) -> dict[str, int]:
+        qualified = name.qualified(self.catalog_name)
+        columns = ", ".join(quote_identifier(field.name) for field in export.schema)
         with self.connect() as conn:
-            columns = ", ".join(quote_identifier(field.name) for field in export.schema)
+            target = self._table_schema(conn, name)
+            existing = 0
+            if target is not None:
+                row = _first_row(conn.execute(f"SELECT count(*) FROM {qualified}"))
+                existing = int(row[0]) if row else 0
+            if existing and not replace:
+                raise PhloConfigError(
+                    message=f"Table {name} already has {existing} rows",
+                    suggestions=["Pass --replace to replace them"],
+                )
+            if target is not None and not replace:
+                validate_declared_schema(
+                    target, export.schema, table_name=str(name), schema_policy="strict"
+                )
+            fits = target is not None and (not replace or target.equals(stored))
             with _labelled_transaction(conn, self.catalog_name, name, "import"):
-                if replace:
+                if target is not None and fits:
                     conn.execute(f"DELETE FROM {qualified}")
+                else:
+                    if target is not None:
+                        conn.execute(f"DROP TABLE {qualified}")
+                    self._create(conn, name, export.schema, partitions)
                 inserted = 0
                 for path in export.files:
                     result = _first_row(
@@ -981,7 +1036,9 @@ class DuckLakeResource:
     def compact(self, *, table_name: str, override_ref: str | None = None) -> dict[str, Any]:
         """Flush inlined rows to Parquet and merge the table's small adjacent files."""
         check_ref(override_ref)
-        name = self._name(table_name)
+        return retry_transient(lambda: self._compact_once(self._name(table_name)))
+
+    def _compact_once(self, name: TableName) -> dict[str, Any]:
         catalog = _literal(self.catalog_name)
         with self.connect() as conn:
             conn.execute(
@@ -1186,6 +1243,7 @@ class DuckLakeResource:
         elif pa.types.is_string(column_type) or pa.types.is_large_string(column_type):
             # ISO-8601 text sorts chronologically (for example _phlo_partition_date).
             literal = _literal(cutoff.astimezone(UTC).date().isoformat())
+            _refuse_other_dates(conn, name.qualified(self.catalog_name), str(name), column)
         else:
             raise PhloConfigError(
                 message=f"Retention needs a date or timestamp column; {name}.{column} is {column_type}"
@@ -1211,15 +1269,34 @@ class DuckLakeResource:
     ) -> dict[str, int]:
         check_ref(override_ref)
         name = self._name(table_name)
-        with self.connect() as conn:
-            predicate = self._older_than(conn, name, column, cutoff)
-            with _labelled_transaction(conn, self.catalog_name, name, "retention"):
-                row = _first_row(
-                    conn.execute(
-                        f"DELETE FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
+
+        def delete() -> int:
+            with self.connect() as conn:
+                predicate = self._older_than(conn, name, column, cutoff)
+                with _labelled_transaction(conn, self.catalog_name, name, "retention"):
+                    row = _first_row(
+                        conn.execute(
+                            f"DELETE FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
+                        )
                     )
-                )
-        return {"rows_deleted": int(row[0]) if row else 0}
+            return int(row[0]) if row else 0
+
+        return {"rows_deleted": retry_transient(delete)}
+
+    def _write_out_deletes(self, name: TableName) -> None:
+        """Write the files that hold deleted rows again without them.
+
+        A delete only marks the rows, and the file that the table still reads keeps them.
+        Earlier snapshots, and private copies, go on reading the old files until they expire.
+        """
+        with self.connect() as conn:
+            if self._table_schema(conn, name) is None:
+                return
+            conn.execute(
+                f"CALL ducklake_rewrite_data_files({_literal(self.catalog_name)}, "
+                f"{_literal(name.table)}, schema => {_literal(name.namespace)}, "
+                "delete_threshold => 0)"
+            ).fetchall()
 
     def expire_history(
         self,
@@ -1231,6 +1308,9 @@ class DuckLakeResource:
     ) -> dict[str, Any]:
         """Expire lake snapshots older than the window so deleted rows become unreadable."""
         check_ref(override_ref)
+        if not dry_run:
+            name = self._name(table_name)
+            retry_transient(lambda: self._write_out_deletes(name))
         result = self._expire(older_than_hours, dry_run=dry_run)
         count = len(result["snapshots"])
         detail = (
@@ -1255,6 +1335,99 @@ def _first_row(result: Any) -> tuple[Any, ...] | None:
     """
     rows = result.fetchall()
     return rows[0] if rows else None
+
+
+def _without_untyped_extras(incoming: pa.Table, target: pa.Schema) -> pa.Table:
+    """Leave out new columns that are all null: they get their type with their first value."""
+    untyped = [
+        field.name
+        for field in incoming.schema
+        if field.name not in target.names and is_untyped(field.type)
+    ]
+    return incoming.drop_columns(untyped) if untyped else incoming
+
+
+type _Columns = dict[int, tuple[str, str]]
+
+
+def _numbered_columns(
+    conn: Any, metadata: str, table_id: int, source: str, version: int | None
+) -> _Columns:
+    """The name and the type of each column of ``source``, by the number DuckLake gave it."""
+    there = (
+        "end_snapshot IS NULL"
+        if version is None
+        else f"begin_snapshot <= {version} AND (end_snapshot IS NULL OR end_snapshot > {version})"
+    )
+    kinds = {
+        str(row[0]): str(row[1])
+        for row in conn.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()
+    }
+    return {
+        int(column_id): (str(column), kinds[str(column)])
+        for column_id, column in conn.execute(
+            f"SELECT column_id, column_name FROM {metadata}.ducklake_column WHERE table_id = ? "
+            f"AND parent_column IS NULL AND {there} ORDER BY column_order",
+            [table_id],
+        ).fetchall()
+    }
+
+
+def _pair_columns(
+    then: _Columns, now: _Columns, *, same_table: bool, version: int
+) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Pair the columns of an old version with the table's own, and list those dropped since.
+
+    A renamed column keeps its number. A table that was brought back has new numbers, and
+    is matched by name.
+    """
+    today = dict(now)
+    pairs: list[tuple[str, str]] = []
+    dropped: list[int] = []
+    for column_id, (column, kind) in then.items():
+        if same_table and column_id in today:
+            held, held_kind = today.pop(column_id)
+            # A plain type can only have been widened. A nested one can have other fields now.
+            if held_kind != kind and (kind.startswith(("STRUCT", "MAP")) or kind.endswith("]")):
+                raise PhloConfigError(
+                    message=f"Column {held!r} changed its type since snapshot {version}, "
+                    "so the table cannot be rolled back to it"
+                )
+            pairs.append((column, held))
+        else:
+            dropped.append(column_id)
+    by_name = {held.lower(): (held, held_kind) for held, held_kind in today.values()}
+    again: list[tuple[str, str]] = []
+    for column_id in dropped:
+        column, kind = then[column_id]
+        found = by_name.pop(column.lower(), None)
+        if found is not None and found[1] != kind:
+            raise PhloConfigError(
+                message=f"Column {column!r} was {kind} at snapshot {version} and is {found[1]} "
+                "now, so the table cannot be rolled back to it",
+                suggestions=[f"Rename or drop the column {found[0]!r}, then roll back"],
+            )
+        if found is None:
+            again.append((column, kind))
+        pairs.append((column, found[0] if found else column))
+    return pairs, again
+
+
+def _refuse_other_dates(conn: Any, qualified: str, name: str, column: str) -> None:
+    """Refuse text that does not start with a date such as 2026-12-01, which sorts by age."""
+    ident = quote_identifier(column)
+    row = _first_row(
+        conn.execute(
+            f"SELECT count(*) FROM {qualified} WHERE {ident} IS NOT NULL "
+            f"AND NOT regexp_matches({ident}, '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}')"
+        )
+    )
+    if row and row[0]:
+        raise PhloConfigError(
+            message=f"{name}.{column} has {row[0]} value(s) that do not start with a date such as "
+            "2026-12-01, so phlo cannot tell which rows are old. Nothing was deleted.",
+            suggestions=["Age rows by a date or timestamp column, or write the text as 2026-12-01"],
+        )
 
 
 def _literal(value: str) -> str:
@@ -1287,6 +1460,12 @@ def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | 
         raise PhloConfigError(message=f"Unknown deduplication_method {method!r}")
     if order_by is not None and order_by not in table.column_names:
         raise PhloConfigError(message=f"deduplication_order_by column {order_by!r} is not staged")
+    if nulls := table.column(key).null_count:
+        raise PhloConfigError(
+            message=f"Merge key {key!r} is null in {nulls} staged row(s), so they cannot be "
+            "matched with rows of the table",
+            suggestions=["Fill in the key, leave those rows out, or load with append"],
+        )
     # UTC, so timestamptz columns keep their zone whatever the host's is.
     conn = duckdb.connect(config={"TimeZone": "UTC", "allow_persistent_secrets": False})
     try:
@@ -1316,13 +1495,15 @@ def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | 
         conn.close()
 
 
-def _partition_sql(partition_spec: Sequence[tuple[str, str] | str] | None) -> list[str]:
+def _partition_sql(
+    partition_spec: Sequence[tuple[str, str] | str] | None, *, check: bool = True
+) -> list[str]:
     if not partition_spec:
         return []
     parts: list[str] = []
     for entry in partition_spec:
         column, transform = (entry, "identity") if isinstance(entry, str) else entry
-        if transform not in PARTITION_TRANSFORMS:
+        if check and transform not in PARTITION_TRANSFORMS:
             raise PhloConfigError(
                 message=f"DuckLake cannot partition by {transform!r}",
                 suggestions=[f"Use one of: {', '.join(sorted(PARTITION_TRANSFORMS))}"],

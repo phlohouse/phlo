@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import json
+
 from click.testing import CliRunner
 from phlo.capabilities.interfaces import EngineAttachment
 
@@ -21,3 +25,23 @@ def test_a_query_duckdb_refuses_is_a_plain_error(attachment: EngineAttachment) -
     assert result.exit_code == 1
     assert "DuckDB could not run the query" in result.output
     assert isinstance(result.exception, SystemExit)
+
+
+def test_csv_reads_back_as_the_values(attachment: EngineAttachment) -> None:
+    result = CliRunner().invoke(
+        duckdb_group,
+        ["query", "--format", "csv", "SELECT 'a,b' AS \"x,y\", 'say \"hi\"' AS q, e'1\n2' AS n"],
+    )
+    assert result.exit_code == 0, result.output
+    assert list(csv.reader(io.StringIO(result.output))) == [
+        ["x,y", "q", "n"],
+        ["a,b", 'say "hi"', "1\n2"],
+    ]
+
+
+def test_json_keeps_columns_of_the_same_name(attachment: EngineAttachment) -> None:
+    result = CliRunner().invoke(
+        duckdb_group, ["query", "--json", "SELECT 1 AS id, 2 AS id, 3 AS id_1, 4 AS id"]
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == [{"id": 1, "id_2": 2, "id_1": 3, "id_3": 4}]

@@ -86,6 +86,22 @@ def test_last_preserves_relative_order_of_survivors() -> None:
     assert {row["value"] for row in _rows(result)} == {"a3", "b5"}
 
 
+def test_last_prefers_a_row_with_an_order_value() -> None:
+    table = _table(
+        [
+            {"id": 1, "seq": 3, "value": "a3"},
+            {"id": 1, "seq": None, "value": "a-"},
+            {"id": 2, "seq": None, "value": "b1"},
+            {"id": 2, "seq": None, "value": "b2"},
+        ]
+    )
+
+    result, removed = deduplicate_arrow_by_unique_key(table, "id", method="last", order_by="seq")
+
+    assert removed == 2
+    assert [row["value"] for row in _rows(result)] == ["a3", "b2"]
+
+
 def test_unknown_method_is_rejected() -> None:
     table = _table([{"id": 1, "seq": 1}])
 
