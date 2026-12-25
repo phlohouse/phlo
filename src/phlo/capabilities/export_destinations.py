@@ -18,7 +18,7 @@ Nothing here names a destination.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
@@ -305,7 +305,7 @@ def json_nested_columns(table: Any) -> Any:
     for index, column_field in enumerate(table.schema):
         if pa.types.is_nested(column_field.type):
             values = [
-                None if value is None else _json.dumps(value, default=str)
+                None if value is None else _json.dumps(value, default=str, ensure_ascii=False)
                 for value in table.column(index).to_pylist()
             ]
             table = table.set_column(
@@ -315,13 +315,63 @@ def json_nested_columns(table: Any) -> Any:
 
 
 def read_arrow(path: Path) -> Any:
-    """Read a CSV or Parquet output as a pyarrow Table (pyarrow is the destination's dependency)."""
-    import pyarrow.csv as pa_csv
+    """Read a CSV or Parquet output as a pyarrow Table (pyarrow is the destination's dependency).
+
+    A CSV column's type is guessed from its values. One of digits that a number would
+    change, such as the postcode ``01069`` or a 20-digit account number, stays text.
+    """
+    import pyarrow.compute
     import pyarrow.parquet as pq
 
+    from phlo.operations.arrow_types import plain_columns
+
+    pc: Any = pyarrow.compute
+
     if path.suffix.lower() == ".parquet":
-        return pq.read_table(path)
-    return pa_csv.read_csv(path)
+        return plain_columns(pq.read_table(path))
+    guessed = _read_csv(path)
+    numbers = [item.name for item in guessed.schema if str(item.type) in {"int64", "double"}]
+    if not numbers:
+        return guessed
+    written = _read_csv(path, text=numbers)
+    changed = [
+        name
+        for name in numbers
+        if _digits_would_change(
+            written.column(name), whole=str(guessed.field(name).type) == "int64"
+        )
+    ]
+    if not changed:
+        return guessed
+    table = _read_csv(path, text=changed)
+    for name in changed:
+        # An empty cell among numbers is a missing one.
+        filled = pc.if_else(pc.equal(table.column(name), ""), None, table.column(name))
+        table = table.set_column(table.column_names.index(name), name, filled)
+    return table
+
+
+def _read_csv(path: Path, text: Sequence[str] = ()) -> Any:
+    import pyarrow as pa
+    import pyarrow.csv as pa_csv
+
+    return pa_csv.read_csv(
+        path,
+        parse_options=pa_csv.ParseOptions(newlines_in_values=True),
+        convert_options=pa_csv.ConvertOptions(
+            column_types=dict.fromkeys(text, pa.string()),
+        ),
+    )
+
+
+def _digits_would_change(values: Any, *, whole: bool) -> bool:
+    """Whether a column guessed to be numbers holds digits that are not one."""
+    import pyarrow.compute
+
+    pc: Any = pyarrow.compute
+
+    pattern = r"^-?0[0-9]" if whole else r"^-?(0[0-9]|[0-9]{16,}$)"
+    return bool(pc.any(pc.match_substring_regex(values, pattern)).as_py())
 
 
 __all__ = [

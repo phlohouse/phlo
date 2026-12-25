@@ -64,10 +64,18 @@ def _clickhouse_type(data_type: Any) -> str:
         if check(data_type):
             return name
     if types.is_timestamp(data_type):
-        return f"DateTime64(6, '{data_type.tz}')" if data_type.tz else "DateTime64(6)"
+        return f"DateTime64(6, '{_zone(data_type.tz)}')" if data_type.tz else "DateTime64(6)"
     if types.is_decimal(data_type):
         return f"Decimal({data_type.precision}, {data_type.scale})"
     return "String"
+
+
+def _zone(name: str) -> str:
+    """The time zone as ClickHouse knows it: it has no offsets such as ``+00:00``.
+
+    The column stores the moment in any case; its zone only says how it is shown.
+    """
+    return "UTC" if name[0] in "+-" else name
 
 
 def _insert_ready(table: Any) -> Any:
@@ -206,7 +214,7 @@ class ClickHouseTableDestination:
                 " ENGINE = ReplacingMergeTree(delivered_at) ORDER BY (export_name, run_id)"
             )
             previous = client.query(
-                f"SELECT manifest_sha256 FROM {ledger} FINAL"
+                f"SELECT manifest_sha256, tables FROM {ledger} FINAL"
                 " WHERE export_name = {e:String} AND run_id = {r:String}",
                 parameters={"e": delivery.export, "r": delivery.run_id},
             ).result_rows
@@ -217,15 +225,29 @@ class ClickHouseTableDestination:
                     skipped=tuple(skipped),
                     already_delivered=True,
                 )
-            counts: dict[str, int] = {}
-            for (item, _), (db, table) in zip(loads, tables, strict=True):
-                counts[f"{db}.{table}"] = _load(client, db, table, read_arrow(item.source), mode)
-            client.insert(
-                _LEDGER,
-                [[delivery.export, delivery.run_id, checksum, json.dumps(counts)]],
-                column_names=["export_name", "run_id", "manifest_sha256", "tables"],
-                database=database,
+            # A delivery that failed half way left a row without a checksum, naming the
+            # tables that have the run's rows. Appending those again would double them.
+            counts: dict[str, int] = (
+                json.loads(previous[0][1]) if previous and mode == "append" else {}
             )
+            for number, ((item, _), (db, table)) in enumerate(zip(loads, tables, strict=True), 1):
+                if f"{db}.{table}" not in counts:
+                    counts[f"{db}.{table}"] = _load(
+                        client, db, table, read_arrow(item.source), mode
+                    )
+                client.insert(
+                    _LEDGER,
+                    [
+                        [
+                            delivery.export,
+                            delivery.run_id,
+                            checksum if number == len(loads) else "",
+                            json.dumps(counts),
+                        ]
+                    ],
+                    column_names=["export_name", "run_id", "manifest_sha256", "tables"],
+                    database=database,
+                )
         except ExportDeliveryError:
             raise
         except Exception as exc:  # noqa: BLE001  # reason: see _client
