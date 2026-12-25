@@ -48,6 +48,7 @@ from phlo.cli.commands.services.utils import (
     generate_compose_or_fail,
     get_phlo_dir,
     grant_dev_access,
+    inline_service_definitions,
     prepare_api_runtime_directories,
     project_settings,
     replaced_local_edits,
@@ -1187,17 +1188,36 @@ def _require_local_sign_in(config: dict, effective: Mapping[str, str]) -> None:
         )
 
 
+def _own_code_locations(config: dict) -> str | None:
+    """Name the setting that has the orchestrator serve other code locations, if any.
+
+    That is another command, or another version of a file that the command
+    reads. The rest, such as memory or a port, leaves the location as it is.
+    """
+    overrides = _get_service_overrides(config)
+    for name, service in ServiceDiscovery().discover().items():
+        override = overrides.get(name) or {}
+        if not service.orchestrator or override.get("enabled") is False:
+            continue
+        if override.get("command"):
+            return f"services.{name}.command"
+        command = str(service.compose.get("command") or "")
+        for file in override.get("files") or {}:
+            if Path(file).name in command:
+                return f"services.{name}.files"
+    return None
+
+
 def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> None:
     """Refuse onboarding over environment mappings or security set up by hand."""
     if effective.get("PHLO_V1_ENVIRONMENTS"):
         raise click.ClickException(
             "Move runtime environment mappings into phlo.yaml before development onboarding."
         )
-    if not config.get("environments") and any(
-        config.get("services", {}).get(name) for name in ("dagster", "nessie")
-    ):
+    if not config.get("environments") and (changed := _own_code_locations(config)):
         raise click.ClickException(
-            "Configure the actual Dagster location, Nessie ref and local Compose project in phlo.yaml environments before onboarding a customized provider stack."
+            f"Say under `environments:` in phlo.yaml which code location Observatory shows: "
+            f"{changed} makes the orchestrator serve its own."
         )
     if config.get("authentication"):
         raise click.ClickException(
@@ -1391,11 +1411,9 @@ def _select_initial_services(
     env_overrides: dict,
     profiles: tuple[str, ...],
 ) -> tuple[ServiceSelectionPlan, list[ServiceDefinition]]:
-    inline_services = [
-        ServiceDefinition.from_inline(name, cfg)
-        for name, cfg in user_overrides.items()
-        if isinstance(cfg, dict) and cfg.get("type") == "inline"
-    ]
+    inline_services = inline_service_definitions(
+        {"services": {**(existing_config.get("services") or {}), **user_overrides}}
+    )
     requested_profiles = tuple(
         dict.fromkeys(profile.strip() for profile in profiles if profile.strip())
     )
