@@ -37,7 +37,20 @@ flowchart TD
 | `static` | A fixed list of users. | Trying things out. |
 | `proxy` | Headers set by a proxy in front of the API, together with a shared secret. | A proxy that already signs people in. |
 
-The settings of each one start with `PHLO_AUTH_` and are in [All settings](settings.md).
+Its settings go in a block of the same name:
+
+```yaml
+authentication:
+  provider: jwt
+  jwt:
+    issuer: https://identity.example.com/realms/phlo
+    audience: phlo
+    jwks_url: https://identity.example.com/realms/phlo/protocol/openid-connect/certs
+```
+
+Run `uv run phlo services init --force` after a change. Each setting also has a variable that starts with `PHLO_AUTH_`, listed in [All settings](settings.md). A variable that is set and not empty wins over the block, except the choice of provider: there, the two must agree.
+
+`uv run phlo services init` sets up a new project without sign-in: `provider: static` with `dev_mode: true`, which makes everyone the administrator `dev_user`. Replace the whole `authentication:` block to change that.
 
 Phlo keeps three kinds of caller apart, so that the log says which it was:
 
@@ -171,7 +184,7 @@ api:
 | `optional` | Requests are allowed. | Every request is checked. |
 | `required` | Requests are refused with `503`. | Every request is checked. |
 
-Without a `mode`, a development project is `optional` and a production project is `required`. You can choose `optional` in production. Phlo then warns you each time it starts.
+Without a `mode`, a development project is `optional` and a production project is `required`. `PHLO_ENVIRONMENT` says which of the two it is. You can choose `optional` in production. Phlo then warns you each time it starts.
 
 A refused request gets `401` if nobody signed in, and `403` if the person may not do it.
 

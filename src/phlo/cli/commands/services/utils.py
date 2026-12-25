@@ -57,6 +57,7 @@ from phlo.infrastructure.containers import resolve_container_name as _resolve_co
 from phlo.infrastructure.sign_in import (
     LOCAL_IDP_INTERNAL_URL,
     LOCAL_SIGN_IN_CLIENT_ID,
+    authentication_env,
     local_sign_in_issuer,
 )
 from phlo.logging import get_logger
@@ -1163,14 +1164,14 @@ def apply_notebook_defaults(
     return result
 
 
-def apply_sign_in_defaults(services: list, env_overrides: dict) -> dict:
+def apply_sign_in_defaults(services: list, env_overrides: dict, config: Mapping[str, Any]) -> dict:
     """Return env overrides that sign people in with the bundled identity provider.
 
     With ``dex`` in the stack, oauth2-proxy and the Phlo API trust it: the
     browser reaches its sign-in page on loopback, while oauth2-proxy and the
-    API fetch tokens and keys from it over the Compose network. Values set in
-    phlo.yaml ``env:`` still win, which is how a project points both at its
-    own identity provider instead.
+    API fetch tokens and keys from it over the Compose network. What phlo.yaml
+    sets under ``env:`` or ``authentication:`` still wins, which is how a
+    project points both at its own identity provider instead.
     """
     names = {service.name for service in services}
     result = dict(env_overrides)
@@ -1197,6 +1198,9 @@ def apply_sign_in_defaults(services: list, env_overrides: dict) -> dict:
         "PHLO_AUTH_JWT_JWKS_URL": f"{LOCAL_IDP_INTERNAL_URL}/keys",
         "PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP": "true",
     }
+    for name in authentication_env(config):
+        # The API reads these from phlo.yaml itself.
+        defaults.pop(name, None)
     for name, value in defaults.items():
         result.setdefault(name, value)
     return result
@@ -1582,7 +1586,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
             services_to_install,
             apply_notebook_defaults(
                 services_to_install,
-                apply_sign_in_defaults(services_to_install, _get_env_overrides(config)),
+                apply_sign_in_defaults(services_to_install, _get_env_overrides(config), config),
                 config,
             ),
         ),
@@ -1613,7 +1617,12 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         services_to_install,
         phlo_dir,
         user_overrides=user_overrides,
-        env_values={**os.environ, **env_overrides, **existing_env_local},
+        env_values={
+            **authentication_env(config),
+            **os.environ,
+            **env_overrides,
+            **existing_env_local,
+        },
         container_limits=container_limits(config),
         **dev,
     )

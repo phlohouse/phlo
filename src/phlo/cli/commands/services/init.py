@@ -93,6 +93,7 @@ from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_EMAIL,
     LOCAL_SIGN_IN_SERVICES,
     NO_AUTH_AUTHENTICATION,
+    authentication_env,
     local_subject,
 )
 from phlo.infrastructure.utils import compose_project_name
@@ -554,7 +555,7 @@ def init_cmd(
         services_to_install, {**existing_env_local, **env_overrides, **os.environ}
     ):
         raise click.ClickException(" ".join(unsupported))
-    env_overrides = apply_sign_in_defaults(services_to_install, env_overrides)
+    env_overrides = apply_sign_in_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_notebook_defaults(services_to_install, env_overrides, existing_config)
     env_overrides = apply_action_defaults(services_to_install, env_overrides)
     env_overrides = apply_preview_defaults(
@@ -575,6 +576,12 @@ def init_cmd(
     # Stage build inputs only after service-file validation succeeds.
     env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
     limits = container_limits(existing_config)
+    env_values = {
+        **authentication_env(existing_config),
+        **os.environ,
+        **env_overrides,
+        **existing_env_local,
+    }
     compose_content = generate_compose_or_fail(
         composer,
         services_to_install,
@@ -583,7 +590,7 @@ def init_cmd(
         service_dev_mode=service_dev,
         phlo_src_path=phlo_src_path,
         user_overrides=user_overrides,
-        env_values={**os.environ, **env_overrides, **existing_env_local},
+        env_values=env_values,
         deployment_profile="production" if production else "development",
         publish_all_interfaces=publish_all_interfaces,
         container_limits=limits,
@@ -595,7 +602,7 @@ def init_cmd(
             services_to_install,
             phlo_dir,
             user_overrides=user_overrides,
-            env_values={**os.environ, **env_overrides, **existing_env_local},
+            env_values=env_values,
             publish_all_interfaces=publish_all_interfaces,
             container_limits=limits,
         )
@@ -1305,7 +1312,6 @@ def _configure_observatory_dev(
     from phlo.config.project import LOCAL_ENVIRONMENT
 
     original = copy.deepcopy(config)
-    env = config.setdefault("env", {})
     effective = load_project_env(config_file.parent)
     environment = effective.get("PHLO_ENVIRONMENT", "development")
     if no_auth:
@@ -1327,10 +1333,9 @@ def _configure_observatory_dev(
         copy.deepcopy(NO_AUTH_AUTHENTICATION) if no_auth else {"provider": "jwt"}
     )
     config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
-    env.update({"PHLO_AUTHORIZATION_MODE": "required"})
     # Without sign-in, and outside development, the stack keeps its own environment.
     if development and not no_auth:
-        env["PHLO_ENVIRONMENT"] = "development"
+        config.setdefault("env", {})["PHLO_ENVIRONMENT"] = "development"
     config.setdefault(
         "environments",
         {
@@ -1345,18 +1350,6 @@ def _configure_observatory_dev(
     services = config.setdefault("services", {})
     for name in (*enable, *(() if no_auth else LOCAL_SIGN_IN_SERVICES)):
         services.setdefault(name, {})["enabled"] = True
-    api_environment = services.setdefault("phlo-api", {}).setdefault("environment", {})
-    if not no_auth:
-        # A stack moving from --no-auth to sign-in must not keep the no-login user.
-        api_environment.pop("PHLO_AUTH_DEV_MODE", None)
-    api_environment.update(
-        {
-            **({"PHLO_ENVIRONMENT": "development"} if development and not no_auth else {}),
-            "PHLO_AUTHENTICATION_PROVIDER": "static" if no_auth else "jwt",
-            "PHLO_AUTHORIZATION_MODE": "required",
-            **({"PHLO_AUTH_DEV_MODE": "true"} if no_auth else {}),
-        }
-    )
     try:
         ProjectConfig.model_validate(config)
     except ValidationError as exc:

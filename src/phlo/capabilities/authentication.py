@@ -989,7 +989,8 @@ def _load_jwt_config() -> dict[str, Any]:
     def value(name: str, config_key: str, default: Any = None) -> Any:
         owner = timing if name.lower() in JwtTimingSettings.model_fields else overrides
         override = getattr(owner, name.lower())
-        if override is not None:
+        # The stack passes every variable on, empty when nobody set it.
+        if override not in (None, ""):
             return override
         return jwt_config.get(config_key, default)
 

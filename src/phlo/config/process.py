@@ -166,22 +166,22 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_auth_jwt_secret: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_SECRET",
-        description="Shared secret that signs the tokens, for trying things out. Wins over phlo.yaml, also when it is empty.",
+        description="Shared secret that signs the tokens, for trying things out. Wins over phlo.yaml.",
     )
     phlo_auth_jwt_issuer: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_ISSUER",
-        description="The sign-in service that a token must come from. Wins over phlo.yaml, also when it is empty.",
+        description="The sign-in service that a token must come from. Wins over phlo.yaml.",
     )
     phlo_auth_jwt_audience: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_AUDIENCE",
-        description="The audience that a sign-in token must name. Wins over phlo.yaml, also when it is empty.",
+        description="The audience that a sign-in token must name. Wins over phlo.yaml.",
     )
     phlo_auth_jwt_jwks_url: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_JWKS_URL",
-        description="Address of the sign-in service's public keys. Wins over phlo.yaml, also when it is empty.",
+        description="Address of the sign-in service's public keys. Wins over phlo.yaml.",
     )
     phlo_auth_jwt_groups_claim: str | None = Field(
         None,
@@ -191,7 +191,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_auth_jwt_ca_file: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_JWT_CA_FILE",
-        description="Certificate file to trust when Phlo talks to the sign-in service. Wins over phlo.yaml, and an empty value clears it.",
+        description="Certificate file to trust when Phlo talks to the sign-in service. Wins over phlo.yaml.",
     )
     phlo_auth_jwt_allow_insecure_http: bool | None = Field(
         None,
@@ -370,6 +370,8 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     @field_validator("phlo_auth_jwt_allow_insecure_http", mode="before")
     @classmethod
     def _insecure_http(cls, value: object) -> object:
+        if value == "":
+            return None
         return (
             value.strip().lower() in {"1", "true", "yes", "on"} if isinstance(value, str) else value
         )
@@ -477,6 +479,8 @@ class JwtTimingSettings(BaseSettings):
     @classmethod
     def _integer(cls, value: object, info: ValidationInfo) -> object:
         assert info.field_name is not None
+        if value == "":
+            return None
         try:
             return int(value) if isinstance(value, str) else value
         except ValueError as exc:

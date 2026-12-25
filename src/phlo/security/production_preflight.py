@@ -47,6 +47,7 @@ import yaml
 from phlo.config.layout import env_secrets_path
 from phlo.config.project_file import project_file_names, settings_or_empty
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
+from phlo.infrastructure.sign_in import authentication_env
 from phlo.logging_context import get_logger
 from phlo.yaml_reader import load_yaml
 
@@ -445,8 +446,9 @@ def _explicit_auth_opt_out(context: _CheckContext) -> str:
     """Name the explicit choice that turns sign-in off, or ``""``.
 
     The choice is the development bypass (``PHLO_AUTH_DEV_MODE``, from the
-    effective environment or the selected HTTP service's generated environment,
-    which is how ``--no-auth`` records it) or an ``optional`` authorization mode.
+    effective environment, the selected HTTP service's generated environment, or
+    ``authentication:`` in phlo.yaml, where ``--no-auth`` records it) or an
+    ``optional`` authorization mode.
     Neither is ever implied: both are set by the user.
     """
     if _dev_auth_explicit(context["effective_env"]):
@@ -1638,7 +1640,10 @@ def run_production_readiness(
     compose_file = Path(plan.compose_file)
     service_names = tuple(sorted(plan.service_names))
 
+    # A variable that is set wins over the same choice in phlo.yaml.
     effective_env = load_effective_environment(phlo_dir, project_root)
+    for name, value in authentication_env(_project_config(project_root) or {}).items():
+        effective_env[name] = effective_env.get(name, "").strip() or value
     environment = _resolve_environment_value(environment, effective_env)
 
     try:

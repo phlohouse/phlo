@@ -1,0 +1,5 @@
+### Fixed
+- phlo, phlo-api: apply `authentication:` and `api.authorization.mode` in phlo.yaml to the API in the stack; empty variables no longer win over them
+- phlo: `phlo services init` writes the sign-in choice once, under `authentication:`, so changing it there is enough
+- phlo-api: pass `PHLO_ENVIRONMENT` and `PHLO_REGULATED` from the shell to the API, so its checks of who may do what match the environment
+- phlo: `phlo doctor --production` counts a sign-in service or no sign-in chosen in phlo.yaml

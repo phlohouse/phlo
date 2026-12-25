@@ -2008,9 +2008,9 @@ def test_the_local_stack_has_no_sign_in_unless_asked(tmp_path, monkeypatch, flag
         "provider": "static",
         "static": {"enabled": True, "dev_mode": True},
     }
-    api_environment = config["services"]["phlo-api"]["environment"]
-    assert api_environment["PHLO_AUTHENTICATION_PROVIDER"] == "static"
-    assert api_environment["PHLO_AUTH_DEV_MODE"] == "true"
+    # The choice stands in one place, so that changing it there changes it.
+    assert config["services"]["phlo-api"] == {"enabled": True}
+    assert "env" not in config
     compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
     for name in LOCAL_SIGN_IN_SERVICES:
         assert name not in config["services"]
@@ -2098,7 +2098,7 @@ def test_observatory_dev_in_a_non_development_environment_warns_and_proceeds(tmp
     assert config["authentication"]["static"] == {"enabled": True, "dev_mode": True}
     # The configured environment is never rewritten to development.
     assert config["env"]["PHLO_ENVIRONMENT"] == "staging"
-    assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
+    assert "environment" not in config["services"]["phlo-api"]
 
 
 @pytest.mark.parametrize(
@@ -2282,7 +2282,7 @@ def test_no_auth_is_the_operators_choice_outside_loopback_development(tmp_path, 
     assert "anyone who can reach" in result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_no_auth(config)
-    assert "PHLO_ENVIRONMENT" not in config["services"]["phlo-api"]["environment"]
+    assert "environment" not in config["services"]["phlo-api"]
 
 
 def test_adding_sign_in_later_drops_the_no_login_user(tmp_path, monkeypatch):
@@ -2302,7 +2302,7 @@ def test_adding_sign_in_later_drops_the_no_login_user(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_local_sign_in(config)
-    assert "PHLO_AUTH_DEV_MODE" not in config["services"]["phlo-api"]["environment"]
+    assert "PHLO_AUTH_DEV_MODE" not in (tmp_path / "phlo.yaml").read_text()
 
 
 def test_services_init_force_keeps_the_projects_enabled_and_disabled_services(
