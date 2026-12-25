@@ -315,6 +315,10 @@ class DbtTransformationProvider(TransformationProviderPlugin):
             for folder in model_folders(dbt_project)
         ]
 
+    def is_working_table(self, table: str) -> bool:
+        """Return whether dbt named ``table`` itself, as it does while it builds a model."""
+        return "__dbt_" in table.lower()
+
     def plan_descriptions(self, project: Path, words: WordsFor) -> list[PlannedFile] | None:
         """Return the dbt YAML that describes a model with the new words in it."""
         from phlo_dbt.descriptions import plan_descriptions

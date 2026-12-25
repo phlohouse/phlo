@@ -94,17 +94,17 @@ class FakeEvaluation:
             self.blocking = blocking
 
 
-def test_resolve_target_splits_namespace():
+def testescaped_name_splits_namespace():
     """Namespace-qualified names select their database; bare names default."""
     from phlo_clickhouse.settings import get_settings
 
     resource = ClickHouseResource()
 
-    database, table = resource._resolve_target("raw.platform_events")
+    database, table = resource.escaped_name("raw.platform_events")
     assert database == "`raw`"
     assert table == "`platform_events`"
 
-    database, table = resource._resolve_target("events")
+    database, table = resource.escaped_name("events")
     assert database == f"`{get_settings().clickhouse_db}`"
     assert table == "`events`"
 

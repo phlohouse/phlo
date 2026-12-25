@@ -16,10 +16,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from phlo_ducklake.connection import BY_A_PERSON
+from phlo_ducklake.connection import by_a_person
+from phlo_ducklake.dropped import names_of
+from phlo_ducklake.names import TableName
 
 if TYPE_CHECKING:
-    from phlo_ducklake.resource import DuckLakeResource, TableName
+    from phlo_ducklake.resource import DuckLakeResource
     from phlo_ducklake.settings import DuckLakeSettings
 
 # Newest snapshots described per table; older ones stay readable with SQL.
@@ -147,22 +149,17 @@ def read_table_revision(
 
     catalog = settings.ducklake_catalog_name
     metadata = settings.metadata_database()
-    row = conn.execute(
-        f"SELECT t.table_id FROM {metadata}.ducklake_table t "
-        f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
-        "WHERE s.schema_name = ? AND t.table_name = ? "
-        "AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL",
-        [name.namespace, name.table],
-    ).fetchone()
-    if row is None:
+    names = names_of(conn, metadata, name)
+    if not names:
         raise LookupError(f"Table {name} does not exist in the lake")
-    table_id = int(row[0])
+    table_id = names[0].table_id
+    ids = sorted({named.table_id for named in names})
     history = list(reversed(_table_snapshots(conn, settings, name, limit=HISTORY_LIMIT)))
     columns = conn.execute(
         f"SELECT column_id, column_name, column_type, nulls_allowed, begin_snapshot, end_snapshot "
-        f"FROM {metadata}.ducklake_column WHERE table_id = ? AND parent_column IS NULL "
-        "ORDER BY column_order",
-        [table_id],
+        f"FROM {metadata}.ducklake_column WHERE list_contains(?::BIGINT[], table_id) "
+        "AND parent_column IS NULL ORDER BY column_order",
+        [ids],
     ).fetchall()
     details = {
         int(snapshot_id): (snapshot_time, author, extra)
@@ -172,7 +169,6 @@ def read_table_revision(
             f"LEFT JOIN {metadata}.ducklake_snapshot_changes c USING (snapshot_id)"
         ).fetchall()
     }
-    qualified = name.qualified(catalog)
     schemas: dict[int, Schema] = {}
     schema_ids: dict[tuple[Field, ...], int] = {}
     snapshots: list[Snapshot] = []
@@ -191,14 +187,17 @@ def read_table_revision(
         )
         schema_id = schema_ids.setdefault(fields, len(schema_ids))
         schemas.setdefault(schema_id, Schema(schema_id=schema_id, fields=fields))
+        # The table can have had another name then.
+        then = next((named for named in names if named.covers(snapshot_id)), names[0])
+        qualified = TableName(then.namespace, then.table).qualified(catalog)
         records = conn.execute(
             f"SELECT count(*) FROM {qualified} AT (VERSION => {snapshot_id})"
         ).fetchone()
         size = conn.execute(
             f"SELECT coalesce(sum(file_size_bytes), 0) FROM {metadata}.ducklake_data_file "
-            "WHERE table_id = ? AND begin_snapshot <= ? "
+            "WHERE list_contains(?::BIGINT[], table_id) AND begin_snapshot <= ? "
             "AND (end_snapshot IS NULL OR end_snapshot > ?)",
-            [table_id, snapshot_id, snapshot_id],
+            [ids, snapshot_id, snapshot_id],
         ).fetchone()
         snapshot_time, author, extra = details.get(snapshot_id, (None, None, None))
         changes = entry.get("changes") or {}
@@ -211,7 +210,7 @@ def read_table_revision(
         }
         if author:
             properties["author"] = str(author)
-            if extra == BY_A_PERSON:
+            if by_a_person(extra):
                 properties["phlo.changed_by"] = str(author)
         snapshots.append(
             Snapshot(

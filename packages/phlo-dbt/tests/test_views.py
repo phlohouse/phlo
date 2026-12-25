@@ -49,3 +49,10 @@ def test_views_are_created_and_a_broken_one_is_named(project: Path) -> None:
 def test_a_project_without_views_builds_nothing(project: Path) -> None:
     _model(project, "facts", "table", "select 1 as id")
     assert DbtTransformationProvider().get_view_builder()() == []
+
+
+def test_the_tables_dbt_builds_on_the_way_are_its_own() -> None:
+    provider = DbtTransformationProvider()
+    assert provider.is_working_table("gold.sales__dbt_tmp")
+    assert provider.is_working_table("gold.sales__dbt_backup")
+    assert not provider.is_working_table("gold.sales")

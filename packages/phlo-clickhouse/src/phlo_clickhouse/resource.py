@@ -22,7 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,6 +33,7 @@ import pandas as pd
 import pyarrow as pa
 from phlo.capabilities import CapabilitySupport
 from phlo.capabilities.interfaces import (
+    DroppedTable,
     EngineSession,
     QueryPreviewResult,
     QueryRows,
@@ -42,6 +43,7 @@ from phlo.capabilities.interfaces import (
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
+from phlo_clickhouse.dropped import dropped_tables, restore_dropped_table
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
 if TYPE_CHECKING:
@@ -54,6 +56,14 @@ _TYPE_WRAPPERS = ("Nullable(", "LowCardinality(")
 _RETENTION_HISTORY_DETAIL = (
     "ClickHouse keeps no table history: the retention delete already removed the rows from disk"
 )
+
+
+def _refuse_ref(ref: str | None) -> None:
+    if ref not in (None, "", "main"):
+        raise PhloConfigError(
+            message=f"ClickHouse table_store does not support refs; got override_ref={ref!r}"
+        )
+
 
 CLICKHOUSE_QUERY_ENGINE_SUPPORT = CapabilitySupport(
     supports_snapshots=False,
@@ -173,7 +183,7 @@ class ClickHouseResource(TableStore):
     ) -> QueryPreviewResult:
         """Read a bounded relation page through the neutral query-engine contract."""
         page_size = max(1, min(limit, 500))
-        database, table = self._resolve_target(relation)
+        database, table = self.escaped_name(relation)
         if schema is not None and "." not in relation:
             database = self._escape_identifier(schema)
         client = self.get_client()
@@ -265,7 +275,7 @@ class ClickHouseResource(TableStore):
         """
         return f"`{name.replace('`', '``')}`"
 
-    def _resolve_target(self, table_name: str) -> tuple[str, str]:
+    def escaped_name(self, table_name: str) -> tuple[str, str]:
         """Split a possibly namespace-qualified table name into escaped
         ``(database, table)`` identifiers.
 
@@ -275,7 +285,7 @@ class ClickHouseResource(TableStore):
         falls back to the configured default database.
 
         Example:
-            >>> resource._resolve_target("raw.platform_events")
+            >>> resource.escaped_name("raw.platform_events")
             ('`raw`', '`platform_events`')
 
         """
@@ -311,7 +321,7 @@ class ClickHouseResource(TableStore):
             >>> resource.ensure_table(table_name="raw.my_table", schema=MySchema)
 
         """
-        database, table = self._resolve_target(table_name)
+        database, table = self.escaped_name(table_name)
         if "." in table_name:
             # Ingestion namespaces may target databases that do not exist yet.
             namespace = table_name.partition(".")[0]
@@ -337,7 +347,7 @@ class ClickHouseResource(TableStore):
         tables would show nothing, so a hidden table never looks absent.
         ClickHouse keeps no table versions, so there is no revision.
         """
-        database, table = self._resolve_target(table_name)
+        database, table = self.escaped_name(table_name)
         if not int(self.command(f"EXISTS TABLE {database}.{table}")):
             return TableStateObservation(state="absent")
         columns = [list(row[:2]) for row in self.query(f"DESCRIBE TABLE {database}.{table}").rows]
@@ -369,7 +379,7 @@ class ClickHouseResource(TableStore):
             1000
 
         """
-        database, table = self._resolve_target(table_name)
+        database, table = self.escaped_name(table_name)
 
         data_path_str = str(data_path)
         df = pd.read_parquet(data_path_str)
@@ -410,7 +420,7 @@ class ClickHouseResource(TableStore):
             (100, 100)
 
         """
-        database, table = self._resolve_target(table_name)
+        database, table = self.escaped_name(table_name)
         key = self._escape_identifier(unique_key)
 
         data_path_str = str(data_path)
@@ -601,6 +611,34 @@ class ClickHouseResource(TableStore):
         }
         return type_map.get(py_type, "String")
 
+    # -- Bringing back dropped tables (DroppedTableStore) -------------------
+
+    def dropped_tables(
+        self,
+        *,
+        since: datetime | None = None,
+        table_name: str | None = None,
+        ignored: Callable[[str], bool] | None = None,
+        override_ref: str | None = None,
+    ) -> Iterator[DroppedTable]:
+        """Yield the dropped tables that ClickHouse has not deleted yet, the last one first."""
+        _refuse_ref(override_ref)
+        return dropped_tables(self, since=since, table_name=table_name, ignored=ignored)
+
+    def restore_dropped_table(
+        self,
+        *,
+        dropped: DroppedTable,
+        as_name: str | None = None,
+        by: str | None = None,
+        override_ref: str | None = None,
+    ) -> str:
+        """Run ``UNDROP TABLE`` for ``dropped``. ClickHouse has nowhere to note ``by``."""
+        _refuse_ref(override_ref)
+        name = restore_dropped_table(self, dropped, as_name or dropped.table)
+        logger.info("clickhouse_table_undropped", table_name=dropped.table, restored_as=name)
+        return name
+
     # -- Retention (RetentionTableStore) ------------------------------------
 
     def _retention_predicate(
@@ -612,10 +650,7 @@ class ClickHouseResource(TableStore):
         LookupError when the table does not exist, PhloConfigError for a missing
         or non-date column or a branch ref, ValueError for a naive cutoff.
         """
-        if override_ref not in (None, "", "main"):
-            raise PhloConfigError(
-                message=f"ClickHouse table_store does not support refs; got override_ref={override_ref!r}"
-            )
+        _refuse_ref(override_ref)
         if cutoff.tzinfo is None:
             raise ValueError("Retention cutoff must be timezone-aware")
         namespace, _, bare = table_name.partition(".")

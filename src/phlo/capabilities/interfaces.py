@@ -87,6 +87,74 @@ class TableRemovalStore(Protocol):
         ...
 
 
+class TableNameTaken(ValueError):
+    """There is a table of that name, so a dropped one cannot have it back."""
+
+
+@dataclass(frozen=True, slots=True)
+class DroppedTable:
+    """A table that was dropped and can still be brought back.
+
+    ``table`` is ``namespace.table``, the name that it had. ``drop_id`` tells
+    this drop from others of the same name; only the store reads it.
+    ``dropped_by`` is the person, where the store knows. ``location`` is the
+    file that describes the table, for a catalogue that keeps one.
+    ``kept_until`` is when the store deletes the table for good, where that is
+    known.
+    """
+
+    table: str
+    drop_id: str
+    dropped_at: datetime
+    dropped_by: str | None = None
+    location: str | None = None
+    kept_until: datetime | None = None
+
+
+@runtime_checkable
+class DroppedTableStore(Protocol):
+    """Optional table-store capability to bring back a table after it was dropped.
+
+    A store finds these tables in the history that it keeps anyway, so a table
+    that something else dropped is there too. A table that was renamed, or
+    replaced in one step, was not dropped.
+    """
+
+    def dropped_tables(
+        self,
+        *,
+        since: datetime | None = None,
+        table_name: str | None = None,
+        ignored: Callable[[str], bool] | None = None,
+        override_ref: str | None = None,
+    ) -> Iterator[DroppedTable]:
+        """Yield the tables that can be brought back, the last one dropped first.
+
+        A name comes once, with its latest drop. ``since`` leaves out older
+        drops, ``table_name`` every other table, and ``ignored`` the names that
+        it is true for.
+        """
+        ...
+
+    def restore_dropped_table(
+        self,
+        *,
+        dropped: DroppedTable,
+        as_name: str | None = None,
+        by: str | None = None,
+        override_ref: str | None = None,
+    ) -> str:
+        """Bring ``dropped`` back, under ``as_name`` or its old name, and return that name.
+
+        It comes back with the rows, columns and layout that it had when it was
+        dropped. ``by`` is the person who asked, for its history. Raises
+        :class:`TableNameTaken` when there is a table of that name,
+        ``LookupError`` when its files are gone, and ``PermissionError`` when
+        the ref refuses direct writes.
+        """
+        ...
+
+
 @dataclass(frozen=True, slots=True)
 class TableSize:
     """What one table takes up in storage.
@@ -1454,6 +1522,35 @@ class CatalogTableVersions(Protocol):
         Raises ``ValueError`` when ``ref`` never committed ``snapshot_id`` and
         :class:`StaleTableRevision` when the table is not at
         ``expected_metadata_location`` any more.
+        """
+        ...
+
+
+@runtime_checkable
+class CatalogDroppedTables(Protocol):
+    """A catalog that still knows the tables that were dropped from it.
+
+    A table store whose catalogue does this answers :class:`DroppedTableStore`
+    from it, and checks first that the files of the table are there.
+    """
+
+    def dropped_tables(
+        self,
+        *,
+        ref: str,
+        since: datetime | None = None,
+        table_name: str | None = None,
+        ignored: Callable[[str], bool] | None = None,
+    ) -> Iterator[DroppedTable]:
+        """Yield the tables dropped from ``ref``; see :class:`DroppedTableStore`."""
+        ...
+
+    def restore_dropped_table(
+        self, dropped: DroppedTable, *, ref: str, as_name: str, by: str | None = None
+    ) -> None:
+        """List ``dropped`` in ``ref`` again as ``as_name``.
+
+        Raises :class:`TableNameTaken` when there is something of that name.
         """
         ...
 

@@ -24,7 +24,9 @@ from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
 from phlo.identity.bridge import RoleNotHeldError, checked_email
 from phlo.rbac.models import CanonicalAction
 from phlo.security import is_regulated
+from phlo.security.access_policy import policies_for_table
 from phlo.security.enforcement import EnforcementContext
+from phlo.security.policies_now import project_policies
 from phlo.security.reader import Reader
 
 from phlo_api.api.authentication import get_request_principal
@@ -106,6 +108,10 @@ class DataAccess:
         name = table.lower()
         return self._allows(action, f"env={self.env}|table_name={name}", name)
 
+    def may_write(self, table: str) -> bool:
+        """Whether the caller may change ``table``, with the token that they use too."""
+        return not self.only_reads and self.may(WRITE, table)
+
     def may_everywhere(self, action: str) -> bool:
         """Whether ``action`` is allowed on every table of the environment, with no exception."""
         return (
@@ -176,6 +182,26 @@ class DataAccess:
         bridge = role_bridge()
         roles = self.held if role is None else bridge.only(role, self.held)
         return replace(self, principal=replace(self.principal, roles=roles))
+
+
+def require_nothing_hidden(access: DataAccess, table: str) -> None:
+    """Refuse when some columns or rows of ``table`` are hidden from the caller.
+
+    A change could show what they are, also when the rules are about the name
+    that the table has now, and not about the one that it gets.
+    """
+    try:
+        policies = project_policies()
+    except (OSError, ValueError) as exc:
+        raise BackendUnavailableError("The project's access rules could not be read.") from exc
+    if policies is None:
+        return
+    schema, _, name = table.partition(".")
+    if policies_for_table(policies.for_reader(access.reader), schema, name):
+        raise QueryDeniedError(
+            f"Some columns or rows of {table} are hidden from you, so you cannot change it.",
+            code="table_partly_hidden",
+        )
 
 
 def _listed(names: Iterable[str]) -> str:
