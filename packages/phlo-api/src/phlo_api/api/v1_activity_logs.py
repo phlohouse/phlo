@@ -8,10 +8,11 @@ instead of repeated, and what is not as it usually is comes first.
 from __future__ import annotations
 
 import asyncio
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from os import SEEK_END
 from pathlib import Path
@@ -99,10 +100,14 @@ _views: Kept[now.View] = Kept(fresh=30, kept=600)
 
 
 _FILE_BYTES = 256 * 1024
+_DATED = re.compile(
+    r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?\s*(Z|UTC\b|[+-]\d{2}:?\d{2})?"
+)
+_LEVELS: Mapping[str, Literal["info", "warning", "error"]] = {"error": "error", "warn": "warning"}
 
 
-def _file_lines(root: Path, service: str, limit: int) -> list[str]:
-    """The newest lines of a service that runs as a process, whose file keeps no times."""
+def _file_lines(root: Path, service: str) -> list[str]:
+    """The newest lines of a service that runs as a process. Many of them have no time."""
     try:
         with (root / ".phlo" / "native-logs" / f"{service}.log").open("rb") as file:
             start = max(file.seek(0, SEEK_END) - _FILE_BYTES, 0)
@@ -112,7 +117,43 @@ def _file_lines(root: Path, service: str, limit: int) -> list[str]:
         return []
     # The first line is cut when the reading began in the middle of the file.
     whole = lines[1:] if start else lines
-    return [redact_sensitive_text(line) for line in whole if line.strip()][-limit:]
+    return [redact_sensitive_text(line) for line in whole if line.strip()]
+
+
+def _written_at(line: str) -> datetime | None:
+    """When a line says that it was written. Without a zone it is this computer's time."""
+    found = _DATED.match(line)
+    if found is None:
+        return None
+    zone = "+00:00" if found[3] in ("Z", "UTC") else found[3] or ""
+    try:
+        return datetime.fromisoformat(f"{found[1]}T{found[2]}{zone}").astimezone(UTC)
+    except ValueError:
+        return None
+
+
+def _file_problems(root: Path, service: str, since: datetime) -> list[LogEntry]:
+    """Each kind of warning and error in a process's file, from the lines that have a date."""
+    found: dict[tuple[str, str], LogEntry] = {}
+    for line in _file_lines(root, service):
+        shape, readable, level = normal.reduce(line)
+        at = _written_at(line)
+        if level is None or at is None or at < since:
+            continue
+        seen = found.get((shape, level))
+        found[shape, level] = LogEntry(
+            at=at,
+            first_at=seen.first_at if seen else at,
+            level=_LEVELS[level],
+            origin="service",
+            source=service,
+            source_count=1,
+            text=readable,
+            count=seen.count + 1 if seen else 1,
+            run_id=None,
+            teams=[],
+        )
+    return list(found.values())
 
 
 def _own_services(target: EnvironmentTarget, root: Path) -> bool:
@@ -124,10 +165,6 @@ def _own_services(target: EnvironmentTarget, root: Path) -> bool:
 def _service_entries(learned: normal.Normal, since: datetime) -> list[LogEntry]:
     """Each kind of line a service wrote since ``since``."""
     floor = journal.stamp(since)
-    levels: Mapping[str | None, Literal["info", "warning", "error"]] = {
-        "error": "error",
-        "warn": "warning",
-    }
     found = []
     for seen in learned.templates.values():
         last, first = moment_of(seen.last), moment_of(seen.first)
@@ -137,7 +174,7 @@ def _service_entries(learned: normal.Normal, since: datetime) -> list[LogEntry]:
             LogEntry(
                 at=last,
                 first_at=first,
-                level=levels.get(seen.level, "info"),
+                level=_LEVELS.get(seen.level or "", "info"),
                 origin="service",
                 source=learned.service,
                 source_count=1,
@@ -228,6 +265,8 @@ class _Said:
     services: list[LogEntry]
     # Lines the services wrote, by the time they wrote them.
     written: Counter[datetime]
+    # Services that run as processes. Nothing learns what they write, so their files are read.
+    processes: Sequence[str] = ()
 
 
 def _read_said(root: Path, target: EnvironmentTarget, scene: Scene) -> _Said:
@@ -248,7 +287,11 @@ def _read_said(root: Path, target: EnvironmentTarget, scene: Scene) -> _Said:
             moment = moment_of(f"{stamp}:00Z")
             if moment is not None and moment >= scene.since:
                 written[moment] += count
-    return _Said(lines, entries, written)
+    learned_of = {entry.source for entry in entries}
+    processes = sorted(set(read_native_state(project_root())) - learned_of)
+    for name in processes:
+        entries += _file_problems(project_root(), name, scene.since)
+    return _Said(lines, entries, written, processes)
 
 
 async def _view(root: Path, hours: int) -> now.View:
@@ -310,7 +353,7 @@ async def v1_activity_logs(
             view = replace(view, unusual=[i for i in view.unusual if i.run_id], learning=[])
     unusual = _unusual(scene, view)
     entries = [*_line_entries(said.lines, scene.team), *said.services]
-    known = sorted({entry.source for entry in said.services})
+    known = sorted({*(entry.source for entry in said.services), *said.processes})
     if needle := q.strip().lower() if q else "":
         entries = [
             *_line_entries([line for line in said.lines if _has(needle, line)], scene.team),
@@ -331,13 +374,9 @@ async def v1_activity_logs(
         entries = [entry for entry in entries if entry.level in {"error", "warning"}]
     entries.sort(key=lambda entry: entry.at, reverse=True)
     file_lines: list[str] = []
-    if root is not None and _own_services(target, root):
-        # Nothing learns what services write that run as processes, so their files are read.
-        processes = set(await run_sync(read_native_state, project_root())) - set(known)
-        known = sorted({*known, *processes})
-        # Only a name that the project started leads to a file.
-        if service in processes and not needle and level != "problems":
-            file_lines = await run_sync(_file_lines, project_root(), service, limit)
+    # Only a name that the project started leads to a file.
+    if service in said.processes and not needle and level != "problems":
+        file_lines = (await run_sync(_file_lines, project_root(), service))[-limit:]
     buckets = _log_buckets(scene, said)
     return ActivityLogs(
         env=env,

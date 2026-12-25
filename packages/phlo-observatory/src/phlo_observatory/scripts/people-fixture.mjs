@@ -95,6 +95,7 @@ function personalAnswers() {
         env: url.searchParams.get('env'),
         columns: open.filter(about),
         not_personal: cleared.filter(about),
+        hidden: hidden.filter(about),
         tables,
         tables_read: looks || table ? tables : 0,
         unread: [],

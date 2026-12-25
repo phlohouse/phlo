@@ -46,7 +46,8 @@ def _is_wanted(record: SealedAuditRecord, wanted: AuditSearch) -> bool:
 
 def _where(surface: str, wanted: AuditSearch) -> tuple[str, list[Any]]:
     """The same as :func:`_is_wanted` in SQL, so the database looks through the whole log."""
-    terms, params = ["surface = %s"], [surface]
+    terms = ["surface = %s"]
+    params: list[Any] = [surface]
     if wanted.since is not None:
         terms.append("sealed_at >= %s")
         params.append(wanted.since)

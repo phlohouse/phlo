@@ -64,8 +64,10 @@ const tool = (name, title, does, more = {}) => ({
   installed: true,
   in_container: false,
   no_use: null,
+  works_on: [],
   support: 'supported_core',
   port: null,
+  web_page: false,
   page: null,
   ...more,
 })

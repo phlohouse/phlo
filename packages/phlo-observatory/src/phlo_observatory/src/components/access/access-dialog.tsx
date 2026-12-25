@@ -1,5 +1,6 @@
 /** What an admin can do about who has access. Each is SQL, which they see before it runs. */
 import * as React from 'react'
+import { useSearch } from '@tanstack/react-router'
 import { RoleAbilities } from '@/components/access/role-abilities'
 import { CommandLine } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import {
   readTables,
   removeSql,
   rolesSql,
+  strangers,
   tablesInWords,
   tablesOf,
   tablesSql,
@@ -32,6 +34,8 @@ import {
   createServiceAccount,
   revokeServiceAccount,
 } from '@/lib/data/api/admin'
+import { getReadable } from '@/lib/data/api/catalog'
+import { useRead } from '@/lib/use-read'
 import { counted, errorWords } from '@/lib/words'
 import type { Person } from '@/lib/access'
 import type { AdminAccess, AdminRoleView } from '@/lib/data/api/admin'
@@ -258,7 +262,15 @@ function TableFields({
   onRead: (words: string) => void
   onWrite: (words: string) => void
 }) {
-  const wrong = unreadable([...readTables(read), ...readTables(write)])
+  const { env } = useSearch({ from: '/_app' })
+  const { value: there } = useRead(['readable', env], () =>
+    getReadable({ data: { env, role: null } }),
+  )
+  const asked = [...readTables(read), ...readTables(write)]
+  const wrong = unreadable(asked)
+  // A list that was cut short cannot say what is missing.
+  const unknown =
+    there && !there.truncated && !wrong ? strangers(asked, there.schemas) : []
   return (
     <>
       <Field>
@@ -285,6 +297,12 @@ function TableFields({
       {wrong ? (
         <Said tone="bad">
           {wrong} is not a schema or a table. Write gold or gold.orders.
+        </Said>
+      ) : null}
+      {unknown.length ? (
+        <Said tone="warn">
+          There is no {tablesInWords(unknown)} now. The rule counts once there
+          is one, so check how you wrote it.
         </Said>
       ) : null}
     </>

@@ -333,6 +333,11 @@ def runs_here(orchestrator: str, stack: str) -> bool:
     return _RUNS_HERE.get(orchestrator) == stack
 
 
+def can_run_here(stack: str) -> bool:
+    """Whether the stack needs no containers with at least one orchestrator."""
+    return stack in _RUNS_HERE.values()
+
+
 def _enable_service(text: str, service: str) -> str:
     """Return phlo.yaml text that adds ``service`` to the project's stack."""
     entry = f"  {service}:\n    enabled: true\n"

@@ -1,6 +1,14 @@
 /** What the Tools pages say about a tool and about what adding or removing it changes. */
 import { describe, expect, it } from 'vitest'
-import { canChange, caution, grouped, obstacle, points, state } from './tools'
+import {
+  canChange,
+  caution,
+  grouped,
+  obstacle,
+  points,
+  state,
+  wayTo,
+} from './tools'
 import type { Tool, ToolChange } from './data/api/tools'
 
 const tool = (more: Partial<Tool> = {}): Tool => ({
@@ -16,8 +24,10 @@ const tool = (more: Partial<Tool> = {}): Tool => ({
   installed: true,
   in_container: false,
   no_use: null,
+  works_on: [],
   support: 'supported_core',
   port: null,
+  web_page: false,
   page: null,
   ...more,
 })
@@ -96,8 +106,8 @@ describe('what a change does', () => {
   it('names the port that another program uses', () => {
     expect(obstacle(change())).toBeNull()
     expect(
-      obstacle(change({ taken_ports: [{ service: 'superset', port: 8088 }] })),
-    ).toContain('Superset needs port 8088')
+      obstacle(change({ taken_ports: [{ service: 'phlo-api', port: 8088 }] })),
+    ).toMatch(/^phlo-api needs port 8088/)
   })
 })
 
@@ -122,6 +132,9 @@ describe('a tool in a lakehouse without containers', () => {
     expect(canChange(tool({ no_use: noUse }))).toBe(false)
     expect(state(tool({ no_use: noUse })).words).toBe('Doesn’t work here')
     expect(canChange(tool({ no_use: noUse, added: true }))).toBe(true)
+    expect(wayTo(tool({ works_on: ['pond', 'lake'] }))).toBe(
+      'Move it to a pond or a lake',
+    )
     expect(canChange(tool({ in_container: true }))).toBe(true)
   })
 })

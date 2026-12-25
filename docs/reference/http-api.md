@@ -35,8 +35,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/admin/access` | Change who may do what, with statements such as `GRANT ROLE analyst TO USER anna`. |
-| `GET /api/v1/admin/audit/export` | Download the audit records that a search finds. |
-| `GET /api/v1/admin/audit/records` | Search the audit records: who did what, and when. |
+| `GET /api/v1/admin/audit/export` | Download the audit records that a search finds, the oldest first. |
+| `GET /api/v1/admin/audit/records` | Search the audit records: who did what, and when. The newest come first. |
 | `GET /api/v1/admin/audit/verify` | Check that nobody changed the audit records. |
 | `POST /api/v1/admin/packages/{package_name}/install` | Install a package, following a plan that you confirmed. |
 | `POST /api/v1/admin/packages/{package_name}/install-plan` | Say what installing a package would change, without installing it. |

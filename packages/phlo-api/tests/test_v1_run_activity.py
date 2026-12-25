@@ -553,6 +553,23 @@ def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -
     assert _get(http, "run-activity/logs?service=other")["file_lines"] == []
 
 
+def test_a_warning_in_the_file_of_a_process_is_a_problem(lakehouse) -> None:
+    http, house = lakehouse
+    phlo = house.root.parents[1]
+    (phlo / "native-processes.json").write_text(json.dumps({"worker": {"pid": 1}}))
+    (phlo / "native-logs").mkdir()
+    now = datetime.now(UTC)
+    stamps = [f"{now - timedelta(minutes=ago):%Y-%m-%d %H:%M:%S} UTC" for ago in (3000, 9, 4)]
+    (phlo / "native-logs" / "worker.log").write_text(
+        "".join(f"{stamp} WARNING killed (signal 9)\n" for stamp in stamps)
+        + f"{stamps[-1]} ready\nWARNING without a time\n"
+    )
+    [seen] = _get(http, "run-activity/logs?level=problems")["entries"]
+    assert (seen["source"], seen["level"], seen["count"]) == ("worker", "warning", 2)
+    assert seen["text"].endswith("WARNING killed (signal 9)")
+    assert len(_get(http, "run-activity/logs?service=worker")["file_lines"]) == 5
+
+
 def test_the_journal_of_another_environment_is_not_shown(lakehouse) -> None:
     """The journal holds every environment's runs; only the orchestrator says whose they are."""
     http, house = lakehouse

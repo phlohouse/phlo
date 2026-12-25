@@ -12,7 +12,14 @@ import { StateMark } from '@/components/ui/marks'
 import { Notice } from '@/components/ui/notice'
 import { ListPad, PickHeader } from '@/components/ui/split'
 import { markOf } from '@/lib/marks'
-import { canChange, caution, groupTitle, obstacle, state } from '@/lib/tools'
+import {
+  canChange,
+  caution,
+  groupTitle,
+  obstacle,
+  state,
+  wayTo,
+} from '@/lib/tools'
 import { useHostJob } from '@/lib/use-host-job'
 import type { Steps } from '@/components/activity/cause'
 import type { Tool, ToolChangeLook } from '@/lib/data/api/tools'
@@ -95,7 +102,9 @@ function Facts({ tool }: { tool: Tool }) {
             ? 'In these pages'
             : tool.port
               ? (tool.running && address) || `Port ${tool.port}`
-              : 'It works in the background',
+              : tool.web_page
+                ? 'In the browser, once it is added'
+                : 'It works in the background',
         ],
       ]}
     />
@@ -186,10 +195,14 @@ function Change({
     return (
       <Notice strip>
         {tool.no_use}{' '}
-        <Link to="/upgrades/move" search={{ env }} className="underline">
-          Move it to a pond or a lake
-        </Link>{' '}
-        to use it.
+        {tool.works_on.length ? (
+          <>
+            <Link to="/upgrades/move" search={{ env }} className="underline">
+              {wayTo(tool)}
+            </Link>{' '}
+            to use it.
+          </>
+        ) : null}
       </Notice>
     )
   if (!change) return null
