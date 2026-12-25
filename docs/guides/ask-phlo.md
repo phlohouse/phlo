@@ -34,6 +34,15 @@ ollama pull qwen3.5:9b
 
 This one needs about 8 GB of free memory. It is good at descriptions, short queries and simple questions, and makes more mistakes with long ones: of 48 questions about a shop, its SQL gave the right answer to about two in three. Without a graphics card an answer can take a few minutes. On a small computer take `qwen3.5:4b`, which is faster and wrong more often. A larger model does better.
 
+If your query engine is DuckDB, as in a puddle or a pond, two small models do better together: `qwen3.5:4b` answers in the chat and drafts descriptions, and a model tuned for DuckDB writes the SQL.
+
+```bash
+ollama pull qwen3.5:4b
+ollama pull hf.co/flintglass/Gemma-4-E4B-PrismSQL-DuckDB-GGUF:Q4_K_M
+```
+
+Together they take about 9 GB of disk and 10 GB of memory. The second one got 37 of the same 48 questions right, and is much faster than `qwen3.5:9b`. That still leaves about one in four wrong, most of them without an error, so read the query before you trust its number. Do not use it for the chat: it often answers without looking anything up.
+
 If the lakehouse runs in containers on Linux, Ollama must also listen to them, not only to its own computer. Start it with `OLLAMA_HOST=0.0.0.0`, and let your firewall keep others out. Docker Desktop and Colima on a Mac need nothing extra.
 
 ### From OpenAI or Anthropic
@@ -81,6 +90,15 @@ assistant:
 Phlo reads these settings again for each question, so nothing has to restart. After you save a new key, the API restarts once.
 
 Some models are made only for SQL. Name one in `sql_model`, and it writes the queries while `model` does the rest. Both are on the same server.
+
+```yaml
+assistant:
+  enabled: true
+  provider: own
+  address: http://localhost:11434/v1
+  model: qwen3.5:4b
+  sql_model: hf.co/flintglass/Gemma-4-E4B-PrismSQL-DuckDB-GGUF:Q4_K_M
+```
 
 [All settings](../reference/configuration.md#assistant) are in the reference.
 
