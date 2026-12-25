@@ -18,6 +18,43 @@ type Failed = Pick<
 const place = ({ file, line }: Failed) =>
   file ? `${file}${line ? ` line ${line}` : ''}` : null
 
+function columnGone(
+  subject: Failed['subject'],
+  where: string | null,
+): Array<Fix> {
+  return [
+    {
+      title: 'It should be there',
+      says: `Put the column ${subject} back where the data comes from, then run this again.`,
+      run: true,
+    },
+    {
+      title: 'It was renamed or removed on purpose',
+      says: `Change the table to match${where ? `, in ${where}` : ''}: its schema, and anything that reads ${subject}.`,
+    },
+  ]
+}
+
+function newColumn(subject: Failed['subject']): Array<Fix> {
+  const columns = subject ?? 'the column'
+  const it = columns.includes(', ') ? 'them' : 'it'
+  return [
+    {
+      title: `Keep ${it}`,
+      says: `Add ${columns} to the schema of the table. Then run this again.`,
+    },
+    {
+      title: 'Keep every new column from now on',
+      says: 'Set on_schema_change="evolve" where the load is written, and phlo adds new columns to the table by itself. Then run this again.',
+    },
+    {
+      title: `Do without ${it}`,
+      says: `Take ${columns} out where the data comes from. Then run this again.`,
+      run: true,
+    },
+  ]
+}
+
 export function fixesFor(reason: Failed): Array<Fix> {
   const { kind, subject } = reason
   const where = place(reason)
@@ -51,35 +88,9 @@ export function fixesFor(reason: Failed): Array<Fix> {
         },
       ]
     case 'column':
-      return [
-        {
-          title: 'It should be there',
-          says: `Put the column ${subject} back where the data comes from, then run this again.`,
-          run: true,
-        },
-        {
-          title: 'It was renamed or removed on purpose',
-          says: `Change the table to match${where ? `, in ${where}` : ''}: its schema, and anything that reads ${subject}.`,
-        },
-      ]
-    case 'new_column': {
-      const it = subject?.includes(', ') ? 'them' : 'it'
-      return [
-        {
-          title: `Keep ${it}`,
-          says: `Add ${subject} to the schema of the table. Then run this again.`,
-        },
-        {
-          title: 'Keep every new column from now on',
-          says: 'Set on_schema_change="evolve" where the load is written, and phlo adds new columns to the table by itself. Then run this again.',
-        },
-        {
-          title: `Do without ${it}`,
-          says: `Take ${subject} out where the data comes from. Then run this again.`,
-          run: true,
-        },
-      ]
-    }
+      return columnGone(subject, where)
+    case 'new_column':
+      return newColumn(subject)
     case 'check':
       return [
         {

@@ -381,6 +381,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         (
             "v1_jobs",
             "v1_job",
+            "v1_job_partitions",
             "v1_job_schedules",
             "v1_runs",
             "v1_job_patterns",

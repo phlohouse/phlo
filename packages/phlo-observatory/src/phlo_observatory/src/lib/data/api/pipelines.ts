@@ -206,6 +206,25 @@ export const getPipelineJob = createServerFn({ method: 'GET' })
     }
   })
 
+const jobPartitionsSchema = z.object({
+  env: environmentSchema,
+  job_id: z.string(),
+  keys: z.array(z.string()).nullable(),
+  default_key: z.string().nullable(),
+})
+export type JobPartitions = z.infer<typeof jobPartitionsSchema>
+
+/** The days, or other partitions, that a run of a job can be for. */
+export const getJobPartitions = createServerFn({ method: 'GET' })
+  .validator(jobRequest)
+  .handler(({ data: { env, id } }) =>
+    phloApi(
+      `api/v1/jobs/${encodeURIComponent(id)}/partitions?env=${env}`,
+      jobPartitionsSchema,
+      { env },
+    ),
+  )
+
 export const getRunLogPage = createServerFn({ method: 'GET' })
   .validator(runLogRequest)
   .handler(async ({ data }) => readRunLogPage(data))

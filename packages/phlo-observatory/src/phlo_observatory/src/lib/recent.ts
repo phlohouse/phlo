@@ -3,6 +3,7 @@ import * as React from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { z } from 'zod'
 import { remember, useRemembered } from './remembered'
+import { formatJobLabel } from './utils'
 import { tableName } from './words'
 
 const recentSchema = z.array(
@@ -32,7 +33,9 @@ export function recentOf(
   }
   if (area === 'pipelines' && id && !more && id !== 'timeline') {
     const job = decodeURIComponent(id)
-    return job.startsWith('__') ? null : { kind: 'job', id: job, label: job }
+    return job.startsWith('__')
+      ? null
+      : { kind: 'job', id: job, label: formatJobLabel(job) }
   }
   if (area === 'notebooks' && typeof search.path === 'string')
     return {

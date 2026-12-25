@@ -19,9 +19,11 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.capabilities.orchestrator_reads import (
     FEATURE_CANCEL,
     FEATURE_LAUNCH,
+    FEATURE_PARTITIONS,
     FEATURE_RETRY,
     FEATURE_RUN_LOGS,
     FEATURE_SCHEDULE_TOGGLE,
+    OrchestratorActionRefused,
 )
 from pydantic import AwareDatetime, Field
 
@@ -84,6 +86,12 @@ ASSET_JOBS_QUERY = """query V1AssetJobs($repositorySelector: RepositorySelector!
         repository { name location { name } }
       }
     }
+  }
+}"""
+JOB_PARTITIONS_QUERY = """query V1JobPartitions($selector: PipelineSelector!) {
+  pipelineOrError(params: $selector) {
+    __typename
+    ... on Pipeline { partitionKeysOrError { partitionKeys } }
   }
 }"""
 LAUNCH_JOB_MUTATION = """mutation V1LaunchJob($executionParams: ExecutionParams!) {
@@ -204,6 +212,17 @@ class JobPage(WireModel):
     env: Environment
     items: list[Job]
     next_cursor: None = None
+
+
+class JobPartitions(WireModel):
+    """The days, or other partitions, that a run of the job can be for."""
+
+    env: Environment
+    job_id: str
+    # Newest first, and empty for a job that is not split. None when the orchestrator cannot say.
+    keys: list[str] | None
+    # What a run is for when nobody says. None when a run of a split job has to name one.
+    default_key: str | None
 
 
 class ScheduledAsset(WireModel):
@@ -947,6 +966,74 @@ async def v1_job(request: Request, job_id: str, env: Environment = Query()) -> J
     return matches[0]
 
 
+async def _partition_keys(location: str, job: Job) -> list[str] | None:
+    """The partitions a run of the job can be for, newest first, or None when it is not known."""
+    model = active_read_model()
+    if model is None:
+        selector = {
+            "pipelineName": job.id,
+            "repositoryLocationName": location,
+            "repositoryName": job.repository_name,
+        }
+        result = await _graphql(JOB_PARTITIONS_QUERY, {"selector": selector})
+        found = (result.get("data") or {}).get("pipelineOrError")
+        listed = found.get("partitionKeysOrError") if isinstance(found, dict) else None
+        keys = listed.get("partitionKeys") if isinstance(listed, dict) else None
+        if not isinstance(keys, list):
+            raise BadGatewayError("Dagster returned invalid job partitions.")
+        return [str(key) for key in reversed(keys)]
+    if FEATURE_PARTITIONS not in model.features:
+        return None
+    of_job = {tuple(path) for path in job.selected_assets}
+    split = [
+        asset.key
+        for asset in await orchestrator_call(model.list_assets())
+        if asset.key in of_job and asset.partition_kind is not None
+    ]
+    try:
+        every = await asyncio.gather(*(model.list_partitions(key) for key in split))
+    except OrchestratorActionRefused:
+        # Not every kind of partition can be listed. The orchestrator judges those itself.
+        return None
+    if not every:
+        return []
+    # One run gives every table the same partition, so each of them has to have it.
+    shared = set(every[0]).intersection(*every[1:])
+    return [key for key in every[0] if key in shared]
+
+
+def _default_partition(keys: list[str] | None) -> str | None:
+    """What a run is for when nobody says: the newest, where the orchestrator picks it."""
+    return keys[0] if keys and active_read_model() is not None else None
+
+
+async def _require_partition(location: str, job: Job, asked: str | None) -> None:
+    """Refuse a run for a partition that the job does not have."""
+    keys = await _partition_keys(location, job)
+    if keys is None or asked in keys or (asked is None and (not keys or _default_partition(keys))):
+        return
+    if not keys:
+        detail = f"{job.id} is not split into partitions, so a run of it cannot be for {asked}."
+    elif asked is None:
+        detail = f"{job.id} loads one partition at a time. Say which, such as {keys[0]}."
+    else:
+        detail = f"{job.id} has no partition {asked}. Use one that it has, such as {keys[0]}."
+    raise operation_controls.MutationDeferred(status_code=422, detail=detail)
+
+
+@router.get("/jobs/{job_id}/partitions", response_model=JobPartitions)
+async def v1_job_partitions(
+    request: Request, job_id: str, env: Environment = Query()
+) -> JobPartitions:
+    """List the days, or other partitions, that a run of one job can be for."""
+    target, repositories, assets = await _job_data(request, env, frozenset({"env"}))
+    matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
+    if len(matches) != 1:
+        raise NotFoundError("Job was not found.")
+    keys = await _partition_keys(target.dagster_location, matches[0])
+    return JobPartitions(env=env, job_id=job_id, keys=keys, default_key=_default_partition(keys))
+
+
 @router.get("/jobs/{job_id}/schedules", response_model=SchedulePage)
 async def v1_job_schedules(
     request: Request, job_id: str, env: Environment = Query()
@@ -1476,6 +1563,7 @@ async def v1_job_launch(
             matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
             if len(matches) != 1:
                 raise NotFoundError("Job was not found in the selected environment.")
+            await _require_partition(target.dagster_location, matches[0], payload.partition_key)
             return {"status": "skipped", "message": "Job launch validated; no run was created."}
         _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
         matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
@@ -1486,6 +1574,8 @@ async def v1_job_launch(
         model = active_read_model()
         if model is not None:
             require_feature(model, FEATURE_LAUNCH, "launching runs")
+        await _require_partition(target.dagster_location, matches[0], payload.partition_key)
+        if model is not None:
             if payload.run_config:
                 raise operation_controls.MutationDeferred(
                     status_code=422,

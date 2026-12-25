@@ -148,6 +148,7 @@ describe('what to do about a reason', () => {
       'refused',
       'stopped',
       'column',
+      'new_column',
       'check',
       'code',
       'error',
@@ -155,6 +156,14 @@ describe('what to do about a reason', () => {
       const fixes = fixesFor(reason({ kind, file: 'workflows/orders.py' }))
       expect(fixes.filter((fix) => fix.run)).toHaveLength(1)
     }
+  })
+
+  it('says how to keep a new column', () => {
+    const says = fixesFor(reason({ kind: 'new_column', subject: 'surprise' }))
+      .map((fix) => fix.says)
+      .join(' ')
+    expect(says).toContain('Add surprise to the schema of the table')
+    expect(says).toContain('on_schema_change="evolve"')
   })
 
   it('points at the line when phlo knows it', () => {
