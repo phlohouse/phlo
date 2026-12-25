@@ -6,6 +6,9 @@
 - phlo: changing `services.nessie` or `services.dagster` before the first `phlo services init` no longer leaves out Observatory and phlo-api; only a command or workspace of your own asks for `environments:`
 - phlo: leave a container of your own out of the stack with `enabled: false`
 - phlo: `services.<name>.logging` with only `max_size` or only `max_files` takes the other from `infrastructure.logging`
+- phlo-kafka: a broker whose `KAFKA_PORT` is changed tells programs outside the stack that port
+- phlo-oauth2-proxy: the default sign-in callback follows `TRAEFIK_DOMAIN` and `PHLO_API_HOST`
+- phlo-catalog-plugin, phlo-api: outside the stack, the catalogue is reached at `PHLO_CATALOG_PORT`
 
 ### Removed
 - phlo: `ENVIRONMENT` no longer stands in for `PHLO_ENVIRONMENT`; it changed the logs but not the security checks

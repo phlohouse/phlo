@@ -192,13 +192,18 @@ def test_cli_plugin_and_client_helpers(monkeypatch, tmp_path) -> None:
     assert cli_plugin.metadata.name == "catalog"
     assert [cmd.name for cmd in cli_plugin.get_cli_commands()] == ["catalog"]
 
-    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085/")
+    # The address in the stack stands for the published port on this computer.
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.invalid:8085")
+    monkeypatch.setenv("PHLO_CATALOG_PORT", "18085")
+    assert catalog_base_url() == "http://localhost:18085"
+
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://127.0.0.1:8085/")
     monkeypatch.setenv("PHLO_CATALOG_INGEST_TOKEN", "  tok-123  ")
-    assert catalog_base_url() == "http://catalog.internal:8085"
+    assert catalog_base_url() == "http://127.0.0.1:8085"
     assert catalog_ingest_token() == "tok-123"
 
     built = _client_from_options(None, None)
-    assert built.base_url == "http://catalog.internal:8085"
+    assert built.base_url == "http://127.0.0.1:8085"
     assert built.token == "tok-123"
 
     # Empty push_events short-circuits without network I/O.
@@ -372,6 +377,7 @@ def test_hooks_plugin_edge_cases_and_column_observation(monkeypatch) -> None:
     plugin._handle(ing_with_checks)
 
     monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog:8085")
+    monkeypatch.setattr("phlo.config.network.inside_container", lambda: True)
     resolved = plugin._resolve_client()
     assert resolved is not None and resolved.base_url == "http://catalog:8085"
 
