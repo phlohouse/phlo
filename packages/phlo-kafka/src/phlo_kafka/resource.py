@@ -8,6 +8,8 @@ require the compiled dependency. ``confluent-kafka`` is a dependency of phlo-kaf
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from phlo.capabilities.interfaces import SourceOffsetRange
@@ -19,6 +21,37 @@ _CONSUME_POLL_TIMEOUT_SECONDS = 5.0
 _BROKER_TIMEOUT_SECONDS = 10.0
 
 logger = get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class UnreadableMessage:
+    """A message whose value is not a JSON object, kept as it came."""
+
+    topic: str
+    partition: int
+    offset: int
+    value: bytes
+    reason: str
+
+
+@dataclass(frozen=True)
+class ConsumedBatch:
+    """One polled batch: its records, the offsets they came from, and what could not be read."""
+
+    records: list[dict[str, Any]]
+    ranges: list[SourceOffsetRange]
+    unreadable: list[UnreadableMessage] = field(default_factory=list)
+
+
+def _record(value: bytes) -> tuple[dict[str, Any] | None, str]:
+    """A message's JSON object, or None and why its value is not one."""
+    try:
+        record = json.loads(value)
+    except ValueError as exc:
+        return None, f"not JSON: {exc}"
+    if not isinstance(record, dict):
+        return None, f"a JSON {type(record).__name__}, not an object"
+    return record, ""
 
 
 class KafkaResource:
@@ -73,8 +106,12 @@ class KafkaResource:
         topic_pattern: str,
         group_id: str,
         max_records: int,
-    ) -> tuple[list[dict[str, Any]], list[SourceOffsetRange]]:
+    ) -> ConsumedBatch:
         """Poll one batch of records and return them with their offset ranges.
+
+        A message with no value is a deletion marker: it holds no row, so only its
+        offset is kept. A message that is not a JSON object is returned apart, for
+        the dead-letter topic.
 
         Offsets are never committed here: the consumer asset commits only
         after the checkpoint is audited and promoted.
@@ -83,6 +120,8 @@ class KafkaResource:
         consumer = self.consumer(group_id=group_id)
         consumer.subscribe([topic_pattern])
         records: list[dict[str, Any]] = []
+        unreadable: list[UnreadableMessage] = []
+        read = markers = 0
         ranges: dict[tuple[str, int], SourceOffsetRange] = {}
         try:
             # poll() returns None both for an empty topic and for a broker it
@@ -94,15 +133,30 @@ class KafkaResource:
                 raise RuntimeError(
                     f"Kafka broker {self.bootstrap_servers} did not respond: {exc}"
                 ) from exc
-            while len(records) < max_records:
+            while read < max_records:
                 message = consumer.poll(timeout=_CONSUME_POLL_TIMEOUT_SECONDS)
                 if message is None:
                     break
                 if message.error():
-                    continue
+                    raise RuntimeError(f"Kafka could not read {topic_pattern}: {message.error()}")
+                read += 1
                 value = message.value()
-                record = json.loads(value.decode("utf-8")) if isinstance(value, bytes) else value
-                records.append(record)
+                if value is None:
+                    markers += 1
+                else:
+                    record, reason = _record(value)
+                    if record is not None:
+                        records.append(record)
+                    else:
+                        unreadable.append(
+                            UnreadableMessage(
+                                message.topic(),
+                                message.partition(),
+                                message.offset(),
+                                value,
+                                reason,
+                            )
+                        )
                 key = (message.topic(), message.partition())
                 offset = message.offset()
                 existing = ranges.get(key)
@@ -122,7 +176,9 @@ class KafkaResource:
                     )
         finally:
             consumer.close()
-        return records, list(ranges.values())
+        if markers:
+            logger.info("kafka_deletion_markers_skipped", topic=topic_pattern, messages=markers)
+        return ConsumedBatch(records, list(ranges.values()), unreadable)
 
     def commit_offsets(self, ranges: list[SourceOffsetRange], *, group_id: str) -> None:
         """Commit consumed consumer-group offsets after checkpoint promotion."""
@@ -140,12 +196,39 @@ class KafkaResource:
         finally:
             consumer.close()
 
-    def dead_letter_sink(self, topic: str, records: list[dict[str, Any]]) -> int:
-        """Produce records to a dead-letter topic; returns the produced count."""
+    def dead_letter_sink(
+        self, topic: str, records: Sequence[dict[str, Any] | UnreadableMessage]
+    ) -> int:
+        """Produce records to a dead-letter topic; returns the count the broker confirmed.
+
+        An unreadable message keeps its own bytes, with where it came from in headers.
+        Raises: RuntimeError when the broker does not confirm every one.
+        """
         producer = self.producer()
+        errors: list[str] = []
+
+        def delivered(error: Any, _message: Any) -> None:
+            if error is not None:
+                errors.append(str(error))
+
         for record in records:
-            producer.produce(topic, value=json.dumps(record, default=str).encode("utf-8"))
-        producer.flush(timeout=30)
+            if isinstance(record, UnreadableMessage):
+                headers = {
+                    "phlo.topic": record.topic,
+                    "phlo.partition": str(record.partition),
+                    "phlo.offset": str(record.offset),
+                    "phlo.reason": record.reason,
+                }
+                producer.produce(topic, value=record.value, headers=headers, on_delivery=delivered)
+            else:
+                producer.produce(topic, value=json.dumps(record).encode(), on_delivery=delivered)
+            producer.poll(0)
+        unsent = producer.flush(timeout=30)
+        if errors or unsent:
+            raise RuntimeError(
+                f"Kafka did not take {len(errors) + unsent} of {len(records)} records for {topic}: "
+                f"{errors[0] if errors else 'no answer in 30 seconds'}"
+            )
         return len(records)
 
     def health_check(self) -> bool:

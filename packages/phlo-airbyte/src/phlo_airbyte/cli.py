@@ -7,6 +7,9 @@ Every command signs in with the project secrets ``AIRBYTE_CLIENT_ID`` and
 from __future__ import annotations
 
 import click
+from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+
+from phlo_airbyte.authorization import get_adapter
 
 
 @click.command(name="airbyte")
@@ -73,6 +76,7 @@ def _connections() -> None:
 
 
 def _sync(connection_id: str) -> None:
+    enforce_surface_mutation_authorization("airbyte.sync", get_adapter, connection_id)
     try:
         evidence = _client().run_sync(connection_id)
     except Exception as exc:

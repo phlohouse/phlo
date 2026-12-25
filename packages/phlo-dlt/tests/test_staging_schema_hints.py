@@ -130,5 +130,5 @@ def test_validation_schema_hints_leave_object_columns_to_dlt() -> None:
 
     columns = resource.compute_table_schema()["columns"]
     assert columns["record_id"]["data_type"] == "text"
-    assert "data_type" not in columns.get("day", {})
+    assert columns["day"]["data_type"] == "date"
     assert "data_type" not in columns.get("amount", {})

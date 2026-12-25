@@ -4,7 +4,7 @@ When Phlo loads a row it has seen before, it updates it. Other rows are added. I
 
 | Your source | What to set |
 | --- | --- |
-| Corrects or resends records | Nothing. Rows with the same `unique_key` are updated. |
+| Corrects or resends records | Nothing. Rows with the same `unique_key` are updated. A row without a value there fails the load. |
 | Sends events that never change | [`merge_strategy="append"`](#append-events-that-never-change) |
 | Sends everything each time, and old rows must go | [`merge_strategy="replace"`](#replace-every-row) |
 | Has no dates to load by | [`partitioned=False`](#load-a-source-that-has-no-dates) |
@@ -291,7 +291,7 @@ def customers(partition_date: str): ...
 | `drop` | Nothing. Remove the column from `validation_schema` too. `unique_key` cannot be dropped, but it can be hashed. |
 | `redact` | `[REDACTED]` for every value that is not null. |
 
-Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give different codes. If they should match, change them to lower case in your function first. Values inside nested objects are not covered, and empty values stay empty.
+Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give different codes. If they should match, change them to lower case in your function first. Empty values stay empty. Name a column as it is called in the table: `email` also covers a source field called `Email`, and `address__city` covers `city` inside `address`.
 
 **Keep the key.** It is `PHLO_PII_HASH_KEY` in the project's secrets. `phlo services init` makes it, and on a puddle the first load that needs it does. A new key gives new codes, so older rows no longer join to newer ones, and you would have to load the table again. If you set a key yourself, it needs at least 32 characters. [Manage secrets](manage-secrets.md) shows how to read and back up secrets.
 

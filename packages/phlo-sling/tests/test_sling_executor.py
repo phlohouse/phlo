@@ -109,13 +109,12 @@ def test_run_ingestion_injects_auto_connections(monkeypatch) -> None:
     calls: list[str] = []
 
     class _FakeSling:
-        rows_count = 7
-
         def __init__(self, **_kwargs):
             pass
 
-        def run(self) -> None:
+        def run(self) -> int:
             calls.append("run")
+            return 7
 
     monkeypatch.setattr(
         "phlo_sling.connections.apply_sling_connection_env", lambda **_: calls.append("env")
@@ -160,8 +159,6 @@ def test_run_without_a_destination_lands_in_the_table_store(
     calls: list[str] = []
 
     class _FakeSling:
-        rows_count = 1
-
         def __init__(self, **_kwargs):
             pass
 

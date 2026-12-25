@@ -18,7 +18,6 @@ so a receiver can see one table of a run before the next.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -142,14 +141,8 @@ def _load(*, name: str, rows: Any, target: str, mode: str, options: dict[str, An
         raise ExportDeliveryError(f"loading {target} failed: {sling_error(exc)}") from exc
 
 
-_ANSI = re.compile(r"\x1b\[[0-9;]*m")
-
-
 def sling_error(exc: BaseException) -> str:
-    """The line of Sling's output that says what went wrong, without colours or help links."""
-    lines = [
-        _ANSI.sub("", line).strip(" ~")
-        for line in str(exc).splitlines()
-        if line.strip() and "sling assist" not in line and "return code" not in line
-    ]
-    return lines[-1][:300] if lines else type(exc).__name__
+    """What Sling says went wrong, or the error's type when it says nothing."""
+    from phlo_sling.runtime import sling_error_line
+
+    return sling_error_line(str(exc)) or type(exc).__name__

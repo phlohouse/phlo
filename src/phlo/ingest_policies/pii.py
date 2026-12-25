@@ -99,7 +99,7 @@ def normalize_pii_policy(
                 suggestions=[f"Use pii={{{column!r}: 'hash'}} to keep it as a pseudonym"],
             )
         for schema in schemas:
-            if schema is not None and column in _field_names(schema):
+            if schema is not None and column in declared_column_names(schema):
                 raise PhloConfigError(
                     message=f"pii drops {column!r}, but {_schema_label(schema)} still declares it",
                     suggestions=[f"Remove {column!r} from {_schema_label(schema)}"],
@@ -111,9 +111,17 @@ def _schema_label(schema: Any) -> str:
     return getattr(schema, "__name__", None) or type(schema).__name__
 
 
-def _field_names(schema: Any) -> set[str]:
-    """Column names a validation model, a pyiceberg/Arrow schema or similar declares."""
-    names: set[str] = set(getattr(schema, "__annotations__", {}))
+def declared_column_names(schema: Any) -> set[str]:
+    """Column names a validation model, a pyiceberg/Arrow schema or similar declares.
+
+    A model's inherited columns, and columns stored under an alias, count too.
+    """
+    names: set[str] = set()
+    for owner in reversed(getattr(schema, "__mro__", (schema,))):
+        names.update(getattr(owner, "__annotations__", {}))
+    to_schema = getattr(schema, "to_schema", None)
+    if callable(to_schema):
+        names.update(getattr(to_schema(), "columns", {}))
     for attribute in ("column_names", "names"):
         declared = getattr(schema, attribute, None)
         if isinstance(declared, (list, tuple)) and all(isinstance(n, str) for n in declared):
@@ -214,52 +222,140 @@ def _transformer(action: str, key: bytes) -> Callable[[Any], Any]:
     return redact_value
 
 
-def make_item_transform(policy: Mapping[str, str], key: bytes) -> Callable[[Any], Any]:
-    """Build the per-item function: dict rows, lists of rows, pandas or Arrow batches."""
-    drops = {column for column, action in policy.items() if action == "drop"}
-    changes = {
-        column: _transformer(action, key) for column, action in policy.items() if action != "drop"
-    }
+def _row_transform(
+    actions: Mapping[str, str],
+    transforms: Mapping[str, Callable[[Any], Any]],
+    column_name: Callable[[str], str],
+) -> Callable[[dict[str, Any], str], dict[str, Any]]:
+    """Build the function for one dict row; its second argument is the outer field's name."""
 
-    def row(item: dict[str, Any]) -> dict[str, Any]:
-        result = {name: value for name, value in item.items() if name not in drops}
-        for column, change in changes.items():
-            if column in result:
-                result[column] = change(result[column])
+    def row(item: dict[str, Any], prefix: str) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for name, value in item.items():
+            column = prefix + column_name(name) if isinstance(name, str) else name
+            action = actions.get(column)
+            if action == "drop":
+                continue
+            if action is not None:
+                value = transforms[action](value)
+            elif isinstance(value, dict):
+                inside = f"{column}__"
+                if any(column.startswith(inside) for column in actions):
+                    value = row(value, inside)
+            result[name] = value
         return result
 
-    def arrow(table: Any) -> Any:
+    return row
+
+
+def _arrow_transform(
+    actions: Mapping[str, str],
+    transforms: Mapping[str, Callable[[Any], Any]],
+    column_name: Callable[[str], str],
+) -> Callable[[Any, str], Any]:
+    """Build the function for an Arrow table; its second argument is the outer field's name."""
+
+    def arrow(table: Any, prefix: str) -> Any:
         import pyarrow as pa
 
         data = pa.Table.from_batches([table]) if isinstance(table, pa.RecordBatch) else table
-        data = data.drop_columns([c for c in drops if c in data.column_names])
-        for column, change in changes.items():
-            if column in data.column_names:
-                values = [change(v) for v in data.column(column).to_pylist()]
-                data = data.set_column(
-                    data.column_names.index(column), column, pa.array(values, pa.string())
-                )
+        for name in data.column_names:
+            column = prefix + column_name(name)
+            action = actions.get(column)
+            inside = f"{column}__"
+            index = data.column_names.index(name)
+            if action == "drop":
+                data = data.remove_column(index)
+            elif action is not None:
+                values = [transforms[action](v) for v in data.column(index).to_pylist()]
+                data = data.set_column(index, name, pa.array(values, pa.string()))
+            elif pa.types.is_struct(data.schema.field(index).type) and any(
+                known.startswith(inside) for known in actions
+            ):
+                data = _set_struct(data, index, lambda fields, inside=inside: arrow(fields, inside))
         return data
+
+    return arrow
+
+
+def _set_struct(data: Any, index: int, change: Callable[[Any], Any]) -> Any:
+    """Change the fields of one struct column, which reach ``change`` as a table."""
+    import pyarrow as pa
+
+    name = data.column_names[index]
+    whole = pa.concat_arrays(data.column(index).chunks) if len(data) else None
+    if whole is None:
+        whole = pa.array([], data.schema.field(index).type)
+    fields = change(pa.table(whole.flatten(), names=[item.name for item in whole.type]))
+    if not fields.column_names:
+        return data.remove_column(index)
+    changed = pa.StructArray.from_arrays(
+        [
+            pa.concat_arrays(item.chunks) if item.num_chunks else pa.array([], item.type)
+            for item in fields.columns
+        ],
+        names=fields.column_names,
+        mask=whole.is_null(),
+    )
+    return data.set_column(index, name, changed)
+
+
+def make_item_transform(
+    policy: Mapping[str, str],
+    key: bytes,
+    *,
+    column_name: Callable[[str], str] = str,
+) -> Callable[[Any], Any]:
+    """Build the per-item function: dict rows, lists of rows, pandas or Arrow batches.
+
+    ``column_name`` turns a source's field name into the name of its column. An
+    engine that renames fields on their way to the table (``emailAddress`` becomes
+    ``email_address``) passes its rule, so that a policy on the column reaches the
+    field; ``policy`` then names the columns as the table spells them. A field inside a
+    nested one is known by the engine's joined name (``address__city``).
+    """
+    actions = dict(policy)
+    transforms = {
+        action: _transformer(action, key) for action in set(actions.values()) if action != "drop"
+    }
+
+    row = _row_transform(actions, transforms, column_name)
+    arrow = _arrow_transform(actions, transforms, column_name)
+
+    def action_for(name: Any) -> str | None:
+        return actions.get(column_name(name)) if isinstance(name, str) else None
+
+    def nested(name: Any) -> str | None:
+        inside = f"{column_name(name)}__" if isinstance(name, str) else ""
+        return inside if inside and any(c.startswith(inside) for c in actions) else None
 
     def frame(df: Any) -> Any:
         import pandas as pd
 
-        result = df.drop(columns=[c for c in drops if c in df.columns])
-        for column, change in changes.items():
-            if column in result.columns:
+        result = df.drop(columns=[c for c in df.columns if action_for(c) == "drop"])
+        for column in result.columns:
+            if (action := action_for(column)) is not None:
                 result[column] = pd.Series(
-                    [change(v) for v in result[column].tolist()], index=result.index, dtype=object
+                    [transforms[action](v) for v in result[column].tolist()],
+                    index=result.index,
+                    dtype=object,
+                )
+            elif (inside := nested(column)) is not None:
+                result[column] = pd.Series(
+                    [row(v, inside) if isinstance(v, dict) else v for v in result[column]],
+                    index=result.index,
+                    dtype=object,
                 )
         return result
 
     def transform(item: Any) -> Any:
         if isinstance(item, dict):
-            return row(item)
+            return row(item, "")
         if isinstance(item, list):
             return [transform(entry) for entry in item]
         module = type(item).__module__
         if module.startswith("pyarrow"):
-            return arrow(item)
+            return arrow(item, "")
         if module.startswith("pandas"):
             return frame(item)
         raise PhloConfigError(

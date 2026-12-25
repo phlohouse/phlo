@@ -154,3 +154,72 @@ def test_a_missing_checkpoint_store_fails_closed(monkeypatch: pytest.MonkeyPatch
 
     with pytest.raises(PhloConfigError, match="checkpoint store"):
         checkpoints.resolve_checkpoint_store()
+
+
+class _Message:
+    def __init__(self, offset, value=None, error=None):
+        self._offset, self._value, self._error = offset, value, error
+
+    def topic(self):
+        return "orders"
+
+    def partition(self):
+        return 0
+
+    def offset(self):
+        return self._offset
+
+    def value(self):
+        return self._value
+
+    def error(self):
+        return self._error
+
+
+class _Feed:
+    def __init__(self, *messages):
+        self.messages = list(messages)
+
+    def subscribe(self, topics): ...
+    def list_topics(self, timeout=None): ...
+    def close(self): ...
+
+    def poll(self, timeout=None):
+        return self.messages.pop(0) if self.messages else None
+
+
+def test_consume_keeps_offsets_of_messages_that_hold_no_row(confluent) -> None:
+    confluent.consumer = _Feed(
+        _Message(5, b'{"id": 1}'), _Message(6, None), _Message(7, b"oops"), _Message(8, b"[1]")
+    )
+    batch = KafkaResource("b:1").consume(topic_pattern="orders", group_id="g", max_records=10)
+    assert batch.records == [{"id": 1}]
+    assert [(m.offset, m.value) for m in batch.unreadable] == [(7, b"oops"), (8, b"[1]")]
+    [offsets] = batch.ranges
+    assert (offsets.start_offset, offsets.end_offset) == (5, 9)
+
+
+def test_consume_fails_on_a_topic_kafka_cannot_read(confluent) -> None:
+    """A misspelled topic must not look like a topic without new messages."""
+    confluent.consumer = _Feed(_Message(0, error="Unknown topic or partition"))
+    with pytest.raises(RuntimeError, match="could not read ordres.*Unknown topic"):
+        KafkaResource("b:1").consume(topic_pattern="ordres", group_id="g", max_records=10)
+
+
+@pytest.mark.parametrize(("error", "unsent"), [("message too large", 0), (None, 1)])
+def test_dead_letters_the_broker_did_not_take_are_an_error(confluent, error, unsent) -> None:
+    class _Producer:
+        def __init__(self, config): ...
+
+        def produce(self, topic, *, value, on_delivery, headers=None):
+            if not unsent:
+                on_delivery(error, None)
+
+        def poll(self, timeout): ...
+
+        def flush(self, timeout):
+            return unsent
+
+    sys.modules["confluent_kafka"].Producer = _Producer
+    with pytest.raises(RuntimeError, match="did not take 1 of 1"):
+        KafkaResource("b:1").dead_letter_sink("orders.dlq", [{"id": 1}])

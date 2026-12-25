@@ -65,6 +65,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, cast
 
+import dlt
 import pandas as pd
 import phlo.telemetry as phlo_observe
 from phlo._attempt import normalize_attempt
@@ -96,15 +97,18 @@ from phlo.ingest_policies.rejected_rows import (
 )
 from phlo.logging import log_event
 from phlo.operations.ingestion import BaseIngester, IngestionResult
+from phlo.operations.merge_keys import require_merge_key_values
 from phlo.operations.parquet_validation import ValidationMode
 from phlo.run_evidence import emit_lifecycle_safely, emit_observation, evidence_scope
 from phlo.run_evidence.redaction import safe_error_summary
 
 from phlo_dlt.contract_coverage import detect_dropped_source_columns
 from phlo_dlt.dlt_helpers import (
+    DltStagingError,
     apply_data_interval,
     apply_validation_schema_hints,
     change_tracking_policy,
+    conform_to_declared_types,
     extract_to_parquet,
     inject_metadata_columns,
     merge_to_table_store,
@@ -255,6 +259,19 @@ def _copy_on_write_enabled() -> bool:
     return pd.options.mode.copy_on_write is True
 
 
+def domain_check_names(checks: Sequence[Callable[..., Any]]) -> list[str]:
+    """Return the check result name of each domain check, each name once.
+
+    A lambda has no name of its own, so it is known by its place in the list.
+    """
+    names: list[str] = []
+    for index, check in enumerate(checks):
+        own = getattr(check, "__name__", None)
+        name = own if own and own != "<lambda>" else f"check_{index + 1}"
+        names.append(f"{name}_{index + 1}" if name in names else name)
+    return names
+
+
 def _evaluate_domain_quality_checks(
     *,
     parquet_paths: Sequence[Path],
@@ -268,8 +285,9 @@ def _evaluate_domain_quality_checks(
     """
     evaluations: list[DomainQualityEvaluation] = []
     staged_frames = StagedFrameLoader(parquet_paths)
-    for index, quality_check in enumerate(quality_checks):
-        check_name = getattr(quality_check, "__name__", None) or f"quality_{index}"
+    for check_name, quality_check in zip(
+        domain_check_names(quality_checks), quality_checks, strict=True
+    ):
         if not parquet_paths and empty_frame is None:
             violation = "no staged parquet available for domain checks"
         else:
@@ -446,6 +464,8 @@ class DltIngester(BaseIngester):
             source = apply_data_interval(
                 self.dlt_source_func(data_interval=interval), self.interval_column, interval
             )
+        if source is None and not self.allow_empty:
+            raise DltStagingError("The source function returned nothing", None)
         source = rows_as_resource(
             source, self.table_config.table_schema, self.table_config.table_name
         )
@@ -716,6 +736,29 @@ class DltIngester(BaseIngester):
         _emit_check_evidence(event_context, checks)
         return checks
 
+    def _warn_about_unmatched_pii(self, parquet_paths: list[Path]) -> None:
+        """Say so when a ``pii`` column to hash or redact is in none of the staged rows.
+
+        It may be a field the source sends only sometimes, or a misspelt name that
+        leaves the real column readable.
+        """
+        import pyarrow.parquet as pq
+
+        kept = [name for name, action in (self.table_config.pii or {}).items() if action != "drop"]
+        if not kept or not parquet_paths:
+            return
+        naming = dlt.Schema(self.table_config.table_name).naming
+        staged = {name for path in parquet_paths for name in pq.read_schema(path).names}
+        missing = [name for name in kept if naming.normalize_path(name) not in staged]
+        if missing:
+            log_event(
+                self.logger,
+                "warning",
+                "pii_columns_not_in_load",
+                table_name=self.table_config.full_table_name,
+                columns=missing,
+            )
+
     def _require_policy_support(self) -> None:
         """Refuse, before the source is read, a policy the table store or project cannot carry."""
         change_tracking_policy(self.table_store, self.table_config, self.merge_strategy)
@@ -738,6 +781,10 @@ class DltIngester(BaseIngester):
         In that order a failure in between loses nothing: the retry writes both again,
         and updates the rejected rows it finds.
         """
+        if self.merge_strategy == "merge":
+            require_merge_key_values(
+                parquet_paths, [self.table_config.unique_key], self.table_config.full_table_name
+            )
         if rejected is not None:
             store_rejected_rows(
                 self.table_store,
@@ -1043,6 +1090,8 @@ class DltIngester(BaseIngester):
                         log=self.logger,
                     )
 
+            conform_to_declared_types(parquet_paths, self.table_config.table_schema)
+            self._warn_about_unmatched_pii(parquet_paths)
             rejected = self._reject_rows(parquet_paths)
 
             # Inventory after Phlo metadata mutation, immediately before
@@ -1269,6 +1318,8 @@ class DltIngester(BaseIngester):
                 partition_key=partition_key,
                 execution_identity=execution_identity,
             )
+
+            staged.discard()
 
             return DltIngestionResult(
                 status="success",

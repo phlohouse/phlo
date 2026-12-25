@@ -8,7 +8,7 @@ from typing import Any
 
 
 def finite(value: Any) -> Any:
-    """``value`` with infinity and NaN, also inside lists, as words. JSON has no numbers for them."""
+    """Write infinity and NaN in ``value``, also inside lists, as words. JSON has no numbers for them."""
     if isinstance(value, float) and not math.isfinite(value):
         return "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
     if isinstance(value, dict):
@@ -19,7 +19,7 @@ def finite(value: Any) -> Any:
 
 
 def csv_cell(value: Any) -> Any:
-    """``value`` as a file shows it: true and false, and lists and structs as JSON."""
+    """Write ``value`` as a file shows it: true and false, and lists and structs as JSON."""
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, (dict, list, tuple)):

@@ -1,5 +1,6 @@
 """Shared ingestion policies decide from an engine's declared support."""
 
+import pandas as pd
 import pyarrow as pa
 import pytest
 
@@ -12,6 +13,7 @@ from phlo.ingest_policies import (
     apply_arrow_schema_change,
     resolve_ingest_policies,
 )
+from phlo.ingest_policies.pii import make_item_transform
 from phlo.ingest_policies.rejected_rows import (
     RejectedRows,
     rejected_rows_table,
@@ -230,3 +232,25 @@ def test_a_user_who_cannot_read_the_rejected_table_needs_no_mask():
     only = {"users": ["ana"], "tables": ["raw.*"]}
     with pytest.raises(PhloConfigError, match="ana could read"):
         require_rejected_table_protection("raw.people", {"access_policies": [masked, only]})
+
+
+def test_pii_reaches_inside_nested_columns_of_frames_and_arrow_tables():
+    transform = make_item_transform(
+        {"address__city": "redact", "address__geo__lat": "drop", "only__secret": "drop"},
+        b"k" * 32,
+    )
+    rows = [
+        {
+            "id": 1,
+            "address": {"city": "Paris", "geo": {"lat": 1.5, "lon": 2.5}},
+            "only": {"secret": "x"},
+        },
+        {"id": 2, "address": None, "only": {"secret": "y"}},
+    ]
+    address = {"city": "[REDACTED]", "geo": {"lon": 2.5}}
+    arrow = transform(pa.Table.from_pylist(rows))
+    assert arrow.to_pylist() == [{"id": 1, "address": address}, {"id": 2, "address": None}]
+    assert transform(pa.Table.from_pylist(rows).schema.empty_table()).num_rows == 0
+    frame = transform(pd.DataFrame(rows))
+    assert frame["address"].tolist() == [address, None]
+    assert [transform(row)["address"] for row in rows] == [address, None]

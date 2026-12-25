@@ -11,11 +11,12 @@ remember earlier loads. The same value also fixes the table store's write
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from types import GeneratorType
 from typing import Any
 
 import dlt
+import pyarrow as pa
 from dlt.common.libs.pyarrow import py_arrow_to_table_schema_columns
 from dlt.extract.exceptions import DataItemRequiredForDynamicTableHints
 from phlo.capabilities.interfaces import TableSchemaObserver
@@ -27,6 +28,7 @@ from phlo.ingest_policies.schema_change import (
     StorePolicy,
     resolve_store_schema_policy,
 )
+from phlo.operations.arrow_types import conform_table
 
 __all__ = [
     "ON_SCHEMA_CHANGE_VALUES",
@@ -82,6 +84,26 @@ def _ignore_nullability(
         name: {**hint, "nullable": declared.get(name, {}).get("nullable", True)}
         for name, hint in columns.items()
     }
+
+
+def _in_known_widths(known: Any, column_name: Callable[[str], str]) -> Callable[[Any], Any]:
+    """Return the step that gives a data frame's numbers and times the width the table has for them.
+
+    A frame states the width of its own values: a price of 9.99 is a decimal(3, 2).
+    DLT's contract would call that another type than the table's decimal(38, 9).
+    Rows have no widths, and pass through.
+    """
+
+    def convert(item: Any) -> Any:
+        if type(item).__module__.startswith("pandas"):
+            item = pa.Table.from_pandas(item, preserve_index=False)
+        elif isinstance(item, pa.RecordBatch):
+            item = pa.Table.from_batches([item])
+        if not isinstance(item, pa.Table):
+            return item
+        return conform_table(item, known, column_name=column_name)
+
+    return convert
 
 
 def _as_source(dlt_source: Any, name: str, policy: str = "on_schema_change") -> Any:
@@ -167,6 +189,7 @@ def apply_schema_change_policy(
                 message=f"on_schema_change cannot enforce a contract on resource {resource.name!r}",
                 suggestions=["Give the resource a fixed table_name"],
             )
+        resource.add_map(_in_known_widths(known, source.schema.naming.normalize_path))
         resource.apply_hints(schema_contract=contract)
         source.schema.update_table(
             {

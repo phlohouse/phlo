@@ -70,6 +70,7 @@ from phlo.capabilities.specs import IsolatedWriteSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import OnSchemaChange, resolve_ingest_policies
+from phlo.ingest_policies.pii import declared_column_names
 from phlo.ingest_policies.rejected_rows import REJECTED_CHECK_NAME, rejected_table_name
 from phlo.logging import log_event
 from phlo.operations.parquet_validation import ValidationMode
@@ -85,7 +86,11 @@ from phlo_dlt.dlt_helpers import (
     with_load_columns,
 )
 from phlo_dlt.evidence import EVIDENCE_PROVIDER
-from phlo_dlt.executor import DomainQualityValidationError, validate_runtime_options
+from phlo_dlt.executor import (
+    DomainQualityValidationError,
+    domain_check_names,
+    validate_runtime_options,
+)
 from phlo_dlt.pandera_checks import EVIDENCE_PROVIDER as PANDERA_EVIDENCE_PROVIDER
 from phlo_dlt.pandera_checks import (
     PANDERA_CONTRACT_CHECK_NAME,
@@ -171,15 +176,14 @@ def build_ingestion_asset(func: Callable[..., Any], **options: Any) -> AssetSpec
 
 
 def _validate_unique_key_in_schema(unique_key: str, schema: type[Any] | None) -> None:
-    """Validate that the configured unique key exists in the schema annotations.
+    """Validate that the configured unique key is a column the schema declares or inherits.
 
     Raises: PhloConfigError when a schema is provided and `unique_key` is not
-    among its annotations.
+    among its columns.
     """
     if schema is None:
         return
-    annotations = getattr(schema, "__annotations__", {})
-    if unique_key not in annotations:
+    if unique_key not in declared_column_names(schema):
         raise PhloConfigError(
             message=f"unique_key '{unique_key}' not found in schema {schema.__name__}",
             suggestions=[
@@ -666,8 +670,7 @@ def phlo_ingestion(
                     f"{rejected_table_name(table_config.full_table_name)} instead of loaded",
                 )
             )
-        for index, quality_check in enumerate(quality_checks or ()):
-            check_name = getattr(quality_check, "__name__", None) or f"quality_{index}"
+        for check_name in domain_check_names(quality_checks or ()):
             check_specs.append(
                 AssetCheckSpec(
                     name=f"quality_{check_name}",

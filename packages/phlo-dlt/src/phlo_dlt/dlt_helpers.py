@@ -38,11 +38,13 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import os
+import shutil
 import tempfile
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import AsyncIterable, Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
@@ -63,6 +65,7 @@ from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.operations.arrow_types import conform_table, differing_widths
 from phlo.operations.parquet_validation import align_datetime_series
 
 from phlo_dlt import telemetry as dlt_telemetry
@@ -527,6 +530,8 @@ class DltStagingResult:
     elapsed_seconds: float
     load_info: LoadInfo
     source_state: dict[str, Any] | None = None
+    discard: Callable[[], None] = lambda: None
+    """Delete what staging left on disk, once the rows are in the table."""
 
 
 class DltStagingError(RuntimeError):
@@ -557,10 +562,32 @@ def extract_to_parquet(
     pipeline, staging_root = setup_dlt_pipeline(
         pipeline_name=pipeline_name, dataset_name=pipeline_name
     )
+    # A run that was killed can leave extracted rows behind. DLT would load those
+    # and ignore what the source returns now, so every run starts without them.
+    pipeline.abort_packages()
     restore_source_state(pipeline, source_state or {})
     _forget_stored_columns(pipeline)
     staged = stage_to_parquet(log, pipeline, dlt_source, staging_root, allow_empty=allow_empty)
-    return replace(staged, source_state=read_source_state(pipeline))
+    return replace(
+        staged,
+        source_state=read_source_state(pipeline),
+        discard=partial(_discard_staged, pipeline, staged.parquet_paths),
+    )
+
+
+def _discard_staged(pipeline: Any, parquet_paths: list[Path]) -> None:
+    """Delete a finished load's files, which would otherwise pile up run after run.
+
+    That is the staged rows and DLT's own copy of them. Nothing reads either
+    again: the source state is kept beside the project.
+    """
+    folders = {path.parent for path in parquet_paths}
+    folders.update((Path(pipeline.working_dir) / "load" / "loaded").glob("*"))
+    bucket = getattr(pipeline.destination, "config_params", {}).get("bucket_url")
+    if bucket:
+        folders.add(Path(bucket) / pipeline.dataset_name)
+    for folder in folders:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _forget_stored_columns(pipeline: Any) -> None:
@@ -694,6 +721,7 @@ def stage_to_parquet(
             load_info, local_staging_root
         )
         _refuse_child_tables(staged_tables, load_info)
+        _refuse_other_tables(staged_tables, load_info)
         parquet_paths = [path for path in parquet_paths if _has_rows(path)]
         if not parquet_paths and not allow_empty:
             logger.error(
@@ -777,6 +805,24 @@ def _refuse_child_tables(tables: set[str], load_info: Any) -> None:
     )
 
 
+def _refuse_other_tables(tables: set[str], load_info: Any) -> None:
+    """Fail when a source returned rows for several tables.
+
+    phlo writes one table per ingestion asset, so the rows of the others would
+    end up in it too, and overwrite its rows wherever the keys are the same.
+    """
+    if len(tables) <= 1:
+        return
+    names = sorted(tables)
+    logger.error("dlt_stage_to_parquet_several_tables", tables=names)
+    raise DltStagingError(
+        f"The source returned rows for {len(names)} tables ({', '.join(names)}), and an "
+        "ingestion asset loads one. Give each its own asset, and return only its resource "
+        f"from the function: source.with_resources({names[0]!r}).",
+        load_info,
+    )
+
+
 def _dlt_data_type(arrow_type: Any) -> str | None:
     """Return the DLT data type for a pyarrow type, or None to let DLT infer it."""
     import pyarrow as pa
@@ -789,6 +835,7 @@ def _dlt_data_type(arrow_type: Any) -> str | None:
         (pa.types.is_floating, "double"),
         (pa.types.is_timestamp, "timestamp"),
         (pa.types.is_date, "date"),
+        (pa.types.is_time, "time"),
         (pa.types.is_binary, "binary"),
         (pa.types.is_decimal, "decimal"),
     )
@@ -856,7 +903,11 @@ def rows_as_resource(source: Any, table_schema: Any, name: str) -> Any:
     if hasattr(source, "resources") or callable(getattr(source, "apply_hints", None)):
         return source
     frames = (pd.DataFrame, pa.Table, pa.RecordBatch)
-    if isinstance(source, (str, bytes, Mapping)) or not isinstance(source, (Iterable, *frames)):
+    if isinstance(source, Mapping):
+        # An API that answers with one object: one row.
+        source = [source]
+    rows = (Iterable, AsyncIterable, *frames)
+    if isinstance(source, (str, bytes)) or not isinstance(source, rows):
         return source
     if isinstance(source, frames) or not isinstance(table_schema, pa.Schema):
         return dlt.resource(source, name=name)
@@ -870,22 +921,35 @@ def rows_as_resource(source: Any, table_schema: Any, name: str) -> Any:
     return dlt.resource(source, name=name, columns=cast(TTableSchemaColumns, columns))
 
 
-def _is_string_field(dtype: Any) -> bool:
-    """Return whether a Pandera column holds strings, not other Python objects.
+def _hint_for_contract_type(column_dtype: Any) -> str | None:
+    """Return the DLT data type a Pandera column needs, or None to let DLT infer it.
 
-    Pandas reports object dtype (dates, decimals, ``object``) as a string
-    dtype; forcing those to text staged dates as strings the table rejects.
+    DLT infers a column's type from its first value. JSON writes a whole float as
+    ``5`` and a date as text, so without a hint a float column whose first value
+    is whole loses the fractions that follow, and a date column stays text.
     """
-    return pd.api.types.is_string_dtype(dtype) and not pd.api.types.is_object_dtype(dtype)
+    from pandera.engines import pandas_engine
+
+    if isinstance(column_dtype, pandas_engine.Date):
+        return "date"
+    dtype = getattr(column_dtype, "type", column_dtype)
+    # Pandas reports object dtype (dates, decimals, ``object``) as a string
+    # dtype; forcing those to text staged dates as strings the table rejects.
+    if pd.api.types.is_object_dtype(dtype):
+        return None
+    if pd.api.types.is_string_dtype(dtype):
+        return "text"
+    return "double" if pd.api.types.is_float_dtype(dtype) else None
 
 
 def apply_validation_schema_hints(dlt_source: Any, schema_class: type[Any] | None) -> Any:
-    """Apply declared string types as DLT staging hints, preserving caller hints.
+    """Apply declared types as DLT staging hints, preserving caller hints.
 
     A resource's existing ``data_type`` hint takes precedence over the
     validation schema. Unhinted string fields are forced to DLT ``text`` so
     ISO-looking values and leading-zero identifiers remain exact strings in
-    staged Parquet. Timestamp fields are left to DLT's timestamp inference.
+    staged Parquet, float fields to ``double`` and date fields to ``date``.
+    Timestamp fields are left to DLT's timestamp inference.
     """
     if schema_class is None:
         return dlt_source
@@ -893,12 +957,12 @@ def apply_validation_schema_hints(dlt_source: Any, schema_class: type[Any] | Non
     if not callable(to_schema):
         return dlt_source
     schema = to_schema()
-    string_columns = {
-        name
+    declared = {
+        name: data_type
         for name, column in schema.columns.items()
-        if _is_string_field(getattr(column.dtype, "type", column.dtype))
+        if (data_type := _hint_for_contract_type(column.dtype)) is not None
     }
-    if not string_columns:
+    if not declared:
         return dlt_source
 
     resources = getattr(dlt_source, "resources", None)
@@ -916,13 +980,31 @@ def apply_validation_schema_hints(dlt_source: Any, schema_class: type[Any] | Non
             continue
         current_columns = compute_table_schema().get("columns", {})
         hints = {
-            name: {"data_type": "text"}
-            for name in string_columns
+            name: {"data_type": data_type}
+            for name, data_type in declared.items()
             if current_columns.get(name, {}).get("data_type") is None
         }
         if hints:
             apply_hints(columns=hints)
     return dlt_source
+
+
+def conform_to_declared_types(parquet_paths: list[Path], table_schema: Any) -> None:
+    """Rewrite staged columns in the width the asset declares, where no value changes.
+
+    DLT knows one integer, float, decimal and timestamp type, so a declared
+    ``int32``, ``decimal(10, 2)`` or timestamp without a zone never matched what
+    it staged, and the table store refused the first load.
+    """
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    if not isinstance(table_schema, pa.Schema):
+        return
+    for path in parquet_paths:
+        if not differing_widths(pq.read_schema(str(path)), table_schema):
+            continue
+        pq.write_table(conform_table(pq.read_table(str(path)), table_schema), str(path))
 
 
 def _coerce_parquet_to_table_schema(parquet_file: Path, table_schema: Any, table_name: str) -> Path:
