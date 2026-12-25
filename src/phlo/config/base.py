@@ -6,47 +6,27 @@ settings for environment variable loading and validation.
 """
 
 from collections.abc import Mapping
+from typing import ClassVar
 
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 from pydantic_settings.sources import EnvSettingsSource
 
-from phlo.config.env import (
-    parse_project_config_env,
-    project_env_files,
-    resolve_project_root,
-    use_project_root,
-)
-from phlo.config.project_secrets import (
-    ProjectSecretsError,
-    is_managed,
-    read_project_secrets,
-    secrets_form,
-)
+from phlo.config.env import parse_project_config_env, resolve_project_root, use_project_root
+from phlo.config.project_secrets import settings_layers
 
 
-class ProjectSecretsSettingsSource(EnvSettingsSource):
-    """The project's encrypted secrets, decrypted in memory.
+class ProjectFilesSettingsSource(EnvSettingsSource):
+    """The project's generated settings and its secrets, wherever it keeps them.
 
-    Plaintext secrets arrive through the dotenv source like every other
-    layer. Encrypted ones have no plaintext file, so this source supplies them
-    with the precedence the secrets file has: above the other layers, below
-    the process environment.
+    Read by phlo rather than by pydantic, whose reader fills in ``$NAME`` from other
+    variables, so that a password is the same in a setting as in a service.
     """
 
     def _load_env_vars(self) -> Mapping[str, str | None]:
-        phlo_dir = resolve_project_root() / ".phlo"
-        try:
-            if not is_managed(secrets_form(phlo_dir)):
-                return {}
-            secrets = read_project_secrets(phlo_dir)
-        except ProjectSecretsError:
-            # Settings load on import, including for `phlo secrets status` and
-            # `phlo doctor`, which must work on a machine without the key.
-            # Without the secrets layer, a setting that needs a credential is
-            # missing and fails closed; commands that hand credentials to
-            # services read the store directly and name the missing key.
-            return {}
-        return _settings_values(self, secrets)
+        result: dict[str, str | None] = {}
+        for values in settings_layers(resolve_project_root() / ".phlo"):
+            result.update(_settings_values(self, values))
+        return result
 
 
 class ProjectConfigSettingsSource(EnvSettingsSource):
@@ -92,6 +72,9 @@ class BaseConfig(BaseSettings):
 
     """
 
+    # They have an order of their own, so ``source_cache.fall_back_on`` leaves these models out.
+    reads_project_files: ClassVar[bool] = True
+
     model_config = SettingsConfigDict(
         env_file=None,
         case_sensitive=False,
@@ -108,7 +91,7 @@ class BaseConfig(BaseSettings):
         """
         project_root = resolve_project_root(_project_root)
         with use_project_root(project_root):
-            super().__init__(_env_file=project_env_files(project_root), **values)
+            super().__init__(**values)
 
     @classmethod
     def settings_customise_sources(
@@ -123,7 +106,7 @@ class BaseConfig(BaseSettings):
         return (
             init_settings,
             env_settings,
-            ProjectSecretsSettingsSource(settings_cls),
+            ProjectFilesSettingsSource(settings_cls),
             dotenv_settings,
             ProjectConfigSettingsSource(settings_cls),
             file_secret_settings,

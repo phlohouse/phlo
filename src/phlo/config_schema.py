@@ -67,6 +67,8 @@ def validate_environment_targets(targets: dict[str, EnvironmentTarget]) -> None:
 class ApiAuthorizationConfig(BaseModel):
     """Authorization configuration for phlo-api."""
 
+    model_config = ConfigDict(extra="forbid")
+
     backend: str | None = Field(
         default=None,
         description="Authorization backend capability name.",
@@ -101,6 +103,8 @@ class ApiAuthorizationConfig(BaseModel):
 
 class ApiConfig(BaseModel):
     """Top-level phlo-api configuration."""
+
+    model_config = ConfigDict(extra="forbid")
 
     authorization: ApiAuthorizationConfig | None = Field(
         default=None,
@@ -447,6 +451,8 @@ class ServiceConfig(ServiceOverride):
 class NetworkConfig(BaseModel):
     """Docker network configuration."""
 
+    model_config = ConfigDict(extra="forbid")
+
     name: str | None = Field(
         default=None,
         description="Network name. If None, uses docker compose default.",
@@ -459,6 +465,8 @@ class NetworkConfig(BaseModel):
 
 class InfrastructureConfig(BaseModel):
     """Infrastructure configuration section from phlo.yaml."""
+
+    model_config = ConfigDict(extra="forbid")
 
     container_backend: Literal["docker", "podman", "auto", "none"] = Field(
         default="docker",
@@ -531,6 +539,12 @@ class InfrastructureConfig(BaseModel):
             raise ValueError(
                 "container_naming_pattern must contain at least {project} or {service}"
             )
+        try:
+            v.format(project="project", service="service")
+        except (KeyError, IndexError, ValueError) as exc:
+            raise ValueError(
+                "container_naming_pattern can name {project} and {service} only"
+            ) from exc
         return v
 
     def get_service(self, service_key: str) -> ServiceConfig | None:
@@ -1363,6 +1377,8 @@ class ProjectConfig(BaseModel):
 
     model_config = ConfigDict(extra="allow")
     name: str | None = None
+    # Variables for phlo and its services, by name.
+    env: dict[str, Any] | None = None
     # Whose midnight starts a day, and whose clock schedules go by.
     timezone: str = "UTC"
     # What runs by itself, and what happens after a run was missed.

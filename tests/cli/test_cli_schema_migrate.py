@@ -156,15 +156,16 @@ def test_resolve_migrator_prefers_explicit_schema_migrator_default(monkeypatch) 
     ("installed", "configured_migrator", "table_store", "expected_message"),
     [
         (["iceberg"], "delta", None, "Configured schema migrator 'delta' is not registered"),
+        (["delta"], None, "ducklake", "Tables in ducklake have no schema migrations"),
         (["delta", "iceberg"], None, None, "Multiple schema migrators are registered"),
         (
             ["delta", "iceberg"],
             None,
             "delta_lake",
-            "does not match any registered schema migrator",
+            "Tables in delta_lake have no schema migrations",
         ),
     ],
-    ids=["configured-missing", "ambiguous", "table-store-mismatch"],
+    ids=["configured-missing", "only-another-store", "ambiguous", "table-store-mismatch"],
 )
 def test_resolve_migrator_requires_unambiguous_selection(
     monkeypatch, installed, configured_migrator, table_store, expected_message
@@ -277,9 +278,8 @@ def test_schema_migrate_export_contract_writes_default_path(monkeypatch, tmp_pat
     [
         (("delta", "iceberg"), None, "iceberg"),
         (("delta", "iceberg"), "delta", "delta"),
-        (("delta",), None, "delta"),
     ],
-    ids=["table-store-fallback", "explicit-precedence", "singleton-fallback"],
+    ids=["table-store-fallback", "explicit-precedence"],
 )
 def test_export_contract_records_the_migrator_that_built_its_plan(
     monkeypatch, tmp_path, installed, explicit_migrator, expected_migrator

@@ -298,3 +298,30 @@ def test_a_wrong_phlo_yaml_value_is_named_without_a_traceback(
     assert "wap.enabled" in shown
     assert "Traceback" not in shown
     assert "Unexpected command failure" not in shown
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("format_version: 99\n", "Install a newer phlo"),
+        ("api:\n  audti: true\n", "api -> audti"),
+        ("infrastructure:\n  memory_limit: false\n", "memory_limit"),
+        ("infrastructure:\n  container_naming_pattern: '{project}-{name}'\n", "{service} only"),
+        ("env: [A]\n", "env"),
+    ],
+)
+def test_validate_finds_settings_that_would_be_ignored(tmp_path, monkeypatch, text, said) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(text)
+    result = CliRunner().invoke(config_group, ["validate"])
+    assert result.exit_code == 1
+    assert said in result.output
+
+
+def test_validate_warns_about_a_misspelled_block(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text("infrastructure: {}\nretentions: {}\nmy_package: {}\n")
+    result = CliRunner().invoke(config_group, ["validate", "--json"])
+    assert json.loads(result.output)["warnings"] == [
+        "phlo has no setting called retentions. Did you mean retention?"
+    ]

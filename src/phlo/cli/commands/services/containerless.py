@@ -216,7 +216,7 @@ def check_add(names: list[str]) -> ServiceChange:
         raise click.ClickException("Specify a service name.")
     names = _named(names)
     known = ServiceDiscovery().discover()
-    changed = with_added(project_settings(Path.cwd()), names)
+    changed = with_added(project_settings(Path.cwd()), names, known)
     if missing := [name for name in names if name not in known]:
         return ServiceChange(
             packages=packages_of(missing),
@@ -287,7 +287,9 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
         names = _named(names)
         added = set(installed_packages()) - installed
         config = project_settings(root)
-        change, stack = _change(with_added(config, names), starting=names)
+        change, stack = _change(
+            with_added(config, names, ServiceDiscovery().discover()), starting=names
+        )
         if added:
             again = container_tools.restarts(
                 root, stack, stack, set(processes.running(root)), packages=True

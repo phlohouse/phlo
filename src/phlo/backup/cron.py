@@ -8,6 +8,7 @@ same thing in phlo.yaml, a crontab and the schedule status.
 
 from __future__ import annotations
 
+import calendar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, tzinfo
 
@@ -24,6 +25,9 @@ _SHORTHANDS = {
 _SEARCH_LIMIT = timedelta(days=366 * 5)
 # Longer than any clock change, so a search started this far off cannot miss a run.
 _CLOCK_CHANGE = timedelta(hours=3)
+
+
+_LONGEST_MONTH = {month: calendar.monthrange(2024, month)[1] for month in range(1, 13)}
 
 
 class CronError(ValueError):
@@ -195,6 +199,8 @@ def parse(expression: str) -> CronSchedule:
     parsed = [_parse_field(value, *spec) for value, spec in zip(fields[:4], _FIELDS, strict=True)]
     weekdays, any_weekday = _parse_field(fields[4], *_DOW)
     weekdays = frozenset(day % 7 for day in weekdays)
+    if any_weekday and min(parsed[2][0]) > max(_LONGEST_MONTH[month] for month in parsed[3][0]):
+        raise CronError(f"{expression!r} never runs: no such month has that day")
     return CronSchedule(
         expression=text,
         minutes=parsed[0][0],

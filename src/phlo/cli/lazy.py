@@ -95,6 +95,10 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
+#: In ``Context.meta``: the command someone typed, with all its words.
+COMMAND_LINE = "phlo_command_line"
+
+
 class LazyPhloGroup(PhloGroup):
     """Resolve built-ins individually and discover extensions on a lookup miss."""
 
@@ -105,6 +109,11 @@ class LazyPhloGroup(PhloGroup):
         self.load_plugins: Callable[[], None] | None = None
         # Loads only the extensions known to provide a command, before the full scan.
         self.load_plugins_for: Callable[[str], None] | None = None
+
+    def invoke(self, ctx: click.Context) -> object:
+        # Click has taken the words apart by the time the group's own function runs.
+        ctx.meta[COMMAND_LINE] = [*ctx._protected_args, *ctx.args]
+        return super().invoke(ctx)
 
     def list_commands(self, ctx: click.Context) -> list[str]:
         return sorted(set(self.commands) | self.lazy_commands.keys() | self.plugin_help().keys())

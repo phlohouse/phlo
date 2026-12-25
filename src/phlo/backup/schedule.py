@@ -55,6 +55,10 @@ class ScheduleError(RuntimeError):
     """The schedule could not be installed or read; the message says what to do."""
 
 
+class NoCronError(ScheduleError):
+    """This computer has no cron, so nothing is scheduled with it either."""
+
+
 @dataclass(frozen=True, slots=True)
 class HostJob:
     """A phlo command that the host's scheduler runs for one project."""
@@ -87,7 +91,7 @@ def _read_crontab(run: Callable[..., subprocess.CompletedProcess[str]]) -> list[
     try:
         completed = run(["crontab", "-l"], capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
-        raise ScheduleError(
+        raise NoCronError(
             "this computer has no cron, which starts work at a set time. Install it, for "
             "example with `apt install cron`, or have another scheduler run `phlo backup run`"
         ) from exc
@@ -278,7 +282,10 @@ def remove(
             check=False,
         )
         return completed.returncode == 0
-    lines = _read_crontab(run)
+    try:
+        lines = _read_crontab(run)
+    except NoCronError:
+        return False
     kept = [line for line in lines if not _is_ours(line, project_dir, job)]
     if len(kept) == len(lines):
         return False

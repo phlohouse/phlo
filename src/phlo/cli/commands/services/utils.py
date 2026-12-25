@@ -1617,7 +1617,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         # observer running, Dagster containers send it their events. It is
         # rendered in every stack, so being in the file does not mean it runs.
         env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
-    existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
+    existing_env_local = read_project_secrets(phlo_dir, as_written=True)
 
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
     try:
@@ -1688,7 +1688,7 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
     env_file.parent.mkdir(parents=True, exist_ok=True)
     env_file.write_text(stack.env, encoding="utf-8")
     if is_managed(secrets_form(phlo_dir)):
-        write_project_secrets(phlo_dir, parse_dotenv(stack.env_local, strip_quotes=False))
+        write_project_secrets(phlo_dir, parse_dotenv(stack.env_local))
     else:
         with recording_changes(phlo_dir):
             write_sensitive_file(env_secrets_path(phlo_dir), stack.env_local)

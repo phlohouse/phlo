@@ -302,6 +302,13 @@ def apply_transform(project_dir: Path, transform: str) -> None:
         _with_env(text, "PHLO_TRANSFORMATION_PROVIDER", "phlo-transform"), encoding="utf-8"
     )
     (project_dir / "phlo.toml").write_text(PHLO_TRANSFORM_WORKSPACE, encoding="utf-8")
+    from phlo.cli.templates._readme import DBT_README_LINE, TRANSFORM_README_LINE
+
+    readme = project_dir / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8").replace(DBT_README_LINE, TRANSFORM_README_LINE),
+        encoding="utf-8",
+    )
     models = project_dir / "transforms"
     models.mkdir(exist_ok=True)
     (models / ".gitkeep").write_text("", encoding="utf-8")

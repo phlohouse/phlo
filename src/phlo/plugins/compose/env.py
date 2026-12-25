@@ -3,16 +3,18 @@
 Non-secret defaults go to `.env`; secrets and local overrides go to
 `.env.local` with freshly generated secret material for new variables.
 Values are normalized to strings (None becomes empty, bools become
-true/false) before rendering.
+true/false, lists and mappings JSON) before rendering.
 """
 
 import base64
+import json
 import re
 import secrets
 from collections.abc import Mapping
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
+from phlo.config.dotenv import value_of
 from phlo.plugins.discovery.services import ServiceDefinition
 
 
@@ -25,12 +27,24 @@ def _default_package_version(package: str) -> str:
 
 
 def normalize_env_value(value: Any) -> str:
-    """Serialize a value for `.env` output; None becomes empty, bools lowercase true/false."""
+    """Serialize a value for `.env` output; None becomes empty, bools, lists and mappings JSON."""
     if value is None:
         return ""
-    if isinstance(value, bool):
-        return "true" if value else "false"
+    if isinstance(value, bool | list | dict):
+        return json.dumps(value, default=str)
     return str(value)
+
+
+def _setting_text(value: str) -> str:
+    """What to write after ``NAME=`` for a value of ``env:``.
+
+    Quoted only where a reader of the file would cut or change it. Compose still fills in
+    ``${NAME}``, as it does without quotes.
+    """
+    if value_of(value) == value and value == value.strip():
+        return value
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    return f'"{escaped}"'
 
 
 def normalize_env_overrides(env_overrides: dict[str, Any]) -> dict[str, str]:
@@ -118,7 +132,7 @@ def render_env(
         if extra_overrides:
             lines.append("# Project Overrides")
             for key in sorted(extra_overrides):
-                lines.append(f"{key}={extra_overrides[key]}")
+                lines.append(f"{key}={_setting_text(extra_overrides[key])}")
             lines.append("")
 
     if include_secrets:
@@ -211,7 +225,11 @@ def _render_env_variable(
         default = _default_package_version(str(package_name))
     elif var_name == "PHLO_VERSION" and not default:
         default = _default_package_version("phlo")
-    value = overrides.get(var_name, normalize_env_value(default))
+    value = (
+        _setting_text(overrides[var_name])
+        if var_name in overrides
+        else normalize_env_value(default)
+    )
     if is_secret and var_name in existing_values:
         value = existing_values[var_name]
     elif is_secret and var_name not in overrides and var_config.get("generate", True) is not False:

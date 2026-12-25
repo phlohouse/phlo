@@ -110,6 +110,10 @@ def _resolve_migrator() -> SchemaMigrationSpec:
         selected = migrators_by_name.get(default_table_store)
         if selected is not None:
             return selected
+        raise click.ClickException(
+            f"Tables in {default_table_store} have no schema migrations to plan or apply. A load "
+            "changes their columns itself when the asset sets on_schema_change."
+        )
 
     if len(migrators) == 1:
         return migrators[0]
@@ -120,10 +124,6 @@ def _resolve_migrator() -> SchemaMigrationSpec:
         "Multiple schema migrators are registered and none was selected.",
         "Configure `schema_migrator` directly or set a matching default `table_store`.",
     ]
-    if default_table_store:
-        details.append(
-            f"Configured table_store '{default_table_store}' does not match any registered schema migrator."
-        )
     details.append(f"Available schema migrators: {available}")
     if table_store_options:
         details.append(f"Available table stores: {table_store_options}")

@@ -6,7 +6,7 @@ authorization, printing next steps or a machine-readable JSON envelope.
 
 from __future__ import annotations
 
-import sys
+import re
 from pathlib import Path
 
 import click
@@ -17,13 +17,17 @@ from phlo.cli.commands.plugin.utils import (
     console,
     create_plugin_package,
 )
-from phlo.cli.output import json_envelope
+from phlo.cli.contract import PhloCommand
+from phlo.cli.output import json_envelope, user_error
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 
+# A package, a module and a class are named after the plugin, so it must suit all three.
+_NAME = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*")
 
-@click.command(name="create")
+
+@click.command(name="create", cls=PhloCommand)
 @click.argument("plugin_name")
 @click.option(
     "--type",
@@ -63,10 +67,13 @@ def create_cmd(plugin_name: str, plugin_type: str, path: str | None, output_json
         plugin_type = SCAFFOLD_TYPE_MAP.get(plugin_type, plugin_type)
 
         # Validate plugin name
-        if not plugin_name or not all(c.isalnum() or c in "-_" for c in plugin_name):
+        if not _NAME.fullmatch(plugin_name):
             logger.warning("plugin_create_validation_failed", reason="invalid_name")
-            console.print("[red]Invalid plugin name. Use alphanumeric characters, - and _[/red]")
-            sys.exit(1)
+            raise user_error(
+                f"Invalid plugin name '{plugin_name}'. Start with a letter from A to Z, then use "
+                "letters and digits with single - or _ between them, such as my-source.",
+                reason_code="invalid_plugin_name",
+            )
 
         # Determine output path
         if not path:
@@ -77,8 +84,10 @@ def create_cmd(plugin_name: str, plugin_type: str, path: str | None, output_json
             logger.warning(
                 "plugin_create_validation_failed", reason="path_exists", path=str(plugin_path)
             )
-            console.print(f"[red]Path already exists: {path}[/red]")
-            sys.exit(1)
+            raise user_error(
+                f"Path already exists: {path}. Choose another folder with --path.",
+                reason_code="path_exists",
+            )
 
         # Create plugin package structure
         create_plugin_package(
@@ -116,9 +125,8 @@ def create_cmd(plugin_name: str, plugin_type: str, path: str | None, output_json
         for index, step in enumerate(next_steps, start=1):
             console.print(f"  {index}. {step}")
 
-    except SystemExit:
-        raise
-    except Exception as e:
+    except OSError as e:
         logger.exception("plugin_create_failed", plugin_name=plugin_name, plugin_type=plugin_type)
-        console.print(f"[red]Error creating plugin: {e}[/red]")
-        sys.exit(1)
+        raise user_error(
+            f"Could not write the plugin to {path}: {e}", reason_code="plugin_create_failed"
+        ) from e

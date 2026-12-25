@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +13,7 @@ import click
 from phlo.cli.commands.services.common import load_compose_services, run_compose
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
+from phlo.cli.output import user_error
 from phlo.logging import get_logger
 from phlo.runs.recorder import Asked
 
@@ -27,6 +28,17 @@ def rendered_services(phlo_dir: Path) -> dict[str, Any]:
     """The services in the project's Compose file; none before there is one."""
     compose_file = phlo_dir / "docker-compose.yml"
     return load_compose_services(compose_file) if compose_file.is_file() else {}
+
+
+def require_rendered(phlo_dir: Path, names: Iterable[str]) -> None:
+    """Refuse a name that is no service of this project, before Compose does in its own words."""
+    known = rendered_services(phlo_dir)
+    if known and (unknown := [name for name in names if name not in known]):
+        raise user_error(
+            f"This project has no service called {', '.join(unknown)}.",
+            run="phlo services list",
+            reason_code="unknown_service",
+        )
 
 
 def running_services(phlo_dir: Path, project_name: str) -> list[str]:

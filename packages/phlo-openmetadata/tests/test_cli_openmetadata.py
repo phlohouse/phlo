@@ -122,7 +122,7 @@ def test_health_fails_cleanly_when_database_name_cannot_be_resolved():
     assert result.exit_code == 1
     assert "No query engine capability is available." not in result.output
     assert "Error: OpenMetadata database is not configured" in result.output
-    assert "Run: phlo openmetadata health" in result.output
+    assert "Set OPENMETADATA_DATABASE_NAME" in result.output
 
 
 def test_health_fails_cleanly_when_service_type_cannot_be_resolved():
@@ -147,7 +147,7 @@ def test_health_fails_cleanly_when_service_type_cannot_be_resolved():
     assert result.exit_code == 1
     assert "does not declare service_type metadata" not in result.output
     assert "Error: OpenMetadata service type is not configured" in result.output
-    assert "Run: phlo openmetadata health" in result.output
+    assert "Set OPENMETADATA_SERVICE_TYPE" in result.output
 
 
 def _health_settings() -> Mock:

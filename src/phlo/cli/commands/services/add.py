@@ -48,7 +48,11 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
 from phlo.cli.settings_files import write_settings
-from phlo.config.project import clear_config_cache, runs_without_containers
+from phlo.config.project import (
+    clear_config_cache,
+    get_enabled_disabled_service_names,
+    runs_without_containers,
+)
 from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -207,7 +211,7 @@ def check_add(
     change, _ = plan_change(
         ServiceDiscovery(),
         config,
-        with_added(config, names),
+        with_added(config, names, ServiceDiscovery().discover()),
         phlo_dir,
         starting=names,
         running=running_services(phlo_dir, get_project_name()),
@@ -255,7 +259,7 @@ def _add_services(
         project_name = get_project_name()
         running = running_services(phlo_dir, project_name)
         discovery = ServiceDiscovery()
-        changed = with_added(config, names)
+        changed = with_added(config, names, discovery.discover())
         change, stack = plan_change(
             discovery, config, changed, phlo_dir, starting=names, running=running
         )
@@ -292,6 +296,9 @@ def _add_services(
         click.echo(f"Added profiles: {', '.join(asked.profiles)}")
     if asked.services:
         click.echo(f"Added services: {', '.join(asked.services)}")
+    again = set(get_enabled_disabled_service_names(config)[1]) - set(names)
+    if again := sorted(again - set(get_enabled_disabled_service_names(changed)[1])):
+        click.echo(f"On again, because they are needed: {', '.join(again)}")
     _explain_external_services(asked.services, all_services)
     if no_start:
         return result

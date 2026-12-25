@@ -511,7 +511,7 @@ class BundledStackHarness:
         """Return project environment layers with later local files taking precedence."""
         phlo_dir = self.project_dir / ".phlo"
         env_vars: dict[str, str] = {}
-        for _, values in project_env_layers(phlo_dir, strip_quotes=True):
+        for _, values in project_env_layers(phlo_dir):
             env_vars.update(values)
         return env_vars
 
