@@ -285,7 +285,7 @@ def test_effect_authority_failures_recovery_and_concurrent_delivery(incident_db,
     )
     assert response.status_code == 200, response.text
     effect = response.json()["effects"][0]
-    assert set(effect) == {"id", "kind", "status", "attempts", "error"}
+    assert set(effect) == {"id", "kind", "status", "attempts", "error", "schedules"}
     assert effect["id"] == created.effects[0].id
     assert effect["kind"] == "notification"
     assert effect["status"] == "failed"
@@ -350,13 +350,16 @@ def test_effect_authority_failures_recovery_and_concurrent_delivery(incident_db,
             name="parity", provider=DefaultAuthorizationPolicyBackend(policies=denied)
         ),
     )
-    with pytest.raises(HTTPException) as error:
-        create(subject="mallory", notify_qa=True)
-    assert error.value.status_code == 403
-    assert len(incidents.list_incidents(request(), "prod").items) == 1
+    refused = create(subject="mallory", notify_qa=True)
+    assert [(item.status, item.attempts, item.error) for item in refused.effects] == [
+        ("failed", 0, "Your account may not send alerts.")
+    ]
+    # Nobody who may send it asked for it, so the worker must not send it either.
     with incidents._transaction() as connection, connection.cursor() as cur:
-        cur.execute("SELECT count(*) FROM phlo.incident_command WHERE actor='mallory'")
-        assert cur.fetchone()[0] == 0
+        cur.execute("UPDATE phlo.incident_effect SET updated_at=now()-interval '1 hour'")
+    incidents.dispatch_incident_effects(None, env="prod", incident_id=refused.id)
+    incidents.dispatch_incident_effects(request("mallory"), env="prod", incident_id=refused.id)
+    assert len(deliveries) == 1
 
 
 @pytest.mark.integration
@@ -478,6 +481,7 @@ def test_pause_outbox_uses_scoped_graph_and_real_schedule_consumer(incident_db, 
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
     created = create(pause_downstream=True)
     assert created.effects[0].status == "delivered"
+    assert created.effects[0].schedules == ["daily"]
     assert mutations == ["prod_loc:daily"]
     assert state == {"prod_loc": "STOPPED", "stage_loc": "RUNNING"}
     with incidents._transaction() as connection, connection.cursor() as cur:
@@ -503,16 +507,31 @@ def test_pause_outbox_uses_scoped_graph_and_real_schedule_consumer(incident_db, 
             name="parity", provider=DefaultAuthorizationPolicyBackend(policies=denied)
         ),
     )
-    with pytest.raises(HTTPException) as error:
-        create(subject="mallory", pause_downstream=True)
-    assert error.value.status_code == 403
-    assert len(incidents.list_incidents(request(), "prod").items) == 1
+    refused = create(subject="mallory", pause_downstream=True)
+    assert [(item.status, item.error) for item in refused.effects] == [
+        ("failed", "Your account may not pause these schedules.")
+    ]
+    assert len(mutations) == 1
 
 
 @pytest.mark.integration
-def test_unconfigured_notification_fails_before_persistence(incident_db):
+def test_an_alert_with_nowhere_to_go_does_not_stop_the_incident(incident_db):
     get_capability_registry().clear("alert_sink")
-    with pytest.raises(HTTPException) as error:
-        create(notify_qa=True)
-    assert error.value.status_code == 503
-    assert incidents.list_incidents(request(), "prod").items == []
+    created = create(notify_qa=True)
+    assert [(item.status, item.error) for item in created.effects] == [
+        ("failed", "No place is set up where alerts for QA go.")
+    ]
+
+    class Sink:
+        def send_alert(self, **payload):
+            return True
+
+    register_capability("alert_sink", AlertSinkSpec(name="qa", provider=Sink()))
+    again = incidents.update_incident(
+        request(),
+        created.id,
+        incidents.IncidentUpdate(version=created.version, retry_effects=True),
+        "again",
+        "prod",
+    )
+    assert [(item.status, item.attempts) for item in again.effects] == [("delivered", 1)]

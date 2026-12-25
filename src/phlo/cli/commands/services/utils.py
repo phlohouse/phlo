@@ -1317,6 +1317,8 @@ _OPERATE_ACTIONS = (
     "dataset.write",
     "object.write",
     "run.manage",
+    # Sending what an incident tells people about.
+    "service.manage",
 )
 
 

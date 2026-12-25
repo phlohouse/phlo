@@ -564,9 +564,11 @@ def _run(row: Any, location: str, ref: str) -> Run | None:
             for tag in row["tags"]
             if tag["key"]
             in {
+                "dagster/partition",
                 "dagster/schedule_name",
                 "dagster/sensor_name",
                 "phlo/operation",
+                "phlo/partition",
                 "phlo/project_id",
                 "phlo/run_id",
                 "phlo/attempt",

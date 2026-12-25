@@ -29,6 +29,7 @@ from pydantic import AwareDatetime, Field
 from phlo_api import lookup
 from phlo_api.activity import (
     LISTED_TABLES,
+    OVER,
     USUAL_AT_LEAST,
     USUAL_RUNS,
     ActivityBucket,
@@ -36,6 +37,7 @@ from phlo_api.activity import (
     FailureReason,
     Grid,
     Hours,
+    MissingPart,
     ReasonDetail,
     ReasonTable,
     RunState,
@@ -45,6 +47,7 @@ from phlo_api.activity import (
     TableStanding,
     downstream,
     failure_reasons,
+    missing_parts,
     read_scene,
 )
 from phlo_api.api import operation_controls, v1_jobs
@@ -310,7 +313,9 @@ async def v1_activity_tables(
     return StandingTables(env=env, total=len(found), items=found[:limit])
 
 
-def _reason_table(scene: Scene, asset: str, stop: Stop, uses: int) -> ReasonTable:
+def _reason_table(
+    scene: Scene, asset: str, stop: Stop, missing: dict[str, Stop], uses: int
+) -> ReasonTable:
     known = scene.tables.get(asset)
     return ReasonTable(
         asset_id=asset,
@@ -320,6 +325,10 @@ def _reason_table(scene: Scene, asset: str, stop: Stop, uses: int) -> ReasonTabl
         run_id=stop.seen.run.run_id,
         failed_at=stop.seen.moment,
         last_worked_at=scene.updated_at(asset) if known else scene.last_worked.get(asset),
+        missing=[
+            MissingPart(partition=partition, run_id=part.seen.run.run_id)
+            for partition, part in missing.items()
+        ],
         layer=known.layer if known else None,
         description=known.description if known else None,
         uses=uses,
@@ -338,12 +347,13 @@ async def v1_activity_reason(
     if match is None:
         raise NotFoundError("Nothing failed for this reason in the chosen time.")
     reason, stops = match
-    standing = {asset for asset, stop in stops.items() if stop.state != "recovered"}
+    parts = scene.parts[reason_id]
+    standing = {asset for asset, stop in stops.items() if stop.state not in OVER}
     uses, next_at = await asyncio.gather(
         lookup.uses(scene.tables, env, target), next_load(request, env, standing, allowed)
     )
     tables = [
-        _reason_table(scene, asset, stop, uses[asset])
+        _reason_table(scene, asset, stop, missing_parts(parts, asset), uses[asset])
         for asset, stop in sorted(stops.items(), key=lambda item: (-uses[item[0]], item[0]))
     ]
     columns = Grid.over(scene)
@@ -353,7 +363,7 @@ async def v1_activity_reason(
         if asset in scene.tables and scene.standing(asset) in {"up_to_date", "late"}
     ]
     retry = {
-        stop.seen.run.run_id: None for stop in stops.values() if stop.state in {"failed", "held"}
+        stop.seen.run.run_id: None for stop in parts.values() if stop.state in {"failed", "held"}
     } | {job.run_id: None for job in reason.jobs if job.state == "failed"}
     return ReasonDetail(
         **reason.model_dump(),
@@ -538,7 +548,7 @@ def _activity_run(scene: Scene, seen: SeenRun) -> ActivityRun:
         table_count=len(seen.tables),
         file_count=scene.files(seen.tables),
         teams=scene.teams(seen.tables),
-        partition=seen.record.partition if seen.record else None,
+        partition=seen.partition,
         reason_id=reason.id if reason else None,
         reason=reason.title if reason else None,
     )

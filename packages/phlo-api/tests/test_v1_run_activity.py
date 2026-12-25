@@ -116,6 +116,7 @@ class Lakehouse:
         *,
         failed: str = "",
         assets: tuple[tuple[str, ...], ...] | None = None,
+        day: str = "",
     ) -> None:
         """Place a run of ``asset``; ``assets`` is what the orchestrator says it is for."""
         at = NOW - timedelta(minutes=minutes_ago)
@@ -127,6 +128,11 @@ class Lakehouse:
                 started_at=at,
                 ended_at=at + timedelta(seconds=1),
                 assets=((asset,),) if assets is None else assets,
+                tags={
+                    "phlo/ref": "main",
+                    "environment": "prod",
+                    **({"phlo/partition": day} if day else {}),
+                },
             )
         )
         if failed:
@@ -222,8 +228,8 @@ def test_one_source_that_is_down_is_one_reason(lakehouse) -> None:
         ("The column clicks is missing", 1, 1),
     ]
     assert found["reasons"][0]["teams"] == [
-        {"team": "shop", "count": 3, "files": 0},
-        {"team": "finance", "count": 1, "files": 0},
+        {"team": "shop", "count": 3, "files": 0, "names": ["shop_0", "shop_1", "shop_2"]},
+        {"team": "finance", "count": 1, "files": 0, "names": ["finance_0"]},
     ]
     assert found["tables"]["stopped"] == 5
     assert found["complete"] is True
@@ -243,6 +249,78 @@ def test_a_table_that_loaded_since_is_not_held_up_any_more(lakehouse) -> None:
         "shop_1": "failed",
     }
     assert detail["retry_run_ids"] == ["s1"]
+
+
+def _by_day(house: Lakehouse) -> None:
+    """Have every table load one day at a time."""
+    listed = house.list_assets
+
+    async def daily() -> list[OrchestratorAsset]:
+        return [replace(asset, partition_kind="daily") for asset in await listed()]
+
+    house.model.list_assets = daily
+
+
+def test_another_day_does_not_make_up_for_a_failed_one(lakehouse) -> None:
+    http, house = lakehouse
+    _by_day(house)
+    for number, day in enumerate(("2025-03-10", "2025-03-11", "2025-03-12")):
+        house.ran(f"bad{number}", "shop_0", 50, failed=DOWN.format("0"), day=day)
+    house.ran("other-day", "shop_0", 30, day="2025-03-09")
+    house.ran("made-up-for", "shop_0", 20, day="2025-03-11")
+
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["recovered_count"]) == (1, 0)
+    assert (reason["missing"], reason["missing_count"]) == (["2025-03-10", "2025-03-12"], 2)
+    detail = _get(http, f"run-activity/reasons/{reason['id']}")
+    assert detail["retry_run_ids"] == ["bad0", "bad2"]
+    assert detail["tables"][0]["missing"] == [
+        {"partition": "2025-03-10", "run_id": "bad0"},
+        {"partition": "2025-03-12", "run_id": "bad2"},
+    ]
+
+    house.ran("bad0-again", "shop_0", 10, day="2025-03-10")
+    house.ran("bad2-again", "shop_0", 10, day="2025-03-12")
+    activity.forget()
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["recovered_count"]) == (0, 1)
+    assert reason["missing"] == []
+
+
+def test_failing_for_another_reason_is_not_working_again(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("down", "shop_0", 40, failed=DOWN.format("0"))
+    house.ran("column", "shop_0", 30, failed="column clicks is missing")
+
+    def counts() -> dict[str, tuple[int, int, int]]:
+        return {
+            reason["title"]: (
+                reason["stopped_count"],
+                reason["replaced_count"],
+                reason["recovered_count"],
+            )
+            for reason in _get(http, "run-activity")["reasons"]
+        }
+
+    assert counts() == {
+        "shop-db did not answer": (0, 1, 0),
+        "The column clicks is missing": (1, 0, 0),
+    }
+    activity.forget()
+    house.ran("good", "shop_0", 10)
+    assert counts() == {
+        "shop-db did not answer": (0, 0, 1),
+        "The column clicks is missing": (0, 0, 1),
+    }
+
+
+def test_a_table_that_failed_again_is_not_being_loaded_while_its_run_goes_on(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("bad", "shop_0", 30, failed=DOWN.format("0"))
+    house.ran("on", "shop_0", 5, failed=DOWN.format("0"), assets=(("shop_0",), ("shop_1",)))
+    house.runs[-1] = replace(house.runs[-1], status="STARTED", ended_at=None)
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["retrying_count"]) == (1, 0)
 
 
 def test_what_is_no_longer_in_the_project_is_not_held_up(lakehouse) -> None:
