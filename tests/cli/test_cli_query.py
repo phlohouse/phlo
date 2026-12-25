@@ -133,3 +133,14 @@ def test_sql_reaches_the_client_service_as_one_argument(engine: Engine, monkeypa
     result = _run("--env", "prod", "--", "-- top orders\nselect 1")
     assert result.exit_code == 0, result.output
     assert sent == [(["query"], ["--env", "prod", "--", "-- top orders\nselect 1"])]
+
+
+def test_a_user_without_a_name_can_query(engine: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A container runs commands under a number that has no name there."""
+
+    def nameless() -> str:
+        raise OSError("No username set in the environment")
+
+    monkeypatch.setattr("getpass.getuser", nameless)
+    result = _run("select day from marts.orders", "--json")
+    assert result.exit_code == 0, result.output
