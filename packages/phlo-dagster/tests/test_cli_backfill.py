@@ -10,26 +10,29 @@ management.
 import contextlib
 import errno
 import json
+import os
 import shlex
+import signal
 import sys
+import threading
+import time
 from contextlib import nullcontext
 from datetime import datetime
+from itertools import pairwise
 from pathlib import Path
-from subprocess import CompletedProcess
 from types import SimpleNamespace
 from unittest.mock import ANY, patch
 
 import click
 import pytest
 from click.testing import CliRunner
+from phlo.cli.backfill import days_to_build
 from phlo.cli.infrastructure.container_backend import DockerBackend, PodmanBackend
 from phlo.plugins.compose.secret_env import with_secret_env
 from rich.console import Console
 
 from phlo_dagster.cli_backfill import (
-    _generate_partition_dates,
     _run_backfill,
-    _validate_partition_dates,
     backfill,
 )
 
@@ -123,9 +126,9 @@ def test_container_backfill_preserves_command_environment(
 
     def run_command(cmd, **kwargs):
         commands.append(cmd)
-        return CompletedProcess(cmd, 0, stdout="", stderr="")
+        return 0, ""
 
-    monkeypatch.setattr(cli_backfill.subprocess, "run", run_command)
+    monkeypatch.setattr(cli_backfill._Launches, "run", lambda _self, cmd: run_command(cmd))
     result = CliRunner().invoke(
         backfill,
         ["orders", "--partitions", "2026-02-03"] + (["--dry-run"] if dry_run else []),
@@ -312,26 +315,26 @@ class TestBackfillDateGeneration:
 
     def test_generate_single_day(self):
         """Generate partition for a single day."""
-        dates = _generate_partition_dates("2024-01-01", "2024-01-01")
+        dates = days_to_build("2024-01-01", "2024-01-01", None)
         assert dates == ["2024-01-01"]
 
     def test_generate_week(self):
         """Generate partitions for a week."""
-        dates = _generate_partition_dates("2024-01-01", "2024-01-07")
+        dates = days_to_build("2024-01-01", "2024-01-07", None)
         assert len(dates) == 7
         assert dates[0] == "2024-01-01"
         assert dates[-1] == "2024-01-07"
 
     def test_generate_year(self):
         """Generate partitions for entire year."""
-        dates = _generate_partition_dates("2024-01-01", "2024-12-31")
+        dates = days_to_build("2024-01-01", "2024-12-31", None)
         assert len(dates) == 366  # 2024 is leap year
         assert dates[0] == "2024-01-01"
         assert dates[-1] == "2024-12-31"
 
     def test_generate_month(self):
         """Generate partitions for a month."""
-        dates = _generate_partition_dates("2024-01-01", "2024-01-31")
+        dates = days_to_build("2024-01-01", "2024-01-31", None)
         assert len(dates) == 31
 
     def test_invalid_start_after_end(self):
@@ -342,7 +345,7 @@ class TestBackfillDateGeneration:
             ["test_asset", "--start-date", "2024-01-05", "--end-date", "2024-01-01"],
         )
         assert result.exit_code == 2
-        assert "must be on or before --end-date" in result.output
+        assert "--start-date 2024-01-05 is after 2024-01-01" in result.output
 
 
 @pytest.mark.parametrize("output_json", [False, True])
@@ -874,8 +877,7 @@ class TestBackfillValidation:
 
     def test_valid_date_format(self):
         """Accept valid YYYY-MM-DD format."""
-        # Should not raise
-        _validate_partition_dates(["2024-01-01", "2024-12-31"])
+        assert days_to_build(None, None, "2024-01-01,2024-12-31") == ["2024-01-01", "2024-12-31"]
 
     def test_invalid_date_format(self):
         """Reject invalid date format."""
@@ -889,12 +891,11 @@ class TestBackfillValidation:
             ],
         )
         assert result.exit_code == 2
-        assert "01-01-2024 is not a YYYY-MM-DD date" in result.output
+        assert "'01-01-2024' is not a day written YYYY-MM-DD" in result.output
 
     def test_whitespace_handling(self):
         """Handle whitespace in date strings."""
-        # Should not raise
-        _validate_partition_dates(["2024-01-01", " 2024-01-02 ", "2024-01-03"])
+        assert days_to_build(None, None, "2024-01-01, 2024-01-02 ") == ["2024-01-01", "2024-01-02"]
 
 
 class TestBackfillCLI:
@@ -1058,7 +1059,7 @@ class TestBackfillCLI:
         mock_materialize.assert_called_once_with(
             "dlt_events",
             "2024-01-01",
-            0,
+            ANY,
             "mock-container",
             ANY,
         )
@@ -1355,15 +1356,15 @@ def test_a_failed_partition_names_its_cause_and_how_to_look_closer(monkeypatch, 
         }
         drain.emit_raw([json.dumps(event).encode()])
         drain.close()
-        return CompletedProcess(cmd, 1, stdout="", stderr="Error: Materialization failed.")
+        return 1, "Error: Materialization failed."
 
     monkeypatch.setattr(
         "phlo_dagster.materialization_command.container_host_identity", lambda _name: (1000, 1000)
     )
-    monkeypatch.setattr(cli_backfill.subprocess, "run", run_command)
+    monkeypatch.setattr(cli_backfill._Launches, "run", lambda _self, cmd: run_command(cmd))
 
     ok, error = cli_backfill._materialize_partition(
-        "dlt_orders", "2026-12-20", 0, "demo-dagster-1", DockerBackend()
+        "dlt_orders", "2026-12-20", cli_backfill._Launches(), "demo-dagster-1", DockerBackend()
     )
 
     assert not ok
@@ -1381,11 +1382,79 @@ def test_a_failure_with_no_journal_keeps_the_process_output(monkeypatch):
 
     monkeypatch.setattr(journal, "journal_root", lambda: None)
     monkeypatch.setattr(
-        cli_backfill.subprocess,
-        "run",
-        lambda cmd, **_kwargs: CompletedProcess(cmd, 1, stdout="", stderr="Error: no such asset"),
+        cli_backfill._Launches, "run", lambda _self, _cmd: (1, "Error: no such asset")
     )
 
     assert cli_backfill._materialize_partition(
-        "nope", "2026-12-20", 0, "demo-dagster-1", DockerBackend()
+        "nope", "2026-12-20", cli_backfill._Launches(), "demo-dagster-1", DockerBackend()
     ) == (False, "no such asset")
+
+
+def _backfill_of(monkeypatch, command: str) -> None:
+    """Have each day's launch run ``command`` (Python; ``DAY`` is the day) on this computer."""
+    from phlo_dagster import cli_backfill
+
+    monkeypatch.setattr(cli_backfill, "find_dagster_container", lambda _project: "demo-dagster-1")
+    monkeypatch.setattr(cli_backfill, "get_project_name", lambda: "demo")
+    monkeypatch.setattr(cli_backfill, "select_project_container_backend", DockerBackend)
+    monkeypatch.setattr(cli_backfill, "wait_for_dagster_runtime", lambda *_a, **_k: None)
+
+    def build(_backend, _container, _asset, day, **options):
+        assert options["linked"], "Ctrl-C has to reach the run"
+        return [sys.executable, "-c", command.replace("DAY", day)]
+
+    monkeypatch.setattr(cli_backfill, "build_materialization_command", build)
+
+
+def test_ctrl_c_ends_a_backfill_and_keeps_what_is_left(monkeypatch, tmp_path) -> None:
+    """It ran on through every other day, and what was left could not be resumed."""
+    monkeypatch.chdir(tmp_path)
+    # A run ends when its input closes, as the launcher in the container does.
+    _backfill_of(
+        monkeypatch,
+        "import sys, pathlib; pathlib.Path('DAY').touch(); sys.stdin.read(); sys.exit(130)",
+    )
+
+    def interrupt() -> None:
+        while not (tmp_path / "2026-01-01").exists():
+            time.sleep(0.02)
+        os.kill(os.getpid(), signal.SIGINT)
+
+    threading.Thread(target=interrupt, daemon=True).start()
+    result = CliRunner().invoke(
+        backfill, ["orders", "--start-date", "2026-01-01", "--end-date", "2026-01-04"]
+    )
+    assert result.exit_code != 0
+    assert "phlo backfill --resume" in result.output
+    assert not (tmp_path / "2026-01-02").exists()
+    state = json.loads((tmp_path / ".phlo/backfill_state.json").read_text())
+    assert state["remaining_partitions"] == [f"2026-01-0{day}" for day in range(1, 5)]
+
+
+def test_delay_keeps_launches_apart_with_several_at_once(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    _backfill_of(
+        monkeypatch, "import pathlib, time; pathlib.Path('DAY').write_text(repr(time.time()))"
+    )
+    result = CliRunner().invoke(
+        backfill,
+        ["orders", "--partitions", "2026-01-01,2026-01-02,2026-01-03", "--parallel", "3"]
+        + ["--delay", "0.4"],
+    )
+    assert result.exit_code == 0, result.output
+    began = sorted(float((tmp_path / f"2026-01-0{day}").read_text()) for day in (1, 2, 3))
+    assert all(later - earlier > 0.2 for earlier, later in pairwise(began))
+
+
+@pytest.mark.parametrize(
+    ("options", "problem"),
+    [
+        (["--partitions", "2026-1-5"], "not a day written YYYY-MM-DD"),
+        (["--partitions", "2026-01-05,2026-01-05"], "more than once"),
+        (["--partitions", "2026-01-05", "--start-date", "2026-01-01"], "not both"),
+    ],
+)
+def test_backfill_refuses_days_it_would_misread(options: list[str], problem: str) -> None:
+    result = CliRunner().invoke(backfill, ["orders", *options])
+    assert result.exit_code == 2
+    assert problem in result.output

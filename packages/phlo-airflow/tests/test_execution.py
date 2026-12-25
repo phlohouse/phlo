@@ -79,6 +79,18 @@ def test_requested_partition_and_tags_come_from_conf():
     assert runtime.routing.run_id == "manual__1"
 
 
+def test_a_run_that_starts_after_midnight_builds_the_day_its_schedule_was_due_for():
+    """A model behind a long load built the next day, which had only just ended."""
+    runtime = AirflowRuntime(
+        context=_context(
+            {"due": "2026-03-10T23:00:00+00:00"}, run_after=datetime(2026, 3, 11, 0, 40, tzinfo=UTC)
+        ),
+        asset_key="orders",
+        partitions=DAILY,
+    )
+    assert runtime.partition_key == "2026-03-09"
+
+
 def test_unpartitioned_asset_has_no_partition():
     runtime = AirflowRuntime(context=_context({"partition": "2026-01-02"}), asset_key="orders")
     assert runtime.partition_key is None

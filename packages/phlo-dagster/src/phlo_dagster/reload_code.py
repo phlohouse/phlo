@@ -14,6 +14,7 @@ from pathlib import Path
 
 import click
 from phlo.config.source_files import project_files
+from phlo.orchestrators.workflows import workflows_folder
 from phlo.yaml_reader import load_yaml
 
 _SECONDS = 180
@@ -40,7 +41,7 @@ def load_changed_code(root: Path) -> bool:
     if not _workspace().is_file():
         return False
     marker = root / ".phlo" / "dagster" / "storage" / "loaded-files.json"
-    now = {path: list(stamp) for path, stamp in project_files(root).items()}
+    now = {path: list(stamp) for path, stamp in project_files(root, workflows_folder(root)).items()}
     try:
         if json.loads(marker.read_text("utf-8")) == now:
             return False

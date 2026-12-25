@@ -127,7 +127,8 @@ class Session:
 
     def emit(self, event: str, **values: Any) -> None:
         """Tell whoever started this process what happened."""
-        with self._emit_guard:
+        with self._emit_guard, suppress(OSError, ValueError):
+            # A terminal that closed must not end the launch it was watching.
             self._emit({"event": event, "launch_id": self.launch_id, **values})
 
     def outcome(self, run: int, unit: int) -> Future[str]:
@@ -146,27 +147,56 @@ class Session:
             if ended <= {SUCCESS, FAILED, SKIPPED}:
                 self.outcome(run, unit).set_result(FAILED if FAILED in ended else SUCCESS)
 
+    def _needed(self, run: int, unit: int) -> dict[str, dict[str, dict[str, Any]]]:
+        """For each asset of the unit, how the assets that it needs ended.
+
+        An asset without partitions is built by a run of its own, and the later
+        runs of the launch need it too.
+        """
+        planned = self.plan["runs"][run]
+        edges = {key: set(spec.deps) for key, spec in self.project.assets.items()}
+        assets = planned["units"][unit]["assets"]
+        earlier = {ran["run_id"] for ran in self.plan["runs"][:run]}
+        ended = {
+            row["asset"]: row
+            for row in self.store.assets_of(self.launch_id)
+            if row["asset"] not in assets
+            and (
+                row["run_id"] == planned["run_id"]
+                or (row["run_id"] in earlier and self._unpartitioned(row["asset"]))
+            )
+        }
+        return {
+            asset: {key: ended[key] for key in reachable({asset}, edges) if key in ended}
+            for asset in assets
+        }
+
     def missing_upstream(self, run: int, unit: int) -> dict[str, str]:
         """The unit's assets that cannot be built, and why: one they need was not built.
 
         The rest of a group does not need it, and is built without them.
         """
-        planned = self.plan["runs"][run]
-        edges = {key: set(spec.deps) for key, spec in self.project.assets.items()}
-        assets = set(planned["units"][unit]["assets"])
-        states = {
-            row["asset"]: row["state"]
-            for row in self.store.assets_of(self.launch_id)
-            if row["run_id"] == planned["run_id"] and row["asset"] not in assets
-        }
         missing: dict[str, str] = {}
-        for asset in planned["units"][unit]["assets"]:
-            needed = {states[key] for key in reachable({asset}, edges) if key in states}
-            if FAILED in needed:
+        for asset, needed in self._needed(run, unit).items():
+            states = {row["state"] for row in needed.values()}
+            if states - {SUCCESS, SKIPPED}:
                 missing[asset] = "an asset upstream of it failed"
-            elif needed - {SUCCESS}:
+            elif SKIPPED in states:
                 missing[asset] = "an asset upstream of it was skipped"
         return missing
+
+    def failed_before(self, run: int, unit: int) -> bool:
+        """Whether an earlier run failed to build something the unit needs."""
+        own = self.plan["runs"][run]["run_id"]
+        return any(
+            row["state"] == FAILED and row["run_id"] != own
+            for needed in self._needed(run, unit).values()
+            for row in needed.values()
+        )
+
+    def _unpartitioned(self, asset: str) -> bool:
+        spec = self.project.assets.get(asset)
+        return spec is not None and spec.partitions is None
 
     def work(self, run: int, unit: int) -> dict[str, Any]:
         """The unit as it can be built, once everything upstream of it has ended."""
@@ -311,10 +341,15 @@ def _retry_options(session: Session, work: Mapping[str, Any]) -> dict[str, Any]:
     spec = session.project.assets.get(work["assets"][0])
     if spec is None or spec.run is None or not spec.run.max_retries:
         return {}
+    delay = spec.run.retry_delay_seconds
+    if delay is None:
+        delay = DEFAULT_RETRY_DELAY_SECONDS
     return {
         "retries_allowed": True,
         "max_attempts": spec.run.max_retries + 1,
-        "interval_seconds": spec.run.retry_delay_seconds or DEFAULT_RETRY_DELAY_SECONDS,
+        "interval_seconds": delay,
+        # DBOS would cut a longer wait short at an hour.
+        "max_interval_seconds": delay,
         "backoff_rate": 1.0,
         "should_retry": _retryable,
     }
@@ -419,6 +454,20 @@ def _build(session: Session, run: int, unit: int, work: Mapping[str, Any]) -> st
 @_needs_database
 def unit_workflow(launch_id: str, run: int, unit: int) -> str:
     """Build one unit once everything upstream of it was built."""
+    state = FAILED
+    try:
+        state = _build_unit(launch_id, run, unit)
+    finally:
+        # Whatever ended this unit, those that wait for it must not wait for ever.
+        # When the launch is being stopped they are not to go on either.
+        session = _current()
+        future = session.outcome(run, unit)
+        if not future.done() and not session.calls.stopping.is_set():
+            future.set_result(state)
+    return state
+
+
+def _build_unit(launch_id: str, run: int, unit: int) -> str:
     session = _current()
     planned = session.plan["runs"][run]
     work = planned["units"][unit]
@@ -437,14 +486,12 @@ def unit_workflow(launch_id: str, run: int, unit: int) -> str:
             state=SKIPPED,
             message=reason,
         )
-    state = SKIPPED
+    # A day that lacks what an earlier run should have built is still to be built.
+    state = FAILED if missing and session.failed_before(run, unit) else SKIPPED
     work = session.work(run, unit)
     if work["assets"]:
         with session.writing(work["assets"], ", ".join(work["assets"])):
             state = _build(session, run, unit, work)
-    future = session.outcome(run, unit)
-    if not future.done():
-        future.set_result(state)
     return state
 
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from phlo._correlation import resolve_project_identity
@@ -29,6 +30,8 @@ from phlo.orchestrators.partition_windows import partition_interval, scheduled_p
 # Keys of a DAG run's conf that phlo reads.
 CONF_PARTITION = "partition"
 CONF_TAGS = "tags"
+# When the schedule that started this run was due; the run itself can be much later.
+CONF_DUE = "due"
 # The assets a run builds, when it runs only some of a group DAG's assets.
 CONF_ASSETS = "assets"
 
@@ -89,6 +92,9 @@ class AirflowRuntime(RuntimeContext):
         requested = self.conf.get(CONF_PARTITION)
         if isinstance(requested, str) and requested.strip():
             return requested.strip()
+        due = self.conf.get(CONF_DUE)
+        if isinstance(due, str) and due.strip():
+            return scheduled_partition_key(self.partitions, datetime.fromisoformat(due))
         dag_run = self.context.get("dag_run")
         moment = getattr(dag_run, "run_after", None) or self.context.get("logical_date")
         return scheduled_partition_key(self.partitions, moment)

@@ -58,7 +58,9 @@ def asset_descriptor(
                     "blocking": check.blocking,
                     # A check with a function runs as its own task; one without
                     # reports from the materialize task (an in-band check).
-                    "task": naming.check_task_id(check.name) if check.fn is not None else None,
+                    "task": naming.check_task_id(spec.key, check.name)
+                    if check.fn is not None
+                    else None,
                 }
                 for check in sorted(declared.values(), key=lambda item: item.name)
             ],

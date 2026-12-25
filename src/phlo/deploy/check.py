@@ -19,14 +19,13 @@ def load(root: Path) -> dict[str, object]:
     from phlo.config.env import load_project_env
     from phlo.config.project import load_project_model
     from phlo.orchestrators.selection import active_orchestrator_name
-    from phlo.orchestrators.workflows import load_workflow_specs
+    from phlo.orchestrators.workflows import load_workflow_specs, workflows_folder
 
     load_project_model(root)
     env = load_project_env(root, include_os=False)
     for name, value in env.items():
         os.environ.setdefault(name, value)
-    folder = env.get("PHLO_WORKFLOWS_PATH") or env.get("WORKFLOWS_PATH") or "workflows"
-    assets = load_workflow_specs(root / folder).assets
+    assets = load_workflow_specs(workflows_folder(root)).assets
     return {"assets": len(assets), "orchestrator": active_orchestrator_name()}
 
 

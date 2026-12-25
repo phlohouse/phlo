@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 from phlo.capabilities.specs import (
@@ -261,3 +262,61 @@ def test_a_contract_that_fails_before_the_error_is_recorded(shop):
     # Kept with the failed asset, where the Observatory reads its checks.
     [check] = shop.store.assets_of(launch)[0]["result"]["checks"]
     assert (check["check"], check["passed"]) == ("contract", False)
+
+
+@pytest.mark.parametrize("ended", ["the terminal closes", "the store refuses the error"])
+def test_a_unit_that_cannot_report_does_not_hold_up_the_launch(shop, asset, monkeypatch, ended):
+    """The units that waited for it waited for ever."""
+
+    def fail(_runtime):
+        raise RuntimeError("bad byte \0 and half a character \ud83d")
+
+    shop.add(asset("orders", body=fail), asset("totals", deps=("orders",)))
+    if ended == "the terminal closes":
+
+        def emit(_self, _event, **_values):
+            raise BrokenPipeError
+
+        monkeypatch.setattr(shop, "events", SimpleNamespace(append=lambda _event: emit(shop, "")))
+    launch = shop.plan("orders", "totals")
+    assert shop.run(launch) == "failed"
+    assert shop.states(launch) == {"orders": "failed", "totals": "skipped"}
+    assert "\0" not in shop.errors(launch)["orders"]
+
+
+def test_days_are_not_built_on_a_table_that_failed_before_them(shop, asset):
+    """They counted as built, so resuming a backfill left them out."""
+
+    def fail(_runtime):
+        raise RuntimeError("no such file")
+
+    daily = PartitionSpec(kind="daily")
+    shop.add(asset("prices", body=fail), asset("sales", deps=("prices",), partitions=daily))
+    launch = shop.plan("prices", "sales", partitions=("2026-12-01", "2026-12-02"), keep_going=True)
+    assert shop.run(launch) == "failed"
+    runs = [(run["partition_key"], run["state"]) for run in shop.store.runs_of(launch)]
+    assert sorted(runs, key=str) == [
+        ("2026-12-01", "failed"),
+        ("2026-12-02", "failed"),
+        (None, "failed"),
+    ]
+    assert shop.states(launch) == {"prices": "failed", "sales": "skipped"}
+
+
+def test_a_retry_waits_as_long_as_the_asset_says(shop, asset):
+    shop.add(
+        asset("at_once", max_retries=1, retry_delay_seconds=0),
+        asset("two_hours", max_retries=1, retry_delay_seconds=7200),
+        asset("unsaid", max_retries=1),
+    )
+    session = SimpleNamespace(project=shop.project)
+    waits = {
+        key: engine._retry_options(session, {"assets": [key]})  # type: ignore[arg-type]  # reason: only the project is read
+        for key in ("at_once", "two_hours", "unsaid")
+    }
+    assert {key: option["interval_seconds"] for key, option in waits.items()} == {
+        "at_once": 0,
+        "two_hours": 7200,
+        "unsaid": 30,
+    }
+    assert waits["two_hours"]["max_interval_seconds"] == 7200

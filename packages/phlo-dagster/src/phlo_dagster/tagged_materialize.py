@@ -253,6 +253,46 @@ def _finish_cancelled(instance: Any, run_ids: Sequence[str]) -> None:
             instance.report_run_canceled(run, message="Cancelled while running in this process.")
 
 
+def cancel_with_launcher(instance: Any, worker: str, *, stop: threading.Event) -> threading.Event:
+    """Cancel this process's runs when the command that started it goes away.
+
+    Dagster takes an interrupt that nobody asked for as a failure, so a run is
+    marked as being cancelled, and the watcher then interrupts it. Marked before
+    it has started, the start would replace the mark: such a run gets it once it
+    has. The returned event is set from then on, and no new run may start.
+    """
+    from phlo.cli.launcher_link import stop_with_launcher
+
+    gone = threading.Event()
+
+    def cancel() -> None:
+        from dagster import DagsterRunStatus, RunsFilter
+
+        from phlo_dagster.run_worker_health import RUN_WORKER_TAG
+
+        started = RunsFilter(tags={RUN_WORKER_TAG: worker}, statuses=[DagsterRunStatus.STARTED])
+        gone.set()
+        while True:
+            try:
+                for run in instance.get_runs(started):
+                    instance.report_run_canceling(run, message="phlo materialize was stopped.")
+            except Exception as error:
+                # The run storage did not answer: ask again next time.
+                print(f"phlo: could not cancel the run yet ({_error_text(error)})", file=sys.stderr)
+            if stop.wait(CANCEL_POLL_SECONDS):
+                return
+
+    stop_with_launcher(interrupt=cancel)
+    return gone
+
+
+def _refuse_when_stopped(gone: threading.Event) -> None:
+    """End the command when the one that started it went away before a run began."""
+    if gone.is_set():
+        print("phlo: stopped before the run started.", file=sys.stderr)
+        raise SystemExit(CANCELLED_EXIT_CODE)
+
+
 def _end_cancelled(instance: Any) -> Callable[[Sequence[str]], None]:
     def end(run_ids: Sequence[str]) -> None:
         print(
@@ -279,7 +319,12 @@ def _error_text(error: BaseException) -> str:
 
 
 def _each_partition(
-    execute: Any, keys: Sequence[str], *, keep_going: bool, run_ids: list[str]
+    execute: Any,
+    keys: Sequence[str],
+    *,
+    keep_going: bool,
+    run_ids: list[str],
+    cancelled: Callable[[], bool] = lambda: False,
 ) -> Any:
     """Run ``execute`` (Dagster's materialize) once per partition key, in order."""
 
@@ -298,7 +343,7 @@ def _each_partition(
             if len(run_ids) > started:
                 outcome["run_id"] = run_ids[-1]
             print(PARTITION_RESULT_PREFIX + json.dumps(outcome), flush=True)
-            if failed and not keep_going:
+            if cancelled() or (failed and not keep_going):
                 break
         if failed:
             raise click.ClickException(f"Materialization failed for {', '.join(failed)}.")
@@ -383,6 +428,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     _fail_orphaned_runs(fail_orphaned_cli_runs)
     stop_watching = threading.Event()
     watcher = None
+    gone = threading.Event()
     try:
         instance = DagsterInstance.get()
         watcher = watch_for_cancel(
@@ -391,6 +437,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             _end_cancelled(instance),
             stop=stop_watching,
         )
+        gone = cancel_with_launcher(instance, worker, stop=stop_watching)
     except Exception as error:
         # No run storage to watch: the run still runs, but say it cannot be cancelled.
         print(f"phlo: a cancel will not stop this run ({_error_text(error)})", file=sys.stderr)
@@ -399,6 +446,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     def tagged_execute_job(*args: Any, tags: dict[str, str] | None = None, **kwargs: Any) -> Any:
         # The definitions are loaded: the run collects garbage as usual.
         startup_gc.resume()
+        _refuse_when_stopped(gone)
         # Tags the CLI computed itself, such as the partition, win.
         result = execute_job(*args, tags={**extra, **(tags or {})}, **kwargs)
         if getattr(result, "run_id", None):
@@ -438,6 +486,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             partitions,
             keep_going="--keep-going" in options,
             run_ids=run_ids,
+            cancelled=lambda: gone.is_set() or (watcher is not None and bool(watcher.cancelled)),
         )
         replacements.append((asset_cli, "execute_materialize_command", each))
     # Outermost, so a selection is refused once however many partitions it has.

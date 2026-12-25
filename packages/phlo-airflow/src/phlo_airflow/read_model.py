@@ -13,7 +13,7 @@ process needs neither Airflow nor the project's code (ADR 0127):
   A run's phlo id is ``<dag_id>~<dag_run_id>`` (Airflow run ids are unique per
   DAG only). A run without ``phlo/ref`` (a schedule started it) wrote to the
   default environment's ref and is reported with it;
-* checks: the ``check__<name>`` tasks of the asset's DAG;
+* checks: the ``check__<asset>__<name>`` tasks of the asset's DAG;
 * launch, retry (clear the failed tasks), cancel (mark the run failed, noting
   who cancelled it) and schedule start/stop (unpause/pause the DAG).
 

@@ -337,11 +337,16 @@ def _show_plan(
 
 
 def _interrupted(store: Any, locks: Any) -> list[dict[str, Any]]:
+    """Launches that nobody runs. One that a running worker has yet to start only waits."""
     from phlo_dbos.engine import launch_lock
     from phlo_dbos.locks import is_free
+    from phlo_dbos.worker import WORKER_LOCK
 
+    worker = not is_free(locks, WORKER_LOCK)
     return [
-        launch for launch in store.unfinished() if is_free(locks, launch_lock(launch["launch_id"]))
+        launch
+        for launch in store.unfinished()
+        if (launch["starts"] or not worker) and is_free(locks, launch_lock(launch["launch_id"]))
     ]
 
 
