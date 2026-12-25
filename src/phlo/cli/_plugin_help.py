@@ -51,7 +51,7 @@ _HELP = {
     },
     "phlo_dagster.cli_plugin:DagsterCliPlugin": {
         "dev": "Start the Dagster development server for your workflows.",
-        "status": "Show the state of assets, jobs and services.",
+        "status": "Show the state of assets and services.",
         "backfill": "Run asset materialization across a date range with parallel execution.",
         "materialize": "Materialize Dagster assets via the configured container backend.",
     },

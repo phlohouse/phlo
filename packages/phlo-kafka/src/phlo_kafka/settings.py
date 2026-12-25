@@ -38,14 +38,6 @@ class KafkaSettings(BaseConfig):
     kafka_retention_ms: int = Field(
         default=604800000, description="Source topic retention in milliseconds (default 7d)"
     )
-    kafka_dead_letter_retention_ms: int = Field(
-        default=2592000000,
-        description="Dead-letter topic retention in milliseconds (default 30d)",
-    )
-    kafka_schema_policy: str = Field(
-        default="additive",
-        description="Default schema policy: additive compatible changes auto-register",
-    )
 
     def model_post_init(self, __context: Any) -> None:
         host, port = resolve_host(self.kafka_host, self.kafka_port, port_env_var="KAFKA_PORT")

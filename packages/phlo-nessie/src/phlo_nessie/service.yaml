@@ -39,8 +39,8 @@ compose:
     nessie.catalog.warehouses.warehouse.location: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
     # An S3 store (?: settings a store of another protocol leaves out).
     nessie.catalog.service.s3.default-options.endpoint: ${ICEBERG_S3_ENDPOINT:-{{object_store.endpoint}}/}
-    nessie.catalog.service.s3.default-options.path-style-access: "{{object_store.path_style?}}"
-    nessie.catalog.service.s3.default-options.region: "{{object_store.region?}}"
+    nessie.catalog.service.s3.default-options.path-style-access: ${S3_PATH_STYLE_ACCESS:-{{object_store.path_style?}}}
+    nessie.catalog.service.s3.default-options.region: ${ICEBERG_S3_REGION:-{{object_store.region?}}}
     nessie.catalog.service.s3.default-options.access-key: urn:nessie-secret:quarkus:nessie.catalog.secrets.access-key
     nessie.catalog.secrets.access-key.name: "{{object_store.access_key?}}"
     # A Google Cloud Storage bucket. APPLICATION_DEFAULT signs with the service

@@ -1,7 +1,6 @@
 """Tests for RBAC compiler behavior.
 
-Covers the Trino policy compiler: privilege-to-action mapping, revert ids
-that round-trip to artifact names (invalid ones rejected), control-plane
+Covers the Trino policy compiler: privilege-to-action mapping, control-plane
 and deny-rule exclusion, and rejection of unsafe role names or wildcard
 patterns outside the final resource segment.
 """
@@ -61,97 +60,6 @@ def test_trino_apply_uses_privilege_as_action() -> None:
     assert backend.applied_policies[0].table_pattern == "analytics.table"
 
 
-def test_trino_revert_decodes_revert_id_to_artifact_name() -> None:
-    backend = _FakeTrinoBackend()
-    backend._policies = [
-        {
-            "grantee": "phlo_admin",
-            "schema": "analytics",
-            "table": "table",
-            "privilege": "SELECT",
-        }
-    ]
-    compiler = TrinoCompiler(backend=cast(GovernanceBackend, backend))
-    artifact_name = "phlo_admin_dataset_analytics.table"
-    revert_id = compiler._encode_revert_id(artifact_name)
-    context = CompilerContext(environment="test", backend_name="trino")
-
-    success_ids, errors = compiler.revert([revert_id], context)
-
-    assert success_ids == [revert_id]
-    assert errors == []
-    assert backend.revoked_policy_ids == ["SELECT:analytics.table:phlo_admin"]
-
-
-def test_trino_plan_emits_revert_ids_that_round_trip() -> None:
-    compiler = TrinoCompiler()
-    roles = RolesConfig.from_dict({"version": 1, "roles": {"phlo_admin": {"inherits": []}}})
-    policies = PoliciesConfig.from_dict(
-        {
-            "version": 1,
-            "policies": [
-                {
-                    "policy_id": "allow_admin_read",
-                    "effect": "allow",
-                    "principal": {"roles": ["phlo_admin"]},
-                    "action": "dataset.read",
-                    "resource": {"type": "dataset", "id_pattern": "analytics.table"},
-                }
-            ],
-        }
-    )
-    rbac = CanonicalRBAC.from_configs(roles, policies)
-    context = CompilerContext(environment="test", backend_name="trino")
-
-    plan = compiler.plan(rbac, context)
-
-    assert [change.change_type for change in plan.changes] == ["create"]
-    change = plan.changes[0]
-    assert change.artifact.name == "phlo_admin_dataset_analytics.table"
-    assert change.revert_id is not None
-    # The id the plan emitted must be decodable back to the artifact it grants.
-    assert compiler._decode_revert_id(change.revert_id) == change.artifact.name
-
-    backend = _FakeTrinoBackend()
-    backend._policies = [
-        {
-            "grantee": "phlo_admin",
-            "schema": "analytics",
-            "table": "table",
-            "privilege": "SELECT",
-        }
-    ]
-    success_ids, errors = TrinoCompiler(backend=cast(GovernanceBackend, backend)).revert(
-        [change.revert_id], context
-    )
-    assert success_ids == [change.revert_id]
-    assert errors == []
-    assert backend.revoked_policy_ids == ["SELECT:analytics.table:phlo_admin"]
-
-
-@pytest.mark.parametrize("revert_id", ["postgresql:abc123", "trino:", "trino:!!!!"])
-def test_trino_decode_rejects_invalid_revert_ids(revert_id: str) -> None:
-    compiler = TrinoCompiler()
-
-    with pytest.raises(ValueError, match="Invalid Trino revert ID"):
-        compiler._decode_revert_id(revert_id)
-
-
-def test_trino_revert_reports_missing_artifact() -> None:
-    backend = _FakeTrinoBackend()
-    compiler = TrinoCompiler(backend=cast(GovernanceBackend, backend))
-    revert_id = compiler._encode_revert_id("phlo_admin_dataset_missing.table")
-    context = CompilerContext(environment="test", backend_name="trino")
-
-    success_ids, errors = compiler.revert([revert_id], context)
-
-    assert success_ids == []
-    assert errors == [
-        f"Failed to revert {revert_id}: artifact 'phlo_admin_dataset_missing.table' not found"
-    ]
-    assert backend.revoked_policy_ids == []
-
-
 def test_trino_read_current_state_uses_compile_compatible_names() -> None:
     backend = _FakeTrinoBackend()
     backend._policies = [
@@ -163,7 +71,7 @@ def test_trino_read_current_state_uses_compile_compatible_names() -> None:
         }
     ]
     compiler = TrinoCompiler(backend=cast(GovernanceBackend, backend))
-    context = CompilerContext(environment="test", backend_name="trino")
+    context = CompilerContext(backend_name="trino")
 
     artifacts = compiler.read_current_state(context)
 
@@ -200,7 +108,7 @@ def test_trino_does_not_compile_control_plane_policies(
         }
     )
     rbac = CanonicalRBAC.from_configs(roles, policies)
-    context = CompilerContext(environment="test", backend_name="trino")
+    context = CompilerContext(backend_name="trino")
 
     artifacts = compiler.compile(rbac, context)
 
@@ -225,7 +133,7 @@ def test_trino_compile_allows_catch_all_resource_pattern() -> None:
         }
     )
     rbac = CanonicalRBAC.from_configs(roles, policies)
-    context = CompilerContext(environment="test", backend_name="trino")
+    context = CompilerContext(backend_name="trino")
 
     artifacts = compiler.compile(rbac, context)
 
@@ -259,7 +167,7 @@ def test_trino_compile_rejects_deny_rules() -> None:
         }
     )
     rbac = CanonicalRBAC.from_configs(roles, policies)
-    context = CompilerContext(environment="test", backend_name="trino")
+    context = CompilerContext(backend_name="trino")
 
     with pytest.raises(ValueError, match="does not support canonical 'deny' policies"):
         compiler.compile(rbac, context)
@@ -283,7 +191,7 @@ def test_trino_compile_rejects_unsafe_role_names() -> None:
         }
     )
     rbac = CanonicalRBAC.from_configs(roles, policies)
-    context = CompilerContext(environment="test", backend_name="trino")
+    context = CompilerContext(backend_name="trino")
 
     with pytest.raises(ValueError, match="Unsafe role_name"):
         compiler.compile(rbac, context)
@@ -307,7 +215,7 @@ def test_trino_compile_rejects_wildcards_before_final_resource_segment() -> None
         }
     )
     rbac = CanonicalRBAC.from_configs(roles, policies)
-    context = CompilerContext(environment="test", backend_name="trino")
+    context = CompilerContext(backend_name="trino")
 
     with pytest.raises(ValueError, match="Wildcards only allowed in final segment"):
         compiler.compile(rbac, context)
@@ -334,7 +242,7 @@ def test_trino_skips_control_plane_deny_for_surface_pdp() -> None:
     assert (
         compiler.compile(
             CanonicalRBAC.from_configs(roles, policies),
-            CompilerContext(environment="test", backend_name="trino"),
+            CompilerContext(backend_name="trino"),
         )
         == []
     )
@@ -360,4 +268,4 @@ def test_trino_rejects_invalid_action_resource_pair() -> None:
     rbac = CanonicalRBAC.from_configs(roles, policies)
 
     with pytest.raises(ValueError, match="cannot compile policy"):
-        compiler.compile(rbac, CompilerContext(environment="test", backend_name="trino"))
+        compiler.compile(rbac, CompilerContext(backend_name="trino"))

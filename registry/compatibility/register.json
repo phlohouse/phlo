@@ -720,6 +720,69 @@
       "replacement": "POST /api/v1/queries",
       "decision": "Users and roles live in the files under access/ and change with SQL (ADR 0157, 0158). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz revert",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz sql and phlo authz sync",
+      "decision": "It needed ids that no command showed, and worked on one backend of four. Changing the rules back and syncing undoes a change. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz plan --environment",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz plan",
+      "decision": "The option did nothing. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz sync --environment",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz sync",
+      "decision": "The option did nothing. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz verify --environment",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo authz verify",
+      "decision": "The option did nothing. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz plan --backend",
+      "change": "changed",
+      "replacement": "Give a backend that Phlo knows; the error lists them.",
+      "decision": "An unknown name was accepted and then did nothing. Pre-1.0 with no users outside the maintainer, so it is refused outright.",
+      "without_deprecation": true,
+      "changed_in": "0.21.0"
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz sync --backend",
+      "change": "changed",
+      "replacement": "Give a backend that Phlo knows; the error lists them.",
+      "decision": "An unknown name was accepted and then did nothing. Pre-1.0 with no users outside the maintainer, so it is refused outright.",
+      "without_deprecation": true,
+      "changed_in": "0.21.0"
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo authz verify --backend",
+      "change": "changed",
+      "replacement": "Give a backend that Phlo knows; the error lists them.",
+      "decision": "An unknown name was accepted and then did nothing. Pre-1.0 with no users outside the maintainer, so it is refused outright.",
+      "without_deprecation": true,
+      "changed_in": "0.21.0"
     }
   ]
 }

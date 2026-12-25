@@ -9,6 +9,7 @@ same signed tokens it would get from a real identity provider.
 from __future__ import annotations
 
 import base64
+import json
 import time
 from collections.abc import Mapping
 from pathlib import Path
@@ -61,6 +62,37 @@ def is_local_sign_in(project: Mapping[str, Any]) -> bool:
 def is_no_auth(project: Mapping[str, Any]) -> bool:
     """Return whether phlo.yaml runs the web UIs without sign-in (the default)."""
     return project.get("authentication") == NO_AUTH_AUTHENTICATION
+
+
+def authentication_env(project: Mapping[str, Any]) -> dict[str, str]:
+    """Return the ``authentication:`` block of phlo.yaml as the variables that override it.
+
+    For the checks that run on the host, which look at the environment a
+    service gets. The service itself reads the block from phlo.yaml.
+    """
+    authentication = project.get("authentication")
+    if not isinstance(authentication, Mapping):
+        return {}
+
+    def block(name: str) -> Mapping[str, Any]:
+        value = authentication.get(name)
+        return value if isinstance(value, Mapping) else {}
+
+    provider = authentication.get("provider")
+    jwt = block("jwt")
+    lets_everyone_in = provider in (None, "static") and block("static").get("dev_mode") is True
+    tokens = block("service_token").get("tokens")
+    values = {
+        "PHLO_AUTHENTICATION_PROVIDER": provider,
+        "PHLO_AUTH_DEV_MODE": "true" if lets_everyone_in else None,
+        "PHLO_AUTH_SERVICE_TOKENS": json.dumps(tokens) if tokens else None,
+        "PHLO_AUTH_JWT_ISSUER": jwt.get("issuer"),
+        "PHLO_AUTH_JWT_AUDIENCE": jwt.get("audience"),
+        "PHLO_AUTH_JWT_JWKS_URL": jwt.get("jwks_url"),
+        "PHLO_AUTH_JWT_CA_FILE": jwt.get("ca_file"),
+        "PHLO_AUTH_JWT_ALLOW_INSECURE_HTTP": jwt.get("allow_insecure_loopback_http"),
+    }
+    return {name: str(value) for name, value in values.items() if value not in (None, "")}
 
 
 def local_sign_in_issuer(env_values: Mapping[str, Any]) -> str:

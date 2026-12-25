@@ -98,26 +98,25 @@ compose:
     AWS_S3_ENDPOINT: "{{object_store.endpoint}}"
     # Read by the Trino and Nessie adapters when they create catalogs.
     S3_ENDPOINT: "{{object_store.endpoint}}"
-    S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+    S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-{{object_store.path_style?}}}
     ICEBERG_S3_ACCESS_KEY: ${AIRFLOW_MINIO_ACCESS_KEY:-{{object_store.access_key?}}}
     ICEBERG_S3_ENDPOINT: "{{object_store.endpoint}}"
-    ICEBERG_S3_REGION: "{{object_store.region?}}"
+    ICEBERG_S3_REGION: ${ICEBERG_S3_REGION:-{{object_store.region?}}}
     NESSIE_HOST: nessie
     NESSIE_PORT: 19120
     TRINO_HOST: trino
     TRINO_USER: ${AIRFLOW_TRINO_USER:-phlo-airflow}
     TRINO_PORT: 8080
-    TRINO_CATALOG: iceberg
+    TRINO_CATALOG: ${TRINO_CATALOG:-iceberg}
     PHLO_OBJECT_STORE_ROOT: "{{object_store.root}}"
     PHLO_OBJECT_STORE_SELECTED: "{{object_store.selected}}"
-    ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
-    ICEBERG_STAGING_PATH: "{{object_store.root}}/stage"
+    ICEBERG_WAREHOUSE_PATH: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
     POSTGRES_HOST: postgres
     POSTGRES_PORT: 5432
     POSTGRES_USER: ${POSTGRES_USER:-phlo}
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
-    WORKFLOWS_PATH: /app/workflows
-    PHLO_WORKFLOWS_PATH: /app/workflows
+    # Relative to PHLO_PROJECT_PATH.
+    PHLO_WORKFLOWS_PATH: ${PHLO_WORKFLOWS_PATH:-${WORKFLOWS_PATH:-workflows}}
     PHLO_PROJECT_PATH: /app
     # What this container calls the computer it runs on, for a language model there.
     PHLO_HOST_ADDRESS: host.docker.internal

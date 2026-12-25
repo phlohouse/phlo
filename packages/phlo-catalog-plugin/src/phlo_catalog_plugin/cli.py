@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import click
+import httpx
 from phlo.capabilities import resolve_capability
-from phlo.cli.output import echo_json, json_option
+from phlo.cli.output import echo_json, json_option, user_error
 
 from phlo_catalog_plugin.asset_facts import AssetFacts, column_masks, registered_asset_facts
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
@@ -19,6 +22,26 @@ def _client_from_options(url: str | None, token: str | None) -> CatalogClient:
     resolved_url = (url or catalog_base_url() or "http://localhost:8085").rstrip("/")
     resolved_token = token or catalog_ingest_token()
     return CatalogClient(resolved_url, token=resolved_token)
+
+
+@contextmanager
+def _asking(client: CatalogClient) -> Generator[None]:
+    """Say in one line why phlo-catalog could not be asked."""
+    try:
+        yield
+    except httpx.HTTPStatusError as exc:
+        raise user_error(
+            f"phlo-catalog at {client.base_url} answered {exc.response.status_code} "
+            f"{exc.response.reason_phrase}",
+            details=[text] if (text := exc.response.text.strip()[:500]) else None,
+            reason_code="catalog_refused",
+        ) from exc
+    except httpx.RequestError as exc:
+        raise user_error(
+            f"phlo-catalog does not answer at {client.base_url}: {exc}",
+            details=["Start it, or name its address with --url or PHLO_CATALOG_URL."],
+            reason_code="catalog_unreachable",
+        ) from exc
 
 
 def _load_project_assets() -> dict[str, AssetFacts]:
@@ -131,7 +154,8 @@ def catalog_group() -> None:
 def catalog_status(output_json: bool, url: str | None, token: str | None) -> None:
     """Check phlo-catalog health."""
     client = _client_from_options(url, token)
-    health = client.healthz()
+    with _asking(client):
+        health = client.healthz()
     if output_json:
         echo_json(health)
     else:
@@ -162,7 +186,8 @@ def catalog_sync(
     facts = _load_project_assets()
     assets = _discover_table_store_assets(project=project, ref=ref, facts=facts)
     lineage = _declared_lineage(facts, {asset["urn"] for asset in assets}, project)
-    result = client.sync(assets=assets, lineage=lineage, prune_missing=prune)
+    with _asking(client):
+        result = client.sync(assets=assets, lineage=lineage, prune_missing=prune)
     if output_json:
         echo_json(result)
     else:
@@ -183,7 +208,8 @@ def catalog_export_yaml(
 ) -> None:
     """Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML."""
     client = _client_from_options(url, token)
-    yaml_text = client.export_yaml()
+    with _asking(client):
+        yaml_text = client.export_yaml()
     if output is not None:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(yaml_text, encoding="utf-8")

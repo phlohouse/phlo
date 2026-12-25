@@ -237,7 +237,17 @@ def test_only_what_nothing_uses_is_cleared(clearing: list[list[str]], place: str
     assert not clearing
 
 
-def test_clearing_asks_first_and_says_why_it_failed(clearing: list[list[str]]) -> None:
+@pytest.mark.parametrize("options", [[], ["--json"]])
+def test_a_script_must_approve_clearing(clearing: list[list[str]], options: list[str]) -> None:
+    result = _clear("leftover:old", *options, input="y\n")
+    assert (result.exit_code, "--yes" in result.output) == (2, True)
+    assert not clearing
+
+
+def test_clearing_asks_first_and_says_why_it_failed(
+    clearing: list[list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phlo.cli.output.is_interactive", lambda: True)
     assert _clear("leftover:old", input="n\n").exit_code == 130
     assert not clearing
     failed = _clear("leftover:in-use", "--yes")

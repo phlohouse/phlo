@@ -97,9 +97,6 @@ class OpenMetadataSettings(BaseConfig):
     openmetadata_sync_enabled: bool = Field(
         default=True, description="Enable automatic metadata sync to OpenMetadata"
     )
-    openmetadata_sync_interval_seconds: int = Field(
-        default=300, description="Minimum interval between metadata syncs (seconds)"
-    )
 
     def model_post_init(self, __context: object) -> None:
         """Resolve final host and port from configuration and environment overrides."""

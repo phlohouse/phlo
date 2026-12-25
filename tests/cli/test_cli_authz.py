@@ -27,7 +27,6 @@ _CHANGE = PolicyChange(
     change_type="create",
     backend="trino",
     artifact=_ARTIFACT,
-    revert_id="rev-001",
 )
 
 
@@ -58,33 +57,26 @@ class _FakeController:
         self.plan_return = {}
         self.sync_return = {}
         self.verify_return = {}
-        self.revert_return = {}
         self._sync_kwargs = {}
 
-    def plan(self, *, backends=None, environment="development"):
+    def plan(self, *, backends=None):
         if isinstance(self.plan_return, Exception):
             raise self.plan_return
         return self.plan_return
 
-    def sync(self, *, backends=None, environment="development", dry_run=False):
+    def sync(self, *, backends=None, dry_run=False):
         self._sync_kwargs = {
             "backends": backends,
-            "environment": environment,
             "dry_run": dry_run,
         }
         if isinstance(self.sync_return, Exception):
             raise self.sync_return
         return self.sync_return
 
-    def verify(self, *, backends=None, environment="development"):
+    def verify(self, *, backends=None):
         if isinstance(self.verify_return, Exception):
             raise self.verify_return
         return self.verify_return
-
-    def revert(self, *, revert_ids, backends=None, environment="development"):
-        if isinstance(self.revert_return, Exception):
-            raise self.revert_return
-        return self.revert_return
 
 
 def _patch(monkeypatch, *, loader=None, controller=None):
@@ -151,15 +143,6 @@ def test_validate_rejects_deny_rules(runner, tmp_path):
 # -- plan ---------------------------------------------------------------------
 
 
-def test_plan_no_plans(runner, monkeypatch, tmp_path):
-    ctrl = _FakeController()
-    ctrl.plan_return = {}
-    _patch(monkeypatch, controller=ctrl)
-    result = runner.invoke(authz_group, ["plan", "--path", str(tmp_path)])
-    assert result.exit_code == 0
-    assert "No plans generated" in result.output
-
-
 def test_plan_with_changes(runner, monkeypatch, tmp_path):
     ctrl = _FakeController()
     ctrl.plan_return = {
@@ -175,6 +158,31 @@ def test_plan_with_changes(runner, monkeypatch, tmp_path):
     assert "abc123" in result.output
     assert "Changes: 1" in result.output
     assert "grant_reader_select" in result.output
+
+
+def test_plan_fails_and_shows_the_backend_that_failed(runner, monkeypatch, tmp_path):
+    ctrl = _FakeController()
+    ctrl.plan_return = {
+        "trino": SyncPlan(version_hash="abc123", backend="trino", changes=(_CHANGE,)),
+        "minio": SyncPlan(
+            version_hash="abc123", backend="minio", changes=(), errors=("cannot connect",)
+        ),
+    }
+    _patch(monkeypatch, controller=ctrl)
+
+    shown = runner.invoke(authz_group, ["plan", "--path", str(tmp_path)])
+    as_json = runner.invoke(authz_group, ["plan", "--path", str(tmp_path), "--json"])
+
+    assert (shown.exit_code, as_json.exit_code) == (1, 1)
+    assert "cannot connect" in shown.output
+    assert "grant_reader_select" in shown.output
+
+
+@pytest.mark.parametrize("command", ["plan", "sync", "verify"])
+def test_an_unknown_backend_is_refused(runner, tmp_path, command):
+    result = runner.invoke(authz_group, [command, "--path", str(tmp_path), "--backend", "nosuch"])
+    assert result.exit_code == 2
+    assert "'nosuch' is not one of" in result.output
 
 
 def test_plan_exception(runner, monkeypatch, tmp_path):
@@ -332,36 +340,15 @@ def test_verify_empty_results_exit_nonzero(runner, monkeypatch, tmp_path):
     assert "No verification results" in result.output
 
 
-# -- revert -------------------------------------------------------------------
+# -- sql ----------------------------------------------------------------------
 
 
-def test_revert_success(runner, monkeypatch, tmp_path):
-    ctrl = _FakeController()
-    ctrl.revert_return = {
-        "trino": (["rev-001"], []),
-    }
-    _patch(monkeypatch, controller=ctrl)
+def test_sql_refuses_statements_beside_stdin(runner):
     result = runner.invoke(
-        authz_group,
-        ["revert", "rev-001", "--path", str(tmp_path)],
+        authz_group, ["sql", "SHOW USERS", "--stdin"], input="CREATE ROLE finance"
     )
-    assert result.exit_code == 0
-    assert "Reverted: 1" in result.output
-
-
-def test_revert_with_errors(runner, monkeypatch, tmp_path):
-    ctrl = _FakeController()
-    ctrl.revert_return = {
-        "trino": ([], ["revert failed"]),
-    }
-    _patch(monkeypatch, controller=ctrl)
-    result = runner.invoke(
-        authz_group,
-        ["revert", "rev-001", "--path", str(tmp_path)],
-    )
-    assert result.exit_code == 1
-    assert "Errors: 1" in result.output
-    assert "revert failed" in result.output
+    assert result.exit_code == 2
+    assert "not both" in result.output
 
 
 def test_validate_asks_the_query_engine_too(runner, monkeypatch, tmp_path):
@@ -376,3 +363,12 @@ def test_validate_asks_the_query_engine_too(runner, monkeypatch, tmp_path):
     result = runner.invoke(authz_group, ["validate", "--path", str(tmp_path)])
     assert result.exit_code == 1
     assert "cannot enforce allow-lists" in result.output
+
+
+def test_sql_without_access_files_says_what_writes_them(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(authz_group, ["sql", "GRANT ROLE analyst TO USER ben"])
+
+    assert result.exit_code == 1
+    assert "phlo services add observatory" in result.output

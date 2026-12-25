@@ -783,6 +783,8 @@ def restore_cmd(
             )
         _restore_to_time(to_time, service, confirm, not no_restart, output_json)
         return
+    if service:
+        raise click.UsageError("--service goes with --to: a backup is restored whole.")
     if not backup:
         raise click.ClickException("name the BACKUP to restore, or pass --to TIME")
     from phlo.backup.engine import (

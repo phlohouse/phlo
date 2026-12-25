@@ -1,7 +1,7 @@
 """Core helpers for resolving running service containers.
 
-Resolution follows a fixed fallback chain: configured name, compose default,
-legacy names, then a pattern match against running containers; a failed
+Resolution follows a fixed fallback chain: compose default, legacy names,
+ then a pattern match against running containers; a failed
 container listing is logged and treated as empty rather than raised.
 """
 
@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from phlo.config.project import load_infrastructure_config
 from phlo.infrastructure.container_backend import select_project_container_backend
 from phlo.logging_context import get_logger
 
@@ -18,12 +17,8 @@ logger = get_logger(__name__)
 
 
 def resolve_container_name(service_name: str, project_name: str) -> str:
-    """Resolve container name for a service from infrastructure settings."""
-    infra = load_infrastructure_config()
-    configured = infra.get_container_name(service_name, project_name)
-    if configured:
-        return configured
-    return infra.container_naming_pattern.format(project=project_name, service=service_name)
+    """Return the name Compose gives the service's container."""
+    return f"{project_name}-{service_name}-1"
 
 
 def list_running_containers(project_name: str, backend_name: str | None = None) -> list[str]:
@@ -59,9 +54,8 @@ def find_service_container(
     exclude_substrings: Iterable[str] = (),
 ) -> str:
     """Find a running service container for a compose project."""
-    configured_name = resolve_container_name(service_name, project_name)
-    default_name = f"{project_name}-{service_name}-1"
-    preferred = [configured_name, default_name, *legacy_names]
+    default_name = resolve_container_name(service_name, project_name)
+    preferred = [default_name, *legacy_names]
 
     existing = list_running_containers(project_name)
     chosen = select_first_existing(preferred, existing)

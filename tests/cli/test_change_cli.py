@@ -11,7 +11,7 @@ from click.testing import CliRunner, Result
 
 from phlo.changes import records
 from phlo.cli.commands import change as command
-from phlo.hostjobs import store
+from phlo.hostjobs import kinds, store
 from tests.changes.conftest import (
     AFTER,
     BEFORE,
@@ -59,7 +59,11 @@ def test_live_builds_what_the_change_reaches_and_undo_builds_it_again(
     done = records.outcome(root, "orders-1")
     assert done and (done.live.build, done.live.left_out) == ("done", ["send_orders"])
 
-    result = _change("undo", "orders-1", "--json")
+    refused = _change("undo", "orders-1", "--json")
+    assert refused.exit_code == 2
+    assert (root / MODEL).read_text() == AFTER
+
+    result = _change("undo", "orders-1", "--yes", "--json")
     assert json.loads(result.stdout)["data"]["undone"]["build"] == "done"
     assert (root / MODEL).read_text() == BEFORE
     assert other.asked[-1] == ("materialize", "--select", "orders,daily")
@@ -84,7 +88,7 @@ def test_a_failed_build_is_said_and_can_be_undone(
 ) -> None:
     a_change(root)
     other.answers["materialize"] = (1, {"errors": ["Trino is not there"]})
-    result = _change("live", "orders-1", "--json")
+    result = _change("live", "orders-1", "--yes", "--json")
     answer = json.loads(result.stdout)
     assert (result.exit_code, answer["reason_code"]) == (1, "build_failed")
     assert answer["errors"] == ["Trino is not there"]
@@ -99,11 +103,13 @@ def test_it_asks_first_and_names_the_person_on_the_page(
 ) -> None:
     a_change(root)
     assert _change("live", "orders-1").exit_code == 2
+    assert _change("live", "orders-1", "--json").exit_code == 2
     assert (root / MODEL).read_text() == BEFORE
 
     job = store.ask(root, "changes.live", {"change": "orders-1"}, "ben@example.com")
     monkeypatch.setenv("UNDER_PHLO_HOST_JOB", job.id)
-    assert _change("live", "orders-1", "--json").exit_code == 0
+    kind, details = kinds.checked("changes.live", {"change": "orders-1"})
+    assert _change(*kind.command(details).arguments[1:]).exit_code == 0
     done = records.outcome(root, "orders-1")
     assert done and done.live.by == "ben@example.com"
 

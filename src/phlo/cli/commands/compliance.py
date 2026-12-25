@@ -102,7 +102,7 @@ def export_evidence(
 
     Examples:
         phlo compliance export-evidence -o evidence.zip --created-by admin@example.com
-        phlo compliance export-evidence -o evidence.zip --domain sox --audit-records audit.jsonl
+        phlo compliance export-evidence -o evidence.zip --created-by admin@example.com --domain sox
 
     Exit code 0 means export succeeded. Non-zero means failures occurred.
     """

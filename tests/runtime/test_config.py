@@ -233,7 +233,6 @@ def test_shared_process_projections_do_not_apply_resolved_aliases_or_defaults(mo
     from phlo.config.telemetry import TelemetryProcessSettings
 
     monkeypatch.delenv("PHLO_ENVIRONMENT", raising=False)
-    monkeypatch.setenv("ENVIRONMENT", "production")
     monkeypatch.setenv("PHLO_LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("PHLO_OBSERVE_PRETTY", "true")
     assert get_process_settings().phlo_environment is None
@@ -243,6 +242,17 @@ def test_shared_process_projections_do_not_apply_resolved_aliases_or_defaults(mo
     assert TelemetryProcessSettings().log_level == "DEBUG"
     monkeypatch.setenv("PHLO_ENVIRONMENT", "")
     assert get_process_settings().phlo_environment == ""
+
+
+def test_only_phlo_environment_says_which_environment_this_is(monkeypatch) -> None:
+    """The security checks read PHLO_ENVIRONMENT, so logs must not call it production alone."""
+    from phlo.config.settings import Settings
+
+    monkeypatch.delenv("PHLO_ENVIRONMENT", raising=False)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    assert Settings().phlo_environment == "dev"
+    monkeypatch.setenv("PHLO_ENVIRONMENT", "staging")
+    assert Settings().phlo_environment == "staging"
 
 
 @pytest.mark.parametrize(

@@ -236,3 +236,10 @@ def test_the_runner_in_the_scheduler_is_linked_to_this_command(monkeypatch, tmp_
 
     assert command[:6] == ["docker", "compose", "exec", "-T", "-e", "PHLO_STOP_WITH_LAUNCHER=1"]
     assert "-i=false" not in command and "--interactive=false" not in command
+
+
+def test_materialize_refuses_an_asset_together_with_a_selection(scheduler):
+    scheduler([])
+    result = CliRunner().invoke(cli.materialize, ["orders", "--select", "stg", "--dry-run"])
+    assert result.exit_code == 2
+    assert "Give ASSET_NAME or --select, not both." in result.output

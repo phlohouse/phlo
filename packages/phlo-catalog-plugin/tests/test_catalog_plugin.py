@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 from click.testing import CliRunner
 from phlo.hooks.events import (
     HookCorrelation,
@@ -168,6 +169,37 @@ def test_cli_export_yaml_and_status(monkeypatch) -> None:
     assert "version: 1" in res_yaml.output
 
 
+@pytest.mark.parametrize("command", ["status", "sync", "export-yaml"])
+def test_cli_says_in_one_line_why_the_catalogue_was_not_asked(monkeypatch, command) -> None:
+    from phlo_catalog_plugin import cli as catalog_cli
+
+    monkeypatch.setattr(catalog_cli, "_load_project_assets", dict)
+    monkeypatch.setattr(catalog_cli, "_discover_table_store_assets", lambda **_: [])
+    answers = {"refused": httpx.Response(401, text="no token"), "gone": httpx.ConnectError("down")}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        found = answers[request.url.host]
+        if isinstance(found, Exception):
+            raise found
+        return found
+
+    monkeypatch.setattr(
+        catalog_cli,
+        "_client_from_options",
+        lambda url, token: CatalogClient(
+            url, client=httpx.Client(transport=httpx.MockTransport(answer))
+        ),
+    )
+
+    gone = CliRunner().invoke(catalog_group, [command, "--url", "http://gone"])
+    refused = CliRunner().invoke(catalog_group, [command, "--url", "http://refused"])
+
+    assert gone.exit_code == refused.exit_code == 1
+    assert "phlo-catalog does not answer at http://gone: down" in gone.output
+    assert "phlo-catalog at http://refused answered 401 Unauthorized" in refused.output
+    assert "no token" in refused.output
+
+
 def test_observatory_extension_declares_nav_route_and_packaged_asset() -> None:
     from phlo_catalog_plugin.observatory_plugin import CatalogObservatoryExtension
 
@@ -192,13 +224,18 @@ def test_cli_plugin_and_client_helpers(monkeypatch, tmp_path) -> None:
     assert cli_plugin.metadata.name == "catalog"
     assert [cmd.name for cmd in cli_plugin.get_cli_commands()] == ["catalog"]
 
-    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085/")
+    # The address in the stack stands for the published port on this computer.
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.invalid:8085")
+    monkeypatch.setenv("PHLO_CATALOG_PORT", "18085")
+    assert catalog_base_url() == "http://localhost:18085"
+
+    monkeypatch.setenv("PHLO_CATALOG_URL", "http://127.0.0.1:8085/")
     monkeypatch.setenv("PHLO_CATALOG_INGEST_TOKEN", "  tok-123  ")
-    assert catalog_base_url() == "http://catalog.internal:8085"
+    assert catalog_base_url() == "http://127.0.0.1:8085"
     assert catalog_ingest_token() == "tok-123"
 
     built = _client_from_options(None, None)
-    assert built.base_url == "http://catalog.internal:8085"
+    assert built.base_url == "http://127.0.0.1:8085"
     assert built.token == "tok-123"
 
     # Empty push_events short-circuits without network I/O.
@@ -372,6 +409,7 @@ def test_hooks_plugin_edge_cases_and_column_observation(monkeypatch) -> None:
     plugin._handle(ing_with_checks)
 
     monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog:8085")
+    monkeypatch.setattr("phlo.config.network.inside_container", lambda: True)
     resolved = plugin._resolve_client()
     assert resolved is not None and resolved.base_url == "http://catalog:8085"
 

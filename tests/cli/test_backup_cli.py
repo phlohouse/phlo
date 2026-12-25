@@ -91,6 +91,16 @@ def test_restore_with_confirm_runs_and_reports_stopped_stack(engine) -> None:
     assert "phlo services start" in result.output
 
 
+def test_restore_of_a_whole_backup_refuses_one_service(engine) -> None:
+    result = CliRunner().invoke(
+        restore_cmd, [BACKUP_ID, "--service", "postgres", "--confirm", BACKUP_ID]
+    )
+
+    assert result.exit_code == 2
+    assert "--service goes with --to" in result.output
+    assert engine.restore == []
+
+
 def test_restore_errors_become_cli_errors(engine, monkeypatch) -> None:
     import phlo.backup.engine as backup
 

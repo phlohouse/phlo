@@ -1086,3 +1086,21 @@ def test_live_stage_fetches_the_identity_provider_keys(
     _, live = _checks(root, live=True)
     assert fetched == ["https://issuer.example/jwks"]
     assert live[ProductionReadinessCheckId.OIDC_ISSUER_AUDIENCE_JWKS].state is expected
+
+
+def test_sign_in_chosen_in_phlo_yaml_counts_in_production(monkeypatch, tmp_path: Path) -> None:
+    for name in ("PHLO_AUTH_DEV_MODE", "PHLO_AUTHORIZATION_MODE", "PHLO_AUTHENTICATION_PROVIDER"):
+        monkeypatch.delenv(name, raising=False)
+    no_sign_in = "authentication:\n  provider: static\n  static:\n    dev_mode: true\n"
+    check = _auth_checks(tmp_path, phlo_yaml=no_sign_in)[ProductionReadinessCheckId.AUTHN_PROVIDER]
+    assert check.state is ProductionReadinessState.NOT_ENABLED
+
+    own = (
+        "authentication:\n  provider: jwt\n  jwt:\n    issuer: https://id.example.com\n"
+        "    audience: phlo\n    jwks_url: https://id.example.com/keys\n"
+    )
+    # The generated defaults file names every variable, empty when nobody set it.
+    checks = _auth_checks(tmp_path, "PHLO_AUTH_JWT_ISSUER=\n", phlo_yaml=own)
+    assert (
+        checks[ProductionReadinessCheckId.AUTHN_PROVIDER].state is ProductionReadinessState.PASSED
+    )

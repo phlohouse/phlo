@@ -92,7 +92,7 @@ def test_a_new_lakehouse_can_be_synced(tmp_path: Path, backend: str) -> None:
         roles=RolesConfig.from_dict({"roles": {"admin": {}}}),
         policies=PoliciesConfig.from_dict(policies),
     )
-    context = CompilerContext(environment="sandbox", backend_name=backend)
+    context = CompilerContext(backend_name=backend)
     assert COMPILER_REGISTRY[backend](None).compile(rbac, context) == []
 
 

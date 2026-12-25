@@ -1,16 +1,13 @@
 """Container discovery for Dagster services.
 
 This module provides utilities for finding and managing Dagster-related
-containers within a compose environment. It handles
-candidate container name generation and resolution across different
-naming conventions.
+containers within a compose environment, across naming conventions.
 
 Naming Conventions:
     - Legacy: {project_name}-dagster-webserver-1
     - New: {project_name}-dagster-1
-    - Configured: From infrastructure settings
 
-The module attempts resolution in order: configured → new → legacy,
+The module attempts resolution in order: new → legacy,
 falling back through available patterns until a running container is found.
 
 Example:
@@ -24,41 +21,11 @@ Example:
 """
 
 import re
-from dataclasses import dataclass
 
-from phlo.infrastructure import (
-    find_service_container,
-    resolve_container_name,
-)
+from phlo.infrastructure import find_service_container
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-@dataclass(frozen=True, slots=True)
-class DagsterContainerCandidates:
-    """Candidate Dagster webserver container names."""
-
-    configured: str
-    new: str
-    legacy: str
-
-
-def dagster_container_candidates(
-    project_name: str, configured_name: str | None
-) -> DagsterContainerCandidates:
-    """Build ordered webserver container-name candidates for a compose project."""
-
-    configured = configured_name or ""
-    new = f"{project_name}-dagster-1"
-    legacy = f"{project_name}-dagster-webserver-1"
-    return DagsterContainerCandidates(configured=configured, new=new, legacy=legacy)
-
-
-def _resolve_container_name(service_name: str, project_name: str) -> str:
-    """Resolve the configured or derived container name for an infrastructure service."""
-
-    return resolve_container_name(service_name, project_name)
 
 
 def find_dagster_container(project_name: str) -> str:

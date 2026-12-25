@@ -57,7 +57,7 @@ from phlo.infrastructure.container_backend import (
     project_container_host_identity,
     select_project_container_backend,
 )
-from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
+from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, authentication_env, is_no_auth
 from phlo.installed_packages import installed_phlo_packages
 from phlo.logging import get_logger
 from phlo.operations.api_runtime import (
@@ -175,9 +175,6 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
     updated = copy.deepcopy(config)
     updated["authentication"] = dict(_LOCAL_AUTHENTICATION)
     services = updated.setdefault("services", {})
-    api_environment = services.setdefault("phlo-api", {}).setdefault("environment", {})
-    api_environment.pop("PHLO_AUTH_DEV_MODE", None)
-    api_environment["PHLO_AUTHENTICATION_PROVIDER"] = "jwt"
     for name in LOCAL_SIGN_IN_SERVICES:
         services.setdefault(name, {})["enabled"] = True
     roles_path = checked_path(root, _access_name(root, ROLES_FILE))
@@ -301,12 +298,12 @@ def _candidate(
         apply_action_defaults(
             services,
             apply_notebook_defaults(
-                services, apply_sign_in_defaults(services, configured_env), config
+                services, apply_sign_in_defaults(services, configured_env, config), config
             ),
         ),
         config.get("environments"),
     )
-    env = {**os.environ, **derived_env}
+    env = {**authentication_env(config), **os.environ, **derived_env}
     file_env = _project_file_env(root, state)
     env.update(file_env)
     generator = ComposeGenerator(discovery, host_identity=project_container_host_identity())

@@ -53,8 +53,8 @@ env_vars:
     default: 5L6g3nShT-eMCtK--X86sw
     description: KRaft cluster id (base64 UUID) used for formatting storage
   KAFKA_ADVERTISED_LISTENERS:
-    default: "INTERNAL://kafka:9092,EXTERNAL://localhost:10021"
-    description: Broker advertised listeners (internal DNS plus host-reachable external)
+    default: ""
+    description: Broker advertised listeners (empty means kafka:9092 inside the stack and localhost with KAFKA_PORT outside)
 
 hooks:
   post_start:

@@ -187,13 +187,10 @@ docker inspect <container> --format '{{.State.OOMKilled}}'
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `container_backend` | `docker` | What runs the services: `docker`, `podman`, `auto`, or `none` to run them as ordinary programs on this computer. `phlo init --stack puddle` sets `none`. |
-| `container_naming_pattern` | `{project}-{service}-1` | How containers are named. |
 | `logging` | `true` | Keeps container logs small: at most 3 files of 10 MB each. Set `max_size` and `max_files` to change that, or `false` to leave logs to Docker. |
 | `memory_limits` | `true` | Uses the memory limit that each package declares. `false` removes them all. A limit you set in `services` still counts. |
 | `record_service_events` | `true` | Records when containers stop or restart, so that `phlo logs` and `phlo why` can tell you. |
-| `network.name` | none | Name of the Docker network. |
-| `network.driver` | `bridge` | Docker network driver. |
-| `services` | none | The same keys as `services`, plus `container_name`, `service_name`, `host` and `internal_host`, for a service that Phlo reaches at another address. |
+| `services` | none | The same keys as [`services`](#services). A key that stands in both places counts from here. |
 
 ```yaml
 infrastructure:
