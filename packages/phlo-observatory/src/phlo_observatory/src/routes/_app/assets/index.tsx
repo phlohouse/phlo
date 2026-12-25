@@ -1,7 +1,7 @@
 /** Every table: search all of them at once, and see how one is doing beside the list. */
 import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { NetworkIcon, PlusIcon } from 'lucide-react'
+import { NetworkIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { z } from 'zod'
 import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
 import {
@@ -29,6 +29,7 @@ import {
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { KindMark } from '@/components/phlo/status'
+import { DroppedTables } from '@/components/tables/dropped'
 import { ListActions } from '@/components/tables/lists'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
@@ -55,12 +56,16 @@ const searchSchema = z.object({
   /** The table beside the list, and the part of it that is open. */
   pick: z.string().optional().catch(undefined),
   tab: assetTabSchema.optional().catch(undefined),
+  /** The dropped tables, over the list. */
+  dropped: z.literal(true).optional().catch(undefined),
 })
 type TablesSearch = z.infer<typeof searchSchema>
 
 export const Route = createFileRoute('/_app/assets/')({
   validateSearch: searchSchema,
-  loaderDeps: ({ search: { pick: _pick, tab: _tab, ...search } }) => search,
+  loaderDeps: ({
+    search: { pick: _pick, tab: _tab, dropped: _dropped, ...search },
+  }) => search,
   loader: ({ deps: { page = 1, kind, ...filter } }) =>
     getTablesPage({
       data: {
@@ -127,12 +132,22 @@ function TablesPage() {
             >
               <NetworkIcon /> Map
             </Link>
+            <Button
+              variant="outline"
+              title="Tables that somebody dropped, and can bring back"
+              onClick={() => set({ dropped: true })}
+            >
+              <Undo2Icon /> Dropped
+            </Button>
             <Link to="/sources" search={{ env }} className={buttonVariants()}>
               <PlusIcon /> Add data
             </Link>
           </>
         }
       />
+      {search.dropped ? (
+        <DroppedTables env={env} onClose={() => set({ dropped: undefined })} />
+      ) : null}
       <Split
         picked={pick !== undefined}
         list={

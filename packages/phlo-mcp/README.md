@@ -25,6 +25,7 @@ uv pip install -e packages/phlo-mcp
 | Check quality and contracts | `get_quality_results`, `search_contracts`, `diff_schema`, `get_lineage` |
 | Query data and metrics | `list_metrics`, `query_metrics`, `list_query_tables`, `describe_query_table`, `run_query` |
 | See branches, held runs and access | `list_branches`, `diff_branch`, `list_checked_runs`, `get_table_access` |
+| Find tables that were dropped | `list_dropped_tables` |
 | Read SQL models and their changes | `list_models`, `get_model_source`, `list_model_changes`, `get_model_change` |
 | Follow incidents and schedules | `list_incidents`, `get_incident`, `list_schedules` |
 | Check the platform | `get_platform_health`, `get_service_status`, `get_recent_alerts`, `get_dashboard_links`, `get_logs_query_link`, `get_metrics_query_link`, `list_operations`, `get_operation_context`, `run_doctor`, `lint_project` |
@@ -43,6 +44,7 @@ These tools change things. They are off until you
 | Run assets | `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule` |
 | Approve or reject a held run | `decide_held_run` |
 | Work on branches | `create_branch`, `delete_branch` |
+| Bring back a dropped table | `undrop_table` |
 | Record incidents | `create_incident`, `update_incident` |
 | Write workflows and models | `create_workflow`, `validate_workflow`, `validate_schema`, `save_model_change`, `try_model_change`, `ask_for_model_review` |
 | Add a package | `install_plugin` |
@@ -209,7 +211,7 @@ authenticated reverse proxy in front of it.
 | Tool | Scope |
 |---|---|
 | Every tool that only reads | `lakehouse:read` |
-| `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule`, `decide_held_run`, `create_branch`, `delete_branch`, `create_incident`, `update_incident` | `lakehouse:operate` |
+| `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule`, `decide_held_run`, `create_branch`, `delete_branch`, `create_incident`, `update_incident`, `undrop_table` | `lakehouse:operate` |
 | `create_workflow`, `validate_workflow`, `validate_schema`, `lint_project`, `save_model_change`, `try_model_change`, `ask_for_model_review` | `project:write` |
 | `install_plugin` | `admin` |
 

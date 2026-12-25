@@ -10,7 +10,6 @@ import json
 import shlex
 import subprocess
 import sys
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +19,7 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_forwarded_json, json_envelope, json_option, report, user_error
 from phlo.exceptions import PhloConfigError
+from phlo.storage.dropped import LOOK_BACK_DAYS
 from phlo.storage.lake import KEEP_DAYS
 
 _SHOWN = 20
@@ -153,14 +153,11 @@ def _print_tidied(report: dict[str, Any]) -> None:
             click.echo(f"  {note}")
 
 
-def _tidy_in_service(
-    tables: Sequence[str], keep_days: int, check: bool, output_json: bool
-) -> int | None:
+def _in_service(name: str, *words: str, output_json: bool) -> int | None:
+    """Run this command where the project's work runs; None when that is this process."""
     from phlo.cli.commands.in_service import orchestrator_command
 
-    child = ["phlo", "storage", "tidy", *tables, "--local", "--keep-days", str(keep_days)]
-    child += ["--check"] if check else []
-    child += ["--json"] if output_json else []
+    child = ["phlo", "storage", name, *words, "--local", *(["--json"] if output_json else [])]
     command = orchestrator_command(child)
     if command is None:
         return None
@@ -197,7 +194,8 @@ def tidy_cmd(
     from phlo.storage.lake import tidy_report
 
     if not local:
-        status = _tidy_in_service(tables, keep_days, check, output_json)
+        words = [*tables, "--keep-days", str(keep_days), *(["--check"] if check else [])]
+        status = _in_service("tidy", *words, output_json=output_json)
         if status is not None:
             sys.exit(status)
     _load_project()
@@ -218,6 +216,102 @@ def tidy_cmd(
         _print_tidied(report)
     if failed:
         sys.exit(1)
+
+
+_ref_option = click.option(
+    "--ref", help="Look on this branch of the catalogue. The project's own when left out."
+)
+_local_option = click.option(
+    "--local", is_flag=True, help="Run in this process, not in a container."
+)
+
+
+def _minute(moment: str) -> str:
+    return f"{moment[:16].replace('T', ' ')} UTC"
+
+
+@storage_group.command("dropped", cls=PhloCommand)
+@click.option(
+    "--days",
+    type=click.IntRange(min=1),
+    default=LOOK_BACK_DAYS,
+    show_default=True,
+    help="Leave out tables that were dropped longer ago.",
+)
+@_ref_option
+@_local_option
+@json_option
+def dropped_cmd(days: int, ref: str | None, local: bool, output_json: bool) -> None:
+    """List the tables that were dropped and can be brought back.
+
+    Examples:
+        phlo storage dropped --days 90
+    """
+    from phlo.storage.dropped import dropped_report
+
+    if not local:
+        words = ["--days", str(days), *(["--ref", ref] if ref else [])]
+        if (status := _in_service("dropped", *words, output_json=output_json)) is not None:
+            sys.exit(status)
+    _load_project()
+    try:
+        rows = dropped_report(days, ref=ref)
+    except PhloConfigError as exc:
+        raise user_error(exc.message) from exc
+    if output_json:
+        click.echo(json_envelope(data={"days": days, "tables": rows}))
+        return
+    if not rows:
+        click.echo(f"No table was dropped in the last {days} days.")
+        return
+    for row in rows:
+        when = _minute(row["dropped_at"])
+        who = f" by {row['dropped_by']}" if row["dropped_by"] else ""
+        until = f", kept until {_minute(row['kept_until'])}" if row["kept_until"] else ""
+        again = ", and there is a table of that name again" if row["name_taken"] else ""
+        click.echo(f"{row['table']}  dropped {when}{who}{until}{again}")
+    click.echo("\nBring one back: phlo storage undrop TABLE")
+
+
+@storage_group.command("undrop", cls=PhloCommand)
+@click.argument("table")
+@click.option("--as", "as_name", metavar="NAME", help="Bring it back under this name.")
+@_ref_option
+@_local_option
+@json_option
+@require_mutation_authorization("storage.undrop")
+def undrop_cmd(
+    table: str, as_name: str | None, ref: str | None, local: bool, output_json: bool
+) -> None:
+    """Bring back a table that was dropped, with its rows.
+
+    TABLE is the name that it had, as schema.table. It comes back as it was when
+    it was dropped last.
+
+    Examples:
+        phlo storage undrop raw.orders
+        phlo storage undrop raw.orders --as raw.orders_before
+    """
+    from phlo.capabilities.interfaces import TableNameTaken
+    from phlo.storage.dropped import undrop
+
+    if not local:
+        words = [table, *(["--as", as_name] if as_name else []), *(["--ref", ref] if ref else [])]
+        if (status := _in_service("undrop", *words, output_json=output_json)) is not None:
+            sys.exit(status)
+    _load_project()
+    try:
+        name = undrop(table, as_name=as_name, ref=ref)
+    except TableNameTaken as exc:
+        other = f"{as_name or table}_before"
+        raise user_error(str(exc), run=f"phlo storage undrop {table} --as {other}") from exc
+    except LookupError as exc:
+        raise user_error(str(exc), run="phlo storage dropped") from exc
+    except PermissionError as exc:
+        raise user_error(str(exc)) from exc
+    except PhloConfigError as exc:
+        raise user_error(exc.message) from exc
+    report(f"{name} is back.", output_json=output_json, table=name)
 
 
 @storage_group.command("clear", cls=PhloCommand)

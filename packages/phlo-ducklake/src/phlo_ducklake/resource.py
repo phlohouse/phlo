@@ -9,12 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import time
 import uuid
-from collections.abc import Collection, Generator, Mapping, Sequence
+from collections.abc import Callable, Collection, Generator, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -31,6 +29,7 @@ from phlo.capabilities.change_merge import (
     ChangeMergePolicy,
 )
 from phlo.capabilities.interfaces import (
+    DroppedTable,
     EngineAttachment,
     LakeSize,
     TableExport,
@@ -47,6 +46,8 @@ from phlo_ducklake.connection import (
     quote_identifier,
     retry_transient,
 )
+from phlo_ducklake.dropped import bringing_back, dropped_tables, names_in_use, names_of
+from phlo_ducklake.names import TableName
 from phlo_ducklake.schema import (
     SCHEMA_POLICIES,
     SchemaPolicy,
@@ -88,32 +89,6 @@ def check_ref(override_ref: str | None) -> None:
             "Use the Iceberg table store with Nessie for branch-isolated writes",
         ],
     )
-
-
-@dataclass(frozen=True, slots=True)
-class TableName:
-    """A ``namespace.table`` name resolved against the default namespace."""
-
-    namespace: str
-    table: str
-
-    @classmethod
-    def parse(cls, name: str, default_namespace: str) -> TableName:
-        parts = [part for part in name.split(".") if part]
-        if len(parts) == 1:
-            return cls(default_namespace, parts[0])
-        if len(parts) == 2:
-            return cls(parts[0], parts[1])
-        if len(parts) == 3:
-            # catalog.namespace.table: the catalog is the lake itself.
-            return cls(parts[1], parts[2])
-        raise PhloConfigError(message=f"Invalid table name {name!r}; expected namespace.table")
-
-    def qualified(self, catalog: str) -> str:
-        return ".".join(quote_identifier(part) for part in (catalog, self.namespace, self.table))
-
-    def __str__(self) -> str:
-        return f"{self.namespace}.{self.table}"
 
 
 class DuckLakeResource:
@@ -678,6 +653,83 @@ class DuckLakeResource:
 
         return retry_transient(drop)
 
+    def dropped_tables(
+        self,
+        *,
+        since: datetime | None = None,
+        table_name: str | None = None,
+        ignored: Callable[[str], bool] | None = None,
+        override_ref: str | None = None,
+    ) -> Iterator[DroppedTable]:
+        """Yield the dropped tables that the lake's history still holds, the last one first."""
+        check_ref(override_ref)
+        table = str(self._name(table_name)) if table_name else None
+        with self.connect(read_only=True) as conn:
+            found = list(
+                dropped_tables(
+                    conn,
+                    self.settings.metadata_database(),
+                    since=since,
+                    table=table,
+                    ignored=ignored,
+                )
+            )
+        yield from found
+
+    def names_in_use(self, names: Collection[str], *, override_ref: str | None = None) -> set[str]:
+        """Return those of ``names`` that a dropped table cannot come back under."""
+        check_ref(override_ref)
+        with self.connect(read_only=True) as conn:
+            return names_in_use(conn, self.catalog_name, names)
+
+    def restore_dropped_table(
+        self,
+        *,
+        dropped: DroppedTable,
+        as_name: str | None = None,
+        by: str | None = None,
+        override_ref: str | None = None,
+    ) -> str:
+        """Copy the rows that the table had before the drop into a table of its name."""
+        check_ref(override_ref)
+        self._refuse_protected()
+        name = self._name(as_name or dropped.table)
+
+        def restore() -> None:
+            latest = next(self.dropped_tables(table_name=dropped.table), None)
+            if latest is None or latest.drop_id != dropped.drop_id:
+                raise LookupError(f"{dropped.table} was brought back, or dropped again, meanwhile.")
+            with self.connect() as conn:
+                statements = bringing_back(
+                    conn,
+                    catalog=self.catalog_name,
+                    metadata=self.settings.metadata_database(),
+                    table_id=int(dropped.drop_id),
+                    name=name,
+                    by=by,
+                )
+                conn.execute("BEGIN")
+                try:
+                    for statement in statements:
+                        conn.execute(statement)
+                    conn.execute("COMMIT")
+                except BaseException:
+                    _rollback(conn)
+                    raise
+
+        retry_transient(restore)
+        logger.info("ducklake_table_undropped", table_name=dropped.table, restored_as=str(name))
+        return str(name)
+
+    @staticmethod
+    def _refuse_protected() -> None:
+        from phlo.plugins.observatory_settings import get_operational_settings
+
+        if get_operational_settings().protect_main:
+            raise PermissionError(
+                "Direct writes to main are protected, and DuckLake has no branches."
+            )
+
     def delete_rows(
         self, *, table_name: str, predicate: str, override_ref: str | None = None
     ) -> dict[str, int]:
@@ -757,16 +809,19 @@ class DuckLakeResource:
         name = self._name(table_name)
         version = int(snapshot_id)
         qualified = name.qualified(self.catalog_name)
-        with (
-            self.connect() as conn,
-            _labelled_transaction(conn, self.catalog_name, name, "rollback"),
-        ):
-            conn.execute(
-                f"CREATE TEMP TABLE phlo_rollback AS SELECT * FROM {qualified} "
-                f"AT (VERSION => {version})"
-            )
-            conn.execute(f"DELETE FROM {qualified}")
-            conn.execute(f"INSERT INTO {qualified} SELECT * FROM phlo_rollback")
+        with self.connect() as conn:
+            # The table can have had another name then. Read before the transaction: a SQLite
+            # catalogue that is being read cannot commit.
+            names = names_of(conn, self.settings.metadata_database(), name)
+            old = next((named for named in names if named.covers(version)), None)
+            then = TableName(old.namespace, old.table) if old else name
+            with _labelled_transaction(conn, self.catalog_name, name, "rollback"):
+                conn.execute(
+                    "CREATE TEMP TABLE phlo_rollback AS SELECT * FROM "
+                    f"{then.qualified(self.catalog_name)} AT (VERSION => {version})"
+                )
+                conn.execute(f"DELETE FROM {qualified}")
+                conn.execute(f"INSERT INTO {qualified} SELECT * FROM phlo_rollback")
         return {"rolled_back_to": version}
 
     # -- Copying between stores (TableTransferStore) -----------------------
@@ -909,12 +964,8 @@ class DuckLakeResource:
         """
         check_ref(ref)
         from phlo.capabilities.interfaces import StaleTableRevision
-        from phlo.plugins.observatory_settings import get_operational_settings
 
-        if get_operational_settings().protect_main:
-            raise PermissionError(
-                "Direct writes to main are protected, and DuckLake has no branches."
-            )
+        self._refuse_protected()
         table = self.get_catalog(ref).load_table(table_name)
         if (
             expected_metadata_location is not None
@@ -1321,24 +1372,20 @@ def _snapshot_ids(
     every snapshot the lake has, for whichever table.
     """
     metadata = settings.metadata_database()
-    table_id = _first_row(
-        conn.execute(
-            f"SELECT t.table_id FROM {metadata}.ducklake_table t "
-            f"JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id "
-            "WHERE s.schema_name = ? AND t.table_name = ? "
-            "AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL",
-            [name.namespace, name.table],
-        )
-    )
-    if table_id is None:
+    names = names_of(conn, metadata, name)
+    if not names:
         return []
+    ids = sorted({named.table_id for named in names})
+    # A snapshot that ends one name without beginning the next is the one that dropped it.
+    begins = {named.begin for named in names}
+    drops = {named.end for named in names if named.end is not None} - begins
     # ``changes_made`` lists changes as ``inserted_into_table:12,created_table:"raw"."events"``.
-    created = f"{quote_identifier(name.namespace)}.{quote_identifier(name.table)}"
-    changed = rf"(^|,)[a-z_]+:({int(table_id[0])}|{re.escape(created)})(,|$)"
+    changed = rf"(^|,)[a-z_]+:({'|'.join(map(str, ids))})(,|$)"
     rows = conn.execute(
         f"SELECT snapshot_id FROM {metadata}.ducklake_snapshot_changes "
-        "WHERE regexp_matches(changes_made, ?) ORDER BY snapshot_id DESC LIMIT ?",
-        [changed, limit],
+        "WHERE (regexp_matches(changes_made, ?) OR list_contains(?::BIGINT[], snapshot_id)) "
+        "AND NOT list_contains(?::BIGINT[], snapshot_id) ORDER BY snapshot_id DESC LIMIT ?",
+        [changed, sorted(begins), sorted(drops), limit],
     ).fetchall()
     return [int(row[0]) for row in rows]
 
