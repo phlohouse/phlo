@@ -36,6 +36,7 @@ Phlo reads the different texts, asks the model about each one once, and then run
 
 - **Look at the plan first.** On the Query page it says how many new texts the model would read.
 - **Leave rows out with ordinary conditions.** In `WHERE stars < 3 AND ai_filter(...)`, the model only reads the texts of rows with fewer than three stars. A `LIMIT` helps too. Write the condition in the same `SELECT` as the function: one around it comes too late.
+- **For a sample, write `ORDER BY random() LIMIT 100`** in the `SELECT` with the function. Phlo refuses `TABLESAMPLE` and `USING SAMPLE`, because they give other rows each time.
 - **An empty text is not asked about.** It gives `NULL`.
 
 A small model on a computer without a graphics card reads about one text every three to five seconds, so a thousand new texts take around an hour. You can stop a query, or start it again after an error: the answers it has are kept.
