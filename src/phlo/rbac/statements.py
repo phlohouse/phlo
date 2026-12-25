@@ -48,6 +48,11 @@ _ROW_FILTER = (
     "To hide rows, write ALTER TABLE sales.customers SET ROW FILTER region = 'EU' FOR ROLE analyst."
 )
 
+_NOT_PERSONAL = (
+    "When a column is no personal data, write ALTER TABLE sales.customers ALTER COLUMN nickname "
+    "SET NOT PERSONAL DATA. With DROP in place of SET, phlo looks at it again."
+)
+
 Privilege = Literal["select", "write"]
 Kind = Literal["user", "service", "role"]
 
@@ -161,10 +166,22 @@ class RowFilter:
 
 
 @dataclass(frozen=True, slots=True)
-class Show:
-    """Ask who may do what. ``grants_to`` without a name is about whoever asks."""
+class NotPersonal:
+    """Say that a column holds no personal data, or with ``so`` false take that back."""
 
-    what: Literal["users", "roles", "grants_to", "grants_of", "grants_on", "masks"]
+    table: str
+    column: str
+    so: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class Show:
+    """Ask who may do what. ``grants_to`` without a name is about whoever asks.
+
+    ``personal`` asks which columns look like personal data that nobody has decided about.
+    """
+
+    what: Literal["users", "roles", "grants_to", "grants_of", "grants_on", "masks", "personal"]
     kind: Kind | None = None
     name: str | None = None
     tables: Tables | None = None
@@ -183,7 +200,7 @@ class SetSettings:
     changes: tuple[str, ...]
 
 
-HiddenChange = Mask | RowFilter
+HiddenChange = Mask | RowFilter | NotPersonal
 AccessChange = CreateRole | DropRole | CreateUser | DropUser | RoleGrant | TableGrant | HiddenChange
 SettingsStatement = ShowSettings | SetSettings
 Statement = UseRole | Show | AccessChange | SettingsStatement
@@ -217,18 +234,18 @@ def first_word(sql: str) -> str:
 
 def is_own_sql(sql: str) -> bool:
     """Whether phlo answers ``sql`` itself, also when it is not written well."""
-    words = [token.word for token in _tokens(sql)[:8]]
-    words += [""] * (8 - len(words))
+    words = [token.word for token in _tokens(sql)[:9]]
+    words += [""] * (9 - len(words))
     first, second = words[0], words[1]
     if first in {"GRANT", "REVOKE"}:
         return True
     if first == "USE":
         return second in {"ROLE", "ROLES", "SECONDARY"}
     if first == "SHOW":
-        return second in {"ROLES", "USERS", "GRANTS", "MASKS", "SETTINGS"} or words[1:3] == [
-            "ROW",
-            "FILTERS",
-        ]
+        return second in {"ROLES", "USERS", "GRANTS", "MASKS", "SETTINGS"} or words[1:3] in (
+            ["ROW", "FILTERS"],
+            ["PERSONAL", "DATA"],
+        )
     if first == "ALTER" and second in {"LAKEHOUSE", "ACCOUNT"}:
         return True
     if (first, second) == ("ALTER", "TABLE"):
@@ -247,7 +264,10 @@ def _hides(words: list[str]) -> bool:
     if words[0] not in {"ALTER", "MODIFY"}:
         return False
     at = 3 if words[1] == "COLUMN" else 2
-    return words[at] in {"SET", "UNSET", "DROP"} and words[at + 1] in {"MASK", "MASKING"}
+    # SET NOT NULL is the engine's.
+    return words[at] in {"SET", "UNSET", "DROP"} and (
+        words[at + 1] in {"MASK", "MASKING"} or words[at + 1 : at + 3] == ["NOT", "PERSONAL"]
+    )
 
 
 def reason_in(sql: str) -> str | None:
@@ -352,7 +372,7 @@ class _Reader:
             return DropRole(self._role_name(), if_there)
         return DropUser(self._person(), if_there)
 
-    def _alter(self) -> Mask | RowFilter | SetSettings:
+    def _alter(self) -> HiddenChange | SetSettings:
         if self._take("TABLE"):
             return self._hide()
         if self._take("LAKEHOUSE"):
@@ -401,7 +421,7 @@ class _Reader:
         # A setting that is more than one value is written as JSON, such as '{"max_size": "80m"}'.
         return text if text.startswith(("{", "[")) else json.dumps(text, ensure_ascii=False)
 
-    def _hide(self) -> Mask | RowFilter:
+    def _hide(self) -> HiddenChange:
         table = self._table()
         if self._take("ALTER") or self._take("MODIFY"):
             self._take("COLUMN")
@@ -410,6 +430,11 @@ class _Reader:
                 raise StatementInvalid("Write only the name of the column, such as email.")
             if self._take("DROP", "MASK") or self._take("UNSET", "MASK"):
                 return Mask(table, parts[0], None, self._who(needed=False))
+            if self._take("SET", "NOT") or self._take("DROP", "NOT") or self._take("UNSET", "NOT"):
+                so = self._tokens[self._at - 2].word == "SET"
+                if not self._take("PERSONAL", "DATA"):
+                    raise StatementInvalid(_NOT_PERSONAL)
+                return NotPersonal(table, parts[0], so)
             if not self._take("SET", "MASK"):
                 raise StatementInvalid(_MASK)
             return Mask(table, parts[0], self._expression(_MASK), self._who())
@@ -555,6 +580,9 @@ class _Reader:
         if self._take("MASKS") or self._take("ROW", "FILTERS"):
             on = self._take("ON")
             return Show("masks", tables=self._tables() if on else None)
+        if self._take("PERSONAL", "DATA"):
+            on = self._take("ON")
+            return Show("personal", tables=self._tables() if on else None)
         self._need("GRANTS", "SHOW GRANTS, SHOW ROLES, SHOW USERS or SHOW SETTINGS")
         if self._take("TO"):
             kind, names = self._receivers("TO")

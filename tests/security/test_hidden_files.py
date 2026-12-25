@@ -355,3 +355,59 @@ def test_the_command_writes_what_a_running_engine_reads(
         "role",
         "sales",
     ]
+
+
+def test_a_column_can_be_said_to_be_no_personal_data(project: Path) -> None:
+    clear = "ALTER TABLE gold.customers ALTER COLUMN {} SET NOT PERSONAL DATA"
+    plan = _run(
+        project,
+        f"{clear.format('nickname')}; "
+        "ALTER TABLE gold.customers ALTER COLUMN email SET MASK '***' EXCEPT ROLE finance; "
+        f"{clear.format('NOTE')}",
+    )
+
+    assert [change.path for change in plan.files] == [_HOME]
+    assert plan.did[0] == (
+        "nickname in gold.customers counts as no personal data now, so phlo does not suggest it."
+    )
+    document = read_project_document(project)
+    assert document["not_personal_data"] == ["gold.customers.nickname", "gold.customers.note"]
+    assert [entry["column_masks"] for entry in document["access_policies"]] == [{"email": "'***'"}]
+    # Once is enough, and each table has a file of its own.
+    assert _run(project, clear.format("note")).files == []
+    _run(project, "ALTER TABLE gold.orders ALTER COLUMN name SET NOT PERSONAL DATA")
+    assert len(read_project_document(project)["not_personal_data"]) == 3
+
+    plan = _run(project, "ALTER TABLE gold.customers ALTER COLUMN note DROP NOT PERSONAL DATA")
+    assert plan.did == [
+        "phlo looks at note in gold.customers again when it looks for personal data."
+    ]
+    with pytest.raises(AccessRefused, match="Nobody said that note in gold.customers"):
+        _run(project, "ALTER TABLE gold.customers ALTER COLUMN note DROP NOT PERSONAL DATA")
+
+
+def test_saying_so_hides_nothing_and_needs_no_engine_that_can(project: Path) -> None:
+    changes = read_statements("ALTER TABLE gold.customers ALTER COLUMN x SET NOT PERSONAL DATA")
+    plan = access_policies.plan_access_change(project, changes)
+    assert parse_access_policies(plan.settings or {}) is None
+
+
+def test_the_sql_about_personal_data_is_phlos_own() -> None:
+    assert read_statements("SHOW PERSONAL DATA") == [Show("personal")]
+    assert read_statements("SHOW PERSONAL DATA ON gold.customers") == [
+        Show("personal", tables=Tables("gold.customers"))
+    ]
+    assert read_statements("SHOW PERSONAL DATA ON SCHEMA gold")[0].tables == Tables("gold.*")
+    for own in (
+        "SHOW PERSONAL DATA",
+        "ALTER TABLE a.b ALTER COLUMN c SET NOT PERSONAL DATA",
+        "ALTER TABLE a.b ALTER c DROP NOT PERSONAL DATA",
+    ):
+        assert is_own_sql(own), own
+    for engines in (
+        "ALTER TABLE a.b ALTER COLUMN c SET NOT NULL",
+        "ALTER TABLE a.b ALTER COLUMN c DROP NOT NULL",
+    ):
+        assert not is_own_sql(engines), engines
+    with pytest.raises(StatementInvalid, match="SET NOT PERSONAL DATA"):
+        read_statements("ALTER TABLE a.b ALTER COLUMN c SET NOT PERSONAL")
