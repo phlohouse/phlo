@@ -1317,8 +1317,6 @@ _OPERATE_ACTIONS = (
     "dataset.write",
     "object.write",
     "run.manage",
-    # Sending what an incident tells people about.
-    "service.manage",
 )
 
 
@@ -1365,6 +1363,26 @@ def dev_platform_read_policies() -> list[dict]:
         }
         for action, resource_type, patterns in DEV_PLATFORM_READS
         for index, pattern in enumerate(patterns)
+    ]
+
+
+def _dev_alert_policies(environments: Iterable[str]) -> list[dict]:
+    """Let the development identity send what an incident tells people about.
+
+    Only the alerts: managing any other service stays with explicit ``phlo authz`` grants.
+    """
+    return [
+        {
+            "policy_id": f"observatory-dev-alerts-{environment}",
+            "effect": "allow",
+            "principal": {"roles": ["admin"]},
+            "action": "service.manage",
+            "resource": {
+                "type": "service",
+                "id_pattern": f"env={environment}|service_id=alerting",
+            },
+        }
+        for environment in environments
     ]
 
 
@@ -1428,7 +1446,11 @@ def dev_access_policies(
         return None
     environments = list(environments)
     added: list[dict] = (
-        [policy for policy in dev_platform_read_policies() if policy["policy_id"] not in ids]
+        [
+            policy
+            for policy in [*dev_platform_read_policies(), *_dev_alert_policies(environments)]
+            if policy["policy_id"] not in ids
+        ]
         if "phlo-api" in names
         else []
     )

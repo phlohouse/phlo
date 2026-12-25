@@ -9,7 +9,7 @@
   are, which one an empty field means, and which tables are updated
 - api: keep an incident when phlo may not send its alert or pause its schedules, and say why on its
   page
-- access: allow the administrator of a local project to send alerts and manage services
+- access: allow the administrator of a local project to send the alerts of an incident
 
 ### Fixed
 - observatory: a failed day stays a problem until that day has loaded, and says which days are
