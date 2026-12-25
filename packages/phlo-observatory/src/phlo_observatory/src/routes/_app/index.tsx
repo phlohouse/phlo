@@ -317,6 +317,7 @@ function Home({
       />
       <Split
         picked={chosen}
+        side="slim"
         list={
           <>
             {teams.only ? (
