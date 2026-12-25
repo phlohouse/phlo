@@ -141,7 +141,7 @@ class ClickHouseTableDestination:
                 " ENGINE = ReplacingMergeTree(delivered_at) ORDER BY (export_name, run_id)"
             )
             previous = client.query(
-                f"SELECT manifest_sha256 FROM {ledger} FINAL"
+                f"SELECT manifest_sha256, tables FROM {ledger} FINAL"
                 " WHERE export_name = {e:String} AND run_id = {r:String}",
                 parameters={"e": delivery.export, "r": delivery.run_id},
             ).result_rows
@@ -152,15 +152,29 @@ class ClickHouseTableDestination:
                     skipped=tuple(skipped),
                     already_delivered=True,
                 )
-            counts: dict[str, int] = {}
-            for (item, _), (db, table) in zip(loads, tables, strict=True):
-                counts[f"{db}.{table}"] = _load(client, db, table, read_arrow(item.source), mode)
-            client.insert(
-                _LEDGER,
-                [[delivery.export, delivery.run_id, checksum, json.dumps(counts)]],
-                column_names=["export_name", "run_id", "manifest_sha256", "tables"],
-                database=database,
-            )
+            # A delivery of the same files that failed half way left a row naming the
+            # tables that have the run's rows. Appending those again would double them.
+            unfinished = f"unfinished:{checksum}"
+            resumes = mode == "append" and bool(previous) and previous[0][0] == unfinished
+            counts: dict[str, int] = json.loads(previous[0][1]) if resumes else {}
+            for number, ((item, _), (db, table)) in enumerate(zip(loads, tables, strict=True), 1):
+                if f"{db}.{table}" not in counts:
+                    counts[f"{db}.{table}"] = _load(
+                        client, db, table, read_arrow(item.source), mode
+                    )
+                client.insert(
+                    _LEDGER,
+                    [
+                        [
+                            delivery.export,
+                            delivery.run_id,
+                            checksum if number == len(loads) else unfinished,
+                            json.dumps(counts),
+                        ]
+                    ],
+                    column_names=["export_name", "run_id", "manifest_sha256", "tables"],
+                    database=database,
+                )
         except ExportDeliveryError:
             raise
         except Exception as exc:  # noqa: BLE001  # reason: see _client

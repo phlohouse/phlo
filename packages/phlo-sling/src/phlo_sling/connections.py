@@ -18,6 +18,7 @@ from collections.abc import Iterable, MutableMapping
 from typing import Any
 
 from phlo.capabilities import list_capabilities, resolve_capability
+from phlo.config.secrets import MissingSecretError
 from phlo.exceptions import PhloConfigError
 from phlo.infrastructure.config import load_project_config
 from phlo.logging import get_logger
@@ -27,7 +28,7 @@ from phlo_sling.settings import SlingProcessSettings, get_settings
 logger = get_logger(__name__)
 
 
-def resolve_phlo_connections() -> dict[str, dict[str, Any]]:
+def resolve_phlo_connections(names: Iterable[str | None] = ()) -> dict[str, dict[str, Any]]:
     """Build Sling connection definitions from installed Phlo package settings.
 
     Inspects known Phlo capability providers (phlo-postgres, phlo-minio, etc.)
@@ -35,6 +36,9 @@ def resolve_phlo_connections() -> dict[str, dict[str, Any]]:
     connection-specific parameters (host, port, credentials, endpoint URLs),
     so Phlo-managed infrastructure can back Sling replications without manual
     connection configuration.
+
+    A project can have a package installed without running its service, so a
+    connection whose secret was never made is left out, unless ``names`` asks for it.
 
     Example:
         Get auto-discovered connections::
@@ -46,13 +50,21 @@ def resolve_phlo_connections() -> dict[str, dict[str, Any]]:
         logger.debug("sling_auto_connections_disabled")
         return {}
 
+    wanted = {name.upper() for name in names if name}
     connections: dict[str, dict[str, Any]] = {}
-
-    connections.update(_resolve_postgres_connection())
-    connections.update(_resolve_iceberg_connection())
-    connections.update(_resolve_s3_connection())
-    connections.update(_resolve_clickhouse_connection())
-    connections.update(_resolve_delta_connection())
+    for connection_name, resolve in (
+        ("PHLO_POSTGRES", _resolve_postgres_connection),
+        ("PHLO_ICEBERG", _resolve_iceberg_connection),
+        ("PHLO_S3", _resolve_s3_connection),
+        ("PHLO_CLICKHOUSE", _resolve_clickhouse_connection),
+        ("PHLO_DELTA", _resolve_delta_connection),
+    ):
+        try:
+            connections.update(resolve())
+        except MissingSecretError as exc:
+            if connection_name in wanted:
+                raise
+            logger.debug("sling_connection_skipped", name=connection_name, missing=exc.name)
 
     return connections
 
@@ -278,7 +290,8 @@ def apply_sling_connection_env(
 
     """
     target_env = os.environ if environ is None else environ
-    env_vars = export_sling_env(resolve_phlo_connections())
+    names = list(names)
+    env_vars = export_sling_env(resolve_phlo_connections(names))
     for name, value in env_vars.items():
         target_env.setdefault(name, value)
     declared = apply_project_connection_env(names, target_env)

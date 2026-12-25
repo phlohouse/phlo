@@ -484,8 +484,13 @@ def test_kafka_stager_policy_is_effective_and_not_a_type_migration(catalog, poli
             assert "method" not in result[-1]
     before = state(catalog)
     with pytest.raises(ValueError, match="Incompatible type"):
-        stager("bad-checkpoint", [{"event_id": 1, "bed_id": "bad", "count": 7}])
+        stager("bad-checkpoint", [{"event_id": 1, "bed_id": "bad", "count": "seven"}])
     assert state(catalog) == before
+    # JSON has one kind of whole number, so one that fits the narrower column is no other type.
+    stager("whole-number", [{"event_id": 1, "bed_id": "good", "count": 7}])
+    assert 7 in catalog.load_table(TABLE).scan().to_arrow()["count"].to_pylist()
+    with pytest.raises(ValueError, match="Incompatible type"):
+        stager("too-big", [{"event_id": 1, "bed_id": "big", "count": 2**40}])
 
 
 def test_iceberg_conforms_to_optional_policy_contract():

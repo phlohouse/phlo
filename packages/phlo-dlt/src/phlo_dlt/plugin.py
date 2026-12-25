@@ -308,6 +308,7 @@ class DLTIngestionProvider(IngestionProviderPlugin):
             asset_key=request.asset_key,
             group=request.group,
             partitioned=False,
+            allow_empty=True,  # The function says so itself, by returning None.
             merge_strategy="merge",
             validate=False,
             **dict(request.options),

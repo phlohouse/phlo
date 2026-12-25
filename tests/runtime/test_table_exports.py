@@ -20,7 +20,7 @@ from phlo.capabilities.runtime import RuntimeRouting
 from phlo.capabilities.specs import RunSpec
 from phlo.exceptions import PhloConfigError
 from phlo.exports import resolve_export_manifest
-from phlo.table_exports import _array, register_table_exports
+from phlo.table_exports import _array, _sorted, _write_csv, register_table_exports
 
 ROWS = [
     (date(2025, 3, 2), "Leeds", Decimal("7.50")),
@@ -212,3 +212,32 @@ def test_a_name_the_project_already_uses_is_refused(tmp_path, engine):
 def test_a_wrong_entry_is_refused(tmp_path, engine, entry, problem):
     with pytest.raises(Exception, match=problem):
         exported(tmp_path, f"exports: {{tables: {{sales: {entry}}}}}\n")
+
+
+def test_a_list_of_timestamps_is_a_list():
+    moment = datetime.fromisoformat("2025-03-01T12:00:00")
+    assert _array([[moment], None], "TIMESTAMP[]").to_pylist() == [[moment], None]
+
+
+def test_csv_values_are_what_other_programs_read(tmp_path):
+    """Python's own spelling of a list, a dict or a boolean means nothing elsewhere."""
+    row = (
+        [1, "é"],
+        {"a": None},
+        True,
+        b"\x01\xff",
+        datetime.fromisoformat("2025-03-01T12:00:00"),
+        None,
+    )
+    names = ["list", "map", "flag", "raw", "at", "none"]
+    _write_csv(tmp_path / "a.csv", QueryRows(names, ["x"] * 6, [row]))
+    assert (tmp_path / "a.csv").read_text(encoding="utf-8").splitlines()[1] == (
+        '"[1, ""é""]","{""a"": null}",true,01ff,2025-03-01 12:00:00,'
+    )
+
+
+def test_not_a_number_does_not_change_the_order():
+    """NaN is neither more nor less than a number, so sorting it as one keeps the input's order."""
+    rows = [(2.0,), (float("nan"),), (None,), (1.0,), (3.0,)]
+    assert [str(row[0]) for row in _sorted(rows)] == ["1.0", "2.0", "3.0", "nan", "None"]
+    assert repr(_sorted(rows[::-1])) == repr(_sorted(rows))

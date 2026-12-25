@@ -119,7 +119,7 @@ class SlingIngester(BaseIngester):
 
         try:
             from phlo_sling.connections import apply_sling_connection_env
-            from phlo_sling.runtime import sling_module
+            from phlo_sling.runtime import run_sling, sling_module
 
             Sling = sling_module().Sling
 
@@ -141,10 +141,8 @@ class SlingIngester(BaseIngester):
             )
 
             sling_start = time.time()
-            sling_config.run()
+            rows_inserted = run_sling(sling_config) or 0
             sling_elapsed = time.time() - sling_start
-
-            rows_inserted = getattr(sling_config, "rows_count", 0) or 0
 
             total_elapsed = time.time() - start_time
             log_event(
@@ -221,11 +219,12 @@ class SlingIngester(BaseIngester):
         from phlo.capabilities.change_merge import require_change_merge_support
         from phlo.ingest_policies import IngestPolicies
 
-        from phlo_sling.runtime import sling_module
+        from phlo_sling.runtime import run_sling, sling_module
         from phlo_sling.staged import (
             commit_staged,
             incremental_filter,
             private_staging_dir,
+            refuse_composite_key,
             refuse_narrowed_soft_delete,
             resolve_key_if_needed,
             resolve_table_store,
@@ -240,6 +239,7 @@ class SlingIngester(BaseIngester):
             schema_policy=config.schema_policy,
             change_tracking=config.change_tracking,
         )
+        refuse_composite_key(config)
         key = resolve_key_if_needed(policies)  # fail closed before the source is read
         table_store = resolve_table_store(self.context)
         if config.change_tracking is not None:
@@ -261,7 +261,7 @@ class SlingIngester(BaseIngester):
             # Config and run overrides are both in by now, before Sling reads anything.
             refuse_narrowed_soft_delete(config, sling_kwargs.get("where"))
             sling_start = time.time()
-            Sling(**sling_kwargs).run()
+            run_sling(Sling(**sling_kwargs))
             sling_elapsed = time.time() - sling_start
             metrics = commit_staged(
                 staging=staging,

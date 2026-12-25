@@ -542,3 +542,73 @@ def test_approve_tags_replications_for_the_promotion_gate(lakehouse):
             mode="full-refresh",
             approve="yes",
         )
+
+
+def _rows(lakehouse) -> list[dict]:
+    return lakehouse.load_table("raw.customers").scan().to_arrow().to_pylist()
+
+
+def test_policies_and_keys_match_columns_sling_renamed(lakehouse):
+    """A warehouse's EMAIL arrives as email, and must still be hashed."""
+    FakeSling.rows = ROWS
+    clear_sling_assets()
+
+    @phlo_sling_replication(
+        stream_name="public.customers",
+        table_name="customers",
+        source_conn="SNOW",
+        group="raw",
+        mode="incremental",
+        update_key='"CUSTOMER_ID"',
+        primary_key="CUSTOMER_ID",
+        pii={"EMAIL": "redact"},
+    )
+    def customers(runtime):
+        return None
+
+    _run(get_sling_assets()[0])
+    assert {row["email"] for row in _rows(lakehouse)} == {REDACTED}
+    _run(get_sling_assets()[0])
+    assert FakeSling.last_kwargs["where"] == '"CUSTOMER_ID" >= 2'
+
+
+def test_a_pii_column_the_source_lacks_stops_the_load(lakehouse):
+    FakeSling.rows = ROWS
+    with pytest.raises(PhloConfigError, match="pii names 'e_mail'.*Nothing was written"):
+        _run(_register(pii={"e_mail": "hash"}))
+    assert not lakehouse.table_exists("raw.customers")
+
+
+def test_rows_without_a_merge_key_are_refused(lakehouse):
+    from phlo.operations.merge_keys import EmptyMergeKeyError
+
+    FakeSling.rows = [*ROWS, {**ROWS[0], "customer_id": None}]
+    with pytest.raises(EmptyMergeKeyError, match="customer_id"):
+        _run(_register(pii={"email": "hash"}))
+
+
+def test_uuids_and_changed_decimal_widths_load_again_under_freeze(lakehouse, monkeypatch):
+    """Sling writes UUIDs as their own Arrow type and sizes decimals per file."""
+    import uuid
+    from decimal import Decimal
+
+    widths = iter([(10, 2), (12, 2), (8, 2)])
+
+    def run(self):
+        width = next(widths)
+        table = pa.table(
+            {
+                "customer_id": [1],
+                "token": pa.array([uuid.UUID(int=7).bytes], pa.uuid()),
+                "amount": pa.array([Decimal("9.99")], pa.decimal128(*width)),
+            }
+        )
+        pq.write_table(table, FakeSling.last_kwargs["tgt_object"].removeprefix("file://"))
+
+    monkeypatch.setattr(FakeSling, "run", run)
+    spec = _register(on_schema_change="freeze")
+    _run(spec)
+    _run(spec)
+    row = _rows(lakehouse)[0]
+    assert row["token"] == str(uuid.UUID(int=7))
+    assert row["amount"] == Decimal("9.99")

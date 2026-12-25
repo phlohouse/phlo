@@ -73,13 +73,21 @@ def unwrapped(clickhouse_type: str) -> str:
     return clickhouse_type
 
 
+def _zone(name: str) -> str:
+    """The time zone as ClickHouse knows it: it has no offsets such as ``+00:00``.
+
+    The column stores the moment in any case; its zone only says how it is shown.
+    """
+    return "UTC" if name[0] in "+-" else name
+
+
 def clickhouse_type(data_type: pa.DataType) -> str:
     """The type of a column that holds ``data_type``. Lists, structs and times become text."""
     types = pa.types
     if types.is_dictionary(data_type):
         return clickhouse_type(data_type.value_type)
     if types.is_timestamp(data_type):
-        return f"DateTime64(6, '{data_type.tz}')" if data_type.tz else "DateTime64(6)"
+        return f"DateTime64(6, '{_zone(data_type.tz)}')" if data_type.tz else "DateTime64(6)"
     if types.is_date(data_type):
         return "Date32"
     if types.is_decimal(data_type):

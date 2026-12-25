@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,8 @@ from phlo.ingest_policies import (
     apply_arrow_policies,
     resolve_pii_key,
 )
+from phlo.operations.arrow_types import conform_table, plain_columns
+from phlo.operations.merge_keys import require_merge_key_values
 
 from phlo_sling.registry import ReplicationConfig
 
@@ -108,7 +111,7 @@ def incremental_filter(
     """
     if config.mode != "incremental" or not config.update_key:
         return None
-    if config.update_key in (policies.pii or {}):
+    if config.update_key.strip('"`').lower() in {column.lower() for column in policies.pii or {}}:
         log(
             "sling_staged_bookmark_skipped",
             reason="update_key is rewritten by pii, so it cannot be used as a bookmark",
@@ -122,14 +125,71 @@ def incremental_filter(
             update_key=config.update_key,
         )
         return None
+    known = (
+        table_store.observe_table_schema(table_name=config.full_table_name, override_ref=branch)
+        if isinstance(table_store, TableSchemaObserver)
+        else None
+    )
+    column = config.update_key if known is None else column_in(config.update_key, known.names)
     bookmark = table_store.max_column_value(
-        table_name=config.full_table_name, column=config.update_key, override_ref=branch
+        table_name=config.full_table_name, column=column, override_ref=branch
     )
     if bookmark is None:
         return None
     operator = ">=" if len(config.primary_key) == 1 else ">"
     log("sling_staged_bookmark", update_key=config.update_key, bookmark=str(bookmark))
     return f"{config.update_key} {operator} {_sql_literal(bookmark)}"
+
+
+def column_in(name: str, columns: Sequence[str]) -> str:
+    """Return how ``columns`` spell ``name``, or ``name`` itself when none is it.
+
+    Sling writes a column a warehouse calls ``ORDER_ID`` as ``order_id``, and the
+    replication names its keys the way the source does, quoted where it must be.
+    """
+    name = name.strip('"`')
+    if name in columns:
+        return name
+    same = [column for column in columns if column.lower() == name.lower()]
+    return same[0] if len(same) == 1 else name
+
+
+def _in_staged_names(
+    config: ReplicationConfig, policies: IngestPolicies, columns: Sequence[str]
+) -> tuple[list[str], IngestPolicies]:
+    """Return the key and the policies with the columns named as they were staged.
+
+    Raises: PhloConfigError when a ``pii`` column is not among them, since its
+    values may be there under a name the policy does not know.
+    """
+    pii = {column_in(name, columns): action for name, action in (policies.pii or {}).items()}
+    if missing := sorted(set(pii) - set(columns)):
+        raise PhloConfigError(
+            message=f"pii names {missing[0]!r}, which {config.stream_name} does not have. "
+            "Nothing was written",
+            suggestions=[f"Its columns are: {', '.join(columns)}"],
+        )
+    tracking = policies.change_tracking
+    if tracking is not None:
+        tracking = replace(
+            tracking,
+            hash_exclude=tuple(column_in(name, columns) for name in tracking.hash_exclude),
+            delete_scope=tuple(column_in(name, columns) for name in tracking.delete_scope),
+        )
+    key = [column_in(name, columns) for name in config.primary_key]
+    return key, replace(policies, pii=pii or None, change_tracking=tracking)
+
+
+def refuse_composite_key(config: ReplicationConfig) -> None:
+    """Refuse, before Sling reads the source, a merge that the table store cannot do."""
+    if config.mode != "full-refresh" and len(config.primary_key) > 1:
+        raise PhloConfigError(
+            message="Staged Sling ingestion merges on a single primary_key column",
+            suggestions=[
+                "Use one primary_key column, or no primary_key to append",
+                "Or use mode='full-refresh', which replaces the table",
+            ],
+        )
 
 
 def resolve_table_store(runtime: Any) -> Any:
@@ -166,6 +226,7 @@ def commit_staged(
     import pyarrow as pa
     import pyarrow.parquet as pq
 
+    refuse_composite_key(config)
     table_name = config.full_table_name
     tracking = policies.change_tracking
     if tracking is not None:
@@ -188,22 +249,31 @@ def commit_staged(
 
     staged_files = sorted(staging.glob("*.parquet")) or sorted(staging.rglob("*.parquet"))
     if not staged_files:
+        # Sling writes no file for no rows, unless SLING_ALLOW_EMPTY is TRUE.
+        log("sling_staged_no_rows", table_name=table_name, table="left as it was")
         return {"rows_inserted": 0, "rows_deleted": 0}
     table = pa.concat_tables(
         [pq.read_table(path) for path in staged_files], promote_options="default"
     )
     log("sling_staged_read", table_name=table_name, files=len(staged_files), rows=table.num_rows)
+    table = plain_columns(table)
+    primary_key, policies = _in_staged_names(config, policies, table.column_names)
+    tracking = policies.change_tracking
     known = (
         table_store.observe_table_schema(table_name=table_name, override_ref=branch)
         if isinstance(table_store, TableSchemaObserver)
         else None
     )
+    if known is not None:
+        table = conform_table(table, known)
     table = apply_arrow_policies(
         table, policies, known_schema=known, table_name=table_name, key=key
     )
 
     processed = staging / "processed.parquet"
     pq.write_table(table, processed)
+    if config.mode != "full-refresh" or tracking is not None:
+        require_merge_key_values([processed], primary_key, table_name)
     kwargs = schema_policy_kwargs(
         table_store,
         policies.schema_policy,
@@ -225,7 +295,7 @@ def commit_staged(
         metrics = table_store.change_merge_parquet(
             table_name=table_name,
             data_path=str(processed),
-            unique_key=config.primary_key[0],
+            unique_key=primary_key[0],
             policy=tracking,
             override_ref=branch,
             **kwargs,
@@ -236,22 +306,17 @@ def commit_staged(
         metrics = table_store.overwrite_parquet(
             table_name=table_name, data_path=str(processed), override_ref=branch, **kwargs
         )
-    elif len(config.primary_key) == 1:
+    elif primary_key:
         metrics = table_store.merge_parquet(
             table_name=table_name,
             data_path=str(processed),
-            unique_key=config.primary_key[0],
+            unique_key=primary_key[0],
             override_ref=branch,
             **kwargs,
         )
-    elif not config.primary_key:
+    else:
         metrics = table_store.append_parquet(
             table_name=table_name, data_path=str(processed), override_ref=branch, **kwargs
-        )
-    else:
-        raise PhloConfigError(
-            message="Staged Sling ingestion merges on a single primary_key column",
-            suggestions=["Use one primary_key column, or no primary_key to append"],
         )
     return {
         "rows_inserted": int(metrics.get("rows_inserted", 0)),
