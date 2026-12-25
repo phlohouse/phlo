@@ -85,7 +85,7 @@ async def suggest_models(asking: Asking) -> dict[str, Any]:
             text += f"\nThere are drafts of {', '.join(taken)} already, so make something else."
         ask, answer, problem, repeats = text, {}, None, []
         for left in reversed(range(_TRIES)):
-            answer = await asking.ask_for(task, ask, _IDEA, sql=True)
+            answer = await asking.ask_for(task, ask, _IDEA)
             sql = read_sql(str(answer["sql"]))[0]
             problem, repeats, wrong = await looked_over(asking, sql, dialect, tables)
             if not wrong and not _columns(sql, dialect):

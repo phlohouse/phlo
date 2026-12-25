@@ -412,7 +412,12 @@ env_vars:
         description: Notebook kernel host URL as the API container reaches it
     PHLO_ASSISTANT_KEY:
         default: ""
-        description: Key of the model that answers in Observatory, from OpenAI, Anthropic or your own server; not generated
+        description: Key of the model that writes SQL and drafts in Observatory, from OpenAI, Anthropic or your own server; not generated
+        secret: true
+        generate: false
+    PHLO_ASSISTANT_CHAT_KEY:
+        default: ""
+        description: Key of the model that answers in Observatory's chat, when another company runs it; not generated
         secret: true
         generate: false
     PHLO_NOTEBOOK_GATEWAY_TOKEN:
@@ -527,6 +532,7 @@ secret_env:
         PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING: ${PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING:-}
         PHLO_V1_GIT_REVIEW_TOKEN: ${PHLO_V1_GIT_REVIEW_TOKEN:-}
         PHLO_ASSISTANT_KEY: ${PHLO_ASSISTANT_KEY:-}
+        PHLO_ASSISTANT_CHAT_KEY: ${PHLO_ASSISTANT_CHAT_KEY:-}
         PHLO_API_OPERATION_CONTROLS_DB_URL: ${PHLO_API_OPERATION_CONTROLS_DB_URL:-}
         POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
         PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}

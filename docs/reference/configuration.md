@@ -430,22 +430,23 @@ retention:
 
 ### `assistant`
 
-The language model that helps in Observatory. It is off until you turn it on. [Ask phlo](../guides/ask-phlo.md) has the steps, and says what the model sees.
+The language models that help in Observatory. They are off until you turn them on. [Ask phlo](../guides/ask-phlo.md) has the steps, and says what the model sees.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Turns on **Ask phlo**, and the drafts of descriptions, SQL, models and metrics. |
-| `provider` | `own` | Who answers: `own` for a server that speaks OpenAI's chat completions, such as Ollama, `openai`, `anthropic`, or one that another package adds. |
+| `enabled` | `false` | Turns on the drafts of descriptions, SQL, models and metrics, and **Ask phlo**, the chat, when a hosted model is there for it. |
+| `provider` | `own` | Who writes SQL and drafts: `own` for a server that speaks OpenAI's chat completions, such as Ollama, `openai`, `anthropic`, or one that another package adds. |
 | `address` | none | Where your own server is, as the computer that runs Phlo opens it, such as `http://localhost:11434/v1`. A hosted provider needs none. |
-| `model` | none | The model that answers. |
-| `sql_model` | same as `model` | Another model of the same provider that writes SQL. |
+| `model` | none | The model that writes SQL and drafts. |
+| `chat_provider` | `provider`, when it is hosted | Who answers in the chat: a hosted provider, such as `openai` or `anthropic`. Without one, a server of your own gives you no chat. |
+| `chat_model` | same as `model` | The model that answers in the chat. Needed when `chat_provider` is not the same as `provider`. |
 | `show_rows` | `false` | Lets the model see rows that the person asking may read. Hidden columns stay hidden. |
 | `show_errors` | `false` | Lets the model see the error of a failed run or query. |
 | `show_logs` | `false` | Lets the model see the last lines of a failed run's log. |
 | `monthly_limit` | `0` | The most tokens a month, read and written together. `0` means no limit. |
 | `keep_days` | `90` | Days that Phlo keeps chats, and the record of what the model was sent. |
 
-The key of the provider is the project secret `PHLO_ASSISTANT_KEY`: `uv run phlo secrets set PHLO_ASSISTANT_KEY`. Phlo reads `assistant` again for each question, so nothing restarts when you change it.
+The key of `provider` is the project secret `PHLO_ASSISTANT_KEY`: `uv run phlo secrets set PHLO_ASSISTANT_KEY`. A different `chat_provider` has its own, `PHLO_ASSISTANT_CHAT_KEY`. Each key goes only to the provider that it is for. Phlo reads `assistant` again for each question, so nothing restarts when you change it.
 
 ### `tls`
 

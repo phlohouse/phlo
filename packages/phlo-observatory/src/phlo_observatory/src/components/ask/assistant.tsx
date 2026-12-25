@@ -10,9 +10,9 @@ import type { Env } from '@/lib/data/types'
 type Shown = {
   env: Env
   state: AssistantState | null
-  /** You can ask it something now. */
+  /** It can write SQL and drafts for you now. */
   ready: boolean
-  /** It is turned on, and you may ask, so the way to it shows also when it can't answer. */
+  /** The project has a chat, and you may ask, so the way to it shows also when it can't answer. */
   shows: boolean
   open: boolean
   setOpen: (open: boolean) => void
@@ -45,13 +45,14 @@ export function AssistantProvider({
   const page = useRouterState({ select: (state) => state.location.pathname })
   React.useEffect(() => setChosen(null), [page])
   const state = read.value
-  const shows = allowed && state?.enabled === true
+  const on = allowed && state?.enabled === true
+  const shows = on && state.chat !== null
   const value = React.useMemo(
     () => ({
       env,
       state,
       shows,
-      ready: shows && state.ready,
+      ready: on && state.ready,
       open: open && shows,
       setOpen,
       chosen,
@@ -61,7 +62,7 @@ export function AssistantProvider({
       },
       sql,
     }),
-    [env, state, shows, open, chosen],
+    [env, state, on, shows, open, chosen],
   )
   return <AssistantContext value={value}>{children}</AssistantContext>
 }
@@ -91,7 +92,7 @@ export function useOpenSql(sql: string) {
   }, [shared, sql])
 }
 
-/** Who answers, for the foot of whatever it wrote. */
+/** Who wrote it, for the foot of SQL and drafts. */
 export function answersFrom(state: AssistantState | null) {
   if (!state) return null
   return state.stays_here

@@ -1251,7 +1251,7 @@ class TerminalConfig(BaseModel):
 
 
 class AssistantConfig(BaseModel):
-    """The language model that Observatory may ask, and what it may be shown."""
+    """The language models that Observatory may ask, and what they may be shown."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
     enabled: bool = Field(
@@ -1262,7 +1262,7 @@ class AssistantConfig(BaseModel):
         default="own",
         pattern=r"^[a-z][a-z0-9_-]{0,63}$",
         description=(
-            "Who answers: `own` for a server that speaks OpenAI's chat completions, such as "
+            "Who writes SQL and drafts: `own` for a server that speaks OpenAI's chat completions, such as "
             "Ollama or vLLM, `openai`, `anthropic`, or one that another package adds."
         ),
     )
@@ -1275,12 +1275,23 @@ class AssistantConfig(BaseModel):
             "`http://localhost:11434/v1`. A hosted provider needs none."
         ),
     )
-    model: str = Field(default="", max_length=200, description="The model that answers.")
-    sql_model: str = Field(
+    model: str = Field(
+        default="", max_length=200, description="The model that writes SQL and drafts."
+    )
+    chat_provider: str = Field(
+        default="",
+        pattern=r"^([a-z][a-z0-9_-]{0,63})?$",
+        description=(
+            "Who answers in the chat: a hosted provider, such as `openai` or `anthropic`. Empty "
+            "means `provider` when that is hosted, and no chat when it is a server of your own."
+        ),
+    )
+    chat_model: str = Field(
         default="",
         max_length=200,
         description=(
-            "Another model of the same provider that writes SQL. Empty means the same model."
+            "The model that answers in the chat. Empty means `model`, when both have the same "
+            "provider."
         ),
     )
     show_rows: bool = Field(

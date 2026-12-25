@@ -79,7 +79,7 @@ class Asking:
         task: str,
         turns: Sequence[ModelTurn],
         *,
-        sql: bool = False,
+        chat: bool = False,
         shape: Mapping[str, Any] | None = None,
         tools: Sequence[ModelTool] = (),
         no_more_calls: bool = False,
@@ -87,14 +87,16 @@ class Asking:
         longest: int = 8000,
         until: Callable[[str], bool] | None = None,
     ) -> ModelAnswer:
-        """Ask the model once.
+        """Ask the model once: the one that writes SQL and drafts, or the one of the ``chat``.
 
         ``aloud`` shows the words on the page as they come. ``until`` says when enough was
         written, because small models can go on and on after their answer."""
         await self._check_limit()
-        assistant = self.assistant
+        who = self.assistant.chat if chat else self.assistant.writer
+        if who is None:
+            raise ModelUnavailable("Nobody answers in the chat now.")
         question = ModelQuestion(
-            model=assistant.sql_model if sql else assistant.model,
+            model=who.model,
             task=task,
             turns=turns,
             tools=tools,
@@ -113,7 +115,7 @@ class Asking:
             if until is not None and until("".join(written)):
                 raise _EnoughError
 
-        asking = asyncio.create_task(assistant.provider.ask(assistant.endpoint, question, on_text))
+        asking = asyncio.create_task(who.provider.ask(who.endpoint, question, on_text))
         try:
             while not (await asyncio.wait({asking}, timeout=_TOLD_EVERY))[0]:
                 await self._tell()
@@ -142,7 +144,6 @@ class Asking:
         text: str,
         shape: Mapping[str, Any],
         *,
-        sql: bool = False,
         longest: int = 8000,
     ) -> dict[str, Any]:
         """Ask for an answer with fields. Asks again once when it cannot be read."""
@@ -152,7 +153,7 @@ class Asking:
             f"It has this JSON Schema:\n{json.dumps(shape)}"
         )
         for _ in range(2):
-            answer = await self.ask(wanted, turns, sql=sql, shape=shape, longest=longest)
+            answer = await self.ask(wanted, turns, shape=shape, longest=longest)
             found = read_object(answer.turn.text)
             if found is not None and set(shape["required"]) <= set(found):
                 return found

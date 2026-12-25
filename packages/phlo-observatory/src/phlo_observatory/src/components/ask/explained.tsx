@@ -44,7 +44,7 @@ export function Explained({
   run: string
   explaining: Explaining
 }) {
-  const { state, openChat } = useAssistant()
+  const { state, shows, openChat } = useAssistant()
   const { asked, busy, trouble } = asking
   const found = explainedSchema.safeParse(asked?.result)
   if (!busy && !trouble && !found.success) return null
@@ -77,9 +77,11 @@ export function Explained({
             ))}
           </div>
           <Fixes run={run} fixes={found.data.fixes}>
-            <Button variant="outline" onClick={() => openChat({ run })}>
-              Ask more about this
-            </Button>
+            {shows ? (
+              <Button variant="outline" onClick={() => openChat({ run })}>
+                Ask more about this
+              </Button>
+            ) : null}
           </Fixes>
           <Shown asked={asked} />
         </div>

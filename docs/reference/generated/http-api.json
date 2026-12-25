@@ -492,7 +492,7 @@
     },
     {
       "deprecated": false,
-      "description": "The models that the chosen provider has.",
+      "description": "The models of the provider that writes SQL and drafts, or of the one that chats.",
       "method": "GET",
       "operation_id": "v1_assistant_models_api_v1_assistant_models_get",
       "path": "/api/v1/assistant/models",
@@ -514,7 +514,7 @@
     },
     {
       "deprecated": false,
-      "description": "Ask the model one short question, to see that it answers. It need not be turned on.",
+      "description": "Ask one short question of the model that writes SQL and drafts, or of the one that chats.",
       "method": "POST",
       "operation_id": "v1_assistant_test_api_v1_assistant_test_post",
       "path": "/api/v1/assistant/test",

@@ -124,6 +124,11 @@ class ModelProvider(Protocol):
         ...
 
 
+def is_hosted(provider: ModelProvider) -> bool:
+    """Whether a company runs it, at an address that is always the same."""
+    return provider.address is not None
+
+
 __all__ = [
     "ModelAnswer",
     "ModelEndpoint",
@@ -134,4 +139,5 @@ __all__ = [
     "ModelUnavailable",
     "OnWords",
     "ToolCall",
+    "is_hosted",
 ]

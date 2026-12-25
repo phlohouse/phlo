@@ -11,6 +11,7 @@ import copy
 from collections.abc import Iterable, Mapping
 from typing import Any, get_args
 
+from phlo.capabilities.model_providers import is_hosted
 from phlo.capabilities.specs import ModelProviderSpec
 from phlo.config_schema import AlertEventKind
 from phlo.plugins.discovery.services import ServiceDefinition
@@ -180,7 +181,8 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
     providers = list(providers)
     if not providers:
         return ()
-    elsewhere = tuple(spec.name for spec in providers if spec.provider.address is None)
+    own = tuple(spec.name for spec in providers if not is_hosted(spec.provider))
+    hosted = [spec for spec in providers if is_hosted(spec.provider)]
 
     def card(key: str, title: str, does: str, default: Any, **more: Any) -> SettingCard:
         more.setdefault("choices", SWITCH if isinstance(default, bool) else ())
@@ -202,7 +204,7 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
         ),
         card(
             "provider",
-            "Who answers",
+            "Who writes SQL and drafts",
             "A model that you run, or a company's. phlo adds none itself.",
             "own",
             choices=tuple(SettingChoice(spec.name, spec.provider.title) for spec in providers),
@@ -212,14 +214,29 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
             "Its address",
             "As the lakehouse's computer opens it, such as http://localhost:11434/v1 for Ollama.",
             "",
-            only_when=("assistant.provider", elsewhere),
+            only_when=("assistant.provider", own),
         ),
-        card("model", "Which model", "The chat needs one that can look things up.", ""),
+        card("model", "Which model", "A small one that was made for SQL will do.", ""),
         card(
-            "sql_model",
-            "Another model for SQL",
-            "Of the same server. Leave it empty to have one model do everything.",
+            "chat_provider",
+            "Who answers in the chat",
+            (
+                "Only a company's model: small ones often answer without looking anything up. "
+                "What people type there goes to that company. Same as above means no chat when "
+                "your own server is above."
+            ),
             "",
+            choices=(
+                SettingChoice("", "Same as above"),
+                *(SettingChoice(spec.name, spec.provider.title) for spec in hosted),
+            ),
+        ),
+        card(
+            "chat_model",
+            "Which model for the chat",
+            "Empty means the same model as above, when it is the same company's.",
+            "",
+            only_when=("assistant.chat_provider", tuple(spec.name for spec in hosted)),
         ),
         card(
             "show_rows",

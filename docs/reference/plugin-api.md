@@ -173,11 +173,11 @@ A package that brings a new kind of endpoint can also teach the tools that Phlo 
 
 ### A language model
 
-`get_model_providers` adds a choice for [`assistant.provider`](configuration.md#assistant). Return a `ModelProviderSpec` with a name and a provider that has:
+`get_model_providers` adds a choice for [`assistant.provider`](configuration.md#assistant), and for `assistant.chat_provider` when it has an address of its own. Return a `ModelProviderSpec` with a name and a provider that has:
 
 - `title`, what people call it.
 - `address`, or `None` when the project says where the server is.
-- `needs_key`, whether it cannot do without `PHLO_ASSISTANT_KEY`.
+- `needs_key`, whether it cannot do without a key.
 - `models(endpoint)`, the names of the models it has.
 - `ask(endpoint, question, on_text)`, which asks once and tells `on_text` each piece of the answer as it arrives.
 
