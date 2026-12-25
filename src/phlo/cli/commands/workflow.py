@@ -252,9 +252,14 @@ def create_workflow_cmd(
         ) from exc
 
 
-def _check_one_workflow(file: Path) -> dict[str, Any]:
-    """Check one workflow file and, when it is valid, the schema it infers."""
+def _check_one_workflow(file: Path) -> dict[str, Any] | None:
+    """Check one workflow file and, when it is valid, the schema it infers.
+
+    None for a file that holds something else, such as schemas.
+    """
     check = check_workflow_file(file)
+    if check.no_workflow:
+        return None
     errors = findings_text(check.errors)
     schema_path = _infer_schema_path(file)
     has_schema = bool(schema_path and schema_path.exists())
@@ -287,10 +292,16 @@ def _check_workflow_directory(directory: Path, output_json: bool) -> None:
             run="phlo workflow create",
         )
     results = []
+    others = []
     for file in files:
         # Imports and validators may print; keep that out of a JSON answer.
         with redirect_stdout(io.StringIO()) if output_json else nullcontext():
             result = _check_one_workflow(file)
+        if result is None:
+            others.append(str(file))
+            if not output_json:
+                click.echo(f"No ingestion workflow: {file}")
+            continue
         results.append(result)
         if output_json:
             continue
@@ -307,7 +318,7 @@ def _check_workflow_directory(directory: Path, output_json: bool) -> None:
     if output_json:
         click.echo(
             json_envelope(
-                data={"valid": not invalid, "files": results},
+                data={"valid": not invalid, "files": results, "others": others},
                 errors=[f"Workflow is not valid: {path}" for path in invalid],
             )
         )
@@ -316,13 +327,15 @@ def _check_workflow_directory(directory: Path, output_json: bool) -> None:
         return
     if invalid:
         raise user_error(
-            f"{len(invalid)} of {len(files)} workflow files are not valid",
+            f"{len(invalid)} of {len(results)} workflow files are not valid",
             run=f"phlo workflow check {invalid[0]}",
         )
     click.echo(
         "The workflow file is valid."
-        if len(files) == 1
-        else f"All {len(files)} workflow files are valid."
+        if len(results) == 1
+        else f"All {len(results)} workflow files are valid."
+        if results
+        else "There is no ingestion workflow to check yet."
     )
 
 

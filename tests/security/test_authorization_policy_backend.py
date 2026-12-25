@@ -26,6 +26,7 @@ from phlo.capabilities.authorization import (
     register_default_capability_providers,
 )
 from phlo.capabilities.interfaces import AuthPrincipal
+from phlo.exceptions import PhloConfigError
 from phlo.identity.bridge import create_regulated_bridge
 from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
 from tests.support import reset_capability_test_state
@@ -207,7 +208,7 @@ def test_default_provider_fails_regulated_startup_without_policies(
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("PHLO_REGULATED", "true")
 
-    with pytest.raises(RuntimeError, match="Regulated authorization policies"):
+    with pytest.raises(PhloConfigError, match="project is regulated.*Roles config not found"):
         register_default_capability_providers()
 
 

@@ -4,7 +4,7 @@
   "updated_at": "2026-09-03T00:00:00Z",
   "plugins": {
     "airbyte": {
-      "type": "ingestion_providers",
+      "type": "ingestion_provider",
       "package": "phlo-airbyte",
       "description": "Airbyte connections (self-managed or Airbyte Cloud) as ingestion assets: start syncs, wait for them, and record what landed",
       "author": "Phlo Team",
@@ -99,7 +99,7 @@
       }
     },
     "otel": {
-      "type": "hooks",
+      "type": "hook",
       "package": "phlo-otel",
       "description": "OpenTelemetry traces and metrics for Phlo",
       "author": "Phlo Team",
@@ -487,7 +487,7 @@
       "verified": true
     },
     "delta": {
-      "type": "resource",
+      "type": "resources",
       "package": "phlo-delta",
       "description": "Delta Lake table-store capability plugin for the data lakehouse",
       "author": "Phlo Team",
@@ -496,7 +496,7 @@
       "verified": true
     },
     "ducklake": {
-      "type": "resource",
+      "type": "resources",
       "package": "phlo-ducklake",
       "description": "DuckLake table store and catalogue: Parquet on local disk, no services",
       "author": "Phlo Team",
@@ -505,7 +505,7 @@
       "verified": true
     },
     "openbao": {
-      "type": "resource",
+      "type": "resources",
       "package": "phlo-openbao",
       "description": "Keep a project's secrets in OpenBao or HashiCorp Vault (KV v2): `phlo secrets use openbao`",
       "author": "Phlo Team",
@@ -514,7 +514,7 @@
       "verified": true
     },
     "duckdb": {
-      "type": "resource",
+      "type": "resources",
       "package": "phlo-duckdb",
       "description": "DuckDB in-process query engine over the selected table store",
       "author": "Phlo Team",
@@ -523,7 +523,7 @@
       "verified": true
     },
     "openmetadata": {
-      "type": "hooks",
+      "type": "hook",
       "package": "phlo-openmetadata",
       "description": "OpenMetadata hook handlers for lineage and quality sync",
       "author": "Phlo Team",
@@ -540,7 +540,7 @@
       }
     },
     "alerting": {
-      "type": "hooks",
+      "type": "hook",
       "package": "phlo-alerting",
       "description": "Alerting hooks for quality and telemetry events",
       "author": "Phlo Team",
@@ -549,7 +549,7 @@
       "verified": true
     },
     "lineage": {
-      "type": "hooks",
+      "type": "hook",
       "package": "phlo-lineage",
       "description": "Lineage hooks for asset dependency tracking",
       "author": "Phlo Team",
@@ -584,7 +584,7 @@
       "core": false
     },
     "fivetran": {
-      "type": "ingestion_providers",
+      "type": "ingestion_provider",
       "package": "phlo-fivetran",
       "description": "Fivetran connections as ingestion assets: start or record syncs, wait for them, and record the tables they land",
       "author": "Phlo Team",
@@ -594,7 +594,7 @@
       "core": false
     },
     "snowflake": {
-      "type": "resource",
+      "type": "resources",
       "package": "phlo-snowflake",
       "description": "Snowflake as a query engine through the Snowflake SQL API (phlo-transform builds models in it) and as a warehouse connection for Sling, dlt and exports",
       "author": "Phlo Team",
@@ -604,7 +604,7 @@
       "core": false
     },
     "bigquery": {
-      "type": "resource",
+      "type": "resources",
       "package": "phlo-bigquery",
       "description": "BigQuery as a warehouse connection: Sling and dlt read from it, exports deliver to it",
       "author": "Phlo Team",
@@ -614,7 +614,7 @@
       "core": false
     },
     "databricks": {
-      "type": "resource",
+      "type": "resources",
       "package": "phlo-databricks",
       "description": "A Databricks SQL warehouse as a connection: Sling and dlt read from it, exports deliver to it",
       "author": "Phlo Team",
@@ -624,7 +624,7 @@
       "core": false
     },
     "files": {
-      "type": "ingestion_providers",
+      "type": "ingestion_provider",
       "package": "phlo-files",
       "description": "Files as a source: catalogue files from folders, object storage, SFTP and IMAP, extract their text and rows, reload them when they change",
       "author": "Phlo Team",
@@ -634,7 +634,7 @@
       "core": false
     },
     "sling": {
-      "type": "ingestion_providers",
+      "type": "ingestion_provider",
       "package": "phlo-sling",
       "description": "Sling database replication ingestion provider for Phlo",
       "author": "Phlo Team",

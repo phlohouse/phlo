@@ -11,6 +11,8 @@ import copy
 from collections.abc import Iterable, Mapping
 from typing import Any, get_args
 
+from pydantic import TypeAdapter, ValidationError
+
 from phlo.capabilities.model_providers import is_hosted
 from phlo.capabilities.specs import ModelProviderSpec
 from phlo.config_schema import AlertEventKind
@@ -25,6 +27,7 @@ from phlo.plugins.discovery.setting_card import (
 
 # Stands for whichever service runs the project's pipelines.
 ORCHESTRATOR = "orchestrator"
+_TRUE_OR_FALSE = TypeAdapter(bool)
 
 _ALERT_TITLES: dict[AlertEventKind, tuple[str, str]] = {
     "run_failed": ("A run fails", "One message for each cause, not one for each table."),
@@ -357,12 +360,22 @@ def value_of(config: Mapping[str, Any], card: SettingCard) -> Any:
     if card.member:
         return card.member in _members(config, card, [card.member])
     here = _at(config, card.key)
-    return card.default if here is None else here
+    if here is None:
+        return card.default
+    return _is_true(here) if card.choices == SWITCH else here
+
+
+def _is_true(value: Any) -> bool:
+    """A switch as phlo.yaml's own reader takes it, where ``"false"`` in quotes is off too."""
+    try:
+        return _TRUE_OR_FALSE.validate_python(value)
+    except ValidationError:
+        return bool(value)
 
 
 def is_on(config: Mapping[str, Any], key: str) -> bool:
     """Whether the setting that another one needs is on."""
-    return bool(_at(config, key))
+    return _is_true(_at(config, key))
 
 
 def with_values(
@@ -383,6 +396,8 @@ def with_values(
             wanted = card.default if value is None else value
             if card.key.startswith("env.") and type(wanted) is not type(card.default):
                 raise ValueError(f"{name} cannot be {wanted!r}")
+            if card.choices == SWITCH and not isinstance(wanted, bool):
+                raise ValueError(f"{name} is true or false")
             if card.at_least is not None and wanted < card.at_least:
                 raise ValueError(f"{name} is {card.at_least} or more")
             _put(changed, card.key, None if same(wanted, card.default) else wanted)

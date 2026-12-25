@@ -306,3 +306,22 @@ def test_a_preview_repeats_that_the_current_data_is_to_be_kept(monkeypatch, tmp_
 
     assert f"--confirm {BACKUP_ID} --keep-current" in kept.output
     assert "--keep-current" not in plain.output
+
+
+def test_point_in_time_recovery_without_containers_changes_nothing(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    settings = "name: demo\ninfrastructure:\n  container_backend: none\n"
+    (tmp_path / "phlo.yaml").write_text(settings, encoding="utf-8")
+
+    result = CliRunner().invoke(backup_group, ["pitr", "enable"])
+
+    assert result.exit_code == 1 and "phlo backup schedule enable" in result.output
+    assert (tmp_path / "phlo.yaml").read_text(encoding="utf-8") == settings
+
+
+def test_a_set_kept_elsewhere_is_restored_by_its_path(tmp_path, monkeypatch) -> None:
+    from phlo.cli.commands.backup import _restore_name
+
+    monkeypatch.chdir(tmp_path)
+    assert _restore_name(tmp_path / ".phlo" / "backups" / BACKUP_ID) == BACKUP_ID
+    assert _restore_name(Path("/mnt/my disk") / BACKUP_ID) == f"'/mnt/my disk/{BACKUP_ID}'"

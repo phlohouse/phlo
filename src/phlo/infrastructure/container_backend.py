@@ -32,7 +32,7 @@ from phlo.config.project_secrets import (
     is_managed,
     project_env_layers,
     read_project_secrets,
-    render_dotenv,
+    render_runtime_secrets,
     secrets_form,
     service_secrets,
 )
@@ -177,7 +177,7 @@ def validate_development_compose_layers(phlo_dir: Path) -> None:
     layers are used and a warning says production checks do not see them.
     """
     sources = [
-        *(values for _, values in project_env_layers(phlo_dir, strip_quotes=True)),
+        *(values for _, values in project_env_layers(phlo_dir)),
         os.environ,
     ]
     protected = requires_http_authorization() or any(
@@ -290,7 +290,7 @@ def _export_project_secrets(phlo_dir: Path) -> str:
     whole set is also exported as one dotenv-formatted variable, which Compose
     copies into services that run project code.
     """
-    values = service_secrets(read_project_secrets(phlo_dir, strip_quotes=True))
+    values = service_secrets(read_project_secrets(phlo_dir))
     # Plaintext secrets reach Compose through --env-file as before.
     exports = values if is_managed(secrets_form(phlo_dir)) else {}
     for name in list(_exported_secrets):
@@ -304,7 +304,7 @@ def _export_project_secrets(phlo_dir: Path) -> str:
             continue  # set in the shell: it wins, as it did over the file
         os.environ[name] = value
         _exported_secrets[name] = value
-    rendered = render_dotenv(values)
+    rendered = render_runtime_secrets(values)
     os.environ[PROJECT_SECRETS_VARIABLE] = rendered
     return rendered
 

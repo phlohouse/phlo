@@ -26,6 +26,7 @@ import click
 from click.core import ParameterSource
 
 from phlo.cli.commands.services.common import parse_service_args, run_compose
+from phlo.cli.commands.services.running import require_rendered
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
 from phlo.cli.contract import color_disabled
 from phlo.cli.infrastructure.compose import compose_base_cmd
@@ -188,6 +189,7 @@ def logs_cmd(
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()
     selected_services = parse_service_args((*service_options, *services))
+    require_rendered(phlo_dir, selected_services)
     logger.info(
         "services_logs_requested",
         project_name=project_name,

@@ -99,13 +99,26 @@ class ServiceChange:
         )
 
 
-def with_added(config: Mapping[str, Any], names: Iterable[str]) -> dict[str, Any]:
-    """The configuration with these services enabled."""
+def with_added(
+    config: Mapping[str, Any],
+    names: Iterable[str],
+    services: Mapping[str, ServiceDefinition],
+) -> dict[str, Any]:
+    """The configuration with these services enabled, and with none that they need disabled."""
     changed = copy.deepcopy(dict(config))
     enabled, disabled = normalize_services_enabled_disabled_config(changed)
     names = set(names)
+    again = {
+        name
+        for name in get_enabled_disabled_service_names(changed)[1]
+        if names & disabled_with_dependents(services.values(), [name])
+    }
+    for name in again:
+        own = changed["services"].get(name)
+        if isinstance(own, dict) and own.get("enabled") is False:
+            own["enabled"] = True
     changed["services"]["enabled"] = sorted({*enabled, *names})
-    changed["services"]["disabled"] = sorted(set(disabled) - names)
+    changed["services"]["disabled"] = sorted(set(disabled) - again)
     return changed
 
 

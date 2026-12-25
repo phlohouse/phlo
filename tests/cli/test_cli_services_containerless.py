@@ -268,15 +268,21 @@ def test_a_failed_add_puts_moved_roles_back(project: Path, services) -> None:
     assert not (project / "access" / "roles.yaml").exists()
 
 
-@pytest.mark.parametrize("command", [("services", "upgrade"), ("upgrade", "plan")])
+@pytest.mark.parametrize(
+    ("command", "instead"),
+    [
+        (("services", "upgrade"), "phlo services start"),
+        (("upgrade", "plan"), "phlo upgrade packages"),
+    ],
+)
 def test_upgrading_generated_files_says_that_there_are_none(
-    project: Path, command: tuple[str, ...]
+    project: Path, command: tuple[str, ...], instead: str
 ) -> None:
     result = _phlo(*command)
 
     assert result.exit_code != 0
     assert "runs without containers" in result.output
-    assert "phlo services start" in result.output
+    assert instead in result.output
     assert "services init" not in result.output
 
 

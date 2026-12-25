@@ -31,7 +31,10 @@ class Decorators202605Migration:
 def migrate_decorators_2026_05_source(source: str) -> Decorators202605Migration:
     """Migrate legacy Phlo decorators to the May 2026 API style."""
     cst = _load_libcst()
-    module = cst.parse_module(source)
+    try:
+        module = cst.parse_module(source)
+    except cst.ParserSyntaxError as exc:
+        raise SyntaxError(f"line {exc.raw_line}: {exc.message}") from exc
     migrated = module.visit(_decorators_202605_transformer(cst))
     code = migrated.code
     return Decorators202605Migration(code=code, changed=code != source)

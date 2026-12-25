@@ -41,24 +41,16 @@
           "enum": [
             "source",
             "quality",
-            "transform",
+            "quality_provider",
+            "ingestion_provider",
+            "transformation_provider",
             "service",
+            "cli",
+            "hook",
             "assets",
             "resources",
-            "resource",
-            "source_connectors",
-            "quality_checks",
-            "quality_providers",
-            "ingestion_providers",
-            "transformation_providers",
-            "transformations",
-            "services",
-            "cli_commands",
-            "hooks",
-            "asset_providers",
-            "resource_providers",
-            "orchestrators",
-            "catalogs"
+            "orchestrator",
+            "catalog"
           ]
         },
         "package": {

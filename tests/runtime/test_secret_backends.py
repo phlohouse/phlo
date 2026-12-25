@@ -128,7 +128,7 @@ def test_moving_plaintext_secrets_into_a_secret_manager_and_back(backend, phlo_d
 
 
 def test_encrypted_secrets_move_too_and_the_encrypted_file_goes(backend, phlo_dir):
-    store.write_project_secrets(phlo_dir, {"A": "1"})
+    store.write_project_secrets(phlo_dir, {"A": "1"}, encrypt=True)
     assert store.secrets_form(phlo_dir) == "encrypted"
 
     store.move_to_provider(phlo_dir, "memory", {})

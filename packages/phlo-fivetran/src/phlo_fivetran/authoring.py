@@ -1,4 +1,4 @@
-"""Add a Fivetran connection from the Observatory Sources page or `phlo create-workflow`.
+"""Add a Fivetran connection from the Observatory Sources page or `phlo workflow create`.
 
 The contribution describes the form; the authoring provider writes one
 workflow module that declares the connection with ``phlo.ingest.fivetran``.
