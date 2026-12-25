@@ -373,9 +373,43 @@ def test_a_bad_row_is_a_reason_of_its_own_table() -> None:
     assert reason_for(another, ["dlt_orders"]).id != reason.id
 
 
+@pytest.mark.parametrize(
+    ("message", "subject", "title"),
+    [
+        (
+            "Unexpected columns for raw.orders: ['channel']; use schema_policy='additive'",
+            "channel",
+            "The source has a new column, channel",
+        ),
+        (
+            "Unexpected columns for raw.orders: ['channel', 'shop']; use schema_policy='additive'",
+            "channel, shop",
+            "The source has new columns: channel, shop",
+        ),
+        (
+            "Schema change rejected for raw.orders (on_schema_change='freeze'): Can't add table "
+            "column `channel` to table `orders` because `columns` are frozen. Nothing was written.",
+            "channel",
+            "The source has a new column, channel",
+        ),
+        (
+            "Schema change rejected for raw.orders (on_schema_change='freeze'): "
+            "new column `channel`. Nothing was written.",
+            "channel",
+            "The source has a new column, channel",
+        ),
+    ],
+)
+def test_a_new_column_is_named(message, subject, title) -> None:
+    reason = reason_for(_cause(message, "ValueError"), ["dlt_orders"])
+    assert (reason.kind, reason.subject, reason.title) == ("new_column", subject, title)
+    # Each table has its own schema to put it in.
+    assert reason_for(_cause(message, "ValueError"), ["dlt_refunds"]).id != reason.id
+
+
 def test_a_title_leaves_out_why_it_was_not_tried_again() -> None:
     message = (
-        "Unexpected columns for raw.orders: ['channel']; opt into 'drop_extra' "
+        "The rows of raw.orders cannot be kept; opt into 'drop_extra' "
         "(not retried: the same input fails the same way on every attempt)"
     )
     title = reason_for(_cause(message, "SchemaError"), ["dlt_orders"]).title
