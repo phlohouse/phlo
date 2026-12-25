@@ -242,3 +242,14 @@ def test_clearing_asks_first_and_says_why_it_failed(clearing: list[list[str]]) -
     assert not clearing
     failed = _clear("leftover:in-use", "--yes")
     assert (failed.exit_code, "volume is in use" in failed.output) == (1, True)
+
+
+def test_a_stopped_service_says_how_to_start_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    stopped = subprocess.CompletedProcess([], 1, "", 'service "dagster" is not running\n')
+    monkeypatch.setattr(
+        "phlo.cli.commands.in_service.orchestrator_command", lambda child: list(child)
+    )
+    monkeypatch.setattr(storage.subprocess, "run", lambda *_, **__: stopped)
+    result = CliRunner().invoke(storage.storage_group, ["dropped"])
+    assert result.exit_code == 1
+    assert "phlo services start" in result.output

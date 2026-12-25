@@ -37,3 +37,10 @@ def orchestrator_command(child: Sequence[str]) -> list[str] | None:
         service,
         *with_secret_env([*child]),
     ]
+
+
+def not_running_hint(errors: str) -> str:
+    """What to do when the container that a command runs in is not there, or nothing."""
+    if "is not running" not in errors:
+        return ""
+    return "This command runs in that service. Start the project first: phlo services start\n"
