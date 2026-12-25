@@ -875,7 +875,10 @@ def _audit_saved(
 def _saved_query_gone() -> MutationDeferred:
     return MutationDeferred(
         status_code=404,
-        detail={"error": "saved_query_not_found", "message": "This saved query is not here any more."},
+        detail={
+            "error": "saved_query_not_found",
+            "message": "This saved query is not here any more.",
+        },
     )
 
 
