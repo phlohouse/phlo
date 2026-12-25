@@ -5,7 +5,7 @@ that the call would see, gets an answer for each, and joins the answers in::
 
     WITH phlo_answers_1 AS (SELECT '...' AS phlo_key, 'delivery' AS phlo_answer UNION ALL ...)
     SELECT phlo_answers_1.phlo_answer AS topic FROM reviews
-    LEFT JOIN phlo_answers_1 ON phlo_answers_1.phlo_key = <hash of body>
+    LEFT JOIN phlo_answers_1 ON phlo_answers_1.phlo_key = substr(sha256(body), 1, 16)
 
 The engine makes the keys itself, both times, so phlo never has to hash or
 compare a text the way that an engine does. Everything is built from the parsed

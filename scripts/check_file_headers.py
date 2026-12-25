@@ -14,6 +14,7 @@ Runs under pre-commit with selected file paths as arguments.
 from __future__ import annotations
 
 import ast
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -56,16 +57,22 @@ def unchanged_baseline(path: Path) -> bool:
     return source.returncode == 0 and source.stdout == path.read_bytes()
 
 
-def breaks_docs_page(path: Path) -> bool:
-    """Whether a module's docstring starts in a way that the docs site can't build.
+def breaks_docs_page(path: Path) -> str | None:
+    """What to change in a module's docstring that the docs site can't build.
 
     The first line becomes the page's description in YAML, where a value can't start with
-    a backtick. The generator adds quotes only when the line also has a colon.
+    a backtick. The generator adds quotes only when the line also has a colon. The rest
+    becomes MDX, which reads <name> outside of backticks as a tag that is never closed.
     """
     if path.suffix != ".py" or path.parts[:2] != ("src", "phlo"):
-        return False
-    first = (ast.get_docstring(ast.parse(path.read_text())) or "").partition("\n")[0]
-    return first.startswith("`") and ": " not in first
+        return None
+    docstring = ast.get_docstring(ast.parse(path.read_text())) or ""
+    first = docstring.partition("\n")[0]
+    if first.startswith("`") and ": " not in first:
+        return "start the module docstring with a word"
+    if tag := re.search(r"<[A-Za-z/][^>\n]*>?", re.sub(r"(`+).*?\1", "", docstring, flags=re.S)):
+        return f"write {tag.group()} in the module docstring in backticks or without < and >"
+    return None
 
 
 def main(argv: list[str]) -> int:
@@ -80,9 +87,13 @@ def main(argv: list[str]) -> int:
     ]
     for path in missing:
         print(f"{path}: missing top-of-file header (see CONTRIBUTING.md)")
-    unbuildable = [arg for arg in argv if Path(arg).exists() and breaks_docs_page(Path(arg))]
-    for path in unbuildable:
-        print(f"{path}: start the module docstring with a word, or the docs site can't build")
+    unbuildable = [
+        (arg, change)
+        for arg in argv
+        if Path(arg).exists() and (change := breaks_docs_page(Path(arg)))
+    ]
+    for path, change in unbuildable:
+        print(f"{path}: {change}, or the docs site can't build")
     return 1 if missing or unbuildable else 0
 
 
