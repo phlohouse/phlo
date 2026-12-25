@@ -634,6 +634,29 @@ def test_an_error_that_a_run_got_over_is_unusual_and_every_count_follows_the_fil
     assert _get(http, "run-activity/logs?hours=6&q=nothing-says-this")["lines"] == 0
 
 
+def test_a_search_counts_every_line_a_service_wrote() -> None:
+    at = datetime(2026, 1, 1, tzinfo=UTC)
+    entry = v1_activity_logs.LogEntry(
+        at=at,
+        first_at=at,
+        level="error",
+        origin="service",
+        source="trino",
+        source_count=1,
+        text="Connection refused",
+        count=40,
+        run_id=None,
+        teams=[],
+    )
+    said = v1_activity_logs._Said([], [entry], {"trino": Counter({at: 900})})
+
+    found = v1_activity_logs._narrowed(
+        said, None, needle="refused", team=None, service=None, problems=False
+    )
+
+    assert found.written == {"trino": Counter({at: 40})}
+
+
 def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -> None:
     http, house = lakehouse
     phlo = house.root.parents[1]

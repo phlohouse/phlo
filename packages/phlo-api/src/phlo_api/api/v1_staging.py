@@ -22,6 +22,7 @@ from pydantic import ConfigDict, Field
 from phlo_api.api import v1, v1_jobs
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
+    MutationRejected,
     audit_operation,
     before_change,
     idempotency_key_target,
@@ -30,7 +31,7 @@ from phlo_api.api.operation_controls import (
     replay_or_execute_async,
     require_scope,
 )
-from phlo_api.api.v1_branch_workflows import BranchReference, _nessie, _reference, _run_check_job
+from phlo_api.api.v1_branch_workflows import BranchReference, _nessie, _reference, run_check
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.settings import get_deployment_settings, get_process_settings
@@ -662,42 +663,41 @@ async def checks(
         )
 
     async def execute() -> dict[str, Any]:
-        with before_change():
-            branch = BranchReference(
-                env=env,
-                name=state["staging_ref"],
-                type="BRANCH",
-                hash=state["staging_hash"],
-                protected=True,
-            )
-            check_rows = await asyncio.gather(
-                *[
-                    _run_check_job(
-                        env=env,
-                        target=environment_target,
-                        branch=branch,
-                        check_name=kind,
-                        job_name=name,
-                        additional_tags={
-                            "phlo/code_version": state["staging_git_revision"],
-                            "phlo/nessie_hash": state["staging_hash"],
-                            "phlo/promotion_candidate": state["candidate_id"],
-                        },
-                        timeout_seconds=90,
-                    )
-                    for kind, name in zip(("tests", "contracts", "audits"), names, strict=True)
-                ]
-            )
-            if (await _state())["candidate_id"] != payload.candidate_id:
-                raise HTTPException(
-                    409, "The files or tables changed while the checks ran. Run them again."
+        branch = BranchReference(
+            env=env,
+            name=state["staging_ref"],
+            type="BRANCH",
+            hash=state["staging_hash"],
+            protected=True,
+        )
+        check_rows = await asyncio.gather(
+            *[
+                run_check(
+                    env=env,
+                    target=environment_target,
+                    branch=branch,
+                    check_name=kind,
+                    job_name=name,
+                    additional_tags={
+                        "phlo/code_version": state["staging_git_revision"],
+                        "phlo/nessie_hash": state["staging_hash"],
+                        "phlo/promotion_candidate": state["candidate_id"],
+                    },
+                    timeout_seconds=90,
                 )
-            return {
-                "env": env,
-                "candidate_id": payload.candidate_id,
-                "items": [row.model_dump() for row in check_rows],
-                "passed": all(row.status == "passed" for row in check_rows),
-            }
+                for kind, name in zip(("tests", "contracts", "audits"), names, strict=True)
+            ]
+        )
+        if (await _state())["candidate_id"] != payload.candidate_id:
+            raise MutationRejected(
+                409, "The files or tables changed while the checks ran. Run them again."
+            )
+        return {
+            "env": env,
+            "candidate_id": payload.candidate_id,
+            "items": [row.model_dump() for row in check_rows],
+            "passed": all(row.status == "passed" for row in check_rows),
+        }
 
     return await replay_or_execute_async(
         idempotency_key=idempotency_key,

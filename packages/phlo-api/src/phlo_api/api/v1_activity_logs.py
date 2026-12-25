@@ -315,7 +315,7 @@ def _narrowed(
         # Of each kind of line that a service writes, only the time of the last one is kept.
         written = {}
         for entry in services:
-            written.setdefault(entry.source, Counter())[entry.at] += 1
+            written.setdefault(entry.source, Counter())[entry.at] += entry.count
     return _Said(lines, services, written, said.processes)
 
 

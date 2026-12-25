@@ -909,6 +909,41 @@ async def _run_check_job(
     )
 
 
+async def run_check(
+    *,
+    env: Environment,
+    target: EnvironmentTarget,
+    branch: BranchReference,
+    check_name: BranchCheckName,
+    job_name: str,
+    additional_tags: dict[str, str] | None = None,
+    timeout_seconds: int = _CHECK_TIMEOUT_SECONDS,
+) -> BranchCheck:
+    """Run one check job, where losing sight of it is a result too.
+
+    The run may have started by then, so the failure is written down instead of raised.
+    """
+    try:
+        return await _run_check_job(
+            env=env,
+            target=target,
+            branch=branch,
+            check_name=check_name,
+            job_name=job_name,
+            additional_tags=additional_tags,
+            timeout_seconds=timeout_seconds,
+        )
+    except BackendUnavailableError as exc:
+        return BranchCheck(name=check_name, status="unavailable", run_id=None, message=str(exc))
+    except HTTPException as exc:
+        return BranchCheck(
+            name=check_name,
+            status="failed",
+            run_id=None,
+            message=f"Check request failed ({exc.status_code}).",
+        )
+
+
 async def _premerge_checks(
     *, env: Environment, target: EnvironmentTarget, branch: BranchReference
 ) -> list[BranchCheck]:
@@ -919,29 +954,16 @@ async def _premerge_checks(
             BranchCheck(name=name, status="unavailable", run_id=None, message=str(exc))
             for name in ("tests", "contracts", "audits")
         ]
-    results: list[BranchCheck] = []
-    for check_name in ("tests", "contracts", "audits"):
-        try:
-            check = await _run_check_job(
-                env=env,
-                target=target,
-                branch=branch,
-                check_name=check_name,
-                job_name=job_names[check_name],
-            )
-        except BackendUnavailableError as exc:
-            check = BranchCheck(
-                name=check_name, status="unavailable", run_id=None, message=str(exc)
-            )
-        except HTTPException as exc:
-            check = BranchCheck(
-                name=check_name,
-                status="failed",
-                run_id=None,
-                message=f"Check request failed ({exc.status_code}).",
-            )
-        results.append(check)
-    return results
+    return [
+        await run_check(
+            env=env,
+            target=target,
+            branch=branch,
+            check_name=check_name,
+            job_name=job_names[check_name],
+        )
+        for check_name in ("tests", "contracts", "audits")
+    ]
 
 
 def _event(
@@ -1632,8 +1654,8 @@ async def v1_branch_checks(
                 raise MutationDeferred(
                     status_code=409, detail="Branch head changed; reload and retry."
                 )
-            checks = await _premerge_checks(env=env, target=target, branch=branch)
-            result = _check_result(checks)
+        checks = await _premerge_checks(env=env, target=target, branch=branch)
+        result = _check_result(checks)
         return {
             "env": env,
             "branch": branch.name,
@@ -1691,19 +1713,20 @@ async def v1_branch_trial_merge(
                 raise MutationDeferred(
                     status_code=409, detail="Branch head changed; reload and retry."
                 )
-            checks = await _premerge_checks(env=env, target=target_config, branch=source)
-            if len(checks) != 3 or any(item.status != "passed" for item in checks):
-                return {
-                    "env": env,
-                    "operation": operation,
-                    "branch": source.name,
-                    "target": target.name,
-                    "status": "rejected",
-                    "source_hash": source.hash,
-                    "target_hash": target.hash,
-                    "resulting_hash": None,
-                    "details": {"checks": [item.model_dump(mode="json") for item in checks]},
-                }
+        checks = await _premerge_checks(env=env, target=target_config, branch=source)
+        if len(checks) != 3 or any(item.status != "passed" for item in checks):
+            return {
+                "env": env,
+                "operation": operation,
+                "branch": source.name,
+                "target": target.name,
+                "status": "rejected",
+                "source_hash": source.hash,
+                "target_hash": target.hash,
+                "resulting_hash": None,
+                "details": {"checks": [item.model_dump(mode="json") for item in checks]},
+            }
+        with before_change():
             trial, prepared, decisions = await _trial_merge_with_resolutions(
                 incident_id=payload.incident_id,
                 env=env,
@@ -1803,7 +1826,7 @@ async def v1_branch_merge(
                 raise MutationDeferred(
                     status_code=409, detail="Branch head changed; reload and retry."
                 )
-            checks = await _premerge_checks(env=env, target=target_config, branch=source)
+        checks = await _premerge_checks(env=env, target=target_config, branch=source)
         if len(checks) != 3 or any(item.status != "passed" for item in checks):
             return {
                 "env": env,

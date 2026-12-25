@@ -18,8 +18,9 @@ from phlo.identity.authority import IdentityAuthority
 from phlo.plugins.observatory_settings import InMemorySettingsService
 from security_test_support import authenticated_client
 
-from phlo_api.api import v1_admin_identity, v1_staging
+from phlo_api.api import v1_admin_identity, v1_branch_workflows, v1_staging
 from phlo_api.api.v1_branch_workflows import BranchCheck
+from phlo_api.errors import BackendUnavailableError
 
 
 def _git(path: Path, *args: str) -> str:
@@ -396,7 +397,7 @@ def test_check_launch_pins_all_evidence_and_replays_without_running_twice(
         calls.append(kwargs)
         return BranchCheck(name=kwargs["check_name"], status="passed", run_id="run", message=None)
 
-    monkeypatch.setattr(v1_staging, "_run_check_job", launch)
+    monkeypatch.setattr(v1_branch_workflows, "_run_check_job", launch)
     headers = {"Idempotency-Key": "checks-once"}
     body = {"candidate_id": state["candidate_id"]}
     first = client.post(
@@ -431,6 +432,39 @@ def test_check_launch_pins_all_evidence_and_replays_without_running_twice(
     )
     assert changed.status_code == 409
     assert len(calls) == 3
+
+
+def test_a_check_that_is_lost_sight_of_is_not_started_again_by_a_retry(
+    staging_api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _ = staging_api
+    state = _candidate(client)
+    started: list[str] = []
+
+    async def launch(**kwargs):
+        started.append(kwargs["check_name"])
+        if kwargs["check_name"] == "contracts":
+            raise BackendUnavailableError("Dagster did not answer.")
+        return BranchCheck(name=kwargs["check_name"], status="passed", run_id="run", message=None)
+
+    monkeypatch.setattr(v1_branch_workflows, "_run_check_job", launch)
+    answers = [
+        client.post(
+            "/api/v1/staging/promotions/candidate/checks?env=staging",
+            json={"candidate_id": state["candidate_id"]},
+            headers={"Idempotency-Key": "lost-check"},
+        )
+        for _ in range(2)
+    ]
+    assert [answer.status_code for answer in answers] == [200, 200]
+    assert answers[1].json() == answers[0].json()
+    assert answers[0].json()["passed"] is False
+    assert [item["status"] for item in answers[0].json()["items"]] == [
+        "passed",
+        "unavailable",
+        "passed",
+    ]
+    assert sorted(started) == ["audits", "contracts", "tests"]
 
 
 def test_check_evidence_requires_latest_exact_location_ref_code_hash_and_candidate(
