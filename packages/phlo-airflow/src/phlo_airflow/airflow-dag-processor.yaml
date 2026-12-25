@@ -91,6 +91,8 @@ compose:
     WORKFLOWS_PATH: /app/workflows
     PHLO_WORKFLOWS_PATH: /app/workflows
     PHLO_PROJECT_PATH: /app
+    # What this container calls the computer it runs on, for a language model there.
+    PHLO_HOST_ADDRESS: host.docker.internal
     # Keep the run journal (.phlo/runs) that `phlo logs --run` reads.
     PHLO_RUN_JOURNAL: ${PHLO_RUN_JOURNAL:-true}
     PHLO_RUN_KEEP_DEBUG: ${PHLO_RUN_KEEP_DEBUG:-true}
@@ -104,6 +106,9 @@ compose:
       OBSERVE_HTTP_ENDPOINT: "http://phlo-observer:8080/v1/events"
   entrypoint: ["/usr/local/bin/phlo-airflow-entrypoint.sh"]
   command: ["airflow", "dag-processor"]
+  # Docker on Linux does not know this name by itself.
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
   volumes:
     - ./airflow:/opt/airflow
     - ../:/app
@@ -118,6 +123,8 @@ secret_env:
     AWS_SECRET_ACCESS_KEY: ${AIRFLOW_MINIO_SECRET_KEY:-{{object_store.secret_key?}}}
     ICEBERG_S3_SECRET_KEY: ${AIRFLOW_MINIO_SECRET_KEY:-{{object_store.secret_key?}}}
     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+    # For models that use the ai_ functions.
+    PHLO_ASSISTANT_KEY: ${PHLO_ASSISTANT_KEY:-}
     PHLO_RUN_EVIDENCE_DB_URL: postgresql://${POSTGRES_USER:-phlo}:${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-phlo}
     SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-}
   # Observer credentials only reach the container when the observer is wired in.

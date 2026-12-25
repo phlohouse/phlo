@@ -247,10 +247,19 @@ class _Rewriting:
             exp.cast(_literal(first), "varchar").as_(_ANSWER),
         )
         if others:
-            values = exp.values([(key, _literal(answer)) for key, answer in others], "phlo_more")
+            pairs = [(key, _literal(answer)) for key, answer in others]
+            values: exp.Expr = exp.values(pairs, "phlo_more")
             values.args["alias"].set(
                 "columns", [exp.to_identifier(_KEY), exp.to_identifier(_ANSWER)]
             )
+            if self._dialect == "clickhouse":
+                # It has no VALUES in a FROM, and gives up on the thousands of UNIONs that
+                # would stand in for it. It has this function.
+                shape = f"{_KEY} String, {_ANSWER} Nullable(String)"
+                tuples = [exp.Tuple(expressions=[exp.convert(k), v]) for k, v in pairs]
+                values = exp.Table(
+                    this=exp.Anonymous(this="values", expressions=[exp.convert(shape), *tuples])
+                )
             rows = exp.union(rows, exp.select("*").from_(values), distinct=False)
         self._ctes.append(exp.CTE(this=rows, alias=exp.TableAlias(this=exp.to_identifier(name))))
         return name
@@ -517,6 +526,11 @@ def _join(select: exp.Select, name: str, key: exp.Expr) -> None:
         if not any(join.args.get(part) for part in plain):
             # After a comma, a later ON cannot see the tables before it.
             join.set("kind", "CROSS")
+    around = [select.args.get("from_"), *(select.args.get("joins") or ())]
+    for number, part in enumerate(around, start=1):
+        # Some engines want a name for each part of a join, and none where there is no join.
+        if part is not None and isinstance(part.this, exp.Subquery) and not part.this.alias:
+            part.this.set("alias", exp.TableAlias(this=exp.to_identifier(f"phlo_part_{number}")))
     on = exp.EQ(this=exp.column(_KEY, table=name), expression=key)
     select.join(exp.to_table(name), on=on, join_type="left", copy=False)
 

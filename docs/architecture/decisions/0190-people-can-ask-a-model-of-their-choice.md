@@ -25,7 +25,7 @@ Language models can write both. They also read what they are given, are often wr
 7. **Descriptions live in the project's files.** dbt's stay in dbt's YAML. For every other table there is `descriptions/<table>.yml`, which works without a model too. They win over what the table's own code says.
 8. **Every question is recorded.** An administrator sees who asked, which model answered and the exact text that went out, for as long as `keep_days` says.
 9. **The limit counts tokens, not money.** Prices differ for each model and change. A limit in money would be wrong without anyone noticing.
-10. **The key is a project secret.** Only the API reads it. It is not in `phlo.yaml`, not on a page and not in an error.
+10. **The key is a project secret.** The API reads it, and so does a run or a command that needs the model for [texts in SQL](0194-a-model-reads-texts-in-sql.md). It is not in `phlo.yaml`, not on a page and not in an error.
 
 ## Consequences
 

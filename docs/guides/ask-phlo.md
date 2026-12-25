@@ -16,6 +16,7 @@ It is off until you turn it on. Phlo installs no model and picks none for you.
 | **Models** | **Suggest models**, from the queries that people run often, or from your own words |
 | **Metrics** | **Suggest metrics** for a table, and **Descriptions** for metrics and their parts |
 | The page of a failed run | **Explain further**: the likely cause and, for a SQL model, a fix |
+| SQL that you write | [Functions that read texts](ask-a-model-in-sql.md), such as `ai_classify`: which group a review belongs to |
 | Every page | **Ask phlo**, a chat that can look things up in your lakehouse. It needs a hosted model |
 
 - **It writes, and you decide.** Nothing that the model writes runs or is saved until you choose so. You can change it first.
@@ -135,6 +136,7 @@ You can edit these files yourself and commit them. If you [require a review](cha
 | Questions that you type, and SQL in the editor | Always |
 | Queries that people ran often | For **Suggest models**. Values in the queries of other people are left out |
 | Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden |
+| Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model of your own gets them when you use one. A hosted model does only with `send_texts` |
 | The error of a failed run or query | Only with `show_errors`. An error can hold a value from a row |
 | The last lines of a failed run's log | Only with `show_logs` |
 
