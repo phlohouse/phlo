@@ -89,6 +89,15 @@ def test_live_inventory_is_deterministic(builder) -> None:
     assert builder(ROOT) == builder(ROOT)
 
 
+def test_settings_page_names_a_variable_once_in_a_package() -> None:
+    _, markdown = generator.settings_docs(ROOT)
+
+    for section in markdown.split("\n## ")[1:]:
+        rows = [line.split(" | ")[0] for line in section.splitlines() if line.startswith("| `")]
+        names = [name for row in rows for name in re.findall(r"`([^`]+)`", row)]
+        assert len(names) == len(set(names)), section.splitlines()[0]
+
+
 def test_live_inventories_are_internally_consistent() -> None:
     cli, _ = generator.cli_docs(ROOT)
     settings, _ = generator.settings_docs(ROOT)

@@ -11,6 +11,7 @@
 - phlo-catalog-plugin, phlo-api: outside the stack, the catalogue is reached at `PHLO_CATALOG_PORT`
 - phlo-dagster, phlo-airflow, phlo-api: read the workflows from the folder that `PHLO_WORKFLOWS_PATH` names, as the CLI does
 - phlo-dagster, phlo-airflow, phlo-api, phlo-trino, phlo-nessie: `ICEBERG_WAREHOUSE_PATH`, `ICEBERG_S3_REGION`, `S3_PATH_STYLE_ACCESS` and `TRINO_CATALOG` under `env:` reach every container that uses them
+- phlo: the settings page says which sign-in settings must agree with phlo.yaml, and lists each variable once
 
 ### Removed
 - phlo: `ENVIRONMENT` no longer stands in for `PHLO_ENVIRONMENT`; it changed the logs but not the security checks
