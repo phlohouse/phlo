@@ -101,7 +101,11 @@ export function HostChangeDialog({
                 finished && children ? startOver() : go()
               }
             >
-              {busy ? change.doing : finished ? again : change.action}
+              {busy && !job?.left_alone
+                ? change.doing
+                : finished
+                  ? again
+                  : change.action}
             </Button>
           )}
         </DialogFooter>
@@ -223,6 +227,23 @@ function WhatItSays({
   )
 }
 
+/** Nobody works on it any more. Once the helper is back, it says how far this came. */
+function LeftAlone({ job }: { job: HostJobWithLines }) {
+  return (
+    <>
+      <Notice tone="warn" className="flex flex-col gap-2">
+        <span>
+          {job.state === 'waiting'
+            ? 'This has not started: phlo’s helper on the lakehouse’s computer stopped. It starts when the helper runs again.'
+            : 'phlo’s helper on the lakehouse’s computer stopped before this was finished, so it may be half done. Start the helper again to see how far it came, and to try again.'}
+        </span>
+        <CommandLine command="phlo helper start" />
+      </Notice>
+      <WhatItSays job={job} open={false} />
+    </>
+  )
+}
+
 /** How something the lakehouse's computer does is going, with what it says. */
 export function HostProgress({
   job,
@@ -238,6 +259,7 @@ export function HostProgress({
   doing: string
   done: string
 }) {
+  if (job?.left_alone) return <LeftAlone job={job} />
   const said = !job
     ? 'Asking the lakehouse’s computer.'
     : job.state === 'waiting'

@@ -10,6 +10,7 @@ import { useRefresh } from '@/lib/use-refresh'
 import { memory, number } from '@/lib/words'
 import { LogLines } from '@/components/activity/run-lines'
 import { GoingOn } from '@/components/host/going-on'
+import { HelperGone } from '@/components/host/not-seen'
 import { useRestart } from '@/components/host/restart'
 import {
   ChangeFacts,
@@ -106,6 +107,7 @@ function ServicesPage() {
         list={
           <>
             {going ? null : <GoingOn jobs={jobs} strip />}
+            {host && !host.helper.running ? <HelperGone /> : null}
             <DataTable
               label="Services"
               frameless

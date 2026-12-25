@@ -71,6 +71,8 @@ class HostJob(WireModel):
     state: Literal["waiting", "running", "done", "failed", "refused", "interrupted"]
     started_at: datetime | None
     finished_at: datetime | None
+    # It is not over, and nobody is there to finish it: the helper on the host is gone.
+    left_alone: bool
     # Why it did not work, in the command's own words.
     said: str | None
     result: Any
@@ -198,12 +200,17 @@ class NewHostJob(WireModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-def job_wire(job: store.Job) -> dict[str, Any]:
+def job_wire(job: store.Job, helper: store.HelperState | None) -> dict[str, Any]:
     try:
         title = kind_of(job.kind).title
     except UnknownHostJob:
         title = job.kind
-    return {**job.model_dump(exclude={"version"}), "title": title}
+    there = helper is not None and helper.is_there
+    return {
+        **job.model_dump(exclude={"version"}),
+        "title": title,
+        "left_alone": job.state not in store.OVER and not there,
+    }
 
 
 @router.get("/host-services", response_model=HostServices)
@@ -287,7 +294,7 @@ async def v1_host_jobs(
     )
     return {
         "helper": _helper(state),
-        "items": [job_wire(job) for job in jobs],
+        "items": [job_wire(job, state) for job in jobs],
     }
 
 
@@ -434,7 +441,8 @@ async def ask_host(
         result={"outcome": "asked"},
         seal=seal and not listed.looks,
     )
-    return job_wire(await asyncio.to_thread(store.ask, root, kind, details, auth["subject"]))
+    job = await asyncio.to_thread(store.ask, root, kind, details, auth["subject"])
+    return job_wire(job, await asyncio.to_thread(store.helper_state, root))
 
 
 async def finished_on_host(
@@ -483,4 +491,6 @@ async def v1_host_job(
         raise NotFoundError("There is no such request.")
     if job.kind in KINDS and KINDS[job.kind].private:
         await _require_this_computer(request, auth)
-    return {**job_wire(job), "lines": await asyncio.to_thread(store.lines, root, job.id, last)}
+    helper = await asyncio.to_thread(store.helper_state, root)
+    printed = await asyncio.to_thread(store.lines, root, job.id, last)
+    return {**job_wire(job, helper), "lines": printed}

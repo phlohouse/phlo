@@ -399,6 +399,7 @@ export function hostAnswers() {
         state: 'done',
         started_at: now(),
         finished_at: now(),
+        left_alone: false,
         said: null,
         result: null,
       })

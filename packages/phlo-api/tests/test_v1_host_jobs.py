@@ -45,7 +45,9 @@ def test_a_request_waits_for_the_host_and_then_shows_its_answer(root):
     )
 
     [(name, _)] = store.requests(root)
-    answered = store.Job(**{key: value for key, value in job.items() if key != "title"})
+    answered = store.Job(
+        **{key: value for key, value in job.items() if key not in {"title", "left_alone"}}
+    )
     answered.state, answered.said = "failed", "Trino did not start."
     store.keep(root, answered)
     store.discard(root, name)
@@ -72,7 +74,9 @@ def test_the_audit_log_names_what_was_changed_and_never_its_value(root, monkeypa
     ask = {"kind": "secrets.set", "details": {"name": "MY_KEY", "value": "s3cret-value"}}
 
     assert client.post("/api/v1/host-jobs", json=ask).status_code == 202
-    assert client.get("/api/v1/host-looks/secrets.look").status_code == 200  # A look is not a change.
+    assert (
+        client.get("/api/v1/host-looks/secrets.look").status_code == 200
+    )  # A look is not a change.
 
     [event] = events
     assert (event.action, event.resource_id) == ("secrets.set", "MY_KEY")
@@ -92,6 +96,17 @@ def test_nothing_is_asked_that_the_audit_log_cannot_keep(root, monkeypatch):
 
     assert response.status_code == 503, response.text
     assert list(store.requests(root)) == []
+
+
+def test_a_job_that_nobody_will_finish_says_so(root):
+    client = authenticated_client("admin")
+    _helper(root)
+    job = client.post("/api/v1/host-jobs", json=ASK).json()
+    assert job["left_alone"] is False
+    _helper(root, seen_at=datetime.now(UTC) - timedelta(minutes=1))  # It was killed.
+    assert client.get(f"/api/v1/host-jobs/{job['id']}").json()["left_alone"] is True
+    [listed] = client.get("/api/v1/host-jobs").json()["items"]
+    assert listed["left_alone"] is True
 
 
 def test_nothing_is_kept_for_a_host_that_is_not_there(root):

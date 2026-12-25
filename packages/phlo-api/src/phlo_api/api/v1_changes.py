@@ -455,7 +455,12 @@ def _view(root: FilePath, change: Change, person: str) -> dict[str, Any]:
         "tries": [_try_view(item, change) for item in tries],
         "live": _step(outcome.live, job) if outcome else None,
         "undone": _step(outcome.undone, job) if outcome else None,
-        "job": {**job_wire(job), "lines": store.lines(root, job.id, 40)} if job else None,
+        "job": {
+            **job_wire(job, store.helper_state(root)),
+            "lines": store.lines(root, job.id, 40),
+        }
+        if job
+        else None,
         "review_required": review_required(root),
         "cannot_approve": _cannot_approve(change, person),
     }

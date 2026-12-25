@@ -7,10 +7,12 @@ import {
   SearchXIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { AwayPage } from '@/components/phlo/away'
 import { CommandsIn } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { isAway } from '@/lib/data/api/client'
 import { keepRole, keptRole } from '@/lib/data/api/role'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
@@ -164,7 +166,11 @@ export function PanelUnavailable({
   )
 }
 
-export function RouteError({ error, reset }: ErrorComponentProps) {
+export function RouteError(props: ErrorComponentProps) {
+  return isAway(props.error) ? <AwayPage /> : <BrokenPage {...props} />
+}
+
+function BrokenPage({ error, reset }: ErrorComponentProps) {
   const router = useRouter()
   // One role may do less than all of them, and the menu that changes it can be missing here.
   const [role, setRole] = React.useState<string | null>(null)

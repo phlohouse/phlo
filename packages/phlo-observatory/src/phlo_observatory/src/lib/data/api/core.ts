@@ -41,6 +41,45 @@ const incidentsPageSchema = z.object({
   next_cursor: z.string().nullable(),
 })
 
+/** What the app shell needs to know. */
+export type Known = {
+  environments: Awaited<ReturnType<typeof getEnvironments>>
+  shell: Awaited<ReturnType<typeof getShell>>
+}
+
+/** What is there before anyone answered: nobody, nowhere, with nothing to show. */
+export const nothingKnown = (env: string): Known => ({
+  environments: {
+    items: [],
+    selected: env,
+    timezone: 'UTC',
+    audited: false,
+    promotion_source_environment: null,
+  },
+  shell: {
+    env,
+    availability: null,
+    extensions: [],
+    workspaceFeatures: defaultWorkspaceFeatures,
+    disabledExtensions: [],
+    activity: null,
+    services: null,
+    health: null,
+    panelErrors: [],
+    environmentBinding: { dagsterLocation: null, nessieRef: null },
+    me: {
+      subject: '',
+      email: null,
+      principal_type: 'unknown',
+      roles: [],
+      role: null,
+      usable_roles: [],
+      permissions: {},
+    },
+    incidents: null,
+  },
+})
+
 export const getEnvironments = createServerFn({ method: 'GET' })
   .validator(z.string())
   .handler(async ({ data: selected }) => {
