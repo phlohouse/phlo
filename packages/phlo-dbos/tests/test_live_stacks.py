@@ -249,7 +249,7 @@ def test_a_puddle_runs_only_an_added_tool_in_a_container() -> None:
         """What the tool sees in PostgreSQL, which is a process of this machine."""
         answer = requests.get(project.url("pgweb", "/api/objects"), timeout=30)
         assert answer.ok, answer.text
-        return [table["name"] for table in answer.json()["phlo"]["tables"]]
+        return [table["name"] for table in answer.json()["phlo"]["table"]]
 
     with live_project(
         "puddle-tool", template="csv-batch", stack="puddle", services=False
