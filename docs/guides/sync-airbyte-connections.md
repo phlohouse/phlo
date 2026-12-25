@@ -91,7 +91,7 @@ phlo.ingest.airbyte(
 uv run phlo materialize --select airbyte/crm
 ```
 
-In Airbyte, set the connection's schedule to manual. Otherwise Airbyte keeps syncing on its own as well.
+In Airbyte, set the connection's schedule to manual. Otherwise Airbyte keeps syncing on its own as well. If the connection is already syncing when a run starts, Phlo waits for that sync instead of starting another.
 
 ## What fails a run
 
