@@ -139,7 +139,7 @@ def test_an_agent_finds_a_table_and_queries_it(project: LiveProject) -> None:
 
 def test_an_agent_cannot_change_data(project: LiveProject) -> None:
     query = {"env": ENVIRONMENT, "sql": "delete from raw.events"}
-    assert "read-only" in _call(project, "run_query", query)["payload"]["error"]["message"]
+    assert "only to read" in _call(project, "run_query", query)["payload"]["error"]["message"]
 
 
 def _change(project: LiveProject, tool: str, **arguments: Any) -> Any:

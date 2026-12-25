@@ -6,8 +6,8 @@ name: Live packages
 # running service asked to do its job. Every package with a test module
 # marked `pytest.mark.live` gets its own job, so a new live test needs no
 # change here. Nightly runs every package. Optional checks runs only the
-# packages whose live test changed, or all of them when the shared harness
-# changed, and a few at a time so pull requests get runners.
+# packages whose code or live test changed, or all of them when the shared
+# harness changed, and a few at a time so pull requests get runners.
 
 on:
   workflow_call:

@@ -52,6 +52,10 @@ def test_without_a_base_every_job_runs() -> None:
             ["phlo-hasura"],
         ),
         ({"packages/phlo-removed/tests/test_live_removed.py"}, []),
+        ({"packages/phlo-files/src/phlo_files/source.py"}, ["phlo-files"]),
+        ({"packages/phlo-files/README.md", "packages/phlo-duckdb/src/phlo_duckdb/x.py"}, []),
+        # An agent reads the lakehouse through the API.
+        ({"packages/phlo-api/src/phlo_api/api/v1_query.py"}, ["phlo-mcp"]),
         ({LANES.LIVE_WORKFLOW}, ["phlo-postgrest"]),
         ({"scripts/select_optional_lanes.py"}, ["phlo-postgrest"]),
         ({LANES.OPTIONAL_WORKFLOW}, ["phlo-postgrest"]),
@@ -61,7 +65,7 @@ def test_without_a_base_every_job_runs() -> None:
         ),
     ],
 )
-def test_a_changed_live_test_runs_its_own_package(paths, expected) -> None:
+def test_changed_code_or_a_changed_live_test_runs_the_package(paths, expected) -> None:
     assert LANES.live_packages(paths) == expected
 
 
@@ -110,6 +114,7 @@ WORKFLOWS = ROOT / ".github/workflows"
         ({"packages/phlo-dagster/src/phlo_dagster/wap_runs.py"}, ["wap-matrix"]),
         ({"packages/phlo-dagster/src/phlo_dagster/deeper/wap_runs.py"}, []),
         ({"packages/phlo-hasura/tests/test_live_hasura.py"}, ["live-packages"]),
+        ({"packages/phlo-api/src/phlo_api/errors.py"}, ["live-packages"]),
         ({"scripts/run_golden_path.py"}, ["ducklake-stack", "release-build"]),
         ({"docs/learn/load-the-shop.md", "docs/index.md"}, ["course"]),
         ({"docs/learn/meta.json"}, ["course"]),

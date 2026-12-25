@@ -74,7 +74,7 @@ Merge when `pr / required` passes; turn on auto-merge when you open the pull req
   that failed runs again after the next merge until it passes.
 - It runs only the lanes those changes can break. `LANE_PATHS` in
   `scripts/select_optional_lanes.py` lists them. **Live packages** runs the
-  packages whose live test changed, four at a time, or all of them when the shared
+  packages whose code or live test changed, four at a time, or all of them when the shared
   harness changes. **WAP matrix** runs Dagster, and Airflow or DBOS when their
   package changes. **Course** does the course on phlohouse.com from an empty
   folder, as a reader does (`scripts/run_course.py`). **Release build** is the

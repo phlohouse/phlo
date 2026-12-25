@@ -1,4 +1,4 @@
-"""Integration tests for regulated surface discovery and enforcement.
+"""Tests for regulated surface discovery and enforcement.
 
 Tests the full pipeline:
     - phlo-api adapter registers on startup
@@ -39,8 +39,6 @@ from phlo.security.enforcement import EnforcementContext
 from phlo.security.validation import (
     run_regulated_validation,
 )
-
-pytestmark = pytest.mark.integration
 
 
 class MockRegulatedSurfaceAdapter:

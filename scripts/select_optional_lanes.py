@@ -20,6 +20,8 @@ LIVE_WORKFLOW = ".github/workflows/live-packages.yml"
 LIVE_HARNESS = "packages/phlo-testing/src/phlo_testing/"
 # A quick package that proves a change to the lane's own workflow file.
 LIVE_SAMPLE = "phlo-postgrest"
+# Packages whose live tests also prove another package's code.
+LIVE_ALSO = {"phlo-api": "phlo-mcp"}
 
 WAP_DAGSTER = {"orchestrator": "dagster", "secure": False}
 WAP_AIRFLOW = {"orchestrator": "airflow", "secure": False}
@@ -165,6 +167,7 @@ def optional_lanes(paths: set[str] | None) -> list[str]:
         for lane, patterns in LANE_PATHS.items()
         if paths is None
         or any(path_matches(pattern, path) for pattern in patterns for path in paths)
+        or (lane == "live-packages" and live_packages(paths))
     ]
 
 
@@ -181,6 +184,8 @@ def live_packages(paths: set[str] | None, root: Path = ROOT) -> list[str]:
     if paths is None or any(path.startswith(LIVE_HARNESS) for path in paths):
         return sorted(packages)
     selected = {package for path, package in tests.items() if path in paths}
+    changed = {path.split("/")[1] for path in paths if path_matches("packages/*/src/**", path)}
+    selected |= (changed | {LIVE_ALSO[name] for name in changed & LIVE_ALSO.keys()}) & packages
     if not selected and {LIVE_WORKFLOW, OPTIONAL_WORKFLOW, SELECTOR} & paths:
         selected = {LIVE_SAMPLE} & packages
     return sorted(selected)
