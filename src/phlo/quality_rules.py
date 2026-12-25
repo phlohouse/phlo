@@ -61,7 +61,7 @@ def range_between(
 
 
 def accepted_values(column: str, values: list[Any]) -> QualityRule:
-    """Create an accepted-values quality rule."""
+    """Create a rule that every value of a column is in a list. An empty one is left to not_null."""
     accepted = list(values)
     if not accepted:
         raise ValueError("accepted_values requires at least one value")
