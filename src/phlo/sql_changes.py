@@ -14,6 +14,7 @@ from typing import Any
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import ErrorLevel, SqlglotError
+from sqlglot.tokens import TokenType
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
 from phlo.capabilities.sql_write import ChangeKind, SqlChange
@@ -43,8 +44,8 @@ _ALTERS = (
     exp.Drop,
 )
 ALLOWED = (
-    "CREATE, ALTER and DROP for tables, views and schemas, and INSERT, UPDATE, DELETE, "
-    "MERGE and TRUNCATE"
+    "CREATE, ALTER and DROP for tables, views and schemas, UNDROP TABLE, and INSERT, "
+    "UPDATE, DELETE, MERGE and TRUNCATE"
 )
 
 
@@ -60,6 +61,8 @@ def tables_read(sql: str, *, dialect: str, catalog: str) -> set[str]:
 
 def names_without_schema(sql: str, *, dialect: str) -> set[str]:
     """What a change reads by a bare name, which can be a data frame of a notebook."""
+    if _as_drop(sql, dialect) is not None:
+        return set()
     statements = _parse(sql, dialect)
     if len(statements) != 1 or isinstance(statements[0], exp.Query):
         return set()
@@ -77,6 +80,8 @@ def read_change(
     """
     if len(sql.encode("utf-8")) > MAX_SQL_BYTES:
         raise ReadOnlyQueryInvalid("SQL must be at most 64 KiB.")
+    if (dropped := _as_drop(sql, dialect)) is not None:
+        return _read_undrop(dropped, _Names(dialect=dialect, catalog=catalog), dialect)
     statements = _parse(sql, dialect)
     if not statements:
         raise ReadOnlyQueryInvalid("Write some SQL first.")
@@ -108,6 +113,43 @@ def read_change(
         query=filled_by.sql(dialect=dialect, pretty=True)
         if isinstance(filled_by, exp.Query)
         else None,
+    )
+
+
+def _as_drop(sql: str, dialect: str) -> str | None:
+    """``UNDROP TABLE x`` as the ``DROP TABLE x`` that a parser knows; None for other SQL."""
+    try:
+        tokens = sqlglot.tokenize(sql, read=dialect)
+    except SqlglotError as exc:
+        raise ReadOnlyQueryInvalid(unreadable_sql(exc)) from exc
+    if not tokens or tokens[0].token_type is TokenType.IDENTIFIER:
+        return None
+    first = tokens[0]
+    if first.text.upper() != "UNDROP":
+        return None
+    # As long as before, so that a parser's complaint points at the right place.
+    return f"{sql[: first.start]}  DROP{sql[first.end + 1 :]}"
+
+
+def _read_undrop(dropped: str, names: _Names, dialect: str) -> SqlChange:
+    statements = _parse(dropped, dialect)
+    if len(statements) > 1:
+        raise ReadOnlyQueryInvalid("Run one statement at a time.")
+    statement = statements[0]
+    tables = statement.args.get("tables") or [statement.this]
+    if (
+        not isinstance(statement, exp.Drop)
+        or _kind(statement) != "TABLE"
+        or not isinstance(tables[0], exp.Table)
+    ):
+        raise ReadOnlyQueryInvalid("Only a table can be brought back: UNDROP TABLE schema.table.")
+    if len(tables) > 1:
+        raise ReadOnlyQueryInvalid("Bring back one table at a time.")
+    if any(value for key, value in statement.args.items() if key not in ("this", "tables", "kind")):
+        raise ReadOnlyQueryInvalid("UNDROP TABLE takes the name of the table and nothing else.")
+    name = names.table(tables[0])
+    return SqlChange(
+        sql=f"UNDROP TABLE {tables[0].sql(dialect=dialect)}", kind="undrop_table", target=name
     )
 
 

@@ -37,7 +37,7 @@ This does two things:
 
 Joining small files writes new ones, and the old ones become an old version. An Iceberg table is therefore larger at first, and smaller once those files are older than the days you keep.
 
-A DuckLake lake keeps one history for all tables. Deleting the old versions of one table deletes those of every table.
+A DuckLake lake keeps one history for all tables. Deleting the old versions of one table deletes those of every table, and the tables that were dropped before then.
 
 ## Tidy on a schedule
 
@@ -58,6 +58,39 @@ schedules:
 ```
 
 If a table fails, the others are still tidied, and the failure is in the log. Schedules must be running: Dagster or Airflow on a lake, or the [DBOS worker](run-phlo-on-dbos.md#run-schedules).
+
+## Bring back a dropped table
+
+In Observatory, open **Data**, then **Tables**, and choose **Dropped**. It lists the tables that were dropped in the last 30 days, with who dropped them where that is known. Choose **Bring it back** next to one.
+
+From a terminal:
+
+```bash
+uv run phlo storage dropped
+uv run phlo storage undrop gold.budget
+```
+
+```text
+gold.budget  dropped 2026-12-24 09:12 UTC by ada@example.com
+
+Bring one back: phlo storage undrop TABLE
+```
+
+The table comes back as it was just before the drop. It does not matter what dropped it: SQL, a script or another tool. If there is a table of that name again, add `--as gold.budget_before`. `--days 90` looks further back.
+
+In SQL it is [`UNDROP TABLE`](change-tables-with-sql.md#bring-back-a-dropped-table).
+
+How long a table can be brought back depends on where it is stored:
+
+| Tables in | Until |
+| --- | --- |
+| Iceberg with Nessie, as on a lake | Somebody deletes its files or the history of the catalogue. Tidying other tables does neither. |
+| DuckLake, as on a puddle and a pond | Any table is tidied. That deletes the tables that were dropped more than seven days before, or the days in `--keep-days`. |
+| ClickHouse | About eight minutes after the drop. The list shows the time. The old name must be free, also when the table gets another. |
+
+Delta tables, and Iceberg tables in another catalogue than Nessie, cannot be brought back this way. Use a [backup](back-up-and-restore.md).
+
+If some of the files are gone, Phlo refuses and does not bring back part of a table.
 
 ## Plan each step for an Iceberg table
 

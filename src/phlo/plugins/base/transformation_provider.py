@@ -110,6 +110,13 @@ class TransformationProviderPlugin(Plugin, ABC):
         """
         return []
 
+    def is_working_table(self, table: str) -> bool:
+        """Return whether ``table`` (``schema.table``) is one that a build makes and drops again.
+
+        Nobody wants such a table back, so lists of dropped tables leave it out.
+        """
+        return False
+
     def plan_descriptions(self, project: Path, words: WordsFor) -> list[PlannedFile] | None:
         """Return the provider's own files that would describe a model, or None.
 

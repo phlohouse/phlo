@@ -51,6 +51,11 @@ const listedTableSchema = z.object({
       state: runStateSchema,
       at: z.string(),
       rows: count.nullable(),
+      /** All the rows the table had after it, where only those are known. */
+      rows_after: count.nullable(),
+      /** Null while phlo is still learning what is usual. */
+      usual_rows: z.object({ low: count, high: count }).nullable(),
+      unusual: z.boolean(),
       checks_passed: count,
       checks_failed: count,
     }),

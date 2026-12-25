@@ -4,6 +4,7 @@ Get a message in Slack, by email or in another system when something goes wrong.
 
 - a run fails,
 - a quality check fails,
+- a load has [far more or fewer rows than usual](#loads-of-an-unusual-size),
 - a table is late: two hours after its [schedule](../reference/configuration.md#schedules), or past its `freshness_hours`,
 - a file you expect does not come,
 - a run waits for someone to approve it (see [write-audit-publish](../concepts/write-audit-publish.md)),
@@ -65,11 +66,37 @@ alerts:
   events: [run_failed, check_failed, backup_failed, service_unhealthy, computer_low]
 ```
 
-All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. Apply a change with `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
+All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. Apply a change with `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
+
+## Loads of an unusual size
+
+A source can send almost nothing while every run and check passes. Phlo learns how many rows each table usually gets, and tells you when a load is far from it:
+
+```text
+Unusual load: dlt_orders
+It loaded 12 rows for 2026-12-24. It usually loads 900 to 1,100.
+```
+
+You set no limits. Phlo compares a load with the loads of the last 100 days, and with those of the same weekday and about the same hour once there are five of them. It tells you about less than half of the lowest, or more than one and a half times the highest. The load itself goes on.
+
+- **For the first two weeks it says nothing**, because it has to see some weekends first. If the table has a partition for each day, you can load [the days before](../concepts/assets-partitions-and-schedules.md#partitions), and it learns from those at once.
+- **Several unusual loads in a row send one message.** After five in a row over at least four days, Phlo takes the new size as normal and learns again.
+- **What happens each month stops being news.** After three times in 100 days, you do not hear about it again.
+- **Phlo knows the size of most loads from the tool that ran them.** Some do not say it, such as phlo-transform. Phlo counts the rows of those tables after each load, but only while this alert is on. It then compares all the rows of the table. It does not count views.
+
+Leave out tables that may have any size by the names of their assets. `*` stands for any text:
+
+```yaml
+alerts:
+  to: ${ALERTS_URL}
+  ignore_unusual_loads: [dlt_clicks, "staging_*"]
+```
+
+Observatory marks the same loads on Home and on the page of the table, also without alerts. To stop a run instead of sending a message, set limits yourself with [`row_count_change`](../reference/python-api.md#observe).
 
 ## What to expect
 
-- **Failed runs, checks and approvals** arrive within about a minute. Dagster looks for them once a minute. Things that failed before you turned alerts on are not sent.
+- **Failed runs, checks, approvals and unusual loads** arrive within about a minute. Dagster looks for them once a minute. Things that failed before you turned alerts on are not sent.
 - **A late table** is reported once, and again only if it catches up and becomes late again. A table that has never been loaded counts as late.
 - **A file that does not come** is reported once. For a table made from files, set how long is too long on its **Keep it up to date** page, or as `expect_within_hours` in `workflows/files/<table>.yml`.
 - **An unhealthy service** is reported once, and once more when it is healthy again. If Phlo cannot find out how the services are, it tells you that too.

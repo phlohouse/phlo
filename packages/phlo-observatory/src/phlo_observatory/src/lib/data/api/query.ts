@@ -31,6 +31,8 @@ const changeSchema = z.object({
   rows: z.number().nullable(),
   written_by: z.string().nullable(),
   version_before: z.string().nullable(),
+  /** What brings a dropped table back, where the lakehouse still has it. */
+  drop_id: z.string().nullish(),
   /** The query that filled a new table that nothing in the project writes. */
   query: z.string().nullish(),
   /** How the table's own checks went after the change. */

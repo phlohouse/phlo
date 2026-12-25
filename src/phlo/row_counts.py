@@ -94,9 +94,7 @@ def _check(
         rows = _count(engine, table, _copy_catalog(engine_name, engine, ref))
         before = _count(engine, table) if _exists(engine, table) else None
     else:
-        # An environment has a ref of its own, on engines that know refs.
-        reader = engine.for_ref(ref) if ref and hasattr(engine, "for_ref") else engine
-        rows = _count(reader, table)
+        rows = _count(_live_reader(engine, ref), table)
         before = _noted(record)
 
     change = abs(rows - before) / before if before else None
@@ -134,6 +132,31 @@ def _check(
         severity=severity,
         metadata=metadata,
     )
+
+
+def rows_after_load(runtime: RuntimeContext, table: str) -> int | None:
+    """The rows of ``table`` as this run left it, or None where nothing can count them.
+
+    A view is not counted: that would run its whole query, and it has the rows of
+    the tables under it.
+    """
+    found = resolve_capability("query_engine", runtime=runtime)
+    if found is None or not isinstance(found.provider, TabularQueryEngine):
+        return None
+    engine = found.provider
+    ref = routing_from_context(runtime).ref
+    if _kind(engine, table) == "VIEW":
+        return None
+    if ref and is_owned_ref(ref):
+        if not isinstance(engine, RefQueryCatalogManager):
+            return None
+        return _count(engine, table, engine.provision_ref_query_catalog(ref))
+    return _count(_live_reader(engine, ref), table)
+
+
+def _live_reader(engine: Any, ref: str | None) -> Any:
+    # An environment has a ref of its own, on engines that know refs.
+    return engine.for_ref(ref) if ref and hasattr(engine, "for_ref") else engine
 
 
 def _engine(runtime: RuntimeContext) -> tuple[str, Any]:
@@ -176,14 +199,19 @@ def _count(engine: TabularQueryEngine, table: str, catalog: str | None = None) -
 
 def _exists(engine: TabularQueryEngine, table: str) -> bool:
     """Whether the live table is there. The first staged run comes before it."""
+    return _kind(engine, table) is not None
+
+
+def _kind(engine: TabularQueryEngine, table: str) -> str | None:
+    """What the live table is, ``BASE TABLE`` or ``VIEW``, or None when it is not there."""
     *before, name = table.split(".")
     schema = f"lower(table_schema) = {_text(before[-1])} AND " if before else ""
     found = engine.query(
-        "SELECT COUNT(*) FROM information_schema.tables "
+        "SELECT table_type FROM information_schema.tables "
         # DuckDB lists every attached catalog here, a private copy too.
         f"WHERE table_catalog = current_catalog AND {schema}lower(table_name) = {_text(name)}"
     )
-    return bool(found.rows[0][0])
+    return str(found.rows[0][0]) if found.rows else None
 
 
 def _text(name: str) -> str:

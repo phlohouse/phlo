@@ -23,6 +23,7 @@ from typing import Any, Literal, Protocol, runtime_checkable
 AlertKind = Literal[
     "run_failed",
     "check_failed",
+    "load_unusual",
     "approval_waiting",
     "backup_failed",
     "service_unhealthy",
@@ -38,6 +39,7 @@ AlertSeverityName = Literal["info", "warning", "error", "critical"]
 ALERT_KINDS: tuple[str, ...] = (
     "run_failed",
     "check_failed",
+    "load_unusual",
     "approval_waiting",
     "backup_failed",
     "service_unhealthy",

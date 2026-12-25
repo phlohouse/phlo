@@ -45,6 +45,7 @@ _OPERATE_TOOLS = frozenset(
         "materialize_asset",
         "retry_failed_run",
         "set_schedule",
+        "undrop_table",
         "update_incident",
     }
 )

@@ -223,9 +223,10 @@ A table store can also do these jobs. Add the methods, and the feature works wit
 | `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md) |
 | `LakeCopyStore` | `create_lake_copy`, `list_lake_copies`, `drop_lake_copy` | [Trying a change to a model](../guides/try-a-model-change.md) on a private copy |
 | `TableRemovalStore` | `drop_table` | Taking back a file that somebody loaded |
+| `DroppedTableStore` | `dropped_tables`, `names_in_use`, `restore_dropped_table` | [Bringing back a dropped table](../guides/maintain-a-table.md#bring-back-a-dropped-table) |
 | `BuildSnapshotStore` | `build_snapshot_marker`, `squash_build_snapshots` | Removing the versions that a build leaves in between |
 
-A catalogue that keeps the history of a table itself has `CatalogTableVersions`: `table_versions` and `restore_table_version`.
+A catalogue that keeps the history of a table itself has `CatalogTableVersions`: `table_versions` and `restore_table_version`. One that remembers dropped tables has `CatalogDroppedTables`, with the same three methods as `DroppedTableStore`: Iceberg tables in that catalogue can then be brought back.
 
 ### Let other tools use your query engine
 
@@ -329,6 +330,7 @@ Say which tables an asset writes in its `metadata`, with the schema: `"phlo/rela
 | `get_manifest_loader()` | A function that reads the tool's description of the project. |
 | `get_view_builder()` | How to create views without running the models. |
 | `get_model_folders(project)` | The folders that hold models. |
+| `is_working_table(table)` | Whether a build makes this table and drops it again. The list of dropped tables leaves those out. |
 | `get_model_promotion()` | How a query on the Query page becomes a model. |
 
 Only the first is required.

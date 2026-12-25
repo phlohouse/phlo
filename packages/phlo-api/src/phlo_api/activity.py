@@ -19,6 +19,7 @@ from typing import Annotated, Any, Literal
 from anyio.to_thread import run_sync
 from fastapi import Query, Request
 from phlo.capabilities.asset_roles import DESCRIPTION_TAG, GENERATED, tag_list_declares
+from phlo.load_sizes import LoadSize, sizes
 from phlo.logging import get_logger
 from phlo.runs import journal, normal
 from phlo.runs.causes import Reason, reason_for
@@ -157,6 +158,13 @@ class ReasonDetail(FailureReason):
     downstream_files: int = Field(ge=0)
 
 
+class UsualRows(WireModel):
+    """The rows a table usually has in a load, as phlo learned it from the loads before."""
+
+    low: int = Field(ge=0)
+    high: int = Field(ge=0)
+
+
 class TableLoad(WireModel):
     """One try at loading a table, as a mark in its history."""
 
@@ -165,6 +173,12 @@ class TableLoad(WireModel):
     at: AwareDatetime
     # How many rows it wrote, where the load said so.
     rows: int | None = Field(ge=0)
+    # All the rows the table had after it, where only those are known.
+    rows_after: int | None = Field(ge=0)
+    # None while phlo is still learning what is usual.
+    usual_rows: UsualRows | None
+    # Whether it had far more or fewer rows than usual, other than a peak that comes often.
+    unusual: bool
     # Its checks in that run, as the run says they went.
     checks_passed: int = Field(ge=0)
     checks_failed: int = Field(ge=0)
@@ -645,6 +659,40 @@ def _result_of(record: RunRecord | None, asset: str) -> TableResult | None:
     return next((t for t in record.tables if t.asset == asset), None) if record else None
 
 
+Tries = Mapping[str, list[tuple[Run, RunRecord | None]]]
+
+
+def _sizes_of(target: EnvironmentTarget, latest: Tries) -> dict[str, dict[str, LoadSize]]:
+    root = project_root()
+    return {
+        # Runs note them by phlo's own name of the asset, with dots.
+        asset: sizes(
+            root, target.nessie_ref, asset.replace("/", "."), {run.run_id for run, _ in tries}
+        )
+        for asset, tries in latest.items()
+    }
+
+
+def _table_load(
+    seen: Run, record: RunRecord | None, asset: str, size: LoadSize | None
+) -> TableLoad:
+    result = _result_of(record, asset)
+    usual = None
+    if size is not None and size.low is not None and size.high is not None:
+        usual = UsualRows(low=size.low, high=size.high)
+    return TableLoad(
+        run_id=seen.run_id,
+        state=_load_of(seen, record, asset),
+        at=seen.ended_at or seen.started_at or seen.created_at,
+        rows=result.rows if result else None,
+        rows_after=size.rows if size is not None and size.counted else None,
+        usual_rows=usual,
+        unusual=size is not None and size.odd is not None,
+        checks_passed=result.checks_passed if result else 0,
+        checks_failed=result.checks_failed if result else 0,
+    )
+
+
 async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
     """The latest tries at loading each table in the last week, oldest first."""
     since = datetime.now(UTC) - timedelta(hours=LOADS_HOURS)
@@ -652,26 +700,23 @@ async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
         history(target).since(since),
         run_sync(records_since, journal.journal_root(project_root()), since),
     )
-    found: dict[str, list[TableLoad]] = defaultdict(list)
+    latest: dict[str, list[tuple[Run, RunRecord | None]]] = defaultdict(list)
     for run in runs:
         record = records.get(run.run_id)
         tables = ["/".join(path) for path in run.selected_assets] or [
             table.asset for table in (record.tables if record else ())
         ]
         for asset in dict.fromkeys(tables):
-            if len(found[asset]) < LATEST_LOADS:
-                result = _result_of(record, asset)
-                found[asset].append(
-                    TableLoad(
-                        run_id=run.run_id,
-                        state=_load_of(run, record, asset),
-                        at=run.ended_at or run.started_at or run.created_at,
-                        rows=result.rows if result else None,
-                        checks_passed=result.checks_passed if result else 0,
-                        checks_failed=result.checks_failed if result else 0,
-                    )
-                )
-    return {asset: sorted(loads, key=lambda load: load.at) for asset, loads in found.items()}
+            if len(latest[asset]) < LATEST_LOADS:
+                latest[asset].append((run, record))
+    found = await run_sync(_sizes_of, target, latest)
+    return {
+        asset: sorted(
+            (_table_load(run, record, asset, found[asset].get(run.run_id)) for run, record in seen),
+            key=lambda load: load.at,
+        )
+        for asset, seen in latest.items()
+    }
 
 
 def downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:

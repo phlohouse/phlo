@@ -18,6 +18,7 @@ import { isRunning, viewOf } from '@/components/query/use-queries'
 import { GoBack } from '@/components/assets/history'
 import { FileChanges } from '@/components/host/file-changes'
 import { getTableVersions } from '@/lib/data/api/assets'
+import { restoreDroppedTable } from '@/lib/data/api/dropped-tables'
 import { queryRows } from '@/lib/data/api/query'
 import { queryDraftChangedSinceAttempt } from '@/lib/query-workspace'
 import { moment, span, useTimeZone } from '@/lib/time'
@@ -185,6 +186,20 @@ function Changed({
   const zone = useTimeZone()
   const { change, access, said, warning } = session
   const before = change?.version_before
+  const [back, setBack] = React.useState<string>()
+  const bringBack = (drop_id: string) =>
+    startLooking(async () => {
+      try {
+        const { table } = await restoreDroppedTable({
+          data: { env, table: change?.target ?? '', drop_id },
+        })
+        setTrouble(undefined)
+        setBack(table)
+        void router.invalidate()
+      } catch (error) {
+        setTrouble(errorWords(error))
+      }
+    })
   const find = () =>
     startLooking(async () => {
       try {
@@ -219,6 +234,20 @@ function Changed({
         <Button variant="outline" disabled={looking} onClick={find}>
           <Undo2Icon /> Go back to the version before
         </Button>
+      ) : null}
+      {change?.drop_id && !back ? (
+        <Button
+          variant="outline"
+          disabled={looking}
+          onClick={() => change.drop_id && bringBack(change.drop_id)}
+        >
+          <Undo2Icon /> {looking ? 'Bringing it back…' : 'Bring the table back'}
+        </Button>
+      ) : null}
+      {back ? (
+        <Notice tone="ok" className="w-full">
+          {back} is back, with its rows.
+        </Notice>
       ) : null}
       {trouble ? <Said tone="bad">{trouble}</Said> : null}
       {going ? (

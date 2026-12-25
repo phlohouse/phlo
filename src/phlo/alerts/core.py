@@ -376,6 +376,13 @@ def collect_source_events(
     if config is not None and "check_failed" in config.events:
         found, new_state["late_files"] = late_file_events(root, state.get("late_files") or {})
         events.extend(found)
+    if config is not None and "load_unusual" in config.events:
+        from phlo.load_sizes import load_size_events
+
+        found, new_state["load_sizes"] = load_size_events(
+            root, state.get("load_sizes") or {}, config.ignore_unusual_loads
+        )
+        events.extend(found)
     if config is not None and "computer_low" in config.events:
         from phlo.alerts.computer import computer_events
 

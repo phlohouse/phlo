@@ -988,21 +988,15 @@ def get_table_schema(table_name: str, ref: str = "main") -> Schema:
 
 
 def delete_table(table_name: str, ref: str = "main") -> None:
-    """Permanently delete an Iceberg table from the catalog.
+    """Take an Iceberg table out of the catalog. Its files stay in storage.
 
-    Warning:
-        This operation is irreversible. While the underlying data files
-        may persist in storage until cleanup, the table metadata is
-        permanently removed from the catalog.
+    A catalog that remembers dropped tables, as Nessie does, can list it again:
+    see :mod:`phlo_iceberg.dropped`.
 
     Example:
-        Remove table with confirmation::
+        Remove a table::
 
             delete_table("raw.temp_data", ref="main")
-            print("Table deleted from catalog")
-
-    See Also:
-        :func:`remove_orphan_files`: To clean up underlying storage files.
     """
     _require_direct_write(ref)
     catalog = get_catalog(ref=ref)

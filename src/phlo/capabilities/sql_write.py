@@ -33,7 +33,10 @@ ChangeKind = Literal[
     "drop_table",
     "drop_view",
     "drop_schema",
+    "undrop_table",
 ]
+# What the table store does, because no engine has SQL for it.
+BY_THE_STORE: frozenset[ChangeKind] = frozenset({"undrop_table"})
 # Those that need the rows that are there: which to update, delete or match.
 READS_ITS_TARGET: frozenset[ChangeKind] = frozenset({"update", "delete", "merge"})
 
@@ -159,6 +162,7 @@ class SqlWriteEngine(Protocol):
 
 
 __all__ = [
+    "BY_THE_STORE",
     "GIVEN_TYPE",
     "READS_ITS_TARGET",
     "ChangeKind",

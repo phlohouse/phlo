@@ -90,6 +90,15 @@ def _register_lakehouse_tools(
             path = f"/api/v1/branches/{_part(branch)}/diff"
             return answer(client.read(path, env, target=target))
 
+    @mcp.tool()
+    @trace_tool
+    def list_dropped_tables(
+        env: Environment, days: Annotated[int, Field(ge=1, le=3650)] = 30
+    ) -> dict[str, Any]:
+        """List tables dropped in the last days that can be brought back, the last one first."""
+        with tracer.start_as_current_span("phlo.tables.dropped"):
+            return answer(client.read("/api/v1/dropped-tables", env, days=days))
+
     _register_record_tools(answer, client, tracer, mcp)
 
 
@@ -268,6 +277,29 @@ def _register_lakehouse_change_tools(
             "audit_context": audit_context,
             "payload": client.change("DELETE", path, env, json=body),
         }
+
+    @mcp.tool()
+    @trace_tool
+    def undrop_table(
+        env: Environment,
+        table: str,
+        drop_id: str,
+        as_name: str | None = None,
+        confirmed: bool = False,
+    ) -> dict[str, Any]:
+        """Bring back a dropped table with its rows. Needs confirmed=true.
+
+        Take table and drop_id from list_dropped_tables. When name_taken is
+        true, give as_name, as schema.table.
+        """
+        audit_context = record(
+            "undrop_table", not confirmed, env=env, table=table, drop_id=drop_id, as_name=as_name
+        )
+        if not confirmed:
+            return unconfirmed(audit_context)
+        body = {"table": table, "drop_id": drop_id, "as_name": as_name}
+        payload = client.change("POST", "/api/v1/dropped-tables/restore", env, json=body)
+        return {"audit_context": audit_context, "payload": payload}
 
     _register_incident_tools(record, client, mcp)
     _register_model_tools(record, client, mcp)

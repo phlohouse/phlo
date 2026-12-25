@@ -11,6 +11,7 @@ import pytest
 from click.testing import CliRunner
 
 import phlo.cli.commands.storage as storage
+from phlo.capabilities.interfaces import TableNameTaken
 from phlo.exceptions import PhloConfigError
 
 TABLE = {
@@ -113,7 +114,72 @@ def test_tidying_goes_to_the_container_with_what_was_asked(monkeypatch: pytest.M
         storage.storage_group, ["tidy", "raw.orders", "--keep-days", "30", "--check"]
     )
     assert (result.exit_code, result.output) == (0, "raw.orders: 24 files, now 1\n")
-    assert ran[0][2:] == ["tidy", "raw.orders", "--local", "--keep-days", "30", "--check"]
+    assert ran[0][2:] == ["tidy", "raw.orders", "--keep-days", "30", "--check", "--local"]
+
+
+ORDERS = {
+    "table": "raw.orders",
+    "drop_id": "7",
+    "dropped_at": "2026-12-25T13:17:05+00:00",
+    "dropped_by": "ada@example.com",
+    "kept_until": None,
+    "name_taken": True,
+}
+
+
+def test_dropped_tables_are_listed_with_who_dropped_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    _here(monkeypatch)
+    items = {**ORDERS, "table": "raw.items", "dropped_by": None, "name_taken": False}
+    items["kept_until"] = "2026-12-25T13:25:05+00:00"
+    monkeypatch.setattr("phlo.storage.dropped.dropped_report", lambda *_, **__: [ORDERS, items])
+    result = CliRunner().invoke(storage.storage_group, ["dropped"])
+    assert result.exit_code == 0
+    assert result.output.splitlines()[:2] == [
+        "raw.orders  dropped 2026-12-25 13:17 UTC by ada@example.com, "
+        "and there is a table of that name again",
+        "raw.items  dropped 2026-12-25 13:17 UTC, kept until 2026-12-25 13:25 UTC",
+    ]
+    monkeypatch.setattr("phlo.storage.dropped.dropped_report", lambda *_, **__: [])
+    result = CliRunner().invoke(storage.storage_group, ["dropped", "--days", "3"])
+    assert result.output == "No table was dropped in the last 3 days.\n"
+
+
+@pytest.mark.parametrize(
+    ("problem", "said"),
+    [
+        (TableNameTaken("It is taken."), "phlo storage undrop raw.orders --as raw.orders_before"),
+        (LookupError("There is no such table."), "phlo storage dropped"),
+        (PermissionError("Main is protected."), "Main is protected."),
+        (PhloConfigError(message="The shelf cannot."), "The shelf cannot."),
+    ],
+)
+def test_a_table_that_cannot_come_back_says_what_to_do(
+    monkeypatch: pytest.MonkeyPatch, problem: Exception, said: str
+) -> None:
+    _here(monkeypatch)
+
+    def refuse(*_: Any, **__: Any) -> str:
+        raise problem
+
+    monkeypatch.setattr("phlo.storage.dropped.undrop", refuse)
+    result = CliRunner().invoke(storage.storage_group, ["undrop", "raw.orders"])
+    assert (result.exit_code, said in result.output) == (1, True), result.output
+
+
+def test_undrop_says_the_name_and_goes_to_the_container(monkeypatch: pytest.MonkeyPatch) -> None:
+    _here(monkeypatch)
+    monkeypatch.setattr("phlo.storage.dropped.undrop", lambda *_, as_name, ref: as_name)
+    result = CliRunner().invoke(
+        storage.storage_group, ["undrop", "raw.orders", "--as", "raw.old", "--json"]
+    )
+    assert json.loads(result.output)["data"] == {"message": "raw.old is back.", "table": "raw.old"}
+
+    ran = _container(monkeypatch, "raw.old is back.\n")
+    result = CliRunner().invoke(
+        storage.storage_group, ["undrop", "raw.orders", "--as", "raw.old", "--ref", "dev"]
+    )
+    assert result.output == "raw.old is back.\n"
+    assert ran[0][2:] == ["undrop", "raw.orders", "--as", "raw.old", "--ref", "dev", "--local"]
 
 
 def test_a_stack_without_containers_works_in_this_process(

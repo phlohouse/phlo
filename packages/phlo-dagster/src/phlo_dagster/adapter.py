@@ -81,6 +81,7 @@ from phlo.capabilities.specs import (
 from phlo.config.project import project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
+from phlo.load_sizes import note_load
 from phlo.logging import get_logger, setup_logging
 from phlo.orchestrators.execution import (
     NonRetryableRunError,
@@ -1079,11 +1080,13 @@ def _execute_asset(
             metadata = _convert_metadata(result.metadata)
             if result.status:
                 metadata.setdefault("status", dg.MetadataValue.text(result.status))
+            rows = phlo_observe.rows_written(result.metadata)
+            # Several partitions at once say nothing about the size of one.
+            if not getattr(context, "has_partition_key_range", False):
+                note_load(runtime, spec.key, rows)
             # Close the materialization scope before yielding so no ambient
             # context survives suspension on the executor thread.
-            with phlo_observe.emit_materialization(
-                context, asset_key=spec.key, rows=phlo_observe.rows_written(result.metadata)
-            ):
+            with phlo_observe.emit_materialization(context, asset_key=spec.key, rows=rows):
                 pass
             materialized = True
             yield dg.MaterializeResult(asset_key=asset_key_from_string(spec.key), metadata=metadata)

@@ -22,9 +22,9 @@ from phlo.capabilities.sql_write import SqlChangeResult
 from phlo.security.access_policy import parse_access_policies
 from phlo.table_checks import TableCheck, not_empty, table_checks_metadata
 
-from phlo_api import checks_after_change, data_changes, incidents
+from phlo_api import checks_after_change, data_changes, incidents, sql_access
 from phlo_api.api import v1_assets, v1_notebooks, v1_query
-from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
+from phlo_api.errors import BackendUnavailableError, ConflictError, PhloApiError, error_envelope
 from phlo_api.notebook_runner import CellWork, run_cell
 from phlo_api.sql_access import QueryDeniedError
 
@@ -105,7 +105,12 @@ def writer(monkeypatch, tmp_path) -> _Writer:
 
     monkeypatch.setattr(v1_assets, "_read_asset_nodes", nodes)
     monkeypatch.setattr(data_changes, "resolve_sql_write", lambda _name: fake)
+
+    async def drop(table, _ref):
+        return f"drop of {table}"
+
     monkeypatch.setattr(data_changes, "_version", version)
+    monkeypatch.setattr(data_changes, "drop_just_made", drop)
     return fake
 
 
@@ -164,6 +169,7 @@ def test_a_change_says_what_it_did_and_is_noted(client, writer, tmp_path):
         "rows": 2,
         "written_by": None,
         "version_before": "7",
+        "drop_id": None,
         "query": None,
         "checks": [],
     }
@@ -195,6 +201,60 @@ def test_the_tables_checks_run_after_a_change(client):
     assert result["change"]["checks"][2]["reason"] == "The query engine could not run it."
     # What is gone or has another name has nothing to check.
     assert _run(client, "DROP TABLE gold.items")["change"]["checks"] == []
+
+
+def test_a_dropped_table_comes_back_through_the_store(client, writer, monkeypatch, tmp_path):
+    asked = []
+
+    async def bring_back(table, **how):
+        asked.append((table, how["by"], how["ref"]))
+        return table
+
+    monkeypatch.setattr(data_changes, "bring_back", bring_back)
+    dropped = _run(client, "DROP TABLE gold.items")
+    assert dropped["change"]["drop_id"] == "drop of gold.items"
+    back = _run(client, "UNDROP TABLE gold.items")
+    assert (back["status"], back["said"]) == ("completed", "Brought back the table gold.items.")
+    # Its own checks run, as after any other change, and no engine sees the SQL.
+    assert len(back["change"]["checks"]) == len(CHECKS)
+    assert [sql for sql, _ in writer.made] == ["DROP TABLE gold.items"]
+    assert asked == [("gold.items", "alice", "main")]
+    assert _audited(tmp_path)[-1]["payload"]["kind"] == "undrop_table"
+    # What it held was approved before somebody dropped it.
+    assert _run(client, "UNDROP TABLE gold.pay")["status"] == "completed"
+
+
+def test_undrop_needs_write_and_nothing_hidden(client, monkeypatch):
+    assert _submit(client, "UNDROP TABLE raw.a").status_code == 403
+    policies = parse_access_policies(
+        {
+            "access_policies": [
+                {"table": "gold.items", "except_users": ["ada"], "column_masks": {"amount": "NULL"}}
+            ]
+        }
+    )
+    monkeypatch.setattr(sql_access, "project_policies", lambda: policies)
+    refused = _submit(client, "UNDROP TABLE gold.items")
+    assert (refused.status_code, "hidden from you" in refused.text) == (403, True)
+
+
+def test_a_table_that_cannot_come_back_says_why(client, monkeypatch):
+    async def refuse(table, **_how):
+        raise ConflictError(f"There is a table called {table} already.")
+
+    monkeypatch.setattr(data_changes, "bring_back", refuse)
+    result = _run(client, "UNDROP TABLE gold.items")
+    assert (result["status"], result["error"]) == (
+        "failed",
+        "There is a table called gold.items already.",
+    )
+
+
+def test_a_rename_onto_a_table_that_needs_approval_is_refused(client, writer):
+    """Regression: only the first of both names was looked up."""
+    refused = _submit(client, "ALTER TABLE gold.daily RENAME TO pay")
+    assert (refused.status_code, "needs an approval" in refused.text) == (403, True)
+    assert writer.made == []
 
 
 def test_a_check_that_would_not_see_the_data_does_not_run(client, monkeypatch):

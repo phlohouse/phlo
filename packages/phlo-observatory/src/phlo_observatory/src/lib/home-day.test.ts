@@ -14,16 +14,25 @@ import { listed } from './table.fixture'
 
 const days = (...values: Array<number | null>) =>
   values.map((value, index) => ({ day: `2026-12-0${index + 1}`, value }))
-const loaded = (...rows: Array<number | null>) =>
+const loaded = (
+  rows: number | null,
+  more: Partial<ReturnType<typeof listed>['loads'][number]> = {},
+) =>
   listed({
-    loads: rows.map((count, index) => ({
-      run_id: `run-${index}`,
-      state: 'worked' as const,
-      at: `2026-12-0${index + 1}T06:00:00Z`,
-      rows: count,
-      checks_passed: 0,
-      checks_failed: 0,
-    })),
+    loads: [
+      {
+        run_id: 'run',
+        state: 'worked',
+        at: '2026-12-01T06:00:00Z',
+        rows,
+        rows_after: null,
+        usual_rows: null,
+        unusual: false,
+        checks_passed: 0,
+        checks_failed: 0,
+        ...more,
+      },
+    ],
   })
 
 describe('metrics', () => {
@@ -62,30 +71,30 @@ describe('metrics', () => {
 })
 
 describe('loads', () => {
-  it('says what is usual once enough loads came before', () => {
-    expect(rowsLoaded(loaded(5, 6, 7))).toEqual({
-      last: 7,
-      usual: null,
-      odd: false,
-    })
-    const usual = rowsLoaded(loaded(90, 100, 110, 105))
-    expect(usual?.odd).toBe(false)
+  it('says what is usual once phlo knows it', () => {
+    expect(rowsLoaded(loaded(7))).toEqual({ last: 7, usual: null, odd: false })
+    const usual_rows = { low: 90, high: 110 }
+    const usual = rowsLoaded(loaded(105, { usual_rows }))
     expect(usual && usualWords(usual)).toBe(', usually 90 to 110')
-    const same = rowsLoaded(loaded(5, 5, 5, 5))
+    const same = rowsLoaded(loaded(5, { usual_rows: { low: 5, high: 5 } }))
     expect(same && usualWords(same)).toBe(', as always')
-    expect(rowsLoaded(loaded(90, 100, 110, 40))?.odd).toBe(true)
-    expect(rowsLoaded(loaded(90, 100, 110, 170))?.odd).toBe(true)
+    expect(rowsLoaded(loaded(5, { usual_rows, unusual: true }))?.odd).toBe(true)
     expect(about(131_200)).toBe('131k')
   })
 
-  it('does not pass an older count for that of the newest load', () => {
-    expect(rowsLoaded(loaded(5, 6, null))).toBeNull()
-    expect(rowsLoaded(loaded())).toBeNull()
+  it('takes all rows of a table whose loads do not say what they wrote', () => {
+    expect(rowsLoaded(loaded(null, { rows_after: 42 }))?.last).toBe(42)
+  })
+
+  it('says nothing when the newest load did not work or said nothing', () => {
+    expect(rowsLoaded(loaded(null))).toBeNull()
+    expect(rowsLoaded(loaded(5, { state: 'failed' }))).toBeNull()
+    expect(rowsLoaded(listed({ loads: [] }))).toBeNull()
   })
 
   it('puts loads that are not as usual first, and keeps to some teams', () => {
-    const fine = { ...loaded(9, 9, 9, 9), asset_id: 'fine' }
-    const odd = { ...loaded(9, 9, 9, 1), asset_id: 'odd' }
+    const fine = { ...loaded(9), asset_id: 'fine' }
+    const odd = { ...loaded(1, { unusual: true }), asset_id: 'odd' }
     const other = { ...odd, asset_id: 'other', team: 'finance' }
     const all = loadedLately([fine, odd, other], null)
     expect(all.tables.map((table) => table.asset_id)).toEqual([

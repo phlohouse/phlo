@@ -749,12 +749,22 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_assistant_chats",
             "v1_assistant_chat",
             "v1_assistant_chat_delete",
+            "v1_dropped_tables",
         ),
         action=CanonicalAction.DATASET_READ.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         enough_on_a_table=KNOWS_TABLES,
+    ),
+    *_specs(
+        ("v1_dropped_table_restore",),
+        action=CanonicalAction.DATASET_WRITE.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        # The route checks the table itself, and the new name when it gets one.
+        enough_on_a_table=(CanonicalAction.DATASET_WRITE.value,),
     ),
     *_specs(
         (

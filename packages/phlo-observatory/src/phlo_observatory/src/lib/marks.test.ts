@@ -4,6 +4,7 @@ import {
   failureMarks,
   loadMarks,
   loadsWords,
+  rowsTitle,
   runBars,
   serviceMarks,
   serviceMarksWords,
@@ -18,6 +19,9 @@ const load = (hour: number, state: 'worked' | 'failed' | 'running') => ({
   state,
   at: `2026-12-22T${String(hour).padStart(2, '0')}:00:00Z`,
   rows: null,
+  rows_after: null,
+  usual_rows: null,
+  unusual: false,
   checks_passed: 0,
   checks_failed: 0,
 })
@@ -25,6 +29,32 @@ const words = (...loads: Array<ReturnType<typeof load>>) =>
   loadsWords(loads, 'UTC', now)
 
 describe('the last loads', () => {
+  it('names the bars after what is known of the rows', () => {
+    const wrote = { ...load(8, 'worked'), rows: 5 }
+    const counted = { ...load(9, 'worked'), rows_after: 5 }
+    expect(rowsTitle([counted])).toBe('Rows after each load')
+    expect(rowsTitle([wrote, counted])).toBe('Rows each load wrote')
+    expect(rowsTitle([load(8, 'failed')])).toBe('Rows each load wrote')
+  })
+
+  it('marks a load that is not as large as usual', () => {
+    const quiet = {
+      ...load(9, 'worked'),
+      rows: 12,
+      usual_rows: { low: 900, high: 1100 },
+      unusual: true,
+    }
+    expect(loadMarks([load(8, 'worked'), quiet], 'UTC', now)).toEqual([
+      { tone: 'ok', says: expect.stringMatching(/: worked$/) },
+      {
+        tone: 'warn',
+        says: expect.stringMatching(
+          /: worked, with 12 rows and not the usual 900 to 1,100$/,
+        ),
+      },
+    ])
+  })
+
   it('says how they went and when the trouble began', () => {
     expect(words()).toBe('No loads in the last 7 days.')
     expect(words(load(1, 'worked'), load(2, 'worked'))).toBe('All 2 worked.')

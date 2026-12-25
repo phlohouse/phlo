@@ -40,10 +40,33 @@ export const loadMarks = (
   zone: string,
   now: string,
 ): Array<Mark> =>
-  loads.map(({ state, at }) => ({
-    tone: loadTones[state],
-    says: `${moment(at, zone, now)}: ${loadWords[state]}`,
+  loads.map((load) => ({
+    tone: load.unusual ? 'warn' : loadTones[load.state],
+    says: `${moment(load.at, zone, now)}: ${loadWords[load.state]}${unusualWords(load)}`,
   }))
+
+/** What the bars of a table's loads show. Some tools do not say what they wrote. */
+export const rowsTitle = (loads: Loads) =>
+  loads.every(({ rows }) => rows === null) &&
+  loads.some(({ rows_after }) => rows_after !== null)
+    ? 'Rows after each load'
+    : 'Rows each load wrote'
+
+/** ", with 12 rows and not the usual 900 to 1,100" */
+export function unusualWords({
+  rows,
+  rows_after,
+  usual_rows: usual,
+  unusual,
+}: Loads[number]) {
+  const had = rows ?? rows_after
+  if (!unusual || !usual || had === null) return ''
+  const range =
+    usual.low === usual.high
+      ? number(usual.low)
+      : `${number(usual.low)} to ${number(usual.high)}`
+  return `, with ${counted(had, 'row')} and not the usual ${range}`
+}
 
 /** How many of the newest loads failed one after the other. */
 const failedLast = (loads: Loads) => {

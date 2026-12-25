@@ -10,7 +10,8 @@ from __future__ import annotations
 from typing import Any
 
 from phlo_ducklake.connection import quote_identifier
-from phlo_ducklake.resource import DuckLakeResource, TableName
+from phlo_ducklake.names import TableName
+from phlo_ducklake.resource import DuckLakeResource
 
 
 class DuckLakeCatalog:

@@ -18,6 +18,7 @@ configuration error: phlo never drops an alert silently.
 What raises an alert:
 
 * failed runs and failed quality checks, reported by the orchestrator plugin;
+* loads far larger or smaller than a table usually gets (:mod:`phlo.load_sizes`);
 * runs held for approval (``approve=``), read here from the WAP evidence;
 * failed ``phlo backup create``, reported by the CLI;
 * unhealthy services, and anything else, from installed alert sources.

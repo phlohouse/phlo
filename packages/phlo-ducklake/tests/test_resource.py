@@ -34,7 +34,8 @@ from phlo_ducklake.connection import (
     new_connection,
     quote_literal,
 )
-from phlo_ducklake.resource import DuckLakeResource, TableName, _table_snapshots
+from phlo_ducklake.names import TableName
+from phlo_ducklake.resource import DuckLakeResource, _table_snapshots
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 SCHEMA = pa.schema(

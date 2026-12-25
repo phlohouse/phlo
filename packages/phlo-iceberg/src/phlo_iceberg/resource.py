@@ -52,7 +52,7 @@ import hashlib
 import json
 import re
 import tempfile
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -72,6 +72,7 @@ from phlo.capabilities import (
 )
 from phlo.capabilities.history import HistoryPolicy, HistoryWriteError
 from phlo.capabilities.interfaces import (
+    DroppedTable,
     EngineAttachment,
     LakeSize,
     MaintenanceExecutor,
@@ -1579,6 +1580,42 @@ class IcebergResource:
             return False
         logger.info("iceberg_table_dropped", table_name=table_name, ref=ref)
         return True
+
+    def dropped_tables(
+        self,
+        *,
+        since: datetime | None = None,
+        table_name: str | None = None,
+        ignored: Callable[[str], bool] | None = None,
+        override_ref: str | None = None,
+    ) -> Iterator[DroppedTable]:
+        """Yield the tables that the catalogue still knows after a drop, the last one first."""
+        from phlo_iceberg.dropped import dropping_catalog
+
+        return dropping_catalog().dropped_tables(
+            ref=override_ref or self.ref, since=since, table_name=table_name, ignored=ignored
+        )
+
+    def names_in_use(self, names: Collection[str], *, override_ref: str | None = None) -> set[str]:
+        """Return those of ``names`` that a dropped table cannot come back under."""
+        from phlo_iceberg.dropped import dropping_catalog
+
+        return dropping_catalog().names_in_use(names, ref=override_ref or self.ref)
+
+    def restore_dropped_table(
+        self,
+        *,
+        dropped: DroppedTable,
+        as_name: str | None = None,
+        by: str | None = None,
+        override_ref: str | None = None,
+    ) -> str:
+        """List a dropped table in the catalogue again, once its files prove to be there."""
+        from phlo_iceberg.dropped import restore_dropped_table
+
+        return restore_dropped_table(
+            dropped, as_name=as_name or dropped.table, by=by, ref=override_ref or self.ref
+        )
 
     def delete_rows_older_than(
         self,
