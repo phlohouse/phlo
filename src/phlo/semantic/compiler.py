@@ -31,7 +31,7 @@ from phlo.semantic.definitions import (
     SemanticLayer,
     SemanticModel,
 )
-from phlo.semantic.errors import SemanticQueryError
+from phlo.semantic.errors import SemanticDefinitionError, SemanticQueryError
 from phlo.semantic.expressions import (
     parse,
     qualify,
@@ -505,6 +505,19 @@ class SemanticCompiler:
                 )
             order.append(_quote(name) + (" DESC" if descending else "") + " NULLS LAST")
         return order
+
+
+def check_metrics(layer: SemanticLayer) -> None:
+    """Raise ``SemanticDefinitionError`` for a metric that cannot be asked for.
+
+    Loading does not see that, such as a filter on a dimension that is not there.
+    """
+    compiler = SemanticCompiler(layer)
+    for metric in layer.metrics:
+        try:
+            compiler.compile(SemanticQuery(metrics=(metric.name,)))
+        except SemanticQueryError as exc:
+            raise SemanticDefinitionError(f"metric {metric.name!r}: {exc}") from exc
 
 
 @dataclass(frozen=True)

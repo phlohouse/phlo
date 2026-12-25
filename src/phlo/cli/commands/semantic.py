@@ -58,16 +58,14 @@ def _fail(message: str, output_json: bool, reason: str) -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def validate_cmd(output_json: bool = False) -> None:
     """Check every definition in semantic/ and that each metric compiles."""
-    from phlo.semantic.compiler import SemanticCompiler, SemanticQuery
+    from phlo.semantic.compiler import check_metrics
     from phlo.semantic.errors import SemanticError
 
     layer = _layer(output_json)
-    compiler = SemanticCompiler(layer)
-    for metric in layer.metrics:
-        try:
-            compiler.compile(SemanticQuery(metrics=(metric.name,)))
-        except SemanticError as exc:
-            _fail(f"metric {metric.name!r}: {exc}", output_json, "invalid_definition")
+    try:
+        check_metrics(layer)
+    except SemanticError as exc:
+        _fail(str(exc), output_json, "invalid_definition")
     summary = {
         "files": list(layer.sources),
         "models": len(layer.models),

@@ -11,3 +11,5 @@
   repeated inputs of a derived metric, fields that a metric's type does not read, and unknown keys
 - phlo semantic query: return more than 1,000 rows when `--limit` asks for them
 - phlo query, phlo semantic query and phlo try: `--json` stays valid JSON with infinite numbers
+- phlo change live: refuse a metric that cannot be asked for, such as one that filters on a dimension
+  that is not there
