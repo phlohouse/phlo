@@ -86,6 +86,7 @@ def test_direct_no_data_run_does_not_require_a_schema(validate) -> None:
         table_store_resource=cast(Any, SimpleNamespace()),
         dlt_source_func=lambda partition_date: None,
         validate=validate,
+        allow_empty=True,
     )
 
     result = ingester.run_ingestion(partition_key="2026-03-05")
@@ -330,6 +331,7 @@ def test_provider_exception_records_unknown_output_without_claiming_no_write(
 ) -> None:
     """A failed submission still records the target with an unknown after-state."""
     parquet_path = tmp_path / "staged.parquet"
+    pd.DataFrame([{"name": "test"}]).to_parquet(parquet_path)
     captured: list[dict[str, Any]] = []
     monkeypatch.setattr(
         "phlo_dlt.executor.extract_to_parquet",
@@ -395,6 +397,7 @@ def test_successful_write_with_contradictory_readback_stays_successful(
 ) -> None:
     """A successful provider call is retained when readback says the table is absent."""
     parquet_path = tmp_path / "staged.parquet"
+    pd.DataFrame([{"name": "test"}]).to_parquet(parquet_path)
     captured: list[dict[str, Any]] = []
     states = iter(
         [

@@ -281,3 +281,35 @@ def test_invalid_source_error_names_pii():
     with pytest.raises(PhloConfigError) as raised:
         apply_pii_policy(object(), policy={"a": "hash"}, key=KEY.encode(), name="t")
     assert "pii" in str(raised.value) and "on_schema_change" not in str(raised.value)
+
+
+def test_a_column_is_protected_however_the_source_spells_it():
+    """dlt stores emailAddress in email_address, and a nested city in address__city."""
+    source = dlt.resource(
+        [{"id": 1, "emailAddress": "ada@example.com", "Phone": "1", "address": {"City": "Bath"}}],
+        name="customers",
+    )
+    policy = {"email_address": "hash", "phone": "drop", "address__city": "redact"}
+    (row,) = apply_pii_policy(source, policy=policy, key=KEY.encode(), name="customers")
+    assert row == {
+        "id": 1,
+        "emailAddress": _hmac("ada@example.com"),
+        "address": {"City": REDACTED},
+    }
+
+
+@pytest.mark.parametrize("build", [pd.DataFrame, pa.Table.from_pylist])
+def test_frames_are_protected_however_they_spell_a_column(build):
+    source = dlt.resource(build([{"id": 1, "Email": "ada@example.com"}]), name="customers")
+    protected = apply_pii_policy(
+        source, policy={"email": "hash"}, key=KEY.encode(), name="customers"
+    )
+    assert "ada@example.com" not in str(list(protected))
+
+
+def test_a_dropped_column_that_a_parent_contract_declares_is_refused():
+    class Child(Stored):
+        extra: str
+
+    with pytest.raises(PhloConfigError, match="still declares it"):
+        normalize_pii_policy({"email": "drop"}, schemas=(Child,))

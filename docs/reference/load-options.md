@@ -24,7 +24,7 @@ A wrong option raises `PhloConfigError` when Phlo reads your workflow, before an
 | `pii` | Yes | Yes | No |
 | `retention` | Yes | Yes | Yes |
 
-With `pii` or `on_schema_change`, Sling writes to a temporary file first. Phlo applies the option there and then writes the table. `tgt_conn` and `tgt_object` are ignored in that case.
+With `pii` or `on_schema_change`, Sling writes to a temporary file first. Phlo applies the option there and then writes the table. `tgt_conn` and `tgt_object` are ignored in that case, and the key can have only one column.
 
 ## Keep every version
 
@@ -180,7 +180,8 @@ pii = {"email": "hash", "phone": "redact", "date_of_birth": "drop"}
 - The code is made with a secret key, `PHLO_PII_HASH_KEY`, which must have at least 32 characters. `phlo services init` makes one, and on a puddle the first load that needs it does. Where phlo cannot make it, the load stops before it reads the source, and you set it with `phlo secrets set`. If you change the key, the codes change too.
 - Empty values stay empty.
 - You cannot drop the key column, or a column that your schema still lists.
-- A column that is not in the data is ignored.
+- Name columns as they are called in the table. `email` also covers a source field called `Email`. With dlt, `address__city` covers `city` inside `address`.
+- With dlt, a column that is not in the data is ignored. With Sling, it stops the load.
 
 [ADR 0081](../architecture/decisions/0081-opt-in-pii-pseudonymisation-at-ingest.md) records why it works this way.
 
