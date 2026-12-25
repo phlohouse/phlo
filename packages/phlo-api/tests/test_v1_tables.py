@@ -361,7 +361,8 @@ def test_a_table_page_reads_the_rows_of_uncounted_loads_from_its_versions(
     http, lake = lakehouse
     lake.ran("older", "shop_0", 60)
     lake.ran("newer", "shop_0", 30)
-    older, newer = (run.started_at for run in lake.runs)
+    lake.ran("idle", "shop_0", 10)
+    older, newer, _idle = (run.started_at for run in lake.runs)
 
     def version(at: datetime, rows: str, deleted: str = "0") -> Any:
         properties = {"total-records": rows, "total-position-deletes": deleted}
@@ -371,9 +372,9 @@ def test_a_table_page_reads_the_rows_of_uncounted_loads_from_its_versions(
         )
 
     versions = [
+        # The last run changed nothing, so it left what was there.
+        version(newer + timedelta(minutes=5), "8"),
         version(newer + timedelta(seconds=1), "9", deleted="2"),
-        # Someone's own change between the two runs is not what a run left.
-        version(older + timedelta(minutes=5), "8"),
         version(older + timedelta(seconds=1), "7"),
         version(older, "0"),
     ]
@@ -383,6 +384,7 @@ def test_a_table_page_reads_the_rows_of_uncounted_loads_from_its_versions(
     assert [(load["run_id"], load["rows_after"]) for load in loads] == [
         ("older", 7),
         ("newer", None),
+        ("idle", 8),
     ]
 
     def gone(*_: Any) -> None:
@@ -390,7 +392,7 @@ def test_a_table_page_reads_the_rows_of_uncounted_loads_from_its_versions(
 
     monkeypatch.setattr(v1_tables, "load_table", gone)
     loads = _get(http, "tables/about?table=shop_0")["table"]["loads"]
-    assert [load["rows_after"] for load in loads] == [None, None]
+    assert [load["rows_after"] for load in loads] == [None, None, None]
 
 
 def test_a_table_with_a_dot_in_its_name_shows_its_loads(lakehouse, tmp_path, monkeypatch) -> None:

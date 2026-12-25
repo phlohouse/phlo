@@ -70,20 +70,19 @@ export function useRecent(env: string) {
   const file = useRouterState({
     select: ({ matches }) => exportedFile(matches),
   })
+  const missing = useRouterState({
+    select: ({ matches }) =>
+      matches.some(({ status }) => status === 'notFound'),
+  })
   React.useEffect(() => {
     const page = recentOf(location.pathname, location.search)
     if (!page) return
     const opened: Recent = page.id === file ? { ...page, kind: 'file' } : page
-    const before = readRecent(env)
-    remember(
-      keyFor(env),
-      [
-        opened,
-        ...before.filter(
-          (item) => pageOf(item) !== pageOf(opened) || item.id !== opened.id,
-        ),
-      ].slice(0, kept),
+    const others = readRecent(env).filter(
+      (item) => pageOf(item) !== pageOf(opened) || item.id !== opened.id,
     )
-  }, [env, file, location])
+    // There is no way back to what is not there.
+    remember(keyFor(env), missing ? others : [opened, ...others].slice(0, kept))
+  }, [env, file, location, missing])
   return items
 }

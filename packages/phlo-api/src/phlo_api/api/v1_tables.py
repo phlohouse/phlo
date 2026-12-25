@@ -458,9 +458,10 @@ async def _with_table_rows(
     """Its loads, with how many rows the table had after those that did not count them.
 
     A table built with SQL is one of these. Its versions say it: the last one
-    that was made while the run was going on is what the load left.
+    from before the end of the run is what the load left. A load that changed
+    nothing makes no version.
     """
-    during = {seen.run.run_id: (seen.run.started_at, seen.run.ended_at) for seen in runs}
+    ended_at = {seen.run.run_id: seen.run.ended_at for seen in runs}
     unsaid = {
         load.run_id
         for load in listed.loads
@@ -477,10 +478,10 @@ async def _with_table_rows(
         return listed.loads
 
     def rows_after(load: TableLoad) -> int | None:
-        started, ended = during.get(load.run_id, (None, None))
-        if started is None or ended is None:
+        ended = ended_at.get(load.run_id)
+        if ended is None:
             return None
-        return next((rows for at, rows in versions if started <= at <= ended), None)
+        return next((rows for at, rows in versions if at <= ended), None)
 
     return [
         load.model_copy(update={"rows_after": rows_after(load)}) if load.run_id in unsaid else load
