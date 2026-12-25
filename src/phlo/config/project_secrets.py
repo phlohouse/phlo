@@ -303,7 +303,7 @@ def secrets_form(phlo_dir: Path) -> SecretsForm:
 
 
 def _one_line(values: Mapping[str, str | None]) -> dict[str, str]:
-    """``values`` as text, refusing one of several lines: no service could receive it."""
+    """Write ``values`` as text, refusing one of several lines: no service could receive it."""
     clean = {str(key): "" if value is None else str(value) for key, value in values.items()}
     for key, value in clean.items():
         if "\n" in value or "\r" in value:

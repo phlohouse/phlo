@@ -39,7 +39,7 @@ def installed_phlo_version() -> str:
     return importlib.metadata.version("phlo")
 
 
-def _release_versions() -> tuple[set[str], dict[str, str]]:
+def release_versions() -> tuple[set[str], dict[str, str]]:
     """Return first-party package names and the versions released with this Phlo."""
     from phlo.capabilities.support_status import load_support_manifest
 
@@ -53,11 +53,11 @@ def _release_versions() -> tuple[set[str], dict[str, str]]:
 
 
 def pin_to_release(packages: list[str], version: str) -> list[str]:
-    """Pin first-party packages to this release; refuse ones it does not ship.
+    """Pin first-party packages to this release; refuse ones or versions it does not ship.
 
     Third-party requirements pass through unchanged.
     """
-    first_party, released = _release_versions()
+    first_party, released = release_versions()
     pinned: list[str] = []
     for spec in packages:
         try:
@@ -73,6 +73,12 @@ def pin_to_release(packages: list[str], version: str) -> list[str]:
             raise PluginInstallError(
                 f"{requirement.name} is not published with phlo {version}, so it cannot be "
                 "installed into this project. Nothing was changed."
+            )
+        if not requirement.specifier.contains(released[name], prereleases=True):
+            raise PluginInstallError(
+                f"phlo {version} was released with {requirement.name} {released[name]}, not "
+                f"{requirement.specifier}. Leave the version out to install {released[name]}, or "
+                "add --allow-unreleased to install the one you asked for. Nothing was changed."
             )
         extras = f"[{','.join(sorted(requirement.extras))}]" if requirement.extras else ""
         pinned.append(f"{requirement.name}{extras}=={released[name]}")

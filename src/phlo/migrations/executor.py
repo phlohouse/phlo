@@ -209,6 +209,13 @@ class MigrationExecutor:
                     metrics={"chunk_rows": len(mapped)},
                 )
 
+            if (
+                table_store is not None
+                and chunks_processed == 0
+                and spec.destination.write_mode == "overwrite"
+            ):
+                _empty_destination(table_store, spec.destination.table)
+
             if quality_schema is not None:
                 validation_passed = True
                 emitter.emit(
@@ -400,6 +407,24 @@ def _prepare_destination(
         )
     table_store.ensure_table(table_name=table_name, schema=table_store.schema_from_arrow(declared))
     return table_store.observe_table_schema(table_name=table_name)
+
+
+def _empty_destination(table_store: Any, table_name: str) -> None:
+    """Replace the table's rows with none: the source it is overwritten from has no rows."""
+    import pyarrow.parquet as pq
+
+    if not isinstance(table_store, TableSchemaObserver):
+        raise MigrationExecutionError(
+            f"The source has no rows, and this table store cannot empty {table_name}. "
+            "Nothing was changed."
+        )
+    existing = table_store.observe_table_schema(table_name=table_name)
+    if existing is None:
+        return
+    with tempfile.TemporaryDirectory(prefix="phlo-migrate-") as folder:
+        path = Path(folder) / "empty.parquet"
+        pq.write_table(existing.empty_table(), path)
+        table_store.overwrite_parquet(table_name=table_name, data_path=path)
 
 
 def _parse_text_columns(table: Any, target_schema: Any) -> Any:

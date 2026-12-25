@@ -137,16 +137,28 @@ def size_bytes(project_dir: Path, paths: Iterable[Path]) -> int:
     return total
 
 
+def linked_path(project_dir: Path, paths: Iterable[Path]) -> str | None:
+    """Why the project cannot be backed up when one of ``paths`` is a symbolic link."""
+    linked = [path.as_posix() for path in paths if (project_dir / path).is_symlink()]
+    if not linked:
+        return None
+    return (
+        f"{', '.join(linked)} is a symbolic link, and a backup holds only what is inside the "
+        "project. Put the folder itself in the project, or mount its real path in the service."
+    )
+
+
 def backup(project_dir: Path, paths: Iterable[Path], destination: Path) -> dict[str, Any]:
     """Archive the project's secrets and runtime state; return the evidence."""
+    paths = list(paths)
+    if problem := linked_path(project_dir, paths):
+        raise RuntimeError(problem)
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / ARCHIVE_NAME
     recorded: list[dict[str, Any]] = []
     with tarfile.open(archive, "w:gz") as tar:
         for relative in paths:
             absolute = project_dir / relative
-            if absolute.is_symlink():
-                raise RuntimeError(f"refusing to back up symlinked project path {relative}")
             if not absolute.exists():
                 recorded.append({"path": relative.as_posix(), "kind": "absent"})
                 continue
@@ -183,14 +195,30 @@ def _contains_cache(path: Path) -> bool:
     return any(found.is_dir() for name in _TOOL_DIRS for found in path.rglob(name))
 
 
+def outside_path(project_dir: Path, evidence: dict[str, Any]) -> str | None:
+    """Why a restore cannot start when a path of the backup now leads out of the project."""
+    project_dir = project_dir.resolve()
+    outside = [
+        str(entry["path"])
+        for entry in evidence.get("paths") or []
+        if project_dir not in (project_dir / str(entry["path"])).resolve().parents
+    ]
+    if not outside:
+        return None
+    return (
+        f"{', '.join(outside)} leads out of the project, through a symbolic link for example, "
+        "and a restore changes only what is inside it. Put a folder there first."
+    )
+
+
 def restore(project_dir: Path, source: Path, evidence: dict[str, Any]) -> None:
     """Make each recorded path hold exactly what the backup holds."""
     project_dir = project_dir.resolve()
     entries = list(evidence.get("paths") or [])
+    if problem := outside_path(project_dir, evidence):
+        raise RuntimeError(problem)
     for entry in entries:
         target = (project_dir / str(entry["path"])).resolve()
-        if project_dir not in target.parents:
-            raise RuntimeError(f"backup path escapes the project: {entry['path']}")
         _clear(target)
         if entry["kind"] != "dir" and target.is_dir() and not target.is_symlink():
             # A file, or a path absent at backup time, must not stay a directory.

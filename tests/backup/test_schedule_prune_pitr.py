@@ -42,7 +42,9 @@ def test_cron_parses_standard_fields_and_shorthands() -> None:
     assert cron.parse("0 0 * * 7").weekdays == {0}
 
 
-@pytest.mark.parametrize("bad", ["", "* * * *", "61 * * * *", "0 2 * * MON", "*/0 * * * *"])
+@pytest.mark.parametrize(
+    "bad", ["", "* * * *", "61 * * * *", "0 2 * * MON", "*/0 * * * *", "0 0 30 2 *"]
+)
 def test_cron_rejects_what_cron_would_not_run(bad: str) -> None:
     with pytest.raises(cron.CronError):
         cron.parse(bad)
@@ -124,6 +126,17 @@ def test_prune_never_deletes_newest_unreadable_or_protected() -> None:
     assert plan.keep[rows[1]["backup_id"]] == ["manifest unreadable"]
     assert plan.keep[rows[2]["backup_id"]] == ["upgrade t can roll back to it"]
     assert plan.delete == []
+
+
+def test_prune_keeps_a_good_set_over_newer_damaged_ones() -> None:
+    rows = [_row(d, i) for i, d in enumerate([1, 2, 3, 4])]
+    ids = [str(row["backup_id"]) for row in rows]
+    plan = prune.plan(rows, BackupRetentionConfig(keep_last=1), now=NOW, damaged=ids[:2])
+    assert ids[2] in plan.keep and plan.delete == [ids[3]]
+    old = prune.plan(rows, BackupRetentionConfig(keep_days=1), now=NOW, damaged=ids[:2])
+    assert old.keep == {ids[2]: ["newest set"]}
+    later = prune.plan(rows, BackupRetentionConfig(keep_last=1), now=NOW, damaged=[ids[1]])
+    assert list(later.keep) == [ids[0]]
 
 
 def _write_set(root: Path, backup_id: str, created: datetime, start_wal: str | None) -> None:

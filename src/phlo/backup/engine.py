@@ -260,6 +260,7 @@ def create_backup(
         model = stack.model()
         if POSTGRES_SERVICE not in model.services:
             raise BackupError("the project's Compose files define no postgres service")
+        _refuse_links(project_dir, project_files.state_paths(stack))
         root.mkdir(parents=True, exist_ok=True)
         root.chmod(0o700)
         _remove_leftovers(stack, project_dir, progress)
@@ -376,6 +377,11 @@ def _kept_outside(location: str) -> str:
     )
 
 
+def _refuse_links(project_dir: Path, paths: list[Path]) -> None:
+    if problem := project_files.linked_path(project_dir, paths):
+        raise BackupError(f"{problem} Nothing was stopped.")
+
+
 def _back_up_folder(
     project_dir: Path,
     services: ProjectServices,
@@ -397,6 +403,7 @@ def _back_up_folder(
     set_dir = root / backup_id
     staging = root / f".{backup_id}.partial"
     with _project_lock(project_dir):
+        _refuse_links(project_dir, folder.state_paths(project_dir))
         root.mkdir(parents=True, exist_ok=True)
         root.chmod(0o700)
         _remove_unfinished(project_dir, progress)
@@ -831,6 +838,8 @@ def restore_backup(
     if problem := project_files.unopenable_secrets(
         set_dir / "project", parts["project"], project_dir
     ):
+        raise BackupError(f"{problem} Nothing was changed.")
+    if problem := project_files.outside_path(project_dir, parts["project"]):
         raise BackupError(f"{problem} Nothing was changed.")
     if services is not None:
         return _restore_folder(project_dir, set_dir, manifest, services, restart, progress)

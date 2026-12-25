@@ -19,6 +19,7 @@ from phlo.migrations.executor import (
     MigrationExecutionError,
     MigrationExecutor,
     _apply_column_mapping,
+    _empty_destination,
     _stage_chunk_parquet,
     _validate_quality_chunk,
     _write_chunk_to_table_store,
@@ -394,3 +395,24 @@ def test_text_that_does_not_parse_is_refused(monkeypatch, tmp_path) -> None:
         _run_csv(monkeypatch, tmp_path, store, "id\nn/a\n")
 
     assert store.written == []
+
+
+def test_overwriting_from_a_source_without_rows_empties_the_table() -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    schema = pa.schema([("id", pa.int64())])
+    written: list[pa.Table] = []
+
+    class Store:
+        def observe_table_schema(self, *, table_name: str) -> pa.Schema:
+            return schema
+
+        def overwrite_parquet(self, *, table_name: str, data_path: Path) -> None:
+            written.append(pq.read_table(data_path))
+
+    _empty_destination(Store(), "raw.orders")
+    assert written[0].num_rows == 0 and written[0].schema == schema
+
+    with pytest.raises(MigrationExecutionError, match="cannot empty raw.orders"):
+        _empty_destination(object(), "raw.orders")

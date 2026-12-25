@@ -108,3 +108,29 @@ class TestResolveSourceAdapter:
     def test_resolve_unknown_adapter(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr("phlo.migrations.adapters.get_capability_registry", _FakeRegistry)
         assert resolve_source_adapter("unknown") is None
+
+
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        ("a,b\n1,2\n3,4,5\n", "line 3: the row has 3 values and the header has 2"),
+        ("a,b\n1\n", "line 2: the row has 1 values"),
+        ("a,a\n1,2\n", "names a column more than once: a"),
+        ("", "is empty"),
+    ],
+)
+def test_a_csv_whose_rows_and_names_do_not_fit_is_refused(
+    tmp_path: Path, content: str, problem: str
+) -> None:
+    path = tmp_path / "data.csv"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError, match=problem):
+        list(CsvSourceAdapter().read_chunks(_csv_source(path=str(path))))
+
+
+def test_the_mark_that_excel_writes_is_no_part_of_the_first_name(tmp_path: Path) -> None:
+    path = tmp_path / "data.csv"
+    path.write_bytes(b"\xef\xbb\xbfid,name\r\n1,x\r\n")
+    assert list(CsvSourceAdapter().read_chunks(_csv_source(path=str(path)))) == [
+        [{"id": "1", "name": "x"}]
+    ]

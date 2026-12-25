@@ -72,7 +72,7 @@ def parse_dotenv(text: str, *, as_written: bool = False) -> dict[str, str]:
 
 
 def edit_dotenv(text: str, values: Mapping[str, str]) -> str:
-    """``text`` changed to set exactly ``values``; other lines and comments stay as they are."""
+    """Change ``text`` to set exactly ``values``; other lines and comments stay as they are."""
     left = dict(values)
     last = {
         found[0]: index

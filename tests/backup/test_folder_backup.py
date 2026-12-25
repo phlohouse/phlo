@@ -191,3 +191,21 @@ def test_the_lock_of_the_running_helper_stays_out(project: Path) -> None:
     (jobs / "helper.lock").write_text("still mine")
     restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=_Services(project))
     assert (jobs / "helper.lock").read_text() == "still mine"
+
+
+def test_a_symbolic_link_is_refused_before_anything_stops(project: Path, tmp_path: Path) -> None:
+    services = _Services(project)
+    backup = create_backup(project, services=services)
+    services.calls.clear()
+    lake = project / ".phlo" / "lake"
+    lake.rename(tmp_path / "big-disk")
+    lake.symlink_to(tmp_path / "big-disk")
+
+    with pytest.raises(BackupError, match=r"\.phlo/lake is a symbolic link.*Nothing was stopped"):
+        create_backup(project, services=services)
+    with pytest.raises(BackupError, match=r"\.phlo/lake leads out.*Nothing was changed"):
+        restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=services)
+
+    assert services.calls == []
+    assert (project / ".phlo" / "runs.sqlite").read_bytes() == b"history"
+    assert (tmp_path / "big-disk" / "raw" / "orders.parquet").read_bytes() == b"first"

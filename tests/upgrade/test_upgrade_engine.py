@@ -1500,3 +1500,30 @@ def test_a_project_without_containers_is_told_what_to_run(project, stack) -> Non
     assert "without containers" in seen["not_possible"]
     assert seen["command"] == "phlo upgrade packages"
     assert seen["plan"] is None
+
+
+def test_no_scheduled_run_starts_between_the_backup_and_the_new_release(
+    ctx, stack, backups
+) -> None:
+    stack.running |= {"dagster-daemon"}
+    stack.running_before |= {"dagster-daemon"}
+    ctx.run_starters = ("dagster-daemon",)
+    plan = plan_upgrade(ctx)
+
+    backups.fail_create = True
+    with pytest.raises(UpgradeError, match="nothing was changed"):
+        apply_upgrade(ctx, plan.token)
+    assert stack.events == ["stop dagster-daemon", "start dagster-daemon"]
+
+    backups.fail_create = False
+    stack.events.clear()
+    journal = apply_upgrade(ctx, plan.token)
+    assert stack.events[0] == "stop dagster-daemon"
+    assert "dagster-daemon" in journal.running_services
+
+
+def test_rows_loaded_while_the_services_start_do_not_undo_the_upgrade(ctx, stack, backups) -> None:
+    plan = plan_upgrade(ctx)
+    stack.counts_after = [{"raw.events": 2}, {"raw.events": 5}]
+    assert apply_upgrade(ctx, plan.token).state == "applied"
+    assert backups.restored == []

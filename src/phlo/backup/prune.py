@@ -2,7 +2,7 @@
 
 A set is kept when any rule keeps it: one of the newest ``keep_last`` sets, or
 younger than ``keep_days``. Whatever the rules say, pruning never deletes the
-newest readable set, a set whose manifest cannot be read, or a set an upgrade
+newest readable set that passed its last check, a set whose manifest cannot be read, or a set an upgrade
 journal names (``phlo upgrade rollback`` restores it). After local sets go,
 archived WAL older than the oldest kept base backup is removed, since nothing
 can replay it any more.
@@ -11,7 +11,7 @@ can replay it any more.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -51,15 +51,25 @@ def plan(
     *,
     now: datetime | None = None,
     protected: dict[str, str] | None = None,
+    damaged: Collection[str] = (),
 ) -> PrunePlan:
-    """Decide what ``policy`` keeps among ``rows`` (as ``list_backups`` returns them)."""
+    """Decide what ``policy`` keeps among ``rows`` (as ``list_backups`` returns them).
+
+    A set in ``damaged`` failed its last check. It does not count as one of the
+    newest, so it never takes the place of a set that can be restored.
+    """
     now = now or datetime.now(UTC)
     protected = protected or {}
     ordered = sorted(rows, key=lambda row: str(row["backup_id"]), reverse=True)
     keep: dict[str, list[str]] = {}
     delete: list[str] = []
     newest_readable = next(
-        (str(row["backup_id"]) for row in ordered if row.get("readable") and _created(row)), None
+        (
+            str(row["backup_id"])
+            for row in sorted(ordered, key=lambda row: str(row["backup_id"]) in damaged)
+            if row.get("readable") and _created(row)
+        ),
+        None,
     )
     readable_index = 0
     for row in ordered:
@@ -69,9 +79,12 @@ def plan(
         if not row.get("readable") or created is None:
             reasons.append("manifest unreadable")
         else:
-            readable_index += 1
-            if policy.keep_last is not None and readable_index <= policy.keep_last:
-                reasons.append(f"newest {policy.keep_last}")
+            if backup_id not in damaged:
+                readable_index += 1
+                if policy.keep_last is not None and readable_index <= policy.keep_last:
+                    reasons.append(f"newest {policy.keep_last}")
+            elif policy.keep_last is not None and readable_index < policy.keep_last:
+                reasons.append("damaged, but there are not enough newer sets yet")
             if policy.keep_days is not None and now - created < timedelta(days=policy.keep_days):
                 reasons.append(f"younger than {policy.keep_days} days")
             if backup_id == newest_readable and not reasons:
@@ -155,11 +168,13 @@ def prune(
     Archived WAL is cleaned only when local sets were deleted and the archiving
     service is running; a stopped service is reported, never started.
     """
+    from phlo.backup.checks import read_checks
     from phlo.backup.engine import list_backups
 
     project_dir = Path(project_dir).resolve()
     protected = protected_by_upgrades(project_dir)
-    local = plan(list_backups(project_dir), policy, protected=protected)
+    damaged = {name for name, check in read_checks(project_dir).items() if not check.get("ok")}
+    local = plan(list_backups(project_dir), policy, protected=protected, damaged=damaged)
     result: dict[str, Any] = {"applied": apply, "local": local.to_dict()}
     if store is not None:
         remote = plan(store.list_backups(), policy, protected=protected)

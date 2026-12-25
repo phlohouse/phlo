@@ -419,7 +419,7 @@ def test_project_files_refuse_symlinked_paths(tmp_path) -> None:
     (project / "notebooks").symlink_to(project / "real-notebooks")
     stack = FakeStack(project, running=[], model=_model(project))
 
-    with pytest.raises(RuntimeError, match="symlinked"):
+    with pytest.raises(RuntimeError, match="notebooks is a symbolic link"):
         project_files.backup(project, project_files.state_paths(stack), tmp_path / "out")
 
 

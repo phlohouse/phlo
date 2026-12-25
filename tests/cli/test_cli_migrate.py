@@ -336,3 +336,15 @@ def test_migrate_database_status_reports_an_unreachable_docker_without_a_traceba
     assert result.exit_code == 1
     assert "Error: Docker isn't reachable" in result.output
     assert not isinstance(result.exception, ContainerRuntimeUnavailable)
+
+
+def test_migrate_decorators_changes_nothing_when_one_file_cannot_be_read(tmp_path: Path) -> None:
+    old = "import phlo\n\n\n@phlo_ingestion(table_name='a')\ndef a():\n    return []\n"
+    (tmp_path / "a.py").write_text(old, encoding="utf-8")
+    (tmp_path / "b.py").write_text("def broken(:\n", encoding="utf-8")
+
+    result = CliRunner().invoke(cli, ["migrate", "decorators-2026-05", str(tmp_path), "--write"])
+
+    assert result.exit_code == 1
+    assert "b.py is not Python that can be read, so no file was changed" in result.output
+    assert (tmp_path / "a.py").read_text(encoding="utf-8") == old

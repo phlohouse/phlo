@@ -221,6 +221,7 @@ class UpgradeContext:
     adoptions: tuple[DataAdoption, ...] | None = None
     reloads: Mapping[str, DataReload] | None = None
     policies: Mapping[str, ServiceUpgradePolicy] | None = None
+    run_starters: Sequence[str] | None = None
     report: Callable[[str], None] = lambda message: None
     python: str = sys.executable
     prefix: str = sys.prefix
@@ -253,10 +254,26 @@ class UpgradeContext:
             self.reloads = discover_reloads()
         return self.reloads
 
+    def get_run_starters(self) -> Sequence[str]:
+        if self.run_starters is None:
+            self.run_starters = _services_starting_runs()
+        return self.run_starters
+
     def get_policies(self) -> Mapping[str, ServiceUpgradePolicy]:
         if self.policies is None:
             self.policies = declared_upgrade_policies()
         return self.policies
+
+
+def _services_starting_runs() -> Sequence[str]:
+    """The services that start runs on a schedule, as the project's orchestrator names them."""
+    from phlo.capabilities.interfaces import CodeDeployOrchestrator
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    orchestrator = get_active_orchestrator()
+    if not isinstance(orchestrator, CodeDeployOrchestrator):
+        return ()
+    return tuple(orchestrator.services_starting_runs())
 
 
 def declared_upgrade_policies() -> dict[str, ServiceUpgradePolicy]:
@@ -434,7 +451,7 @@ def _require_project(root: Path) -> None:
     if runs_without_containers(root):
         raise UpgradeError(
             "this project runs without containers, so it needs no plan",
-            hint="run `uv lock --upgrade`, `uv sync` and `phlo services start`",
+            hint="run `phlo upgrade packages`",
         )
     missing = [
         name
@@ -927,7 +944,7 @@ def _apply_upgrade(
     if journal is not None and journal.state not in {"planned", "aborted", "rolled_back"}:
         raise UpgradeError(
             f"upgrade {plan.token} is {journal.state}",
-            hint=f"run `phlo upgrade rollback {plan.token}` before trying again",
+            hint=f"run `{_go_back(plan.token)}` before trying again",
         )
     if plan.blockers:
         raise UpgradeError(
@@ -948,14 +965,25 @@ def _apply_upgrade(
         return _apply_alone(run, candidate, rollback_on_failure=rollback_on_failure)
 
 
+def _go_back(token: str) -> str:
+    return f"phlo upgrade rollback {token} --confirm {token}"
+
+
 def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> UpgradeJournal:
     ctx, plan, root = run.ctx, run.plan, run.ctx.root
     assert ctx.stack is not None and ctx.backups is not None
+    held: list[str] = []
     try:
         run.journal.running_services = sorted(ctx.stack.running_services())
         run.journal.broken_before = broken_services(ctx.stack)
         run.journal.profiles = list(ctx.stack.profiles_for(run.journal.running_services))
         _snapshot(run)
+        # What a scheduled run loads after the backup would be gone after a rollback, so
+        # none starts from here until the new release does.
+        held = [name for name in ctx.get_run_starters() if name in run.journal.running_services]
+        if held:
+            run.step("hold", "Holding scheduled runs until the upgrade is done")
+            ctx.stack.stop_services(held, run.journal.profiles)
         run.step("check", "Counting table rows before the upgrade")
         run.journal.table_counts = (
             ctx.stack.table_counts() if run.journal.running_services else None
@@ -969,6 +997,8 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
         run.journal.state = "aborted"
         run.journal.error = str(exc)
         run.save()
+        if held:
+            ctx.stack.start_services(held, run.journal.profiles)
         raise _as_upgrade_error(exc, "nothing was changed") from exc
 
     try:
@@ -978,9 +1008,7 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
         run.journal.error = str(exc)
         run.save()
         if not rollback_on_failure:
-            raise _as_upgrade_error(
-                exc, f"left as failed; run `phlo upgrade rollback {plan.token}`"
-            ) from exc
+            raise _as_upgrade_error(exc, f"left as failed; run `{_go_back(plan.token)}`") from exc
         ctx.report(f"Upgrade failed; rolling back to phlo {plan.from_version}")
         try:
             _rollback(run)
@@ -992,7 +1020,7 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
                 f"upgrade failed and so did the rollback:\n{exc}\nrollback: {rollback_exc}",
                 hint=f"backup {run.journal.backup_id} and the file snapshot in "
                 f"{run.directory} are intact; fix the cause and run "
-                f"`phlo upgrade rollback {plan.token}`",
+                f"`{_go_back(plan.token)}`",
             ) from rollback_exc
         raise UpgradeError(
             f"upgrade to phlo {plan.to_version} failed and was rolled back to "
@@ -1335,13 +1363,15 @@ def _verify(ctx: UpgradeContext, journal: UpgradeJournal) -> None:
     after = ctx.stack.table_counts()
     if after is None:
         raise UpgradeError("could not count table rows after the upgrade")
-    changed = [
+    # More rows are no loss: a scheduled run may have loaded some since the services started,
+    # and going back to the backup would throw those away.
+    lost = [
         f"{table}: {rows} rows before, {after.get(table, 'missing')} after"
         for table, rows in sorted(journal.table_counts.items())
-        if after.get(table) != rows
+        if after.get(table, -1) < rows
     ]
-    if changed:
-        raise UpgradeError("tables changed during the upgrade:\n- " + "\n- ".join(changed))
+    if lost:
+        raise UpgradeError("tables lost rows during the upgrade:\n- " + "\n- ".join(lost))
 
 
 # --------------------------------------------------------------------------- in place
