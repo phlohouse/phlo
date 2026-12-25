@@ -446,3 +446,13 @@ def test_a_reader_does_not_take_the_engine_that_another_is_about_to_find(
     assert shared.engine is not None
     shared.engine.root.close()
     assert len(started) == 1
+
+
+def test_a_catalogue_in_postgres_is_reached(lake_settings: DuckLakeSettings) -> None:
+    # DuckLake looks for a secret first, and with saved secrets turned off that search fails.
+    lake_settings.ducklake_catalog = "postgres:postgresql://nobody@127.0.0.1:1/none"
+    with (
+        pytest.raises(duckdb.Error, match="Unable to connect to Postgres"),
+        lake_connection(lake_settings),
+    ):
+        pass

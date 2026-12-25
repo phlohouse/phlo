@@ -4,6 +4,7 @@ import {
   cronFor,
   dailyAt,
   headline,
+  isElsewhere,
   kept,
   trouble,
   usable,
@@ -24,7 +25,7 @@ const found = (
   more: Partial<Backups> = {},
 ): Backups => ({
   backups,
-  schedule: { state: 'off' },
+  schedule: { state: 'off', installed: false },
   keep_days: null,
   keep_last: null,
   online: false,
@@ -75,14 +76,27 @@ it('says how long backups are kept', () => {
 })
 
 it('says what is wrong with the schedule', () => {
-  const schedule = (more: object) => ({ state: 'ok' as const, ...more })
-  expect(trouble(schedule({}), 'UTC', now)).toBeNull()
-  expect(trouble({ state: 'missed' }, 'UTC', now)).toContain('did not happen')
+  const installed = true
+  expect(trouble({ state: 'ok', installed }, 'UTC', now)).toBeNull()
+  expect(trouble({ state: 'missed', installed }, 'UTC', now)).toContain(
+    'did not happen',
+  )
   expect(
     trouble(
-      { state: 'failed', last_run: { finished_at: now, error: 'Disk full.' } },
+      {
+        state: 'failed',
+        installed,
+        last_run: { finished_at: now, error: 'Disk full.' },
+      },
       'UTC',
       now,
     ),
   ).toMatch(/failed, .*Disk full\./)
+})
+
+it('knows a schedule that another computer runs', () => {
+  expect(isElsewhere({ state: 'never_run', installed: false })).toBe(true)
+  expect(isElsewhere({ state: 'never_run', installed: true })).toBe(false)
+  for (const state of ['off', 'ok', 'failed', 'missed'] as const)
+    expect(isElsewhere({ state, installed: false })).toBe(false)
 })

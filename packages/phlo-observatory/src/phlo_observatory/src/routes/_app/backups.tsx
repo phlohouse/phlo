@@ -24,6 +24,7 @@ import {
 import {
   dailyAt,
   headline,
+  isElsewhere,
   kept,
   standing,
   taken,
@@ -221,7 +222,8 @@ function Found({
 function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
   const { schedule } = found
   const at = dailyAt(schedule.schedule)
-  const wrong = trouble(schedule, zone, now)
+  const elsewhere = isElsewhere(schedule)
+  const wrong = elsewhere ? null : trouble(schedule, zone, now)
   return (
     <Block
       title={
@@ -238,11 +240,21 @@ function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
           ? 'Have phlo make one every day, and you only lose a day when something goes wrong.'
           : `${kept(found)} The computer has to be on at that time.`}
       </p>
+      {elsewhere ? (
+        <Said tone="warn" className="mb-2">
+          The project has this schedule, but this computer does not run it. That
+          is fine when another one does, such as your server.
+        </Said>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => onAsk({ what: 'plan' })}>
-          {schedule.state === 'off' ? 'Back up every day' : 'Change this'}
+          {schedule.state === 'off'
+            ? 'Back up every day'
+            : elsewhere
+              ? 'Back up here too'
+              : 'Change this'}
         </Button>
-        {schedule.state === 'off' ? null : (
+        {schedule.state === 'off' || elsewhere ? null : (
           <Button variant="ghost" onClick={() => onAsk({ what: 'unplan' })}>
             Stop it
           </Button>

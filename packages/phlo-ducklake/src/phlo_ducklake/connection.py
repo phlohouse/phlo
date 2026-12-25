@@ -202,12 +202,14 @@ def lake_attachment(
 def new_connection(extension_directory: str) -> duckdb.DuckDBPyConnection:
     """Return an in-memory DuckDB connection using ``extension_directory``."""
     # UTC sessions export TIMESTAMPTZ columns to Arrow with a UTC zone, whatever the host's.
-    # Secrets that a person saved for their own DuckDB, as `phlo connect` has them do, stay out.
+    # Secrets that a person saved for their own DuckDB, as `phlo connect` has them do, stay out:
+    # it looks where none can be. Without `allow_persistent_secrets`, DuckLake cannot attach a
+    # catalogue in PostgreSQL.
     return duckdb.connect(
         config={
             "extension_directory": extension_directory,
             "TimeZone": "UTC",
-            "allow_persistent_secrets": False,
+            "secret_directory": f"{os.devnull}/no-secrets",
         }
     )
 

@@ -300,8 +300,10 @@ def start_duckdb(
     config: dict[str, Any] = {
         "extension_directory": extension_directory or settings.extension_directory(),
         "TimeZone": "UTC",
-        # A person's own saved secrets are not for phlo's queries.
-        "allow_persistent_secrets": False,
+        # A person's own saved secrets are not for phlo's queries, so DuckDB looks where none
+        # can be. Without `allow_persistent_secrets`, DuckLake cannot attach a catalogue in
+        # PostgreSQL.
+        "secret_directory": f"{os.devnull}/no-secrets",
     }
     if settings.duckdb_threads > 0:
         config["threads"] = settings.duckdb_threads

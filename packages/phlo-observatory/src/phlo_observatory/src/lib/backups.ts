@@ -68,6 +68,13 @@ export function kept({ keep_days: days, keep_last: last }: Backups) {
   return 'Old ones are never deleted.'
 }
 
+/**
+ * Whether the project has a schedule that this computer never ran, so another one may.
+ * A computer that ran it before and stopped has lost its backups.
+ */
+export const isElsewhere = ({ state, installed }: Backups['schedule']) =>
+  state === 'never_run' && !installed
+
 /** What is wrong with the schedule, for someone who relies on it. */
 export function trouble(
   schedule: Backups['schedule'],
