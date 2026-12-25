@@ -378,7 +378,8 @@ function Splits({ read }: DayProps) {
 
 export function Day({ steps, ...props }: DayProps & { steps: Steps }) {
   const { view, down, short } = props
-  const bad = view.problems.length || down
+  const bad =
+    view.problems.length || down || short.some(({ mark }) => mark === 'bad')
   return (
     <>
       <PickHeader

@@ -282,41 +282,46 @@ describe('Home', () => {
     expect(await axe(container)).toHaveProperty('violations', [])
   })
 
-  it('says what the computer is running out of', async () => {
+  /** A computer whose disk is nearly full. */
+  const nearlyFull = (mark: 'warn' | 'bad') => {
     const fine = { mark: 'ok' as const }
+    return {
+      seen_at: null,
+      mark,
+      machines: [
+        {
+          id: 'computer',
+          mark,
+          cores: 8,
+          memory: { ...fine, used_bytes: null, total_bytes: null },
+          processor: { ...fine, percent: 7 },
+          disks: [
+            {
+              id: 'project',
+              mark,
+              total_bytes: 1e12,
+              free_bytes: 4e10,
+            },
+          ],
+          history: [
+            {
+              at: '2026-12-22T11:00:00Z',
+              memory_bytes: null,
+              cpu_percent: 6,
+              free_bytes: {},
+            },
+          ],
+        },
+      ],
+    }
+  }
+
+  it('says what the computer is running out of', async () => {
     state.app = {
       ...state.app,
       activity: activity({ reasons: [] }),
       services: [service('trino')],
-      health: {
-        seen_at: null,
-        mark: 'warn',
-        machines: [
-          {
-            id: 'computer',
-            mark: 'warn',
-            cores: 8,
-            memory: { ...fine, used_bytes: null, total_bytes: null },
-            processor: { ...fine, percent: 7 },
-            disks: [
-              {
-                id: 'project',
-                mark: 'warn',
-                total_bytes: 1e12,
-                free_bytes: 4e10,
-              },
-            ],
-            history: [
-              {
-                at: '2026-12-22T11:00:00Z',
-                memory_bytes: null,
-                cpu_percent: 6,
-                free_bytes: {},
-              },
-            ],
-          },
-        ],
-      },
+      health: nearlyFull('warn'),
     }
     state.data = { ...state.data, seen: { seen_at: null, items: [] } }
     const { container } = show(HomeRoute)
@@ -329,6 +334,21 @@ describe('Home', () => {
     const lines = screen.getByRole('list', { name: 'The lakehouse’s computer' })
     expect(lines.textContent).toMatch(/Memory.*Not known.*Processor.*Disk/)
     expect(await axe(container)).toHaveProperty('violations', [])
+  })
+
+  it('says so in a new project too', () => {
+    const none = activity({ reasons: [], running: [] })
+    state.app = {
+      ...state.app,
+      activity: { ...none, tables: { ...none.tables, total: 0 } },
+      services: [service('trino')],
+      health: nearlyFull('bad'),
+    }
+    show(HomeRoute)
+    expect(screen.getByText('New project')).toBeTruthy()
+    expect(
+      screen.getByText('The disk of the lakehouse’s computer is nearly full'),
+    ).toBeTruthy()
   })
 
   it('leaves the metrics out for someone who may not query', async () => {
