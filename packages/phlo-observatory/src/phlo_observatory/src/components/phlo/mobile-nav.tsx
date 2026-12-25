@@ -9,8 +9,8 @@ import {
   BrandMark,
   EnvSwitcher,
   NavPageLink,
-  ofWholeArea,
   badgeTones,
+  ofWholeArea,
   useCurrentPage,
 } from './sidebar'
 import { ObservatoryRole } from './role-picker'
