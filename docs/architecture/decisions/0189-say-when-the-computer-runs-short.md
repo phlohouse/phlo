@@ -1,4 +1,4 @@
-# ADR 0186: Say when the lakehouse's computer runs short
+# ADR 0189: Say when the lakehouse's computer runs short
 
 ## Status
 
