@@ -162,7 +162,7 @@ def test_contracts_check_of_a_schema_that_never_changed_is_safe(monkeypatch) -> 
         def __init__(self, db_url: str) -> None:
             pass
 
-        def get_latest_snapshots(self, table: str, limit: int = 2):  # noqa: ANN201
+        def get_latest_snapshots(self, table: str, limit: int = 2) -> list[SimpleNamespace]:
             return [SimpleNamespace(schema_json='{"fields": [{"name": "id", "dtype": "int64"}]}')]
 
     monkeypatch.setenv("PHLO_REGISTRY_DB_URL", "postgresql://example")

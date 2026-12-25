@@ -6,7 +6,7 @@ import json
 import logging
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from phlo.capabilities.registry import CapabilityRegistry
@@ -123,7 +123,7 @@ def test_the_check_runs_that_one_test_for_the_day_of_the_run(tmp_path: Path, mon
     check = _checks(tmp_path)[0]
     assert check.fn is not None
 
-    outcome = check.fn(_Runtime())  # type: ignore[arg-type]
+    outcome = check.fn(cast(Any, _Runtime()))
 
     assert (outcome.passed, outcome.severity) == (False, "error")
     assert outcome.check_name == check.name
@@ -139,4 +139,4 @@ def test_a_test_that_dbt_did_not_run_is_not_a_pass(tmp_path: Path, monkeypatch) 
     assert check.fn is not None
 
     with pytest.raises(RuntimeError, match="did not run the test id_not_null.*no such table"):
-        check.fn(_Runtime())  # type: ignore[arg-type]
+        check.fn(cast(Any, _Runtime()))
