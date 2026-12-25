@@ -112,6 +112,16 @@ def _refusal(packages: list[str], version: str) -> PluginInstallError:
     )
 
 
+def _end_of(output: str, limit: int = 1000) -> str:
+    """The last whole lines of what a tool printed: it says there what is wrong."""
+    text = output.strip()
+    if len(text) <= limit:
+        return text
+    tail = text[-limit:]
+    # The cut can fall inside a line, whose rest would start in the middle of a word.
+    return tail.partition("\n")[2] or tail
+
+
 def _add_to_project(
     root: Path, packages: list[str], version: str, uv: str, *, hold_phlo: bool = True
 ) -> None:
@@ -129,7 +139,7 @@ def _add_to_project(
             lock.unlink()
         if result.returncode != 0:
             raise PluginInstallError(
-                f"uv could not add {', '.join(packages)}: {result.stderr.strip()[-500:]}"
+                f"uv could not add {', '.join(packages)}: {_end_of(result.stderr)}"
             )
         raise _refusal(packages, version)
     subprocess.run([uv, "sync", "--inexact"], cwd=root, check=True)
@@ -149,7 +159,7 @@ def _install_into_interpreter(
     if result.returncode != 0:
         if "No solution found" in result.stderr or "ResolutionImpossible" in result.stderr:
             raise _refusal(packages, version)
-        raise PluginInstallError(result.stderr.strip()[-500:] or "package install failed")
+        raise PluginInstallError(_end_of(result.stderr) or "package install failed")
 
 
 def _refresh_discovery() -> None:

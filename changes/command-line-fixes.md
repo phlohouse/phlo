@@ -29,6 +29,11 @@
 - phlo: `phlo workflow create` says what is wrong with a `--field` or `--cron`, and checks the
   schedule. It refuses `--api-base-url` with `--source-kind partitioned-sql`, which has none.
 - phlo: `phlo doctor --security` refuses `--verbose`, which it ignored.
+- phlo: `phlo storage clear` without `--yes` ends with exit code 2 in a script, like other commands
+  that delete something.
+- phlo: a failed `phlo plugin install` shows whole lines of the reason.
+- phlo: `phlo authz sql` in a project without access files names the command that writes them.
+- phlo-transform: `phlo transform use` no longer tells a project without Dagster to restart Dagster.
 
 ### Security
 - phlo: with regulated mode on, `phlo authz sql`, `phlo change live` and `phlo change undo` ask

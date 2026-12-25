@@ -16201,7 +16201,7 @@
         "json": true
       },
       "command": "phlo status",
-      "description": "Show the state of assets, jobs and services.",
+      "description": "Show the state of assets and services.",
       "kind": "command",
       "package": "phlo-dagster",
       "parameters": [

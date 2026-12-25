@@ -363,3 +363,12 @@ def test_validate_asks_the_query_engine_too(runner, monkeypatch, tmp_path):
     result = runner.invoke(authz_group, ["validate", "--path", str(tmp_path)])
     assert result.exit_code == 1
     assert "cannot enforce allow-lists" in result.output
+
+
+def test_sql_without_access_files_says_what_writes_them(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(authz_group, ["sql", "GRANT ROLE analyst TO USER ben"])
+
+    assert result.exit_code == 1
+    assert "phlo services add observatory" in result.output

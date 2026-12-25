@@ -63,7 +63,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo services`](#phlo-services) | Manage Phlo infrastructure services (Docker). |
 | [`phlo settings`](#phlo-settings) | See what you can choose in phlo.yaml, and change it. |
 | [`phlo sling`](#phlo-sling) | Sling replication commands. |
-| [`phlo status`](#phlo-status) | Show the state of assets, jobs and services. |
+| [`phlo status`](#phlo-status) | Show the state of assets and services. |
 | [`phlo storage`](#phlo-storage) | See what takes up space, and get some back. |
 | [`phlo support`](#phlo-support) | Inspect the bundled, offline support contract. |
 | [`phlo tables`](#phlo-tables) | List and inspect the lakehouse's Iceberg tables (Nessie-backed). |
@@ -1335,7 +1335,7 @@ environment variable.  Export fails when no key is available.
 
 Examples:
     phlo compliance export-evidence -o evidence.zip --created-by admin@example.com
-    phlo compliance export-evidence -o evidence.zip --domain sox --audit-records audit.jsonl
+    phlo compliance export-evidence -o evidence.zip --created-by admin@example.com --domain sox
 
 Exit code 0 means export succeeded. Non-zero means failures occurred.
 ```
@@ -5398,7 +5398,7 @@ Supports `--json`.
 ## `phlo status`
 
 ```text
-Show the state of assets, jobs and services.
+Show the state of assets and services.
 
 Shows asset materialization status and freshness and service health
 (Dagster, Trino, MinIO, Nessie). Options narrow the view to

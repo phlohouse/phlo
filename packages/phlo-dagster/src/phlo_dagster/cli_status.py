@@ -146,7 +146,7 @@ def status(
     stale: bool,
     output_json: bool,
 ) -> None:
-    """Show the state of assets, jobs and services.
+    """Show the state of assets and services.
 
     Shows asset materialization status and freshness and service health
     (Dagster, Trino, MinIO, Nessie). Options narrow the view to

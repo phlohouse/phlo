@@ -108,6 +108,9 @@ def test_use_writes_project_marker(monkeypatch: pytest.MonkeyPatch, cli_env: Pat
     assert result.exit_code == 0, result.output
     marker = cli_env / ".phlo" / "transformation-provider"
     assert marker.read_text().strip() == "transform"
+    # The project can run on any orchestrator, so the advice names none.
+    assert "phlo services restart" in result.output
+    assert "agster" not in result.output
 
 
 def test_use_rejects_uninstalled_provider(monkeypatch: pytest.MonkeyPatch, cli_env: Path) -> None:
