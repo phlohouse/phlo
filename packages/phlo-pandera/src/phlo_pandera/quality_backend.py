@@ -6,29 +6,38 @@ never import this package, so any backend that implements the same protocol work
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import QualityBackendSpec, QualityCheckDescription
 
-from phlo_pandera.checks import (
-    CountCheck,
-    FreshnessCheck,
-    NullCheck,
-    QualityCheck,
-    RangeCheck,
-    UniqueCheck,
-)
-from phlo_pandera.checks_extra import CustomSQLCheck, SchemaCheck
+if TYPE_CHECKING:
+    from phlo_pandera.checks import QualityCheck
 
-_FACTORIES: dict[str, type[QualityCheck]] = {
-    "not_null": NullCheck,
-    "unique": UniqueCheck,
-    "range": RangeCheck,
-    "freshness": FreshnessCheck,
-    "count": CountCheck,
-    "custom_sql": CustomSQLCheck,
-    "schema": SchemaCheck,
-}
+
+def _factories() -> dict[str, type[QualityCheck]]:
+    """Return the check class of each kind.
+
+    Loaded here, because the checks need pandas and Pandera, and every process
+    that looks for capabilities registers this backend.
+    """
+    from phlo_pandera.checks import (
+        CountCheck,
+        FreshnessCheck,
+        NullCheck,
+        RangeCheck,
+        UniqueCheck,
+    )
+    from phlo_pandera.checks_extra import CustomSQLCheck, SchemaCheck
+
+    return {
+        "not_null": NullCheck,
+        "unique": UniqueCheck,
+        "range": RangeCheck,
+        "freshness": FreshnessCheck,
+        "count": CountCheck,
+        "custom_sql": CustomSQLCheck,
+        "schema": SchemaCheck,
+    }
 
 
 class PanderaQualityBackend:
@@ -36,15 +45,26 @@ class PanderaQualityBackend:
 
     def create_check(self, kind: str, **parameters: Any) -> QualityCheck:
         """Return the check for ``kind``; the keywords are that kind's settings."""
-        factory = _FACTORIES.get(kind)
+        factories = _factories()
+        factory = factories.get(kind)
         if factory is None:
             raise ValueError(
-                f"Unsupported quality check kind {kind!r}; supported: {sorted(_FACTORIES)}"
+                f"Unsupported quality check kind {kind!r}; supported: {sorted(factories)}"
             )
         return factory(**parameters)
 
     def describe_check(self, check: Any) -> QualityCheckDescription | None:
         """Describe a check built by this backend, or None for foreign objects."""
+        from phlo_pandera.checks import (
+            CountCheck,
+            FreshnessCheck,
+            NullCheck,
+            QualityCheck,
+            RangeCheck,
+            UniqueCheck,
+        )
+        from phlo_pandera.checks_extra import CustomSQLCheck, SchemaCheck
+
         if isinstance(check, NullCheck):
             return QualityCheckDescription(
                 "not_null", tuple(check.columns), {"allow_threshold": check.allow_threshold}
