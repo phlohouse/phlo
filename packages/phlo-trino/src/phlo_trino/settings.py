@@ -56,7 +56,8 @@ class TrinoSettings(BaseConfig):
         default=False, description="Trino accepts only signed-in identities"
     )
     trino_user: str | None = Field(
-        default=None, description="The user that Phlo signs in to Trino as."
+        default=None,
+        description="The user that Phlo signs in to Trino as. In the stack, Dagster and phlo-api have their own: DAGSTER_TRINO_USER and PHLO_API_TRINO_USER.",
     )
     trino_password: SecretStr | None = Field(default=None, description="Password of TRINO_USER.")
     trino_admin_password: SecretStr | None = Field(

@@ -10,7 +10,7 @@ That works in the Airflow phlo runs in its stack and in an Airflow a team
 already runs, as long as the project (and ``phlo-airflow``) is installed where
 Airflow parses DAGs and runs tasks. The project is found from
 ``PHLO_PROJECT_PATH`` (else the working directory); its workflows are the
-project's ``workflows`` folder.
+project's ``PHLO_WORKFLOWS_PATH`` folder (``workflows`` when it is not set).
 """
 
 from __future__ import annotations
@@ -27,10 +27,11 @@ logger = get_logger(__name__)
 def project_paths(project_dir: str | Path | None = None) -> tuple[Path, Path]:
     """The project folder and its workflows folder."""
     from phlo.config.process import get_process_settings
+    from phlo.orchestrators.workflows import project_workflows_folder
 
     configured_root = get_process_settings().get("PHLO_PROJECT_PATH")
     root = Path(project_dir or configured_root or Path.cwd()).resolve()
-    return root, root / "workflows"
+    return root, project_workflows_folder(root)
 
 
 def phlo_dags(project_dir: str | Path | None = None) -> dict[str, Any]:

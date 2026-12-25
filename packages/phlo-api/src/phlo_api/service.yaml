@@ -75,14 +75,14 @@ compose:
         PHLO_CATALOG_URL: "{{data_catalog.url}}"
         AWS_REGION: "{{object_store.region?}}"
         S3_ENDPOINT: "{{object_store.endpoint}}"
-        S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+        S3_PATH_STYLE_ACCESS: ${S3_PATH_STYLE_ACCESS:-{{object_store.path_style?}}}
         AWS_ACCESS_KEY_ID: "{{object_store.access_key?}}"
         ICEBERG_S3_ACCESS_KEY: "{{object_store.access_key?}}"
         ICEBERG_S3_ENDPOINT: "{{object_store.endpoint}}"
-        ICEBERG_S3_REGION: "{{object_store.region?}}"
+        ICEBERG_S3_REGION: ${ICEBERG_S3_REGION:-{{object_store.region?}}}
         PHLO_OBJECT_STORE_ROOT: "{{object_store.root}}"
         PHLO_OBJECT_STORE_SELECTED: "{{object_store.selected}}"
-        ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
+        ICEBERG_WAREHOUSE_PATH: ${ICEBERG_WAREHOUSE_PATH:-{{object_store.root}}/warehouse}
         PHLO_V1_MAINTENANCE_WINDOWS: ${PHLO_V1_MAINTENANCE_WINDOWS:-}
         PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED: ${PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED:-}
         PHLO_V1_PREVIEW_CATALOGS: ${PHLO_V1_PREVIEW_CATALOGS:-}
