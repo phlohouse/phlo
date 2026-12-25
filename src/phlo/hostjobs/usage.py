@@ -37,6 +37,9 @@ _MARK = store.REQUESTS / "watching"
 _FILE = "services.json"
 _LOOKED_WITHIN = 90.0
 _READ_EVERY = 10.0
+# How old a reading may be where a password depends on it: some readings take seconds.
+_FRESH = timedelta(seconds=30)
+_WAIT_FOR_ONE = 6.0
 _HISTORY = "services-history.jsonl"
 _KEEP_EVERY = 300.0
 _KEPT = timedelta(hours=25)
@@ -133,6 +136,23 @@ def last_seen(root: Path) -> Usage | None:
     with contextlib.suppress(OSError, ValidationError):
         return Usage.model_validate_json((root / store.RECORDS / _FILE).read_text("utf-8"))
     return None
+
+
+def seen_now(root: Path) -> Usage | None:
+    """What the helper sees at present, or None when it does not say so in time.
+
+    It reads on while this is asked, so only the first to ask waits for a reading.
+    """
+    someone_looks(root)
+    until = time.monotonic() + _WAIT_FOR_ONE
+    while True:
+        seen = last_seen(root)
+        if seen and abs(datetime.now(UTC) - seen.seen_at) <= _FRESH:
+            return seen
+        helper = store.helper_state(root)
+        if not (helper and helper.is_there) or time.monotonic() >= until:
+            return None
+        time.sleep(0.25)
 
 
 def _kept(root: Path) -> list[_Kept]:

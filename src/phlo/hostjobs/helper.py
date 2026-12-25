@@ -245,7 +245,10 @@ class Helper:
             job.finished_at, job.version = datetime.now(UTC), self.version
             job.state = "done" if code == 0 else "failed"
             job.result = answer.get("data")
-            if code == 0:
+            if running.kind.private:
+                # Never its own words, which go soon: this stays, and is on the list of jobs.
+                job.said = None if code == 0 else f"It ended with exit code {code}."
+            elif code == 0:
                 # Done, with something the person who asked should know.
                 job.said = "\n".join(self._warnings(job, answer)) or None
             else:

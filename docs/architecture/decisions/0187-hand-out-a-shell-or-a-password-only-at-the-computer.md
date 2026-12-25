@@ -18,9 +18,9 @@ Many of those projects run on one laptop, and nobody else can open their pages. 
 1. **The three commands have a button while only the lakehouse's own computer can open Observatory.** Anywhere else they have a copy button, and the Terminal page says why.
 2. **Phlo looks at where the services listen, not at settings.** The helper reads the published ports of the running containers and the sockets of the services that run as processes. One service that listens to other computers is enough to refuse, because it may be a proxy in front of Observatory. When Phlo cannot tell, it refuses.
 3. **The request has to come from there too.** The browser must have asked for `localhost` or a loopback address. A request that another website started is refused. Without sign-in, so is one that a proxy passed on. Observatory's server tells the API what the browser said.
-4. **It is checked where it runs.** The API refuses first, so that the page can say why. The helper looks again just before it starts the command.
+4. **It is checked where it runs.** The API refuses first, so that the page can say why. It goes by what the helper saw in the last 30 seconds, and refuses when there is nothing that recent. The helper looks again just before it starts the command.
 5. **They are entries on the helper's list.** The switch under Settings still cannot turn terminals on, and neither can SQL.
-6. **A password does not stay.** The helper deletes what the command printed after 30 seconds, and when it stops or starts. The audit log keeps who asked and for which name, not the value.
+6. **A password does not stay.** The helper deletes what the command printed after 30 seconds, and when it stops or starts. None of it goes into the record of the job, which stays. The audit log keeps who asked and for which name, not the value.
 
 ## Consequences
 
