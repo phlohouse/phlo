@@ -1741,7 +1741,9 @@ def test_materialization_estimate_reports_cost_unavailable_not_fabricated(client
     assert "no workload source" in response.json()["workload_status"]
 
 
-def test_asset_preview_uses_exact_environment_catalog_and_ref(client, monkeypatch, tmp_path):
+def test_asset_preview_uses_exact_environment_catalog_and_ref(
+    client, monkeypatch, tmp_path, data_access
+):
     from phlo_api.api import operation_controls
 
     http, *_ = client
@@ -1782,6 +1784,7 @@ def test_asset_preview_uses_exact_environment_catalog_and_ref(client, monkeypatc
 
     monkeypatch.setattr(v1_assets, "_graphql", graphql)
     monkeypatch.setattr(v1_assets, "execute_preview", preview)
+    monkeypatch.setattr(v1_assets, "access_of", lambda _request, env: data_access(env=env))
     monkeypatch.setenv("PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED", "1")
     monkeypatch.setenv("PHLO_V1_PREVIEW_TRINO_PASSWORD_PROD", "secret")
     monkeypatch.setenv("PHLO_V1_PREVIEW_TRINO_PASSWORD_STAGING", "staging-secret")
@@ -1826,6 +1829,20 @@ def test_asset_preview_uses_exact_environment_catalog_and_ref(client, monkeypatc
     relation = "warehouse.orders;DELETE"
     assert http.get("/api/v1/assets/order_current_state/preview?env=prod").status_code == 503
     assert len(calls) == 2
+    relation = "warehouse.orders"
+    for rules in (("analyst", "dataset.read", "*"), ("analyst", "dataset.query", "gold.*")):
+        access = data_access(rules)
+        monkeypatch.setattr(v1_assets, "access_of", lambda _request, _env, access=access: access)
+        refused = http.get("/api/v1/assets/order_current_state/preview?env=prod")
+        assert refused.status_code == 403
+        assert refused.json()["error"]["code"] == "table_query_denied"
+    assert len(calls) == 2
+
+
+def test_asset_preview_asks_for_the_right_to_query():
+    spec = security_manifest.HTTP_ROUTE_MANIFEST["v1_asset_preview"]
+    assert spec.action == "dataset.query"
+    assert spec.enough_on_a_table == ("dataset.query",)
 
 
 def test_asset_relation_declarations_reject_conflicts():

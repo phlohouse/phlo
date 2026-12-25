@@ -41,6 +41,7 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
+from phlo_api.second_factor import require_factor_to_change_it
 from phlo_api.settings import ApiDeploymentSettings
 from phlo_api.v1_contract import WireModel
 
@@ -452,8 +453,13 @@ async def v1_host_job_ask(request: Request, body: NewHostJob) -> dict[str, Any]:
     What hands out a shell or a password is only for the lakehouse's own computer.
     """
     auth = require_scope(request, "admin")
-    if body.kind in KINDS and KINDS[body.kind].only_here:
+    kind = KINDS.get(body.kind)
+    if kind is not None and kind.own_route:
+        raise UnprocessableInputError(f"{kind.title}: this has a route of its own. Use that one.")
+    if kind is not None and kind.only_here:
         await _require_this_computer(request, auth)
+    if body.kind == "settings.set":
+        require_factor_to_change_it(request, body.details.get("changes"))
     return await ask_host(auth, body.kind, body.details)
 
 

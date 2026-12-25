@@ -56,6 +56,7 @@ from phlo_api.errors import (
     UnprocessableInputError,
 )
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.sql_access import access_of
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 changes"])
@@ -844,6 +845,7 @@ async def v1_change_try_rows(
     limit: int = Query(default=20, ge=1, le=100),
 ) -> dict[str, Any]:
     """Some rows of one table that a try made different."""
+    access_of(request, env).require_read([table])
 
     def look() -> dict[str, Any]:
         record = _try_of(change_id, name)

@@ -379,10 +379,23 @@ def is_cte(table: exp.Table) -> bool:
         with_ = node.args.get("with_") or node.args.get("with")
         if isinstance(with_, exp.With):
             for cte in with_.expressions:
-                if id(cte) in inside and not with_.recursive:
-                    # A CTE sees those before it, and not itself or later ones.
+                # A CTE sees those before it, and not itself or later ones.
+                within = id(cte) in inside
+                sees_itself = with_.recursive and _continues(cte, inside)
+                if within and not sees_itself:
                     break
                 if cte.alias_or_name.lower() == name:
                     return True
+                if within:
+                    break
         node = node.parent
     return False
+
+
+def _continues(cte: exp.CTE, inside: set[int]) -> bool:
+    """Whether a name stands where a recursive CTE reads itself: after its UNION.
+
+    Anywhere else, its own name is that of a table.
+    """
+    body = cte.this.unnest() if isinstance(cte.this, exp.Subquery) else cte.this
+    return isinstance(body, exp.Union) and id(body.expression) in inside
