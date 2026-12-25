@@ -14,9 +14,12 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Query, Request, Response
 from phlo.assistant import (
+    Answerer,
     Assistant,
     AssistantNotReady,
+    answerer_of,
     assistant_settings,
+    chat_is_chosen,
     configured_assistant,
     ready_assistant,
 )
@@ -64,15 +67,27 @@ class LastTry(WireModel):
     why: str | None
 
 
+class ChatState(WireModel):
+    """Who answers in the chat."""
+
+    ready: bool
+    why: str | None
+    model: str | None
+    where: str | None
+    last: LastTry | None
+
+
 class AssistantState(WireModel):
     env: Environment
     enabled: bool
     # It can be asked now. When it is turned on and cannot, why it cannot.
     ready: bool
     why: str | None
+    # The model that writes SQL and drafts.
     model: str
-    sql_model: str | None
-    # Who gets to see what is asked, as people call them.
+    # None when the project has nobody for the chat.
+    chat: ChatState | None
+    # Who gets to see what is asked of the writer, as people call them.
     where: str | None
     stays_here: bool
     shows_rows: bool
@@ -133,6 +148,12 @@ class NewAsk(WireModel):
         if needed and getattr(self, needed) is None:
             raise ValueError(f"A question of kind {self.kind} needs {needed}.")
         return self
+
+
+class TryOut(WireModel):
+    """Which model to try: the one that writes SQL and drafts, or the one of the chat."""
+
+    chat: bool = False
 
 
 class AskView(WireModel):
@@ -239,16 +260,34 @@ async def v1_assistant(request: Request, env: Environment = Query()) -> Assistan
             why = str(exc)
         since = month_start(datetime.now(UTC))
         used = store.used_since(since) if settings.enabled else Use(0, 0, 0)
-        last = store.last_try(settings.provider, settings.model) if settings.enabled else None
+
+        def last_try(who: Answerer | None) -> LastTry | None:
+            last = store.last_try(who.name, who.model) if who and settings.enabled else None
+            if last is None:
+                return None
+            return LastTry(
+                at=last.finished_at or last.asked_at, works=last.state == "done", why=last.why
+            )
+
+        chat = None
+        if settings.enabled and chat_is_chosen(settings):
+            who = assistant.chat if assistant else None
+            chat = ChatState(
+                ready=who is not None,
+                why=assistant.chat_lacks if assistant else why,
+                model=who.model if who else None,
+                where=who.where if who else None,
+                last=last_try(who),
+            )
         return AssistantState(
             env=env,
             enabled=settings.enabled,
             ready=settings.enabled and assistant is not None,
             why=why if settings.enabled else None,
             model=settings.model,
-            sql_model=settings.sql_model or None,
-            where=assistant.where if assistant else None,
-            stays_here=assistant.stays_here if assistant else True,
+            chat=chat,
+            where=assistant.writer.where if assistant else None,
+            stays_here=assistant.writer.stays_here if assistant else True,
             shows_rows=settings.show_rows,
             shows_errors=settings.show_errors,
             shows_logs=settings.show_logs,
@@ -259,11 +298,7 @@ async def v1_assistant(request: Request, env: Environment = Query()) -> Assistan
                 people=used.people,
             ),
             answer_seconds=store.answer_seconds(since) if settings.enabled else None,
-            last=LastTry(
-                at=last.finished_at or last.asked_at, works=last.state == "done", why=last.why
-            )
-            if last
-            else None,
+            last=last_try(assistant.writer if assistant else None),
         )
 
     return await asyncio.to_thread(look)
@@ -276,6 +311,8 @@ async def v1_assistant_ask(
     """Ask the model for something. Nothing is saved or run for it."""
     auth = require_scope(request, "lakehouse:read")
     assistant = await asyncio.to_thread(_ready)
+    if body.kind == "chat":
+        _chat_of(assistant)
     chat = (body.chat or uuid4().hex) if body.kind == "chat" else None
     earlier: list[Ask] = []
     if body.chat:
@@ -289,11 +326,26 @@ async def v1_assistant_ask(
 
 
 @router.post("/assistant/test", response_model=AskView, status_code=202)
-async def v1_assistant_test(request: Request, env: Environment = Query()) -> dict[str, Any]:
-    """Ask the model one short question, to see that it answers. It need not be turned on."""
+async def v1_assistant_test(
+    request: Request, body: TryOut | None = None, env: Environment = Query()
+) -> dict[str, Any]:
+    """Ask one short question of the model that writes SQL and drafts, or of the one that chats.
+
+    Ask phlo need not be turned on.
+    """
     auth = require_scope(request, "admin")
     assistant = await asyncio.to_thread(_ready, on=False)
-    return await _begin(request, env, "test", {}, assistant, auth, None, [])
+    given = (body or TryOut()).model_dump()
+    return await _begin(request, env, "test", given, assistant, auth, None, [])
+
+
+def _chat_of(assistant: Assistant) -> Answerer:
+    if assistant.chat is None:
+        raise ConflictError(
+            assistant.chat_lacks
+            or "The chat needs a hosted model. An admin can choose one in Settings."
+        )
+    return assistant.chat
 
 
 async def _begin(
@@ -309,6 +361,8 @@ async def _begin(
     _target(request, env)
     enforce_rate_limit(auth["subject"], "assistant.ask")
     person, store = _person(request), _store()
+    chats = kind == "chat" or given.get("chat") is True
+    who = _chat_of(assistant) if chats else assistant.writer
 
     def write() -> str:
         store.tidy(assistant.settings.keep_days)
@@ -324,8 +378,8 @@ async def _begin(
             role=CURRENT_ROLE.get(),
             chat=chat,
             given=given,
-            provider=assistant.settings.provider,
-            model=assistant.model,
+            provider=who.name,
+            model=who.model,
         )
         audit_operation(
             operation="assistant.ask",
@@ -335,8 +389,8 @@ async def _begin(
             payload={
                 "env": env,
                 "kind": kind,
-                "provider": assistant.settings.provider,
-                "model": assistant.model,
+                "provider": who.name,
+                "model": who.model,
             },
         )
         return ask
@@ -433,17 +487,19 @@ async def v1_assistant_record(
 
 
 @router.get("/assistant/models", response_model=ModelNames)
-async def v1_assistant_models(request: Request, env: Environment = Query()) -> ModelNames:
-    """The models that the chosen provider has."""
+async def v1_assistant_models(
+    request: Request, env: Environment = Query(), chat: bool = Query(default=False)
+) -> ModelNames:
+    """The models of the provider that writes SQL and drafts, or of the one that chats."""
 
-    def look() -> Assistant:
+    def look() -> Answerer:
         root = project_root()
-        return configured_assistant(root, assistant_settings(root), model_needed=False)
+        return answerer_of(root, assistant_settings(root), chat=chat, model_needed=False)
 
     try:
-        assistant = await asyncio.to_thread(look)
+        who = await asyncio.to_thread(look)
         async with asyncio.timeout(15):
-            return ModelNames(items=await assistant.provider.models(assistant.endpoint), why=None)
+            return ModelNames(items=await who.provider.models(who.endpoint), why=None)
     except (AssistantNotReady, ModelUnavailable) as exc:
         return ModelNames(items=[], why=str(exc))
     except TimeoutError:

@@ -29,7 +29,7 @@ import { useAsk } from '@/lib/use-ask'
 import { useRead } from '@/lib/use-read'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
-import { answersFrom, useAssistant } from '@/components/ask/assistant'
+import { useAssistant } from '@/components/ask/assistant'
 import { SqlText } from '@/components/ask/sql-text'
 import { Markdown } from '@/components/notebooks/markdown'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -95,7 +95,7 @@ function usePageAbout(): { about: AskAbout; name: string } | null {
 }
 
 export function ChatPanel() {
-  const { env, state, ready, shows, open, setOpen } = useAssistant()
+  const { env, state, shows, open, setOpen } = useAssistant()
   React.useEffect(() => {
     if (!shows) return
     const onKey = (event: KeyboardEvent) => {
@@ -121,13 +121,15 @@ export function ChatPanel() {
         open ? 'flex' : 'hidden',
       )}
     >
-      {ready ? (
+      {state?.chat?.ready ? (
         <Chat key={env} env={env} open={open} onClose={() => setOpen(false)} />
       ) : (
         <>
           <Top onClose={() => setOpen(false)} />
           <div className="flex flex-col gap-2 p-3 text-[13px]">
-            <Notice tone="warn">{state?.why ?? 'It cannot answer now.'}</Notice>
+            <Notice tone="warn">
+              {state?.chat?.why ?? 'It cannot answer now.'}
+            </Notice>
             <Link
               to="/settings"
               search={{ env, show: 'assistant' }}
@@ -625,7 +627,10 @@ function Composer({
         </div>
       </div>
       <p className="m-0 px-1 pt-1.5 text-xs text-muted-foreground">
-        Answers come from {answersFrom(state)}. Check what matters.
+        {state?.chat?.model
+          ? `Answers come from ${state.chat.model} at ${state.chat.where}. `
+          : null}
+        Check what matters.
       </p>
     </form>
   )
@@ -699,7 +704,7 @@ function Earlier({
   )
 }
 
-/** Opens the chat from the menu. It shows only when an admin turned it on. */
+/** Opens the chat from the menu. It shows only when an admin chose who answers there. */
 export function AskButton() {
   const { shows, open, setOpen } = useAssistant()
   return shows ? (

@@ -29,7 +29,12 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     open: true,
     setOpen: vi.fn(),
     chosen: { table: 'sales' },
-    state: { model: 'small', stays_here: true, shows_rows: false },
+    state: {
+      model: 'small',
+      stays_here: true,
+      shows_rows: false,
+      chat: { ready: true, why: null, model: 'large', where: 'Claude' },
+    },
     sql: { current: '' },
   },
 }))

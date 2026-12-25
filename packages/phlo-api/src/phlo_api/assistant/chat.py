@@ -1,7 +1,8 @@
 """Ask phlo: questions about the lakehouse, answered from what phlo knows of it.
 
 The model may look things up, as the person who asks, and nothing else. It never
-runs a query and never changes anything.
+runs a query and never changes anything. A hosted model talks, and the project's
+own writer of SQL writes the queries.
 """
 
 from __future__ import annotations
@@ -285,7 +286,12 @@ async def answer(asking: Asking) -> dict[str, Any]:
         if asking.said and not asking.said.endswith("\n"):
             asking.said += "\n\n"
         answered = await asking.ask(
-            task, turns, tools=allowed, no_more_calls=round_ == _MOST_ROUNDS - 1, aloud=True
+            task,
+            turns,
+            chat=True,
+            tools=allowed,
+            no_more_calls=round_ == _MOST_ROUNDS - 1,
+            aloud=True,
         )
         if not answered.turn.calls:
             break

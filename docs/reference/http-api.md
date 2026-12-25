@@ -91,9 +91,9 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/assistant/chats` | Your own chats, the one you last wrote in first. |
 | `DELETE /api/v1/assistant/chats/{chat_id}` | Take a chat out of your list. What was asked stays in the project's record. |
 | `GET /api/v1/assistant/chats/{chat_id}` | One of your own chats. |
-| `GET /api/v1/assistant/models` | The models that the chosen provider has. |
+| `GET /api/v1/assistant/models` | The models of the provider that writes SQL and drafts, or of the one that chats. |
 | `GET /api/v1/assistant/record` | Who asked what, which model answered, and exactly what it was sent. |
-| `POST /api/v1/assistant/test` | Ask the model one short question, to see that it answers. It need not be turned on. |
+| `POST /api/v1/assistant/test` | Ask one short question of the model that writes SQL and drafts, or of the one that chats. |
 
 ### authoring
 

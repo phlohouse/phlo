@@ -25,15 +25,11 @@ function many(value: number) {
   return number(value)
 }
 
-function how(state: AssistantState, busy: boolean) {
+type One = Pick<AssistantState, 'ready' | 'why' | 'last'>
+
+function how({ ready, last }: One, busy: boolean) {
   if (busy) return 'Trying it…'
-  if (!state.ready)
-    return state.enabled ? (
-      <span className="text-bad-text">Not ready</span>
-    ) : (
-      'Off'
-    )
-  const { last } = state
+  if (!ready) return <span className="text-bad-text">Not ready</span>
   if (!last) return 'Not tried yet'
   const when = ago(last.at, new Date().toISOString())
   return last.works ? (
@@ -43,36 +39,83 @@ function how(state: AssistantState, busy: boolean) {
   )
 }
 
-const lastTrouble = ({ last }: AssistantState) =>
-  last && !last.works ? last.why : null
+const troubleOf = ({ why, last }: One) =>
+  why ?? (last && !last.works ? last.why : null)
 
-function whereTo({ where, stays_here }: AssistantState) {
+/** Who gets to see what people ask. */
+function whereTo({ where, stays_here, chat }: AssistantState) {
   if (!where) return 'Nothing goes anywhere until it is ready.'
-  return `What people ask goes to ${where}, ${stays_here ? 'and nowhere else' : 'outside your lakehouse'}.`
+  const outside = 'outside your lakehouse'
+  if (!stays_here && chat?.where === where)
+    return `What people ask goes to ${where}, ${outside}.`
+  const sql = `Questions for SQL and drafts go to ${where}, ${stays_here ? 'and nowhere else' : outside}.`
+  if (!chat)
+    return `${sql} There is no chat: that needs a company’s model, which you can choose below.`
+  return chat.where ? `${sql} The chat goes to ${chat.where}, ${outside}.` : sql
 }
 
-/** How the model does now. It is tried by itself when another one was chosen. */
-export function AssistantNow({ env }: { env: Env }) {
+type Which = 'writer' | 'chat'
+
+/** Tries the models, and by itself one that was just chosen. */
+function useTries(env: Env, state: AssistantState | null) {
   const router = useRouter()
-  const read = useRead(['assistant-now', env], () =>
-    getAssistant({ data: { env } }),
-  )
-  const asking = useAsk(env)
-  const { run } = asking
-  const state = read.value
-  const attempt = async () => {
-    await run(() => testAssistant({ data: { env } }))
+  const { run, trouble } = useAsk(env)
+  const [now, setNow] = React.useState<Which | null>(null)
+  const start = async (which: Array<Which>) => {
+    for (const one of which) {
+      setNow(one)
+      await run(() => testAssistant({ data: { env, chat: one === 'chat' } }))
+    }
+    setNow(null)
     await router.invalidate()
   }
-  const untried = state?.ready && !state.last ? state.model : null
+  const ready: Array<Which> = []
+  if (state?.ready) ready.push('writer')
+  if (state?.chat?.ready) ready.push('chat')
+  const fresh = ready.filter(
+    (one) => !(one === 'chat' ? state?.chat : state)?.last,
+  )
+  const untried = fresh.length
+    ? JSON.stringify([fresh, state?.model, state?.chat?.model])
+    : null
   const tried = React.useRef<string | null>(null)
-  const latest = React.useRef(attempt)
-  latest.current = attempt
+  const latest = React.useRef(() => start(fresh))
+  latest.current = () => start(fresh)
   React.useEffect(() => {
     if (!untried || tried.current === untried) return
     tried.current = untried
     void latest.current()
   }, [untried])
+  return { now, ready, trouble, start: () => void start(ready) }
+}
+
+/** What is wrong with either of them. When both lack the same, it says so once. */
+function troublesOf(state: AssistantState, trouble: string | null) {
+  const { chat } = state
+  const found = [
+    ['SQL and drafts', troubleOf(state)],
+    ['Chat', chat && state.ready ? troubleOf(chat) : null],
+  ]
+    .filter(([, why]) => why)
+    .map(([who, why]) => `${who}: ${why}`)
+  return found.length || !trouble ? found : [trouble]
+}
+
+function askedBy({ used, answer_seconds }: AssistantState) {
+  if (!used.asks) return 'Nobody yet'
+  const who = `${counted(used.people, 'person', 'people')}, ${counted(used.asks, 'time')}`
+  return answer_seconds === null
+    ? who
+    : `${who}, answered in ${span(answer_seconds)}`
+}
+
+/** How the models do now. */
+export function AssistantNow({ env }: { env: Env }) {
+  const read = useRead(['assistant-now', env], () =>
+    getAssistant({ data: { env } }),
+  )
+  const state = read.value
+  const tries = useTries(env, state)
   if (read.error)
     return (
       <Notice tone="bad" strip data-check="unread">
@@ -80,38 +123,27 @@ export function AssistantNow({ env }: { env: Env }) {
       </Notice>
     )
   if (!state?.enabled) return null
-  const { used } = state
-  const why = asking.trouble ?? state.why ?? lastTrouble(state)
+  const { used, chat } = state
   return (
     <div className="@container shrink-0">
       <FactStrip
         items={[
-          ['Now', how(state, asking.busy)],
-          [
-            'Answers in',
-            state.answer_seconds === null
-              ? 'Not known yet'
-              : span(state.answer_seconds),
-          ],
+          ['SQL and drafts', how(state, tries.now === 'writer')],
+          ['Chat', chat ? how(chat, tries.now === 'chat') : 'None'],
           [
             'Used this month',
             used.limit
               ? `${many(used.tokens)} of ${many(used.limit)} tokens`
               : `${many(used.tokens)} tokens`,
           ],
-          [
-            'Asked by',
-            used.asks
-              ? `${counted(used.people, 'person', 'people')}, ${counted(used.asks, 'time')}`
-              : 'Nobody yet',
-          ],
+          ['Asked by', askedBy(state)],
         ]}
       />
-      {why ? (
-        <Notice tone="bad" strip className="border-t-0">
-          {why}
+      {troublesOf(state, tries.trouble).map((trouble) => (
+        <Notice key={trouble} tone="bad" strip className="border-t-0">
+          {trouble}
         </Notice>
-      ) : null}
+      ))}
       <ListPad className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-text-2">
         <span className="min-w-0 flex-1 basis-60">{whereTo(state)}</span>
         <Link
@@ -124,8 +156,8 @@ export function AssistantNow({ env }: { env: Env }) {
         <ActionButton
           operation="v1_assistant_test"
           variant="outline"
-          disabled={asking.busy || state.why !== null}
-          onClick={() => void attempt()}
+          disabled={tries.now !== null || !tries.ready.length}
+          onClick={tries.start}
         >
           Try it now
         </ActionButton>
@@ -135,14 +167,15 @@ export function AssistantNow({ env }: { env: Env }) {
 }
 
 /** Where the key goes. The key itself never shows on a page. */
-export function KeyRow({ env }: { env: Env }) {
+export function KeyRow({ env, chat = false }: { env: Env; chat?: boolean }) {
   return (
     <li className="grid min-h-11 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1.5 border-b border-line-soft px-3 py-1.5 text-[13px] sm:grid-cols-[minmax(0,1fr)_240px]">
       <span className="min-w-0">
         <span className="block font-medium">Its key</span>
         <span className="block text-[12.5px] leading-snug text-muted-foreground">
-          PHLO_ASSISTANT_KEY, among the project’s passwords. A model that you
-          run often needs none.
+          {chat
+            ? 'PHLO_ASSISTANT_CHAT_KEY, among the project’s passwords.'
+            : 'PHLO_ASSISTANT_KEY, among the project’s passwords. A model that you run often needs none.'}
         </span>
       </span>
       <span className="flex sm:justify-end">
@@ -158,10 +191,15 @@ export function KeyRow({ env }: { env: Env }) {
   )
 }
 
-export function useModelNames(env: Env, shows: boolean, saved: boolean) {
+export function useModelNames(
+  env: Env,
+  chat: boolean,
+  shows: boolean,
+  saved: boolean,
+) {
   const read = useRead(
-    ['assistant-models', env],
-    () => getModelNames({ data: { env } }),
+    ['assistant-models', env, chat],
+    () => getModelNames({ data: { env, chat } }),
     shows && saved,
   )
   return saved ? (read.value?.items ?? []) : []

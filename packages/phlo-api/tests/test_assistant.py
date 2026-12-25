@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from phlo.assistant import Assistant
+from phlo.assistant import Answerer, Assistant
 from phlo.capabilities import ModelProviderSpec, clear_capabilities, register_capability
 from phlo.capabilities.model_providers import (
     ModelAnswer,
@@ -62,6 +62,8 @@ class Model:
     title: str = "Stand-in"
     address: str | None = None
     needs_key: bool = False
+    # Where each question went, with the key that went along.
+    went: list[tuple[str, str | None]] = field(default_factory=list)
 
     async def models(self, endpoint: ModelEndpoint) -> list[str]:
         return ["one", "two"]
@@ -70,6 +72,7 @@ class Model:
         self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
     ) -> ModelAnswer:
         self.asked.append(question)
+        self.went.append((endpoint.address, endpoint.key))
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
@@ -89,6 +92,24 @@ class Model:
                 for text in (item.task, *(turn.text for turn in item.turns))
             ]
         )
+
+
+@dataclass
+class Hosted:
+    """A company's model. It answers through a stand-in that a test already has."""
+
+    held: Model
+    title: str = "Hosted"
+    address: str | None = "https://hosted/v1"
+    needs_key: bool = False
+
+    async def models(self, endpoint: ModelEndpoint) -> list[str]:
+        return ["talker"]
+
+    async def ask(
+        self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
+    ) -> ModelAnswer:
+        return await self.held.ask(endpoint, question, on_text)
 
 
 @dataclass
@@ -150,9 +171,7 @@ def ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[s
     def run(
         job: Callable[[Asking], Any], model: Model, looks: Looks | None = None, **given: Any
     ) -> dict[str, Any]:
-        settings = AssistantConfig(
-            enabled=True, model="words", **given.pop("settings", {"sql_model": "sql"})
-        )
+        settings = AssistantConfig(enabled=True, model="writer", **given.pop("settings", {}))
         store = AskStore(tmp_path)
         ask_id = store.begin(
             env="dev",
@@ -166,7 +185,11 @@ def ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[s
         )
         asking = Asking(
             id=ask_id,
-            assistant=Assistant(settings, model, ModelEndpoint("http://model/v1")),
+            assistant=Assistant(
+                settings,
+                Answerer("own", model, ModelEndpoint("http://model/v1"), "writer"),
+                Answerer("hosted", model, ModelEndpoint("http://chat/v1"), "talker"),
+            ),
             lookups=looks or Looks(),  # ty: ignore[invalid-argument-type]  # reason: a stand-in for the API
             store=store,
             given=given,
@@ -226,7 +249,7 @@ def test_an_object_is_found_in_what_a_model_writes() -> None:
 # -- SQL -----------------------------------------------------------------------------------
 
 
-def test_sql_comes_from_the_sql_model_and_is_checked(ask: Callable[..., Any]) -> None:
+def test_sql_comes_from_the_writer_and_is_checked(ask: Callable[..., Any]) -> None:
     model = Model(
         [
             "Sales.\n```sql\nselect city, sum(revenue) as sold from gold.daily_sales group by city\n```"
@@ -236,7 +259,7 @@ def test_sql_comes_from_the_sql_model_and_is_checked(ask: Callable[..., Any]) ->
     assert found["note"] == "Sales."
     assert found["problem"] is None
     assert found["tables"] == ["gold.daily_sales"]
-    assert model.asked[0].model == "sql"
+    assert model.asked[0].model == "writer"
     assert "Today is" not in model.seen
     assert "revenue DECIMAL  -- What customers paid." in model.seen
 
@@ -823,6 +846,7 @@ def model() -> Iterator[Model]:
     held = Model()
     clear_capabilities("model_provider")
     register_capability("model_provider", ModelProviderSpec(name="own", provider=held))
+    register_capability("model_provider", ModelProviderSpec(name="hosted", provider=Hosted(held)))
     yield held
     clear_capabilities("model_provider")
 
@@ -838,7 +862,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     async def says_hello(asking: Asking) -> dict[str, Any]:
         turns = [*asking.earlier, ModelTurn("person", asking.given["text"])]
-        await asking.ask("Be nice.", turns, aloud=True)
+        await asking.ask("Be nice.", turns, chat=True, aloud=True)
         return {"queries": []}
 
     monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "chat": says_hello})
@@ -847,7 +871,14 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _configure(root: Path, **more: Any) -> None:
-    settings = {"enabled": True, "address": "http://model/v1", "model": "words", **more}
+    settings = {
+        "enabled": True,
+        "address": "http://model/v1",
+        "model": "words",
+        "chat_provider": "hosted",
+        "chat_model": "talker",
+        **more,
+    }
     (root / "phlo.yaml").write_text(json.dumps({"name": "shop", "assistant": settings}))
 
 
@@ -908,6 +939,50 @@ def test_a_chat_goes_on_and_stays_with_its_person(viewer: TestClient, model: Mod
     assert viewer.get(chat_url).status_code == 404
 
 
+def test_sql_needs_nobody_for_the_chat(
+    viewer: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def writes(asking: Asking) -> dict[str, Any]:
+        await asking.ask("Write SQL.", [ModelTurn("person", asking.given["text"])])
+        return {}
+
+    monkeypatch.setattr(work, "_JOBS", {**work._JOBS, "sql": writes})
+    monkeypatch.setenv("PHLO_ASSISTANT_KEY", "mine")
+    monkeypatch.setenv("PHLO_ASSISTANT_CHAT_KEY", "theirs")
+    asks = "/api/v1/assistant/asks?env=dev"
+    model.replies = ["Hello.", "select 1", "select 1"]
+    _finished(viewer, viewer.post(asks, json={"kind": "chat", "text": "Hi"}))
+    _finished(viewer, viewer.post(asks, json={"kind": "sql", "text": "One"}))
+    # Each key goes only to the company or server that it is for.
+    assert model.went == [("https://hosted/v1", "theirs"), ("http://model/v1", "mine")]
+    assert [question.model for question in model.asked] == ["talker", "words"]
+    state = viewer.get("/api/v1/assistant?env=dev").json()
+    assert (state["model"], state["where"], state["last"]["works"]) == (
+        "words",
+        "your own server",
+        True,
+    )
+    assert (state["chat"]["model"], state["chat"]["where"], state["chat"]["last"]["works"]) == (
+        "talker",
+        "Hosted",
+        True,
+    )
+
+    _configure(project, chat_provider="", chat_model="")
+    state = viewer.get("/api/v1/assistant?env=dev").json()
+    assert (state["ready"], state["chat"]) == (True, None)
+    refused = viewer.post(asks, json={"kind": "chat", "text": "Hi"})
+    assert refused.status_code == 409
+    assert "needs a hosted model" in refused.text
+    done = _finished(viewer, viewer.post(asks, json={"kind": "sql", "text": "One"}))
+    assert done["state"] == "done"
+
+    _configure(project, chat_provider="own")
+    state = viewer.get("/api/v1/assistant?env=dev").json()
+    assert (state["ready"], state["chat"]["ready"]) == (True, False)
+    assert "needs a hosted model" in state["chat"]["why"]
+
+
 def test_why_there_is_no_answer(viewer: TestClient, model: Model) -> None:
     model.replies = [
         ModelUnavailable("Nothing answers at http://model/v1."),
@@ -935,12 +1010,16 @@ def test_admins_try_it_and_see_who_asked_what(
         for method, path in (("POST", "test"), ("GET", "record"), ("GET", "models")):
             answer = client.request(method, f"/api/v1/assistant/{path}?env=dev")
             assert answer.status_code == 403, path
-    model.replies = ["Yes."]
+    model.replies = ["Yes.", "Yes."]
     with authenticated_client("admin") as client:
         now = _finished(client, client.post("/api/v1/assistant/test?env=dev"))
         assert now["state"] == "done"
-        assert client.get("/api/v1/assistant/models?env=dev").json()["items"] == ["one", "two"]
-        (item,) = client.get("/api/v1/assistant/record?env=dev").json()["items"]
+        now = _finished(client, client.post("/api/v1/assistant/test?env=dev", json={"chat": True}))
+        assert (now["state"], now["model"]) == ("done", "talker")
+        names = "/api/v1/assistant/models?env=dev"
+        assert client.get(names).json()["items"] == ["one", "two"]
+        assert client.get(f"{names}&chat=true").json()["items"] == ["talker"]
+        (_, item) = client.get("/api/v1/assistant/record?env=dev").json()["items"]
     assert (item["person"], item["model"], item["read"]) == ("test:admin", "words", 100)
     assert item["sent"][0]["turns"] == [{"who": "person", "text": "Are you there?"}]
 

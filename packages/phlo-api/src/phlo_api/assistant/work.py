@@ -42,14 +42,12 @@ _LONGEST_REMEMBERED = 4000
 
 async def _test(asking: Asking) -> dict[str, Any]:
     """One short question, to see that the model answers."""
-    models = {asking.assistant.model, asking.assistant.sql_model}
-    for sql in (False, True)[: len(models)]:
-        await asking.ask(
-            "You are being tried out. Answer with one word.",
-            [ModelTurn("person", "Are you there?")],
-            sql=sql,
-            longest=2000,
-        )
+    await asking.ask(
+        "You are being tried out. Answer with one word.",
+        [ModelTurn("person", "Are you there?")],
+        chat=asking.given.get("chat") is True,
+        longest=2000,
+    )
     return {}
 
 

@@ -419,12 +419,28 @@ function Groups({
   onDraft: (draft: Draft) => void
 }) {
   const provider = rows.find((row) => row.id === 'assistant.provider')
+  const chatter = rows.find((row) => row.id === 'assistant.chat_provider')
+  const shows = (id: string) => shown.some((row) => row.id === id)
+  // What a provider has is known once it is saved who that is.
+  const saved = (...ids: Array<string>) => !ids.some((id) => id in draft)
   const models = useModelNames(
     env,
-    shown.some((row) => row.id === 'assistant.model'),
-    // What a provider has is known once it is saved who that is.
-    !['assistant.provider', 'assistant.address'].some((id) => id in draft),
+    false,
+    shows('assistant.model'),
+    saved('assistant.provider', 'assistant.address'),
   )
+  const chatModels = useModelNames(
+    env,
+    true,
+    shows('assistant.chat_model'),
+    saved('assistant.chat_provider'),
+  )
+  const names: Partial<Record<string, Array<string>>> = {
+    'assistant.model': models,
+    'assistant.chat_model': chatModels,
+  }
+  const talks = chatter ? valueOf(chatter, draft) : ''
+  const chatHasKey = talks && provider && talks !== valueOf(provider, draft)
   if (!shown.length && rows.length)
     return (
       <ListPad>
@@ -449,14 +465,11 @@ function Groups({
                 rows={rows}
                 row={row}
                 draft={draft}
-                suggestions={
-                  ['assistant.model', 'assistant.sql_model'].includes(row.id)
-                    ? models
-                    : undefined
-                }
+                suggestions={names[row.id]}
                 onChoose={(value) => onDraft(choose(rows, draft, row, value))}
               />
               {row === provider ? <KeyRow env={env} /> : null}
+              {row === chatter && chatHasKey ? <KeyRow env={env} chat /> : null}
             </React.Fragment>
           ))}
         </ul>

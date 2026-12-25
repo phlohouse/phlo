@@ -8,8 +8,11 @@ It is off until a project turns it on::
       address: http://localhost:11434/v1
       model: qwen3.5:9b
 
-``provider`` is an installed ``model_provider`` capability. A key, where one is
-needed, is the project secret ``PHLO_ASSISTANT_KEY`` and never in ``phlo.yaml``.
+``provider`` is an installed ``model_provider`` capability. It writes SQL and
+drafts. The chat takes a hosted provider: ``chat_provider``, or ``provider`` when
+that is a hosted one. A key, where one is needed, is the project secret
+``PHLO_ASSISTANT_KEY``, or ``PHLO_ASSISTANT_CHAT_KEY`` for a ``chat_provider`` of
+its own, and never in ``phlo.yaml``.
 """
 
 from __future__ import annotations
@@ -20,13 +23,14 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from phlo.capabilities.model_providers import ModelEndpoint, ModelProvider
+from phlo.capabilities.model_providers import ModelEndpoint, ModelProvider, is_hosted
 from phlo.capabilities.specs import ModelProviderSpec
 from phlo.config.project_file import read_project_document
 from phlo.config.secret_references import SecretReferenceError, project_secret_lookup
 from phlo.config_schema import AssistantConfig
 
 KEY = "PHLO_ASSISTANT_KEY"
+CHAT_KEY = "PHLO_ASSISTANT_CHAT_KEY"
 
 
 class AssistantNotReady(RuntimeError):
@@ -34,32 +38,37 @@ class AssistantNotReady(RuntimeError):
 
 
 @dataclass(frozen=True)
-class Assistant:
-    """The model of a project, ready to be asked."""
+class Answerer:
+    """One model of one provider, ready to be asked."""
 
-    settings: AssistantConfig
+    # As the settings call the provider.
+    name: str
     provider: ModelProvider
     endpoint: ModelEndpoint
-
-    @property
-    def model(self) -> str:
-        """The model that answers in words."""
-        return self.settings.model
-
-    @property
-    def sql_model(self) -> str:
-        """The model that writes SQL."""
-        return self.settings.sql_model or self.settings.model
+    model: str
 
     @property
     def stays_here(self) -> bool:
         """Whether questions go to a server of the project's own."""
-        return self.provider.address is None
+        return not is_hosted(self.provider)
 
     @property
     def where(self) -> str:
         """Who gets to see the questions."""
         return "your own server" if self.stays_here else self.provider.title
+
+
+@dataclass(frozen=True)
+class Assistant:
+    """The models of a project, ready to be asked."""
+
+    settings: AssistantConfig
+    # Writes SQL and drafts.
+    writer: Answerer
+    # Answers in the chat. None when the project has nobody for that, or it lacks something.
+    chat: Answerer | None = None
+    # What the chat lacks, when the project did choose who answers there.
+    chat_lacks: str | None = None
 
 
 def installed_providers() -> list[ModelProviderSpec]:
@@ -103,36 +112,68 @@ def _from_here(address: str) -> str:
 
 
 def ready_assistant(root: Path) -> Assistant:
-    """The project's model. Raises :class:`AssistantNotReady` with what is missing."""
+    """The project's models. Raises :class:`AssistantNotReady` with what is missing."""
     settings = assistant_settings(root)
     if not settings.enabled:
         raise AssistantNotReady("Ask phlo is off. An admin can turn it on in Settings.")
     return configured_assistant(root, settings)
 
 
-def configured_assistant(
-    root: Path, settings: AssistantConfig, *, model_needed: bool = True
-) -> Assistant:
-    """The model that these settings describe, on or off."""
-    providers = {spec.name: spec.provider for spec in installed_providers()}
-    provider = providers.get(settings.provider)
+def configured_assistant(root: Path, settings: AssistantConfig) -> Assistant:
+    """The models that these settings describe, on or off."""
+    writer = answerer_of(root, settings)
+    if not chat_is_chosen(settings):
+        return Assistant(settings, writer)
+    try:
+        return Assistant(settings, writer, answerer_of(root, settings, chat=True))
+    except AssistantNotReady as exc:
+        return Assistant(settings, writer, chat_lacks=str(exc))
+
+
+def chat_is_chosen(settings: AssistantConfig) -> bool:
+    """Whether these settings have somebody for the chat, ready or not."""
+    if settings.chat_provider:
+        return True
+    provider = _provider(settings.provider)
+    return provider is not None and is_hosted(provider)
+
+
+def _provider(name: str) -> ModelProvider | None:
+    return next((spec.provider for spec in installed_providers() if spec.name == name), None)
+
+
+def answerer_of(
+    root: Path, settings: AssistantConfig, *, chat: bool = False, model_needed: bool = True
+) -> Answerer:
+    """Who writes SQL and drafts, or answers in the chat. Raises :class:`AssistantNotReady`."""
+    name = (settings.chat_provider if chat else "") or settings.provider
+    setting = "assistant.chat_provider" if chat and settings.chat_provider else "assistant.provider"
+    provider = _provider(name)
     if provider is None:
-        known = ", ".join(sorted(providers)) or "none"
+        known = ", ".join(sorted(spec.name for spec in installed_providers())) or "none"
         raise AssistantNotReady(
-            f"No installed package provides assistant.provider {settings.provider!r} "
-            f"(installed: {known})."
+            f"No installed package provides {setting} {name!r} (installed: {known})."
+        )
+    if chat and not is_hosted(provider):
+        raise AssistantNotReady(
+            "The chat needs a hosted model, such as one from OpenAI or Anthropic."
         )
     address = provider.address or _from_here(settings.address)
     if not address:
         raise AssistantNotReady("Settings do not say yet where the model's server is.")
-    if model_needed and not settings.model:
-        raise AssistantNotReady("Settings do not say yet which model answers.")
+    same = name == settings.provider
+    model = (settings.chat_model if chat else "") or (settings.model if same else "")
+    if model_needed and not model:
+        who = "answers in the chat" if chat else "writes SQL and drafts"
+        raise AssistantNotReady(f"Settings do not say yet which model {who}.")
+    # A key only ever goes to the provider that it was saved for.
+    secret = KEY if same else CHAT_KEY
     try:
-        key = project_secret_lookup(root)(KEY)
+        key = project_secret_lookup(root)(secret)
     except SecretReferenceError as exc:
         raise AssistantNotReady("The key for the model could not be read.") from exc
     if provider.needs_key and not key:
         raise AssistantNotReady(
-            f"{provider.title} needs a key. Save it as {KEY} in Passwords and keys."
+            f"{provider.title} needs a key. Save it as {secret} in Passwords and keys."
         )
-    return Assistant(settings, provider, ModelEndpoint(address=address, key=key))
+    return Answerer(name, provider, ModelEndpoint(address=address, key=key), model)

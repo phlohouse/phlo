@@ -8,13 +8,27 @@ const count = z.number().int().nonnegative()
 const inEnv = z.object({ env: environmentSchema })
 const one = inEnv.extend({ id: z.string().min(1).max(64) })
 
+const lastTrySchema = z
+  .object({ at: z.string(), works: z.boolean(), why: z.string().nullable() })
+  .nullable()
+
 const stateSchema = z.object({
   env: environmentSchema,
   enabled: z.boolean(),
   ready: z.boolean(),
   why: z.string().nullable(),
+  /** The model that writes SQL and drafts. */
   model: z.string(),
-  sql_model: z.string().nullable(),
+  /** Who answers in the chat, or null when the project has nobody for that. */
+  chat: z
+    .object({
+      ready: z.boolean(),
+      why: z.string().nullable(),
+      model: z.string().nullable(),
+      where: z.string().nullable(),
+      last: lastTrySchema,
+    })
+    .nullable(),
   where: z.string().nullable(),
   stays_here: z.boolean(),
   shows_rows: z.boolean(),
@@ -22,9 +36,7 @@ const stateSchema = z.object({
   shows_logs: z.boolean(),
   used: z.object({ tokens: count, limit: count, asks: count, people: count }),
   answer_seconds: z.number().nullable(),
-  last: z
-    .object({ at: z.string(), works: z.boolean(), why: z.string().nullable() })
-    .nullable(),
+  last: lastTrySchema,
 })
 
 const askSchema = z.object({
@@ -234,23 +246,26 @@ export const stopAsk = createServerFn({ method: 'POST' })
     ),
   )
 
+/** Which of the two models: the one that writes, or the one of the chat. */
+const ofOne = inEnv.extend({ chat: z.boolean() })
+
 /** Asks the model one short question, also while it is turned off for everybody else. */
 export const testAssistant = createServerFn({ method: 'POST' })
-  .validator(inEnv)
-  .handler(({ data: { env } }) =>
+  .validator(ofOne)
+  .handler(({ data: { env, chat } }) =>
     phloApi(`api/v1/assistant/test?${query({ env })}`, askSchema, {
       env,
-      method: 'POST',
+      body: { chat },
       timeoutMs: 30_000,
     }),
   )
 
 /** The models that the provider says it has, for people who may change the settings. */
 export const getModelNames = createServerFn({ method: 'GET' })
-  .validator(inEnv)
-  .handler(({ data: { env } }) =>
+  .validator(ofOne)
+  .handler(({ data: { env, chat } }) =>
     phloApi(
-      `api/v1/assistant/models?${query({ env })}`,
+      `api/v1/assistant/models?${query({ env, chat: String(chat) })}`,
       z.object({ items: z.array(z.string()), why: z.string().nullable() }),
       { env, timeoutMs: 30_000 },
     ),

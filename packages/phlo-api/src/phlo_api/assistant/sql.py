@@ -109,7 +109,7 @@ async def _written(
     sql, note, problem, repeats = "", "", None, []
     for left in reversed(range(_TRIES)):
         # In plain text, because a model that was made for SQL knows no other way to answer.
-        answer = await asking.ask(task, turns, sql=True, until=sql_is_there)
+        answer = await asking.ask(task, turns, until=sql_is_there)
         sql, note = read_sql(answer.turn.text)
         problem, repeats, wrong = await looked_over(asking, sql, dialect, tables)
         if words and not problem:
