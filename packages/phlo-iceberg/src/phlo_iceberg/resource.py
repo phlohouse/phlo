@@ -53,8 +53,10 @@ import json
 import re
 import tempfile
 from collections.abc import Callable, Collection, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from itertools import batched
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -122,6 +124,9 @@ def _as_int(value: object) -> int:
 
 _COMPACTION_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 DEFAULT_MAX_AFFECTED_OBJECTS = 1_000
+# Unreferenced files are deleted this many at a time, in parallel requests.
+_DELETE_BATCH = 1_000
+_DELETE_WORKERS = 16
 DEFAULT_MAX_AFFECTED_BYTES = 10 * 1024 * 1024 * 1024
 
 
@@ -136,8 +141,26 @@ def _validate_compaction_table_name(table_name: str) -> str:
     return ".".join(f'"{part}"' for part in parts)
 
 
+_ORPHAN_TOKEN_FIELDS = (
+    "operation",
+    "table_name",
+    "ref",
+    "catalog",
+    "retention_hours",
+    "candidate_files",
+)
+
+
 def _maintenance_plan_token(plan: dict[str, object]) -> str:
-    """Hash only plan fields that change the requested mutation."""
+    """Hash only plan fields that change the requested mutation.
+
+    Orphan cleanup deletes exactly its candidate files, so its token is made of
+    those: files that a writer adds meanwhile change neither the set nor the
+    proof that nothing live reaches it, which execute mode always reads anew.
+    The caller's limits are checked at execution, and are no part of the change.
+    """
+    if plan.get("operation") == "cleanup_orphan_files" and "candidate_files" in plan:
+        plan = {name: plan.get(name) for name in _ORPHAN_TOKEN_FIELDS}
     basis = json.loads(json.dumps(plan, sort_keys=True, default=str))
     for key in (
         "plan_token",
@@ -145,6 +168,8 @@ def _maintenance_plan_token(plan: dict[str, object]) -> str:
         "age_seconds",
         "retention_cutoff",
         "trino_boundary",
+        "max_affected_objects",
+        "max_affected_bytes",
     ):
         _remove_plan_field(basis, key)
     encoded = json.dumps(basis, sort_keys=True, separators=(",", ":")).encode()
@@ -335,7 +360,11 @@ def _retention_execute_refusal(
     plan_token = str(plan["plan_token"])
     if not catalog:
         return "catalog_required", "Execute mode requires an explicit catalog."
-    if expected_snapshot_id is None:
+    # A cleanup deletes the exact files its token names, proved unreachable by
+    # the plan just read. A commit in between does not matter to them, and a
+    # table without any snapshot can hold files a failed write left behind.
+    orphans = operation == "cleanup_orphan_files"
+    if expected_snapshot_id is None and not (orphans and plan.get("before_snapshot_id") is None):
         return (
             "snapshot_precondition_required",
             "Execute mode requires the snapshot observed by the plan.",
@@ -359,10 +388,10 @@ def _retention_execute_refusal(
             "deletion is refused.",
         )
     try:
-        expected = int(expected_snapshot_id)
+        expected = int(expected_snapshot_id) if expected_snapshot_id is not None else None
     except (TypeError, ValueError):
         return "invalid_snapshot_precondition", "expected_snapshot_id must be an integer."
-    if expected != plan.get("before_snapshot_id"):
+    if not orphans and expected != plan.get("before_snapshot_id"):
         return (
             "concurrent_change_detected",
             "The table changed after planning; obtain a fresh dry-run.",
@@ -2326,15 +2355,15 @@ class IcebergResource:
         if refusal is not None:
             code, message = refusal
             return block(code, message, retry_safe=code != "bounded_execution_unsupported")
-        expected = int(cast(int | str, expected_snapshot_id))
         if operation == "cleanup_orphan_files":
             return self._execute_orphan_cleanup(
                 table_name=table_name,
                 ref=ref,
                 plan=plan,
-                expected_snapshot_id=expected,
+                snapshot_id=cast(int | None, plan.get("before_snapshot_id")),
                 operation_id=operation_id,
             )
+        expected = int(cast(int | str, expected_snapshot_id))
         if not plan.get("candidate_snapshots"):
             return MaintenanceOperationResult(
                 operation=operation,
@@ -2371,15 +2400,15 @@ class IcebergResource:
         table_name: str,
         ref: str,
         plan: dict[str, Any],
-        expected_snapshot_id: int,
+        snapshot_id: int | None,
         operation_id: str | None,
     ) -> dict[str, object]:
         """Delete exactly the confirmed candidate files, all under the table's location.
 
-        The confirmation token already bound this fresh plan (candidates,
-        inventory digest, snapshot and catalog evidence), so nothing outside
-        the confirmed set is touched. Deleting unreferenced files is
-        idempotent, so a partial failure is safe to retry with a new plan.
+        The confirmation token already bound the candidates of this fresh plan,
+        whose evidence was checked, so nothing outside the confirmed set is
+        touched. Files go in batches of parallel requests. Deleting unreferenced
+        files is idempotent, so a partial failure is safe to retry with a new plan.
         """
         candidates = list(plan.get("candidate_files") or [])
         if not candidates:
@@ -2391,7 +2420,7 @@ class IcebergResource:
                 status=MaintenanceOperationState.NOOP,
                 accepted=True,
                 executed=False,
-                before_revision=expected_snapshot_id,
+                before_revision=snapshot_id,
                 planned=plan,
                 evidence={"before": _retention_state_evidence(plan)},
                 operation_id=operation_id,
@@ -2403,18 +2432,27 @@ class IcebergResource:
         deleted: list[str] = []
         failed: list[dict[str, str]] = []
         deleted_bytes = 0
-        for candidate in candidates:
+
+        def delete(candidate: dict[str, Any]) -> str | None:
+            """Delete one file and return why it could not be, if so."""
             path = str(candidate["path"])
             if not storage_path_key(path).startswith(owned):
-                failed.append({"path": path, "error": "outside the table location"})
-                continue
+                return "outside the table location"
             try:
                 table.io.delete(path)
             except Exception as exc:  # noqa: BLE001  # reason: report each file's outcome
-                failed.append({"path": path, "error": str(exc)})
-                continue
-            deleted.append(path)
-            deleted_bytes += _as_int(candidate.get("size_bytes"))
+                return str(exc) or type(exc).__name__
+            return None
+
+        with ThreadPoolExecutor(max_workers=_DELETE_WORKERS) as pool:
+            for batch in batched(candidates, _DELETE_BATCH):
+                for candidate, error in zip(batch, pool.map(delete, batch), strict=True):
+                    path = str(candidate["path"])
+                    if error is not None:
+                        failed.append({"path": path, "error": error})
+                        continue
+                    deleted.append(path)
+                    deleted_bytes += _as_int(candidate.get("size_bytes"))
         logger.info(
             "iceberg_orphan_files_deleted",
             table_name=table_name,
@@ -2434,8 +2472,8 @@ class IcebergResource:
             ),
             accepted=True,
             executed=True,
-            before_revision=expected_snapshot_id,
-            after_revision=expected_snapshot_id,
+            before_revision=snapshot_id,
+            after_revision=snapshot_id,
             planned=plan,
             affected={
                 "deleted_files": len(deleted),

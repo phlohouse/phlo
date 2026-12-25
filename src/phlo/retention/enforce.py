@@ -201,8 +201,8 @@ def _expire(
     if result.get("files_removed") is not None:
         outcome.files_removed = int(result["files_removed"])
     if result.get("status") in ("blocked", "failed"):
+        # Until the history is gone, the deleted rows can still be read.
         outcome.detail = str(result.get("detail") or f"snapshot expiry {result.get('status')}")
-    if result.get("status") == "failed":
         outcome.status = ERROR
 
 

@@ -758,13 +758,12 @@ def test_orphan_execute_accepts_same_plan_after_only_inventory_cutoff_moves(monk
 @pytest.mark.parametrize(
     "change",
     [
-        {"inventory": {"complete": True, "digest": "changed-inventory"}},
-        {"before_snapshot_id": 42},
+        {"candidate_files": [{"path": "s3://bucket/warehouse/raw/events/a", "size_bytes": 1}]},
         {"retention_hours": SAFE_MIN_RETENTION_HOURS + 24},
     ],
-    ids=["inventory", "snapshot", "request"],
+    ids=["candidates", "request"],
 )
-def test_orphan_execute_rejects_changed_inventory_snapshot_or_request(
+def test_orphan_execute_rejects_changed_candidates_or_request(
     monkeypatch, change: dict[str, object]
 ) -> None:
     resource = IcebergResource(ref="main")
