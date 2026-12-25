@@ -30,7 +30,6 @@ from phlo.config_schema import (
     InfrastructureConfig,
     ProjectConfig,
     SchedulesConfig,
-    ServiceConfig,
     WapConfig,
     validate_environment_targets,
 )
@@ -535,22 +534,6 @@ def get_api_authorization_config(project_root: Path | None = None) -> ApiAuthori
     if service is not None and service.authorization is not None:
         return service.authorization
     return project.api.authorization if project.api is not None else None
-
-
-def get_service_config(service_key: str, project_root: Path | None = None) -> ServiceConfig | None:
-    """Get configuration for a specific service."""
-    infra = load_infrastructure_config(project_root)
-    return infra.get_service(service_key)
-
-
-def get_container_name(
-    service_key: str,
-    project_name: str,
-    project_root: Path | None = None,
-) -> str | None:
-    """Get container name for a service."""
-    infra = load_infrastructure_config(project_root)
-    return infra.get_container_name(service_key, project_name)
 
 
 def clear_config_cache() -> None:

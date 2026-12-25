@@ -6,3 +6,5 @@
 
 ### Removed
 - phlo: `ENVIRONMENT` no longer stands in for `PHLO_ENVIRONMENT`; it changed the logs but not the security checks
+- phlo: `container_name`, `service_name`, `host` and `internal_host` under `infrastructure.services`, which stopped `phlo services init`; the block takes the keys that `services` takes
+- phlo: `infrastructure.container_naming_pattern`, `network.name` and `network.driver`, which did not change any container or network

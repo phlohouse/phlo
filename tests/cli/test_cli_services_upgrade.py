@@ -914,5 +914,7 @@ def test_signing_in_is_set_up_in_the_files_that_have_the_settings(tmp_path, monk
 
     assert result.exit_code == 0, result.output
     more = (root / "more.yaml").read_text()
-    assert more.startswith("# Ours\n") and yaml.safe_load(more)["services"]["observatory"]["enabled"]
+    assert (
+        more.startswith("# Ours\n") and yaml.safe_load(more)["services"]["observatory"]["enabled"]
+    )
     assert "authentication" in yaml.safe_load((root / "phlo.yaml").read_text())
