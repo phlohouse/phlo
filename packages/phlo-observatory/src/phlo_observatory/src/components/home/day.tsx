@@ -233,7 +233,7 @@ const muted = (words: string) => (
 
 function Rows({ table }: { table: ListedTable }) {
   const rows = rowsLoaded(table)
-  // phlo counts the rows of what it brings in, not of what it builds from that.
+  // Not every tool says how many rows it built.
   if (!rows)
     return muted(table.kind === 'file' ? 'Written again' : 'Built again')
   return (

@@ -7,7 +7,7 @@ import {
 } from '@/lib/data/api/assets'
 import { getFileTables } from '@/lib/data/api/file-tables'
 import { getTableMap } from '@/lib/data/api/tables'
-import { loadMarks, loadsWords } from '@/lib/marks'
+import { loadMarks, loadsWords, unusualWords } from '@/lib/marks'
 import {
   cellText,
   checksOf,
@@ -83,7 +83,7 @@ export function LoadMarks({
   )
 }
 
-/** A bar for each of the last loads, as tall as the rows it wrote. */
+/** A bar for each of the last loads, as tall as the rows it wrote, or as the table had after it. */
 export function RowsByLoad({
   table,
   zone,
@@ -95,7 +95,8 @@ export function RowsByLoad({
 }) {
   const { loads } = table
   const words = loadsWords(loads, zone, now)
-  if (!loads.some(({ rows }) => rows != null))
+  const newest = loads.at(-1)
+  if (loads.every(({ rows, rows_after }) => (rows ?? rows_after) === null))
     return (
       <div className="flex flex-col gap-2 pt-1">
         <LoadMarks table={table} zone={zone} now={now} />
@@ -105,12 +106,19 @@ export function RowsByLoad({
         </Said>
       </div>
     )
-  const bars = loads.map(({ state, at, rows }) => {
+  const bars = loads.map((load) => {
+    const { state, at, rows, rows_after: after } = load
     const when = moment(at, zone, now)
     if (state === 'failed') return { value: 0, bad: 1, says: `${when}: failed` }
+    const had =
+      rows !== null
+        ? `${counted(rows, 'row')} written`
+        : after !== null
+          ? `${counted(after, 'row')} in the table after it`
+          : 'rows not recorded'
     return {
-      value: rows ?? 0,
-      says: `${when}: ${rows == null ? 'rows not recorded' : `${counted(rows, 'row')} written`}`,
+      value: rows ?? after ?? 0,
+      says: `${when}: ${had}${load.unusual ? ', which is unusual' : ''}`,
     }
   })
   // As many places as marks, so that a table's first loads aren't giant blocks.
@@ -121,7 +129,7 @@ export function RowsByLoad({
   return (
     <div className="flex flex-col gap-1.5 pt-1">
       <ColumnBars
-        label={`Rows written by the last ${counted(loads.length, 'load')}. ${words}`}
+        label={`Rows of the last ${counted(loads.length, 'load')}. ${words}`}
         bars={[
           ...Array.from({ length: before }, () => ({ value: 0, says: '' })),
           ...bars,
@@ -133,6 +141,9 @@ export function RowsByLoad({
         )}
       />
       <Said>{words}</Said>
+      {newest && unusualWords(newest) ? (
+        <Said tone="warn">The newest load worked{unusualWords(newest)}.</Said>
+      ) : null}
     </div>
   )
 }

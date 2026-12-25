@@ -848,6 +848,7 @@ class RetentionRuleConfig(BaseModel):
 AlertEventKind = Literal[
     "run_failed",
     "check_failed",
+    "load_unusual",
     "approval_waiting",
     "backup_failed",
     "service_unhealthy",
@@ -856,6 +857,7 @@ AlertEventKind = Literal[
 _ALERT_EVENT_KINDS: tuple[AlertEventKind, ...] = (
     "run_failed",
     "check_failed",
+    "load_unusual",
     "approval_waiting",
     "backup_failed",
     "service_unhealthy",
@@ -881,6 +883,12 @@ class AlertsConfig(BaseModel):
         default_factory=lambda: list(_ALERT_EVENT_KINDS),
         min_length=1,
         description="Events that raise an alert. Default: all of them.",
+    )
+    ignore_unusual_loads: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    ] = Field(
+        default_factory=list,
+        description="Assets whose loads may have any size. `*` stands for any text.",
     )
 
     @model_validator(mode="before")

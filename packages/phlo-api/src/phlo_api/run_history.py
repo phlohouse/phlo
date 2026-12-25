@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import monotonic
@@ -137,4 +137,17 @@ def journal_index(root: Path) -> RunIndex:
 
 def records_since(root: Path | None, moment: datetime) -> dict[str, RunRecord]:
     """What the journal holds about runs since ``moment``; nothing outside a project."""
-    return journal_index(root).runs(moment) if root is not None else {}
+    if root is None:
+        return {}
+    return {run_id: _as_listed(run) for run_id, run in journal_index(root).runs(moment).items()}
+
+
+def _as_listed(run: RunRecord) -> RunRecord:
+    """The run with its tables named as orchestrators list them: ``a/b`` for phlo's ``a.b``."""
+    if not any("." in table.asset for table in run.tables):
+        return run
+    return replace(
+        run,
+        tables=tuple(replace(table, asset=table.asset.replace(".", "/")) for table in run.tables),
+        reasons={asset.replace(".", "/"): reason for asset, reason in run.reasons.items()},
+    )

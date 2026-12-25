@@ -239,3 +239,14 @@ def test_wait_until_retries_then_gives_the_last_reason() -> None:
 def test_free_port_is_not_one_that_outgoing_connections_take() -> None:
     """Such a connection took the port before the service under test could listen."""
     assert all(20000 <= free_port() < 32000 for _ in range(200))
+
+
+def test_free_port_gives_no_port_twice(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two services of one test got the same port, and the second could not start."""
+    monkeypatch.setenv("PYTEST_XDIST_WORKER_COUNT", "4")
+    given = []
+    for worker in ("gw0", "gw3"):
+        monkeypatch.setenv("PYTEST_XDIST_WORKER", worker)
+        given += [free_port() for _ in range(500)]
+    assert len(set(given)) == 1000
+    assert {port % 4 for port in given[:500]}.isdisjoint(port % 4 for port in given[500:])

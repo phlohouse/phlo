@@ -15,6 +15,7 @@ import phlo.telemetry as phlo_observe
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, CheckResult, MaterializeResult
 from phlo.exceptions import PhloConfigError
+from phlo.load_sizes import note_load
 from phlo.orchestrators.execution import failure_detail, measured_work
 
 _FAILED_STATUSES = {"failure", "failed", "error"}
@@ -83,12 +84,14 @@ def materialization_entry(
 ) -> dict[str, Any]:
     """Report one write to telemetry and return its summary entry."""
     metadata = dict(result.metadata) if result is not None else {}
+    rows = phlo_observe.rows_written(metadata)
+    note_load(runtime, asset_key, rows)
     with phlo_observe.orchestrator_materialization(
         producer,
         run_id=runtime.run_id,
         asset_key=asset_key,
         partition_key=runtime.partition_key,
-        rows=phlo_observe.rows_written(metadata),
+        rows=rows,
     ):
         pass
     return {

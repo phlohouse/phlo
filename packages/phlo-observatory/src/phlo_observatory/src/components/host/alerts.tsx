@@ -28,7 +28,7 @@ const turnOn = (url: string | null): HostChange => ({
   title: 'Tell me when something goes wrong',
   changes: [
     'phlo sends a test there first. If it does not arrive, nothing changes.',
-    'You hear about failed runs, broken checks, files that do not come, failed backups and services that are down.',
+    'You hear about failed runs, broken checks, loads of an unusual size, files that do not come, failed backups and services that are down.',
     watched,
   ],
   stays: ['Your tables, and when they load.'],

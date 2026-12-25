@@ -119,6 +119,9 @@ const load = (rows: number, checks_failed = 0) => ({
   state: 'worked' as const,
   at: '2026-12-22T06:00:00Z',
   rows,
+  rows_after: null,
+  usual_rows: rows === 12 ? { low: 90, high: 92 } : { low: rows, high: rows },
+  unusual: rows === 12,
   checks_passed: 3,
   checks_failed,
 })
