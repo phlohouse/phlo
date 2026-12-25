@@ -1,6 +1,6 @@
 /** Every table: search all of them at once, and see how one is doing beside the list. */
 import * as React from 'react'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, redirect } from '@tanstack/react-router'
 import { NetworkIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { z } from 'zod'
 import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
@@ -29,7 +29,7 @@ import {
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { KindMark } from '@/components/phlo/status'
-import { DroppedTables } from '@/components/tables/dropped'
+import { DroppedHere, DroppedTables } from '@/components/tables/dropped'
 import { ListActions } from '@/components/tables/lists'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
@@ -66,15 +66,23 @@ export const Route = createFileRoute('/_app/assets/')({
   loaderDeps: ({
     search: { pick: _pick, tab: _tab, dropped: _dropped, ...search },
   }) => search,
-  loader: ({ deps: { page = 1, kind, ...filter } }) =>
-    getTablesPage({
+  loader: async ({ deps: { page = 1, kind, ...filter } }) => {
+    const found = await getTablesPage({
       data: {
         ...filter,
         // A search finds exported files among the tables, and a list can have some.
         kind: kind ?? (filter.q || filter.list ? undefined : 'table'),
         offset: (page - 1) * tablesPageSize,
       },
-    }),
+    })
+    const last = Math.max(1, Math.ceil(found.tables.matched / tablesPageSize))
+    if (page > last)
+      throw redirect({
+        to: '/assets',
+        search: { ...filter, kind, page: last > 1 ? last : undefined },
+      })
+    return found
+  },
   staleTime: 10_000,
   head: () => ({ meta: [{ title: 'Tables · phlo' }] }),
   pendingComponent: PageSkeleton,
@@ -537,32 +545,36 @@ function TablePane({
       >
         {about}
       </PickHeader>
-      <Tabs
-        className="flex-1"
-        value={tab}
-        onValueChange={(value) => {
-          const chosen = assetTabSchema.parse(value)
-          set({ tab: chosen === 'overview' ? undefined : chosen })
-        }}
-      >
-        <TableTabs tab={tab} kind={kind} />
-        <TabsContent value={tab} className="flex flex-col">
-          {page ? (
-            <TableBody
-              page={page}
-              onOpen={onPick}
-              onTab={(chosen) => set({ tab: chosen })}
-              onDialog={setDialog}
-            />
-          ) : (
-            <ListPad>
-              <Ready read={read} lines={8}>
-                {() => null}
-              </Ready>
-            </ListPad>
-          )}
-        </TabsContent>
-      </Tabs>
+      {page?.dropped ? (
+        <DroppedHere env={env} dropped={page.dropped} />
+      ) : (
+        <Tabs
+          className="flex-1"
+          value={tab}
+          onValueChange={(value) => {
+            const chosen = assetTabSchema.parse(value)
+            set({ tab: chosen === 'overview' ? undefined : chosen })
+          }}
+        >
+          <TableTabs tab={tab} kind={kind} />
+          <TabsContent value={tab} className="flex flex-col">
+            {page ? (
+              <TableBody
+                page={page}
+                onOpen={onPick}
+                onTab={(chosen) => set({ tab: chosen })}
+                onDialog={setDialog}
+              />
+            ) : (
+              <ListPad>
+                <Ready read={read} lines={8}>
+                  {() => null}
+                </Ready>
+              </ListPad>
+            )}
+          </TabsContent>
+        </Tabs>
+      )}
       {page ? (
         <TableDialogs
           page={page}

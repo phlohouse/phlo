@@ -14,9 +14,9 @@ import { Button } from '@/components/ui/button'
 
 export const Route = createFileRoute('/_app/reports')({
   validateSearch: z.object({
-    project: z.string().min(1).optional(),
-    run: z.string().min(1).optional(),
-    attempt: z.number().int().positive().default(1),
+    project: z.string().min(1).optional().catch(undefined),
+    run: z.string().min(1).optional().catch(undefined),
+    attempt: z.number().int().positive().default(1).catch(1),
   }),
   loaderDeps: ({ search }) => ({
     project: search.project,

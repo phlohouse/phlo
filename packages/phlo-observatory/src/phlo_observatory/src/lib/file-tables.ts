@@ -1,5 +1,6 @@
 /** Puts what phlo knows about a table made from files into words, and into questions. */
 import { inSql } from './table-facts'
+import { clock } from './time'
 import { counted, listed, number, sentence, tableName } from './words'
 import type {
   ColumnType,
@@ -80,6 +81,45 @@ const orList = (values: Array<string>) =>
     : (values[0] ?? '')
 
 const aOrAn = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a')
+
+/** "every order has a country": a check that its rows pass, to give as an example. */
+export function exampleCheck(file: FileTable) {
+  const check =
+    file.suggested.find(({ rule }) => rule === 'required') ??
+    file.suggested.at(0)
+  if (!check) return null
+  const words = checkWords(check, things(file.table))
+  return words.charAt(0).toLowerCase() + words.slice(1)
+}
+
+const hour = 3_600_000
+
+/** Whether `at` can be the first time from `now` on that a schedule runs, as far as phlo offers them. */
+export function isNextRun(cron: string, at: string, now: string, zone: string) {
+  const [minute, hours, , , days] = cron.split(' ')
+  // Every hour or more often.
+  if (!/^\d+$/.test(hours)) return Date.parse(at) - Date.parse(now) <= hour
+  const [first, last = first] = days.split('-').map(Number)
+  const day = new Date(at).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    timeZone: zone,
+  })
+  const weekday = weekdays.indexOf(day)
+  return (
+    clock(at, zone) ===
+      `${hours.padStart(2, '0')}:${minute.padStart(2, '0')}` &&
+    (days === '*' || (weekday >= first && weekday <= last))
+  )
+}
+const weekdays = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+]
 
 export const checkKey = (check: Pick<TableCheck, 'column' | 'rule'>) =>
   `${check.column}:${check.rule}`
@@ -384,9 +424,11 @@ export function countByKind(file: FileTable, relation: string) {
   }
 }
 
-/** "200 orders, from 1 Dec 2026 to 12 Dec 2026." */
-export function fileTableSummary(file: FileTable) {
+/** "200 orders, from 1 Dec 2026 to 12 Dec 2026.", or how the files differ from the table. */
+export function fileTableSummary(file: FileTable, rows: number | null) {
   const { one, many } = things(file.table)
+  if (rows !== null && rows !== file.row_count)
+    return `${counted(rows, one, many)}. Its files have ${number(file.row_count)} now, so load it to bring it up to date.`
   const date = file.columns.find((column) => column.type === 'date')
   const all = counted(file.row_count, one, many)
   return date?.lowest && date.highest

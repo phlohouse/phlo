@@ -115,6 +115,7 @@ const page = (file: FileTable) => ({
   about,
   relation: 'raw.orders',
   rows: 200,
+  dropped: null,
 })
 
 function open(route: { options: { component?: unknown } }, data: object) {
@@ -246,11 +247,56 @@ describe('A table after its first load', () => {
   it('takes the table back only after asking', async () => {
     api.takeTableBack.mockResolvedValue({})
     open(First, { page: page(fileTable()), story: null, rows: null })
-    await userEvent.click(button('Undo this load'))
+    await userEvent.click(button('Remove this table'))
     expect(api.takeTableBack).not.toHaveBeenCalled()
-    await userEvent.click(button('Take it back'))
+    await userEvent.click(button('Remove it'))
     expect(api.takeTableBack).toHaveBeenCalledOnce()
     expect(wentTo()).toMatchObject({ to: '/' })
+  })
+
+  it('says why the last load failed, and still shows the rows from before it', () => {
+    open(First, {
+      page: {
+        ...page(fileTable()),
+        about: {
+          ...about,
+          table: { ...about.table, state: 'stopped' },
+          stopped_by: { run_id: 'r9', title: 'The disk is full' },
+        },
+      },
+      story: null,
+      run: undefined,
+      rows: null,
+    })
+    expect(screen.getByText('The disk is full')).toBeTruthy()
+    expect(
+      screen.getByText(/still has the rows of the load before it/),
+    ).toBeTruthy()
+    expect(button('Load it again')).toBeTruthy()
+    expect(screen.queryByText('Your table orders is ready')).toBeNull()
+  })
+
+  it('offers a dropped table back', () => {
+    open(First, {
+      page: {
+        ...page(fileTable()),
+        dropped: {
+          table: 'raw.orders',
+          drop_id: 'd1',
+          dropped_at: '2026-12-24T09:00:00Z',
+          dropped_by: null,
+          kept_until: null,
+          name_taken: false,
+          may_restore: true,
+        },
+      },
+      story: null,
+      run: undefined,
+      rows: null,
+    })
+    expect(screen.getByText(/This table was dropped/)).toBeTruthy()
+    expect(button(/bring it back/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Load it' })).toBeNull()
   })
 
   it('leads to the row when a load failed', () => {

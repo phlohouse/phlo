@@ -156,7 +156,7 @@ export function SemanticLayerView({
               key={model.name}
               aside={
                 model.measures.length
-                  ? counted(model.measures.length, 'sum')
+                  ? counted(model.measures.length, 'measure')
                   : 'Only to split by'
               }
             >

@@ -82,7 +82,7 @@ function sourceOptions(
   }))
   if (selected && !sources.some((item) => item.id === selected))
     options.unshift({ value: selected, label: `Saved source: ${selected}` })
-  return [{ value: '', label: 'Choose an observed asset' }, ...options]
+  return [{ value: '', label: 'Choose a table' }, ...options]
 }
 
 export function MetricModelEditor({
@@ -182,7 +182,7 @@ export function MetricModelEditor({
         {error ? <Said tone="bad">{error}</Said> : null}
         <SourceRepairNotice model={model} />
         <div className="grid gap-2.5 md:grid-cols-2">
-          <Labelled label="Model ID">
+          <Labelled label="Short name for addresses">
             <Input
               required
               pattern="[a-z][a-z0-9_-]{0,62}"
@@ -211,7 +211,7 @@ export function MetricModelEditor({
         </Labelled>
         <Labelled label="Built on">
           <Select
-            aria-label="Source asset"
+            aria-label="Built on"
             value={definition.asset_id}
             onValueChange={(asset_id) =>
               patch({
@@ -228,7 +228,7 @@ export function MetricModelEditor({
           When you choose another table, you have to choose the columns again.
           If yours is not in the list, write its name below.
         </p>
-        <Labelled label="Source asset ID">
+        <Labelled label="Name of the table">
           <Input
             key={definition.asset_id}
             defaultValue={definition.asset_id}

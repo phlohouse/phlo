@@ -261,6 +261,17 @@
     },
     {
       "deprecated": false,
+      "description": "Save a proposed quality check in the project. It runs with the table's next load.",
+      "method": "POST",
+      "operation_id": "v1_asset_audit_proposal_save_api_v1_assets__asset_id__audits__proposal_id__save_post",
+      "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}/save",
+      "summary": "V1 Asset Audit Proposal Save",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "Try a proposed quality check on at most 100 real rows.",
       "method": "POST",
       "operation_id": "v1_asset_audit_proposal_test_api_v1_assets__asset_id__audits__proposal_id__test_post",
@@ -3482,7 +3493,7 @@
       "route": "GET /api/observatory/assets/{asset_id}"
     },
     {
-      "note": "Requires `env`, `job_name`, `partition_set_name` and an idempotency key. A live backfill requires `confirmed: true`.",
+      "note": "Requires `env`, `job_name` and an idempotency key. A live backfill requires `confirmed: true`.",
       "replacements": [
         "POST /api/v1/assets/{asset_id}/backfill"
       ],

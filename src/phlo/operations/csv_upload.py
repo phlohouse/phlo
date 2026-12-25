@@ -20,7 +20,13 @@ def parse_csv(
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return [], [], ["Use a UTF-8 CSV file. The original bytes have been retained."]
+        return (
+            [],
+            [],
+            [
+                "The text of this file is not UTF-8. Save it as a CSV file in UTF-8, and choose it again."
+            ],
+        )
     if "\x00" in text:
         return [], [], ["CSV files cannot contain NUL characters."]
     try:

@@ -65,6 +65,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/assets/{asset_id}/audits` | Propose a new quality check as a change to review. Nothing is installed. |
 | `GET /api/v1/assets/{asset_id}/audits/{proposal_id}` | Read a proposed quality check. |
 | `POST /api/v1/assets/{asset_id}/audits/{proposal_id}/pull-request` | Open a draft pull request for a proposed quality check. |
+| `POST /api/v1/assets/{asset_id}/audits/{proposal_id}/save` | Save a proposed quality check in the project. It runs with the table's next load. |
 | `POST /api/v1/assets/{asset_id}/audits/{proposal_id}/test` | Try a proposed quality check on at most 100 real rows. |
 | `POST /api/v1/assets/{asset_id}/backfill` | Start runs for past partitions of one asset. |
 | `GET /api/v1/assets/{asset_id}/checks` | List the quality checks of one asset, with their latest results. |
@@ -685,7 +686,7 @@ The 67 `/api/observatory` addresses were removed in `0.20.0` ([ADR 0053](../arch
 | `GET /api/observatory/asset-graph/neighbors` | `GET /api/v1/assets/{asset_id}/neighbors` | The `asset_key` query parameter becomes the path. Requires `env`. |
 | `GET /api/observatory/assets` | `GET /api/v1/assets` | Requires `env`. |
 | `GET /api/observatory/assets/{asset_id}` | `GET /api/v1/assets/{asset_id}` | Requires `env`. |
-| `POST /api/observatory/assets/{asset_id}/backfill` | `POST /api/v1/assets/{asset_id}/backfill` | Requires `env`, `job_name`, `partition_set_name` and an idempotency key. A live backfill requires `confirmed: true`. |
+| `POST /api/observatory/assets/{asset_id}/backfill` | `POST /api/v1/assets/{asset_id}/backfill` | Requires `env`, `job_name` and an idempotency key. A live backfill requires `confirmed: true`. |
 | `GET /api/observatory/assets/{asset_id}/materializations` | `GET /api/v1/assets/{asset_id}/materializations` | Requires `env`. Returns a page with `items` and `next_cursor`. |
 | `POST /api/observatory/assets/{asset_id}/materialize` | `POST /api/v1/assets/{asset_id}/materialize` | Requires `env`, one of the asset's `job_name`s and an idempotency key. |
 | `GET /api/observatory/assets/{asset_id}/partitions` | `GET /api/v1/assets/{asset_id}/partitions` | Requires `env`. Returns a page with `items` and `next_cursor`. |

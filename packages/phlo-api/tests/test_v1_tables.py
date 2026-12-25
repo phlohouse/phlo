@@ -19,7 +19,7 @@ from phlo.capabilities.read_only_query import ReadOnlyCatalogRelations
 from phlo.load_sizes import LoadSize, note
 
 from phlo_api import activity, engine_columns, lookup
-from phlo_api.api import v1_assets
+from phlo_api.api import v1_assets, v1_tables
 from phlo_api.errors import BadGatewayError
 
 client = model_api.client
@@ -353,6 +353,46 @@ def test_a_load_says_whether_its_size_is_unusual(lakehouse, tmp_path, monkeypatc
     assert (quiet["usual_rows"], quiet["unusual"]) == ({"low": 100, "high": 100}, True)
     assert (built["rows_after"], built["usual_rows"], built["unusual"]) == (7, None, False)
     assert (first["rows_after"], first["usual_rows"], first["unusual"]) == (None, None, False)
+
+
+def test_a_table_page_reads_the_rows_of_uncounted_loads_from_its_versions(
+    lakehouse, monkeypatch
+) -> None:
+    http, lake = lakehouse
+    lake.ran("older", "shop_0", 60)
+    lake.ran("newer", "shop_0", 30)
+    lake.ran("idle", "shop_0", 10)
+    older, newer, _idle = (run.started_at for run in lake.runs)
+
+    def version(at: datetime, rows: str, deleted: str = "0") -> Any:
+        properties = {"total-records": rows, "total-position-deletes": deleted}
+        return SimpleNamespace(
+            timestamp_ms=int(at.timestamp() * 1000),
+            summary=SimpleNamespace(additional_properties=properties),
+        )
+
+    versions = [
+        # The last run changed nothing, so it left what was there.
+        version(newer + timedelta(minutes=5), "8"),
+        version(newer + timedelta(seconds=1), "9", deleted="2"),
+        version(older + timedelta(seconds=1), "7"),
+        version(older, "0"),
+    ]
+    monkeypatch.setattr(v1_tables, "load_table", lambda *_: None)
+    monkeypatch.setattr(v1_tables, "list_snapshots", lambda *_: versions)
+    loads = _get(http, "tables/about?table=shop_0")["table"]["loads"]
+    assert [(load["run_id"], load["rows_after"]) for load in loads] == [
+        ("older", 7),
+        ("newer", None),
+        ("idle", 8),
+    ]
+
+    def gone(*_: Any) -> None:
+        raise ConnectionError("no catalog")
+
+    monkeypatch.setattr(v1_tables, "load_table", gone)
+    loads = _get(http, "tables/about?table=shop_0")["table"]["loads"]
+    assert [load["rows_after"] for load in loads] == [None, None, None]
 
 
 def test_a_table_with_a_dot_in_its_name_shows_its_loads(lakehouse, tmp_path, monkeypatch) -> None:

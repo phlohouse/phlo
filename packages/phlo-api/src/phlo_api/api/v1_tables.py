@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import StorageCorruptionError
 from pydantic import AwareDatetime, Field, ValidationError, field_validator
 
@@ -39,8 +40,10 @@ from phlo_api.api.v1_activity import next_load
 from phlo_api.api.v1_query import _actor
 from phlo_api.errors import NotFoundError
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
+from phlo_api.table_revisions import list_snapshots, load_table
 from phlo_api.v1_contract import Environment, WireModel
 
+logger = get_logger(__name__)
 router = APIRouter(tags=["v1 tables"])
 
 _HOURS = 24
@@ -49,6 +52,8 @@ _COLUMNS_WAIT = 6.0
 _LISTS = "v1_table_lists"
 _MOST_LISTS = 50
 _MOST_LISTED = 1000
+_VERSIONS = 200
+_VERSIONS_SECONDS = 5.0
 _SHOWN = 4
 _SHOWN_BACK = 6
 _SHOWN_TEAMS = 7
@@ -425,13 +430,15 @@ async def v1_table_about(
     if table not in scene.tables:
         raise NotFoundError("Table was not found.")
     uses, loads = await asyncio.gather(lookup.uses(scene.tables, env, target), latest_loads(target))
+    found = _listed(scene, uses, loads, table)
+    found.loads = await _with_table_rows(found, target.nessie_ref, scene.runs)
     stop = scene.stops.get(table)
     tried = [seen for seen in scene.runs if table in seen.tables]
     tried.sort(key=lambda seen: seen.moment, reverse=True)
     return AboutTable(
         env=env,
         observed_at=scene.observed_at,
-        table=_listed(scene, uses, loads, table),
+        table=found,
         stopped_by=StoppedBy(
             reason_id=stop.reason.id,
             title=stop.reason.title,
@@ -443,6 +450,62 @@ async def v1_table_about(
         runs=[_table_run(seen, table) for seen in tried[:_LATEST_RUNS]],
         next_at=next_at,
     )
+
+
+async def _with_table_rows(
+    listed: ListedTable, ref: str, runs: Iterable[SeenRun]
+) -> list[TableLoad]:
+    """Its loads, with how many rows the table had after those that did not count them.
+
+    A table built with SQL is one of these. Its versions say it: the last one
+    from before the end of the run is what the load left. A load that changed
+    nothing makes no version.
+    """
+    ended_at = {seen.run.run_id: seen.run.ended_at for seen in runs}
+    unsaid = {
+        load.run_id
+        for load in listed.loads
+        if load.state == "worked" and load.rows is None and load.rows_after is None
+    }
+    if not unsaid or listed.relation is None:
+        return listed.loads
+    try:
+        versions = await asyncio.wait_for(
+            asyncio.to_thread(_rows_by_version, listed.relation, ref), timeout=_VERSIONS_SECONDS
+        )
+    except Exception:  # reason: the page is about more than this, and says that it is not known
+        logger.info("table_rows_not_read", table=listed.asset_id, exc_info=True)
+        return listed.loads
+
+    def rows_after(load: TableLoad) -> int | None:
+        ended = ended_at.get(load.run_id)
+        if ended is None:
+            return None
+        return next((rows for at, rows in versions if at <= ended), None)
+
+    return [
+        load.model_copy(update={"rows_after": rows_after(load)}) if load.run_id in unsaid else load
+        for load in listed.loads
+    ]
+
+
+def _rows_by_version(relation: str, ref: str) -> list[tuple[datetime, int | None]]:
+    """When each of a table's latest versions was made and its rows, the newest first."""
+    found: list[tuple[datetime, int | None]] = []
+    for version in list_snapshots(load_table(relation, ref), relation, ref, _VERSIONS):
+        summary = getattr(version.summary, "additional_properties", None) or {}
+        exact = all(
+            summary.get(name, "0") == "0"
+            for name in ("total-position-deletes", "total-equality-deletes")
+        )
+        rows = summary.get("total-records")
+        found.append(
+            (
+                datetime.fromtimestamp(version.timestamp_ms / 1000, UTC),
+                int(rows) if exact and rows is not None else None,
+            )
+        )
+    return found
 
 
 # -- the map --------------------------------------------------------------------------------

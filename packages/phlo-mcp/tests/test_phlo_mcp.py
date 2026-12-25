@@ -350,7 +350,6 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
         "silver/orders",
         "staging",
         job_name="orders_job",
-        partition_set_name="orders_partitions",
         partitions=["2026-04-26"],
         idempotency_key="key-4",
     )
@@ -391,7 +390,6 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
         },
         {
             "job_name": "orders_job",
-            "partition_set_name": "orders_partitions",
             "selection": "explicit",
             "dry_run": True,
             "confirmed": False,
@@ -741,7 +739,6 @@ def test_the_api_picks_the_job_when_none_is_named(monkeypatch) -> None:
 
     posts = [json for method, _, _, json in api.seen if method == "POST"]
     assert [post["job_name"] for post in posts] == ["daily", "daily"]
-    assert posts[1]["partition_set_name"] == "daily_partition_set"
 
 
 def test_nothing_starts_when_the_job_cannot_be_found(monkeypatch) -> None:

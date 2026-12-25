@@ -13,7 +13,8 @@ export const Route = createFileRoute('/_app/file-tables/new')({
     upload: z
       .string()
       .regex(/^[a-f0-9]{32}$/)
-      .optional(),
+      .optional()
+      .catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env, upload: search.upload }),
   loader: async ({ deps: { env, upload } }) => {

@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Said } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
 import type { DroppedTable, DroppedTables } from '@/lib/data/api/dropped-tables'
 import type { Env } from '@/lib/data/types'
 
@@ -89,6 +89,34 @@ function Line({ env, table: dropped }: { env: Env; table: DroppedTable }) {
       {back ? <Said tone="info">{back} is back, with its rows.</Said> : null}
       {trouble ? <Said tone="bad">{trouble}</Said> : null}
     </li>
+  )
+}
+
+/** Instead of a table that somebody dropped: that it is gone, and the way back. */
+export function DroppedHere({
+  env,
+  dropped,
+}: {
+  env: Env
+  dropped: DroppedTable
+}) {
+  return (
+    <section
+      aria-label="This table was dropped"
+      className="flex flex-col gap-2 px-3 py-3 lg:p-4"
+    >
+      <Notice tone="warn">
+        This table was dropped, so it has no rows now. What is built from it
+        keeps the rows of its last load.
+      </Notice>
+      <ul className="m-0 list-none p-0">
+        <Line env={env} table={dropped} />
+      </ul>
+      <Said>
+        It comes back with the rows that it had. Loading it instead makes a new
+        table, with only what the load brings.
+      </Said>
+    </section>
   )
 }
 

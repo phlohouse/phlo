@@ -1561,29 +1561,20 @@ async def v1_job_launch(
 
     async def execute() -> dict[str, Any]:
         with operation_controls.before_change():
-            if payload.dry_run:
-                _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
-                matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
-                if len(matches) != 1:
-                    raise NotFoundError("Job was not found in the selected environment.")
-                return {"status": "skipped", "message": "Job launch validated; no run was created."}
             _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
             matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
             if len(matches) != 1:
-                raise NotFoundError("Job was not found in the selected environment.")
+                if payload.dry_run:
+                    raise NotFoundError("Job was not found in the selected environment.")
+                raise operation_controls.MutationDeferred(
+                    status_code=404, detail="Job was not found in the selected environment."
+                )
             await _require_partition(target.dagster_location, matches[0], payload.partition_key)
-            return {"status": "skipped", "message": "Job launch validated; no run was created."}
-        _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
-        matches = [item for item in _jobs(repositories, env, assets) if item.id == job_id]
-        if len(matches) != 1:
-            raise operation_controls.MutationDeferred(
-                status_code=404, detail="Job was not found in the selected environment."
-            )
+            if payload.dry_run:
+                return {"status": "skipped", "message": "Job launch validated; no run was created."}
         model = active_read_model()
         if model is not None:
             require_feature(model, FEATURE_LAUNCH, "launching runs")
-        await _require_partition(target.dagster_location, matches[0], payload.partition_key)
-        if model is not None:
             if payload.run_config:
                 raise operation_controls.MutationDeferred(
                     status_code=422,

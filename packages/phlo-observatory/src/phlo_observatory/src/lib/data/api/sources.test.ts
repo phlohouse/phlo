@@ -38,6 +38,7 @@ describe('source authoring inputs', () => {
       compute_kind: null,
       relation: null,
       last_materialization_at: null,
+      loaded_at: null,
       last_run_id: null,
     }
     const base = {

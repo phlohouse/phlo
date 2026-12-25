@@ -14214,6 +14214,7 @@
     "POST /api/v1/assets/{asset_id}/audits",
     "GET /api/v1/assets/{asset_id}/audits/{proposal_id}",
     "POST /api/v1/assets/{asset_id}/audits/{proposal_id}/pull-request",
+    "POST /api/v1/assets/{asset_id}/audits/{proposal_id}/save",
     "POST /api/v1/assets/{asset_id}/audits/{proposal_id}/test",
     "POST /api/v1/assets/{asset_id}/backfill",
     "GET /api/v1/assets/{asset_id}/checks",
