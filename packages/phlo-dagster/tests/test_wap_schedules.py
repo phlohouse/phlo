@@ -37,6 +37,7 @@ def launcher(monkeypatch, tmp_path):
 
     monkeypatch.setattr("phlo.orchestrators.wap.launch.prepare_wap_launch", prepare)
     monkeypatch.setattr("phlo_dagster.wap_launch.submit_wap_launch", submit)
+    monkeypatch.setattr("phlo_dagster.operations.dagster_answers", lambda url: True)
     return SimpleNamespace(calls=calls, root=tmp_path)
 
 
@@ -322,3 +323,67 @@ def test_a_requested_launch_that_fails_to_prepare_ends_rejected(launcher, monkey
     # A retried request finds the outcome instead of queueing again.
     request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
     assert queue.get(queued.logical_run_id) is None
+
+
+def test_a_tick_is_not_lost_while_the_webserver_is_down(launcher, monkeypatch):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+    monkeypatch.setattr("phlo_dagster.operations.dagster_answers", lambda url: False)
+    trigger = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:32:00+00:00")
+
+    with pytest.raises(wap_schedules.DagsterUnavailable, match="stays in line"):
+        wap_schedules.launch_unattended_wap(trigger, ["events"], "2026-12-17")
+    assert launcher.calls == {}  # No staging branch is left behind.
+
+    monkeypatch.setattr("phlo_dagster.operations.dagster_answers", lambda url: True)
+    wap_schedules._start_queued_launches(dg.build_sensor_context())
+    assert launcher.calls["prepare"]["logical_run_id"] == trigger.logical_run_id
+    assert WapLaunchQueue(launcher.root).queued() == []
+
+
+def test_a_launch_dagster_refused_is_made_again_a_few_times(launcher, monkeypatch):
+    from phlo.orchestrators.wap.launch import WapLaunchError, write_wap_report
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+    prepared: list[str] = []
+    refusing = [True]
+
+    def prepare(**kwargs):
+        prepared.append(kwargs["logical_run_id"])
+        return SimpleNamespace(logical_run_id=kwargs["logical_run_id"])
+
+    async def submit(launch, **_kwargs):
+        if refusing[0]:
+            write_wap_report(
+                launch.logical_run_id, status="launch_rejected", failure_reason="launch_rejected"
+            )
+            raise WapLaunchError("the code location is loading", rejected=True)
+        return "dagster-run-9"
+
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.prepare_wap_launch", prepare)
+    monkeypatch.setattr("phlo_dagster.wap_launch.submit_wap_launch", submit)
+    trigger = wap_schedules.WapTrigger("watch", "phlo_watch_docs", "change-7")
+
+    with pytest.raises(WapLaunchError):
+        wap_schedules.launch_unattended_wap(trigger, ["docs"], None)
+    refusing[0] = False
+    result = wap_schedules.build_wap_queued_launch_sensor().evaluate_tick(dg.build_sensor_context())
+    assert "dagster-run-9" in result.skip_message
+    assert len(set(prepared)) == 2
+    assert prepared[0] == trigger.logical_run_id
+
+    # One that is always refused ends after a few attempts.
+    refusing[0] = True
+    prepared.clear()
+    other = wap_schedules.WapTrigger("watch", "phlo_watch_docs", "change-8")
+    with pytest.raises(WapLaunchError):
+        wap_schedules.launch_unattended_wap(other, ["docs"], None)
+    for _ in range(10):
+        wap_schedules._start_queued_launches(dg.build_sensor_context())
+    assert len(set(prepared)) == len(prepared) == wap_schedules.LAUNCH_ATTEMPTS
+    assert WapLaunchQueue(launcher.root).queued() == []
+    # The source still shows the same change: it is not launched for ever.
+    message = wap_schedules.launch_unattended_wap(other, ["docs"], None)
+    assert "already launched (launch_rejected)" in message

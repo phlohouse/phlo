@@ -18784,7 +18784,7 @@
         "json": false
       },
       "command": "phlo wap",
-      "description": "Review Write-Audit-Publish runs held for approval before publish.",
+      "description": "Review Write-Audit-Publish runs that were not published.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -18972,7 +18972,7 @@
         "json": true
       },
       "command": "phlo wap list",
-      "description": "List runs waiting for a person to approve or reject them.",
+      "description": "List the runs that were not published, and why.",
       "kind": "command",
       "package": "phlo",
       "parameters": [

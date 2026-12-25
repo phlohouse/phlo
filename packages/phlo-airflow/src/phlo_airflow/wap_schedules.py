@@ -119,14 +119,15 @@ def start_batch(
         held=True,
     )
     if queued.logical_run_id != logical:
-        _remember(watched_asset, occurrence)
+        # The waiting launch may still fail or read the source before this
+        # change: it is seen again until a launch that covers it is prepared.
         raise AirflowSkipException(
             f"{queued.logical_run_id} is already waiting to build the same assets; "
             "this trigger joins it."
         )
     try:
         with holding_place(queue, logical):
-            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * len(runs))
+            _wait_for_earlier_runs(queue, queued, RUN_TIMEOUT_SECONDS * len(runs))
             batch = wap.start_batch(
                 assets,
                 logical_run_id=logical,
@@ -256,7 +257,7 @@ def start_request(
         with holding_place(queue, logical):
             # A backfill queues every partition at once: allow a run's time
             # for each launch ahead in line, not one in all.
-            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS, per_blocker=True)
+            _wait_for_earlier_runs(queue, queued, RUN_TIMEOUT_SECONDS, per_blocker=True)
             with queue.claim(logical) as claimed:
                 if not claimed or _evidence().read_report(logical):
                     raise AirflowSkipException(f"{logical} is being launched by another run.")
@@ -417,15 +418,9 @@ def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
-def _blockers_now(queue: Any, logical: str) -> list[str]:
-    """One snapshot of the line (one read of the queue and reports) per poll."""
-    own = queue.get(logical)
-    return [] if own is None else queue.line().blockers(own)
-
-
 def _wait_for_earlier_runs(
     queue: Any,
-    logical: str,
+    place: Any,
     timeout_seconds: float,
     *,
     per_blocker: bool = False,
@@ -446,7 +441,12 @@ def _wait_for_earlier_runs(
     started = clock()
     deadline: float | None = None
     logged: list[str] = []
-    while blockers := _blockers_now(queue, logical):
+    logical = place.logical_run_id
+    while True:
+        place = queue.keep_place(place)
+        blockers = queue.line().blockers(place)
+        if not blockers:
+            return
         if deadline is None:
             deadline = started + timeout_seconds * (max(1, len(blockers)) if per_blocker else 1)
         if blockers != logged:

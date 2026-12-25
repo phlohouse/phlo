@@ -72,7 +72,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo trino`](#phlo-trino) | Run the Trino shell or a Trino-specific helper command. |
 | [`phlo try`](#phlo-try) | Try a changed model on a private copy of the lake and see what differs. |
 | [`phlo upgrade`](#phlo-upgrade) | Upgrade this lakehouse to a newer Phlo release, with backup and rollback. |
-| [`phlo wap`](#phlo-wap) | Review Write-Audit-Publish runs held for approval before publish. |
+| [`phlo wap`](#phlo-wap) | Review Write-Audit-Publish runs that were not published. |
 | [`phlo why`](#phlo-why) | Say why an asset or a run failed, from what its runs recorded. |
 | [`phlo workflow`](#phlo-workflow) | Manage workflows. |
 
@@ -6152,7 +6152,7 @@ Supports `--json`.
 
 ## `phlo wap`
 
-Review Write-Audit-Publish runs held for approval before publish.
+Review Write-Audit-Publish runs that were not published.
 
 ```console
 phlo wap [OPTIONS] COMMAND [ARGS]...
@@ -6185,8 +6185,8 @@ Supports `--json`.
 ```text
 Delete an ended, unpublished run's staging branch now, not at retention.
 
-For runs that failed, were cancelled, never started, failed their checks,
-were rejected or were held because the same table moved on. The next
+For runs that failed, were cancelled, never started or are held. Reject a run
+that waits for approval first. The next
 promotion check (Dagster's sensor or Airflow's DAG)
 deletes the branch and its query catalog, after checking again that
 nothing was published.
@@ -6207,7 +6207,11 @@ Supports `--json`.
 
 ## `phlo wap list`
 
-List runs waiting for a person to approve or reject them.
+```text
+List the runs that were not published, and why.
+
+A run that waits for a person to approve or reject it also shows its candidate.
+```
 
 ```console
 phlo wap list [OPTIONS]
