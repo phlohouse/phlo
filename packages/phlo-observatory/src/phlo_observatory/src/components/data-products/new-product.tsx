@@ -15,6 +15,17 @@ import { Labelled } from '@/components/ui/field'
 import type { DataProduct } from '@/lib/data/api/data-products'
 import type { ListedTable } from '@/lib/data/api/tables'
 
+/** What to do about a field, by its name in the form. */
+const advice: Record<string, string> = {
+  name: 'Give it a name, of at most 160 letters.',
+  product_id:
+    'Use small letters, numbers, - and _, and begin with a letter: daily-sales.',
+  owner: 'Say who looks after it.',
+  classifications: 'Say what kind of data it is, such as Internal.',
+  purpose: 'Say what it is for.',
+  member_dataset_ids: 'Choose at least one table, and at most 50.',
+}
+
 export function NewProduct({
   env,
   tables,
@@ -33,6 +44,9 @@ export function NewProduct({
   > | null>(null)
   const [reviewing, setReviewing] = React.useState(false)
   const [error, setError] = React.useState('')
+  const [wrong, setWrong] = React.useState<ReadonlySet<string>>(new Set())
+  const problem = (field: string) =>
+    wrong.has(field) ? <Said tone="bad">{advice[field]}</Said> : null
   const [busy, setBusy] = React.useState(false)
   const values = review ??
     product ?? {
@@ -138,23 +152,26 @@ export function NewProduct({
               name: form.get('name'),
               purpose: form.get('purpose'),
               owner: form.get('owner'),
-              classifications: String(form.get('classification'))
+              classifications: String(form.get('classifications'))
                 .split(',')
                 .map((item) => item.trim())
                 .filter(Boolean),
               member_dataset_ids: form.getAll('member'),
             })
+            setError('')
+            setWrong(
+              new Set(
+                parsed.success
+                  ? []
+                  : parsed.error.issues.map(({ path }) => String(path[0])),
+              ),
+            )
             if (parsed.success) {
-              setError('')
               setReview(parsed.data)
               setReviewing(true)
-            } else
-              setError(
-                parsed.error.issues
-                  .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-                  .join(' '),
-              )
+            }
           }}
+          noValidate
         >
           {[
             {
@@ -176,7 +193,7 @@ export function NewProduct({
               value: values.owner,
             },
             {
-              name: 'classification',
+              name: 'classifications',
               label: 'Data class',
               placeholder: 'Internal',
               value: values.classifications.join(', '),
@@ -189,7 +206,9 @@ export function NewProduct({
                 defaultValue={field.value}
                 disabled={Boolean(product) && field.name === 'product_id'}
                 required
+                aria-invalid={wrong.has(field.name) || undefined}
               />
+              {problem(field.name)}
             </Labelled>
           ))}
           <Labelled label="What it is for" className="sm:col-span-2">
@@ -199,6 +218,7 @@ export function NewProduct({
               required
               className="min-h-20"
             />
+            {problem('purpose')}
           </Labelled>
           <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 sm:col-span-2">
             <legend className="pb-1 text-[13px]">Its tables</legend>
@@ -218,6 +238,7 @@ export function NewProduct({
                 There are no tables here yet.
               </p>
             )}
+            {problem('member_dataset_ids')}
           </fieldset>
           <div className="flex gap-2 sm:col-span-2">
             <ActionButton type="submit" disabled={!relations.length}>

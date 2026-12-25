@@ -69,7 +69,7 @@ export function TablePane({
       </PickHeader>
       <FactStrip
         items={[
-          ['In all', size(whole(table))],
+          ['In all', whole(table) ? size(whole(table)) : 'No files of its own'],
           ['Old versions', said(old)],
           ['Files', number(files)],
           ['Average file', files ? size(bytes / files) : 'None'],
