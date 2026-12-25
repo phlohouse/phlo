@@ -7,6 +7,7 @@ catalog.schema.table and nothing else.
 
 from __future__ import annotations
 
+import pytest
 from phlo.capabilities.interfaces import AccessPolicy
 
 from phlo_trino.governance import TrinoGovernanceBackend
@@ -53,3 +54,18 @@ def test_revoke_policy_preserves_qualified_table_names() -> None:
     backend.revoke_policy(policy_id="SELECT:marts.orders:analyst_role")
 
     assert trino.queries == ['REVOKE SELECT ON TABLE "marts"."orders" FROM "analyst_role"']
+
+
+@pytest.mark.parametrize("effect", ["GRANT", "DENY"])
+def test_a_policy_for_some_columns_is_refused_and_not_widened(effect: str) -> None:
+    trino = _FakeTrino()
+    policy = AccessPolicy(
+        table_pattern="marts.orders",
+        principal="analyst_role",
+        action="SELECT",
+        effect=effect,
+        columns=["order_id"],
+    )
+    with pytest.raises(ValueError, match="order_id.*column_masks"):
+        TrinoGovernanceBackend(trino=trino).apply_policy(policy=policy)
+    assert trino.queries == []

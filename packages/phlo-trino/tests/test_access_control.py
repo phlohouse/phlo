@@ -548,3 +548,24 @@ def test_a_trino_without_sign_in_hides_nothing_by_role_and_phlo_says_so() -> Non
 
     signed_in = {"query_auth": {"enabled": True}}
     assert len(enforcer.change_while_running(signed_in, {**signed_in, **hides}).notes) == 1
+
+
+def test_names_with_capitals_match_the_names_that_trino_knows() -> None:
+    entry = {
+        "table": "Sales.Customers",
+        "catalog": "Lake",
+        "users": ["Ana"],
+        "column_masks": {"Email": "'***'"},
+    }
+    masked = next(rule for rule in _table_rules(entry) if "columns" in rule)
+    assert re.fullmatch(masked["catalog"], "lake")
+    assert (masked["schema"], masked["table"]) == ("sales", "customers")
+    assert masked["columns"] == [{"name": "email", "mask": "'***'"}]
+    # Trino compares user names as they are.
+    assert re.fullmatch(masked["user"], "Ana") and not re.fullmatch(masked["user"], "ana")
+
+
+def test_two_masks_for_one_column_are_refused() -> None:
+    masks = {"Email": "'***'", "email": "NULL"}
+    with pytest.raises(ValueError, match="two masks"):
+        _table_rules({"table": "sales.customers", "users": ["ana"], "column_masks": masks})

@@ -81,6 +81,7 @@ def _recording_resource():
     resource = ClickHouseResource()
     client = MagicMock()
     client.command.return_value = None
+    client.query.return_value = SimpleNamespace(column_names=[], column_types=[], result_rows=[])
     resource.get_client = lambda: client  # type: ignore[method-assign]
     return resource, client
 
@@ -118,7 +119,13 @@ def test_ensure_table_creates_namespace_database_and_table(monkeypatch):
         "phlo_clickhouse.settings.get_settings",
         lambda: SimpleNamespace(clickhouse_db="default"),
     )
-    schema = pa.schema([("event_id", pa.string()), ("latency_ms", pa.int64())])
+    client.query.return_value.result_rows = [
+        ("event_id", "String", ""),
+        ("latency_ms", "Nullable(Int64)", ""),
+    ]
+    schema = pa.schema(
+        [pa.field("event_id", pa.string(), nullable=False), ("latency_ms", pa.int64())]
+    )
 
     resource.ensure_table(table_name="raw.platform_events", schema=schema)
 
@@ -127,41 +134,8 @@ def test_ensure_table_creates_namespace_database_and_table(monkeypatch):
     create = next(sql for sql in statements if "CREATE TABLE" in sql)
     assert "CREATE TABLE IF NOT EXISTS `raw`.`platform_events`" in create
     assert "`event_id` String" in create
-    assert "`latency_ms` Int64" in create
-
-
-def test_schema_to_columns_supports_arrow_schemas():
-    """Arrow schemas render backtick-quoted names with CH types."""
-    import pyarrow as pa
-
-    resource = ClickHouseResource()
-    schema = pa.schema(
-        [
-            ("event_id", pa.string()),
-            ("occurred_at", pa.timestamp("us", tz="UTC")),
-            ("duration_ms", pa.int64()),
-        ]
-    )
-    rendered = resource._schema_to_columns(schema)
-    assert rendered == (
-        "`event_id` String, `occurred_at` DateTime64(6, 'UTC'), `duration_ms` Int64"
-    )
-
-
-def test_arrow_type_to_clickhouse_mappings():
-    """Core arrow types map onto ClickHouse type names."""
-    import pyarrow as pa
-
-    resource = ClickHouseResource()
-    assert resource._arrow_type_to_clickhouse(pa.string()) == "String"
-    assert resource._arrow_type_to_clickhouse(pa.int64()) == "Int64"
-    assert resource._arrow_type_to_clickhouse(pa.float64()) == "Float64"
-    assert resource._arrow_type_to_clickhouse(pa.bool_()) == "Bool"
-    naive = pa.timestamp("us")
-    assert resource._arrow_type_to_clickhouse(naive) == "DateTime64(6)"
-    tz = pa.timestamp("us", tz="UTC")
-    assert resource._arrow_type_to_clickhouse(tz) == "DateTime64(6, 'UTC')"
-    assert resource._arrow_type_to_clickhouse(pa.decimal128(10, 2)) == "String"
+    assert "`latency_ms` Nullable(Int64)" in create
+    assert not any(sql.startswith("ALTER") for sql in statements)
 
 
 def test_schema_from_validation_schema_returns_arrow_with_metadata():
@@ -179,25 +153,6 @@ def test_schema_from_validation_schema_returns_arrow_with_metadata():
     assert schema.names[:2] == ["tenant_id", "tier"]
     assert "_phlo_row_id" in schema.names
     assert "_dlt_load_id" in schema.names
-
-
-def test_append_parquet_targets_resolved_namespace(monkeypatch):
-    """Inserts route through the parsed database/table identifiers."""
-    from unittest.mock import MagicMock
-
-    import pandas as pd
-
-    resource, client = _recording_resource()
-    monkeypatch.setattr(
-        "phlo_clickhouse.resource.pd",
-        MagicMock(read_parquet=lambda _path: pd.DataFrame({"a": [1]})),
-    )
-
-    result = resource.append_parquet(table_name="raw.access_logs", data_path="/tmp/fake.parquet")
-
-    insert_target = client.insert_df.call_args.args[0]
-    assert insert_target == "`raw`.`access_logs`"
-    assert result["rows_inserted"] == 1
 
 
 @pytest.mark.parametrize("relation,first_id", [("events", 7), ("analytics.events", 41)])

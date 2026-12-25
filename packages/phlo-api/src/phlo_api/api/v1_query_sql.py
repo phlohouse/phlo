@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
+from phlo.sql_literals import with_exact_decimals
 from sqlglot import exp, parse
 from sqlglot.errors import SqlglotError
 
@@ -49,7 +50,8 @@ def validate_workspace_query(sql: str, catalog: str) -> str:
     if not sql.strip() or len(sql.encode("utf-8")) > 64 * 1024:
         raise InvalidWorkspaceQuery("Query must be non-empty and at most 64 KiB.")
     try:
-        statements = [statement for statement in parse(sql, read="trino") if statement is not None]
+        parsed = parse(with_exact_decimals(sql, "trino"), read="trino")
+        statements = [statement for statement in parsed if statement is not None]
     except SqlglotError as exc:
         raise InvalidWorkspaceQuery(unreadable_sql(exc)) from exc
     if len(statements) != 1 or not isinstance(statements[0], exp.Query):
@@ -85,7 +87,7 @@ def bound_workspace_query(sql: str, row_limit: int, dialect: str = "trino") -> s
     """
     if row_limit < 1:
         raise ValueError("Query row limit is outside the supported range.")
-    statement = parse(sql, read=dialect)[0]
+    statement = parse(with_exact_decimals(sql, dialect), read=dialect)[0]
     if not isinstance(statement, exp.Query):
         raise InvalidWorkspaceQuery("Only one read-only SQL query is allowed.")
     statement = _unparenthesized(statement)

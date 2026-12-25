@@ -18,10 +18,13 @@ from sqlglot.tokens import TokenType
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
 from phlo.capabilities.sql_write import ChangeKind, SqlChange
+from phlo.sql_literals import with_exact_decimals
 
 MAX_SQL_BYTES = 64 * 1024
 # Where an engine looks for a table that a query names without its schema.
 _DEFAULT_SCHEMA = {"duckdb": "main", "clickhouse": "default"}
+# Dialects in which `V` and `v` are two names.
+_CASE_COUNTS = frozenset({"clickhouse"})
 _FILES = (".parquet", ".csv", ".json", ".ndjson", ".xlsx")
 _CREATED: dict[str, ChangeKind] = {
     "TABLE": "create_table",
@@ -49,14 +52,71 @@ ALLOWED = (
 )
 
 
+# What rows can come from. A function in their place, such as DuckDB's query('...'),
+# can read a table that nothing here would see.
+_ROWS = (exp.Table, exp.Subquery, exp.Unnest, exp.Values, exp.Lateral)
+_WRAPS_ROWS = (exp.Final, exp.MatchRecognize)
+_OWN_VALUES = (exp.Subquery, exp.Unnest, exp.Explode, exp.Posexplode)
+# Dialects in which `x IN name` reads the table `name`, and functions that take a table's name.
+_IN_NAMES_A_TABLE = frozenset({"clickhouse"})
+_TAKES_A_NAME = ("dictget", "dicthas", "dictis", "joinget")
+
+
 def tables_read(sql: str, *, dialect: str, catalog: str) -> set[str]:
-    """The tables and views that ``sql`` names, as ``schema.name``."""
+    """The tables and views that ``sql`` reads, as ``schema.name``.
+
+    Raises ``ReadOnlyQueryInvalid`` when that cannot be told, as with a table function.
+    """
     return {
         table_name(table, dialect=dialect, catalog=catalog)
         for statement in _parse(sql, dialect)
-        for table in statement.find_all(exp.Table)
-        if not is_cte(table)
+        for table in _sources(statement, dialect)
+        if not is_cte(table, dialect=dialect)
     }
+
+
+def refuse_table_functions(statement: exp.Expr) -> None:
+    """Refuse a function that stands where a table does, also behind ``LATERAL``."""
+    for node in statement.find_all(exp.From, exp.Join, exp.Lateral, exp.Table):
+        source = node.this
+        if isinstance(node, exp.Table):
+            fine = isinstance(source, exp.Identifier)
+        elif isinstance(node, exp.Lateral):
+            fine = isinstance(source, _OWN_VALUES)
+        else:
+            while isinstance(source, _WRAPS_ROWS):
+                source = source.this
+            # ARRAY JOIN takes the values of a column, and reads no table.
+            fine = isinstance(source, _ROWS) or node.args.get("kind") == "ARRAY"
+        if not fine:
+            raise ReadOnlyQueryInvalid("Table functions are not allowed.")
+
+
+def _sources(statement: exp.Expr, dialect: str) -> list[exp.Table]:
+    """Every table that ``statement`` names, wherever the dialect lets it stand."""
+    refuse_table_functions(statement)
+    found = list(statement.find_all(exp.Table))
+    if dialect in _IN_NAMES_A_TABLE:
+        for node in statement.find_all(exp.In):
+            listed = node.expressions
+            name = node.args.get("field") or (listed[0] if len(listed) == 1 else None)
+            if isinstance(name, exp.Column):
+                found.append(_table_at(node, name.table, name.name))
+        for node in statement.find_all(exp.Anonymous):
+            if not node.name.lower().startswith(_TAKES_A_NAME):
+                continue
+            name = node.expressions[0] if node.expressions else None
+            if not isinstance(name, exp.Literal) or not name.is_string:
+                raise ReadOnlyQueryInvalid(f"Write the name that {node.name} reads as text.")
+            schema, _, table = name.name.rpartition(".")
+            found.append(_table_at(node, schema, table))
+    return found
+
+
+def _table_at(node: exp.Expr, schema: str, name: str) -> exp.Table:
+    table = exp.table_(name, db=schema or None, quoted=True)
+    table.parent = node  # A WITH around the node can define the name.
+    return table
 
 
 def names_without_schema(sql: str, *, dialect: str) -> set[str]:
@@ -100,8 +160,8 @@ def read_change(
     becomes = _new_name(statement, target, names)
     reads = {
         names.table(table)
-        for table in statement.find_all(exp.Table)
-        if table is not target and not _names_the_new(table) and not is_cte(table)
+        for table in _sources(statement, dialect)
+        if table is not target and not _names_the_new(table) and not is_cte(table, dialect=dialect)
     }
     filled_by = statement.expression if kind == "create_table" else None
     return SqlChange(
@@ -166,7 +226,7 @@ def _put_in(statement: exp.Expr, target: exp.Table, given: Mapping[str, str], di
     for table in list(statement.find_all(exp.Table)):
         if table.name in given and _is_bare(table, target):
             alias = table.args.get("alias") or exp.TableAlias(this=table.this.copy())
-            query = sqlglot.parse_one(given[table.name], read=dialect)
+            query = sqlglot.parse_one(with_exact_decimals(given[table.name], dialect), read=dialect)
             table.replace(exp.Subquery(this=query, alias=alias))
 
 
@@ -197,7 +257,8 @@ def target_table(statement: exp.Expr) -> exp.Table:
 
 def _parse(sql: str, dialect: str) -> list[exp.Expr]:
     try:
-        return [item for item in sqlglot.parse(sql, read=dialect) if item is not None]
+        statements = sqlglot.parse(with_exact_decimals(sql, dialect), read=dialect)
+        return [item for item in statements if item is not None]
     except SqlglotError as exc:
         raise ReadOnlyQueryInvalid(unreadable_sql(exc)) from exc
 
@@ -367,11 +428,21 @@ def table_name(table: exp.Table, *, dialect: str, catalog: str) -> str:
     return f"{schema or default}.{name}".lower()
 
 
-def is_cte(table: exp.Table) -> bool:
-    """Whether a name is one that a WITH around it defines, and not a table."""
+def is_cte(table: exp.Table, *, dialect: str = "") -> bool:
+    """Whether a name is one that a WITH around it defines, and not a table.
+
+    A CTE sees those before it. It sees itself only in the part of a recursive one that
+    repeats: ``WITH RECURSIVE v AS (SELECT * FROM v)`` reads the table ``v``. Anything
+    unclear counts as a table, so that its rules apply.
+    """
     if table.db or table.catalog:
         return False
-    name = table.name.lower()
+
+    def same(name: str) -> bool:
+        if dialect in _CASE_COUNTS:
+            return name == table.name
+        return name.lower() == table.name.lower()
+
     inside: set[int] = {id(table)}
     node = table.parent
     while node is not None:
@@ -384,7 +455,7 @@ def is_cte(table: exp.Table) -> bool:
                 sees_itself = with_.recursive and _continues(cte, inside)
                 if within and not sees_itself:
                     break
-                if cte.alias_or_name.lower() == name:
+                if same(cte.alias_or_name):
                     return True
                 if within:
                     break

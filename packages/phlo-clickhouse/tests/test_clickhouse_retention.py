@@ -23,8 +23,9 @@ COLUMNS = [
 class FakeClickHouse(ClickHouseResource):
     """Records statements instead of talking to a server."""
 
-    def __init__(self, columns: list[list[str]], matched: int = 3) -> None:
+    def __init__(self, columns: list[list[str]], matched: int = 3, other: int = 0) -> None:
         super().__init__()
+        self.other = other
         self.columns = columns
         self.matched = matched
         self.statements: list[str] = []
@@ -37,6 +38,8 @@ class FakeClickHouse(ClickHouseResource):
         if "system.columns" in sql:
             assert list(params or []) == ["raw", "events"]
             return self.columns
+        if "NOT match(" in sql:
+            return [[self.other, "25/12/2026"]]
         return [[self.matched]]
 
     def command(self, sql):  # type: ignore[override]  # reason: test double skips the server
@@ -113,3 +116,10 @@ def test_cutoff_is_converted_to_utc() -> None:
     local = CUTOFF.astimezone(timezone(timedelta(hours=2)))
     store.count_rows_older_than(table_name="raw.events", column="ts", cutoff=local)
     assert "2026-11-01 12:30:00" in store.statements[-1]
+
+
+def test_text_that_does_not_sort_by_time_deletes_nothing() -> None:
+    store = FakeClickHouse(COLUMNS, other=2)
+    with pytest.raises(PhloConfigError, match="25/12/2026"):
+        store.delete_rows_older_than(table_name="raw.events", column="iso", cutoff=CUTOFF)
+    assert not any(sql.startswith("ALTER") for sql in store.statements)

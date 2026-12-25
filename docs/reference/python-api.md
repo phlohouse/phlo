@@ -40,13 +40,13 @@ The asset is called `dlt_events`, after the table. The function gets the day to 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `table_name` | required | The table to write. |
-| `unique_key` | required | The column that says which row is which. |
+| `unique_key` | required | The column that says which row is which. In DuckLake and Delta, a row without a value there fails the load. |
 | `group` | required | The group that the asset is shown in. |
 | `namespace` | `raw` | The schema that the table is in. |
 | `asset_key` | `dlt_<table_name>` | Another name for the asset. |
 | `layer` | none | `bronze`, `silver` or `gold`, to sort the asset in Observatory. |
 | `table_schema` | from `validation_schema` | The columns and types of the table. Declare only the source's columns: Phlo adds its own. |
-| `partition_spec` | none | How the table's files are divided. It depends on the table format. |
+| `partition_spec` | none | How the table's files are divided. It depends on the table format, and counts only when the table is made. |
 | `add_metadata_columns` | `True` | Adds `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date` and `_phlo_run_id`. |
 
 ### What to load, and when

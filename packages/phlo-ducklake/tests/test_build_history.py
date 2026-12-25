@@ -140,12 +140,14 @@ def test_every_phlo_write_is_labelled(store: DuckLakeResource, tmp_path: Path) -
     store.rollback_to_snapshot(table_name="raw.events", snapshot_id=_snapshot_ids(store)[-2])
     exported = store.export_table(table_name="raw.events", directory=tmp_path / "export")
     store.import_table(export=exported, replace=True)
+    with store.connect() as conn:
+        conn.execute("UPDATE lake.raw.events SET name = '1999-12-01'")
     store.delete_rows_older_than(
         table_name="raw.events", column="name", cutoff=datetime(2000, 1, 1, tzinfo=UTC)
     )
     with store.connect(read_only=True) as conn:
         rows = conn.execute(
-            "SELECT author, commit_extra_info FROM lake.snapshots() WHERE snapshot_id > 0 "
+            "SELECT author, commit_extra_info FROM lake.snapshots() WHERE author = 'phlo' "
             "ORDER BY snapshot_id"
         ).fetchall()
     assert [(author, json.loads(info)["operation"]) for author, info in rows] == [

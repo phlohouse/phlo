@@ -55,14 +55,27 @@ def _port_from_env(port_env_var: str | None, default: int) -> int:
         return default
 
 
-def resolve_host(host: str, port: int, *, port_env_var: str | None = None) -> tuple[str, int]:
+def resolve_host(
+    host: str,
+    port: int,
+    *,
+    port_env_var: str | None = None,
+    service: tuple[str, int] | None = None,
+) -> tuple[str, int]:
     """Resolve a service hostname, falling back to localhost if DNS fails.
 
     Returns an ``(host, port)`` tuple resolved to ``localhost`` when the original
     hostname cannot be reached from the current environment. ``port_env_var``
     optionally supplies the host-exposed port.
+
+    ``service`` is the name of the stack's own service and the port it listens on
+    in the stack's network. Settings hold the port published on the host, because
+    the generated environment file does, and a container that talks to the service
+    itself needs the other one. Another host keeps the port it was given.
     """
-    if host in _LOCALHOST or inside_container():
+    if inside_container():
+        return (host, service[1]) if service is not None and host == service[0] else (host, port)
+    if host in _LOCALHOST:
         return host, port
 
     try:

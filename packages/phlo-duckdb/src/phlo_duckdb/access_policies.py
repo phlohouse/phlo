@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import sqlglot
-from phlo.capabilities.read_only_query import unreadable_sql
+from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
 from phlo.capabilities.sql_write import SqlChange
 from phlo.security.access_policy import (
     KEY,
@@ -32,7 +32,7 @@ from phlo.security.access_policy import (
 )
 from phlo.security.policies_now import project_policies
 from phlo.security.reader import current_reader
-from phlo.sql_changes import is_cte, target_table
+from phlo.sql_changes import is_cte, refuse_table_functions, target_table
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
@@ -288,13 +288,18 @@ def _rewrite(
     protected_names = {entry.table_name.lower() for entry in policies.tables} if policies else set()
     applied = False
     replacements: list[tuple[exp.Table, str, exp.Expr]] = []
+    if policies is not None:
+        try:
+            refuse_table_functions(statement)
+        except ReadOnlyQueryInvalid as exc:
+            raise AccessPolicyViolation(
+                "Table functions cannot be read with access policies."
+            ) from exc
     for table in list(statement.find_all(exp.Table)):
         if table is target:
             continue
         if not isinstance(table.this, exp.Identifier):
-            if policies is None:
-                continue  # the connection itself has file access off
-            raise AccessPolicyViolation("Table functions cannot be read with access policies.")
+            continue  # only without policies, and the connection itself has file access off
         if is_cte(table):
             if table.name.lower() in protected_names:
                 raise AccessPolicyViolation(

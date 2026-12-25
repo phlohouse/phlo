@@ -11,11 +11,13 @@ from phlo_clickhouse.read_only import ClickHouseReadOnlyQuery, _neutral_type
 path = ClickHouseReadOnlyQuery()
 
 
-def test_accepts_one_select_inside_the_scope():
+def test_accepts_one_select_on_any_database_of_the_project():
     assert path.validate("SELECT a FROM gold.trials WHERE a > 1", "gold") == (
         "SELECT a FROM gold.trials WHERE a > 1"
     )
     assert path.validate("SELECT a FROM trials", "gold").startswith("SELECT")
+    # phlo loads into raw and models build into marts, whatever the default database is.
+    assert path.validate("SELECT * FROM raw.a JOIN marts.b USING (id)", "default")
 
 
 @pytest.mark.parametrize(
@@ -25,8 +27,9 @@ def test_accepts_one_select_inside_the_scope():
         "SELECT 1; SELECT 2",
         "INSERT INTO gold.t VALUES (1)",
         "DROP TABLE gold.t",
-        "SELECT * FROM other.t",
         "SELECT * FROM system.users",
+        "SELECT * FROM INFORMATION_SCHEMA.tables",
+        "SELECT * FROM (SELECT * FROM system.query_log)",
         "SELECT * FROM url('http://x', CSV)",
         "SELECT * FROM file('x')",
         "SELECT 1 INTO OUTFILE 'x'",

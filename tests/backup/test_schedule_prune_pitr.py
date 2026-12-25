@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import subprocess
 import tarfile
 from datetime import UTC, datetime, timedelta
@@ -222,6 +223,9 @@ def test_prune_reports_locked_remote_sets() -> None:
             self.deleted.append(backup_id)
             return None
 
+        def missing_files(self, backup_id: str) -> list[str]:
+            return []
+
     store = Store()
     result = prune.prune(
         Path("/nonexistent"),
@@ -257,6 +261,37 @@ def test_a_damaged_set_never_costs_the_last_whole_one(tmp_path: Path) -> None:
         tmp_path, BackupRetentionConfig(keep_last=1), apply=True, stack=_ArchiveStack()
     )
     assert result["local"]["deleted"] == []
+
+
+def test_a_copied_set_is_damaged_and_does_not_cost_the_original(tmp_path: Path) -> None:
+    old, newest = "20261206T000000Z-000001", "20261207T000000Z-000002"
+    _write_set(tmp_path, old, NOW - timedelta(days=2), None)
+    _write_set(tmp_path, newest, NOW - timedelta(days=1), None)
+    sets = tmp_path / ".phlo" / "backups"
+    copy = "20261208T000000Z-000003"
+    shutil.copytree(sets / newest, sets / copy)
+
+    result = prune.prune(
+        tmp_path, BackupRetentionConfig(keep_last=1), apply=True, stack=_ArchiveStack()
+    )
+
+    assert sorted(result["local"]["deleted"]) == [old, copy]
+    assert (sets / newest).is_dir()
+
+
+def test_a_linked_set_that_is_damaged_ends_the_pruning(tmp_path: Path) -> None:
+    whole, bad = "20261206T000000Z-000001", "20261207T000000Z-000002"
+    _write_set(tmp_path, whole, NOW - timedelta(days=2), None)
+    _write_set(tmp_path, bad, NOW - timedelta(days=1), None)
+    sets = tmp_path / ".phlo" / "backups"
+    # The check of a set that is kept elsewhere is not written down.
+    (sets / bad).rename(tmp_path / bad)
+    (sets / bad).symlink_to(tmp_path / bad)
+    (tmp_path / bad / "project" / "files.tar.gz").write_bytes(b"cut")
+
+    prune.prune(tmp_path, BackupRetentionConfig(keep_last=1), apply=True, stack=_ArchiveStack())
+
+    assert (sets / whole).is_dir()
 
 
 def test_a_schedule_is_refused_when_its_runs_could_not_open_the_secrets(tmp_path: Path) -> None:

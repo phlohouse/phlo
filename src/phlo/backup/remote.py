@@ -444,6 +444,26 @@ class RemoteStore:
                 response.release_conn()
 
     @_unreachable
+    def missing_files(self, backup_id: str) -> list[str]:
+        """Files of a set that the bucket lacks, or holds in another size than the manifest says.
+
+        The contents are not read: the object store checks those itself.
+        """
+        prefix = f"{self._key(backup_id)}/"
+        found = {
+            entry.object_name.removeprefix(prefix): entry.size
+            for entry in self.client.list_objects(self.config.bucket, prefix=prefix, recursive=True)
+        }
+        manifest = self._manifest(backup_id)
+        if manifest is None:
+            return [MANIFEST_NAME]
+        return [
+            str(record["path"])
+            for record in manifest.get("files") or []
+            if found.get(str(record["path"])) != record.get("size")
+        ]
+
+    @_unreachable
     def delete(self, backup_id: str) -> str | None:
         """Delete one set, manifest first so it never lists as complete while half gone.
 

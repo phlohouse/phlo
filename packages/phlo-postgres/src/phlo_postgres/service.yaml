@@ -7,6 +7,8 @@ upgrade:
   major_change: reload-from-backup
 category: core
 default: true
+# Only the stack's own services talk to it, so --production closes its ports.
+internal: true
 
 depends_on:
   - postgres-volume-setup

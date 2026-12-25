@@ -1,7 +1,7 @@
 """ClickHouse's read-only query path for Observatory notebooks.
 
 Statements run with the server's ``readonly=1`` and its row, byte and time
-limits, inside the one database ClickHouse serves. ClickHouse has no refs, so it
+limits, on every database but the server's own. ClickHouse has no refs, so it
 holds a single environment's data: the project's default environment.
 """
 
@@ -29,6 +29,8 @@ from phlo_clickhouse.resource import ClickHouseResource
 from phlo_clickhouse.settings import get_settings
 
 _MAX_SQL_BYTES = 64 * 1024
+# The server's own databases: they show its settings, users and everybody's queries.
+_SERVER_DATABASES = frozenset({"system", "information_schema"})
 
 
 def _neutral_type(name: str) -> str:
@@ -45,7 +47,7 @@ def _neutral_type(name: str) -> str:
 
 
 class ClickHouseReadOnlyQuery:
-    """Validated, read-only, budgeted SQL on the ClickHouse serving database."""
+    """Validated, read-only, budgeted SQL on the databases of a ClickHouse server."""
 
     sql_dialect = "clickhouse"
     display_name = "ClickHouse"
@@ -56,6 +58,7 @@ class ClickHouseReadOnlyQuery:
             raise ReadOnlyQueryUnavailable(
                 f"ClickHouse serves one environment, {default!r}; {env!r} has no ClickHouse data."
             )
+        # The database that a table without one is in.
         return get_settings().clickhouse_db
 
     def validate(self, sql: str, scope: str) -> str:
@@ -80,10 +83,10 @@ class ClickHouseReadOnlyQuery:
             if not isinstance(table.this, exp.Identifier) or (alias and alias.args.get("columns")):
                 raise ReadOnlyQueryInvalid("Table functions are not allowed.")
             database = table.db
-            if database and database != scope:
+            if database.lower() in _SERVER_DATABASES or table.catalog:
                 raise ReadOnlyQueryInvalid(
-                    f"Query references database {database!r}, outside this environment. "
-                    f"Leave the database out, or use {scope!r}."
+                    f"Query references {table.sql(dialect='clickhouse')}, which is not a table "
+                    "of this project."
                 )
         return statement.sql(dialect="clickhouse")
 

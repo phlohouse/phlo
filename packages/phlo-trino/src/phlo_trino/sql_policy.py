@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from phlo.cli.sql import first_sql_verb
+from phlo.cli.sql import first_sql_verb, runs_what_it_explains
 from phlo.plugins.observatory_settings import get_operational_settings
 from sqlglot import exp, parse
 from sqlglot.errors import ParseError
@@ -21,14 +21,14 @@ def require_governed_sql(sql: str, *, ref: str | None, catalog: str | None) -> N
     if len(statements) != 1:
         raise PermissionError("Protected SQL requires exactly one statement.")
     statement = statements[0]
-    tables = list(statement.find_all(exp.Table))
+    if _only_describes(statement, sql):
+        return
+    tables = [table for table in statement.find_all(exp.Table) if not _names_a_schema(table)]
     if any(not isinstance(table.this, exp.Identifier) for table in tables):
         raise PermissionError(
             "Connector passthrough and table functions cannot prove main-write protection."
         )
-    if isinstance(statement, exp.Query) and not statement.find(exp.DML):
-        return
-    if isinstance(statement, exp.Command) and first_sql_verb(sql) in {"SHOW", "DESCRIBE", "DESC"}:
+    if isinstance(statement, (exp.Query, exp.Values)) and not statement.find(exp.DML):
         return
     if not ref or ref == "main":
         raise PermissionError(
@@ -39,10 +39,28 @@ def require_governed_sql(sql: str, *, ref: str | None, catalog: str | None) -> N
             statement,
             (exp.Insert, exp.Update, exp.Delete, exp.Merge, exp.Create, exp.Drop, exp.Alter),
         )
-        or not tables
         or not catalog
-        or any(table.catalog and table.catalog != catalog for table in tables)
+        or not (named := list(statement.find_all(exp.Table)))
+        or any(table.catalog and table.catalog != catalog for table in named)
     ):
         raise PermissionError(
             "SQL mutation does not prove the selected branch catalog; use a branch-scoped table operation."
         )
+
+
+def _only_describes(statement: exp.Expr, sql: str) -> bool:
+    """DESCRIBE, SHOW and an EXPLAIN that does not run what it explains."""
+    if isinstance(statement, (exp.Describe, exp.Show)):
+        return not statement.find(exp.DML)
+    if not isinstance(statement, exp.Command):
+        return False
+    verb = first_sql_verb(sql)
+    return verb in {"SHOW", "DESCRIBE", "DESC"} or (
+        verb == "EXPLAIN" and not runs_what_it_explains(sql)
+    )
+
+
+def _names_a_schema(table: exp.Table) -> bool:
+    """The parser reads the target of CREATE SCHEMA and DROP SCHEMA as a table without a name."""
+    kind = str(table.parent.args.get("kind") or "").upper() if table.parent else ""
+    return not table.this and isinstance(table.parent, (exp.Create, exp.Drop)) and kind == "SCHEMA"

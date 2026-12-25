@@ -16,7 +16,8 @@ Example:
 
 from __future__ import annotations
 
-from typing import Any
+import types
+from typing import Annotated, Any, Union, get_args, get_origin
 
 import pandas as pd
 from phlo.logging import get_logger
@@ -74,6 +75,17 @@ def trino_type_to_pandas(trino_type: str) -> str:
     return TRINO_TO_PANDAS_TYPES.get(normalized, "object")
 
 
+def _value_type(type_hint: Any) -> Any:
+    """The type of one value: ``int`` for ``Series[int]`` and for ``int | None``."""
+    origin = get_origin(type_hint)
+    if origin is Annotated or str(getattr(origin, "__module__", "")).startswith("pandera."):
+        return _value_type(get_args(type_hint)[0])
+    if origin in (types.UnionType, Union):
+        values = [item for item in get_args(type_hint) if item is not type(None)]
+        return _value_type(values[0]) if len(values) == 1 else type_hint
+    return type_hint
+
+
 def apply_schema_types(
     df: pd.DataFrame,
     schema_class: type[Any],
@@ -91,8 +103,7 @@ def apply_schema_types(
         df = apply_schema_types(df, FactOrders)
         # Types are now correct for validation
     """
-    import types
-    from typing import get_args, get_origin, get_type_hints
+    from typing import get_type_hints
 
     hints = get_type_hints(schema_class)
 
@@ -100,12 +111,7 @@ def apply_schema_types(
         if col_name not in df.columns:
             continue
 
-        # Handle Optional types (str | None -> str)
-        origin = get_origin(type_hint)
-        if origin is types.UnionType:
-            args = [a for a in get_args(type_hint) if a is not type(None)]
-            if args:
-                type_hint = args[0]
+        type_hint = _value_type(type_hint)
 
         # Apply type conversion based on Python type hint
         try:
@@ -121,6 +127,6 @@ def apply_schema_types(
         # Coercion is best-effort: a failed conversion leaves the column
         # unchanged instead of failing the load.
         except Exception:
-            logger.debug("type_coercion_skipped", column=col_name, target_type=type_hint.__name__)
+            logger.debug("type_coercion_skipped", column=col_name, target_type=str(type_hint))
 
     return df

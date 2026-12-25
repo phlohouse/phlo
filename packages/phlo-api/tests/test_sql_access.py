@@ -61,6 +61,62 @@ def test_a_table_function_is_not_a_table():
         _tables("SELECT * FROM read_text('/etc/passwd')")
 
 
+@pytest.mark.parametrize(
+    ("dialect", "sql"),
+    [
+        ("duckdb", "SELECT * FROM raw.a, LATERAL query('SELECT * FROM hr.pay') t"),
+        (
+            "duckdb",
+            "WITH x AS (SELECT * FROM raw.a, LATERAL query_table('hr.pay')) SELECT 1 FROM x",
+        ),
+        ("duckdb", "WITH query AS (SELECT 1) SELECT * FROM query('SELECT * FROM hr.pay')"),
+        ("trino", "SELECT * FROM TABLE(system.query(query => 'SELECT * FROM hr.pay'))"),
+        ("clickhouse", "SELECT * FROM raw.a WHERE id IN (SELECT id FROM merge('hr', '.*'))"),
+        ("clickhouse", "SELECT dictGet(name, 'pay', 1) FROM raw.a"),
+        ("snowflake", "SELECT * FROM TABLE(RESULT_SCAN('x'))"),
+        ("snowflake", "SELECT * FROM IDENTIFIER('hr.pay')"),
+        ("bigquery", "SELECT * FROM EXTERNAL_QUERY('c', 'SELECT 1')"),
+        ("databricks", "SELECT * FROM IDENTIFIER('hr.pay')"),
+    ],
+)
+def test_a_function_that_could_read_any_table_is_refused(dialect, sql):
+    with pytest.raises(ReadOnlyQueryInvalid):
+        _tables(sql, dialect)
+
+
+@pytest.mark.parametrize(
+    ("sql", "tables"),
+    [
+        ("SELECT * FROM raw.a WHERE id IN hr.pay", {"raw.a", "hr.pay"}),
+        ("SELECT * FROM raw.a WHERE id NOT IN (hr.pay)", {"raw.a", "hr.pay"}),
+        ("WITH s AS (SELECT 1) SELECT * FROM raw.a WHERE id IN s", {"raw.a"}),
+        ("SELECT joinGet('hr.pay', 'x', id) FROM raw.a", {"raw.a", "hr.pay"}),
+        ("SELECT * FROM raw.a FINAL ARRAY JOIN tags", {"raw.a"}),
+        # ClickHouse tells V from v.
+        ("WITH V AS (SELECT 1) SELECT * FROM v", {"default.v"}),
+    ],
+)
+def test_clickhouse_names_tables_in_other_places_too(sql, tables):
+    assert _tables(sql, "clickhouse") == tables
+
+
+@pytest.mark.parametrize(
+    ("sql", "tables"),
+    [
+        ("WITH v AS (SELECT * FROM v) SELECT * FROM v", {"main.v"}),
+        ("WITH RECURSIVE v AS (SELECT * FROM v) SELECT * FROM v", {"main.v"}),
+        (
+            "WITH RECURSIVE v AS (SELECT * FROM v UNION ALL SELECT * FROM v) SELECT * FROM v",
+            {"main.v"},
+        ),
+        ("WITH RECURSIVE v AS (SELECT 1 UNION ALL SELECT * FROM v) SELECT * FROM v", set()),
+        ("WITH RECURSIVE a AS (SELECT * FROM b), b AS (SELECT 1) SELECT * FROM a", {"main.b"}),
+    ],
+)
+def test_a_cte_hides_a_table_only_where_the_engine_says_so(sql, tables):
+    assert _tables(sql) == tables
+
+
 def test_rules_for_one_schema_allow_that_schema_only(data_access):
     access = data_access(("analyst", QUERY, "sales.*"))
     access.require_read({"sales.orders"})
