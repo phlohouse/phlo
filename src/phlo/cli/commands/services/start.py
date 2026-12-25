@@ -1138,13 +1138,18 @@ def _wait_and_report_start(
                 compose_file, load_enabled_service_names(Path.cwd())
             )
         backend = select_project_container_backend(cli_backend=backend_name)
-        started_services = _wait_for_services_ready(
-            backend=backend,
-            project_name=project_name,
-            compose_file=compose_file,
-            service_names=selected_services,
-            timeout_seconds=readiness_timeout,
-        )
+        try:
+            started_services = _wait_for_services_ready(
+                backend=backend,
+                project_name=project_name,
+                compose_file=compose_file,
+                service_names=selected_services,
+                timeout_seconds=readiness_timeout,
+            )
+        except click.ClickException:
+            # The others keep running, and what looks after them helps to find what is wrong.
+            _start_beside(selected_services)
+            raise
 
     _emit_service_lifecycle_events(
         "post_start",
@@ -1162,15 +1167,7 @@ def _wait_and_report_start(
         project_root=Path.cwd(),
     )
 
-    from phlo.runs import recorder
-
-    # From here on, what the containers do is kept for `phlo logs --run`.
-    recorder.ensure_running()
-
-    from phlo.cli.commands.helper import start_with_services
-
-    # Observatory asks it for what only this machine can do.
-    start_with_services(Path.cwd(), started_services)
+    _start_beside(started_services)
 
     click.echo("")
     click.echo("Phlo infrastructure started.")
@@ -1183,6 +1180,17 @@ def _wait_and_report_start(
         started_services=sorted(started_services),
         native=native,
     )
+
+
+def _start_beside(services: list[str]) -> None:
+    """Start what phlo itself runs on this machine beside the services."""
+    from phlo.cli.commands.helper import start_with_services
+    from phlo.runs import recorder
+
+    # From here on, what the containers do is kept for `phlo logs --run`.
+    recorder.ensure_running()
+    # Observatory asks it for what only this machine can do.
+    start_with_services(Path.cwd(), services)
 
 
 def _needed_in_containers(services: list[ServiceDefinition], native: set[str]) -> set[str]:

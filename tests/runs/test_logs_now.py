@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+import pytest
 from click.testing import CliRunner
 
 from phlo.infrastructure.container_activity import ContainerDetail, ContainerEvent, ContainerLine
@@ -367,6 +368,19 @@ def test_the_recorder_learns_each_running_service(tmp_path: Path) -> None:
     assert watcher.learn_once(NOW) == 0
     assert normal.load(root, "trino").templates["query N finished"].count == 2
     assert normal.known_services(root) == ["trino"]
+
+
+@pytest.mark.parametrize("state", [{"status": "restarting"}, {"status": "exited", "exit_code": 1}])
+def test_the_recorder_learns_what_a_broken_service_wrote(
+    tmp_path: Path, state: dict[str, Any]
+) -> None:
+    root = _project(tmp_path)
+    line = ContainerLine(at="2026-12-10T14:00:00.000000001Z", text="ERROR no such module")
+    runtime = FakeRuntime([_detail("superset", **state)], output={"fresh-superset-1": [line]})
+    watcher = recorder.Recorder(root, runtime, "fresh")
+    watcher._refresh()
+    assert watcher.learn_once(NOW) == 1
+    assert normal.known_services(root) == ["superset"]
 
 
 def test_the_recorder_does_not_bring_back_a_deleted_project(tmp_path: Path) -> None:

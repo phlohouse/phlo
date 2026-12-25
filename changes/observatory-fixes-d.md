@@ -17,3 +17,6 @@
 - phlo-observatory: a column that is hidden stays on the Personal data page, with a way to show it again
 - phlo: a tool can say which providers it `needs`, so that the Tools page names only the stacks where it works
 - phlo-observatory: making a role says when a table in it does not exist
+- phlo: one service that does not get ready no longer keeps phlo's helper from starting, without which Backups, Settings, Tools and System health could do nothing
+- phlo-observatory: the page of a service that keeps restarting shows what it wrote
+- phlo-observatory: a table whose first load failed says that it has no rows yet, not that there is no such table

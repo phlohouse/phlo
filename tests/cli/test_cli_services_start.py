@@ -463,6 +463,37 @@ def test_services_start_readiness_timeout_reports_each_service_state(
     assert "Containers were left running for inspection" in result.output
 
 
+def test_a_service_that_never_gets_ready_keeps_neither_helper_nor_recorder_away(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from phlo.cli.commands import helper
+    from phlo.cli.commands.services import start as start_module
+    from phlo.runs import recorder
+
+    started: list[object] = []
+    monkeypatch.setattr(recorder, "ensure_running", lambda: started.append("recorder"))
+    monkeypatch.setattr(
+        helper, "start_with_services", lambda _root, services: started.append(set(services))
+    )
+    moments = iter([0.0, 60.0])
+    monkeypatch.setattr(start_module, "_readiness_monotonic", lambda: next(moments))
+    result = _invoke_services_start_with_statuses(
+        monkeypatch,
+        tmp_path,
+        compose="services:\n  phlo-api: {}\n  superset: {}\n",
+        snapshots=[
+            [
+                ServiceStatus(service="phlo-api", state="running", health=None),
+                ServiceStatus(service="superset", state="restarting", health=None),
+            ]
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "superset (state=restarting)" in result.output
+    assert started == ["recorder", {"phlo-api", "superset"}]
+
+
 def test_services_start_timeout_preserves_last_observed_unhealthy_state(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:

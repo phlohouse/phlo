@@ -997,6 +997,7 @@ export function startApiFixture({
           layer: 'bronze',
           description: null,
           uses: 12,
+          missing: [],
         })),
         retry_run_ids: ['run-orders'],
         downstream_count: 0,

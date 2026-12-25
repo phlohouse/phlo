@@ -121,6 +121,16 @@ describe('Overview', () => {
     expect(screen.getByText(/Its rows show up here once/)).toBeTruthy()
   })
 
+  it('says the same of a table whose first load failed', () => {
+    render(
+      <OverviewPane
+        {...props}
+        about={about({ table: listed({ state: 'stopped', updated_at: null }) })}
+      />,
+    )
+    expect(screen.getByText(/Its rows show up here once/)).toBeTruthy()
+  })
+
   it('has everything about the table on its own page', async () => {
     const onColumn = vi.fn()
     const { container } = render(
