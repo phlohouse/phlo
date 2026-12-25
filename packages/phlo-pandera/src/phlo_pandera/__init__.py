@@ -106,33 +106,75 @@ Examples:
 ``__version__`` holds the package version string.
 """
 
-from phlo_pandera.checks import (
-    CountCheck,
-    FreshnessCheck,
-    NullCheck,
-    QualityCheck,
-    RangeCheck,
-    UniqueCheck,
-)
-from phlo_pandera.checks_extra import CustomSQLCheck, PatternCheck, SchemaCheck
-from phlo_pandera.contract import PANDERA_CONTRACT_CHECK_NAME, QualityCheckContract, dbt_check_name
-from phlo_pandera.decorator import clear_quality_checks, get_quality_checks, phlo_pandera
-from phlo_pandera.helpers import (
-    accepted_values_check,
-    checks_from_contract,
-    freshness_check_from_sla,
-    required_field_null_checks,
-    unique_key_check,
-)
-from phlo_pandera.reconciliation import (
-    AggregateConsistencyCheck,
-    AggregateSpec,
-    ChecksumReconciliationCheck,
-    KeyParityCheck,
-    MultiAggregateConsistencyCheck,
-    ReconciliationCheck,
-)
-from phlo_pandera.schema_extractor import PanderaSchemaExtractor
+from importlib import import_module
+from importlib.metadata import version
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from phlo_pandera.checks import (
+        CountCheck,
+        FreshnessCheck,
+        NullCheck,
+        QualityCheck,
+        RangeCheck,
+        UniqueCheck,
+    )
+    from phlo_pandera.checks_extra import CustomSQLCheck, PatternCheck, SchemaCheck
+    from phlo_pandera.contract import (
+        PANDERA_CONTRACT_CHECK_NAME,
+        QualityCheckContract,
+        dbt_check_name,
+    )
+    from phlo_pandera.decorator import clear_quality_checks, get_quality_checks, phlo_pandera
+    from phlo_pandera.helpers import (
+        accepted_values_check,
+        checks_from_contract,
+        freshness_check_from_sla,
+        required_field_null_checks,
+        unique_key_check,
+    )
+    from phlo_pandera.reconciliation import (
+        AggregateConsistencyCheck,
+        AggregateSpec,
+        ChecksumReconciliationCheck,
+        KeyParityCheck,
+        MultiAggregateConsistencyCheck,
+        ReconciliationCheck,
+    )
+    from phlo_pandera.schema_extractor import PanderaSchemaExtractor
+
+#: Where each public name lives. The names load on first use, so finding this
+#: package's plugins does not load pandas and Pandera, which phlo-api never
+#: needs and would keep in memory.
+_EXPORTS = {
+    "CountCheck": "phlo_pandera.checks",
+    "FreshnessCheck": "phlo_pandera.checks",
+    "NullCheck": "phlo_pandera.checks",
+    "QualityCheck": "phlo_pandera.checks",
+    "RangeCheck": "phlo_pandera.checks",
+    "UniqueCheck": "phlo_pandera.checks",
+    "CustomSQLCheck": "phlo_pandera.checks_extra",
+    "PatternCheck": "phlo_pandera.checks_extra",
+    "SchemaCheck": "phlo_pandera.checks_extra",
+    "PANDERA_CONTRACT_CHECK_NAME": "phlo_pandera.contract",
+    "QualityCheckContract": "phlo_pandera.contract",
+    "dbt_check_name": "phlo_pandera.contract",
+    "clear_quality_checks": "phlo_pandera.decorator",
+    "get_quality_checks": "phlo_pandera.decorator",
+    "phlo_pandera": "phlo_pandera.decorator",
+    "accepted_values_check": "phlo_pandera.helpers",
+    "checks_from_contract": "phlo_pandera.helpers",
+    "freshness_check_from_sla": "phlo_pandera.helpers",
+    "required_field_null_checks": "phlo_pandera.helpers",
+    "unique_key_check": "phlo_pandera.helpers",
+    "AggregateConsistencyCheck": "phlo_pandera.reconciliation",
+    "AggregateSpec": "phlo_pandera.reconciliation",
+    "ChecksumReconciliationCheck": "phlo_pandera.reconciliation",
+    "KeyParityCheck": "phlo_pandera.reconciliation",
+    "MultiAggregateConsistencyCheck": "phlo_pandera.reconciliation",
+    "ReconciliationCheck": "phlo_pandera.reconciliation",
+    "PanderaSchemaExtractor": "phlo_pandera.schema_extractor",
+}
 
 __all__ = [
     # Decorator (use as @phlo_pandera(...))
@@ -171,6 +213,17 @@ __all__ = [
     "dbt_check_name",
 ]
 
-from importlib.metadata import version
-
 __version__ = version("phlo-pandera")
+
+
+def __getattr__(name: str) -> Any:
+    module = _EXPORTS.get(name)
+    if module is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    value = getattr(import_module(module), name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), *_EXPORTS])

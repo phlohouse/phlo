@@ -272,29 +272,48 @@ _idle: dict[tuple[int, str, tuple[str, ...]], list[_Engine]] = {}
 MAX_IDLE = 8
 
 
+def _take_engine(
+    extension_directory: str, extensions: tuple[str, ...]
+) -> tuple[_Engine, list[_Engine]]:
+    """Return an idle engine, or a new one, and the list it goes back to."""
+    idle = _idle.setdefault((os.getpid(), extension_directory, extensions), [])
+    try:
+        return idle.pop(), idle
+    except IndexError:
+        return _Engine(new_connection(extension_directory)), idle
+
+
+def _make_ready(engine: _Engine, extensions: tuple[str, ...]) -> None:
+    """Load what a new engine needs; one that was used before has it."""
+    if engine.settings:
+        return
+    load_extensions(engine.root, extensions)
+    if "httpfs" in extensions:
+        trust_stack_ca(engine.root)
+    engine.settings = engine.read_settings()
+
+
+def _give_back(engine: _Engine, idle: list[_Engine], *, reusable: bool) -> None:
+    if reusable and len(idle) < MAX_IDLE:
+        idle.append(engine)
+    else:
+        engine.root.close()
+
+
 @contextmanager
 def _borrowed(
     extension_directory: str, attachment: EngineAttachment
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
-    """Attach ``attachment`` in an idle engine, or a new one, and yield a session of it.
+    """Attach ``attachment`` in an engine of its own and yield a session of it.
 
     The session's temporary tables and registered data go with it. An engine
     whose operation raised is closed, whatever state it was left in. Only what
     needs the lake happens during its turn, not starting or checking an engine.
     """
-    key = (os.getpid(), extension_directory, attachment.extensions)
-    idle = _idle.setdefault(key, [])
-    try:
-        engine = idle.pop()
-    except IndexError:
-        engine = _Engine(new_connection(extension_directory))
+    engine, idle = _take_engine(extension_directory, attachment.extensions)
     reusable = False
     try:
-        if not engine.settings:
-            load_extensions(engine.root, attachment.extensions)
-            if "httpfs" in attachment.extensions:
-                trust_stack_ca(engine.root)
-            engine.settings = engine.read_settings()
+        _make_ready(engine, attachment.extensions)
         with attachment.turn() if attachment.turn else nullcontext():
             attach(engine.root, attachment)
             session = engine.root.cursor()
@@ -305,10 +324,129 @@ def _borrowed(
             detached = engine.detach(attachment)
         reusable = detached and engine.unchanged()
     finally:
-        if reusable and len(idle) < MAX_IDLE:
-            idle.append(engine)
-        else:
+        _give_back(engine, idle, reusable=reusable)
+
+
+@dataclass(eq=False)
+class _Shared:
+    """An engine that everyone who reads the same lake at the same time uses together.
+
+    An engine each would take about 8 MB and 19 threads, and longer to start
+    than most reads: a page of Observatory that reads many tables at once would
+    leave ``MAX_IDLE`` of them behind.
+    """
+
+    process: int
+    extension_directory: str
+    attachment: EngineAttachment
+    readers: int = 0
+    # Whether a reader may have left it in a state that the next one must not see.
+    spoiled: bool = False
+    engine: _Engine | None = None
+    idle: list[_Engine] = field(default_factory=list)
+    attaching: threading.Lock = field(default_factory=threading.Lock)
+
+    def serves(self, extension_directory: str, attachment: EngineAttachment) -> bool:
+        return (
+            self.process == os.getpid()
+            and self.extension_directory == extension_directory
+            and self.attachment == attachment
+        )
+
+    def session(self) -> duckdb.DuckDBPyConnection:
+        """Return a session of the engine, which the first reader attaches."""
+        with self.attaching:
+            if self.engine is None:
+                engine, idle = _take_engine(self.extension_directory, self.attachment.extensions)
+                try:
+                    _make_ready(engine, self.attachment.extensions)
+                    attach(engine.root, self.attachment)
+                except BaseException:
+                    engine.root.close()
+                    raise
+                self.engine, self.idle = engine, idle
+            return self.engine.root.cursor()
+
+
+# The engines that are being read with now, and what guards the list and the counts in it.
+_shared: list[_Shared] = []
+_shared_lock = threading.Lock()
+# Held while an engine starts for readers or comes back from the last of them, so
+# that readers who come together start one. Its holder never waits for a turn.
+_starting_lock = threading.Lock()
+
+
+def _start_if_none(extension_directory: str, attachment: EngineAttachment) -> None:
+    """Have an engine ready before a reader's turn, so that no writer waits for it to start."""
+    with _starting_lock:
+        with _shared_lock:
+            if any(shared.serves(extension_directory, attachment) for shared in _shared):
+                return
+        engine, idle = _take_engine(extension_directory, attachment.extensions)
+        try:
+            _make_ready(engine, attachment.extensions)
+        except BaseException:
             engine.root.close()
+            raise
+        idle.append(engine)
+
+
+def _join(extension_directory: str, attachment: EngineAttachment) -> _Shared:
+    with _shared_lock:
+        for shared in _shared:
+            if shared.serves(extension_directory, attachment):
+                break
+        else:
+            shared = _Shared(os.getpid(), extension_directory, attachment)
+            _shared.append(shared)
+        shared.readers += 1
+        return shared
+
+
+def _leave(shared: _Shared, *, spoiled: bool) -> bool:
+    """Stop reading with ``shared``; return whether that was its last reader."""
+    with _shared_lock:
+        shared.readers -= 1
+        shared.spoiled = shared.spoiled or spoiled
+        last = shared.readers == 0
+        # Nobody joins an engine that is spoiled or about to let go of the lake.
+        if (last or shared.spoiled) and shared in _shared:
+            _shared.remove(shared)
+        return last
+
+
+@contextmanager
+def _reading(
+    extension_directory: str, attachment: EngineAttachment
+) -> Generator[duckdb.DuckDBPyConnection, None, None]:
+    """Yield a session that reads ``attachment``, in one engine with whoever else reads it now.
+
+    Each reader has its own turn, and the last one to leave lets go of the lake
+    before its turn is over, so a writer never finds it open. An engine that
+    raised for one reader serves the others to the end, and is closed then.
+    """
+    _start_if_none(extension_directory, attachment)
+    with attachment.turn() if attachment.turn else nullcontext():
+        shared = _join(extension_directory, attachment)
+        spoiled = True
+        try:
+            session = shared.session()
+            try:
+                yield session
+                spoiled = False
+            except LookupError:
+                # The lake has no such table, which is an answer.
+                spoiled = False
+                raise
+            finally:
+                session.close()
+        finally:
+            # Whoever comes now waits for the engine to be given back, and starts none.
+            with _starting_lock:
+                if _leave(shared, spoiled=spoiled) and (engine := shared.engine) is not None:
+                    detached = engine.detach(attachment)
+                    reusable = detached and not shared.spoiled and engine.unchanged()
+                    _give_back(engine, shared.idle, reusable=reusable)
 
 
 class _Turns:
@@ -372,13 +510,16 @@ class _Turns:
 _turns = _Turns()
 
 
-def _forget_parent_turns() -> None:
-    global _turns
+def _forget_parent_locks() -> None:
+    global _turns, _shared_lock, _starting_lock
     _turns = _Turns()
+    # Another thread of the parent may have held these.
+    _shared_lock = threading.Lock()
+    _starting_lock = threading.Lock()
 
 
 if hasattr(os, "register_at_fork"):
-    os.register_at_fork(after_in_child=_forget_parent_turns)
+    os.register_at_fork(after_in_child=_forget_parent_locks)
 
 
 # What DuckLake says when a read-only ATTACH finds a catalogue without a lake in it.
@@ -400,7 +541,7 @@ def make_lake_if_missing(settings: DuckLakeSettings) -> None:
             return
         attachment = replace(lake_attachment(settings, read_only=True), prepare=None)
         try:
-            with _borrowed(settings.extension_directory(), attachment):
+            with _reading(settings.extension_directory(), attachment):
                 pass
         except duckdb.Error as exc:
             if _NO_LAKE_YET not in str(exc).lower():
@@ -428,5 +569,6 @@ def lake_connection(
     else:
         settings.prepare_local_paths()
     attachment = lake_attachment(settings, read_only=read_only)
-    with _borrowed(settings.extension_directory(), attachment) as conn:
+    session = _reading if read_only else _borrowed
+    with session(settings.extension_directory(), attachment) as conn:
         yield conn
