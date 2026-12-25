@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from phlo.capabilities.interfaces import SourceOffsetRange
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_kafka.settings import get_settings
@@ -253,10 +254,9 @@ class KafkaResource:
 
     def health_check(self) -> bool:
         """Return whether the broker responds to metadata requests."""
-        admin = self.admin()
         try:
-            self._ask_broker(admin)
+            self._ask_broker(self.admin())
             return True
-        except RuntimeError:
+        except (RuntimeError, PhloConfigError):
             logger.warning("kafka_health_check_failed", exc_info=True)
             return False

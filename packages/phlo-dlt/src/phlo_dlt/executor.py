@@ -923,14 +923,14 @@ class DltIngester(BaseIngester):
     def _kept_source_state(self, pipeline_name: str, branch_name: str) -> dict[str, Any]:
         """Return where the source got to, or nothing when the table it loaded is gone."""
         table_name = self.table_config.full_table_name
-        kept = load_source_state(pipeline_name, table_name, branch_name)
+        # Checked before reading, so that a file nobody can read goes with its table.
         if (
             has_source_state(table_name)
             and table_state(self.table_store, table_name, branch_name)["state"] == "absent"
         ):
             forget_source_state(table_name)
             return {}
-        return kept
+        return load_source_state(pipeline_name, table_name, branch_name)
 
     def run_ingestion(
         self,

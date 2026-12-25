@@ -12,6 +12,7 @@ from phlo.capabilities.specs import ResourceSpec
 from phlo.exceptions import PhloConfigError
 
 from phlo_kafka import checkpoints, hooks
+from phlo_kafka import resource as kafka_resource
 from phlo_kafka.resource import KafkaResource
 from phlo_kafka.settings import KafkaSettings
 
@@ -240,6 +241,12 @@ def test_an_outside_broker_gets_the_name_password_and_certificate(tmp_path) -> N
 def test_sign_in_settings_that_contradict_each_other_are_refused(values, message) -> None:
     with pytest.raises(PhloConfigError, match=message):
         KafkaSettings(**values).client_config()
+
+
+def test_health_check_reports_settings_that_cannot_connect(confluent, monkeypatch) -> None:
+    settings = KafkaSettings(kafka_security_protocol="SASL_SSL")
+    monkeypatch.setattr(kafka_resource, "get_settings", lambda: settings)
+    assert KafkaResource("broker:9092").health_check() is False
 
 
 def test_a_refused_password_is_named(confluent) -> None:

@@ -117,6 +117,15 @@ def test_cursor_is_dropped_when_its_table_is_gone(load) -> None:
     assert load.read == [[1, 2, 3], [1, 2, 3]]
 
 
+def test_an_unreadable_cursor_goes_with_its_table(load) -> None:
+    load.run()
+    [state] = (load.tmp / "project" / ".phlo" / "state" / "dlt").rglob("*.json")
+    state.write_text("{broken")
+    load.store.state = "absent"
+    load.run()
+    assert load.read == [[1, 2, 3], [1, 2, 3]]
+
+
 def _report(load, run: str, **state: str) -> None:
     path = load.tmp / "project" / ".phlo" / "wap-reports" / f"{run}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
