@@ -900,6 +900,11 @@ def start_cmd(
                 )
 
         if result.returncode == 0:
+            if native:
+                from phlo.cli.commands.helper import start_with_services
+
+                # Before the processes: the helper is there also when one of them fails.
+                start_with_services(Path.cwd(), {service.name for service in native_to_start})
             if native and _start_native_processes(
                 native_to_start,
                 project_name,

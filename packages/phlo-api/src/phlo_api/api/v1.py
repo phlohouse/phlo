@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
@@ -35,6 +36,7 @@ from phlo.identity.bridge import ROLE_IN_USE, RoleNotHeldError
 from phlo.infrastructure.service_states import State
 from phlo.infrastructure.utils import stack_name
 from phlo.plugins.compose import beside_processes
+from phlo.plugins.compose.native import read_native_state
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.runs import journal, recorder
 from phlo.security import enforce, is_regulated, would_allow
@@ -383,14 +385,28 @@ def _recorded_service_snapshots(target: EnvironmentTarget) -> dict[str, ServiceS
 
 def _has_processes(root: Path, target: EnvironmentTarget) -> bool:
     """Whether the target is this project, and its own services are processes."""
-    here = stack_name(get_project_name_from_config(root), root)
-    return runs_without_containers(root) and target.compose_project == here
+    return runs_without_containers(root) and _is_here(root, target)
+
+
+def _is_here(root: Path, target: EnvironmentTarget) -> bool:
+    return target.compose_project == stack_name(get_project_name_from_config(root), root)
+
+
+def _is_a_process_itself(root: Path) -> bool:
+    """Whether this API is one of the project's processes, and so sees the others.
+
+    In a container the numbers of the processes on its host mean nothing.
+    """
+    own = read_native_state(root).get("phlo-api", {}).get("pid")
+    return own in {os.getpid(), os.getppid()}
 
 
 def _process_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
-    """The services of a stack without containers: processes beside this one."""
+    """The services that are processes beside this one: all of them, or some with ``--native``."""
     root = project_root()
-    if not _has_processes(root, target):
+    if not _is_here(root, target):
+        return {}
+    if not runs_without_containers(root) and not _is_a_process_itself(root):
         return {}
     return {
         name: ServiceSnapshot(
@@ -430,7 +446,8 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
         for name, definition in definitions.items()
     }
     items.update(await run_sync(_recorded_service_snapshots, target))
-    items.update(await run_sync(_process_snapshots, target))
+    processes = await run_sync(_process_snapshots, target)
+    items.update(processes)
     root = project_root()
     here_as_processes = _has_processes(root, target)
     if target.compose_project and (beside_processes.names(root) or not here_as_processes):
@@ -453,6 +470,11 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
                     reason="container_gone",
                 )
         for name, (runtime, health) in observations.items():
+            known = items.get(name)
+            finished = known is not None and known.reason == "completed"
+            if runtime == "stopped" and (name in processes or finished):
+                # It runs as a process instead, or did all it is for.
+                continue
             status = (
                 "unhealthy"
                 if health.state == "error"

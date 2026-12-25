@@ -8,9 +8,11 @@ on the host run the same command in there (:func:`run_in_worker`).
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import time
+from typing import Any
 
 import click
 
@@ -61,6 +63,14 @@ def _arguments(ctx: click.Context) -> list[str]:
     return [*options, *(["--", *positional] if positional else [])]
 
 
+def _is_process() -> bool:
+    """Whether the stack's worker is a process on this machine, as with ``--native``."""
+    from phlo.cli.commands.as_process import runs_as_process
+    from phlo.config.env import resolve_project_root
+
+    return runs_as_process(resolve_project_root(None), WORKER_SERVICE)
+
+
 def _exec_command(arguments: list[str], launched_by: str | None) -> list[str]:
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
@@ -84,21 +94,36 @@ def _exec_command(arguments: list[str], launched_by: str | None) -> list[str]:
 
 
 def run_in_worker(ctx: click.Context, *, launched_by: str | None = None) -> None:
-    """Run this command in the worker's container, as if it had been typed there."""
-    from phlo.cli.launcher_link import run_linked
+    """Run this command in the worker, as if it had been typed there."""
+    from phlo.cli.commands.as_process import command_as
+    from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, run_linked
     from phlo.cli.output import echo_forwarded_json, service_unavailable_error
 
-    command = _exec_command([ctx.command.name or "", *_arguments(ctx)], launched_by)
+    arguments = [ctx.command.name or "", *_arguments(ctx)]
+    process = _is_process()
+    options: dict[str, Any] = {}
+    if process:
+        command = command_as(WORKER_SERVICE, ["phlo", *arguments])
+        options["env"] = {
+            **os.environ,
+            LAUNCHER_LINK_ENV: "1",
+            **({LAUNCHED_BY_ENV: launched_by} if launched_by else {}),
+        }
+    else:
+        command = _exec_command(arguments, launched_by)
     as_json = bool(ctx.params.get("output_json"))
     with tempfile.TemporaryFile(mode="w+") as stderr:
         try:
-            _require_ready()
+            if not process:
+                _require_ready()
             if as_json:
                 # The JSON contract reads this command's output, not the child's
                 # file descriptor, so the child's result is echoed through it.
-                result = run_linked(command, stdout=subprocess.PIPE, stderr=stderr, text=True)
+                result = run_linked(
+                    command, stdout=subprocess.PIPE, stderr=stderr, text=True, **options
+                )
             else:
-                result = run_linked(command)
+                result = run_linked(command, **options)
         except FileNotFoundError:
             raise service_unavailable_error(WORKER_SERVICE) from None
         stderr.seek(0)
