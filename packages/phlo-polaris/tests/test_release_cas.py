@@ -13,6 +13,7 @@ from threading import Event, Lock
 
 import pyarrow as pa
 import pytest
+from phlo_iceberg.resource import IcebergResource
 from pyiceberg.catalog.sql import SqlCatalog
 
 from phlo_polaris.promotion import (
@@ -70,7 +71,9 @@ def catalog(tmp_path):
 
 def _provider(catalog):
     return PolarisSnapshotPromotionCatalog(
-        store=IcebergReleaseStore(catalog=catalog), table_opener=catalog.load_table
+        store=IcebergReleaseStore(catalog=catalog),
+        table_opener=catalog.load_table,
+        row_writer=IcebergResource(),
     )
 
 
@@ -261,3 +264,49 @@ def test_untracked_branch_cannot_be_rebased_onto_current_release(catalog):
     ).commit()
     with pytest.raises(ReleaseConflictError, match="no ledger baseline"):
         _provider(catalog).create_candidate(table_name="bronze.events", run_id="orphan")
+
+
+def test_a_record_replaces_the_row_with_its_key(catalog):
+    schema = pa.schema(
+        [("site", pa.string()), ("id", pa.int32()), ("amount", pa.decimal128(10, 2))]
+    )
+    table = catalog.create_table("bronze.stock", schema=schema)
+    seed = [{"site": "a", "id": 1, "amount": None}, {"site": "b", "id": 1, "amount": None}]
+    table.append(pa.Table.from_pylist(seed, schema=schema))
+    provider = _provider(catalog)
+    provider.create_candidate(table_name="bronze.stock", run_id="run")
+
+    def merge(rows):
+        return provider.merge_rows_into_candidate(
+            table_name="bronze.stock", run_id="run", rows=rows, unique_key=["site", "id"]
+        )
+
+    first = merge(
+        [
+            {"site": "a", "id": 1, "amount": 1.5},
+            {"site": "b", "id": 2},
+            {"site": "a", "id": 1, "amount": 2.5},
+        ]
+    )
+    assert (first["appended"], first["duplicates_dropped"]) == (2, 1)
+    table = catalog.load_table("bronze.stock")
+    assert first["snapshot_id"] == table.refs()[candidate_ref_for_run("run")].snapshot_id
+    assert table.scan().to_arrow().num_rows == 2
+    merge([{"site": "a", "id": 1, "amount": 3.5}])
+
+    for refused, message in (
+        ({"site": "a", "id": None}, "Merge key 'id' is null in 1 of 1 rows"),
+        ({"site": "a", "id": 2**40}, "do not fit its columns"),
+        ({"site": "a", "id": 3, "more": 1}, "Unexpected columns"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            merge([refused])
+
+    provider.promote_candidates(namespace="pipeline-run-run", release_id="run")
+    rows = catalog.load_table("bronze.stock").scan().to_arrow().to_pylist()
+    assert {(row["site"], row["id"]): row["amount"] and float(row["amount"]) for row in rows} == {
+        ("a", 1): 3.5,
+        ("b", 1): None,
+        ("b", 2): None,
+    }
+    assert len(rows) == 3

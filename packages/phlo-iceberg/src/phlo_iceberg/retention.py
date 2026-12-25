@@ -10,6 +10,7 @@ through the catalog capability), never a hard-wired engine or catalog.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -21,8 +22,12 @@ from pyiceberg.types import DateType, TimestampType, TimestamptzType
 
 from phlo_iceberg.catalog import get_catalog
 
-DEFAULT_MAX_AFFECTED_OBJECTS = 100_000
-DEFAULT_MAX_AFFECTED_BYTES = 1 << 40
+# A writer that commits between the plan and its execution makes the plan stale;
+# it is then made again, this many times in all.
+_ATTEMPTS = 5
+_STALE = frozenset(
+    {"plan_token_invalid", "concurrent_change_detected", "provider_precondition_failed"}
+)
 
 
 def retention_predicate(schema: Schema, column: str, cutoff: datetime) -> str:
@@ -103,13 +108,15 @@ def expire_history(
         "override_ref": ref,
         "catalog": catalog,
         "retention_hours": older_than_hours,
-        "max_affected_objects": DEFAULT_MAX_AFFECTED_OBJECTS,
-        "max_affected_bytes": DEFAULT_MAX_AFFECTED_BYTES,
     }
-    snapshots = _expire_snapshots(resource, common=common, dry_run=dry_run, ref=ref)
+    snapshots = _until_not_stale(
+        lambda: _expire_snapshots(resource, common=common, dry_run=dry_run, ref=ref)
+    )
     # File cleanup re-plans from the table's fresh state, so it is safe (and
     # still frees storage) even when snapshot expiry was blocked or failed.
-    files = _remove_unreferenced_files(resource, common=common, dry_run=dry_run)
+    files = _until_not_stale(
+        lambda: _remove_unreferenced_files(resource, common=common, dry_run=dry_run)
+    )
     statuses = {snapshots["status"], files["status"]}
     status = next(
         (s for s in ("failed", "blocked", "succeeded", "planned") if s in statuses), "noop"
@@ -123,6 +130,24 @@ def expire_history(
         "files_removed": files["files_removed"],
         "bytes_removed": None if unknown else files.get("bytes_removed"),
         "detail": "; ".join(d for d in (snapshots.get("detail"), files.get("detail")) if d) or None,
+    }
+
+
+def _until_not_stale(step: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """Run a step again, from a new plan, while other writers make its plan stale."""
+    result = step()
+    for _ in range(_ATTEMPTS - 1):
+        if result.get("code") not in _STALE:
+            break
+        result = step()
+    return result
+
+
+def _limits_of(planned: dict[str, Any]) -> dict[str, int]:
+    """The plan's own size as its limits: the window decides how much goes, not a number."""
+    return {
+        "max_affected_objects": int(planned.get("affected_objects") or 0),
+        "max_affected_bytes": int(planned.get("affected_bytes") or 0),
     }
 
 
@@ -156,6 +181,7 @@ def _expire_snapshots(
         retain_last=1,
         expected_snapshot_id=planned.get("before_snapshot_id"),
         confirmation_token=plan.get("plan_token"),
+        **_limits_of(planned),
         executor=executor.provider.for_ref(ref),
         **common,
     )
@@ -165,6 +191,7 @@ def _expire_snapshots(
         "status": status,
         "snapshots_expired": candidates if status == "succeeded" else 0,
         "detail": failure.get("message"),
+        "code": failure.get("code"),
     }
 
 
@@ -187,6 +214,7 @@ def _remove_unreferenced_files(
         dry_run=False,
         expected_snapshot_id=planned.get("before_snapshot_id"),
         confirmation_token=plan.get("plan_token"),
+        **_limits_of(planned),
         **common,
     )
     affected = result.get("affected") or {}
@@ -198,4 +226,5 @@ def _remove_unreferenced_files(
         if result.get("status") == "succeeded"
         else None,
         "detail": failure.get("message"),
+        "code": failure.get("code"),
     }

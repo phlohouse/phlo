@@ -66,7 +66,6 @@ class TestSupportedChanges:
             "drop",
             "rename",
             "widen_type",
-            "narrow_type",
             "reorder",
             "nullability_relaxed",
             "nullability_tightened",
@@ -129,7 +128,7 @@ class TestIcebergTypeToDtype:
             (TimestampType(), "timestamp"),
             (DateType(), "date"),
             (BinaryType(), "binary"),
-            (DecimalType(precision=10, scale=2), "decimal"),
+            (DecimalType(precision=10, scale=2), "decimal(10,2)"),
         ],
     )
     def test_known_types(self, iceberg_type, expected):

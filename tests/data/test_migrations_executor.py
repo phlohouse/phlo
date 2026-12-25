@@ -323,7 +323,14 @@ class _TypedStore:
         self.written.append(pq.read_table(data_path))
 
 
-def _run_csv(monkeypatch, tmp_path: Path, store: _TypedStore, text: str, **options):
+def _run_csv(
+    monkeypatch,
+    tmp_path: Path,
+    store: _TypedStore,
+    text: str,
+    write_mode: str = "append",
+    **options,
+):
     monkeypatch.chdir(tmp_path)
     Path("input.csv").write_text(text, encoding="utf-8")
     monkeypatch.setattr(migration_executor, "discover_capabilities", lambda: None)
@@ -332,7 +339,7 @@ def _run_csv(monkeypatch, tmp_path: Path, store: _TypedStore, text: str, **optio
         "resolve_capability",
         lambda *_args, **_kwargs: types.SimpleNamespace(provider=store),
     )
-    spec = replace(_spec(), options=MigrationOptions(**options))
+    spec = replace(_spec(write_mode=write_mode), options=MigrationOptions(**options))
     return MigrationExecutor().execute(spec)
 
 
@@ -394,3 +401,31 @@ def test_text_that_does_not_parse_is_refused(monkeypatch, tmp_path) -> None:
         _run_csv(monkeypatch, tmp_path, store, "id\nn/a\n")
 
     assert store.written == []
+
+
+def test_overwriting_with_a_file_without_rows_empties_the_table(monkeypatch, tmp_path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    class Store(_TypedStore):
+        def overwrite_parquet(self, *, table_name: str, data_path: Path) -> None:
+            self.written.append(pq.read_table(data_path))
+
+    store = Store(pa.schema([("id", pa.int64())]))
+
+    result = _run_csv(monkeypatch, tmp_path, store, "id\n", write_mode="overwrite")
+
+    assert result.status == "completed"
+    assert [(table.num_rows, table.schema.types) for table in store.written] == [(0, [pa.int64()])]
+
+
+def test_a_run_that_failed_is_in_the_history(monkeypatch, tmp_path) -> None:
+    import pyarrow as pa
+
+    store = _TypedStore(pa.schema([("id", pa.int64())]))
+    with pytest.raises(MigrationExecutionError):
+        _run_csv(monkeypatch, tmp_path, store, "id\nn/a\n")
+
+    [record] = migration_executor.read_migration_history()
+    assert record["status"] == "failed"
+    assert "n/a" in record["metadata"]["error"]

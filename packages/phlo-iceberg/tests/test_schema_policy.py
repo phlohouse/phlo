@@ -258,6 +258,44 @@ def test_unsafe_casts_are_not_value_dependent(source, target, values):
         )
 
 
+@pytest.mark.parametrize(
+    "source,values,stored",
+    [
+        (pa.decimal128(38, 9), [Decimal("19.99"), None], [Decimal("19.99"), None]),
+        (pa.int64(), [7, None], [Decimal("7.00"), None]),
+        (pa.float64(), [19.99, 0.1 + 0.2, None], [Decimal("19.99"), Decimal("0.30"), None]),
+    ],
+)
+def test_numbers_fit_a_decimal_that_holds_every_digit(source, values, stored):
+    aligned = _align_arrow_table_to_target_schema(
+        pa.table({"value": pa.array(values, type=source)}),
+        pa.schema([pa.field("value", pa.decimal128(10, 2))]),
+        table_name=TABLE,
+    )
+    assert aligned["value"].to_pylist() == stored
+
+
+@pytest.mark.parametrize(
+    "source,values",
+    [
+        (pa.decimal128(38, 9), [Decimal("1.005")]),
+        (pa.decimal128(38, 9), [Decimal("123456789")]),
+        (pa.int64(), [123456789]),
+        (pa.float64(), [1.005]),
+        (pa.float64(), [123456789.0]),
+        (pa.float64(), [float("nan")]),
+        (pa.string(), ["1.00"]),
+    ],
+)
+def test_a_decimal_refuses_a_number_that_loses_digits(source, values):
+    with pytest.raises(ValueError, match="Incompatible type|Unsafe cast"):
+        _align_arrow_table_to_target_schema(
+            pa.table({"value": pa.array(values, type=source)}),
+            pa.schema([pa.field("value", pa.decimal128(10, 2))]),
+            table_name=TABLE,
+        )
+
+
 def test_reordering_widening_and_typed_nulls():
     aligned = _align_arrow_table_to_target_schema(
         pa.table({"bed_id": ["A"], "event_id": pa.array([17], type=pa.int32())}),

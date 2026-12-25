@@ -46,7 +46,7 @@ Copy the command from the end of the plan. It looks like this:
 uv run phlo upgrade apply <token>
 ```
 
-It makes a backup, upgrades, starts the services again, and checks that every table still has the same number of rows.
+It makes a backup, upgrades, starts the services again, and checks that no table is missing or has fewer rows than before. Loads that run during the upgrade are fine.
 
 A service that was not answering before the upgrade is not waited for. The plan names it.
 

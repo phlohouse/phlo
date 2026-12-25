@@ -196,7 +196,7 @@ def retention_arguments() -> dict[str, Any]:
             "invalid_snapshot_precondition",
         ),
         (
-            {"expected_snapshot_id": 42, "operation": "cleanup_orphan_files"},
+            {"expected_snapshot_id": 42},
             {},
             "concurrent_change_detected",
         ),

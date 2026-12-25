@@ -7,6 +7,7 @@ through one helper surface.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -56,7 +57,7 @@ SUPPORTED_DEDUPLICATION_METHODS = ("first", "last")
 
 def deduplicate_arrow_by_unique_key(
     arrow_table,
-    unique_key: str,
+    unique_key: str | Sequence[str],
     *,
     method: str = "last",
     order_by: str | None = None,
@@ -76,7 +77,7 @@ def deduplicate_arrow_by_unique_key(
 
     Args:
         arrow_table: PyArrow Table to deduplicate.
-        unique_key: Column identifying distinct entities.
+        unique_key: Column, or columns together, identifying distinct entities.
         method: Deduplication strategy, ``first`` or ``last``.
         order_by: Column defining recency/version ordering. Required for
             ``method="last"`` when duplicates are present.
@@ -100,7 +101,10 @@ def deduplicate_arrow_by_unique_key(
             f"Available columns: {list(arrow_table.schema.names)}"
         )
 
-    key_values = arrow_table.column(unique_key).to_pylist()
+    key_columns = [unique_key] if isinstance(unique_key, str) else list(unique_key)
+    key_values = list(
+        zip(*(arrow_table.column(name).to_pylist() for name in key_columns), strict=True)
+    )
     has_duplicates = len(set(key_values)) < len(key_values)
     ordered_indices = list(range(len(key_values)))
     if method == "last" and has_duplicates:

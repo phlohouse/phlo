@@ -174,3 +174,37 @@ def test_a_bucket_without_a_lock_is_not_kept_as_a_locked_one(bucket, tmp_path) -
     assert result.exit_code == 1 and "has no lock, so nothing changed" in result.output
     assert load_backup_config(tmp_path).remote is None
     assert CliRunner().invoke(backup_group, ON, input=KEYS).exit_code == 0
+
+
+def test_a_damaged_local_copy_is_downloaded_again(project: Path, monkeypatch) -> None:
+    (project / "manifest.json").write_text("damaged")
+    monkeypatch.setattr(
+        engine,
+        "verify_backup",
+        lambda path: engine.VerifyResult(
+            path.name, path, (path / "manifest.json").read_text() == "whole"
+        ),
+    )
+    downloads: list[str] = []
+
+    class Bucket(FakeStore):
+        def download(self, backup_id: str, destination: Path) -> Path:
+            if self.fail:
+                raise RemoteError("boom")
+            downloads.append(backup_id)
+            (destination / backup_id).mkdir()
+            (destination / backup_id / "manifest.json").write_text("whole")
+            return destination / backup_id
+
+    store = Bucket()
+    _store(monkeypatch, store)
+    store.fail = True
+    failed = CliRunner().invoke(backup_group, ["verify", BACKUP_ID, "--remote"])
+    assert failed.exit_code == 1 and (project / "manifest.json").read_text() == "damaged"
+
+    store.fail = False
+    for _ in range(2):  # The second time the local copy is whole.
+        result = CliRunner().invoke(backup_group, ["verify", BACKUP_ID, "--remote"])
+        assert result.exit_code == 0, result.output
+    assert downloads == [BACKUP_ID]
+    assert sorted(path.name for path in project.parent.iterdir()) == [BACKUP_ID, "checked.json"]

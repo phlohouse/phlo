@@ -12,6 +12,7 @@ import pytest
 from minio.error import S3Error
 from pydantic import ValidationError
 
+from phlo.backup.prune import prune
 from phlo.backup.remote import (
     RemoteError,
     RemoteStore,
@@ -20,7 +21,8 @@ from phlo.backup.remote import (
     resolve_credentials,
     same_host_warning,
 )
-from phlo.config_schema import BackupConfig, BackupRemoteConfig
+from phlo.backup.stack import StackModel
+from phlo.config_schema import BackupConfig, BackupRemoteConfig, BackupRetentionConfig
 
 BACKUP_ID = "20261203T120000Z-abcdef"
 
@@ -96,6 +98,7 @@ def _set(tmp_path: Path) -> Path:
     (set_dir / "postgres" / "globals.sql").write_text("roles")
     manifest = {
         "backup_id": BACKUP_ID,
+        "project": "shop",
         "created_at": "2026-12-03T12:00:00+00:00",
         "files": [{"path": "postgres/globals.sql", "size": 5, "sha256": "x"}],
     }
@@ -147,11 +150,12 @@ def test_credentials_from_env_file_and_missing(tmp_path: Path) -> None:
 
 
 def test_same_host_warning() -> None:
-    own = _config(endpoint="http://minio:9000")
-    assert "own MinIO" in (same_host_warning(own, {}) or "")
+    for service, port in {"minio": 9000, "rustfs": 9000, "seaweedfs": 8333}.items():
+        own = _config(endpoint=f"http://{service}:{port}")
+        assert f"own object store ({service})" in (same_host_warning(own, {}) or "")
     loop = _config(endpoint="http://127.0.0.1:9100")
     assert "this host" in (same_host_warning(loop, {}) or "")
-    assert "own MinIO" in (same_host_warning(loop, {"MINIO_API_PORT": "9100"}) or "")
+    assert "(rustfs)" in (same_host_warning(loop, {"RUSTFS_API_PORT": "9100"}) or "")
     assert same_host_warning(_config(), {}) is None
 
 
@@ -248,7 +252,7 @@ def test_download_rejects_unsafe_backup_ids(tmp_path: Path, bad: str) -> None:
 
 def test_delete_removes_manifest_first_and_reports_a_locked_set(tmp_path: Path) -> None:
     client = FakeS3()
-    store = RemoteStore(_config(), {}, client=client)
+    store = RemoteStore(_config(), {}, project="shop", client=client)
     store.upload(_set(tmp_path))
     assert store.list_backups()
     client.buckets["b"]["locked"] = True
@@ -258,6 +262,42 @@ def test_delete_removes_manifest_first_and_reports_a_locked_set(tmp_path: Path) 
     assert client.buckets["b"]["objects"] == {}
     with pytest.raises(RemoteError):
         store.delete("not-an-id")
+
+
+def test_sets_of_another_project_are_shown_and_never_deleted(tmp_path: Path) -> None:
+    client = FakeS3()
+    RemoteStore(_config(), {}, project="shop", client=client).upload(_set(tmp_path))
+    billing = RemoteStore(_config(), {}, project="billing", client=client)
+
+    [row] = billing.list_backups()
+    assert (row["project"], row["own"]) == ("shop", False)
+    policy = BackupRetentionConfig(keep_days=1)
+    pruned = prune(tmp_path, policy, apply=True, store=billing, stack=_NoArchive())
+    assert pruned["remote"]["delete"] == []
+    with pytest.raises(RemoteError, match="'shop'"):
+        billing.delete(BACKUP_ID)
+    assert len(client.buckets["b"]["objects"]) == 2
+
+
+def test_a_set_whose_manifest_cannot_be_read_now_is_not_half_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = FakeS3()
+    store = RemoteStore(_config(), {}, project="shop", client=client)
+    store.upload(_set(tmp_path))
+
+    def busy(*_args: Any) -> None:
+        raise _s3_error("SlowDown")
+
+    monkeypatch.setattr(client, "get_object", busy)
+    with pytest.raises(RemoteError):
+        store.delete(BACKUP_ID)
+    assert len(client.buckets["b"]["objects"]) == 2
+
+
+class _NoArchive:
+    def model(self) -> StackModel:
+        return StackModel({}, {})
 
 
 def test_a_bucket_is_tried_by_writing_to_it_and_nothing_stays() -> None:
