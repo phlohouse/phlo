@@ -174,7 +174,7 @@ function Listing({
       picked={pick !== undefined}
       list={
         <>
-          <Standing changes={catalog.changes} />
+          <Standing changes={catalog.changes} page={catalog.sign_in_page} />
           {groups.map(({ key, title, rows, empty }) => (
             <React.Fragment key={key}>
               <ListStrip title={title}>{rows.length}</ListStrip>
@@ -232,8 +232,10 @@ function Listing({
 /** What to know before giving anyone a role here, and what to do about it. */
 function Standing({
   changes,
+  page,
 }: {
   changes: AdminAccess['roleCatalog']['changes']
+  page: boolean
 }) {
   const why = standing(changes)
   if (!why) return null
@@ -246,11 +248,21 @@ function Standing({
       {why}
       {changes === 'no_sign_in' ? (
         <Fold title="Ask people to sign in" className="mt-1">
-          <p className="m-0 mb-2">
-            In the project’s folder on the lakehouse’s computer. This makes a
-            plan and says how to go through with it:
-          </p>
-          <CommandLine command="phlo services upgrade --auth --output upgrade-plan.json" />
+          {page ? (
+            <>
+              <p className="m-0 mb-2">
+                This makes a plan and says how to go through with it:
+              </p>
+              <CommandLine command="phlo services upgrade --auth --output upgrade-plan.json" />
+            </>
+          ) : (
+            <p className="m-0">
+              The sign-in page that phlo adds is a container, and this lakehouse
+              runs without containers. You can still use a sign-in service that
+              you have: name it under <code>authentication</code> in phlo.yaml,
+              as the docs page “Auth and access” says.
+            </p>
+          )}
         </Fold>
       ) : null}
     </Notice>

@@ -306,7 +306,6 @@ function EmptyPage({
           ) : (
             <EmptyState
               title="No notebooks yet"
-              className="max-w-md"
               icon={<FilesIcon className="size-3" />}
               action={
                 <Button size="sm" onClick={onNew}>
@@ -986,7 +985,7 @@ function NotebookWorkspace({
               aria-label={`Notebook ${fileName(path)}`}
               className="min-w-0 xl:flex-1 xl:overflow-y-auto"
             >
-              <div className="mx-auto flex max-w-[960px] flex-col gap-3 px-3 py-5 sm:px-6">
+              <div className="flex flex-col gap-3 px-3 py-5 sm:px-6">
                 {cells.map((cell, index) => (
                   <NotebookCellView
                     key={cell.id}

@@ -168,7 +168,7 @@ function KeepPage() {
         ) : null}
         <section className="flex flex-col gap-2 text-[13px]">
           <Heading level={3}>If something goes wrong</Heading>
-          <p className="m-0 max-w-[80ch] leading-normal text-text-2">
+          <p className="m-0 leading-normal text-text-2">
             {sentence(words.many)} that break a check never get in. You see it
             on Home and beside Runs in the menu, with the row that did it.
           </p>
@@ -211,8 +211,11 @@ function Expected({
     }
   }
   return (
-    <div className="flex max-w-sm flex-col gap-2 pt-2">
-      <Labelled label={`Say so when no new ${many} arrive for`}>
+    <div className="flex flex-col gap-2 pt-2">
+      <Labelled
+        label={`Say so when no new ${many} arrive for`}
+        className="max-w-sm"
+      >
         <Select
           aria-label={`Say so when no new ${many} arrive for`}
           value={String(hours ?? 0)}

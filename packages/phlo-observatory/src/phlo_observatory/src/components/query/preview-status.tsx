@@ -1,6 +1,7 @@
 /** Summarizes connection evidence without claiming deployment attestation. */
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
+import { CommandsIn } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import { Fold } from '@/components/ui/fold'
 import { Notice } from '@/components/ui/notice'
@@ -75,6 +76,7 @@ export function QueryPreviewStatus({
               </p>
             </>
           )}
+          <CommandsIn text={messages.join('\n')} />
           <Button
             data-check="check-again"
             variant="outline"

@@ -212,6 +212,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         (
+            "v1_host_helper_start",
             "v1_host_job_ask",
             "v1_terminal_open",
             "v1_terminal_output",

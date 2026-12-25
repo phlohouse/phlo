@@ -14,6 +14,7 @@ import { Fold } from '@/components/ui/fold'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
 import { isOver } from '@/lib/data/api/host'
+import { cn } from '@/lib/utils'
 import { sentence } from '@/lib/words'
 import { useHostJob } from '@/lib/use-host-job'
 import type { HostJob, HostJobWithLines } from '@/lib/data/api/host'
@@ -56,6 +57,9 @@ export function HostChangeDialog({
 }) {
   const { job, busy, away, error, ask, startOver } = useHostJob(env, onDone)
   const finished = job !== null && isOver(job)
+  const go = () => void ask({ kind: change.kind, details: change.details })
+  const can = helperRuns && ready
+  const again = afterwards(children)
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent>
@@ -76,7 +80,11 @@ export function HostChangeDialog({
               <Points title="What will change" points={change.changes} />
               {after}
               <Points title="What stays the same" points={change.stays} />
-              <FromATerminal command={change.command} helperRuns={helperRuns} />
+              <FromATerminal
+                command={change.command}
+                helperRuns={helperRuns}
+                onRun={can ? go : null}
+              />
               {error ? <Said tone="bad">{error}</Said> : null}
             </>
           )}
@@ -87,21 +95,13 @@ export function HostChangeDialog({
           </Button>
           {finished && job.state === 'done' ? null : (
             <Button
-              disabled={busy || !helperRuns || !ready}
+              disabled={busy || !can}
               onClick={() =>
                 // Something was filled in, and that may be what was wrong.
-                finished && children
-                  ? startOver()
-                  : void ask({ kind: change.kind, details: change.details })
+                finished && children ? startOver() : go()
               }
             >
-              {busy
-                ? change.doing
-                : finished
-                  ? children
-                    ? 'Change it'
-                    : 'Try again'
-                  : change.action}
+              {busy ? change.doing : finished ? again : change.action}
             </Button>
           )}
         </DialogFooter>
@@ -110,19 +110,26 @@ export function HostChangeDialog({
   )
 }
 
+/** Where something was filled in, that may be what was wrong. */
+const afterwards = (filled: React.ReactNode) =>
+  filled ? 'Change it' : 'Try again'
+
 export function FromATerminal({
   command,
   helperRuns,
+  onRun,
 }: {
   command: string
   helperRuns: boolean
+  /** Does the same here, or null while that cannot be done. */
+  onRun: (() => void) | null
 }) {
   return helperRuns ? (
     <div className="flex flex-col gap-1.5">
       <Heading level={3} size="label">
         The same from a terminal
       </Heading>
-      <CommandLine command={command} />
+      <CommandLine command={command} onRun={onRun} />
     </div>
   ) : (
     <Notice tone="warn" className="flex flex-col gap-2">
@@ -132,7 +139,7 @@ export function FromATerminal({
         the change there yourself.
       </span>
       <CommandLine command="phlo helper start" />
-      <CommandLine command={command} />
+      <CommandLine command={command} onRun={null} />
     </Notice>
   )
 }
@@ -165,7 +172,7 @@ export function Bullets({ points }: { points: Array<string> }) {
 }
 
 /** Keeps the newest line in sight, unless someone scrolled up to read. */
-function Lines({ lines }: { lines: Array<string> }) {
+function Lines({ lines, tall }: { lines: Array<string>; tall?: boolean }) {
   const box = React.useRef<HTMLPreElement>(null)
   const follows = React.useRef(true)
   React.useEffect(() => {
@@ -179,7 +186,10 @@ function Lines({ lines }: { lines: Array<string> }) {
       onScroll={({ currentTarget: at }) => {
         follows.current = at.scrollHeight - at.scrollTop - at.clientHeight < 24
       }}
-      className="m-0 max-h-64 shrink-0 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap"
+      className={cn(
+        'm-0 shrink-0 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap',
+        tall ? 'max-h-[60vh]' : 'max-h-64',
+      )}
     >
       {lines.join('\n')}
     </pre>
@@ -196,14 +206,20 @@ function DoneWithWarnings({ job }: { job: HostJobWithLines | null }) {
 }
 
 /** In sight while it works or went wrong, and folded once it is done. */
-function WhatItSays({ job }: { job: HostJobWithLines | null }) {
+function WhatItSays({
+  job,
+  open,
+}: {
+  job: HostJobWithLines | null
+  open: boolean
+}) {
   if (!job?.lines.length) return null
-  return job.state === 'done' ? (
+  return job.state === 'done' && !open ? (
     <Fold title="What it said">
       <Lines lines={job.lines} />
     </Fold>
   ) : (
-    <Lines lines={job.lines} />
+    <Lines lines={job.lines} tall={open} />
   )
 }
 
@@ -213,9 +229,12 @@ export function HostProgress({
   away = false,
   doing,
   done,
+  open = false,
 }: {
   job: HostJobWithLines | null
   away?: boolean
+  /** What it said is the answer, so it stays in sight when it is done. */
+  open?: boolean
   doing: string
   done: string
 }) {
@@ -240,7 +259,7 @@ export function HostProgress({
         </Notice>
       )}
       <DoneWithWarnings job={job} />
-      <WhatItSays job={job} />
+      <WhatItSays job={job} open={open} />
     </>
   )
 }

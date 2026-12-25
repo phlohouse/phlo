@@ -7,6 +7,7 @@ import {
   SearchXIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
+import { CommandsIn } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
@@ -41,7 +42,7 @@ export function EmptyState({
       </span>
       <div className="text-[13px] font-medium">{title}</div>
       {children ? (
-        <div className="max-w-sm text-[12.5px] text-muted-foreground">
+        <div className="max-w-[90ch] text-[12.5px] text-muted-foreground">
           {children}
         </div>
       ) : null}
@@ -142,6 +143,7 @@ export function PanelUnavailable({
         {title} {status}
       </div>
       <p className="m-0 whitespace-pre-wrap">{message}</p>
+      <CommandsIn text={message} />
       <Button
         data-check="check-again"
         variant="outline"
@@ -172,7 +174,7 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
       className="flex flex-1 items-center justify-center p-8"
       data-check="page-problem"
     >
-      <div className="flex max-w-md flex-col gap-3 rounded-xl border border-bad-line bg-bad-wash p-5 text-bad-ink">
+      <div className="flex max-w-3xl flex-col gap-3 rounded-xl border border-bad-line bg-bad-wash p-5 text-bad-ink">
         <Said tone="bad" as="div">
           <div className="flex items-center gap-2 font-medium">
             <TriangleAlertIcon className="size-4" /> Couldn't load this page

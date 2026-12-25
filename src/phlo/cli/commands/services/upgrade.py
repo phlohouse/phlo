@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 from collections.abc import Mapping
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import click
 import yaml
+from click.core import ParameterSource
 from pydantic import ValidationError
 
 from phlo.application.access_policies import check_access_policies
@@ -974,6 +976,25 @@ def _report_applied(reviewed, backup, plan_path: Path, output_json: bool) -> Non
         f"Applied {'files and reviewed ownership repairs' if repairs else 'files only'}. "
         f"Private originals and recovery plan: {backup}"
     )
+    if not repairs:
+        click.echo("Use the new files: phlo services start")
+
+
+def _apply_command(output: Path, token: str) -> str:
+    """The command that applies a saved plan: the same flags, or the plan would not match."""
+    context = click.get_current_context()
+    said = [
+        option.opts[0] if context.params[name] else option.secondary_opts[0]
+        for option in context.command.params
+        if isinstance(option, click.Option)
+        and option.is_flag
+        and (name := option.name or "") not in {"dry_run", "output_json"}
+        and context.get_parameter_source(name) is ParameterSource.COMMANDLINE
+    ]
+    if previous := context.params["previous_generated"]:
+        said += ["--previous-generated", shlex.quote(str(previous))]
+    words = ["phlo services upgrade", *said, "--apply", shlex.quote(str(output))]
+    return " ".join([*words, "--confirm", token])
 
 
 def _report_plan(current, output: Path | None, output_json: bool) -> None:
@@ -993,6 +1014,8 @@ def _report_plan(current, output: Path | None, output_json: bool) -> None:
         return
     click.echo(current.model_dump_json(indent=2, exclude={"candidate_files"}))
     click.echo(f"Plan token: {current.token()}")
+    if output:
+        click.echo(f"Go through with it: {_apply_command(output, current.token())}")
 
 
 @click.command("upgrade")

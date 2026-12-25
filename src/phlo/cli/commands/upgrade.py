@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,13 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import echo_forwarded_json, json_envelope
+from phlo.cli.output import (
+    echo_forwarded_json,
+    json_envelope,
+    json_option,
+    report,
+    user_error,
+)
 from phlo.hostjobs.lines import JSON_LINES_ENV
 
 _RELAUNCHED = "--relaunched"
@@ -284,6 +291,39 @@ def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
         _emit(journal.to_dict(), "rolled_back")
         return
     click.echo(f"\nRolled back to phlo {plan.from_version}. {journal.left_down()}".rstrip())
+
+
+@upgrade_group.command("packages", cls=PhloCommand)
+@json_option
+@require_mutation_authorization("upgrade.packages")
+def packages_cmd(output_json: bool) -> None:
+    """Upgrade a lakehouse that runs without containers, such as a puddle.
+
+    It backs the lakehouse up, installs the newest packages that the project
+    accepts, and starts the services again. If a step fails, the packages of
+    before come back.
+
+    Examples:
+        phlo upgrade packages
+    """
+    from phlo.config.project import runs_without_containers
+    from phlo.upgrade.engine import UpgradeError
+    from phlo.upgrade.packages import upgrade_packages
+
+    if not runs_without_containers(Path.cwd()):
+        raise user_error("this lakehouse runs in containers", run="phlo upgrade plan")
+    try:
+        done = upgrade_packages(Path.cwd(), lambda line: click.echo(line, err=output_json))
+    except UpgradeError as exc:
+        _fail(exc, output_json)
+        return
+    if not done.changed:
+        said = "Every package is the newest already."
+    elif done.before == done.after:
+        said = f"Installed {done.changed} newer packages. phlo itself stays at {done.after}."
+    else:
+        said = f"Upgraded phlo from {done.before} to {done.after}."
+    report(said, output_json=output_json, **asdict(done))
 
 
 @upgrade_group.command("status", cls=PhloCommand)

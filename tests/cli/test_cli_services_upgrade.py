@@ -83,6 +83,7 @@ def test_reviewed_plan_is_stable_between_cli_processes(tmp_path, monkeypatch):
             check=True,
         )
         assert "Plan token:" in result.stdout
+        assert "Go through with it: phlo services upgrade --apply" in result.stdout
         plans.append((root / "review.json").read_bytes())
     assert plans[0] == plans[1] == plans[2]
 

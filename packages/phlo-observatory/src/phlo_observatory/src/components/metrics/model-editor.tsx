@@ -178,7 +178,7 @@ export function MetricModelEditor({
       >
         Only this page uses a draft, so you can’t break anything with it.
       </PickHeader>
-      <div className="grid max-w-3xl gap-2.5 px-3 py-2">
+      <div className="grid gap-2.5 px-3 py-2">
         {error ? <Said tone="bad">{error}</Said> : null}
         <SourceRepairNotice model={model} />
         <div className="grid gap-2.5 md:grid-cols-2">

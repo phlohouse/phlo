@@ -43,8 +43,13 @@ export const jobWithLinesSchema = jobSchema.extend({
 })
 export type HostJobWithLines = z.infer<typeof jobWithLinesSchema>
 
+const helperSchema = z.object({
+  running: z.boolean(),
+  version: z.string().nullable(),
+})
+
 const jobsSchema = z.object({
-  helper: z.object({ running: z.boolean(), version: z.string().nullable() }),
+  helper: helperSchema,
   items: z.array(jobSchema),
 })
 export type HostJobs = z.infer<typeof jobsSchema>
@@ -92,7 +97,7 @@ export const inEnv = z.object({ env: environmentSchema })
 /** What the computer saw when it last looked. It looks only while someone asks. */
 export const lookSchema = <T extends z.ZodType>(result: T) =>
   z.object({
-    helper: z.object({ running: z.boolean(), version: z.string().nullable() }),
+    helper: helperSchema,
     seen_at: z.string().nullable(),
     looking: z.boolean(),
     said: z.string().nullable(),
@@ -148,8 +153,15 @@ export const askHost = createServerFn({ method: 'POST' })
     phloApi('api/v1/host-jobs', jobSchema, { env, body }),
   )
 
+/** Starts what does things on the computer for these pages. */
+export const startHelper = createServerFn({ method: 'POST' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    phloApi('api/v1/host-helper', helperSchema, { env, body: {} }),
+  )
+
 export const getHostJob = createServerFn({ method: 'GET' })
   .validator(inEnv.extend({ id: z.string().regex(/^[0-9a-f]{32}$/) }))
   .handler(({ data: { env, id } }) =>
-    phloApi(`api/v1/host-jobs/${id}`, jobWithLinesSchema, { env }),
+    phloApi(`api/v1/host-jobs/${id}?last=1000`, jobWithLinesSchema, { env }),
   )

@@ -11551,6 +11551,52 @@
       ]
     },
     {
+      "command": "phlo storage clear",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "place",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo storage show",
       "package": "phlo",
       "parameters": [
@@ -13181,6 +13227,27 @@
       ]
     },
     {
+      "command": "phlo upgrade packages",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo upgrade plan",
       "package": "phlo",
       "parameters": [
@@ -13786,11 +13853,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 246,
+    "cli_commands": 248,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 293,
+    "http_routes": 294,
     "python_api_names": 59
   },
   "entry_points": {
@@ -14024,6 +14091,7 @@
     "POST /api/v1/file-tables/{table}/practice",
     "PUT /api/v1/file-tables/{table}/schedule",
     "POST /api/v1/file-tables/{table}/set-aside",
+    "POST /api/v1/host-helper",
     "GET /api/v1/host-jobs",
     "POST /api/v1/host-jobs",
     "GET /api/v1/host-jobs/{job_id}",

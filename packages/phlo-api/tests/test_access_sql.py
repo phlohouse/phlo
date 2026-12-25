@@ -340,6 +340,7 @@ def test_the_roles_say_whether_access_can_be_changed(
     catalog = client.get("/api/v1/admin/roles").json()
     assert catalog["changes"] == expected
     assert catalog["programs"] is False
+    assert catalog["sign_in_page"] is True
 
 
 def test_notebook_sql_changes_access_too_but_not_on_a_schedule(lake, monkeypatch) -> None:

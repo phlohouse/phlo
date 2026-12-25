@@ -1498,5 +1498,5 @@ def test_a_project_without_containers_is_told_what_to_run(project, stack) -> Non
     )
     seen = _overview(project, stack)
     assert "without containers" in seen["not_possible"]
-    assert seen["by_hand"][1:3] == ["uv lock --upgrade", "uv sync"]
+    assert seen["command"] == "phlo upgrade packages"
     assert seen["plan"] is None

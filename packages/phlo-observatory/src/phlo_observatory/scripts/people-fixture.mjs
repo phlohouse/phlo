@@ -27,6 +27,7 @@ export function peopleAnswers() {
     changes: 'possible',
     programs: true,
     needs_reason: false,
+    sign_in_page: true,
     subjects: [
       { subject: 'ada@example.com', kind: 'user', roles: ['admin'] },
       { subject: 'grace', kind: 'user', roles: ['analyst', 'viewer'] },

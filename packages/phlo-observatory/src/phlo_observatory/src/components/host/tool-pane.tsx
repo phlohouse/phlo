@@ -69,7 +69,13 @@ export function ToolPane({
       <ToolDown tool={tool} env={env} />
       <Work tool={tool} work={work} />
       {work.busy ? null : (
-        <Change env={env} tool={tool} change={change} helperRuns={helperRuns} />
+        <Change
+          env={env}
+          tool={tool}
+          change={change}
+          work={work}
+          helperRuns={helperRuns}
+        />
       )}
     </>
   )
@@ -96,6 +102,22 @@ function Facts({ tool }: { tool: Tool }) {
   )
 }
 
+/** Asks for the change, or null while it cannot be made. */
+function starter(
+  tool: Tool,
+  change: ToolChangeLook | null,
+  work: Asked,
+  helperRuns: boolean,
+) {
+  const result = change?.result
+  if (!helperRuns || !result || obstacle(result) !== null) return null
+  return () =>
+    void work.ask({
+      kind: tool.added ? 'tools.remove' : 'tools.add',
+      details: { name: tool.name },
+    })
+}
+
 function AddOrRemove({
   tool,
   change,
@@ -107,17 +129,12 @@ function AddOrRemove({
   work: Asked
   helperRuns: boolean
 }) {
-  const result = change?.result
+  const start = starter(tool, change, work, helperRuns)
   return (
     <Button
       variant={tool.added ? 'outline' : 'default'}
-      disabled={!helperRuns || !result || obstacle(result) !== null}
-      onClick={() =>
-        void work.ask({
-          kind: tool.added ? 'tools.remove' : 'tools.add',
-          details: { name: tool.name },
-        })
-      }
+      disabled={!start}
+      onClick={() => start?.()}
     >
       {`${tool.added ? 'Remove' : 'Add'} ${tool.title}`}
     </Button>
@@ -156,11 +173,13 @@ function Change({
   env,
   tool,
   change,
+  work,
   helperRuns,
 }: {
   env: Env
   tool: Tool
   change: ToolChangeLook | null
+  work: Asked
   helperRuns: boolean
 }) {
   if (!canChange(tool))
@@ -189,6 +208,7 @@ function Change({
       <ByAdmins
         command={`phlo services ${tool.added ? 'remove' : 'add'} ${tool.name}`}
         helperRuns={helperRuns}
+        onRun={starter(tool, change, work, helperRuns)}
       />
     </>
   )

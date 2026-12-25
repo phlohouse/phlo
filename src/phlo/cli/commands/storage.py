@@ -7,6 +7,7 @@ orchestrator's container, or in this process when there is none.
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -17,7 +18,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import echo_forwarded_json, json_envelope, user_error
+from phlo.cli.output import echo_forwarded_json, json_envelope, json_option, report, user_error
 from phlo.exceptions import PhloConfigError
 from phlo.storage.lake import KEEP_DAYS
 
@@ -217,3 +218,35 @@ def tidy_cmd(
         _print_tidied(report)
     if failed:
         sys.exit(1)
+
+
+@storage_group.command("clear", cls=PhloCommand)
+@click.argument("place")
+@click.option("--yes", is_flag=True, help="Delete it without asking.")
+@json_option
+@require_mutation_authorization("storage.clear")
+def clear_cmd(place: str, yes: bool, output_json: bool) -> None:
+    """Delete a removed tool's data, or what nothing on this computer uses.
+
+    PLACE is named as `phlo storage show` names it: `leftover:NAME` for the data
+    of a tool that was removed, `computer:images` for unused container images
+    and `computer:build-cache` for the unused build cache. Every project on this
+    computer shares the last two. It cannot be undone.
+
+    Examples:
+        phlo storage clear computer:build-cache
+    """
+    found = next((one for one in _places()["places"] if one["id"] == place), None)
+    if found is None or not found["runs"]:
+        raise user_error(f"there is nothing to delete at {place}", run="phlo storage show")
+    if not yes:
+        click.confirm(f"Run `{found['runs']}`? It cannot be undone.", abort=True, err=True)
+    # A prune asks for itself, and nobody can answer it here.
+    words = shlex.split(found["runs"])
+    words += ["--force"] if "prune" in words else []
+    done = subprocess.run(words, capture_output=True, text=True, check=False)
+    if done.returncode != 0:
+        raise user_error(f"{found['title']} could not be deleted", details=[done.stderr.strip()])
+    if not output_json:
+        click.echo(done.stdout, nl=False)
+    report(f"Deleted: {found['title']}.", output_json=output_json, place=place)

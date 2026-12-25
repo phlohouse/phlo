@@ -9,13 +9,13 @@ import { RowButton } from '@/components/ui/table'
 
 const room = {
   lg: {
-    list: 'lg:grid-cols-2 xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[560px_minmax(0,1fr)]',
+    list: 'lg:grid-cols-2 xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[minmax(560px,2fr)_minmax(0,3fr)]',
     detail: 'lg:grid-cols-[minmax(0,1fr)_minmax(300px,420px)]',
     line: 'lg:border-r lg:border-line',
     shows: 'lg:flex',
   },
   xl: {
-    list: 'xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[560px_minmax(0,1fr)]',
+    list: 'xl:grid-cols-[472px_minmax(0,1fr)] 2xl:grid-cols-[minmax(560px,2fr)_minmax(0,3fr)]',
     detail:
       'xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_400px]',
     line: 'xl:border-r xl:border-line',
@@ -361,11 +361,12 @@ export function Line({
   return (
     <li className="flex min-h-6 min-w-0 items-center gap-2 lg:min-h-5">
       {mark}
-      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {/* The name gives way first, down to a readable width. Then the value does. */}
+      <span className="min-w-32 flex-auto shrink-[999] truncate">
+        {children}
+      </span>
       {aside ? (
-        <span className="max-w-[60%] shrink-0 truncate text-text-3">
-          {aside}
-        </span>
+        <span className="min-w-0 truncate text-text-3">{aside}</span>
       ) : null}
     </li>
   )

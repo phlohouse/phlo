@@ -35,6 +35,8 @@ const roleCatalogSchema = z.object({
   programs: z.boolean(),
   /** Whether a change has to say why. */
   needs_reason: z.boolean(),
+  /** Whether phlo can add a page to sign in on. Without containers it cannot. */
+  sign_in_page: z.boolean(),
   subjects: z.array(
     z.object({
       subject: z.string(),
