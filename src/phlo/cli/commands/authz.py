@@ -429,6 +429,7 @@ def sync(path, backend, environment, dry_run, output_json):
                         "success": item.success,
                         "applied": item.applied_count,
                         "failed": item.failed_count,
+                        "revert_ids": list(item.revert_ids),
                         "errors": list(item.errors or []),
                     }
                     for name, item in results.items()
@@ -449,6 +450,8 @@ def sync(path, backend, environment, dry_run, output_json):
         click.echo(f"Success: {result.success}")
         click.echo(f"Applied: {result.applied_count}")
         click.echo(f"Failed: {result.failed_count}")
+        if result.revert_ids:
+            click.echo(f"To undo: phlo authz revert {' '.join(result.revert_ids)}")
 
         if result.errors:
             click.echo("\nErrors:")
@@ -589,8 +592,9 @@ def verify(path, backend, environment, output_json):
 def revert(path, revert_ids, backend, environment, output_json):
     """Revert previously applied policy changes.
 
-    Takes one or more revert IDs from a previous sync operation and
-    attempts to undo those changes.
+    Takes the IDs that phlo authz sync printed, and removes what that sync
+    added to each service. The next sync adds it again, unless you also
+    change the roles or policies in access/.
 
     Exit code 0 means revert succeeded. Non-zero means failures occurred.
     """

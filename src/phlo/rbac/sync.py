@@ -224,16 +224,27 @@ class SyncController:
         backends: list[str] | None = None,
         environment: str = "development",
     ) -> dict[str, tuple[list[str], list[str]]]:
-        """Undo the given ``revert_ids`` on ``backends`` (default: all
-        registered); per-backend failures are logged and returned as error
-        lists rather than raised."""
+        """Undo the given ``revert_ids``, each on the backend that it names.
+
+        ``backends`` limits which ones may be changed. An id of no known or
+        allowed backend raises ``ValueError`` before anything changes; failures
+        on a backend are logged and returned as error lists."""
         results: dict[str, tuple[list[str], list[str]]] = {}
+        by_backend: dict[str, list[str]] = {}
+        known = backends or [*COMPILER_REGISTRY, *self._compilers]
+        for revert_id in dict.fromkeys(revert_ids):
+            named, separator, _ = revert_id.partition(":")
+            if not separator or named not in known:
+                raise ValueError(
+                    f"{revert_id} is not an id of {', '.join(dict.fromkeys(known))}. "
+                    "phlo authz sync prints the ids it can take back."
+                )
+            by_backend.setdefault(named, []).append(revert_id)
 
-        target_backends = backends or list(COMPILER_REGISTRY.keys())
-
-        for backend_name in target_backends:
+        for backend_name, ids in by_backend.items():
             compiler = self._get_or_create_compiler(backend_name)
             if compiler is None:
+                results[backend_name] = ([], [f"{backend_name} is not available"])
                 continue
 
             context = CompilerContext(
@@ -242,7 +253,7 @@ class SyncController:
             )
 
             try:
-                success_ids, errors = compiler.revert(revert_ids, context)
+                success_ids, errors = compiler.revert(ids, context)
                 results[backend_name] = (success_ids, errors)
 
                 logger.info(

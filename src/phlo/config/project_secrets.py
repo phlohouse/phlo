@@ -240,7 +240,15 @@ def _backend_call(action):
         raise ProjectSecretsError(str(exc)) from exc
 
 
-_provider_cache: dict[str, dict[str, str]] = {}
+# What a secret manager answered, and when. One command reads its settings many
+# times; a process that lives on must still see what another one changed.
+_provider_cache: dict[str, tuple[float, dict[str, str]]] = {}
+_PROVIDER_CACHE_SECONDS = 15.0
+
+
+def forget_provider_values() -> None:
+    """Ask the secret manager again: another process may have changed the secrets."""
+    _provider_cache.clear()
 
 
 def _provider_key(provider: SecretsProvider) -> str:
@@ -253,17 +261,19 @@ def _provider_key(provider: SecretsProvider) -> str:
 
 def _provider_read(provider: SecretsProvider) -> dict[str, str]:
     key = _provider_key(provider)
-    if key not in _provider_cache:
-        values = _backend_call(lambda: provider.backend.read(provider.context))
-        _provider_cache[key] = {str(k): str(v) for k, v in values.items()}
-    return dict(_provider_cache[key])
+    read_at, values = _provider_cache.get(key, (None, {}))
+    if read_at is None or time.monotonic() - read_at > _PROVIDER_CACHE_SECONDS:
+        answer = _backend_call(lambda: provider.backend.read(provider.context))
+        values = {str(k): str(v) for k, v in answer.items()}
+        _provider_cache[key] = (time.monotonic(), values)
+    return dict(values)
 
 
 def _provider_write(provider: SecretsProvider, values: Mapping[str, str]) -> None:
     clean = _one_line(values)
     _provider_cache.pop(_provider_key(provider), None)
     _backend_call(lambda: provider.backend.write(provider.context, clean))
-    _provider_cache[_provider_key(provider)] = dict(clean)
+    _provider_cache[_provider_key(provider)] = (time.monotonic(), dict(clean))
 
 
 def secrets_form(phlo_dir: Path) -> SecretsForm:
@@ -660,7 +670,7 @@ def update_project_secrets(
     """Set (or, for ``None``, remove) individual secrets, keeping the rest."""
     with _changing(phlo_dir):
         # Somebody else may have changed them since this process last looked.
-        _provider_cache.clear()
+        forget_provider_values()
         values = read_project_secrets(phlo_dir)
         for key, value in changes.items():
             if value is None:
@@ -858,8 +868,13 @@ def move_to_provider(phlo_dir: Path, name: str, settings: Mapping[str, Any]) -> 
     held = _provider_read(provider)
     if local is None:
         if not held and current is None:
+            from phlo.config.project import runs_without_containers
+
+            make = "phlo services init"
+            if runs_without_containers(phlo_dir.parent):
+                make = "phlo secrets set NAME"
             raise ProjectSecretsError(
-                "This project has no secrets yet. Run `phlo services init` first, or add "
+                f"This project has no secrets yet. Run `{make}` first, or add "
                 "the `secrets:` block to phlo.yaml before it so the generated credentials "
                 "go straight to the secret manager."
             )

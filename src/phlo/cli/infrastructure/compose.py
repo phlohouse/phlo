@@ -8,9 +8,11 @@ compose tokens, so callers never hardcode docker or podman.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextlib import nullcontext
 from pathlib import Path
 
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
+from phlo.infrastructure.container_backend import without_creating_containers
 
 
 def compose_base_cmd(
@@ -19,18 +21,21 @@ def compose_base_cmd(
     project_name: str,
     profiles: Iterable[str] = (),
     backend_name: str | None = None,
+    creates_containers: bool = True,
 ) -> list[str]:
     """Build the base compose command for a Phlo project.
 
     The backend is selected per project unless overridden; profiles enable
-    named compose profile groups.
+    named compose profile groups. A command that creates no container
+    (``creates_containers=False``) also works while the secrets cannot be read.
     """
     backend = select_project_container_backend(cli_backend=backend_name)
-    return backend.compose_base_cmd(
-        phlo_dir=phlo_dir,
-        project_name=project_name,
-        profiles=tuple(profiles),
-    )
+    with nullcontext() if creates_containers else without_creating_containers():
+        return backend.compose_base_cmd(
+            phlo_dir=phlo_dir,
+            project_name=project_name,
+            profiles=tuple(profiles),
+        )
 
 
 # The home a host-identity service's entrypoint prepares for the user it drops to.

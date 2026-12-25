@@ -154,8 +154,6 @@ def validate(output_json: bool = False):
     )
 
     if output_json:
-        if "infrastructure" not in project_config:
-            warnings.append("No infrastructure section in phlo.yaml; using defaults.")
         click.echo(
             json_envelope(
                 data={
@@ -170,13 +168,6 @@ def validate(output_json: bool = False):
 
     for warning in warnings:
         console.print(f"[yellow]Warning: {escape(warning)}[/yellow]")
-    if "infrastructure" not in project_config:
-        logger.info("config_validate_infrastructure_missing", path=str(config_path))
-        console.print("[yellow]Warning: No infrastructure section in phlo.yaml[/yellow]")
-        console.print(
-            "Using default infrastructure configuration. Run [cyan]phlo config upgrade[/cyan] to add it.\n"
-        )
-
     table = Table(show_header=True, header_style="bold cyan")
     table.add_column("Check", style="cyan")
     table.add_column("Status", style="green")

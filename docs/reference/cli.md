@@ -418,8 +418,9 @@ Supports `--json`.
 ```text
 Revert previously applied policy changes.
 
-Takes one or more revert IDs from a previous sync operation and
-attempts to undo those changes.
+Takes the IDs that phlo authz sync printed, and removes what that sync
+added to each service. The next sync adds it again, unless you also
+change the roles or policies in access/.
 
 Exit code 0 means revert succeeded. Non-zero means failures occurred.
 ```
@@ -5111,18 +5112,19 @@ the exact scope with --dry-run; scripts must explicitly confirm with --yes.
 
 Examples:
     phlo services reset --dry-run --json
-    phlo services reset --service postgres
-    phlo services reset --service postgres,minio --yes --json
+    phlo services reset postgres
+    phlo services reset postgres minio --yes --json
 ```
 
 ```console
-phlo services reset [OPTIONS]
+phlo services reset [OPTIONS] [NAMES...]
 ```
 
 Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
+| `NAMES` |  |  |
 | `--service` `TEXT` | Reset only specific service volume(s), e.g. --service postgres,minio or --service postgres --service minio. Repeatable. |  |
 | `--yes`, `-y` | Skip confirmation prompt. |  |
 | `--backend` `CHOICE` | Container backend for this command. One of `docker`, `podman`, `auto`. |  |
@@ -5135,7 +5137,7 @@ Supports `--json`.
 Restart Phlo infrastructure services.
 
 ```console
-phlo services restart [OPTIONS]
+phlo services restart [OPTIONS] [NAMES...]
 ```
 
 Supports `--json`.
@@ -5144,6 +5146,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `--build` | Build images before starting. |  |
 | `--profile` `TEXT` | Restart optional profile services (e.g., observability, api). Repeatable. |  |
+| `NAMES` |  |  |
 | `--service` `TEXT` | Restart only specific service(s) (e.g., --service postgres,minio). Repeatable. |  |
 | `--dev` | Development mode: mount local phlo source for instant iteration. |  |
 | `--backend` `CHOICE` | Container backend for this command. One of `docker`, `podman`, `auto`. |  |
@@ -5154,7 +5157,7 @@ Supports `--json`.
 Start Phlo infrastructure services.
 
 ```console
-phlo services start [OPTIONS]
+phlo services start [OPTIONS] [NAMES...]
 ```
 
 Supports `--json`.
@@ -5164,6 +5167,7 @@ Supports `--json`.
 | `-d`, `--detach`, `--no-detach` | Run in background. | `true` |
 | `--build` | Build images before starting. |  |
 | `--profile` `TEXT` | Enable optional profiles (e.g., observability, api). Repeatable. |  |
+| `NAMES` |  |  |
 | `--service` `TEXT` | Start only specific service(s), e.g. --service postgres,minio or --service postgres --service minio. Repeatable. |  |
 | `--native` | Run services with a native dev command as subprocesses (e.g., phlo-api, Observatory). |  |
 | `--backend` `CHOICE` | Container backend for this command. One of `docker`, `podman`, `auto`. |  |
@@ -5184,7 +5188,7 @@ Examples:
 ```
 
 ```console
-phlo services status [OPTIONS]
+phlo services status [OPTIONS] [NAMES...]
 ```
 
 Supports `--json`.
@@ -5193,6 +5197,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `--backend` `CHOICE` | Container backend for this command. One of `docker`, `podman`, `auto`. |  |
 | `--json` | Output as JSON. |  |
+| `NAMES` |  |  |
 | `--service` `TEXT` | Show only specific service(s), e.g. --service postgres,minio or --service postgres. Repeatable. |  |
 
 ## `phlo services stop`
@@ -5200,7 +5205,7 @@ Supports `--json`.
 Stop Phlo infrastructure services.
 
 ```console
-phlo services stop [OPTIONS]
+phlo services stop [OPTIONS] [NAMES...]
 ```
 
 Supports `--json`.
@@ -5211,6 +5216,7 @@ Supports `--json`.
 | `--yes` | Delete volumes without asking (required with --volumes when not in a terminal). |  |
 | `--native` | Stop native dev services started with `phlo services start --native`. |  |
 | `--profile` `TEXT` | Stop optional profile services. Repeatable. |  |
+| `NAMES` |  |  |
 | `--service` `TEXT` | Stop only specific service(s) (e.g., --service postgres,minio or --service postgres --service minio). Repeatable. |  |
 | `--backend` `CHOICE` | Container backend for this command. One of `docker`, `podman`, `auto`. |  |
 | `--json` | Return a structured result. |  |

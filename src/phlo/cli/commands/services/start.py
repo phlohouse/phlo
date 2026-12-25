@@ -31,6 +31,7 @@ from phlo.cli.commands.services.common import (
     load_enabled_service_names,
     load_service_state_names,
     parse_service_args,
+    service_names,
     validate_requested_profiles,
 )
 from phlo.cli.commands.services.planner import StartPreflightPlan, build_start_preflight_plan
@@ -646,13 +647,9 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
     multiple=True,
     help="Enable optional profiles (e.g., observability, api)",
 )
-@click.option(
-    "--service",
-    multiple=True,
-    help=(
-        "Start only specific service(s), e.g. --service postgres,minio "
-        "or --service postgres --service minio."
-    ),
+@service_names(
+    "Start only specific service(s), e.g. --service postgres,minio "
+    "or --service postgres --service minio."
 )
 @click.option(
     "--native",
@@ -725,7 +722,7 @@ def start_cmd(
         phlo services start
         phlo services start --build
         phlo services start --profile observability
-        phlo services start --service postgres
+        phlo services start postgres
         phlo services start --native
     """
     from phlo.cli.commands.services.preflight import prepare_observatory_start

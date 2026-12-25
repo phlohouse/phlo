@@ -234,13 +234,13 @@ def test_verify_records_failed_backend_as_out_of_sync() -> None:
 
 def test_revert_calls_compiler_revert() -> None:
     rbac = _make_rbac()
-    compiler = _FakeCompiler(revert_result=(["id1"], []))
+    compiler = _FakeCompiler(revert_result=(["fake:aWQ"], []))
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.revert(revert_ids=["id1"], backends=["fake"], environment="dev")
+    result = ctrl.revert(revert_ids=["fake:aWQ"], backends=["fake"], environment="dev")
 
     assert compiler.revert_called
-    assert result["fake"] == (["id1"], [])
+    assert result["fake"] == (["fake:aWQ"], [])
 
 
 def test_revert_handles_exception() -> None:
@@ -248,9 +248,21 @@ def test_revert_handles_exception() -> None:
     compiler = _FakeCompiler(revert_error=RuntimeError("revert failed"))
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.revert(revert_ids=["id1"], backends=["fake"], environment="dev")
+    result = ctrl.revert(revert_ids=["fake:aWQ"], backends=["fake"], environment="dev")
 
     assert result["fake"] == ([], ["revert failed"])
+
+
+def test_an_id_goes_to_the_backend_that_it_names_and_an_unknown_one_changes_nothing() -> None:
+    one, other = _FakeCompiler(), _FakeCompiler()
+    ctrl = SyncController(loader=_FakeLoader(_make_rbac()), compilers={"one": one, "other": other})
+
+    assert set(ctrl.revert(revert_ids=["one:aWQ"])) == {"one"}
+    assert not other.revert_called
+
+    with pytest.raises(ValueError, match="rev-001 is not an id of"):
+        ctrl.revert(revert_ids=["other:aWQ", "rev-001"])
+    assert not other.revert_called
 
 
 def test_list_available_backends(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -205,6 +205,7 @@ def logs_cmd(
         phlo_dir=phlo_dir,
         project_name=project_name,
         backend_name=backend_name,
+        creates_containers=False,
     )
     cmd.extend(["logs", "--tail", str(tail)])
     if since:

@@ -19,7 +19,7 @@ import sys
 import time
 from collections import defaultdict
 from collections.abc import Callable, Generator
-from contextlib import contextmanager, redirect_stdout
+from contextlib import contextmanager, redirect_stdout, suppress
 from dataclasses import dataclass, field
 from enum import StrEnum
 from io import StringIO
@@ -451,15 +451,18 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
         )
 
     results.extend(_check_generated_stack(Path.cwd() / ".phlo", verbose))
-    backup = _backup_schedule_diagnostic(Path.cwd())
-    if backup is not None:
-        results.append(backup)
-    store = _object_store_diagnostic(verbose)
-    if store is not None:
-        results.append(store)
-    offer = _write_audit_publish_diagnostic(Path.cwd())
-    if offer is not None:
-        results.append(offer)
+    from phlo.config.project_secrets import ProjectSecretsError
+
+    for look in (
+        lambda: _backup_schedule_diagnostic(Path.cwd()),
+        lambda: _object_store_diagnostic(verbose),
+        lambda: _write_audit_publish_diagnostic(Path.cwd()),
+    ):
+        # Secrets that cannot be read are reported with the generated files.
+        with suppress(ProjectSecretsError):
+            found = look()
+            if found is not None:
+                results.append(found)
     return results
 
 
@@ -474,16 +477,23 @@ def _needs_services() -> bool:
 
 
 def _check_generated_stack(phlo_dir: Path, verbose: bool) -> list[DiagnosticResult]:
-    """Check the files ``phlo services init`` writes."""
+    """Check the files ``phlo services init`` writes, and the project's secrets."""
     if not _needs_services():
-        return [
-            DiagnosticResult(
-                "project.compose",
-                "Project",
-                DiagnosticStatus.OK,
-                "Assets run on this machine; no services to generate",
-            )
-        ]
+        from phlo.config.project_secrets import ProjectSecretsError, secrets_form
+
+        nothing_to_generate = DiagnosticResult(
+            "project.compose",
+            "Project",
+            DiagnosticStatus.OK,
+            "Assets run on this machine; no services to generate",
+        )
+        try:
+            without = secrets_form(phlo_dir) == "absent"
+        except ProjectSecretsError:
+            without = False
+        if without:
+            return [nothing_to_generate]
+        return [nothing_to_generate, _secrets_diagnostic(phlo_dir, verbose)]
     results: list[DiagnosticResult] = []
     compose_file = phlo_dir / "docker-compose.yml"
     if not compose_file.exists():
@@ -643,6 +653,20 @@ def _backup_schedule_diagnostic(project_dir: Path) -> DiagnosticResult | None:
     )
 
 
+_SECRETS_CHECK = "project.secrets"
+
+
+def _unreadable_secrets(exc: Exception, verbose: bool) -> DiagnosticResult:
+    return DiagnosticResult(
+        _SECRETS_CHECK,
+        "Project",
+        DiagnosticStatus.FAIL,
+        "the project's secrets cannot be read",
+        str(exc),
+        {"error": str(exc)} if verbose else {},
+    )
+
+
 def _secrets_diagnostic(phlo_dir: Path, verbose: bool) -> DiagnosticResult:
     """Report where the project's secrets live and whether this machine can read them."""
     from phlo.config.project_secrets import (
@@ -666,18 +690,11 @@ def _secrets_diagnostic(phlo_dir: Path, verbose: bool) -> DiagnosticResult:
             )
         read_project_secrets(phlo_dir)
     except ProjectSecretsError as exc:
-        return DiagnosticResult(
-            "project.secrets",
-            "Project",
-            DiagnosticStatus.FAIL,
-            "the project's secrets cannot be read",
-            str(exc),
-            {"error": str(exc)} if verbose else {},
-        )
+        return _unreadable_secrets(exc, verbose)
     if form == "provider":
         provider = project_provider(phlo_dir)
         return DiagnosticResult(
-            "project.secrets",
+            _SECRETS_CHECK,
             "Project",
             DiagnosticStatus.OK,
             f"the project's secrets are in {provider.describe() if provider else 'a secret manager'}"
@@ -952,14 +969,27 @@ def check_live_services(*, verbose: bool = False) -> list[DiagnosticResult]:
 
 
 def run_diagnostics(*, verbose: bool = False) -> list[DiagnosticResult]:
-    """Run every diagnostic check and return the combined results."""
-    return [
-        *check_environment(verbose=verbose),
-        *check_project(verbose=verbose),
-        *check_discovery(verbose=verbose),
-        *check_ports(verbose=verbose),
-        *check_live_services(verbose=verbose),
-    ]
+    """Run every diagnostic check and return the combined results.
+
+    A check that needs a secret which this machine cannot read stops there; the
+    other ones still run, and the secrets are reported once.
+    """
+    from phlo.config.project_secrets import ProjectSecretsError
+
+    results: list[DiagnosticResult] = []
+    for check in (
+        check_environment,
+        check_project,
+        check_discovery,
+        check_ports,
+        check_live_services,
+    ):
+        try:
+            results.extend(check(verbose=verbose))
+        except ProjectSecretsError as exc:
+            if not any(result.id == _SECRETS_CHECK for result in results):
+                results.append(_unreadable_secrets(exc, verbose))
+    return results
 
 
 @contextmanager

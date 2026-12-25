@@ -10618,6 +10618,16 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
           "is_flag": false,
           "kind": "option",
           "multiple": true,
@@ -10750,6 +10760,16 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
           "is_flag": false,
           "kind": "option",
           "multiple": true,
@@ -10864,6 +10884,16 @@
           ],
           "required": false,
           "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
           "type": "text"
         },
         {
@@ -11035,6 +11065,16 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
           "is_flag": false,
           "kind": "option",
           "multiple": true,
@@ -11112,6 +11152,16 @@
           ],
           "required": false,
           "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
           "type": "text"
         },
         {

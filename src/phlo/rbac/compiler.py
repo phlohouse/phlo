@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import base64
 import re
-import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
@@ -135,7 +134,7 @@ class GovernanceCompiler(ABC):
                         change_type="create",
                         backend=self.backend_name,
                         artifact=artifact,
-                        revert_id=self._generate_revert_id(),
+                        revert_id=self._encode_revert_id(artifact.name),
                     )
                 )
 
@@ -202,8 +201,38 @@ class GovernanceCompiler(ABC):
         revert_ids: list[str],
         context: CompilerContext,
     ) -> tuple[list[str], list[str]]:
-        """Revert previously applied changes."""
-        raise NotImplementedError(f"{type(self).__name__}.revert is not implemented")
+        """Take back what a sync added, by the ids that the sync returned.
+
+        A failed listing raises, so that nothing is reported as gone without a look.
+        """
+        if self._backend is None:
+            return [], ["No backend configured"]
+
+        success_ids: list[str] = []
+        errors: list[str] = []
+        current_by_name = {artifact.name: artifact for artifact in self.read_current_state(context)}
+        for revert_id in revert_ids:
+            try:
+                name = self._decode_revert_id(revert_id)
+            except ValueError as e:
+                errors.append(str(e))
+                continue
+            artifact = current_by_name.get(name)
+            if artifact is None:
+                errors.append(f"Failed to revert {revert_id}: artifact {name!r} not found")
+                continue
+            try:
+                self._remove_artifact(artifact)
+                success_ids.append(revert_id)
+            except Exception as e:
+                errors.append(f"Failed to revert {revert_id}: {e}")
+        return success_ids, errors
+
+    def _remove_artifact(self, artifact: BackendArtifact) -> None:
+        """Take one artifact off the backend."""
+        self._apply_generic_policy_change(
+            PolicyChange(change_type="delete", backend=self.backend_name, artifact=artifact)
+        )
 
     @abstractmethod
     def read_current_state(
@@ -212,9 +241,25 @@ class GovernanceCompiler(ABC):
     ) -> list[BackendArtifact]:
         """Read the artifacts currently managed on the backend."""
 
-    def _generate_revert_id(self) -> str:
-        """Generate a unique revert ID."""
-        return f"{self.backend_name}_{uuid.uuid4().hex[:8]}"
+    def _encode_revert_id(self, artifact_name: str) -> str:
+        """The id that takes an artifact back: its backend and its name, safe to type in a shell."""
+        encoded = base64.urlsafe_b64encode(artifact_name.encode()).decode().rstrip("=")
+        return f"{self.backend_name}:{encoded}"
+
+    def _decode_revert_id(self, revert_id: str) -> str:
+        """The artifact name in a revert id of this backend."""
+        prefix = f"{self.backend_name}:"
+        encoded = revert_id.removeprefix(prefix)
+        invalid = f"Invalid {self.backend_name} revert ID: {revert_id}"
+        if not revert_id.startswith(prefix) or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
+            raise ValueError(invalid)
+        try:
+            name = base64.urlsafe_b64decode(f"{encoded}{'=' * (-len(encoded) % 4)}").decode()
+        except ValueError as exc:
+            raise ValueError(invalid) from exc
+        if not name:
+            raise ValueError(invalid)
+        return name
 
     def _matches_managed(
         self,
@@ -357,34 +402,6 @@ class TrinoCompiler(GovernanceCompiler):
             return "surface"
         return "unsupported"
 
-    def _encode_revert_id(self, artifact_name: str) -> str:
-        """Encode a Trino artifact name into a reversible revert ID.
-
-        Unlike the base class's random UUIDs this encoding is deterministic:
-        the same artifact name always yields the same revert ID.
-        """
-        encoded = base64.urlsafe_b64encode(artifact_name.encode()).decode().rstrip("=")
-        return f"{self.backend_name}:{encoded}"
-
-    def _decode_revert_id(self, revert_id: str) -> str:
-        """Decode a Trino revert ID back into an artifact name."""
-        prefix = f"{self.backend_name}:"
-        if not revert_id.startswith(prefix):
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}")
-
-        encoded = revert_id[len(prefix) :]
-        if not encoded or not re.fullmatch(r"[A-Za-z0-9_-]+", encoded):
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}")
-
-        padding = "=" * (-len(encoded) % 4)
-        try:
-            artifact_name = base64.urlsafe_b64decode(f"{encoded}{padding}").decode()
-        except Exception as exc:  # pragma: no cover - defensive decode guard
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}") from exc
-        if not artifact_name:
-            raise ValueError(f"Invalid Trino revert ID: {revert_id}")
-        return artifact_name
-
     def compile(
         self,
         rbac: CanonicalRBAC,
@@ -504,7 +521,7 @@ class TrinoCompiler(GovernanceCompiler):
                     errors.append(f"Failed to apply {change.artifact.name}: {e}")
             elif change.change_type == "delete":
                 try:
-                    self._revert_artifact(change.artifact)
+                    self._remove_artifact(change.artifact)
                 except Exception as e:
                     errors.append(f"Failed to revert {change.artifact.name}: {e}")
 
@@ -537,7 +554,7 @@ class TrinoCompiler(GovernanceCompiler):
                 )
                 self._backend.apply_policy(policy=policy)
 
-    def _revert_artifact(self, artifact: BackendArtifact) -> None:
+    def _remove_artifact(self, artifact: BackendArtifact) -> None:
         """Revert a single artifact from Trino."""
         if self._backend is None:
             raise RuntimeError("No backend configured")
@@ -575,39 +592,6 @@ class TrinoCompiler(GovernanceCompiler):
             mismatched=tuple(mismatched),
         )
 
-    def revert(
-        self,
-        revert_ids: list[str],
-        context: CompilerContext,
-    ) -> tuple[list[str], list[str]]:
-        """Revert previously applied changes."""
-        if self._backend is None:
-            return [], ["No backend configured"]
-
-        success_ids: list[str] = []
-        errors: list[str] = []
-
-        current_by_name = {artifact.name: artifact for artifact in self.read_current_state(context)}
-        for revert_id in revert_ids:
-            try:
-                artifact_name = self._decode_revert_id(revert_id)
-            except ValueError as e:
-                errors.append(str(e))
-                continue
-
-            artifact = current_by_name.get(artifact_name)
-            if artifact is None:
-                errors.append(f"Failed to revert {revert_id}: artifact {artifact_name!r} not found")
-                continue
-
-            try:
-                self._revert_artifact(artifact)
-                success_ids.append(revert_id)
-            except Exception as e:
-                errors.append(f"Failed to revert {revert_id}: {e}")
-
-        return success_ids, errors
-
     def read_current_state(
         self,
         context: CompilerContext,
@@ -618,38 +602,33 @@ class TrinoCompiler(GovernanceCompiler):
 
         artifacts: list[BackendArtifact] = []
 
-        try:
-            grants = self._backend.list_policies()
-            for grant in grants:
-                grantee = grant.get("grantee", "")
-                privilege = grant.get("privilege", "")
-                table = grant.get("table", "")
-                schema = grant.get("schema", "")
+        grants = self._backend.list_policies()
+        for grant in grants:
+            grantee = grant.get("grantee", "")
+            privilege = grant.get("privilege", "")
+            table = grant.get("table", "")
+            schema = grant.get("schema", "")
 
-                if not grantee or not self._matches_managed(grantee, context):
-                    continue
+            if not grantee or not self._matches_managed(grantee, context):
+                continue
 
-                resource = f"{schema}.{table}" if schema and table else (schema or table)
-                resource_type = "dataset" if table else "service"
+            resource = f"{schema}.{table}" if schema and table else (schema or table)
+            resource_type = "dataset" if table else "service"
 
-                artifacts.append(
-                    BackendArtifact(
-                        backend=self.backend_name,
-                        artifact_type="grant",
-                        name=f"{grantee}_{resource_type}_{resource}",
-                        statement=f"GRANT {privilege} ON TABLE {resource} TO ROLE {grantee}",
-                        managed=True,
-                        metadata={
-                            "role": grantee,
-                            "privilege": privilege,
-                            "resource": resource,
-                            "resource_type": resource_type,
-                        },
-                    )
+            artifacts.append(
+                BackendArtifact(
+                    backend=self.backend_name,
+                    artifact_type="grant",
+                    name=f"{grantee}_{resource_type}_{resource}",
+                    statement=f"GRANT {privilege} ON TABLE {resource} TO ROLE {grantee}",
+                    managed=True,
+                    metadata={
+                        "role": grantee,
+                        "privilege": privilege,
+                        "resource": resource,
+                        "resource_type": resource_type,
+                    },
                 )
-        # A failed listing degrades to "no managed state": verify then reports
-        # every desired artifact as missing instead of raising to the caller.
-        except Exception:
-            pass
+            )
 
         return artifacts

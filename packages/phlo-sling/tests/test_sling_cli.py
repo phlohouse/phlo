@@ -169,3 +169,19 @@ def test_conns_command_hides_raw_native_sling_error(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "secret DSN" not in result.output
     assert "Native Sling connections unavailable. Run: sling conns list" in result.output
+
+
+def test_run_command_settles_its_options_before_sling_is_loaded(monkeypatch) -> None:
+    """Loading Sling downloads its program, which a wrong command must not wait for."""
+
+    def load() -> None:
+        raise AssertionError("loaded Sling")
+
+    monkeypatch.setattr("phlo_sling.runtime.sling_module", load)
+
+    nothing = CliRunner().invoke(run_command, [])
+    nowhere = CliRunner().invoke(run_command, ["--source", "SRC", "--stream", "public.users"])
+
+    assert nothing.exit_code == nowhere.exit_code == 2
+    assert "Provide --replication YAML or --source/--stream." in nothing.output
+    assert "Provide --target for ad-hoc runs." in nowhere.output

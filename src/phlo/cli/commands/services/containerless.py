@@ -356,6 +356,11 @@ def refuse_options(names: Collection[str], options: Mapping[str, object]) -> Non
     processes.refuse_container_options(given)
 
 
+def has_services(root: Path) -> bool:
+    """Whether the project enabled any service."""
+    return bool(_selected(_enabled(root)))
+
+
 def start(
     names: Iterable[str] = (),
     *,

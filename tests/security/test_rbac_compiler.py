@@ -20,6 +20,7 @@ from phlo.rbac.models import (
     PoliciesConfig,
     RolesConfig,
 )
+from phlo.rbac.registry import get_compiler
 
 
 class _FakeTrinoBackend:
@@ -133,7 +134,7 @@ def test_trino_plan_emits_revert_ids_that_round_trip() -> None:
 def test_trino_decode_rejects_invalid_revert_ids(revert_id: str) -> None:
     compiler = TrinoCompiler()
 
-    with pytest.raises(ValueError, match="Invalid Trino revert ID"):
+    with pytest.raises(ValueError, match="Invalid trino revert ID"):
         compiler._decode_revert_id(revert_id)
 
 
@@ -361,3 +362,59 @@ def test_trino_rejects_invalid_action_resource_pair() -> None:
 
     with pytest.raises(ValueError, match="cannot compile policy"):
         compiler.compile(rbac, CompilerContext(environment="test", backend_name="trino"))
+
+
+class _Rows:
+    """A backend that lists what it has and remembers what was taken away."""
+
+    def __init__(self, rows: list[dict[str, object]]) -> None:
+        self.rows = rows
+        self.revoked: list[str] = []
+
+    def list_policies(self) -> list[dict[str, object]]:
+        return self.rows
+
+    def revoke_policy(self, *, policy_id: str) -> None:
+        self.revoked.append(policy_id)
+
+
+@pytest.mark.parametrize(
+    ("backend_name", "name", "row", "revoked"),
+    [
+        (
+            "postgres",
+            "phlo_reader__silver.*__SELECT__DEFAULT",
+            {
+                "kind": "default_privileges",
+                "grantee": "phlo_reader",
+                "schema": "silver",
+                "privilege": "SELECT",
+            },
+            "default_privileges:SELECT:silver.*:phlo_reader",
+        ),
+        (
+            "minio",
+            "phlo_reader__silver__dataset_read",
+            {"policy_name": "phlo_reader__silver__dataset_read", "role": "reader"},
+            "phlo_reader__silver__dataset_read",
+        ),
+        (
+            "nessie",
+            "phlo_reader__dataset_read__silver",
+            {"policy_id": "phlo_reader__dataset_read__silver", "rule": "true"},
+            "phlo_reader__dataset_read__silver",
+        ),
+    ],
+)
+def test_every_backend_takes_back_what_its_sync_added(
+    backend_name: str, name: str, row: dict[str, object], revoked: str
+) -> None:
+    backend = _Rows([row])
+    compiler = get_compiler(backend_name, backend=cast(GovernanceBackend, backend))
+    assert compiler is not None
+    revert_id = compiler._encode_revert_id(name)
+
+    assert compiler.revert(
+        [revert_id], CompilerContext(environment="test", backend_name=backend_name)
+    ) == ([revert_id], [])
+    assert backend.revoked == [revoked]

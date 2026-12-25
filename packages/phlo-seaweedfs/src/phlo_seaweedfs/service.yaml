@@ -29,6 +29,8 @@ compose:
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
   # It starts as root, hands /data to the image's seaweed user and drops to it.
   entrypoint: ["/entrypoint.sh"]
+  # It finishes open writes before it stops; Docker would end it after 10 seconds.
+  stop_grace_period: 60s
   # `weed mini` runs the master, volume server, filer and S3 gateway in one
   # process. Only the S3 gateway is published: the filer and master APIs have
   # no sign-in, so they stay on the stack's network. Extras phlo does not use

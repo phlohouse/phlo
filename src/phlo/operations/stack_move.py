@@ -29,6 +29,7 @@ import json
 import shutil
 import subprocess
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -47,6 +48,7 @@ from phlo.config.project_file import (
     read_project_document,
     write_changes,
 )
+from phlo.operations.generated_stack import BASELINE, file_digest
 from phlo.operations.run_history import history_dir
 from phlo.yaml_reader import load_yaml
 
@@ -65,6 +67,9 @@ _FILES = (
     ROLES_FILE,
     POLICIES_FILE,
     _SERVICE_ENV,
+    # It lists the generated files that Git keeps.
+    ".phlo/.gitignore",
+    ".phlo/.gitattributes",
 )
 _PAGES = "observatory"
 COPY_RESULT = "copy.json"
@@ -287,14 +292,31 @@ class StackMove:
 
     def _write_services(self, *, wanted: bool) -> None:
         """Generate the stack's services, or leave none behind that the project no longer has."""
+        self._remove_generated()
         if wanted:
             self.commands.phlo("services", "init", "--force")
             # Containers would otherwise start from images with the other stack's packages.
             self.progress("Building the images that hold the project's packages")
             self.commands.build()
         else:
-            for name in (_COMPOSE, _SERVICE_ENV):
+            for name in (_COMPOSE, _SERVICE_ENV, f".phlo/{BASELINE}"):
                 (self.root / name).unlink(missing_ok=True)
+
+    def _remove_generated(self) -> None:
+        """Remove what ``phlo services init`` wrote for the services, except files edited since."""
+        state = self.root / ".phlo"
+        baseline = state / BASELINE
+        if not baseline.is_file():
+            return
+        written = json.loads(baseline.read_text(encoding="utf-8")).get("files", {})
+        for name, digest in written.items():
+            path = self.root / name
+            if path.parent in {self.root, state} or not path.is_relative_to(state):
+                continue
+            if path.is_file() and file_digest(self.root, name) == digest:
+                path.unlink()
+                with suppress(OSError):  # Something else is in that folder.
+                    path.parent.rmdir()
 
     def undo(self, record: MoveRecord) -> None:
         """Return to the stack the project came from; its tables never changed."""

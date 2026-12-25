@@ -205,3 +205,13 @@ def test_secrets_exec_prefix_follows_what_compose_needs(tmp_path: Path) -> None:
     compose.unlink()
     (phlo_dir / "secrets.sops.env").write_text("")
     assert _mod.secrets_exec_prefix(phlo_dir, phlo) == ["phlo", "secrets", "exec", "--"]
+
+
+def test_exported_secrets_are_read_as_phlo_writes_them(tmp_path: Path) -> None:
+    from phlo.config.dotenv import text_of
+
+    values = {"TOKENS": '{"token": {"subject": "reader"}}', "PASSWORD": "it's #1", "PLAIN": "x"}
+    exported = tmp_path / "exported"
+    exported.write_text("".join(f"{name}={text_of(value)}\n" for name, value in values.items()))
+
+    assert _mod.decrypted_secrets(tmp_path / ".phlo", ["sh", "-c", f"cat {exported}"]) == values

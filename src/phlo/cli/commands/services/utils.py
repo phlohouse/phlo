@@ -46,7 +46,7 @@ from phlo.config.process import get_process_settings
 from phlo.config.project import (
     get_enabled_disabled_service_names as get_enabled_disabled_service_names,
 )
-from phlo.config.project import runs_without_containers
+from phlo.config.project import load_project_model, runs_without_containers
 from phlo.config.project_file import read_project_document
 from phlo.config.query_auth import QUERY_AUTH_ENV, project_query_auth_enabled
 from phlo.config.tls import TLS_ENABLED_ENV, project_tls_enabled
@@ -109,6 +109,9 @@ def ensure_compose_project() -> Path:
     compose_file = get_phlo_dir() / "docker-compose.yml"
     if not compose_file.exists() and runs_without_containers(Path.cwd()):
         raise no_containers_error()
+    if not compose_file.exists():
+        # A phlo.yaml that cannot be read also looks like a project with containers.
+        load_project_model(Path.cwd())
     phlo_dir = ensure_phlo_dir()
     env_file = env_defaults_path(phlo_dir)
 

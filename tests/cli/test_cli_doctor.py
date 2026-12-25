@@ -489,3 +489,33 @@ def test_a_profile_service_counts_once_it_has_a_container(monkeypatch, tmp_path)
     statuses[1] = ServiceStatus("phlo-api", "running", None)
     [result] = check_live_services()
     assert result.message == "2 long-running services are up"
+
+
+def test_doctor_reports_unreadable_secrets_once_and_goes_on(monkeypatch) -> None:
+    from phlo.config.project_secrets import SecretsUnavailableError
+
+    def fine(name: str):
+        return lambda verbose=False: [DiagnosticResult(name, name, DiagnosticStatus.OK, "ok")]
+
+    def unreadable(verbose=False):
+        raise SecretsUnavailableError("no OpenBao token on this machine")
+
+    for name, check in {
+        "check_environment": fine("environment"),
+        "check_project": unreadable,
+        "check_discovery": fine("discovery"),
+        "check_ports": unreadable,
+        "check_live_services": fine("live"),
+    }.items():
+        monkeypatch.setattr(f"phlo.cli.commands.doctor.{name}", check)
+
+    results = run_diagnostics()
+
+    assert [result.id for result in results] == [
+        "environment",
+        "project.secrets",
+        "discovery",
+        "live",
+    ]
+    assert results[1].status is DiagnosticStatus.FAIL
+    assert results[1].fix == "no OpenBao token on this machine"

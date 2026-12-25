@@ -8,10 +8,11 @@ ClickException error handling.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+import functools
+from collections.abc import Callable, Collection, Mapping
 from pathlib import Path
 from subprocess import TimeoutExpired
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import click
 import yaml
@@ -27,6 +28,23 @@ if TYPE_CHECKING:
     import subprocess
 
 logger = get_logger(__name__)
+
+
+def service_names[**P, R](text: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Let a command take services as plain names and as ``--service``, both in ``service``."""
+
+    def decorate(command: Callable[P, R]) -> Callable[P, R]:
+        @functools.wraps(command)
+        def merged(*args: P.args, **kwargs: P.kwargs) -> R:
+            plain = cast("tuple[str, ...]", kwargs.pop("names", ()))
+            kwargs["service"] = (*plain, *cast("tuple[str, ...]", kwargs.get("service") or ()))
+            return command(*args, **kwargs)
+
+        argument = click.argument("names", nargs=-1, metavar="[SERVICE]...")
+        option = click.option("--service", multiple=True, help=text)
+        return argument(option(merged))
+
+    return decorate
 
 
 def parse_service_args(values: tuple[str, ...] | list[str]) -> list[str]:
