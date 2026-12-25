@@ -59,12 +59,37 @@ class KafkaResource:
 
     def __init__(self, bootstrap_servers: str | None = None) -> None:
         self._bootstrap_servers = bootstrap_servers
+        self._broker_errors: list[str] = []
 
     @property
     def bootstrap_servers(self) -> str:
-        if self._bootstrap_servers is None:
-            self._bootstrap_servers = get_settings().bootstrap_servers()
-        return self._bootstrap_servers
+        return self._bootstrap_servers or get_settings().bootstrap_servers()
+
+    def _client_config(self) -> dict[str, Any]:
+        return {
+            **get_settings().client_config(),
+            "bootstrap.servers": self.bootstrap_servers,
+            # A refused password or certificate is only told here; calls just time out.
+            "error_cb": lambda error: self._broker_errors.append(error.str()),
+            # The client repeats the same line on stderr many times a second.
+            "log_level": 2,
+        }
+
+    def _ask_broker(self, client: Any) -> Any:
+        """The broker's metadata. Raises: RuntimeError with the reason when it gives none."""
+        self._broker_errors.clear()
+        try:
+            return client.list_topics(timeout=_BROKER_TIMEOUT_SECONDS)
+        except Exception as exc:
+            client.poll(0)
+            reason = self._broker_errors[0] if self._broker_errors else exc
+            raise RuntimeError(
+                f"Kafka broker {self.bootstrap_servers} did not respond: {reason}"
+            ) from exc
+
+    def topics(self) -> list[str]:
+        """The names of the broker's topics. Raises: RuntimeError when it does not answer."""
+        return sorted(self._ask_broker(self.admin()).topics)
 
     def _require_confluent(self) -> Any:
         try:
@@ -81,14 +106,14 @@ class KafkaResource:
         self._require_confluent()
         from confluent_kafka.admin import AdminClient
 
-        return AdminClient({"bootstrap.servers": self.bootstrap_servers})
+        return AdminClient(self._client_config())
 
     def consumer(self, *, group_id: str, auto_offset_reset: str = "earliest") -> Any:
         """Create a consumer with manual commit semantics."""
         confluent_kafka = self._require_confluent()
         return confluent_kafka.Consumer(
             {
-                "bootstrap.servers": self.bootstrap_servers,
+                **self._client_config(),
                 "group.id": group_id,
                 "auto.offset.reset": auto_offset_reset,
                 "enable.auto.commit": False,
@@ -98,7 +123,7 @@ class KafkaResource:
     def producer(self) -> Any:
         """Create a producer for dead-letter routing."""
         confluent_kafka = self._require_confluent()
-        return confluent_kafka.Producer({"bootstrap.servers": self.bootstrap_servers})
+        return confluent_kafka.Producer(self._client_config())
 
     def consume(
         self,
@@ -127,12 +152,7 @@ class KafkaResource:
             # poll() returns None both for an empty topic and for a broker it
             # cannot reach, so confirm the broker answers before reading an
             # empty poll as "no new records".
-            try:
-                consumer.list_topics(timeout=_BROKER_TIMEOUT_SECONDS)
-            except Exception as exc:
-                raise RuntimeError(
-                    f"Kafka broker {self.bootstrap_servers} did not respond: {exc}"
-                ) from exc
+            self._ask_broker(consumer)
             while read < max_records:
                 message = consumer.poll(timeout=_CONSUME_POLL_TIMEOUT_SECONDS)
                 if message is None:
@@ -233,9 +253,10 @@ class KafkaResource:
 
     def health_check(self) -> bool:
         """Return whether the broker responds to metadata requests."""
+        admin = self.admin()
         try:
-            metadata = self.admin().list_topics(timeout=10)
-            return bool(metadata.topics is not None)
-        except Exception:
+            self._ask_broker(admin)
+            return True
+        except RuntimeError:
             logger.warning("kafka_health_check_failed", exc_info=True)
             return False

@@ -1,5 +1,5 @@
 {
-  "field_count": 412,
+  "field_count": 421,
   "model_count": 61,
   "models": [
     {
@@ -3584,6 +3584,17 @@
       "class": "KafkaSettings",
       "fields": [
         {
+          "alias": "kafka_bootstrap_servers",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Brokers outside the stack, as host:port with commas between them. Takes the place of KAFKA_HOST.",
+          "environment_names": [
+            "KAFKA_BOOTSTRAP_SERVERS"
+          ],
+          "name": "kafka_bootstrap_servers",
+          "required": false
+        },
+        {
           "alias": "kafka_checkpoint_topic",
           "annotation": "<class 'str'>",
           "default": "phlo-ingestion-checkpoints",
@@ -3661,6 +3672,39 @@
           "required": false
         },
         {
+          "alias": "kafka_sasl_mechanism",
+          "annotation": "Literal['PLAIN', 'SCRAM-SHA-256', 'SCRAM-SHA-512']",
+          "default": "PLAIN",
+          "description": "How the broker checks the name and password",
+          "environment_names": [
+            "KAFKA_SASL_MECHANISM"
+          ],
+          "name": "kafka_sasl_mechanism",
+          "required": false
+        },
+        {
+          "alias": "kafka_sasl_password",
+          "annotation": "<class 'pydantic.types.SecretStr'>",
+          "default": "SecretStr('')",
+          "description": "Password, or API secret, to sign in with",
+          "environment_names": [
+            "KAFKA_SASL_PASSWORD"
+          ],
+          "name": "kafka_sasl_password",
+          "required": false
+        },
+        {
+          "alias": "kafka_sasl_username",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Name, or API key, to sign in with",
+          "environment_names": [
+            "KAFKA_SASL_USERNAME"
+          ],
+          "name": "kafka_sasl_username",
+          "required": false
+        },
+        {
           "alias": "kafka_schema_policy",
           "annotation": "<class 'str'>",
           "default": "additive",
@@ -3669,6 +3713,61 @@
             "KAFKA_SCHEMA_POLICY"
           ],
           "name": "kafka_schema_policy",
+          "required": false
+        },
+        {
+          "alias": "kafka_security_protocol",
+          "annotation": "Literal['PLAINTEXT', 'SSL', 'SASL_PLAINTEXT', 'SASL_SSL']",
+          "default": "PLAINTEXT",
+          "description": "How to talk to the broker: SSL encrypts, and SASL signs in with a name",
+          "environment_names": [
+            "KAFKA_SECURITY_PROTOCOL"
+          ],
+          "name": "kafka_security_protocol",
+          "required": false
+        },
+        {
+          "alias": "kafka_ssl_ca_location",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "File with the certificate authority of a broker that has its own",
+          "environment_names": [
+            "KAFKA_SSL_CA_LOCATION"
+          ],
+          "name": "kafka_ssl_ca_location",
+          "required": false
+        },
+        {
+          "alias": "kafka_ssl_certificate_location",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "File with the certificate that Phlo shows the broker",
+          "environment_names": [
+            "KAFKA_SSL_CERTIFICATE_LOCATION"
+          ],
+          "name": "kafka_ssl_certificate_location",
+          "required": false
+        },
+        {
+          "alias": "kafka_ssl_key_location",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "File with the private key of that certificate",
+          "environment_names": [
+            "KAFKA_SSL_KEY_LOCATION"
+          ],
+          "name": "kafka_ssl_key_location",
+          "required": false
+        },
+        {
+          "alias": "kafka_ssl_key_password",
+          "annotation": "<class 'pydantic.types.SecretStr'>",
+          "default": "SecretStr('')",
+          "description": "Password of the private key",
+          "environment_names": [
+            "KAFKA_SSL_KEY_PASSWORD"
+          ],
+          "name": "kafka_ssl_key_password",
           "required": false
         }
       ],

@@ -124,6 +124,7 @@ from phlo_dlt.evidence import (
     staged_object_inventory,
     table_state,
 )
+from phlo_dlt.infinities import keep_infinities
 from phlo_dlt.pandera_checks import (
     PanderaContractEvaluation,
     PanderaContractValidationError,
@@ -922,12 +923,14 @@ class DltIngester(BaseIngester):
     def _kept_source_state(self, pipeline_name: str, branch_name: str) -> dict[str, Any]:
         """Return where the source got to, or nothing when the table it loaded is gone."""
         table_name = self.table_config.full_table_name
+        kept = load_source_state(pipeline_name, table_name, branch_name)
         if (
             has_source_state(table_name)
             and table_state(self.table_store, table_name, branch_name)["state"] == "absent"
         ):
             forget_source_state(table_name)
-        return load_source_state(pipeline_name, table_name)
+            return {}
+        return kept
 
     def run_ingestion(
         self,
@@ -1055,7 +1058,7 @@ class DltIngester(BaseIngester):
                 source_state = self._kept_source_state(pipeline_name, branch_name)
                 try:
                     staged = extract_to_parquet(
-                        dlt_source=dlt_source,
+                        dlt_source=keep_infinities(dlt_source),
                         pipeline_name=pipeline_name,
                         log=self.logger,
                         allow_empty=self.allow_empty,
@@ -1077,7 +1080,10 @@ class DltIngester(BaseIngester):
                     emitter, attempt, event_context, source_identity, project_error
                 )
                 save_source_state(
-                    pipeline_name, self.table_config.full_table_name, staged.source_state
+                    pipeline_name,
+                    self.table_config.full_table_name,
+                    staged.source_state,
+                    branch_name,
                 )
                 return no_data
 
@@ -1218,7 +1224,9 @@ class DltIngester(BaseIngester):
                     parquet_paths, rejected, partition_key, run_id, branch_name
                 )
             # Only now are the rows the source has moved past in a table.
-            save_source_state(pipeline_name, self.table_config.full_table_name, staged.source_state)
+            save_source_state(
+                pipeline_name, self.table_config.full_table_name, staged.source_state, branch_name
+            )
 
             after_state = table_state(
                 self.table_store, self.table_config.full_table_name, branch_name

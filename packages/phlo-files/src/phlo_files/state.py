@@ -6,8 +6,9 @@ and which file versions its content table already holds. A run reads them
 to load only what changed and writes them only after its table write
 succeeded, so a failed run is tried again in full.
 
-The state is a shortcut, never the record: the tables are. Losing it, or a
-WAP candidate that was rejected after the state moved on, is repaired by a
+The state of a write-audit-publish run counts only once that run is published.
+
+The state is a shortcut, never the record: the tables are. Losing it is repaired by a
 full refresh, which reads every file again.
 """
 

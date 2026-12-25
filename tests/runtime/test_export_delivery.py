@@ -585,3 +585,13 @@ def test_read_arrow_gives_uuids_as_text(tmp_path):
     column = pa.array([value.bytes, None], pa.uuid())
     pq.write_table(pa.table({"id": column}), tmp_path / "a.parquet")
     assert read_arrow(tmp_path / "a.parquet").to_pydict() == {"id": [str(value), None]}
+
+
+def test_read_arrow_gives_intervals_as_text(tmp_path):
+    duckdb = pytest.importorskip("duckdb")
+    path = tmp_path / "a.parquet"
+    duckdb.sql(
+        "COPY (SELECT * FROM (VALUES (INTERVAL '1 month 2 days 3500 milliseconds'), (NULL), "
+        f"(INTERVAL '26 hours')) t(took)) TO '{path}'"
+    )
+    assert read_arrow(path).to_pydict() == {"took": ["P1M2DT3.5S", None, "P0M0DT93600S"]}
