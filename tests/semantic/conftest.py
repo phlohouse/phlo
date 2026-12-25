@@ -50,6 +50,9 @@ metrics:
     type_params: {measure: order_total}
     filter: "{{ Dimension('order__status') }} = 'done'"
   - {name: order_volume, type: simple, measure: order_count}
+  - name: open_value
+    type: simple
+    measure: {name: order_total, filter: "orders__status = 'open'"}
   - {name: customers_ordering, type: simple, measure: buyers}
   - {name: paid, type: simple, measure: paid_orders}
   - name: aov

@@ -47,7 +47,7 @@ def read_incidents(data_dir: Path = OPERATIONS_DIR) -> pd.DataFrame:
     add_metadata_columns=True,
     owner="sre",
     consumers=[Consumer(name="sre", usage="service reliability reporting")],
-    sla=SLA(freshness_hours=48, quality_threshold=0.99, notify=["sre"]),
+    sla=SLA(freshness_hours=48),
     quality_checks=[check_severity_vocabulary, check_resolution_consistency],
 )
 def operations_incidents(partition_date: str) -> object:

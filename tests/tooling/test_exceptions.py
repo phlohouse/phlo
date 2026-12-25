@@ -9,6 +9,9 @@ rendered message.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 from phlo.exceptions import (
@@ -24,7 +27,7 @@ def test_phlo_error_formats_message_with_code_suggestions_cause_and_docs() -> No
     """Includes all rich formatting sections when suggestions and cause are present."""
     error = PhloError(
         message="Schema field missing",
-        code=PhloErrorCode.SCHEMA_MISMATCH,
+        code=PhloErrorCode.MISSING_SCHEMA,
         suggestions=[
             "Check your validation schema",
             "Confirm field names match source data",
@@ -34,13 +37,13 @@ def test_phlo_error_formats_message_with_code_suggestions_cause_and_docs() -> No
 
     message = str(error)
 
-    assert message.startswith("PhloError (PHLO-002): Schema field missing")
+    assert message.startswith("PhloError (PHLO-005): Schema field missing")
     assert "Suggested actions:" in message
     assert "  1. Check your validation schema" in message
     assert "  2. Confirm field names match source data" in message
     assert "Caused by: ValueError: missing field: observation_id" in message
     assert (
-        "Documentation: https://phlohouse.com/docs/guides/troubleshoot-errors#phlo-002" in message
+        "Documentation: https://phlohouse.com/docs/guides/troubleshoot-errors#phlo-005" in message
     )
 
 
@@ -48,7 +51,7 @@ def test_phlo_error_formats_minimal_message_without_optional_sections() -> None:
     """Omits suggestion/cause sections when not provided."""
     error = PhloError(
         message="DLT source failed",
-        code=PhloErrorCode.DLT_SOURCE_ERROR,
+        code=PhloErrorCode.INGESTION_FAILED,
     )
 
     message = str(error)
@@ -56,9 +59,15 @@ def test_phlo_error_formats_minimal_message_without_optional_sections() -> None:
     assert "Suggested actions:" not in message
     assert "Caused by:" not in message
     assert message == (
-        "PhloError (PHLO-301): DLT source failed\n\n"
-        "Documentation: https://phlohouse.com/docs/guides/troubleshoot-errors#phlo-301"
+        "PhloError (PHLO-006): DLT source failed\n\n"
+        "Documentation: https://phlohouse.com/docs/guides/troubleshoot-errors#phlo-006"
     )
+
+
+def test_the_guide_explains_every_code_and_no_other() -> None:
+    page = Path(__file__).parents[2] / "docs/guides/troubleshoot-errors.md"
+    sections = re.findall(r"^## (PHLO-\d{3})$", page.read_text(), re.M)
+    assert sections == [code.value for code in PhloErrorCode]
 
 
 def test_suggest_similar_field_names_returns_fuzzy_matches() -> None:

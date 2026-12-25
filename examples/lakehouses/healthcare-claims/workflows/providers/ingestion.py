@@ -37,7 +37,7 @@ def read_providers(providers_file: Path = PROVIDERS_FILE) -> list[dict[str, str]
         Consumer(name="compliance-officer", usage="network status attestation"),
         Consumer(name="claims-operations", usage="claim routing"),
     ],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def providers(partition_date: str) -> object:
     """Merge the provider directory."""

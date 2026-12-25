@@ -14,12 +14,17 @@ from phlo.capabilities import resolve_capability
 from phlo.cli.output import echo_json, json_option, user_error
 
 from phlo_catalog_plugin.asset_facts import AssetFacts, column_masks, registered_asset_facts
-from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
+from phlo_catalog_plugin.client import (
+    CatalogClient,
+    catalog_base_url,
+    catalog_ingest_token,
+    default_catalog_url,
+)
 from phlo_catalog_plugin.hooks_plugin import _asset_upsert, _observe_table_columns, build_asset_urn
 
 
 def _client_from_options(url: str | None, token: str | None) -> CatalogClient:
-    resolved_url = (url or catalog_base_url() or "http://localhost:8085").rstrip("/")
+    resolved_url = (url or catalog_base_url() or default_catalog_url()).rstrip("/")
     resolved_token = token or catalog_ingest_token()
     return CatalogClient(resolved_url, token=resolved_token)
 

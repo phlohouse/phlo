@@ -43,7 +43,7 @@ def read_arrival(arrival_date: str, inbound_dir: Path = INBOUND_DIR) -> list[dic
         Consumer(name="compliance-officer", usage="regulatory reporting"),
         Consumer(name="actuarial", usage="utilization and cost trends"),
     ],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0, notify=["claims-operations"]),
+    sla=SLA(freshness_hours=30),
 )
 def claims(partition_date: str) -> object:
     """Append one day's arrivals; re-filed versions accumulate for audit."""

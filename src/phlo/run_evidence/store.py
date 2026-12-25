@@ -20,6 +20,7 @@ from collections.abc import Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Self
 
@@ -1032,6 +1033,25 @@ class _SqlRunEvidenceStore:
         """
         return self._list_attempt_records("run_quality_result", project_id, run_id, attempt=attempt)
 
+    def latest_run_of_asset(self, project_id: str, asset: str) -> tuple[str, int] | None:
+        """Return the run and attempt that last loaded, built or checked an asset."""
+        mark = self.placeholder
+        with self._read_transaction() as (_, cursor):
+            cursor.execute(
+                "SELECT work.run_id, work.attempt FROM ("
+                f"SELECT run_id, attempt FROM {self._table('run_stage')} "
+                f"WHERE project_id = {mark} AND asset = {mark} UNION "
+                f"SELECT run_id, attempt FROM {self._table('run_quality_result')} "
+                f"WHERE project_id = {mark} AND asset = {mark}) AS work "
+                f"JOIN {self._table('pipeline_run')} AS run "
+                f"ON run.run_id = work.run_id AND run.project_id = {mark} "
+                "ORDER BY COALESCE(run.started_at, run.created_at) DESC, work.attempt DESC, "
+                "work.run_id DESC LIMIT 1",
+                (project_id, asset, project_id, asset, project_id),
+            )
+            row = cursor.fetchone()
+        return (str(row[0]), int(row[1])) if row else None
+
     def list_artifacts(
         self, project_id: str, run_id: str, *, attempt: int | None = None
     ) -> list[dict[str, Any]]:
@@ -1990,3 +2010,22 @@ def default_run_evidence_store() -> SQLiteRunEvidenceStore | PostgresRunEvidence
         return SQLiteRunEvidenceStore(explicit_path)
     path = settings.get("PHLO_RUN_EVIDENCE_SQLITE_PATH", ".phlo/run-evidence.sqlite")
     return SQLiteRunEvidenceStore(path)
+
+
+def shared_run_evidence_store() -> SQLiteRunEvidenceStore | PostgresRunEvidenceStore:
+    """Return the project's store, kept open for the next reader in this process."""
+    settings = get_process_settings()
+    path = settings.get("PHLO_RUN_EVIDENCE_SQLITE_PATH", ".phlo/run-evidence.sqlite")
+    return _open_shared_store(
+        settings.phlo_run_evidence_db_url,
+        str(Path(path).resolve()),
+        settings.get("PHLO_ENVIRONMENT", "dev"),
+    )
+
+
+@lru_cache(maxsize=4)
+def _open_shared_store(
+    dsn: str | None, path: str, environment: str
+) -> SQLiteRunEvidenceStore | PostgresRunEvidenceStore:
+    del dsn, path, environment  # They tell one project's store from another's.
+    return default_run_evidence_store()

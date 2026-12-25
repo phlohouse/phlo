@@ -83,11 +83,6 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         validation_alias="PHLO_SERVICE_NONCE_DB_URL",
         description="Database that stops a service request from being used twice. Without it, Phlo uses PHLO_RUN_EVIDENCE_DB_URL.",
     )
-    phlo_authentication_method: str | None = Field(
-        None,
-        validation_alias="PHLO_AUTHENTICATION_METHOD",
-        description="Older name for PHLO_AUTHENTICATION_PROVIDER. If both are set, they must be the same.",
-    )
     phlo_authentication_provider: str | None = Field(
         None,
         validation_alias="PHLO_AUTHENTICATION_PROVIDER",
@@ -108,20 +103,20 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         validation_alias="PHLO_AUTH_DEV_MODE",
         description="With 1, true or yes, signs everyone in as a fixed test user. Wins over phlo.yaml. Phlo warns loudly if you use it in production.",
     )
-    phlo_auth_static_enabled: bool = Field(
-        False,
+    phlo_auth_static_enabled: bool | None = Field(
+        None,
         validation_alias="PHLO_AUTH_STATIC_ENABLED",
-        description="With any value, even false, sign-in with a fixed list of users can be used, also when phlo.yaml turns it off. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to static.",
+        description="Turns sign-in with a fixed list of users on (true) or off (false). Wins over phlo.yaml. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to static.",
     )
     phlo_auth_static_users: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_STATIC_USERS",
         description="The fixed list of users, as JSON. Wins over phlo.yaml, unless the JSON is not valid.",
     )
-    phlo_auth_proxy_enabled: bool = Field(
-        False,
+    phlo_auth_proxy_enabled: bool | None = Field(
+        None,
         validation_alias="PHLO_AUTH_PROXY_ENABLED",
-        description="With any value, even false, sign-in through a proxy can be used, also when phlo.yaml turns it off. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to proxy.",
+        description="Turns sign-in through a proxy on (true) or off (false). Wins over phlo.yaml. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to proxy.",
     )
     phlo_auth_proxy_trusted_proxies: Annotated[list[str] | None, NoDecode] = Field(
         None,
@@ -148,20 +143,20 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         validation_alias="PHLO_AUTH_PROXY_SHARED_SECRET",
         description="Secret that the sign-in proxy sends to prove that it is the proxy. Wins over phlo.yaml.",
     )
-    phlo_auth_service_enabled: bool = Field(
-        False,
+    phlo_auth_service_enabled: bool | None = Field(
+        None,
         validation_alias="PHLO_AUTH_SERVICE_ENABLED",
-        description="With any value, even false, sign-in with service tokens can be used, also when phlo.yaml turns it off. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to service_token.",
+        description="Turns sign-in with service tokens on (true) or off (false). Wins over phlo.yaml. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to service_token.",
     )
     phlo_auth_service_tokens: str | None = Field(
         None,
         validation_alias="PHLO_AUTH_SERVICE_TOKENS",
         description="The service tokens and who each one stands for, as JSON. Wins over phlo.yaml. Every token must name its subject.",
     )
-    phlo_auth_jwt_enabled: bool = Field(
-        False,
+    phlo_auth_jwt_enabled: bool | None = Field(
+        None,
         validation_alias="PHLO_AUTH_JWT_ENABLED",
-        description="With any value, even false, sign-in with tokens (JWT) can be used, also when phlo.yaml turns it off. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to jwt.",
+        description="Turns sign-in with tokens (JWT) on (true) or off (false). Wins over phlo.yaml. To choose it, set PHLO_AUTHENTICATION_PROVIDER or authentication.provider in phlo.yaml to jwt.",
     )
     phlo_auth_jwt_secret: str | None = Field(
         None,
@@ -218,10 +213,10 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         validation_alias="PHLO_SERVICE_ACCOUNT",
         description="The service account that the phlo command acts as.",
     )
-    phlo_dev_mode: bool = Field(
-        False,
+    phlo_dev_mode: bool | None = Field(
+        None,
         validation_alias="PHLO_DEV_MODE",
-        description="With any value, even false, the phlo command may use a development user when it does not know who you are. Production still checks.",
+        description="With true, the phlo command may use a development user when it does not know who you are. Production still checks.",
     )
     phlo_request_id: str | None = Field(
         None,
@@ -380,8 +375,12 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         mode="before",
     )
     @classmethod
-    def _nonempty(cls, value: object) -> bool:
-        return bool(value)
+    def _switch(cls, value: object) -> object:
+        """Read on or off. Other text is off, so that a typing error turns nothing on."""
+        if not isinstance(value, str):
+            return value
+        text = value.strip().lower()
+        return text in {"1", "true", "yes", "on"} if text else None
 
     @field_validator("phlo_identity_authority_enabled", mode="before")
     @classmethod

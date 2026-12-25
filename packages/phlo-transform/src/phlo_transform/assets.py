@@ -741,11 +741,17 @@ def _said(failure: object) -> object:
 
 
 def _failure_text(
-    status: str, model_report: dict, results: list[MaterializeResult | CheckResult]
+    status: str,
+    model_report: dict,
+    results: list[MaterializeResult | CheckResult],
+    refused: list[str],
 ) -> dict[str, str]:
-    """The failed result's ``error``: the model's own failure, else its failed tests."""
+    """The failed result's ``error``: the model's own failure, else its failed tests.
+
+    ``refused`` is why the engine built nothing, for a model that it does not report.
+    """
     if status not in _BUILT:
-        reason = _said(model_report.get("failure"))
+        reason = _said(model_report.get("failure")) or "; ".join(refused[:5])
         return {"error": str(reason or f"the engine reported status {status!r}")}
     failed = [
         f"{result.check_name} failed ({result.metadata.get('error') or result.metadata['status']})"
@@ -849,7 +855,7 @@ def _model_results(
                 "transform_sql_hash": model_report.get("sql_hash"),
                 "transform_counts": payload.get("counts") or {},
                 "transform_failure": model_report.get("failure"),
-                **_failure_text(status, model_report, results),
+                **_failure_text(status, model_report, results, reported_errors(payload)),
                 "transform_duration_ms": model_report.get("duration_ms"),
                 "transform_query_id": model_report.get("query_id"),
                 "transform_tests": len(workspace.tests_for(model.name)),

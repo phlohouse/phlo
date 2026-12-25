@@ -40,7 +40,7 @@ def fetch_rates(rate_date: str, url: str = API_URL) -> list[dict[str, object]]:
     add_metadata_columns=True,
     owner="treasury-ops",
     consumers=[Consumer(name="research", usage="currency normalization")],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0),
+    sla=SLA(freshness_hours=30),
 )
 def fx_rates(partition_date: str) -> object:
     """Merge one trade date's rates; corrected observations replace in place."""

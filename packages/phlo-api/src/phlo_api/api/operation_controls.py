@@ -11,7 +11,6 @@ MutationSucceededAuditFailed rather than reporting failure.
 from __future__ import annotations
 
 import asyncio
-import errno
 import hashlib
 import json
 import logging
@@ -32,6 +31,7 @@ from uuid import uuid4
 from fastapi import HTTPException, Request
 from phlo.application.discovery import require_capability
 from phlo.audit.events import AuditEventType, AuditPersistenceError, CanonicalAuditEvent
+from phlo.audit.operations import append_operation, operations_lock, operations_log
 from phlo.config.process import get_process_settings as get_core_process_settings
 from phlo.operations.journal import RATE_BUCKET_CAP, OperationExclusionConflict
 from phlo.plugins.observatory_settings import (
@@ -356,9 +356,6 @@ def audit_operation(
     ``seal`` is off for what only read, and where the caller puts a fuller event in the
     audit log itself.
     """
-    audit_dir = project_root() / ".phlo" / "audit"
-    audit_dir.mkdir(parents=True, exist_ok=True)
-    audit_path = audit_dir / "operations.jsonl"
     record = {
         "timestamp": datetime.now(UTC).isoformat(),
         "surface": "phlo-api",
@@ -372,7 +369,7 @@ def audit_operation(
         "payload": payload or {},
         "result": result or {},
     }
-    _append_audit_record(audit_path, record)
+    append_operation(operations_log(project_root()), record, before=_rotate_audit_log)
     if seal and not dry_run and audit_enabled():
         outcome = (result or {}).get("outcome")
         _seal_operation(
@@ -408,59 +405,13 @@ def _seal_operation(operation: str, target: str, subject: str, outcome: str) -> 
         ) from exc
 
 
-@contextmanager
-def _audit_write_lock(audit_dir: Path):
-    """Acquire the project-owned cross-process lock for the audit writer."""
-    lock_path = audit_dir / "operations.lock"
-    if os.name == "nt":
-        import msvcrt
-
-        with lock_path.open("a+b") as handle:
-            while True:
-                try:
-                    # Keep the lock file contentless: another process holding
-                    # this byte-range lock prevents even reads of the same byte.
-                    handle.seek(0)
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError as exc:
-                    if exc.errno not in {errno.EACCES, errno.EDEADLK}:
-                        raise
-                    time.sleep(0.05)
-            try:
-                yield
-            finally:
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-    else:
-        import fcntl
-
-        descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
-        try:
-            fcntl.flock(descriptor, fcntl.LOCK_EX)
-            yield
-        finally:
-            fcntl.flock(descriptor, fcntl.LOCK_UN)
-            os.close(descriptor)
-
-
-def _append_audit_record(path: Path, record: dict[str, Any]) -> None:
-    """Rotate if needed and durably append exactly one JSONL record while locked."""
-    with _audit_write_lock(path.parent):
-        _rotate_audit_log(path)
-        with path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, sort_keys=True) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-
-
 def read_operation_audit(operation: str) -> list[dict[str, Any]]:
     """Read the bounded, retained API audit segments in append order."""
     audit_dir = project_root() / ".phlo" / "audit"
     if not audit_dir.exists():
         return []
     records: list[dict[str, Any]] = []
-    with _audit_write_lock(audit_dir):
+    with operations_lock(audit_dir):
         max_files = get_api_settings().phlo_api_audit_max_files
         if not 1 <= max_files <= 20:
             raise ValueError("Audit retention exceeds the supported read bound.")

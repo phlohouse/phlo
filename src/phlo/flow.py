@@ -23,7 +23,12 @@ from phlo._flow_authoring import (
     normalize_asset_deps,
 )
 from phlo.capabilities.registry import clear_capabilities, register_capability
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, FreshnessLimitSpec
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    AssetSpec,
+    FreshnessLimitSpec,
+    PublishApprovalSpec,
+)
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.row_counts import row_count_check
 from phlo.wap_approval import approval_tags
@@ -93,12 +98,15 @@ def publish(
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Mark a curated table as a publishable Dataset surface.
 
-    ``approve=True`` holds publication of the table until a person approves the
-    run's audited WAP candidate (``phlo wap approve`` or Observatory).
+    ``approve=True`` holds every asset that writes the table until a person approves
+    the run's audited WAP candidate (``phlo wap approve`` or Observatory). ``table``
+    may also be the key of the asset.
     """
     approval = approval_tags(approve)
 
     def _decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+        if approval:
+            register_capability("publish_approval", PublishApprovalSpec(table=table))
         append_asset(
             _PUBLISH_ASSETS,
             AssetSpec(
@@ -258,8 +266,9 @@ def get_publish_assets() -> list[AssetSpec]:
 
 
 def clear_publish_assets() -> None:
-    """Clear registered publish asset specs."""
+    """Clear registered publish asset specs, and the approvals they ask for."""
     _PUBLISH_ASSETS.clear()
+    clear_capabilities("publish_approval")
 
 
 def get_observe_assets() -> list[AssetSpec]:

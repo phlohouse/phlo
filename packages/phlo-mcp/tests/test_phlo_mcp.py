@@ -544,6 +544,21 @@ def test_quality_results_return_the_first_page_error(monkeypatch) -> None:
     assert "items" not in result
 
 
+def test_search_contracts_gives_every_match_page_by_page(monkeypatch) -> None:
+    client = PhloApiClient(McpConfig(api_base_url="http://example.test"))
+    contracts = [{"table": f"orders_{number}"} for number in range(5)]
+    monkeypatch.setattr(client, "get_contracts", lambda: [*contracts, {"table": "customers"}])
+
+    found, cursor = [], None
+    for _ in range(3):
+        page = client.search_contracts("orders", limit=2, cursor=cursor)
+        found += page["items"]
+        cursor = page["next_cursor"]
+
+    assert (found, cursor) == (contracts, None)
+    assert "error" in client.search_contracts("orders", cursor="another tool's")
+
+
 def test_search_contracts_propagates_api_errors(monkeypatch) -> None:
     monkeypatch.setattr(PhloApiClient, "get_contracts", lambda self: {"error": "unavailable"})
     client = PhloApiClient(McpConfig(api_base_url="http://example.test"))

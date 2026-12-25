@@ -545,10 +545,7 @@ def phlo_ingestion(
                 Consumer(name="analytics", contact="analytics@company.com"),
                 "finance-team",
             ],
-            sla=SLA(
-                freshness_hours=(1, 4),
-                quality_checks=["null_check", "freshness_check"],
-            ),
+            sla=SLA(freshness_hours=4),
         )
         def load_orders(partition_date: str):
             return fetch_orders(partition_date)
@@ -632,6 +629,7 @@ def phlo_ingestion(
         namespace=namespace,
         asset_key=asset_key,
         interval_column=interval_column,
+        phlo_columns=add_metadata_columns,
     )
     normalized_consumers = normalize_consumers(consumers)
 

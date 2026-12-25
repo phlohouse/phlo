@@ -190,7 +190,7 @@ docker inspect <container> --format '{{.State.OOMKilled}}'
 | `logging` | `true` | Keeps container logs small: at most 3 files of 10 MB each. Set `max_size` and `max_files` to change that, or `false` to leave logs to Docker. |
 | `memory_limits` | `true` | Uses the memory limit that each package declares. `false` removes them all. A limit you set in `services` still counts. |
 | `record_service_events` | `true` | Records when containers stop or restart, so that `phlo logs` and `phlo why` can tell you. |
-| `services` | none | The same keys as [`services`](#services). A key that stands in both places counts from here. |
+| `services` | none | The same keys as [`services`](#services), for services that a package brings. A key that stands in both places counts from here. |
 
 ```yaml
 infrastructure:

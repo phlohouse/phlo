@@ -43,7 +43,7 @@ def source_url() -> str:
         Consumer(name="control-tower", usage="canonical shipment state"),
         Consumer(name="support", usage="customer order lookups"),
     ],
-    sla=SLA(freshness_hours=6, quality_threshold=1.0),
+    sla=SLA(freshness_hours=6),
 )
 def replicate_shipment_orders(context) -> dict[str, str]:
     """Incremental order replication keyed on ``updated_at``."""

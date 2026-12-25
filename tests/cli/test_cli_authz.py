@@ -371,4 +371,4 @@ def test_sql_without_access_files_says_what_writes_them(tmp_path, monkeypatch) -
     result = CliRunner().invoke(authz_group, ["sql", "GRANT ROLE analyst TO USER ben"])
 
     assert result.exit_code == 1
-    assert "phlo services add observatory" in result.output
+    assert "phlo services init" in result.output

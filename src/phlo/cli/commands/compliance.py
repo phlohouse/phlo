@@ -8,24 +8,66 @@ Wired into the phlo CLI main as the compliance command group.
 
 from __future__ import annotations
 
+import json
+import platform
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import click
 
+from phlo.audit.operations import operations_log, read_operations
 from phlo.cli.output import echo_json, json_option
 from phlo.compliance.evidence.pack import (
     EvidenceKeyError,
     create_evidence_pack,
     verify_evidence_pack,
 )
+from phlo.config.env import resolve_project_root
+from phlo.config.settings import get_settings
+from phlo.identity.authority import IdentityAuthority
+from phlo.installed_packages import installed_phlo_packages
 from phlo.logging import get_logger
+from phlo.plugins.observatory_settings import (
+    ObservatorySettingsStorageConfig,
+    StorageUnavailableError,
+)
+from phlo.security.mode import is_regulated
 
 logger = get_logger(__name__)
 
 
 def _ensure_compliance_capabilities() -> None:
     """Ensure compliance capabilities are available."""
+
+
+def _json_lines(path: Path) -> list[dict[str, Any]]:
+    try:
+        return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    except ValueError as exc:
+        raise ValueError(f"{path} is not JSON lines: {exc}") from exc
+
+
+def _stored_signatures() -> list[dict[str, Any]]:
+    """What people signed. Signing needs the shared database, so without it there is none."""
+    if ObservatorySettingsStorageConfig().observatory_settings_backend != "postgres":
+        return []
+    return IdentityAuthority().every_signature()
+
+
+def _this_system() -> dict[str, Any]:
+    """Describe this installation: versions, environment, and how it is secured."""
+    versions = installed_phlo_packages()
+    return {
+        "captured_at": datetime.now(UTC).isoformat(),
+        "phlo_version": versions.get("phlo"),
+        "packages": versions,
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "environment": get_settings().phlo_environment,
+        "regulated": is_regulated(),
+    }
 
 
 @click.group(name="compliance")
@@ -68,17 +110,22 @@ def compliance_group():
 @click.option(
     "--audit-records",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Path to JSONL file containing audit records.",
+    help="JSONL file with audit records, instead of the project's own audit log.",
 )
 @click.option(
     "--signatures",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Path to JSONL file containing signature records.",
+    help="JSONL file with signatures, instead of those in the project's database.",
 )
 @click.option(
     "--manifest",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Path to JSON file containing system manifest.",
+    help="JSON file that describes the system, instead of this installation.",
+)
+@click.option(
+    "--without-signatures",
+    is_flag=True,
+    help="Leave the signatures out, for a project without the database that keeps them.",
 )
 @json_option
 def export_evidence(
@@ -89,12 +136,13 @@ def export_evidence(
     audit_records: Path | None,
     signatures: Path | None,
     manifest: Path | None,
+    without_signatures: bool,
     output_json: bool,
 ):
     """Export a compliance evidence pack.
 
-    Creates a tamper-evident ZIP archive containing audit records,
-    signatures, and system manifest data for compliance submission.
+    Creates a tamper-evident ZIP archive with the project's audit log, the
+    signatures in its database, and a description of the installed system.
 
     The archive is authenticated with HMAC-SHA256 using key material
     from the ``PHLO_EVIDENCE_HMAC_KEY`` or ``PHLO_AUDIT_HMAC_KEY``
@@ -106,49 +154,29 @@ def export_evidence(
 
     Exit code 0 means export succeeded. Non-zero means failures occurred.
     """
-    audit_data = None
-    sig_data = None
-    manifest_data = None
-
-    if audit_records:
-        try:
-            import json
-
-            records = []
-            with audit_records.open() as f:
-                for line in f:
-                    line = line.strip()
-                    if line:
-                        records.append(json.loads(line))
-            audit_data = records
-        except Exception as e:
-            click.echo(f"Error reading audit records: {e}", err=True)
-            sys.exit(1)
-
-    if signatures:
-        try:
-            import json
-
-            sigs = []
-            with signatures.open() as f:
-                for line in f:
-                    line = line.strip()
-                    if line:
-                        sigs.append(json.loads(line))
-            sig_data = sigs
-        except Exception as e:
-            click.echo(f"Error reading signatures: {e}", err=True)
-            sys.exit(1)
-
-    if manifest:
-        try:
-            import json
-
-            with manifest.open() as f:
-                manifest_data = json.load(f)
-        except Exception as e:
-            click.echo(f"Error reading manifest: {e}", err=True)
-            sys.exit(1)
+    try:
+        audit_data = (
+            _json_lines(audit_records)
+            if audit_records
+            else read_operations(operations_log(resolve_project_root()))
+        )
+        if signatures:
+            sig_data = _json_lines(signatures)
+        else:
+            sig_data = [] if without_signatures else _stored_signatures()
+        manifest_data = json.loads(manifest.read_text()) if manifest else _this_system()
+    except StorageUnavailableError as e:
+        click.echo(
+            f"Evidence export failed: the signatures cannot be read ({e}). Start the "
+            "services, or add --without-signatures if nobody signs anything here.",
+            err=True,
+        )
+        sys.exit(1)
+    except (OSError, ValueError) as e:
+        click.echo(f"Evidence export failed: {e}", err=True)
+        sys.exit(1)
+    if not audit_data:
+        click.echo("The audit log has no records, so the pack holds none.", err=True)
 
     try:
         pack = create_evidence_pack(

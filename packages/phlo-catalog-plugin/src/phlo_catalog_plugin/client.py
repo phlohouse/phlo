@@ -17,6 +17,11 @@ def catalog_base_url() -> str | None:
     return resolve_url(raw, port_env_var="PHLO_CATALOG_PORT").rstrip("/") or None
 
 
+def default_catalog_url() -> str:
+    """Return where the project's own phlo-catalog answers, at the port it publishes."""
+    return resolve_url("http://catalog:8085", port_env_var="PHLO_CATALOG_PORT").rstrip("/")
+
+
 def catalog_ingest_token() -> str | None:
     """Return configured bearer token for catalog.ingest, if any."""
     raw = (get_catalog_settings().phlo_catalog_ingest_token or "").strip()

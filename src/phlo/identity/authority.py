@@ -335,6 +335,17 @@ class IdentityAuthority:
             reverse=True,
         )
 
+    def every_signature(self) -> list[dict[str, Any]]:
+        """Return what everyone signed, the oldest first, for an auditor."""
+        found = self._read()["signatures"].values()
+        return sorted(
+            (
+                {**_signature_data(_signature_record(item)), "consumed_at": item["consumed_at"]}
+                for item in found
+            ),
+            key=lambda item: str(item["signed_at"]),
+        )
+
     def _read(self) -> dict[str, Any]:
         record = self._store.get(SettingsScope.GLOBAL, _NAMESPACE)
         if record is None:

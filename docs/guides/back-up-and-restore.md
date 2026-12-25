@@ -146,8 +146,9 @@ backup:
   retention:
     keep_last: 7
     keep_days: 30
-    remote: true      # also delete from the bucket
 ```
+
+If you [send copies to a bucket](#send-sets-to-an-s3-bucket), add `remote: true` under `retention` to delete old ones there too.
 
 ```bash
 uv run phlo backup prune           # what would be deleted

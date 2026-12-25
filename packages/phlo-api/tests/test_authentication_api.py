@@ -128,11 +128,13 @@ authentication:
     assert get_authentication_provider() is provider
 
 
-def test_authentication_method_and_provider_must_match(monkeypatch) -> None:
+def test_the_provider_in_phlo_yaml_and_the_environment_must_match(monkeypatch) -> None:
     from phlo_api.api.authentication import get_authentication_provider
 
-    monkeypatch.setenv("PHLO_AUTHENTICATION_METHOD", "proxy")
     monkeypatch.setenv("PHLO_AUTHENTICATION_PROVIDER", "jwt")
+    monkeypatch.setattr(
+        "phlo.config.project.get_authentication_provider_config", lambda _root: "proxy"
+    )
 
     with pytest.raises(RuntimeError, match="Conflicting authentication settings"):
         get_authentication_provider()

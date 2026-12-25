@@ -54,7 +54,7 @@ def read_invoices(data_dir: Path = FINANCE_DIR, partition_date: str = "") -> pd.
     add_metadata_columns=True,
     owner="billing-ops",
     consumers=[Consumer(name="finance", usage="invoice aging and collections")],
-    sla=SLA(freshness_hours=96, quality_threshold=1.0),
+    sla=SLA(freshness_hours=96),
     quality_checks=[check_amounts_positive, make_known_deals_check()],
 )
 def finance_invoices(partition_date: str) -> object:

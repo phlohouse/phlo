@@ -19,7 +19,7 @@ class QualityCheckPlugin[TQualityCheck](Plugin, ABC):
 
     Example:
         ```python
-        from phlo_quality.checks import QualityCheck, QualityCheckResult
+        from phlo_pandera.checks import QualityCheck, QualityCheckResult
 
         class BusinessRuleCheck(QualityCheckPlugin):
             @property

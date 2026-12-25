@@ -52,7 +52,7 @@ def test_create_plugin_package_writes_service_plugin_project(tmp_path: Path) -> 
     assert "uv add --editable" in readme_content
     assert "uv run --extra dev pytest tests/" in readme_content
     assert (plugin_path / "MANIFEST.in").read_text(encoding="utf-8") == (
-        "include README.md\nrecursive-include src *.py\n"
+        "include README.md\nrecursive-include src *.py *.yaml *.sql\n"
     )
 
 

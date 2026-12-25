@@ -51,6 +51,7 @@ compose:
         HOST: 0.0.0.0
         PORT: 4000
         PYTHONUNBUFFERED: "1"
+        PHLO_WORKFLOWS_PATH: ${PHLO_WORKFLOWS_PATH:-${WORKFLOWS_PATH:-workflows}}
         PHLO_API_EXTRAS: ${PHLO_API_EXTRAS-dagster,dlt,iceberg,nessie,trino}
         # The checks of who may do what follow these two, also when only the shell sets them.
         PHLO_ENVIRONMENT: ${PHLO_ENVIRONMENT:-development}

@@ -1051,14 +1051,14 @@ def _protected_deployment() -> bool:
 def _provider_enabled(
     provider_name: str,
     *,
-    env_enabled: bool,
+    env_enabled: bool | None,
     config_block: dict[str, Any],
     selected_provider: str | None,
     configured_payload: Any,
 ) -> bool:
     """Return whether a built-in provider is explicitly enabled."""
-    if env_enabled:
-        return True
+    if env_enabled is not None:
+        return env_enabled
 
     enabled = _optional_bool(
         config_block.get("enabled"),

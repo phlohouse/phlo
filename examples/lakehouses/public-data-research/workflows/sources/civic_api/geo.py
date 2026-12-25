@@ -58,7 +58,7 @@ def parse_places_geojson(geojson_file: Path = GEOJSON_FILE) -> pd.DataFrame:
     add_metadata_columns=True,
     owner="civic-platform",
     consumers=[Consumer(name="research", usage="centroid geography for places")],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def places_geo(partition_date: str) -> object:
     """Merge flattened GeoJSON metadata; a small reference keyed by place."""

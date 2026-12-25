@@ -386,7 +386,7 @@ class TestPhloQualityDecorator:
             checks=[NullCheck(columns=["id"])],
             owner="platform-team",
             consumers=["analytics", "ml-pipeline"],
-            sla=SLA(quality_threshold=0.97),
+            sla=SLA(freshness_hours=6),
         )
         def contract_meta_check():
             """No-op asset function used to register contract metadata tags."""
@@ -395,7 +395,7 @@ class TestPhloQualityDecorator:
         quality_check = next(spec for spec in checks if spec.name == "contract_meta_check")
         assert quality_check.tags["contract_owner"] == "platform-team"
         assert quality_check.tags["contract_consumers"] == "analytics,ml-pipeline"
-        assert '"quality_threshold": 0.97' in quality_check.tags["contract_sla"]
+        assert quality_check.tags["contract_sla"] == '{"freshness_hours": 6}'
 
 
 class TestQualityCheckIntegration:

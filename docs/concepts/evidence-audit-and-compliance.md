@@ -14,7 +14,9 @@ For every run, Phlo stores which data it read and wrote, which checks ran, their
 
 ## The audit log
 
-Commands that change something are written to `.phlo/audit/operations.jsonl`, with who ran them. Each line is signed, and refers to the line before it. If someone changes or removes a line, Phlo can tell.
+Commands that change the project or its services are written to `.phlo/audit/operations.jsonl`, with who ran them and whether they worked. This is an ordinary text file, so someone who can write to the project can also change it.
+
+For a log that shows changes, [turn on the API's audit](../reference/auth-and-access.md#record-who-did-what). It writes to PostgreSQL. Each record is signed, and refers to the one before it. If someone changes or removes a record, Phlo can tell.
 
 ![Three lines of an audit log. Each has a code, and each names the code of the line before it.](../images/records-you-can-prove.svg)
 

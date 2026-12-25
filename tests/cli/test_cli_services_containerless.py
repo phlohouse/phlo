@@ -577,7 +577,13 @@ def test_a_tool_without_docker_is_refused_before_anything_changes(
     _phlo("services", "add", "store")
     engine.missing = "Neither is installed here."
     monkeypatch.setattr(containerless, "_install", lambda _names: pytest.fail("installed"))
-    before = {path: path.read_bytes() for path in project.rglob("*") if path.is_file()}
+    # The audit log says who tried, so it does grow.
+    log = project / ".phlo" / "audit"
+    before = {
+        path: path.read_bytes()
+        for path in project.rglob("*")
+        if path.is_file() and log not in path.parents
+    }
 
     refused = _phlo("services", "add", "notes")
 

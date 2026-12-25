@@ -810,9 +810,15 @@ class DltIngester(BaseIngester):
         return metrics
 
     def _source_column_coverage(self, parquet_paths: list[Path]) -> list[str]:
-        """Report advisory source columns omitted by the configured contract."""
+        """Report source columns that the load leaves out because the contract has none of them.
+
+        Only ``drop_extra`` leaves columns out. Under the other policies a new
+        column is added to the table, or the write refuses it by name.
+        """
         schema = self.table_config.validation_schema
         if not self.validate or schema is None:
+            return []
+        if self.table_config.schema_policy != "drop_extra":
             return []
         try:
             dropped = detect_dropped_source_columns(parquet_paths, schema)

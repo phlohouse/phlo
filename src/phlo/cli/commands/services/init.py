@@ -1174,10 +1174,7 @@ def _orchestrator_code_location() -> str:
 
 
 def _require_no_other_provider(effective: Mapping[str, str], *, allowed: str) -> None:
-    if any(
-        effective.get(name) not in {None, "", allowed}
-        for name in ("PHLO_AUTHENTICATION_PROVIDER", "PHLO_AUTHENTICATION_METHOD")
-    ):
+    if effective.get("PHLO_AUTHENTICATION_PROVIDER") not in {None, "", allowed}:
         raise click.ClickException(
             "Remove the conflicting authentication provider before local onboarding."
         )

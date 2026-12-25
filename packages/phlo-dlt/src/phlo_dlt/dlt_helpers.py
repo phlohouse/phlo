@@ -845,6 +845,14 @@ def _dlt_data_type(arrow_type: Any) -> str | None:
     return None
 
 
+PHLO_LOAD_COLUMNS = (
+    pa.field("_phlo_row_id", pa.string(), nullable=False),
+    pa.field("_phlo_ingested_at", pa.timestamp("us", tz="UTC"), nullable=False),
+    pa.field("_phlo_partition_date", pa.string(), nullable=False),
+    pa.field("_phlo_run_id", pa.string(), nullable=False),
+)
+
+
 def with_load_columns(schema: Any, *, phlo_columns: bool = True) -> Any:
     """Add the load columns every DLT row carries to a declared table schema.
 
@@ -855,8 +863,6 @@ def with_load_columns(schema: Any, *, phlo_columns: bool = True) -> Any:
     schema but can convert itself (``as_arrow()``) is converted first; any
     other value is returned unchanged.
     """
-    import pyarrow as pa
-
     if schema is None:
         return None
     load_columns = [
@@ -864,12 +870,7 @@ def with_load_columns(schema: Any, *, phlo_columns: bool = True) -> Any:
         pa.field("_dlt_id", pa.string(), nullable=False),
     ]
     if phlo_columns:
-        load_columns += [
-            pa.field("_phlo_row_id", pa.string(), nullable=False),
-            pa.field("_phlo_ingested_at", pa.timestamp("us", tz="UTC"), nullable=False),
-            pa.field("_phlo_partition_date", pa.string(), nullable=False),
-            pa.field("_phlo_run_id", pa.string(), nullable=False),
-        ]
+        load_columns += PHLO_LOAD_COLUMNS
     if isinstance(schema, pa.Schema):
         present = set(schema.names)
     else:
@@ -1181,9 +1182,22 @@ def _table_schema_for_write(table_store: Any, table_config: TableConfig) -> Any:
             ],
         )
     try:
-        return schema_builder(validation_schema=validation_schema)
+        schema = schema_builder(validation_schema=validation_schema)
     except TypeError:
-        return schema_builder(validation_schema)
+        schema = schema_builder(validation_schema)
+    if table_config.phlo_columns:
+        return schema
+    return _without_phlo_columns(schema, set(validation_schema.to_schema().columns))
+
+
+def _without_phlo_columns(schema: Any, declared: set[str]) -> Any:
+    """Leave phlo's own columns out of a derived schema, except those the asset declares."""
+    as_arrow = getattr(schema, "as_arrow", None)
+    arrow = as_arrow() if callable(as_arrow) else schema
+    if not isinstance(arrow, pa.Schema):
+        return schema
+    added = {column.name for column in PHLO_LOAD_COLUMNS} - declared
+    return pa.schema([f for f in arrow if f.name not in added], metadata=arrow.metadata)
 
 
 def _dedup_kwargs(merge_config: Mapping[str, Any]) -> dict[str, str]:

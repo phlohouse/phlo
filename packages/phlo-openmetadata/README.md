@@ -59,10 +59,15 @@ phlo openmetadata sync --table bronze.users
 ### Programmatic
 
 ```python
-from phlo_openmetadata.client import OpenMetadataClient
+from phlo_openmetadata import OpenMetadataClient, get_settings
 
-client = OpenMetadataClient()
-client.sync_table_metadata("bronze.users")
+settings = get_settings()
+client = OpenMetadataClient(
+    base_url=settings.openmetadata_uri(),
+    username=settings.openmetadata_username,
+    password=settings.admin_password(),
+)
+tables = client.search_tables("users")
 ```
 
 ## Entry Points

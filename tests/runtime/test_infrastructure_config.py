@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from phlo.config.project import get_enabled_disabled_service_names
 from phlo.config_schema import InfrastructureConfig
 from phlo.infrastructure import (
     clear_config_cache,
@@ -414,3 +415,24 @@ def test_project_queries_share_one_validated_parse(tmp_path: Path, monkeypatch) 
     assert legacy["services"]["api"] == {"enabled": False}
     assert legacy["provider_extension"] == {"opaque": [1, 2]}
     assert len(reads) == 1
+
+
+def test_a_service_that_infrastructure_turns_off_is_off() -> None:
+    config = {
+        "services": {"trino": {"enabled": True}, "nessie": {"enabled": True}},
+        "infrastructure": {"services": {"trino": {"enabled": False}, "nessie": {"port": 1}}},
+    }
+
+    assert get_enabled_disabled_service_names(config) == ({"nessie"}, {"trino"})
+
+
+def test_authorization_under_infrastructure_wins(tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text(
+        "services:\n  phlo-api:\n    authorization: {mode: required}\n"
+        "infrastructure:\n  services:\n    phlo-api:\n      authorization: {mode: optional}\n"
+    )
+
+    found = get_api_authorization_config(tmp_path)
+
+    assert found is not None
+    assert found.mode == "optional"

@@ -3306,7 +3306,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to JSONL file containing audit records.",
+          "help": "JSONL file with audit records, instead of the project's own audit log.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -3322,7 +3322,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to JSONL file containing signature records.",
+          "help": "JSONL file with signatures, instead of those in the project's database.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -3338,7 +3338,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to JSON file containing system manifest.",
+          "help": "JSON file that describes the system, instead of this installation.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -3350,6 +3350,22 @@
           "required": false,
           "secondary_options": [],
           "type": "file"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Leave the signatures out, for a project without the database that keeps them.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "without_signatures",
+          "nargs": 1,
+          "options": [
+            "--without-signatures"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,

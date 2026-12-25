@@ -529,8 +529,8 @@ def _read(root: Path, name: str) -> str:
         return (root / name).read_text(encoding="utf-8")
     except FileNotFoundError:
         raise AccessRefused(
-            f"This project has no {name}. Phlo writes a first one when you add Observatory: "
-            "`phlo services add observatory`."
+            f"This project has no {name}. `phlo services init` writes a first one, and keeps "
+            "the settings that you have."
         ) from None
 
 

@@ -98,6 +98,7 @@ Some sources return every record on every call. Phlo would then rewrite the whol
     table_name="papers",
     unique_key="paper_id",
     group="raw",
+    validation_schema=PaperSchema,
     change_tracking={
         "hash_exclude": ["fetched_at"],  # changes every call, so not a real change
         "soft_delete": True,  # keys missing from the batch get _phlo_deleted_at

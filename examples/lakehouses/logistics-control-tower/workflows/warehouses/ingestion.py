@@ -52,7 +52,7 @@ def read_warehouse_scans(
         Consumer(name="control-tower", usage="physical handling milestones"),
         Consumer(name="site-managers", usage="dwell-time review"),
     ],
-    sla=SLA(freshness_hours=12, quality_threshold=0.99),
+    sla=SLA(freshness_hours=12),
 )
 def warehouse_scans(partition_date: str) -> object:
     """Merge every warehouse's scan file; replays deduplicate on scan_id."""
