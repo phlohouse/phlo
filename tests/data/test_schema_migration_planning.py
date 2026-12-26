@@ -239,3 +239,19 @@ def test_int64_to_float64_is_classified_as_narrowing() -> None:
     ]
     assert plan.classification == "breaking"
     assert plan.requires_approval is True
+
+
+def test_load_metadata_is_never_a_column_to_drop() -> None:
+    """A load adds these itself, so a schema without them does not ask to drop them."""
+    current = _schema(
+        ("id", "int64", True),
+        ("_dlt_load_id", "string", False),
+        ("_phlo_row_hash", "string", True),
+        ("_phlo_deleted_at", "timestamptz", True),
+    )
+
+    plan = plan_schema_migration(
+        table_name="raw.events", current=current, desired=_schema(("id", "int64", True))
+    )
+
+    assert plan.changes == []

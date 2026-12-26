@@ -24,7 +24,6 @@ from phlo_dlt.registry import TableConfig
 from phlo_iceberg.resource import IcebergResource
 from phlo_pandera import RangeCheck
 from phlo_pandera.decorator import clear_quality_checks, get_quality_checks, phlo_pandera
-from phlo_postgres.dataset_state_store import SettingsDatasetStateStore
 from phlo_postgres.settings_store import PostgresSettingsStore
 from testcontainers.community.postgres import PostgresContainer
 
@@ -33,6 +32,7 @@ from phlo.dataset.policy import DatasetPolicy, EvidenceCondition, PolicyRule
 from phlo.dataset.service import DatasetService, StaticPolicySource
 from phlo.dataset.store import state_store_namespace
 from phlo.dataset_projection import DatasetAuthority, RunReportQualityEvidenceSource
+from phlo.dataset_state import SettingsDatasetStateStore
 from phlo.governance.surface import GovernanceSurface
 from phlo.hooks import HookBus
 from phlo.logging import bind_context, clear_context, get_logger
@@ -226,7 +226,7 @@ def test_real_ingestion_quality_core_publication_restart_and_report(
                     [
                         sys.executable,
                         "-c",
-                        "from phlo_postgres.dataset_state_store import SettingsDatasetStateStore; "
+                        "from phlo.dataset_state import SettingsDatasetStateStore; "
                         "from phlo_postgres.settings_store import PostgresSettingsStore; "
                         "from phlo.run_evidence.store import SQLiteRunEvidenceStore; "
                         "from phlo.run_evidence.report import build_run_report; "
@@ -509,7 +509,7 @@ def test_real_dagster_producers_publication_terminal_and_restart(
                         "import json,sys; from dataclasses import asdict; "
                         "from phlo.run_evidence.store import SQLiteRunEvidenceStore; "
                         "from phlo.run_evidence.report import build_run_report; "
-                        "from phlo_postgres.dataset_state_store import SettingsDatasetStateStore; "
+                        "from phlo.dataset_state import SettingsDatasetStateStore; "
                         "from phlo_postgres.settings_store import PostgresSettingsStore; "
                         "state=SettingsDatasetStateStore(PostgresSettingsStore(),sys.argv[3]); "
                         "assert state.load(sys.argv[4]).publication_state=='published'; "

@@ -37,6 +37,8 @@ from phlo.capabilities.interfaces import (
     EngineSession,
     QueryPreviewResult,
     QueryRows,
+    TableColumn,
+    TableDetails,
     TableStateObservation,
     TableStore,
 )
@@ -56,6 +58,18 @@ _TYPE_WRAPPERS = ("Nullable(", "LowCardinality(")
 _RETENTION_HISTORY_DETAIL = (
     "ClickHouse keeps no table history: the retention delete already removed the rows from disk"
 )
+
+
+def takes_nulls(column_type: str) -> bool:
+    """Whether a column of this ClickHouse type can be null."""
+    return column_type.startswith(("Nullable(", "LowCardinality(Nullable("))
+
+
+def plain_type(column_type: str) -> str:
+    """The type inside ``Nullable(...)`` and ``LowCardinality(...)``."""
+    while column_type.startswith(_TYPE_WRAPPERS):
+        column_type = column_type.split("(", 1)[1][:-1]
+    return column_type
 
 
 def _refuse_ref(ref: str | None) -> None:
@@ -338,25 +352,65 @@ class ClickHouseResource(TableStore):
 
         return self.command(sql)
 
+    def columns(self, table_name: str) -> list[tuple[str, str]] | None:
+        """Return the name and ClickHouse type of each column, or None without a table.
+
+        ``EXISTS`` fails without permission to see the table, where the system
+        tables would show nothing, so a hidden table never looks absent.
+        """
+        database, table = self.escaped_name(table_name)
+        if not int(self.command(f"EXISTS TABLE {database}.{table}")):
+            return None
+        rows = self.query(f"DESCRIBE TABLE {database}.{table}").rows
+        return [(str(row[0]), str(row[1])) for row in rows]
+
     def observe_table_state(
         self, *, table_name: str, override_ref: str | None = None
     ) -> TableStateObservation:
         """Report whether the table exists and a hash of its columns.
 
-        ``EXISTS`` fails without permission to see the table, where the system
-        tables would show nothing, so a hidden table never looks absent.
         ClickHouse keeps no table versions, so there is no revision.
         """
-        database, table = self.escaped_name(table_name)
-        if not int(self.command(f"EXISTS TABLE {database}.{table}")):
+        columns = self.columns(table_name)
+        if columns is None:
             return TableStateObservation(state="absent")
-        columns = [list(row[:2]) for row in self.query(f"DESCRIBE TABLE {database}.{table}").rows]
         return TableStateObservation(
             state="present",
             schema_hash=hashlib.sha256(
                 json.dumps(columns, separators=(",", ":")).encode()
             ).hexdigest(),
             metadata={"table_store": "clickhouse"},
+        )
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table that the user may see as ``database.table``."""
+        _refuse_ref(override_ref)
+        rows = self.execute(
+            "SELECT database, name FROM system.tables WHERE NOT is_temporary "
+            "AND engine NOT LIKE '%View' AND lower(database) NOT IN "
+            "('system', 'information_schema') ORDER BY database, name"
+        )
+        return [f"{database}.{table}" for database, table in rows]
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table is made of (``TableInventory``)."""
+        _refuse_ref(override_ref)
+        database, _, table = table_name.partition(".")
+        [[engine, partition_key, sorting_key]] = self.execute(
+            "SELECT engine, partition_key, sorting_key FROM system.tables "
+            "WHERE database = %s AND name = %s",
+            [database, table],
+        )
+        return TableDetails(
+            columns=tuple(
+                TableColumn(name, kind, not takes_nulls(kind))
+                for name, kind in self.columns(table_name) or []
+            ),
+            partitioning=((partition_key, "identity"),) if partition_key else (),
+            properties={
+                "engine": engine,
+                **({"sorting key": sorting_key} if sorting_key else {}),
+            },
         )
 
     def append_parquet(
@@ -675,8 +729,7 @@ class ClickHouseResource(TableStore):
                 suggestions=["Name an existing date or timestamp column"],
             )
         column_type = types[column]
-        while column_type.startswith(_TYPE_WRAPPERS):
-            column_type = column_type.split("(", 1)[1][:-1]
+        column_type = plain_type(column_type)
         moment = cutoff.astimezone(UTC)
         if column_type.startswith("DateTime"):
             literal = f"toDateTime64('{moment.replace(tzinfo=None).isoformat(sep=' ')}', 6, 'UTC')"

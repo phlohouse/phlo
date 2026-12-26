@@ -253,7 +253,7 @@ uv run phlo trino query "SELECT count(*) FROM iceberg.raw.events"
 uv run phlo lineage inspect dlt_events --direction downstream
 ```
 
-`phlo tables history` lists every commit to the table with its time, so a run that failed before its write left nothing there.
+`phlo tables history` lists every version of the table with its time, so a run that failed before its write left nothing there.
 
 `phlo lineage` needs one more package: `uv add phlo-lineage`, then `phlo services restart`. It records what each run reads and writes from then on, so an asset appears after its next run.
 

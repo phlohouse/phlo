@@ -346,7 +346,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_registry_db_url: str | None = Field(
         None,
         validation_alias="PHLO_REGISTRY_DB_URL",
-        description="Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's.",
+        description="Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's, then the project's own. A project without containers keeps the registry in .phlo/state/records.sqlite.",
     )
 
     @field_validator("phlo_auth_proxy_trusted_proxies", mode="before")

@@ -16880,10 +16880,43 @@
         "json": false
       },
       "command": "phlo tables",
-      "description": "List and inspect the lakehouse's Iceberg tables (Nessie-backed).",
+      "description": "List and inspect the project's tables.",
       "kind": "group",
-      "package": "phlo-nessie",
-      "parameters": []
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
@@ -16894,7 +16927,7 @@
       "command": "phlo tables history",
       "description": "Show the versions of a table, newest first.",
       "kind": "command",
-      "package": "phlo-nessie",
+      "package": "phlo",
       "parameters": [
         {
           "default": "Sentinel.UNSET",
@@ -16923,9 +16956,9 @@
           "type": "integer range"
         },
         {
-          "default": "main",
+          "default": null,
           "envvar": null,
-          "help": "Nessie branch/tag reference",
+          "help": "Branch or tag to read (default: main)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -16939,20 +16972,20 @@
           "type": "text"
         },
         {
-          "default": "table",
+          "default": false,
           "envvar": null,
           "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "output_format",
+          "name": "output_json",
           "nargs": 1,
           "options": [
             "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
+          "type": "boolean"
         }
       ]
     },
@@ -16963,9 +16996,9 @@
         "json": true
       },
       "command": "phlo tables inspect",
-      "description": "Show detailed table metadata.",
+      "description": "Show the columns of a table, and how the store keeps it.",
       "kind": "command",
-      "package": "phlo-nessie",
+      "package": "phlo",
       "parameters": [
         {
           "default": "Sentinel.UNSET",
@@ -16978,9 +17011,9 @@
           "type": "text"
         },
         {
-          "default": "main",
+          "default": null,
           "envvar": null,
-          "help": "Nessie branch/tag reference",
+          "help": "Branch or tag to read (default: main)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -17018,14 +17051,14 @@
         "json": true
       },
       "command": "phlo tables list",
-      "description": "List all Iceberg tables in the catalog.",
+      "description": "List the tables of the project.",
       "kind": "command",
-      "package": "phlo-nessie",
+      "package": "phlo",
       "parameters": [
         {
           "default": null,
           "envvar": null,
-          "help": "Filter by namespace (e.g., raw, bronze)",
+          "help": "Only this namespace, for example raw",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -17039,9 +17072,9 @@
           "type": "text"
         },
         {
-          "default": "main",
+          "default": null,
           "envvar": null,
-          "help": "Nessie branch/tag reference",
+          "help": "Branch or tag to read (default: main)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -17055,20 +17088,20 @@
           "type": "text"
         },
         {
-          "default": "table",
+          "default": false,
           "envvar": null,
           "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "output_format",
+          "name": "output_json",
           "nargs": 1,
           "options": [
             "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
+          "type": "boolean"
         }
       ]
     },

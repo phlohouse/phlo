@@ -203,6 +203,41 @@ class LakeSize:
     problems: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True, slots=True)
+class TableColumn:
+    """One column of a table, with its type as the store names it."""
+
+    name: str
+    type: str
+    required: bool
+
+
+@dataclass(frozen=True, slots=True)
+class TableDetails:
+    """What a table is made of. A part that a store does not have is empty."""
+
+    columns: tuple[TableColumn, ...]
+    location: str | None = None
+    snapshot_id: int | str | None = None
+    format_version: int | None = None
+    # Each column that says in which folder a row goes, and what is done to it first.
+    partitioning: tuple[tuple[str, str], ...] = ()
+    properties: Mapping[str, str] = field(default_factory=dict)
+
+
+@runtime_checkable
+class TableInventory(Protocol):
+    """Optional table-store capability to say which tables there are (``phlo tables``)."""
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table as ``namespace.table``."""
+        ...
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table that exists is made of."""
+        ...
+
+
 @runtime_checkable
 class TableSizeStore(Protocol):
     """Optional table-store capability to say what tables take up, and join small files."""

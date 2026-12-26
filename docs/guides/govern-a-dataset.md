@@ -4,7 +4,7 @@ When several people use a table, they need to know who looks after it, how fresh
 
 ## Before you start
 
-You need a project with its services running and a table. The example uses the load `dlt_events` and its table `raw.events`. Put your own names in their place.
+You need a project and a table. If the project has services, they have to run. The example uses the load `dlt_events` and its table `raw.events`. Put your own names in their place.
 
 ## 1. Say who owns the table and who uses it
 
@@ -20,6 +20,7 @@ from phlo.contracts import Consumer, SLA
     owner="data-platform",
     consumers=[Consumer(name="analytics", usage="daily reporting")],
     sla=SLA(freshness_hours=24),
+    metadata={"classifications": ["internal"]},
 )
 @phlo.access(table="dlt_events", roles=["analyst"])
 @phlo.publish(table="dlt_events", audience=["analytics"], owner="data-platform")
@@ -33,6 +34,7 @@ def governed_events():
 | `owner` | The person or team who looks after it. |
 | `consumers` | Who uses it, and for what. |
 | `sla` | What users can expect. Here, data that is at most 24 hours old. |
+| `classifications` | How careful people have to be with it. A published table needs this. |
 | `audience` | Who it is published for. |
 | `roles` | Who should be able to read it. A published table needs this. |
 
@@ -56,20 +58,32 @@ uv run phlo dataset list
 uv run phlo dataset inspect dlt_events
 ```
 
-Note the state. A new dataset is a `draft`.
+Note the state. A table that nobody has claimed yet is `open`. `inspect` also says what is still missing before the dataset can be published.
 
 ## 4. Change its state
 
-The actions are `claim`, `review`, `promote`, `reject`, `publish` and `retire`. To publish the draft:
+A table goes through review before it can be published. Until then its name starts with `candidate:`. First someone claims it, then someone reviews it:
 
 ```bash
+uv run phlo dataset transition candidate:dlt_events claim --expected-state open --action-id claim-dlt-events-1
+uv run phlo dataset transition candidate:dlt_events review --expected-state claimed --action-id review-dlt-events-1
+```
+
+Then promote it, which makes it a `draft`, and publish the draft:
+
+```bash
+uv run phlo dataset transition candidate:dlt_events promote --expected-state review --action-id promote-dlt-events-1
 uv run phlo dataset transition dlt_events publish --expected-state draft --action-id publish-dlt-events-1
 ```
+
+Phlo refuses these two until it has proof that the table's quality checks passed. That proof comes from a plugin that offers `dataset_evidence`. The packages that come with Phlo do not have one yet, so without a plugin of your own the table stays in `review`.
+
+The other actions are `reject`, for a candidate, and `retire`, for a published dataset.
 
 - `--expected-state` is the state you saw in step 3. If someone else has changed it since, the command stops.
 - `--action-id` is a name you choose. If you run the command twice with the same one, it takes effect once.
 
-Phlo records who made the change and when. The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
+Phlo records who made the change and when. The records are in the project's PostgreSQL, or in `.phlo/state/records.sqlite` on a [puddle](run-a-puddle-or-pond.md). The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
 
 ## 5. Load the table and look at it
 

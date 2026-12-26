@@ -11,15 +11,19 @@ import json
 import os
 import threading
 import uuid
-from contextlib import closing
+from collections.abc import Generator
+from contextlib import AbstractContextManager, closing, contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.config.process import get_process_settings
+from phlo.config.project_database import project_database_url
 from phlo.logging import get_logger
 from phlo.metadata_schema.ledger import SchemaStateError, ensure_current
+from phlo.project_records import keeps_records_in_a_file, open_records
 
 logger = get_logger(__name__)
 
@@ -104,14 +108,106 @@ class SchemaSnapshot:
     source: str | None = None
 
 
-class SchemaRegistry:
-    """PostgreSQL-backed schema snapshot registry."""
+class _SqlSchemaRegistry:
+    """The schema snapshots of a project's tables; a subclass says in which database."""
 
+    _table = "schema_snapshots"
+    _mark = "?"
+
+    def _cursor(self) -> AbstractContextManager[Any]:
+        """Open one transaction, with the table there."""
+        raise NotImplementedError
+
+    def snapshot_schema(
+        self,
+        table_name: str,
+        schema: NormalizedSchema,
+        *,
+        run_id: str | None = None,
+        source: str = "materialization",
+    ) -> str:
+        """Snapshot a schema. Returns snapshot_id.
+
+        Rows are deduped by (table_name, schema_hash): re-snapshotting an
+        unchanged schema upserts created_at/run_id/source and rotates the
+        snapshot_id rather than inserting a second row.
+        """
+        canonical = _canonical_schema_json(schema)
+        schema_hash = _schema_hash(canonical)
+        snapshot_id = str(uuid.uuid4())
+
+        with self._cursor() as cur:
+            cur.execute(
+                f"""
+                    INSERT INTO {self._table}
+                    (snapshot_id, table_name, schema, schema_hash, run_id, source, created_at)
+                    VALUES ({", ".join([self._mark] * 6)}, NOW())
+                    ON CONFLICT (table_name, schema_hash) DO UPDATE
+                        SET created_at = NOW(),
+                            snapshot_id = EXCLUDED.snapshot_id,
+                            run_id = EXCLUDED.run_id,
+                            source = EXCLUDED.source
+                    RETURNING snapshot_id
+                    """,
+                (snapshot_id, table_name, canonical, schema_hash, run_id, source),
+            )
+            row = cur.fetchone()
+
+        persisted_snapshot_id = row[0] if row else snapshot_id
+        logger.info(
+            "schema_snapshot_created",
+            table_name=table_name,
+            snapshot_id=persisted_snapshot_id,
+        )
+        return persisted_snapshot_id
+
+    def get_latest_snapshots(self, table_name: str, limit: int = 2) -> list[SchemaSnapshot]:
+        """Get most recent snapshots for a table."""
+        with self._cursor() as cur:
+            cur.execute(
+                f"""
+                    SELECT snapshot_id, table_name, schema, schema_hash,
+                           created_at, run_id, source
+                    FROM {self._table}
+                    WHERE table_name = {self._mark}
+                    ORDER BY created_at DESC
+                    LIMIT {self._mark}
+                    """,
+                (table_name, limit),
+            )
+            rows = cur.fetchall()
+        return [
+            SchemaSnapshot(
+                snapshot_id=r[0],
+                table_name=r[1],
+                schema_json=r[2] if isinstance(r[2], str) else json.dumps(r[2]),
+                schema_hash=r[3],
+                created_at=r[4] if isinstance(r[4], str | None) else r[4].isoformat(),
+                run_id=r[5],
+                source=r[6],
+            )
+            for r in rows
+        ]
+
+
+class SchemaRegistry(_SqlSchemaRegistry):
+    """Schema snapshots in PostgreSQL."""
+
+    _table = "phlo.schema_snapshots"
+    _mark = "%s"
     _initialized_connections: set[str] = set()
     _initialization_lock = threading.Lock()
 
     def __init__(self, connection_string: str):
         self.connection_string = connection_string
+
+    @contextmanager
+    def _cursor(self) -> Generator[Any]:
+        self._ensure_schema()
+        with psycopg2.connect(self.connection_string) as conn:
+            with conn.cursor() as cur:
+                yield cur
+            conn.commit()
 
     def _ensure_schema(self) -> None:
         # The flag is class-level on purpose: one successful initialization per
@@ -142,80 +238,39 @@ class SchemaRegistry:
             ensure_current(conn, SCHEMA_REGISTRY)
         logger.info("schema_registry_setup_complete")
 
-    def snapshot_schema(
-        self,
-        table_name: str,
-        schema: NormalizedSchema,
-        *,
-        run_id: str | None = None,
-        source: str = "materialization",
-    ) -> str:
-        """Snapshot a schema. Returns snapshot_id.
 
-        Rows are deduped by (table_name, schema_hash): re-snapshotting an
-        unchanged schema upserts created_at/run_id/source and rotates the
-        snapshot_id rather than inserting a second row.
-        """
-        canonical = _canonical_schema_json(schema)
-        schema_hash = _schema_hash(canonical)
-        snapshot_id = str(uuid.uuid4())
+class FileSchemaRegistry(_SqlSchemaRegistry):
+    """Schema snapshots in the project's records file."""
 
-        self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    INSERT INTO phlo.schema_snapshots
-                    (snapshot_id, table_name, schema, schema_hash, run_id, source)
-                    VALUES (%s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (table_name, schema_hash) DO UPDATE
-                        SET created_at = NOW(),
-                            snapshot_id = EXCLUDED.snapshot_id,
-                            run_id = EXCLUDED.run_id,
-                            source = EXCLUDED.source
-                    RETURNING snapshot_id
-                    """,
-                    (snapshot_id, table_name, canonical, schema_hash, run_id, source),
-                )
-                row = cur.fetchone()
-            conn.commit()
+    def __init__(self, project_root: Path) -> None:
+        self._root = project_root
 
-        persisted_snapshot_id = row[0] if row else snapshot_id
-        logger.info(
-            "schema_snapshot_created",
-            table_name=table_name,
-            snapshot_id=persisted_snapshot_id,
-        )
-        return persisted_snapshot_id
+    def _cursor(self) -> AbstractContextManager[Any]:
+        return open_records(self._root, _FILE_TABLE)
 
-    def get_latest_snapshots(self, table_name: str, limit: int = 2) -> list[SchemaSnapshot]:
-        """Get most recent snapshots for a table."""
-        self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                    SELECT snapshot_id, table_name, schema, schema_hash,
-                           created_at, run_id, source
-                    FROM phlo.schema_snapshots
-                    WHERE table_name = %s
-                    ORDER BY created_at DESC
-                    LIMIT %s
-                    """,
-                (table_name, limit),
-            )
-            rows = cur.fetchall()
-        return [
-            SchemaSnapshot(
-                snapshot_id=r[0],
-                table_name=r[1],
-                schema_json=r[2] if isinstance(r[2], str) else json.dumps(r[2]),
-                schema_hash=r[3],
-                created_at=r[4].isoformat() if r[4] else None,
-                run_id=r[5],
-                source=r[6],
-            )
-            for r in rows
-        ]
+
+# As sql/001_create_schema_registry.sql has it for PostgreSQL.
+_FILE_TABLE = """
+CREATE TABLE IF NOT EXISTS schema_snapshots (
+  snapshot_id TEXT PRIMARY KEY, table_name TEXT NOT NULL, schema TEXT NOT NULL,
+  schema_hash TEXT NOT NULL, created_at TEXT NOT NULL, run_id TEXT, source TEXT,
+  UNIQUE (table_name, schema_hash)
+)
+"""
+
+
+def project_schema_registry(project_root: Path) -> SchemaRegistry | FileSchemaRegistry:
+    """The registry of one project.
+
+    A database that the settings name comes first, then the records file of a
+    project without containers, then the project's own PostgreSQL. That last one
+    raises ``MissingSecretError`` when it has no password yet.
+    """
+    if db_url := resolve_registry_db_url():
+        return SchemaRegistry(db_url)
+    if keeps_records_in_a_file(project_root):
+        return FileSchemaRegistry(project_root)
+    return SchemaRegistry(project_database_url())
 
 
 def deserialize_schema(schema_json: str) -> NormalizedSchema:

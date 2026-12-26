@@ -40,6 +40,7 @@ SQLite is the default catalogue because a DuckDB-file catalogue lets only one pr
 ## Capabilities
 
 - `table_store`: append, merge (delete + insert in one snapshot), overwrite, row deletes, schema policies, partitioning (identity, year, month, day, hour), retention, compaction, snapshot expiry, rollback, and Observatory table history (`TableRevisionStore`).
+- `schema_migrator`: `phlo migrate schema` adds, drops, renames and widens columns, and changes which may be null, all in one snapshot.
 - `catalog` and `catalog_scanner`: snapshots, namespaces and tables. No refs or promotion: DuckLake has no branches, so Write-Audit-Publish stays off.
 
 See the guide [Run a puddle or a pond](../../docs/guides/run-a-puddle-or-pond.md).

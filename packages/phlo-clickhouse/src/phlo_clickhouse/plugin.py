@@ -22,6 +22,7 @@ from phlo.capabilities import (
     ExportDestinationSpec,
     PublishTargetSpec,
     ResourceSpec,
+    SchemaMigrationSpec,
     SlingConnectionSpec,
     TableStoreSpec,
 )
@@ -30,6 +31,7 @@ from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_
 
 from phlo_clickhouse.publish_target import ClickHousePublishTarget
 from phlo_clickhouse.resource import CLICKHOUSE_QUERY_ENGINE_SUPPORT, ClickHouseResource
+from phlo_clickhouse.schema_migrator import ClickHouseSchemaMigrator
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
 ClickHouseServicePlugin = service_plugin_class(
@@ -106,6 +108,10 @@ class ClickHouseResourceProvider(ResourceProviderPlugin):
                 ),
             )
         ]
+
+    def get_schema_migrators(self) -> list[SchemaMigrationSpec]:
+        """Return what changes the columns of ClickHouse tables (``phlo migrate schema``)."""
+        return [SchemaMigrationSpec(name="clickhouse", provider=ClickHouseSchemaMigrator())]
 
     def get_query_engines(self) -> list[QueryEngineSpec]:
         """Return list of ClickHouse query engine specifications.

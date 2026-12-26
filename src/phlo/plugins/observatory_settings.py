@@ -64,6 +64,16 @@ class ObservatorySettingsStorageConfig(ObservatoryDatabaseSettings, BaseConfig):
     )
 
 
+def check_settings(settings: dict[str, Any], schema: dict[str, Any] | None) -> None:
+    """Raise ValueError when ``settings`` do not fit ``schema``."""
+    if not schema:
+        return
+    try:
+        validate(instance=settings, schema=schema)
+    except ValidationError as exc:
+        raise ValueError(str(exc)) from exc
+
+
 class InMemorySettingsService:
     """In-memory settings service for explicit development/test configuration.
 
@@ -88,11 +98,7 @@ class InMemorySettingsService:
         schema: dict[str, Any] | None = None,
     ) -> SettingsRecord:
         """Validate settings against the schema when given (ValueError on failure), then store."""
-        if schema:
-            try:
-                validate(instance=settings, schema=schema)
-            except ValidationError as exc:
-                raise ValueError(str(exc)) from exc
+        check_settings(settings, schema)
         with self._lock:
             record = SettingsRecord(
                 scope=scope,

@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
+from phlo.capabilities.change_merge import is_metadata_column
 from phlo.capabilities.schema import default_classify_change, worst_classification
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
 
@@ -131,7 +132,9 @@ def plan_schema_migration(
             )
 
     for name, current_field in current_fields.items():
-        if name in renamed_sources:
+        # A load adds its metadata columns itself, so a schema that does not name
+        # them does not ask for them to go.
+        if name in renamed_sources or is_metadata_column(name):
             continue
         if name not in desired_fields:
             changes.append(
@@ -143,7 +146,7 @@ def plan_schema_migration(
                 )
             )
 
-    for name in current_fields.keys() & desired_fields.keys():
+    for name in [name for name in current_fields if name in desired_fields]:
         if name in renamed_sources or name in renamed_targets:
             continue
         current_field = current_fields[name]

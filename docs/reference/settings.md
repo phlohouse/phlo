@@ -80,7 +80,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `PHLO_PROJECT` | The project's name in telemetry. |
 | `PHLO_PROJECT_NAME` | The project's name. Wins over phlo.yaml. |
 | `PHLO_PROJECT_PATH` | The project's folder. Without it, the folder you are in. |
-| `PHLO_REGISTRY_DB_URL` | Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's. |
+| `PHLO_REGISTRY_DB_URL` | Database address of the schema registry. Without it, Phlo uses the lineage database, then Dagster's, then the project's own. A project without containers keeps the registry in .phlo/state/records.sqlite. |
 | `PHLO_REGULATED` | Turns regulated mode on (true) or off (false). Wins over phlo.yaml. |
 | `PHLO_REGULATED_MODE` | Removed in 0.19.0. Use PHLO_REGULATED. Phlo stops with an error if only this one is set. |
 | `PHLO_REQUEST_ID` | An id to find one use of the phlo command in the logs. |
