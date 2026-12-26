@@ -14,11 +14,11 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 import ulid
-from phlo.hooks import LineageEvent
+from phlo.hooks import IngestionEvent, LineageEvent
 
 from phlo_lineage import store as store_module
 from phlo_lineage.hooks_plugin import LineageHookPlugin
@@ -856,6 +856,27 @@ class TestResolveLineageDbUrl:
         )
 
         assert stores == []
+
+    def test_a_finished_load_is_recorded_with_the_table_it_wrote(self, monkeypatch) -> None:
+        store = MagicMock()
+        monkeypatch.setenv("LINEAGE_DB_URL", "postgresql://lineage")
+        monkeypatch.setattr("phlo_lineage.hooks_plugin.LineageStore", lambda _url: store)
+        plugin = LineageHookPlugin()
+
+        for status in ("failure", "success"):
+            plugin._handle_load(
+                IngestionEvent(
+                    event_type="ingestion.end",
+                    asset_key="sling_customers",
+                    table_name="raw.customers",
+                    group_name="crm",
+                    status=status,
+                    producer="phlo-sling",
+                )
+            )
+
+        store.record_asset_edges.assert_called_once()
+        assert store.record_asset_edges.call_args.args == ([("sling_customers", "raw.customers")],)
 
     def test_returns_none_without_explicit_lineage_env(self, monkeypatch) -> None:
         monkeypatch.delenv("LINEAGE_DB_URL", raising=False)
