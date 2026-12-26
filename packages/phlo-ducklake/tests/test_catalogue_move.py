@@ -135,6 +135,7 @@ def _seen(versions: dict[object, object], table: str) -> list[list[object]]:
 def _in_postgres(root: Path) -> DuckLakeSettings:
     dsn = os.environ.get("PHLO_TEST_POSTGRES_DSN")
     if not dsn:
+        # reason: needs a running PostgreSQL
         pytest.skip("set PHLO_TEST_POSTGRES_DSN to a disposable database")
     schema = f"lake_{uuid.uuid4().hex[:8]}"
     return _settings(root, ducklake_catalog=f"postgres:{dsn}", ducklake_metadata_schema=schema)
