@@ -107,6 +107,9 @@ regresses, and passes for refactors that preserve it. The binding rules:
 - **Isolation.** Use `tmp_path` (never `tempfile`), inject clocks instead of
   sleeping, restore patched globals (`sys.modules`, caches, singletons) via
   fixtures, and derive repo-shape counts from the inputs rather than hardcoding.
+  Run `uv run --locked python -m pytest -n 0 -p scripts.pytest_leaks <test-file>`
+  to see what a file leaves behind for the next one. A new real sleep in a test
+  needs a `# reason:`.
 - **Shared contracts live once.** Cross-package adapter/resolver contracts
   come from `phlo_testing.authorization_surface`; do not re-copy them into
   package suites.
