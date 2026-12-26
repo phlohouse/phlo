@@ -8,6 +8,8 @@ from typing import cast
 
 import pytest
 import yaml
+from hypothesis import HealthCheck, example, given, settings
+from hypothesis import strategies as st
 
 from phlo.plugins.compose import secret_env
 from phlo.plugins.compose.generator import ComposeGenerator
@@ -31,6 +33,12 @@ _NOT_SECRET = re.compile(
 _SECRET_NAME = re.compile(r"PASSWORD|SECRET|TOKEN|CREDENTIAL|_PWD$|PRIVATE_KEY")
 
 
+@pytest.fixture(autouse=True)
+def _isolate_discovery_environment(monkeypatch):
+    # Discovering the bundled Spark provider sets this process-wide variable.
+    monkeypatch.setenv("SPARK_LOCAL_IP", os.environ.get("SPARK_LOCAL_IP", "127.0.0.1"))
+
+
 def _run_loader(script: str, tmp_path: Path, project: str | None, service: str | None):
     """Run a loader script against temporary files instead of /run/secrets."""
     project_file, service_file = tmp_path / "project.env", tmp_path / "service.env"
@@ -51,7 +59,7 @@ def _run_loader(script: str, tmp_path: Path, project: str | None, service: str |
 
 
 def _environment(output: str) -> dict[str, str]:
-    return dict(line.split("=", 1) for line in output.splitlines() if "=" in line)
+    return dict(line.split("=", 1) for line in output.split("\n") if "=" in line)
 
 
 def test_loader_exports_values_verbatim_and_lets_the_service_file_win(tmp_path) -> None:
@@ -73,6 +81,39 @@ def test_loader_exports_values_verbatim_and_lets_the_service_file_win(tmp_path) 
     # Property-style names cannot be exported by a shell; they go through env,
     # and the service file still wins.
     assert environment["nessie.catalog.secrets.key.secret"] == "s3c"
+
+
+@settings(
+    # Each example overwrites both files; no filesystem state carries into the next one.
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+@given(
+    value=st.text(st.characters(exclude_categories=("Cs",), exclude_characters="\x00\n\r")),
+    name=st.sampled_from(["API_TOKEN", "nessie.catalog.secrets.key.secret"]),
+)
+@example(value="$(touch injected)`touch injected`;'\"=$HOME # literal", name="API_TOKEN")
+@example(value="", name="API_TOKEN")
+def test_generated_secret_file_delivers_literal_values(tmp_path, value: str, name: str) -> None:
+    marker = tmp_path / "injected"
+    value = value.replace("touch injected", f"touch {marker}")
+    config = {"entrypoint": ["env"], "environment": {name: value, "PLAIN": "keep"}}
+    _, definition = apply_secret_env("svc", {"variables": {name: "default-must-not-win"}}, config)
+    # Compose turns $$ into $ before starting the wrapper. Run that actual
+    # generated wrapper rather than a separately assembled loader.
+    script = config["entrypoint"][2].replace("$$", "$")
+    result = _run_loader(
+        script,
+        tmp_path,
+        project=f"{name}=project-must-not-win\nPROJECT_ONLY=available\n",
+        service=definition["content"],
+    )
+    assert result.returncode == 0, result.stderr
+    environment = _environment(result.stdout)
+    assert environment[name] == value
+    assert environment["PROJECT_ONLY"] == "available"
+    assert config["environment"] == {"PLAIN": "keep"}
+    assert result.stderr == ""
+    assert not marker.exists()
 
 
 def test_project_file_never_overrides_the_container_environment(tmp_path) -> None:
