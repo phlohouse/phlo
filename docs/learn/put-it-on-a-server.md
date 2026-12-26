@@ -22,6 +22,17 @@ Three things make up your lakehouse, and they travel in different ways:
 | The secrets, such as the key that hides email addresses | In git, encrypted |
 | The tables | As a copy of a folder. They are too large for git, and they change every day |
 
+The secrets are still in readable text, in `.phlo/secrets/.env`, and git leaves that file out. Encrypt them, so that they can travel with the code:
+
+```bash
+uv run phlo secrets encrypt
+```
+
+```text
+Encrypted the project's secrets into .phlo/secrets.sops.env (safe to commit).
+Created an age key in /home/you/.config/sops/age/keys.txt. Back it up somewhere safe: without it nobody can start this lakehouse or restore its backups.
+```
+
 You made a git repository in chapter 2. Commit what changed since then, give this version a name, and send it to your empty repository:
 
 ```bash
@@ -32,7 +43,7 @@ git remote add origin git@github.com:you/shop.git
 git push -u origin HEAD --tags
 ```
 
-The encrypted secrets are in `.phlo/secrets.sops.env`. Phlo's own `.gitignore` lets that file through and holds back everything else in `.phlo/`.
+Phlo's own `.gitignore` lets `.phlo/secrets.sops.env` through and holds back everything else in `.phlo/`.
 
 ## 2. Let the server read the secrets
 

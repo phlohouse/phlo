@@ -425,6 +425,7 @@ def messages(reader: Reader) -> Iterator[str]:
 # the server. Here both are this machine, so an address of either is a folder on it.
 ON_OWN_COMPUTER = (
     "git remote add",
+    "secrets encrypt",
     "secrets recipients add",
     "scp ",
     'git commit -am "Back up every night"',
