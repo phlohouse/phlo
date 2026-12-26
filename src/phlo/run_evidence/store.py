@@ -15,6 +15,7 @@ import hashlib
 import json
 import sqlite3
 import threading
+import time
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from collections.abc import Generator, Iterator, Mapping
 from contextlib import contextmanager
@@ -1835,7 +1836,22 @@ class SQLiteRunEvidenceStore(_SqlRunEvidenceStore):
         self._connection.execute("PRAGMA foreign_keys = ON")
         self._connection.execute("PRAGMA busy_timeout = 5000")
         if self.path != ":memory:":
-            self._connection.execute("PRAGMA journal_mode = WAL")
+            self._use_write_ahead_log()
+
+    def _use_write_ahead_log(self) -> None:
+        # SQLite does not apply busy_timeout to this change, so connections that
+        # open a new file at the same time have to wait for each other here.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                self._connection.execute("PRAGMA journal_mode = WAL")
+                return
+            except sqlite3.OperationalError as exc:
+                # The low byte is the error; the rest says which kind of busy it was.
+                busy = exc.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY
+                if not busy or time.monotonic() > deadline:
+                    raise
+            time.sleep(0.01)
 
     def _connect(self) -> sqlite3.Connection:
         return self._connection

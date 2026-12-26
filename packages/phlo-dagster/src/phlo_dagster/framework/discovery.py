@@ -10,10 +10,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from phlo.config.env import resolve_project_root
 from phlo.logging import get_logger
 from phlo.orchestrators.workflows import import_workflow_modules
 
 from phlo_dagster.framework import assembly
+from phlo_dagster.settings import get_settings
 
 logger = get_logger(__name__)
 
@@ -63,7 +65,10 @@ def _import_workflow_modules(workflows_path: Path) -> list[Any]:
 
 
 def get_workflows_path_from_config() -> Path:
-    """Return the workflows path from configuration, defaulting to "workflows".
+    """Return the configured workflows folder of the project.
+
+    A relative setting counts from the project's root, since a command in a
+    container starts in a folder of the image.
 
     Example:
         ```python
@@ -71,13 +76,4 @@ def get_workflows_path_from_config() -> Path:
         defs = discover_user_workflows(workflows_path)
         ```
     """
-    try:
-        from phlo_dagster.settings import get_settings
-
-        settings = get_settings()
-        return Path(settings.workflows_path)
-    except Exception as exc:
-        logger.warning("workflows_path_resolution_failed", error=str(exc))
-
-    # Default fallback
-    return Path("workflows")
+    return resolve_project_root() / get_settings().workflows_path
