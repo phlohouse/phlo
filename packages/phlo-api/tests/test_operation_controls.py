@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import multiprocessing
 import sqlite3
 import subprocess
 import sys
@@ -20,9 +19,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import process_test_support
 import pytest
 from fastapi import HTTPException
-from process_test_support import process_audit_writer, process_idempotency_resolution
 
 from phlo_api.api import operation_controls
 from phlo_api.api.operation_controls import (
@@ -81,6 +80,35 @@ def _assert_rotated_audit_is_complete(audit_dir: Path, expected_targets: set[str
     assert len(records) == len(expected_targets)
 
 
+def _run_together(target: str, argument_lists: list[list[str]]) -> None:
+    """Run one writer per argument list in its own interpreter, released at the same moment.
+
+    Pipes instead of a ``multiprocessing`` barrier, whose resource tracker outlives the test.
+    """
+    processes = [
+        subprocess.Popen(
+            [sys.executable, process_test_support.__file__, target, *arguments],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        for arguments in argument_lists
+    ]
+    try:
+        for process in processes:
+            assert process.stdout.readline() == "ready\n"
+        for process in processes:
+            process.stdin.write("go\n")
+            process.stdin.flush()
+        for process in processes:
+            process.communicate(timeout=30)
+            assert process.returncode == 0
+    finally:
+        for process in processes:
+            process.kill()
+            process.wait()
+
+
 def _seed_legacy_completed_row(
     tmp_path: Path,
     *,
@@ -131,16 +159,17 @@ def test_concurrent_idempotency_sync_executes_provider_once(monkeypatch, tmp_pat
     barrier = threading.Barrier(2)
     provider_calls: list[int] = []
     provider_lock = threading.Lock()
+    refused = threading.Event()
 
     def execute() -> dict[str, Any]:
         with provider_lock:
             provider_calls.append(1)
-        # Hold the claim long enough for the contender to observe pending state.
-        threading.Event().wait(0.3)
+        # Hold the claim until the contender has been refused.
+        refused.wait(5)
         return {"ok": True, "run_id": "run-1"}
 
     results: dict[str, dict[str, Any]] = {}
-    conflicts: dict[str, tuple[int, dict[str, Any]]] = {}
+    conflicts: dict[str, IdempotencyConflict] = {}
     integrity_errors: list[str] = []
 
     def worker(name: str) -> None:
@@ -153,7 +182,8 @@ def test_concurrent_idempotency_sync_executes_provider_once(monkeypatch, tmp_pat
                 execute=execute,
             )
         except IdempotencyConflict as exc:
-            conflicts[name] = (exc.status_code, exc.detail)
+            conflicts[name] = exc
+            refused.set()
         except sqlite3.IntegrityError as exc:
             integrity_errors.append(f"{name}: {exc}")
 
@@ -169,9 +199,10 @@ def test_concurrent_idempotency_sync_executes_provider_once(monkeypatch, tmp_pat
     assert len(conflicts) == 1
     winner = next(iter(results.values()))
     assert winner["run_id"] == "run-1"
-    _status, detail = next(iter(conflicts.values()))
-    assert _status == 409
-    assert detail == {"error": "idempotency_in_progress"}
+    conflict = next(iter(conflicts.values()))
+    assert conflict.status_code == 409
+    assert conflict.detail == {"error": "idempotency_in_progress"}
+    assert int(conflict.headers["Retry-After"]) > 0
 
 
 def test_concurrent_idempotency_async_executes_provider_once(monkeypatch, tmp_path: Path) -> None:
@@ -195,66 +226,20 @@ def test_concurrent_idempotency_async_executes_provider_once(monkeypatch, tmp_pa
             execute=execute,
         )
 
-    async def main() -> tuple[Any, Any]:
+    async def main() -> dict[str, Any]:
         first = asyncio.create_task(caller())
         await asyncio.wait_for(entered.wait(), timeout=5)
         try:
-            second = await caller()
-        except IdempotencyConflict as exc:
-            second = exc
+            with pytest.raises(IdempotencyConflict) as conflict:
+                await asyncio.wait_for(caller(), timeout=5)
         finally:
             release.set()
-        return await first, second
+        assert conflict.value.status_code == 409
+        assert conflict.value.detail == {"error": "idempotency_in_progress"}
+        return await first
 
-    r1, r2 = asyncio.run(main())
-
+    assert asyncio.run(main())["run_id"] == "run-async-1"
     assert len(provider_calls) == 1
-    winners = [r for r in (r1, r2) if not isinstance(r, BaseException)]
-    conflicts = [r for r in (r1, r2) if isinstance(r, IdempotencyConflict)]
-    integrity_errors = [r for r in (r1, r2) if isinstance(r, sqlite3.IntegrityError)]
-    assert integrity_errors == []
-    assert len(winners) + len(conflicts) == 2
-    assert 1 <= len(winners) <= 2
-    assert all(winner["run_id"] == "run-async-1" for winner in winners)
-    assert all(conflict.status_code == 409 for conflict in conflicts)
-    assert all(conflict.detail == {"error": "idempotency_in_progress"} for conflict in conflicts)
-
-
-def test_concurrent_idempotency_pending_409_has_retry_after(monkeypatch, tmp_path: Path) -> None:
-    """A pending contender 409 carries a Retry-After header."""
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    barrier = threading.Barrier(2)
-    release = threading.Event()
-
-    def execute() -> dict[str, Any]:
-        release.wait(1.0)
-        return {"ok": True}
-
-    captured: list[IdempotencyConflict] = []
-
-    def worker(name: str) -> None:
-        barrier.wait()
-        try:
-            replay_or_execute(
-                idempotency_key="key-ra",
-                operation="cancel_run",
-                target="run-ra",
-                execute=execute,
-            )
-        except IdempotencyConflict as exc:
-            captured.append(exc)
-
-    threads = [threading.Thread(target=worker, args=(name,)) for name in ("a", "b")]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-
-    release.set()
-    pending_conflicts = [c for c in captured if c.detail == {"error": "idempotency_in_progress"}]
-    assert len(pending_conflicts) == 1
-    headers = pending_conflicts[0].headers or {}
-    assert "retry-after" in {k.lower() for k in headers}
 
 
 def test_idempotency_replays_completed_response_without_execution(
@@ -496,17 +481,7 @@ def test_resolution_is_idempotent_across_processes(monkeypatch, tmp_path: Path) 
             execute=lambda: (_ for _ in ()).throw(RuntimeError("provider unavailable")),
         )
 
-    context = multiprocessing.get_context("spawn")
-    barrier = context.Barrier(2)
-    processes = [
-        context.Process(target=process_idempotency_resolution, args=(str(tmp_path), barrier))
-        for _ in range(2)
-    ]
-    for process in processes:
-        process.start()
-    for process in processes:
-        process.join(timeout=10)
-        assert process.exitcode == 0
+    _run_together("process_idempotency_resolution", [[str(tmp_path)]] * 2)
 
     calls: list[str] = []
     assert replay_or_execute(
@@ -688,40 +663,46 @@ def test_idempotency_migrated_completed_rows_replayable_async(monkeypatch, tmp_p
     assert calls == []
 
 
-def test_audit_rotation_preserves_barrier_synchronised_thread_writes(
-    monkeypatch, tmp_path: Path
-) -> None:
-    """Locked threshold check, rotation, and append retain every thread's JSONL record."""
+def _seed_rotating_audit(monkeypatch, tmp_path: Path) -> None:
+    """Leave a full journal whose size limit makes writers rotate every few records."""
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    monkeypatch.setenv("PHLO_API_AUDIT_MAX_BYTES", "250")
+    monkeypatch.setenv("PHLO_API_AUDIT_MAX_BYTES", "1000")
     monkeypatch.setenv("PHLO_API_AUDIT_MAX_FILES", "20")
     audit_operation(
         operation="seed",
         target="seed",
         dry_run=False,
         auth={"subject": "test", "scopes": []},
-        result={"padding": "x" * 500},
+        result={"padding": "x" * 1000},
     )
+
+
+def test_audit_rotation_preserves_barrier_synchronised_thread_writes(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """Locked threshold check, rotation, and append retain every thread's JSONL record."""
+    _seed_rotating_audit(monkeypatch, tmp_path)
     barrier = threading.Barrier(8)
 
-    def write(index: int) -> None:
+    def write(writer: int) -> None:
         barrier.wait()
-        audit_operation(
-            operation="thread_write",
-            target=str(index),
-            dry_run=False,
-            auth={"subject": "test", "scopes": []},
-            result={"index": index},
-        )
+        for index in range(10):
+            audit_operation(
+                operation="thread_write",
+                target=f"{writer}-{index}",
+                dry_run=False,
+                auth={"subject": "test", "scopes": []},
+            )
 
-    threads = [threading.Thread(target=write, args=(index,)) for index in range(8)]
+    threads = [threading.Thread(target=write, args=(writer,)) for writer in range(8)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
 
     _assert_rotated_audit_is_complete(
-        tmp_path / ".phlo" / "audit", {"seed", *(str(index) for index in range(8))}
+        tmp_path / ".phlo" / "audit",
+        {"seed", *(f"{writer}-{index}" for writer in range(8) for index in range(10))},
     )
 
 
@@ -729,30 +710,13 @@ def test_audit_rotation_preserves_barrier_synchronised_process_writes(
     monkeypatch, tmp_path: Path
 ) -> None:
     """The owned lock also serializes independent process writers across rotation."""
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    monkeypatch.setenv("PHLO_API_AUDIT_MAX_BYTES", "250")
-    monkeypatch.setenv("PHLO_API_AUDIT_MAX_FILES", "20")
-    audit_operation(
-        operation="seed",
-        target="seed",
-        dry_run=False,
-        auth={"subject": "test", "scopes": []},
-        result={"padding": "x" * 500},
-    )
-    context = multiprocessing.get_context("spawn")
-    barrier = context.Barrier(4)
-    processes = [
-        context.Process(target=process_audit_writer, args=(str(tmp_path), barrier, index))
-        for index in range(4)
-    ]
-    for process in processes:
-        process.start()
-    for process in processes:
-        process.join(timeout=10)
-        assert process.exitcode == 0
+    _seed_rotating_audit(monkeypatch, tmp_path)
+
+    _run_together("process_audit_writer", [[str(tmp_path), str(writer)] for writer in range(4)])
 
     _assert_rotated_audit_is_complete(
-        tmp_path / ".phlo" / "audit", {"seed", *(str(index) for index in range(4))}
+        tmp_path / ".phlo" / "audit",
+        {"seed", *(f"{writer}-{index}" for writer in range(4) for index in range(20))},
     )
 
 
