@@ -121,7 +121,7 @@ def test_the_copy_goes_when_the_table_turns_out_not_to_be_in_it(project: Path) -
 def test_a_backup_is_only_opened_to_look_when_it_has_no_list(project: Path) -> None:
     def names(made: Path, copy: _Copy) -> list[str]:
         quiet = {"containers": False, "progress": lambda _message: None}
-        return tables.list_tables(project, made, copy, **quiet)
+        return tables.list_tables(project, made, lambda: copy, **quiet)
 
     copy = _Copy(project)
     assert names(_backup(project, []), copy) == [] and copy.did == []
@@ -254,3 +254,59 @@ def test_a_folder_is_opened_by_the_settings_of_then(
     assert (copy.root / "workflows" / "orders.py").read_text() == "code = 1\n"
     copy.close()
     assert not copy.root.exists() and (project / "workflows" / "orders.py").exists()
+
+
+def test_a_store_in_a_container_beside_processes_opens_on_its_volumes_of_then(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    parts = tables.read_set(project, _backup(project, None), containers=False)["parts"]
+    parts["volumes"] = {"volumes": {"store-data": {"file": "s"}, "notes": {"file": "n"}}}
+    did: list[Any] = []
+
+    class Stack:
+        project_name = "lakehouse-table-restore"
+
+        def __init__(self, root: Path, **options: Any) -> None:
+            did.append((root, options["name"], options["environment"]["STORE_PORT"]))
+
+        def model(self) -> Any:
+            mounts = [SimpleNamespace(source="store-data")]
+            named = {"store-data": f"{self.project_name}_store-data"}
+            return SimpleNamespace(
+                services={"store": SimpleNamespace(mounts=mounts)}, volumes=named
+            )
+
+        def up(self, services: list[str]) -> None:
+            did.append(services)
+
+    def filled(_stack: Any, _source: Path, held: dict[str, Any], _say: Any) -> dict[str, Any]:
+        did.append(sorted(held["volumes"]))
+        return held
+
+    here = "phlo.backup.table_copy_processes"
+    service = SimpleNamespace(name="store", dev={}, compose={"ports": ["${STORE_PORT:-1}:1"]})
+    monkeypatch.setattr(f"{here}.services_with_tables", lambda: [service])
+    monkeypatch.setattr(f"{here}.beside_processes.names", lambda _root: ["notebooks", "store"])
+    monkeypatch.setattr(f"{here}.project_name", lambda _root: "lakehouse")
+    monkeypatch.setattr(f"{here}.ComposeStack", Stack)
+    monkeypatch.setattr(f"{here}.require_engine_space", lambda *_args: None)
+    monkeypatch.setattr(f"{here}.volumes.restore", filled)
+    monkeypatch.setattr(f"{here}.take_down", lambda _stack: did.append("down"))
+    monkeypatch.setattr(f"{here}.remove_from_engine", lambda _stack, name: did.append(name))
+
+    copy = FolderCopy(project, lambda _root: [])
+    made = next((project / ".phlo" / "backups").glob("2*"))
+    (made / "volumes").mkdir()
+    (made / "volumes" / "s").write_bytes(b"rows")
+    copy.open(made, parts, lambda _said: None)
+    copy.close()
+
+    opened = (project / FOLDER, "lakehouse-table-restore", copy._environment["STORE_PORT"])
+    assert did == [
+        opened,
+        ["store-data"],
+        ["store"],
+        opened,
+        "down",
+        "lakehouse-table-restore",
+    ]

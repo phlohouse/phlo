@@ -2,7 +2,8 @@
 
 Such a project's tables are files, so most copies are only a folder. When a database or
 an object store holds them, a process of its own runs on the copy's files, and answers on
-a port that nothing else uses.
+a port that nothing else uses. One that only runs in a container gets a container and
+volumes of its own, filled from the backup.
 """
 
 from __future__ import annotations
@@ -19,12 +20,23 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from phlo.backup import volumes
 from phlo.backup.capabilities import holds_tables
 from phlo.backup.errors import BackupError
-from phlo.backup.stack import POSTGRES_SERVICE
-from phlo.backup.table_copy import FOLDER, READ_SECONDS, ProjectCopy
+from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, project_name
+from phlo.backup.table_copy import (
+    FOLDER,
+    READ_SECONDS,
+    SUFFIX,
+    ProjectCopy,
+    refuse_shared_volumes,
+    remove_from_engine,
+    require_engine_space,
+    take_down,
+)
 from phlo.backup.volumes import Progress
 from phlo.infrastructure.container_backend import environment_of_the_shell
+from phlo.plugins.compose import beside_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 _PORT = re.compile(r"\$\{([A-Z0-9_]*PORT)\b")
@@ -66,6 +78,8 @@ class FolderCopy:
             **environment_of_the_shell(),
             **dict(zip(sorted(ports), _free_ports(len(ports)), strict=True)),
             "PHLO_PROJECT_PATH": str(self.root),
+            # The project lends its code, and nothing is written beside that.
+            "PYTHONDONTWRITEBYTECODE": "1",
         }
 
     def open(self, set_dir: Path, parts: dict[str, Any], progress: Progress) -> None:
@@ -88,6 +102,40 @@ class FolderCopy:
                     f"{', '.join(self._services)} did not start on the backup's files:\n"
                     + (done.stderr or done.stdout).strip()[-2000:]
                 )
+        self._open_tools(set_dir / "volumes", parts.get("volumes") or {}, progress)
+
+    def _tools(self) -> list[str]:
+        """The copy's services with tables that only run in a container."""
+        known = {one.name for one in self._found}
+        return [name for name in beside_processes.names(self.root) if name in known]
+
+    def _stack(self) -> ComposeStack:
+        # The ports are the copy's own, so they come before those in its files.
+        return ComposeStack(
+            self.root,
+            beside_processes=True,
+            name=project_name(self.project_dir) + SUFFIX,
+            environment=self._environment,
+        )
+
+    def _open_tools(self, source: Path, evidence: dict[str, Any], progress: Progress) -> None:
+        """Fill new volumes from the backup, and start what serves tables from them."""
+        if not (tools := self._tools()):
+            return
+        stack = self._stack()
+        model = stack.model()
+        refuse_shared_volumes(stack.project_name, model)
+        needs = {mount.source for name in tools for mount in model.services[name].mounts}
+        records = {
+            key: record for key, record in (evidence.get("volumes") or {}).items() if key in needs
+        }
+        held = {**evidence, "volumes": records}
+        files = [source / str(one["file"]) for one in records.values() if one.get("present")]
+        require_engine_space(stack, sum(path.stat().st_size for path in files))
+        progress(f"Starting {', '.join(tools)} beside the project")
+        if problems := volumes.reconcile(held, volumes.restore(stack, source, held, _quiet)):
+            raise BackupError("the backup did not open as it was made:\n  " + "\n  ".join(problems))
+        stack.up(tools)
 
     def _doors(self, mode: int) -> None:
         """Set who may pass through the folders above the copy's files; 711 lists nothing."""
@@ -118,7 +166,16 @@ class FolderCopy:
             with suppress(subprocess.TimeoutExpired):
                 self._phlo("services", "stop", *self._services, timeout=_START_SECONDS)
             self._doors(0o700)
+        if self._tools():
+            stack = self._stack()
+            take_down(stack)
+            remove_from_engine(stack, stack.project_name)
         shutil.rmtree(self.root)
+
+
+def _quiet(_message: str) -> None:
+    # What a restore says would read as if it happened to the project.
+    return None
 
 
 def _free_ports(count: int) -> list[str]:

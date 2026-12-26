@@ -224,16 +224,16 @@ def backup_tables(backup: str, output_json: bool) -> None:
     from phlo.backup.errors import BackupError
     from phlo.backup.stack import StackError
     from phlo.backup.tables import list_tables
+    from phlo.config.project import runs_without_containers
 
     root = Path.cwd()
     try:
         set_dir = resolve_backup(root, backup)
-        copy, containers = _open_beside(root)
         names = list_tables(
             root,
             set_dir,
-            copy,
-            containers=containers,
+            lambda: _open_beside(root)[0],
+            containers=not runs_without_containers(root),
             progress=lambda message: click.echo(message, err=True),
         )
     except (BackupError, StackError, OSError, subprocess.TimeoutExpired) as exc:

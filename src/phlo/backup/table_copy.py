@@ -37,7 +37,7 @@ logger = get_logger(__name__)
 FOLDER = Path(".phlo/backups/.table-restore")
 # Where the copy writes the tables that were asked for, inside its own folder.
 EXPORTS = Path(".phlo/table-restore")
-_SUFFIX = "-table-restore"
+SUFFIX = "-table-restore"
 _PHLO = Path(".phlo")
 # Of .phlo, the copy sees only what cannot be in the backup and is no state either.
 _SHARED = frozenset({_PHLO / "certs"})
@@ -338,13 +338,72 @@ def _own_source(value: Mapping[str, Any], project: ProjectCopy) -> dict[str, Any
     return found
 
 
+def require_engine_space(stack: ComposeStack, needed: int) -> None:
+    """Refuse when the engine's disk cannot hold the copy: a full one stops everything."""
+    said = stack.run(
+        [
+            *stack.helper_run_args(),
+            "--entrypoint",
+            "df",
+            volumes.helper_image(stack),
+            "-Pk",
+            "/",
+        ]
+    ).decode()
+    free = int(said.splitlines()[-1].split()[3]) * 1024
+    if free < needed + _MARGIN:
+        gigabyte = 1024**3
+        raise BackupError(
+            f"opening the backup beside the project takes about {needed / gigabyte:.1f} GB "
+            f"for a while, with 1 GB to spare, and the container engine's disk has "
+            f"{free / gigabyte:.1f} GB free. Nothing was changed."
+        )
+
+
+def take_down(stack: ComposeStack) -> None:
+    """Remove the containers, volumes and network of a copy's stack."""
+    try:
+        stack.run(
+            stack.compose_cmd(
+                "down", "--volumes", "--remove-orphans", "--timeout", "5", all_profiles=True
+            )
+        )
+    except (StackError, RuntimeError, OSError) as exc:
+        logger.warning("table_copy_down_failed", error=str(exc))
+
+
+def remove_from_engine(stack: ComposeStack, name: str) -> None:
+    """Remove what the engine still has of the copy called ``name``, asking through ``stack``."""
+    for label in _LABELS:
+        mine = f"label={label}={name}"
+        for listed, remove in (
+            (["ps", "-aq"], ["rm", "--force", "--volumes"]),
+            (["volume", "ls", "-q"], ["volume", "rm", "--force"]),
+            (["network", "ls", "-q"], ["network", "rm"]),
+        ):
+            found = stack.run([stack.engine, *listed, "--filter", mine]).decode().split()
+            if found:
+                stack.run([stack.engine, *remove, *found])
+
+
+def refuse_shared_volumes(name: str, model: StackModel, live: StackModel | None = None) -> None:
+    """Refuse a copy called ``name`` that would use a volume which is not its own."""
+    shared = {volume for volume in model.volumes.values() if not volume.startswith(name + "_")}
+    if live is not None:
+        shared |= {*live.volumes.values()} & {*model.volumes.values()}
+    if shared:
+        raise BackupError(
+            f"the copy would use the volume {', '.join(sorted(shared))}, which is not its own"
+        )
+
+
 class StackCopy:
     """A backup of a container stack, open beside the project."""
 
     def __init__(self, live: ComposeStack, reader: str, known: Collection[str] = ()) -> None:
         """Plan the copy; ``reader`` is the service whose container phlo commands run in."""
         self.live = live
-        self.name = live.project_name + _SUFFIX
+        self.name = live.project_name + SUFFIX
         self.root = live.project_dir / FOLDER
         self.reader = reader
         self._known = known
@@ -385,7 +444,7 @@ class StackCopy:
         compose.chmod(0o600)
 
         stack = self._stack = self._open_stack()
-        self._refuse_shared_volumes(stack.model())
+        refuse_shared_volumes(self.name, stack.model(), self.live.model())
         progress("Opening the backup beside the project, with databases and volumes of its own")
         stack.up([POSTGRES_SERVICE])
         # What these say would read as if it happened to the project.
@@ -446,15 +505,6 @@ class StackCopy:
             progress(f"Leaving out {', '.join(newer)}: the backup is from before it was there")
         return keep, {**evidence, "volumes": {key: records[key] for key in sorted(held)}}
 
-    def _refuse_shared_volumes(self, model: StackModel) -> None:
-        shared = {
-            name for name in model.volumes.values() if not name.startswith(self.name + "_")
-        } | ({*self.live.model().volumes.values()} & {*model.volumes.values()})
-        if shared:
-            raise BackupError(
-                f"the copy would use the volume {', '.join(sorted(shared))}, which is not its own"
-            )
-
     def _lend_required(self, compose: str) -> None:
         """Values the Compose files of now require, which did not exist at the backup."""
         then = project_env_values(self.root / _PHLO)
@@ -475,7 +525,6 @@ class StackCopy:
     def _check_space(
         self, set_dir: Path, parts: Mapping[str, Any], held: Mapping[str, Any]
     ) -> None:
-        """Refuse when the engine's disk cannot hold the copy: a full one stops everything."""
         archives = [
             set_dir / "volumes" / str(record["file"])
             for record in held["volumes"].values()
@@ -489,24 +538,7 @@ class StackCopy:
         needed = sum(path.stat().st_size for path in archives) + 5 * sum(
             path.stat().st_size for path in dumps
         )
-        said = self.live.run(
-            [
-                *self.live.helper_run_args(),
-                "--entrypoint",
-                "df",
-                volumes.helper_image(self.live),
-                "-Pk",
-                "/",
-            ]
-        ).decode()
-        free = int(said.splitlines()[-1].split()[3]) * 1024
-        if free < needed + _MARGIN:
-            gigabyte = 1024**3
-            raise BackupError(
-                f"opening the backup beside the project takes about {needed / gigabyte:.1f} GB "
-                f"for a while, with 1 GB to spare, and the container engine's disk has "
-                f"{free / gigabyte:.1f} GB free. Nothing was changed."
-            )
+        require_engine_space(self.live, needed)
 
     def run(self, command: Sequence[str]) -> subprocess.CompletedProcess[str]:
         """Run a phlo command in a new container of the reader, against the copy."""
@@ -527,27 +559,9 @@ class StackCopy:
     def close(self) -> None:
         """Remove the copy's containers, volumes, network and files."""
         if (self.root / _PHLO / "docker-compose.yml").is_file():
-            try:
-                stack = self._stack or self._open_stack()
-                stack.run(
-                    stack.compose_cmd(
-                        "down", "--volumes", "--remove-orphans", "--timeout", "5", all_profiles=True
-                    )
-                )
-            except (StackError, RuntimeError, OSError) as exc:
-                logger.warning("table_copy_down_failed", error=str(exc))
+            take_down(self._stack or self._open_stack())
         self._stack = None
-        engine = self.live.engine
-        for label in _LABELS:
-            mine = f"label={label}={self.name}"
-            for listed, remove in (
-                (["ps", "-aq"], ["rm", "--force", "--volumes"]),
-                (["volume", "ls", "-q"], ["volume", "rm", "--force"]),
-                (["network", "ls", "-q"], ["network", "rm"]),
-            ):
-                found = self.live.run([engine, *listed, "--filter", mine]).decode().split()
-                if found:
-                    self.live.run([engine, *remove, *found])
+        remove_from_engine(self.live, self.name)
         self._remove_files()
 
     def _remove_files(self) -> None:
