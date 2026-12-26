@@ -17,10 +17,7 @@ def _could_not_load(store: Store, launch_id: str, job: str, error: Exception) ->
 
     message = f"The workflows could not be loaded: {error}"
     click.echo(f"[{job}] {message}", err=True)
-    ended = store.fail_launch(launch_id, message)
-    assets = store.assets_of(launch_id)
-    for run in ended:
-        reporting.run_ended(run, assets)
+    reporting.launch_given_up(store, launch_id, message)
     return 1
 
 

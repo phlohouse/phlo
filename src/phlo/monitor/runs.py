@@ -15,6 +15,7 @@ from pathlib import Path
 import click
 
 from phlo.runs import journal
+from phlo.runs.interrupted import note_interrupted
 from phlo.runs.journal import RunSummary
 from phlo.runs.now import Running, Unusual, build_view
 from phlo.runs.render import render_answer, render_tree
@@ -57,6 +58,7 @@ class RunsSource:
             return RunsSnapshot(runs=[], available=False, note="This is not a phlo project.")
         now = now or datetime.now(UTC)
         runs = journal.list_runs(self.root, since=now - WINDOW)
+        note_interrupted(runs)
         snapshot = RunsSnapshot(runs=runs)
         if with_view:
             # What runs are doing and what is unusual, as `phlo logs` says it.
@@ -73,6 +75,7 @@ class RunsSource:
         from phlo.runs import services as run_services
 
         tree = build_run_tree(run_id, run_services.run_events(self.root, run_id))
+        note_interrupted([tree])
         return render_tree(tree, style=click.style, verbose=verbose)
 
     def reason(self, run_id: str) -> str:

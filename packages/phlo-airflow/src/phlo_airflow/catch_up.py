@@ -20,7 +20,7 @@ from typing import Any
 from phlo.backup import cron as crons
 from phlo.capabilities.specs import AssetSpec
 from phlo.logging import get_logger
-from phlo.orchestrators.asset_schedules import missed_partition_keys
+from phlo.orchestrators.asset_schedules import built_before, missed_partition_keys
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 from phlo_airflow import alerting, descriptor, naming
@@ -35,7 +35,9 @@ _CAUGHT_UP_PREFIX = "phlo_caught_up__"
 # Enough of an asset's first events to know from which day on it was loaded.
 _FIRST_EVENTS = 25
 
-Plan = Callable[[Sequence[str], Sequence[AssetSpec], dict[str, str], Sequence[str]], list[Any]]
+Plan = Callable[
+    [Sequence[str], Sequence[AssetSpec], dict[str, str], Sequence[str | None]], list[Any]
+]
 Trigger = Callable[[str, Any, datetime], dict[str, Any]]
 
 
@@ -65,9 +67,14 @@ def missed_runs(
     *,
     plan: Plan,
     trigger: Trigger,
+    in_turn: bool = True,
     **context: Any,
 ) -> list[dict[str, Any]]:
-    """One DAG run to trigger for each day and DAG that has no load, oldest day first."""
+    """One DAG run to trigger for each day and DAG that has no load, oldest day first.
+
+    ``keys`` are all of the schedule's. When the runs go one after the other
+    (``in_turn``), those without partitions that the missed ones read go first.
+    """
     from airflow.sdk import Asset, Variable
     from phlo.config.project import load_schedules_config, project_timezone
 
@@ -96,7 +103,10 @@ def missed_runs(
             partitions, schedule, slot, zone, _loaded_days(events, since), days
         ):
             missed.setdefault(day, []).append(key)
-    runs = [
+    late_keys = {key for late in missed.values() for key in late}
+    first = built_before(late_keys, keys, assets) if in_turn else []
+    runs = plan(first, list(assets), dict(dag_ids), [None])
+    runs += [
         run
         for day, late in sorted(missed.items())
         for run in plan(late, list(assets), dict(dag_ids), [day])
@@ -109,15 +119,14 @@ def missed_runs(
 
 
 def trigger_missed_day(_cron: str, run: Any, slot: datetime) -> dict[str, Any]:
-    """The run of the asset's own DAG that loads the day."""
+    """The run of the asset's own DAG that loads the day, or that goes before the days."""
+    conf: dict[str, Any] = {"tags": {"phlo/trigger": "cron"}, "assets": list(run.assets)}
+    if run.partition:
+        conf["partition"] = run.partition
     return {
         "trigger_dag_id": run.dag_id,
-        "trigger_run_id": f"missed__{run.partition}__{slot.isoformat()}",
-        "conf": {
-            "tags": {"phlo/trigger": "cron"},
-            "partition": run.partition,
-            "assets": list(run.assets),
-        },
+        "trigger_run_id": f"missed__{run.partition or 'first'}__{slot.isoformat()}",
+        "conf": conf,
     }
 
 
@@ -144,17 +153,14 @@ def add_tasks(
     from phlo.orchestrators.asset_selection import resolve_selection
 
     by_key = {spec.key: spec for spec in assets}
-    daily = [
-        key
-        for key in resolve_selection(",".join(keys), list(assets))
-        if by_key[key].partitions is not None
-    ]
+    ordered = resolve_selection(",".join(keys), list(assets))
+    daily = [key for key in ordered if by_key[key].partitions is not None]
     if not daily or not catches_up():
         return None
     find = PythonOperator(
         task_id=FIND_TASK,
         python_callable=functools.partial(
-            missed_runs, cron, daily, assets, dag_ids, plan=plan, trigger=trigger
+            missed_runs, cron, ordered, assets, dag_ids, plan=plan, trigger=trigger, in_turn=wait
         ),
         # What lets the task read the assets' history.
         inlets=[Asset(name=key, uri=naming.asset_uri(key), group="phlo") for key in daily],

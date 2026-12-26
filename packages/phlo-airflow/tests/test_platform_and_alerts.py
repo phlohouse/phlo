@@ -40,12 +40,11 @@ def _fresh(key: str, hours: tuple[int, int] | None) -> AssetSpec:
     )
 
 
-def test_freshness_alerts_only_for_assets_past_their_fail_window():
+def test_freshness_alerts_only_for_assets_past_their_window():
     assets = [_fresh("old", (1, 2)), _fresh("new", (1, 2)), _fresh("never", (1, 2))]
     assets.append(_fresh("unwatched", None))
     last = {"old": NOW - timedelta(hours=3), "new": NOW - timedelta(hours=1)}
-    events, stale = freshness_events(assets, NOW, last.get)
-    assert stale == {"old", "never"}
+    events = freshness_events(assets, NOW, last.get)
     assert {event.subject for event in events} == {"old", "never"}
     assert all(event.kind == "check_failed" for event in events)
     assert "never" in next(e for e in events if e.subject == "never").message
@@ -63,7 +62,7 @@ def test_send_alerts_sends_each_stale_spell_once(monkeypatch, variables):
     assert platform.send_alerts(assets) == 0
     assert [len(events) for events in sent] == [1, 0]
     assert variables[platform._SOURCE_STATE_VARIABLE] == {"seen": 1}
-    assert variables[platform._STALE_SENT_VARIABLE] == ["orders"]
+    assert variables[platform._STALE_SENT_VARIABLE] == ["freshness:orders:never"]
 
 
 def test_retention_fails_the_task_when_a_table_failed(monkeypatch):

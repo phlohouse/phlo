@@ -168,7 +168,7 @@ func (m *model) drawRunsTile(c *canvas, x, y, w, row int) {
 			ch, col = '✕', p.red
 		case "running":
 			col = p.blue
-		case "cancelled":
+		case "cancelled", "interrupted":
 			col = p.yellow
 		}
 		c.set(x+i, y, ch, fg(col))

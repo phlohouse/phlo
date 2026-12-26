@@ -11,6 +11,7 @@ from click.testing import CliRunner
 
 from phlo_dagster import cli_status as status_module
 from phlo_dagster.cli_status import (
+    LoadLimit,
     _check_if_stale,
     _check_service_health,
     _get_asset_status,
@@ -40,98 +41,72 @@ def available_status_endpoint(monkeypatch):
     monkeypatch.setattr(status_module.http_requests, "post", lambda *a, **kw: Response())
 
 
+DAILY = LoadLimit(hours=(26, 48))
+
+
+def _loaded(status: str = "success", **ago) -> dict:
+    return {"status": status, "timestamp": datetime.now(UTC) - timedelta(**ago)}
+
+
 class TestFreshnessIndicator:
-    """Tests for freshness indicator logic."""
+    """An asset is judged by its own limit, not by one number for all."""
 
-    def test_fresh_asset(self):
-        """Test that recently run assets are marked as fresh."""
-        last_run = {
-            "status": "success",
-            "timestamp": datetime.now(UTC) - timedelta(minutes=30),
-        }
-        assert _get_freshness_indicator(last_run) == "fresh"
+    @pytest.mark.parametrize(
+        ("last_run", "expected"),
+        [
+            (_loaded(hours=25), "fresh"),
+            (_loaded(hours=30), "warning"),
+            (_loaded(hours=49), "stale"),
+            (_loaded("failure", hours=1), "failed"),
+            (None, "never_run"),
+            ({"status": "success"}, "unknown"),
+        ],
+    )
+    def test_by_its_freshness_hours(self, last_run, expected):
+        assert _get_freshness_indicator(last_run, DAILY) == expected
+        assert _check_if_stale(last_run, DAILY) is (expected not in {"fresh", "warning"})
 
-    def test_okay_asset(self):
-        """Test that assets run within 24 hours are okay."""
-        last_run = {
-            "status": "success",
-            "timestamp": datetime.now(UTC) - timedelta(hours=12),
-        }
-        assert _get_freshness_indicator(last_run) == "okay"
+    def test_by_its_cron(self):
+        """An hourly asset is stale long before a yearly one."""
+        last_run = _loaded(hours=5)
+        assert _get_freshness_indicator(last_run, LoadLimit(cron="0 * * * *")) == "stale"
+        soon = datetime.now(UTC) + timedelta(days=30)
+        yearly = LoadLimit(cron=f"0 0 1 {soon.month} *")
+        assert _get_freshness_indicator(last_run, yearly) == "fresh"
 
-    def test_stale_asset(self):
-        """Test that assets older than 24 hours are stale."""
-        last_run = {
-            "status": "success",
-            "timestamp": datetime.now(UTC) - timedelta(hours=48),
-        }
-        assert _get_freshness_indicator(last_run) == "stale"
+    def test_without_a_limit_no_age_is_stale(self):
+        last_run = _loaded(days=400)
+        assert _get_freshness_indicator(last_run, LoadLimit()) == "no_limit"
+        assert not _check_if_stale(last_run, LoadLimit())
+        assert _check_if_stale(_loaded("failure", hours=1), LoadLimit())
+        assert _check_if_stale(None, LoadLimit())
 
-    def test_failed_asset(self):
-        """Test that failed assets are marked as failed."""
-        last_run = {
-            "status": "failure",
-            "timestamp": datetime.now(UTC) - timedelta(hours=1),
-        }
-        assert _get_freshness_indicator(last_run) == "failed"
+    def test_the_limit_is_what_the_adapter_wrote_on_the_definition(self):
+        """Dagster gives back, as text, what the asset's definition says."""
+        from phlo.capabilities.specs import AssetSpec, RunSpec
 
-    def test_never_run_asset(self):
-        """Test that never-run assets are marked as never_run."""
-        assert _get_freshness_indicator(None) == "never_run"
+        from phlo_dagster.adapter import _definition_metadata
 
-    def test_asset_with_missing_timestamp(self):
-        """Test assets with missing timestamp."""
-        last_run = {"status": "success"}
-        assert _get_freshness_indicator(last_run) == "unknown"
-
-
-class TestStalenessCheck:
-    """Tests for staleness checking."""
-
-    def test_fresh_asset_not_stale(self):
-        """Test that recently run assets are not stale."""
-        last_run = {
-            "status": "success",
-            "timestamp": datetime.now(UTC) - timedelta(hours=12),
-        }
-        assert not _check_if_stale(last_run)
-
-    def test_old_asset_is_stale(self):
-        """Test that old assets are stale."""
-        last_run = {
-            "status": "success",
-            "timestamp": datetime.now(UTC) - timedelta(days=2),
-        }
-        assert _check_if_stale(last_run)
-
-    def test_failed_asset_is_stale(self):
-        """Test that failed assets are stale."""
-        last_run = {
-            "status": "failure",
-            "timestamp": datetime.now(UTC) - timedelta(hours=1),
-        }
-        assert _check_if_stale(last_run)
-
-    def test_never_run_asset_is_stale(self):
-        """Test that never-run assets are stale."""
-        assert _check_if_stale(None)
-
-    def test_asset_exactly_24_hours_old(self):
-        """Test boundary condition at 24 hours."""
-        last_run = {
-            "status": "success",
-            "timestamp": datetime.now(UTC) - timedelta(hours=24),
-        }
-        # Boundary: should be considered stale
-        assert _check_if_stale(last_run)
-
-    def test_asset_23_hours_59_minutes_old(self):
-        """Test just under 24 hour boundary."""
-        last_run = {
-            "status": "success",
-            "timestamp": datetime.now(UTC) - timedelta(hours=23, minutes=59),
-        }
-        assert not _check_if_stale(last_run)
+        spec = AssetSpec(
+            key="orders",
+            group="sales",
+            description="",
+            run=RunSpec(fn=lambda _context: iter(()), freshness_hours=(26, 48), cron="0 6 * * *"),
+        )
+        entries = [
+            {
+                "label": label,
+                **(
+                    {"jsonString": json.dumps(value.data)}
+                    if hasattr(value, "data")
+                    else {"text": value.text}
+                ),
+            }
+            for label, value in _definition_metadata(spec).items()
+            if label.startswith("phlo/")
+        ]
+        assert LoadLimit.of({"metadataEntries": entries}) == LoadLimit((26, 48), "0 6 * * *")
+        assert LoadLimit.of({}) == LoadLimit()
 
 
 class TestServiceHealth:
@@ -493,9 +468,9 @@ class TestStatusEdgeCases:
         assert latest["ok"].last_run["timestamp"] == datetime.fromtimestamp(1765400000, tz=UTC)
         assert latest["broken"].last_run["status"] == "failure"
         assert latest["broken"].last_run["run_id"] == "r2"
-        assert status_module._get_freshness_indicator(latest["broken"].last_run) == "failed"
+        assert status_module._get_freshness_indicator(latest["broken"].last_run, DAILY) == "failed"
         assert latest["busy"].last_run["status"] == "running"
-        assert status_module._get_freshness_indicator(latest["busy"].last_run) == "never_run"
+        assert status_module._get_freshness_indicator(latest["busy"].last_run, DAILY) == "never_run"
         assert latest["new"].available is True
         assert latest["new"].last_run is None
 
@@ -512,7 +487,7 @@ class TestStatusEdgeCases:
 
         assert last_run is not None
         assert last_run["status"] == "cancelled"
-        assert status_module._get_freshness_indicator(last_run) == "fresh"
+        assert status_module._get_freshness_indicator(last_run, DAILY) == "fresh"
 
     def test_unanswered_latest_runs_leave_assets_unknown(self, monkeypatch: pytest.MonkeyPatch):
         """A failed latest-run query reports no evidence instead of never_run."""
@@ -646,7 +621,16 @@ def test_status_filters_by_group_and_staleness(monkeypatch) -> None:
                         "nodes": [
                             {
                                 "key": {"path": ["raw_orders"]},
-                                "definition": {"groupName": "nightscout", "description": ""},
+                                "definition": {
+                                    "groupName": "nightscout",
+                                    "description": "",
+                                    "metadataEntries": [
+                                        {
+                                            "label": "phlo/freshness_hours",
+                                            "jsonString": "[26, 36]",
+                                        }
+                                    ],
+                                },
                             },
                             {
                                 "key": {"path": ["gold_sales"]},

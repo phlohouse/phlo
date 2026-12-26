@@ -1547,6 +1547,7 @@ def _promote_runs(
         blocked += run_blocked
 
     if configured_strategy == WAP_STRATEGY_BRANCH:
+        _drop_answered_settlements()
         _carry_out_discards(instance, catalog, query_catalog_manager)
     _settle_abandoned_launches(
         instance, configured_strategy, catalog, query_catalog_manager, evaluation_time
@@ -1708,6 +1709,103 @@ def _report_time(value: Any) -> datetime | None:
     except ValueError:
         return None
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def _settlement(logical_run_id: str, report: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What a person said about a held run's publication (``phlo wap settle``), if it still applies.
+
+    The answer is about the hold and the candidate it was given for; once either
+    has changed it answers nothing.
+    """
+    from phlo.wap_settle import WapSettlements, settle_refusal
+
+    request = WapSettlements(_project_root()).read(logical_run_id)
+    if request is None or report is None:
+        return None
+    if (
+        settle_refusal(report, str(request.get("outcome"))) is not None
+        or request.get("held_for") != report.get("failure_reason")
+        or request.get("source_hash") != report.get("source_hash")
+    ):
+        return None
+    return request
+
+
+def _settled_by(request: dict[str, Any]) -> dict[str, Any]:
+    """What the run's report keeps of a person's answer."""
+    return {
+        "settlement": {
+            "outcome": request["outcome"],
+            "decided_by": request["actor"],
+            "decided_at": request["requested_at"],
+            "reason": request.get("reason"),
+            "held_for": request["held_for"],
+        },
+        "settlement_refused": None,
+    }
+
+
+def _drop_answered_settlements() -> None:
+    """Remove the settlements of runs that no longer wait for one."""
+    from phlo.wap_settle import WapSettlements
+
+    settlements = WapSettlements(_project_root())
+    for logical_run_id in settlements.requested():
+        try:
+            report = _evidence().read_report(logical_run_id)
+        except ValueError:
+            report = None
+        if _settlement(logical_run_id, report) is None:
+            settlements.finish(logical_run_id)
+
+
+def _settle_reviewed_run(
+    run,
+    instance,
+    catalog,
+    query_catalog_manager,
+    branch_name: str,
+    logical_run_id: str,
+    prior_report: dict[str, Any],
+    request: dict[str, Any],
+) -> tuple[int, int]:
+    """Finish a run whose branch a second person published outside this promotion.
+
+    Refused while the target is still where the run started from, since then
+    nothing can have been published.
+    """
+    from phlo.wap_settle import WapSettlements
+
+    launched_on = prior_report.get("launch_target_hash_before")
+    target_hash = _branch_hash(catalog, _publication_target(run))
+    if not target_hash:
+        # The catalog does not answer; keep the request for the next tick.
+        return (0, 1)
+    if target_hash == launched_on:
+        logger.warning("wap_settlement_refused", run_id=logical_run_id, reason="target_unchanged")
+        write_wap_report(
+            logical_run_id,
+            settlement_refused="Not settled: nothing was published to the target since this run "
+            "started.",
+        )
+        WapSettlements(_project_root()).finish(logical_run_id)
+        return (0, 1)
+    source_hash = _branch_hash(catalog, branch_name) or prior_report.get("source_hash")
+    if not write_wap_report(logical_run_id, review_required=False, **_settled_by(request)):
+        return (0, 1)
+    logger.info("wap_run_settled", run_id=logical_run_id, outcome="published")
+    return _finish_branch_promotion(
+        run,
+        instance,
+        catalog,
+        query_catalog_manager,
+        branch_name,
+        logical_run_id,
+        _evidence().read_report(logical_run_id),
+        source_hash,
+        launched_on,
+        False,
+    )
 
 
 def _carry_out_discards(
@@ -2597,6 +2695,22 @@ def _promote_validated_run(
             ),
         )
         return (int(completed), blocked)
+    if (
+        report_strategy == WAP_STRATEGY_BRANCH
+        and prior_report
+        and prior_report.get("failure_reason") == "independent_gold_review_required"
+        and (settled := _settlement(logical_run_id, prior_report)) is not None
+    ):
+        return _settle_reviewed_run(
+            run,
+            instance,
+            catalog,
+            query_catalog_manager,
+            branch_name,
+            logical_run_id,
+            prior_report,
+            settled,
+        )
     merge_message = None
     if not prior_report or prior_report.get("merge_state") != "merged":
         try:
@@ -2772,7 +2886,23 @@ def _resume_unacknowledged_publication(
     # Intent alone cannot distinguish a rejected merge from a committed merge
     # whose acknowledgement was lost when the target moved somewhere else:
     # that may belong to another writer, so retain the source until a
-    # receipt is available.
+    # person says what the catalog's history shows.
+    settled = _settlement(logical_run_id, prior_report)
+    if settled is not None and prior_report is not None:
+        logger.info("wap_run_settled", run_id=logical_run_id, outcome=settled["outcome"])
+        if settled["outcome"] == "published":
+            if not write_wap_report(logical_run_id, **_settled_by(settled)):
+                return None
+            return True, str(prior_report["source_hash"]), str(prior_report["target_hash_before"])
+        # The next pass starts over against the target as it is now.
+        write_wap_report(
+            logical_run_id,
+            status="promotion_pending",
+            merge_state="merge_failed",
+            failure_reason="merge_branch_returned_false",
+            **_settled_by(settled),
+        )
+        return None
     write_wap_report(
         logical_run_id,
         status="promotion_pending",

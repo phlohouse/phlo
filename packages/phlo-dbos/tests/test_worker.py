@@ -30,7 +30,7 @@ class _Process:
 def launcher(shop, monkeypatch, asset):
     monkeypatch.setattr(_Process, "started", [])
     monkeypatch.setattr(worker.subprocess, "Popen", _Process)
-    monkeypatch.setattr(reporting, "run_ended", lambda *_args: None)
+    monkeypatch.setattr(reporting, "run_ended", lambda _run: None)
     shop.add(asset("a"))
     return worker.Launcher(shop.store, shop.locks, limit=2)
 
@@ -111,7 +111,7 @@ def test_giving_up_reports_only_the_runs_it_ended(shop, launcher, monkeypatch, a
     shop.store.finish_run(first, "failed")
     _set(shop, launch, starts=worker.MAX_STARTS, state="running")
     reported = []
-    monkeypatch.setattr(reporting, "run_ended", lambda run, _assets: reported.append(run["run_id"]))
+    monkeypatch.setattr(reporting, "run_ended", lambda run: reported.append(run["run_id"]))
     launcher.tick()
     assert reported == [second]
 

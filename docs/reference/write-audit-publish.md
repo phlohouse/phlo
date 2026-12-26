@@ -49,7 +49,7 @@ uv run phlo materialize --select "group:orders" --partition 2026-12-15 --wait --
 - `--timeout` is in seconds. The default is an hour.
 - On DBOS the command always ends after publishing, so `--wait` only matters for a run that is held.
 
-`phlo backfill` always waits. `--timeout` is then for each partition.
+`phlo backfill` always waits. `--timeout` is then for each partition. Without write-audit-publish there is nothing to wait for, and the command refuses `--timeout`. To limit how long an asset may run, set `max_runtime_seconds` on it.
 
 ## Scheduled and watched runs
 
@@ -104,14 +104,35 @@ Runs that change different tables do not wait for each other.
 | `merge_branch_returned_false` | The catalogue refused to publish, three times | Check that it runs. Phlo tries again. |
 | `catalog_hash_unavailable` | The catalogue did not answer | Check that it runs. Phlo tries again. |
 | `launch_rejected` | The run never started | Start a new run |
-| `merge_outcome_unknown` | The target changed while Phlo was publishing, and Phlo cannot tell by whom | Look at the catalogue's history before you do anything. Do not publish by hand until you know. |
+| `merge_outcome_unknown` | The target changed while Phlo was publishing, and Phlo cannot tell by whom | Look at the catalogue's history, and [tell Phlo what you found](#when-phlo-cannot-tell-whether-a-run-was-published) |
 | `legacy_launch_context_missing` | The run was made by a much older Phlo | Start a new run |
-| `independent_gold_review_required` | A second person must approve a table in the gold layer | Ask someone who did not start or approve it |
+| `independent_gold_review_required` | A second person must approve a table in the gold layer | Ask someone who did not start or approve it to publish the branch, then [tell Phlo](#when-phlo-cannot-tell-whether-a-run-was-published) |
 | `wait_timeout` | `--wait` gave up | The run may still be published. Look at `uv run phlo wap list`. |
 
 If other tables moved in the target and not this run's, the run is not held. Phlo puts it on top of the newer data and publishes it.
 
 If you changed `wap` or `environments` in `phlo.yaml` while a run was going, that run is held too. Put the old settings back, or start a new run.
+
+## When Phlo cannot tell whether a run was published
+
+This happens in two cases:
+
+- **`merge_outcome_unknown`.** Phlo was stopped while it published, and someone else changed the target at the same time. Look at the commits of the target branch, on the **Branches** page of Observatory or in Nessie. A publication by Phlo has the run's id in its commit.
+- **`independent_gold_review_required`.** A second person must publish the branch, and Phlo does not see that they did.
+
+Then say what you found, and how you know:
+
+```bash
+uv run phlo wap settle RUN_ID --published --reason "Its commit is in main"
+uv run phlo wap settle RUN_ID --not-published --reason "Only another load is in main"
+```
+
+| You say | What Phlo does within a minute or so |
+| --- | --- |
+| `--published` | It records the run as published and deletes its branch. If the data is not in the target after all, it is lost, so Phlo asks you to confirm. It refuses if nothing was published to the target since the run started. |
+| `--not-published` | It starts publishing again. The checks and a needed approval still count, and if the same table changed in the meantime, the run is held as `target_hash_drift`. Only for `merge_outcome_unknown`. |
+
+The command never publishes anything by itself. Phlo keeps who said it, when and why with the run.
 
 ## Delete what was not published
 

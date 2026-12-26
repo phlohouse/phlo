@@ -333,6 +333,7 @@ def unpublished_runs(project_root: Path) -> list[dict[str, Any]]:
                 "staging_ref": report.get("branch"),
                 "target_ref": report.get("target_branch"),
                 "reason": reason,
+                "note": report.get("settlement_refused"),
                 "assets": list(report.get("asset_selection") or []),
                 "candidate": awaiting_candidate(report),
                 "required_by": list(approval.get("required_by") or []),

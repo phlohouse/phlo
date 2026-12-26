@@ -21,7 +21,7 @@ from phlo.capabilities.specs import (
 from phlo.config.project import ProjectConfigError, clear_config_cache, load_schedules_config
 from phlo.exceptions import PhloConfigError
 from phlo.orchestrators import platform_jobs
-from phlo.orchestrators.asset_schedules import missed_partition_keys
+from phlo.orchestrators.asset_schedules import built_before, missed_partition_keys
 from phlo.workflow_validation import cron_problems
 
 DAILY = PartitionSpec(kind="daily")
@@ -103,6 +103,29 @@ def test_the_projects_schedule_starts_what_nothing_else_starts(project):
     ]
 
 
+def test_tables_that_missed_days_read_are_built_before_them():
+    def table(key, *deps, daily=False):
+        run = RunSpec(fn=lambda _: [], cron="@daily")
+        days = DAILY if daily else None
+        return AssetSpec(
+            key=key, group="g", description=None, deps=list(deps), partitions=days, run=run
+        )
+
+    assets = [
+        table("raw_shops"),
+        table("shops", "raw_shops"),
+        table("unrelated"),
+        table("visits", daily=True),
+        table("busy_shops", "visits"),
+        table("orders", "shops", "busy_shops", daily=True),
+        table("sales", "orders"),
+    ]
+    keys = [spec.key for spec in assets if spec.key != "raw_shops"]
+    # Another schedule builds raw_shops; busy_shops reads days itself.
+    assert built_before({"orders"}, keys, assets) == ["shops"]
+    assert built_before(set(), keys, assets) == []
+
+
 def test_never_is_a_valid_schedule():
     assert cron_problems("never") == []
     assert cron_problems("sometimes")
@@ -116,9 +139,7 @@ def test_a_wrong_setting_is_refused(project, bad):
 
 
 def _late(*assets, last=None, **options):
-    events, late = platform_jobs.freshness_events(assets, NOW, lambda _key: last, **options)
-    assert {event.subject for event in events} == late
-    return events
+    return platform_jobs.freshness_events(assets, NOW, lambda _key: last, **options)
 
 
 def test_a_scheduled_table_is_late_two_hours_after_its_time(project):
@@ -142,6 +163,22 @@ def test_a_table_is_not_late_right_after_a_pause_or_while_stopped(project):
     assert not _late(orders, last=last, awake_since=NOW - timedelta(minutes=5))
     assert _late(orders, last=last, awake_since=NOW - timedelta(hours=3))
     assert not _late(orders, last=last, stopped={"orders"})
+
+
+def test_freshness_hours_warn_first_and_fail_later(project):
+    def look(hours_ago):
+        run = RunSpec(fn=lambda _: [], freshness_hours=(26, 48))
+        spec = AssetSpec(key="orders", group="shop", description=None, run=run)
+        return _late(spec, last=NOW - timedelta(hours=hours_ago))
+
+    assert not look(26)
+    [warned] = look(27)
+    assert (warned.severity, warned.title) == ("warning", "Getting old: orders")
+    assert "at least every 26 hours, and counts as late after 48;" in warned.message
+    [failed] = look(49)
+    assert (failed.severity, failed.title) == ("error", "Freshness check failed: orders")
+    # The keys tell the two apart, or the warning would keep the failure quiet.
+    assert warned.key != failed.key
 
 
 def test_the_heartbeat_requests_its_address(project, monkeypatch):
@@ -188,3 +225,9 @@ def test_a_start_date_is_the_first_day_that_can_be_missed():
     assert missed_partition_keys(partitions, schedule, slot, UTC, {"2026-03-07"}, 7) == [
         "2026-03-08"
     ]
+
+
+def test_a_partitioning_no_orchestrator_knows_is_refused() -> None:
+    """It would run as an asset without partitions, and nobody would be told."""
+    with pytest.raises(ValueError, match="must be 'daily', not 'weekly'"):
+        PartitionSpec(kind="weekly")

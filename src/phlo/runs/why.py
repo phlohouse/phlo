@@ -17,6 +17,7 @@ from typing import Any
 from phlo.runs import journal, services
 from phlo.runs.causes import unreachable_host
 from phlo.runs.diff import RunDiff, compare, earlier_good_runs, ranked
+from phlo.runs.interrupted import note_interrupted
 from phlo.runs.journal import short_run_id
 from phlo.runs.tree import Cause, Node, RunTree, build_run_tree
 
@@ -253,10 +254,11 @@ def _effect(tree: RunTree, good: list[RunTree], asset: str | None) -> list[str]:
 def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answer:
     """Build the answer for one run, about one asset when one was named."""
     tree = build_run_tree(summary.run_id, services.run_events(root, summary.run_id))
+    note_interrupted([tree])
     whole = tree
     cut_off = False
     # An asset without a result may still be at work, or have been stopped.
-    pending = tree.status in {"running", "cancelled"}
+    pending = tree.status in {"running", "cancelled", "interrupted"}
     if asset is not None:
         # Other assets in the same run have their own answer. A run cut off
         # by its container has no step for the asset, only the asset's name.
@@ -273,15 +275,18 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
             next_steps=[(f"phlo why {short}", "why that run ended as it did")],
         )
     if tree.status != "failed":
-        state = {"running": "is running", "cancelled": "was cancelled"}.get(
-            tree.status, "succeeded"
-        )
+        state = {
+            "running": "is running",
+            "cancelled": "was cancelled",
+            "interrupted": "was interrupted",
+        }.get(tree.status, "succeeded")
+        again = [(whole.carry_on, "carry on, keeping finished steps")] if whole.carry_on else []
         return Answer(
             subject=subject,
             status=tree.status,
             run_id=tree.run_id,
             headline=f"{subject} {state} in its most recent run ({short}).",
-            next_steps=[(f"phlo logs --run {short}", "the full run")],
+            next_steps=[*again, (f"phlo logs --run {short}", "the full run")],
         )
     good = earlier_good_runs(root, tree)
     diff = compare(tree, good) if good else None

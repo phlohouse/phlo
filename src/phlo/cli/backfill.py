@@ -40,6 +40,17 @@ class Backfill:
 type BuildPartitions = Callable[[Backfill, list[tuple[str | None, bool]]], int]
 
 
+def refuse_timeout_without_wap(timeout: float | None) -> None:
+    """Without Write-Audit-Publish nothing waits for a publication, so a limit on it says nothing."""
+    from phlo.config.project import load_wap_config
+
+    if timeout is not None and not load_wap_config().enabled:
+        raise click.UsageError(
+            "--timeout limits the wait for publication, so it requires WAP to be enabled. "
+            "To limit how long an asset may run, set max_runtime_seconds on it."
+        )
+
+
 def days_to_build(
     start_date: str | None, end_date: str | None, partitions: str | None
 ) -> list[str]:

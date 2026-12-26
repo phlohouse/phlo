@@ -50,7 +50,7 @@ from workflows.schemas.users import UserSchema
     group="api",
     validation_schema=UserSchema,
     cron="0 */6 * * *",
-    freshness_hours=(6, 24),
+    freshness_hours=(8, 24),
 )
 def api_users(partition_date: str):
     return rest_api(

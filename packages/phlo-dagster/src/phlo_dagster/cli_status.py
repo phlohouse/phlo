@@ -13,6 +13,7 @@ Features:
     - Filtering: By asset group, stale status
     - Output formats: Rich tables or JSON for scripting
     - Color-coded indicators for quick assessment
+    - Freshness by each asset's own ``freshness_hours``, else its ``cron``
 
 GraphQL Queries:
     The command queries Dagster's GraphQL API for:
@@ -32,6 +33,7 @@ Example:
 
 """
 
+import json
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -46,11 +48,13 @@ from phlo.config.env import load_project_env, resolve_project_root
 from phlo.config.tls import http_scheme, verify_arg
 from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_schedules import freshness
 from phlo.yaml_reader import load_yaml
 from requests import exceptions as requests_exceptions
 from rich.console import Console
 from rich.table import Table
 
+from phlo_dagster.asset_keys import CRON_METADATA, FRESHNESS_METADATA
 from phlo_dagster.settings import get_settings
 
 console = Console()
@@ -130,7 +134,7 @@ def _service_health_urls() -> dict[str, str]:
     "--stale",
     is_flag=True,
     default=False,
-    help="Show only stale assets",
+    help="Show only assets that failed, never ran or are past their freshness_hours or cron",
 )
 @click.option(
     "--json",
@@ -266,6 +270,11 @@ def _get_asset_status(
                         definition {
                             groupName
                             description
+                            metadataEntries {
+                                label
+                                ... on JsonMetadataEntry { jsonString }
+                                ... on TextMetadataEntry { text }
+                            }
                         }
                     }
                 }
@@ -317,11 +326,12 @@ def _get_asset_status(
                     evidence = latest.get(asset_name, AssetRunEvidence(available=False))
                     if evidence.available:
                         last_run = evidence.last_run
-                        is_stale: bool | None = _check_if_stale(last_run)
+                        limit = LoadLimit.of(asset_definition)
+                        is_stale: bool | None = _check_if_stale(last_run, limit)
                         status_value = (
                             last_run.get("status", "unknown") if last_run else "never_run"
                         )
-                        freshness = _get_freshness_indicator(last_run)
+                        freshness = _get_freshness_indicator(last_run, limit)
                     else:
                         # Dagster could not say: report unknown, never a
                         # made-up never_run/stale state.
@@ -487,21 +497,29 @@ def _from_epoch(value: Any, *, milliseconds: bool = False) -> datetime | None:
         return None
 
 
-def _check_if_stale(last_run: dict[str, Any] | None) -> bool:
-    """Check if asset is stale based on SLA."""
-    if not last_run:
-        return True
+@dataclass(frozen=True, slots=True)
+class LoadLimit:
+    """By when an asset should load, as its definition in Dagster says."""
 
-    if last_run.get("status") == "failure":
-        return True
+    hours: tuple[int, int] | None = None
+    cron: str | None = None
 
-    last_run_time = _written_at(last_run)
-    if not last_run_time:
-        return True
+    @classmethod
+    def of(cls, definition: dict[str, Any]) -> "LoadLimit":
+        """Read it from the metadata the adapter gave the definition."""
+        found = {
+            entry.get("label"): entry.get("jsonString") or entry.get("text")
+            for entry in definition.get("metadataEntries") or []
+            if isinstance(entry, dict)
+        }
+        hours = found.get(FRESHNESS_METADATA)
+        warn, fail = json.loads(hours) if hours else (0, 0)
+        return cls(hours=(warn, fail) if fail else None, cron=found.get(CRON_METADATA))
 
-    # Check if older than 24 hours
-    age = datetime.now(UTC) - last_run_time
-    return age > timedelta(hours=24)
+
+def _check_if_stale(last_run: dict[str, Any] | None, limit: LoadLimit) -> bool:
+    """Whether the asset needs a look: it failed, never loaded, or is past its own limit."""
+    return _get_freshness_indicator(last_run, limit) not in {"fresh", "warning", "no_limit"}
 
 
 def _written_at(last_run: dict[str, Any]) -> datetime | None:
@@ -511,8 +529,8 @@ def _written_at(last_run: dict[str, Any]) -> datetime | None:
     return last_run.get("timestamp")
 
 
-def _get_freshness_indicator(last_run: dict[str, Any] | None) -> str:
-    """Get freshness indicator (fresh, stale, never)."""
+def _get_freshness_indicator(last_run: dict[str, Any] | None, limit: LoadLimit) -> str:
+    """``fresh``, ``warning``, ``stale`` or ``no_limit``, or why there is nothing to judge."""
     if not last_run:
         return "never_run"
 
@@ -523,13 +541,7 @@ def _get_freshness_indicator(last_run: dict[str, Any] | None) -> str:
     if not last_run_time:
         return "never_run" if "written_at" in last_run else "unknown"
 
-    age = datetime.now(UTC) - last_run_time
-
-    if age < timedelta(hours=1):
-        return "fresh"
-    if age < timedelta(hours=24):
-        return "okay"
-    return "stale"
+    return freshness(limit.hours, limit.cron, last_run_time, datetime.now(UTC))
 
 
 _HEALTH_CHECKED_SERVICES = {"trino": "Trino", "minio": "MinIO", "nessie": "Nessie"}
@@ -712,7 +724,8 @@ _STATUS_CELLS = {
 }
 _FRESHNESS_CELLS = {
     "fresh": "[green]Fresh[/green]",
-    "okay": "[yellow]Okay[/yellow]",
+    "warning": "[yellow]Getting old[/yellow]",
+    "no_limit": "[dim]—[/dim]",
     "stale": "[red]Stale[/red]",
     "failed": "[red]Failed[/red]",
     "unknown": "[dim]— unknown[/dim]",

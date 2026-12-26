@@ -18,6 +18,7 @@ from typing import Any
 
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec, RunGroupSpec
 from phlo.exceptions import PhloConfigError
+from phlo.orchestrators.asset_schedules import built_before
 from phlo.orchestrators.asset_selection import SelectionError, partition_batches, reachable
 from phlo.orchestrators.grouping import group_asset_specs
 from phlo.orchestrators.partition_keys import DAILY_START_DATE
@@ -228,11 +229,20 @@ def plan_tick(
 
     ``missed`` maps earlier partitions to the assets that still lack them. Each is
     a run of its own before that one, and one that fails does not stop the rest.
+    Tables without partitions that the missed ones read are built before them,
+    once for the whole launch.
     """
-    batches = [
-        _plan_units(project, late, lambda _spec, key=key: key)
-        for key, late in (missed or {}).items()
-    ]
+    batches = []
+    if missed:
+        late = {key for keys_of_day in missed.values() for key in keys_of_day}
+        first = built_before(late, keys, list(project.assets.values()))
+        if first:
+            batches.append(_plan_units(project, first, partition_for))
+            keys = [key for key in keys if key not in first]
+        batches += [
+            _plan_units(project, keys_of_day, lambda _spec, key=key: key)
+            for key, keys_of_day in missed.items()
+        ]
     batches.append(_plan_units(project, keys, partition_for))
     return {
         "job": job,

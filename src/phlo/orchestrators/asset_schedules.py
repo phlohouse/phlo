@@ -10,10 +10,17 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta, tzinfo
+from typing import Literal
 
 from phlo.backup import cron
 from phlo.capabilities.specs import NO_SCHEDULE, AssetSpec, PartitionSpec
+from phlo.config.project import load_schedules_config, project_timezone
+from phlo.orchestrators.asset_selection import reachable
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
+
+# How long one look at a watched source may take. A source that does not answer
+# must not keep phlo from ever looking at it again.
+WATCH_LIMIT_SECONDS = 300
 
 
 def bind_schedules(assets: Sequence[AssetSpec], default: str | None) -> list[AssetSpec]:
@@ -104,8 +111,54 @@ def missed_partition_keys(
     return missed
 
 
+def built_before(
+    late: Collection[str], keys: Iterable[str], assets: Sequence[AssetSpec]
+) -> list[str]:
+    """Which of a schedule's ``keys`` to build before the days that ``late`` assets missed.
+
+    Those days are loaded before the schedule's own run, so tables without
+    partitions that they read would still be as old as the days themselves.
+    One that itself reads a table loaded by the day waits for all of them.
+    """
+    by_key = {spec.key: spec for spec in assets}
+    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
+    read = reachable(set(late), upstream)
+    return [
+        key
+        for key in keys
+        if key in read
+        and not any(by_key[up].partitions is not None for up in reachable({key}, upstream))
+    ]
+
+
 def due_since(
     schedule: cron.CronSchedule, now: datetime, zone: tzinfo, late_after: timedelta
 ) -> datetime:
     """The newest run that has had ``late_after`` to load its assets by ``now``."""
     return schedule.latest_instant(now - late_after, zone)
+
+
+Freshness = Literal["fresh", "warning", "stale", "no_limit"]
+
+
+def freshness(
+    hours: tuple[int, int] | None, cron_text: str | None, loaded: datetime, now: datetime
+) -> Freshness:
+    """How a table loaded last at ``loaded`` stands at ``now``, by its own limit.
+
+    ``hours`` is the asset's ``freshness_hours``: a warning past the first number,
+    and stale past the second. Without it, a table with a schedule is stale when
+    a scheduled time passed ``schedules.late_after_hours`` ago and it was not
+    loaded since. A table with neither has no limit to go by.
+    """
+    if hours:
+        warn, fail = hours
+        age = now - loaded
+        if age > timedelta(hours=fail):
+            return "stale"
+        return "warning" if age > timedelta(hours=warn) else "fresh"
+    if cron_text:
+        late_after = timedelta(hours=load_schedules_config().late_after_hours)
+        due = due_since(cron.parse(cron_text), now, project_timezone(), late_after)
+        return "fresh" if loaded >= due else "stale"
+    return "no_limit"

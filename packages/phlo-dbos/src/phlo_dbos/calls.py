@@ -102,6 +102,32 @@ def _interrupt(thread: _CallThread, reason: StepFailed) -> None:
         ctypes.pythonapi.PyThreadState_SetAsyncExc(ident, None)
 
 
+class Poll:
+    """One look at a watched source, on a thread of its own so that a slow one delays nothing."""
+
+    def __init__(self, look: Callable[[], str | None], *, name: str) -> None:
+        self.change: str | None = None
+        self.error: BaseException | None = None
+        self.began = time.monotonic()
+
+        def target() -> None:
+            try:
+                self.change = look()
+            except BaseException as error:  # noqa: BLE001  # reason: whoever asked reads it
+                self.error = error
+
+        self._thread = _CallThread(target=target, name=name, daemon=True)
+        self._thread.start()
+
+    def done(self) -> bool:
+        """Whether the look has ended, with a change, without one or with an error."""
+        return not self._thread.is_alive()
+
+    def abandon(self) -> None:
+        """Stop the look, or leave it behind when it is blocked in a call that does not return."""
+        _interrupt(self._thread, LaunchStopped("it took too long"))
+
+
 class Calls:
     """The project calls of one launch."""
 

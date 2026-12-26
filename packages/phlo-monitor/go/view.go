@@ -592,7 +592,7 @@ func (m *model) runMark(r *run) (string, rgb) {
 		return "✓", p.green
 	case "failed":
 		return "✗", p.red
-	case "cancelled":
+	case "cancelled", "interrupted":
 		return "⊘", p.yellow
 	case "running":
 		return m.spin(), p.accent
@@ -622,8 +622,8 @@ func (m *model) drawRunRow(c *canvas, x, y, w int, it *item, sel bool) {
 		if r.Usual != "" {
 			detail += " · " + r.Usual
 		}
-	case "cancelled":
-		detail = "cancelled"
+	case "cancelled", "interrupted":
+		detail = r.Status
 	}
 	m.columns(c, x, y, w, []column{
 		{mark, fg(col).strong(), 2, false},

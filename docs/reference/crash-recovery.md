@@ -39,7 +39,7 @@ A crash can land slightly earlier or later than aimed. The checks hold wherever 
 
 - An ingestion writes its whole load in one table commit, so a crash leaves the table as it was. Run the materialization again.
 - A run whose worker process dies is marked failed: Dagster's run monitoring asks the code server whether it still runs a launched run, and runs started by `phlo materialize` are failed when the webserver restarts or the next `phlo materialize` starts.
-- A WAP publication records its intent before it touches the catalog. If the process dies after that, the promotion sensor settles the outcome from the catalog on its next tick: the target at the audited hash means it published, the target unchanged means it did not, and it publishes then. Only a target that someone else moved needs a person (`merge_outcome_unknown`).
+- A WAP publication records its intent before it touches the catalog. If the process dies after that, the promotion sensor settles the outcome from the catalog on its next tick: the target at the audited hash means it published, the target unchanged means it did not, and it publishes then. Only a target that someone else moved needs a person (`merge_outcome_unknown`, then `phlo wap settle`).
 
 ## Running it
 

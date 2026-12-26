@@ -37,6 +37,7 @@ from typing import Any
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_schedules import WATCH_LIMIT_SECONDS
 from phlo.orchestrators.asset_selection import reachable, resolve_selection
 from phlo.orchestrators.grouping import group_asset_specs
 from phlo.orchestrators.results import checks_by_asset
@@ -250,6 +251,8 @@ def _watch_dag(
             if wap_enabled
             else functools.partial(alerting.watch_changed, spec.key, watch.fn)
         ),
+        # One look runs at a time, so one that hangs would be the last.
+        execution_timeout=timedelta(seconds=WATCH_LIMIT_SECONDS),
         dag=dag,
     )
     if wap_enabled:

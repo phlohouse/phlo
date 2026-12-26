@@ -13,7 +13,7 @@ from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
-from phlo.orchestrators.asset_schedules import due_since
+from phlo.orchestrators.asset_schedules import due_since, freshness
 
 logger = get_logger(__name__)
 
@@ -25,18 +25,21 @@ def freshness_events(
     *,
     awake_since: datetime | None = None,
     stopped: Collection[str] = (),
-) -> tuple[list[AlertEvent], set[str]]:
-    """Alerts for tables that are late, and which are.
+) -> list[AlertEvent]:
+    """Alerts for tables that are late now, or about to be.
 
     ``last`` maps an asset key to when it last materialized (or None). An asset
-    with ``freshness_hours`` is late past its fail window. Any other asset with
-    a ``cron`` is late when a scheduled time passed ``schedules.late_after_hours``
-    ago and it was not loaded since. ``awake_since`` is when schedules began to
-    run after a pause: the runs due before it get the same time from then on.
-    Assets in ``stopped`` have a schedule that a person stopped.
+    with ``freshness_hours`` gets a warning past its first number and an error
+    past its second. Any other asset with a ``cron`` is late when a scheduled
+    time passed ``schedules.late_after_hours`` ago and it was not loaded since.
+    ``awake_since`` is when schedules began to run after a pause: the runs due
+    before it get the same time from then on. Assets in ``stopped`` have a
+    schedule that a person stopped.
+
+    An event keeps its key for as long as the table stays as late as it is, so
+    a caller that remembers the keys of the last look sends each one once.
     """
     events: list[AlertEvent] = []
-    stale: set[str] = set()
     config = load_schedules_config()
     zone = project_timezone()
     for spec in assets:
@@ -45,17 +48,21 @@ def freshness_events(
         window = spec.run.freshness_hours
         materialized = last(spec.key)
         when = "never" if materialized is None else materialized.isoformat(timespec="minutes")
+        warning = False
         details: dict[str, Any]
         if window:
             warn_hours, fail_hours = window
-            if materialized is not None and now - materialized <= timedelta(hours=fail_hours):
+            state = "stale" if materialized is None else freshness(window, None, materialized, now)
+            if state == "fresh":
                 continue
-            warned = f" (warning after {warn_hours})" if warn_hours < fail_hours else ""
+            warning = state == "warning"
             message = (
-                f"{spec.key} should materialize at least every {fail_hours} hours{warned}; "
-                f"it last materialized {when}."
+                f"{spec.key} should materialize at least every "
+                f"{warn_hours if warning else fail_hours} hours"
+                + (f", and counts as late after {fail_hours}" if warning else "")
+                + f"; it last materialized {when}."
             )
-            details = {"freshness_hours": fail_hours}
+            details = {"freshness_hours": warn_hours if warning else fail_hours}
         elif spec.run.cron and spec.run.isolated_write is None and spec.key not in stopped:
             late_after = timedelta(hours=config.late_after_hours)
             if awake_since is not None and now - awake_since < late_after:
@@ -72,19 +79,22 @@ def freshness_events(
             details = {"cron": spec.run.cron, "due": due.isoformat()}
         else:
             continue
-        stale.add(spec.key)
+        if warning:
+            title = f"Getting old: {spec.key}"
+        else:
+            title = f"Freshness check failed: {spec.key}" if window else f"Late: {spec.key}"
         events.append(
             AlertEvent(
                 kind="check_failed",
-                key=f"freshness:{spec.key}:{when}",
-                title=f"Freshness check failed: {spec.key}" if window else f"Late: {spec.key}",
+                key=f"freshness{'-warning' if warning else ''}:{spec.key}:{when}",
+                title=title,
                 message=message,
-                severity="error",
+                severity="warning" if warning else "error",
                 subject=spec.key,
                 details=details,
             )
         )
-    return events, stale
+    return events
 
 
 HEARTBEAT_SECONDS = 300.0

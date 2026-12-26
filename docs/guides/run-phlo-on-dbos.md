@@ -49,6 +49,9 @@ Then see what happened:
 # The latest run of each asset
 uv run phlo status
 
+# Only what failed, never ran or is too old
+uv run phlo status --stale
+
 # One run, and why it failed
 uv run phlo logs --run 17b17440
 ```
@@ -93,7 +96,9 @@ The worker runs everything that happens by itself: `cron=` schedules, `watch=`, 
 - Times are in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone), which is UTC until you choose one.
 - Assets with the same `cron` run together, in the order they depend on each other.
 - If a run is still going when the next one is due, the next one waits.
-- If the worker was stopped for a while, it makes up the missed times. It loads each day that was missed, oldest first, and builds the models once at the end. It looks back [seven days](../reference/configuration.md#schedules), unless you choose another number.
+- If the worker was stopped for a while, it makes up the missed times. It loads each day that was missed, oldest first, and builds the models once at the end. Tables without days that those loads read are loaded before them. It looks back [seven days](../reference/configuration.md#schedules), unless you choose another number.
+- The same happens after you pause a schedule: the next run also loads the days of the pause. If you do not want those, set `catch_up_days: 0`.
+- If a `watch` does not answer within five minutes, Phlo tells you once and tries again later. The other watches go on.
 - When you change your code or settings, the worker picks them up by itself.
 - When you stop the worker, its runs stop too. They continue when you start it again.
 

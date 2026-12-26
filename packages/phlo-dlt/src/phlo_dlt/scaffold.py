@@ -454,7 +454,7 @@ from {schema_import_path} import {schema_class}
     validation_schema={schema_class},
     group="{domain_snake}",
     cron="{cron}",
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
 )
 def {table_snake}(partition_date: str):
     start_time = f"{{partition_date}}T00:00:00.000Z"
@@ -523,7 +523,7 @@ def connect_source():
     validation_schema={schema_class},
     group="{domain_snake}",
     cron="{cron}",
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
 )
 def {table_snake}(partition_date: str):
     partition_start = datetime.fromisoformat(partition_date).replace(tzinfo=timezone.utc)

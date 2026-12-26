@@ -19,7 +19,7 @@ from phlo.capabilities.specs import (
 )
 from phlo.exceptions import RetryableError
 
-from phlo_dbos import engine
+from phlo_dbos import engine, reporting
 
 
 def _check(key: str, passed: bool, **options) -> AssetCheckSpec:
@@ -84,6 +84,39 @@ def test_a_blocking_check_stops_what_is_downstream(shop, asset):
         "after_b": "success",
     }
     assert "blocking check sane failed" in shop.errors(launch)["a"]
+
+
+def test_a_failure_is_told_at_once_and_only_once(shop, asset, monkeypatch):
+    sent = []
+    monkeypatch.setattr(reporting, "send", lambda events: sent.extend(e.key for e in events))
+    told_in_time = []
+
+    def slow(_runtime):
+        deadline = time.monotonic() + 20
+        while not sent and time.monotonic() < deadline:
+            time.sleep(0.02)
+        told_in_time.append(bool(sent))
+
+    def broken(_runtime):
+        raise ValueError("no")
+
+    shop.add(asset("broken", body=broken), asset("slow", body=slow))
+    launch = shop.plan("broken", "slow")
+    assert shop.run(launch) == "failed"
+    [run] = shop.store.runs_of(launch)
+    assert told_in_time == [True], "the rest of the launch was still running"
+    assert sent == [f"run:broken:{run['run_id']}"]
+
+
+def test_giving_up_tells_only_what_that_failed(shop, asset, monkeypatch):
+    sent = []
+    monkeypatch.setattr(reporting, "send", lambda events: sent.extend(e.subject for e in events))
+    shop.add(asset("a"), asset("b"))
+    launch = shop.plan("a", "b")
+    [run] = shop.store.runs_of(launch)
+    shop.store.update_assets(run["run_id"], ["a"], state="failed", error="told when it did")
+    reporting.launch_given_up(shop.store, launch, "its process died")
+    assert sent == ["b"]
 
 
 def test_a_check_that_raises_blocks_and_says_why(shop, asset):

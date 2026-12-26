@@ -45,7 +45,7 @@ def watch(hours: int, table: str = "gold.sales") -> None:
 
 def late(hours_ago: float) -> list[str]:
     assets = get_capability_registry().list("asset")
-    events, _ = freshness_events(assets, NOW, lambda _: NOW - timedelta(hours=hours_ago))
+    events = freshness_events(assets, NOW, lambda _: NOW - timedelta(hours=hours_ago))
     return [event.message for event in events]
 
 

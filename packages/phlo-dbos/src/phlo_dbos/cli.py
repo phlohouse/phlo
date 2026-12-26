@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import click
-from phlo.cli.backfill import Backfill, backfill_command
+from phlo.cli.backfill import Backfill, backfill_command, refuse_timeout_without_wap
 from phlo.cli.contract import PhloCommand
 from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_day
 from phlo.cli.output import json_envelope, only_looks
@@ -166,6 +166,7 @@ def _forward_backfill(ctx: click.Context) -> bool:
 
 def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
     """Build the days as one launch, so models that read them all run once, after them."""
+    refuse_timeout_without_wap(request.timeout)
     with _answer_only_on_stdout(request.output_json):
         answer, code = _materialize(
             request.selection,
@@ -369,22 +370,33 @@ def _show_plan(
     return None
 
 
-def _interrupted(store: Any, locks: Any) -> list[dict[str, Any]]:
-    """Launches that nobody runs. One that a running worker has yet to start only waits."""
-    from phlo_dbos.engine import launch_lock
-    from phlo_dbos.locks import is_free
-    from phlo_dbos.worker import WORKER_LOCK
+_FRESHNESS_WORDS = {
+    "fresh": "fresh",
+    "warning": "getting old",
+    "stale": "stale",
+}
 
-    worker = not is_free(locks, WORKER_LOCK)
-    return [
-        launch
-        for launch in store.unfinished()
-        if (launch["starts"] or not worker) and is_free(locks, launch_lock(launch["launch_id"]))
-    ]
+
+def _freshness(spec: Any, state: str | None, loaded: float | None) -> str:
+    """How the table stands by its own limit, or why there is nothing to judge."""
+    from phlo.orchestrators.asset_schedules import freshness
+
+    if state == "failed":
+        return "failed"
+    if loaded is None:
+        return "never_run"
+    run = spec.run if spec is not None else None
+    if run is None:
+        return "no_limit"
+    cron = run.cron if run.isolated_write is None else None
+    at = datetime.fromtimestamp(loaded, UTC)
+    return freshness(run.freshness_hours, cron, at, datetime.now(UTC))
 
 
 def _mention_interrupted(store: Any, locks: Any) -> None:
-    count = len(_interrupted(store, locks))
+    from phlo_dbos.interrupted import interrupted_launches
+
+    count = len(interrupted_launches(store, locks))
     if count:
         click.echo(
             f"{count} earlier launch(es) were interrupted; carry on with them with: "
@@ -432,13 +444,14 @@ def _outcomes(
 
 def _resume(*, output_json: bool, dry_run: bool, wait: float | None) -> tuple[str | None, int]:
     from phlo_dbos import engine
+    from phlo_dbos.interrupted import interrupted_launches
     from phlo_dbos.project import load_environment, load_project
 
     load_environment()  # It can say where the run database is.
     store = engine.open_store()
     locks = engine.open_locks(store, on_lost=engine.database_lost)
     try:
-        found = _interrupted(store, locks)
+        found = interrupted_launches(store, locks)
         ids = [launch["launch_id"] for launch in found]
         if not found or dry_run:
             if output_json:
@@ -548,15 +561,21 @@ def _when(moment: float | None) -> str:
 
 
 @click.command(cls=PhloCommand, help="Show the latest run of each asset and what is unfinished.")
+@click.option(
+    "--stale",
+    is_flag=True,
+    help="Show only assets that failed, never ran or are past their freshness_hours or cron",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.pass_context
 @only_looks
-def status(ctx: click.Context, output_json: bool) -> None:
+def status(ctx: click.Context, stale: bool, output_json: bool) -> None:
     """The newest run of every asset, from the run database, and whether a worker runs."""
     from phlo.application.discovery import left_out
     from phlo.runs.journal import short_run_id
 
     from phlo_dbos import engine
+    from phlo_dbos.interrupted import interrupted_launches
     from phlo_dbos.locks import is_free
     from phlo_dbos.project import load_project
     from phlo_dbos.stack import handed_to_worker, run_in_worker
@@ -572,7 +591,7 @@ def status(ctx: click.Context, output_json: bool) -> None:
     try:
         latest = store.latest_assets()
         loaded = store.last_loaded()
-        interrupted = [launch["launch_id"] for launch in _interrupted(store, locks)]
+        interrupted = [launch["launch_id"] for launch in interrupted_launches(store, locks)]
         running = [
             launch["launch_id"]
             for launch in store.unfinished()
@@ -604,8 +623,11 @@ def status(ctx: click.Context, output_json: bool) -> None:
                 "started_at": run["started_at"] if run else None,
                 "finished_at": run["finished_at"] if run else loaded.get(key),
                 "error": run["error"] if run else None,
+                "freshness": _freshness(project.assets.get(key), state, loaded.get(key)),
             }
         )
+    if stale:
+        rows = [row for row in rows if row["freshness"] not in {"fresh", "warning", "no_limit"}]
     if output_json:
         click.echo(
             json_envelope(
@@ -619,13 +641,16 @@ def status(ctx: click.Context, output_json: bool) -> None:
             )
         )
         return
+    if stale and not rows:
+        click.echo("No table failed, was never loaded or is past its limit.")
+        return
     width = max([len(row["asset"]) for row in rows] + [5])
-    click.echo(f"{'ASSET':<{width}}  {'STATE':<11}  {'FINISHED':<19}  RUN")
+    click.echo(f"{'ASSET':<{width}}  {'STATE':<11}  {'FINISHED':<19}  {'FRESHNESS':<11}  RUN")
     for row in rows:
         run_id = short_run_id(row["run_id"]) if row["run_id"] else "-"
         click.echo(
             f"{row['asset']:<{width}}  {row['state'] or 'never run':<11}  "
-            f"{_when(row['finished_at']):<19}  {run_id}"
+            f"{_when(row['finished_at']):<19}  {_FRESHNESS_WORDS.get(row['freshness'], '-'):<11}  {run_id}"
         )
     click.echo(
         "\nWorker: running" if worker else "\nWorker: not running (schedules need: phlo worker)"

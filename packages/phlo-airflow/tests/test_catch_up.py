@@ -73,7 +73,7 @@ def variables(monkeypatch, tmp_path):
     return stored
 
 
-def _missed(*days: str, wap: bool = False):
+def _missed(*days: str, wap: bool = False, assets=ASSETS):
     history = {naming.asset_uri("orders"): Events(*days)}
     context: dict = {
         "dag_run": SimpleNamespace(run_after=TICK),
@@ -86,11 +86,12 @@ def _missed(*days: str, wap: bool = False):
     context["inlet_events"] = ByAsset()
     return catch_up.missed_runs(
         CRON,
-        ["orders"],
-        ASSETS,
-        {"orders": "phlo_orders"},
+        [spec.key for spec in assets],
+        assets,
+        {spec.key: f"phlo_{spec.key}" for spec in assets},
         plan=plan_runs,
         trigger=wap_schedules.request_missed_day if wap else catch_up.trigger_missed_day,
+        in_turn=not wap,
         **context,
     )
 
@@ -108,6 +109,17 @@ def test_each_missed_day_gets_a_run_oldest_first_and_once_a_day():
     assert runs[0]["conf"]["assets"] == ["orders"]
     assert len({run["trigger_run_id"] for run in runs}) == 5
     assert _missed("2026-03-05") == []
+
+
+def test_what_the_missed_day_reads_is_loaded_before_it():
+    shops, orders = _asset("shops"), _asset("orders", ("shops",), partitions=DAILY)
+    assets = [shops, orders, _asset("sales", ("orders",))]
+    runs = _missed("2026-03-07", assets=assets)
+    assert [(run["trigger_dag_id"], run["conf"].get("partition")) for run in runs] == [
+        ("phlo_shops", None),
+        ("phlo_orders", "2026-03-08"),
+    ]
+    assert runs[0]["trigger_run_id"].startswith("missed__first__")
 
 
 def test_a_new_project_misses_nothing():

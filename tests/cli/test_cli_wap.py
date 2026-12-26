@@ -145,3 +145,31 @@ def test_a_run_that_waits_for_approval_is_rejected_not_discarded(project: Path) 
     result = CliRunner().invoke(wap_group, ["discard", "run-1", "--yes"])
     assert result.exit_code == 1
     assert "phlo wap reject" in result.output
+
+
+def test_settle_records_what_a_person_found_out(project: Path) -> None:
+    _held(project, "stuck", status="promotion_pending", failure_reason="merge_outcome_unknown")
+    runner = CliRunner()
+    unsaid = runner.invoke(wap_group, ["settle", "stuck", "--reason", "looked", "--yes"])
+    assert unsaid.exit_code == 2
+    assert "--published or --not-published" in unsaid.output
+
+    unsure = runner.invoke(wap_group, ["settle", "stuck", "--published", "--reason", "looked"])
+    assert unsure.exit_code != 0
+    folder = project / ".phlo" / "state" / "wap-settlements"
+    assert not folder.exists()
+
+    settled = runner.invoke(
+        wap_group, ["settle", "stuck", "--published", "--reason", "looked", "--yes", "--json"]
+    )
+    assert settled.exit_code == 0, settled.output
+    assert json.loads(settled.output)["data"]["outcome"] == "published"
+    assert json.loads((folder / "stuck.json").read_text())["reason"] == "looked"
+
+
+def test_settle_refuses_a_run_that_waits_for_nothing(project: Path) -> None:
+    result = CliRunner().invoke(
+        wap_group, ["settle", "run-1", "--not-published", "--reason", "looked", "--yes"]
+    )
+    assert result.exit_code == 1
+    assert "Phlo knows how this run stands" in result.output

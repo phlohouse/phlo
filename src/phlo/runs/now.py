@@ -31,6 +31,7 @@ from phlo.infrastructure.container_activity import ContainerActivity, ContainerD
 from phlo.orchestrators.selection import runs_in_container
 from phlo.runs import journal, normal, recorder, services
 from phlo.runs.diff import _amount, _measure_name, _outside, _was, facts_of
+from phlo.runs.interrupted import note_interrupted
 from phlo.runs.journal import SETTLES_AFTER, SILENT_AFTER, short_run_id
 from phlo.runs.tree import RunTree, build_run_tree
 
@@ -432,6 +433,8 @@ def _runs(
     view.runs_seen = len(runs)
     history, recent = run_history(root, runs, now)
     floor = _stamp(start)
+    # One seen lately has no verdict in its tree, so only those are asked about.
+    note_interrupted([run for run in runs if run.ended_at >= floor])
     for run in runs:
         if run.ended_at < floor:
             continue
@@ -443,6 +446,18 @@ def _runs(
             # No verdict: ask what the services did, which also says whether
             # the container the run was in is gone.
             tree = build_run_tree(run.run_id, _with_services(root, run.run_id))
+            if run.carry_on:
+                view.unusual.append(
+                    Unusual(
+                        at=run.ended_at,
+                        kind="interrupted",
+                        subject=_title(tree),
+                        text="its process ended before it did",
+                        hint=run.carry_on,
+                        run_id=run.run_id,
+                    )
+                )
+                continue
             state = "over" if tree.lost_to else _unfinished(root, run, tree, now, up)
             if state == "running":
                 view.now.append(_running(tree, history, now))

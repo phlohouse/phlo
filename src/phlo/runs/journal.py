@@ -325,6 +325,10 @@ class RunSummary:
     cancelled: bool = False
     # Without a word for so long that a failed step is taken as its end.
     silent: bool = False
+    # Whether the run itself, or what ran it, said how it ended.
+    has_verdict: bool = False
+    # The command that carries on with it, when nothing works on it any more.
+    carry_on: str = ""
     errors: int = 0
     events: int = 0
     private: bool = False
@@ -332,9 +336,11 @@ class RunSummary:
 
     @property
     def status(self) -> str:
-        """``cancelled``, ``failed``, ``ok`` or ``running``."""
+        """``cancelled``, ``failed``, ``interrupted``, ``ok`` or ``running``."""
         if self.cancelled:
             return "cancelled"
+        if self.carry_on:
+            return "interrupted"
         if self.failed and (self.finished or self.silent):
             return "failed"
         return "ok" if self.finished else "running"
@@ -342,7 +348,7 @@ class RunSummary:
     def to_dict(self) -> dict[str, Any]:
         """Plain-data form for ``--json``."""
         plain = {**self.__dict__, "status": self.status}
-        del plain["version"], plain["silent"]
+        del plain["version"], plain["silent"], plain["has_verdict"], plain["carry_on"]
         return {
             **plain,
             "code_version": self.version.mark if self.version else None,
@@ -497,6 +503,8 @@ def list_runs(
     for (run_id, _step), failed in last_step_failed.items():
         if failed:
             runs[run_id].failed = True
+    for run_id in verdicts:
+        runs[run_id].has_verdict = True
     now = datetime.now(UTC)
     for run_id in runs.keys() - verdicts:
         quiet = quiet_for(runs[run_id].ended_at, now)

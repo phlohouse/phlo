@@ -100,7 +100,11 @@ from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
-from phlo_dagster.asset_keys import asset_key_from_string
+from phlo_dagster.asset_keys import (
+    CRON_METADATA,
+    FRESHNESS_METADATA,
+    asset_key_from_string,
+)
 from phlo_dagster.private_run import ASSET_ERRORS_METADATA, run_privately
 
 logger = get_logger(__name__)
@@ -500,7 +504,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         schedules: list[dg.ScheduleDefinition] = []
         cron_specs = [spec for spec in unattended if spec.run and spec.run.cron]
         if wap_enabled:
-            schedules = _wap_cron_schedules(cron_specs)
+            schedules = _wap_cron_schedules(cron_specs, assets_list)
         elif cron_specs:
             sensors.append(
                 dg.AutomationConditionSensorDefinition(
@@ -565,7 +569,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         asset_key = asset_key_from_string(spec.key)
         deps = [asset_key_from_string(dep) for dep in spec.deps]
         required_resources = set(spec.resources)
-        asset_metadata = _convert_metadata(spec.metadata) if spec.metadata else None
+        asset_metadata = _definition_metadata(spec)
 
         name = asset_key.path[-1]
         key_prefix = asset_key.path[:-1] or None
@@ -735,6 +739,16 @@ def _asset_policies(spec: AssetSpec, same_schedule: Collection[str] = ()) -> dic
     }
 
 
+def _definition_metadata(spec: AssetSpec) -> dict[str, dg.MetadataValue] | None:
+    """What the asset declares, and by when it should load, which ``phlo status`` goes by."""
+    metadata = dict(spec.metadata or {})
+    if spec.run is not None and spec.run.freshness_hours:
+        metadata[FRESHNESS_METADATA] = list(spec.run.freshness_hours)
+    if spec.run is not None and spec.run.cron and spec.run.isolated_write is None:
+        metadata[CRON_METADATA] = spec.run.cron
+    return _convert_metadata(metadata) if metadata else None
+
+
 def _freshness_policy(spec: AssetSpec) -> dg.FreshnessPolicy | None:
     if spec.run is None or not spec.run.freshness_hours:
         return None
@@ -781,7 +795,9 @@ def _shared_partitioning(
     return runs + ([(None, unpartitioned, [])] if unpartitioned else [])
 
 
-def _wap_cron_schedules(specs: list[AssetSpec]) -> list[dg.ScheduleDefinition]:
+def _wap_cron_schedules(
+    specs: list[AssetSpec], assets: Sequence[AssetSpec]
+) -> list[dg.ScheduleDefinition]:
     """One WAP schedule per cron, launching its assets as one run.
 
     Assets on the same cron refresh together, so their tick publishes as one
@@ -800,7 +816,7 @@ def _wap_cron_schedules(specs: list[AssetSpec]) -> list[dg.ScheduleDefinition]:
         )
     return [
         build_wap_cron_schedule(
-            cron, keys, partitions_def, partitioned, [by_key[key] for key in partitioned]
+            cron, keys, partitions_def, partitioned, [by_key[key] for key in partitioned], assets
         )
         for cron, members in by_cron.items()
         for partitions_def, keys, partitioned in _shared_partitioning(members)
@@ -897,7 +913,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
             group_name=spec.group,
             kinds=spec.kinds,
             tags=spec.tags,
-            metadata=_convert_metadata(spec.metadata),
+            metadata=_definition_metadata(spec),
             skippable=True,
             freshness_policy=_freshness_policy(spec),
         )

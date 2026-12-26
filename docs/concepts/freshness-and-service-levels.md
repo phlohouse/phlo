@@ -64,7 +64,7 @@ def orders_are_recent():
     return None
 ```
 
-`phlo status` shows how fresh every table is. With [alerts](../guides/send-alerts.md) on, a late table sends you a message.
+`phlo status` shows how fresh every table is, each by its own limit, and `phlo status --stale` shows only the tables that failed, were never loaded or are too old. A table with neither a schedule nor `freshness_hours` is never too old. With [alerts](../guides/send-alerts.md) on, you get a message at the warning and another when the table is late.
 
 ## Promise something
 

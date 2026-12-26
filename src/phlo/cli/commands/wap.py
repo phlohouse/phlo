@@ -4,7 +4,9 @@ Assets declared with ``approve=True`` (or every asset, with
 ``wap.require_approval``) are audited on their WAP candidate and then held.
 ``list`` shows every run that is held or ended unpublished; ``approve`` and ``reject`` record a decision on
 the exact candidate the run is waiting on. The promotion sensor publishes an
-approved run on its next tick and leaves a rejected run unpublished.
+approved run on its next tick and leaves a rejected run unpublished. ``discard``
+deletes a run's staging data, and ``settle`` says whether a run was published when
+phlo cannot tell.
 
 Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 """
@@ -56,6 +58,8 @@ def pending_cmd(output_json: bool = False) -> None:
         stale = " (changed since an earlier approval)" if item["stale"] else ""
         click.echo(f"{item['run_id']}{stale}")
         click.echo(f"  reason:      {item['reason']}")
+        if item["note"]:
+            click.echo(f"  note:        {item['note']}")
         if item["assets"]:
             click.echo(f"  assets:      {', '.join(item['assets'])}")
         if item["staging_ref"]:
@@ -175,3 +179,71 @@ def discard_cmd(
         f"Discard of {run_id} requested as {request['actor']}. Its staging branch and query "
         "catalog are deleted at the next promotion check."
     )
+
+
+@wap_group.command("settle", cls=PhloCommand)
+@click.argument("run_id")
+@click.option(
+    "--published/--not-published",
+    "published",
+    default=None,
+    help="Whether the run's data is in the target branch.",
+)
+@click.option("--reason", required=True, help="How you know; kept with the run's evidence.")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
+@_json_option
+@require_mutation_authorization("wap.settle")
+def settle_cmd(
+    run_id: str,
+    published: bool | None,
+    reason: str,
+    yes: bool = False,
+    output_json: bool = False,
+) -> None:
+    """Say whether a held run was published, when phlo cannot tell.
+
+    For runs held as merge_outcome_unknown, after you looked at the catalog's
+    history, and for runs held as independent_gold_review_required, once a second
+    person has published the branch. This never publishes anything itself. With
+    --published the next promotion check finishes the run and deletes its staging
+    branch. With --not-published the run goes through its checks and approval again.
+    """
+    from phlo.wap_settle import SettleError, request_settlement
+
+    if published is None:
+        raise click.UsageError("Say --published or --not-published.")
+
+    def approve() -> None:
+        if published and not output_json:
+            click.echo(
+                f"This deletes run {run_id}'s staging branch. If its data is not in the target, "
+                "it is lost.",
+                err=True,
+            )
+        question = "was published" if published else "was not published"
+        confirm_action(f"Record that {run_id} {question}?", yes=yes, abort=True)
+
+    try:
+        request = request_settlement(
+            resolve_project_root(),
+            run_id,
+            "published" if published else "not_published",
+            actor=_actor(),
+            reason=reason,
+            approve=approve,
+        )
+    except SettleError as exc:
+        if output_json:
+            click.echo(json_envelope(status="error", errors=[str(exc)]))
+        else:
+            click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    if output_json:
+        click.echo(json_envelope(data=request))
+        return
+    follow = (
+        "It is recorded as published at the next promotion check."
+        if published
+        else "The next promotion check publishes it if its checks and approval still allow it."
+    )
+    click.echo(f"Settled {run_id} as {request['actor']}. {follow}")

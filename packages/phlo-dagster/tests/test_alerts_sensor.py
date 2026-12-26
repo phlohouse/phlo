@@ -145,7 +145,7 @@ def _materialized(instance, key: str, hours_ago: float) -> None:
 @pytest.fixture()
 def dated_assets():
     clear_capabilities("asset")
-    for key, window in (("late", (1, 2)), ("fresh", (1, 24)), ("undated", None)):
+    for key, window in (("late", (1, 2)), ("fresh", (23, 24)), ("undated", None)):
         register_capability(
             "asset",
             AssetSpec(

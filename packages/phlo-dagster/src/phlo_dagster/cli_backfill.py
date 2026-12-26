@@ -56,7 +56,7 @@ from typing import Any
 
 import click
 from phlo.application.discovery import discover_capabilities
-from phlo.cli.backfill import days_to_build
+from phlo.cli.backfill import days_to_build, refuse_timeout_without_wap
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
@@ -259,6 +259,7 @@ def backfill(
     wap_config = load_wap_config()
     if environment is not None and not wap_config.enabled:
         raise click.UsageError("--environment requires WAP to be enabled.")
+    refuse_timeout_without_wap(timeout)
 
     # Display backfill plan
     console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")

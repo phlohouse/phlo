@@ -516,7 +516,7 @@ DECORATOR_TEXT = "@phlo.ingest.dlt(table_name='notes')"
 #     validation_schema=None,
 #     group="weather",
 #     cron="0 */1 * * *",
-#     freshness_hours=(1, 24),
+#     freshness_hours=(26, 48),
 # )
 def helper(partition_date: str) -> None:
     return None
