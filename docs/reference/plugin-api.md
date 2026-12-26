@@ -224,6 +224,7 @@ A table store can also do these jobs. Add the methods, and the feature works wit
 | `TableRevisionStore` | `get_catalog`, `rollback_table` | Reading a table on a branch, and going back to an earlier version |
 | `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md) |
 | `LakeCopyStore` | `create_lake_copy`, `list_lake_copies`, `drop_lake_copy` | [Trying a change to a model](../guides/try-a-model-change.md) on a private copy |
+| `TableFolderStore` | `table_root` | [Rules for people who read the files](auth-and-access.md#what-each-service-does-with-the-rules) in the bucket |
 | `TableRemovalStore` | `drop_table` | Taking back a file that somebody loaded |
 | `DroppedTableStore` | `dropped_tables`, `names_in_use`, `restore_dropped_table` | [Bringing back a dropped table](../guides/maintain-a-table.md#bring-back-a-dropped-table) |
 | `BuildSnapshotStore` | `build_snapshot_marker`, `squash_build_snapshots` | Removing the versions that a build leaves in between |

@@ -147,9 +147,9 @@ Observatory and the API read the two files themselves. `phlo authz sync` copies 
 | Service | What it gets |
 | --- | --- |
 | Postgres | A role such as `phlo_analyst` with the grants, for schemas and tables that are in Postgres. Nobody can sign in as it. Give it to a person with `GRANT phlo_analyst TO ann;`. |
-| MinIO | A group with the role's name, which may read or write the tables' files. Add people to it with `mc admin group add`. Files of Delta tables are not covered. |
+| MinIO | A group with the role's name, which may read or write the tables' files. Add people to it with `mc admin group add`. Tables of each installed table store are covered, such as Iceberg and Delta. With Delta, call no schema `delta`: Iceberg would keep it in the folder of the Delta tables, so a rule for it is refused. |
 | Nessie | A rule for each role. Nessie follows them only with `NESSIE_AUTHZ_ENABLED=true`, once people, Trino and phlo sign in to it. |
-| Trino | Nothing for Iceberg and Delta tables, which take no grants. To hide rows or columns there, use [`access_policies`](access-policies.md#hide-columns-and-rows). |
+| Trino | Nothing, because Trino takes no grants for Iceberg and Delta tables. To hide rows or columns there, use [`access_policies`](access-policies.md#hide-columns-and-rows). |
 
 To take a rule away, delete it from `access/policies.yaml` and run `phlo authz sync` again.
 

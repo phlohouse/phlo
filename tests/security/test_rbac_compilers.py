@@ -664,6 +664,22 @@ class _FakeMinioGovernanceBackend:
         self.revoked.append(policy_id)
 
 
+@pytest.mark.parametrize("compiler", [PostgresCompiler, MinioCompiler])
+def test_unsafe_role_names_are_refused(compiler: type[PostgresCompiler | MinioCompiler]) -> None:
+    rbac = _rbac(
+        [_policy("p1", "dataset.read", "dataset", "a.b", roles=("bad-role",))],
+        roles={"bad-role": {"inherits": []}},
+    )
+    with pytest.raises(ValueError, match="Unsafe role_name"):
+        compiler().compile(rbac, _ctx("any"))
+
+
+def test_postgres_takes_a_wildcard_only_for_the_table() -> None:
+    rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.*.events")])
+    with pytest.raises(ValueError, match="Wildcards only allowed in final segment"):
+        PostgresCompiler().compile(rbac, _ctx("postgres"))
+
+
 class TestMinioCompiler:
     def test_registered(self) -> None:
         assert COMPILER_REGISTRY["minio"] is MinioCompiler
@@ -687,7 +703,50 @@ class TestMinioCompiler:
             "arn:aws:s3:::lake",
             "arn:aws:s3:::lake/warehouse/lake/orders/*",
             "arn:aws:s3:::lake/warehouse/lake/orders_????????-????-????-????-????????????/*",
+            f"arn:aws:s3:::lake/warehouse/lake/orders-{'?' * 32}/*",
         }
+
+    @staticmethod
+    def _opens(resource: str, roots: tuple[str, ...], *paths: str) -> list[bool]:
+        """Whether a rule for ``resource`` lets someone read each of ``paths``."""
+        from phlo_minio.governance import MinioGovernanceBackend
+
+        context = CompilerContext(backend_name="minio", table_roots=roots)
+        [artifact] = MinioCompiler().compile(
+            _rbac([_policy("p1", "dataset.read", "dataset", resource)]), context
+        )
+        backend = MinioGovernanceBackend(runner=_PolicyMcRunner({}, {}))
+        backend.apply_policy(
+            policy=AccessPolicy(
+                policy_id=artifact.name, principal="analyst", table_pattern=artifact.statement
+            )
+        )
+        return [
+            backend.check_access(principal="analyst", table_name=path, action="s3:GetObject")
+            for path in paths
+        ]
+
+    def test_a_rule_covers_the_tables_of_every_store(self) -> None:
+        """Files of Delta tables were left out."""
+        roots = ("s3://lake/warehouse", "s3://lake/warehouse/delta", "s3://my-other.lake")
+        paths = (
+            "lake/warehouse/sales/orders/1",
+            "lake/warehouse/delta/sales/orders/1",
+            "my-other.lake/sales/orders/1",
+            "lake/warehouse/delta/hr/pay/1",
+            "my-other.lake/hr/pay/1",
+        )
+        assert self._opens("sales.*", roots, *paths) == [True] * 3 + [False] * 2
+        assert self._opens("sales.orders", roots, *paths) == [True] * 3 + [False] * 2
+        assert self._opens("*", roots, *paths) == [True] * 5
+
+    @pytest.mark.parametrize("resource", ["delta.*", "delta.hr", "d*"])
+    def test_a_rule_never_opens_the_folder_of_another_store(self, resource: str) -> None:
+        """Iceberg's schema `delta` would be the folder with everybody's Delta tables."""
+        nested = ("s3://lake/warehouse", "s3://lake/warehouse/delta")
+        with pytest.raises(ValueError, match="would also open the tables in"):
+            self._opens(resource, nested)
+        assert self._opens(resource, nested[:1], "lake/warehouse/delta/hr/1") == [True]
 
     def test_compiled_grant_can_verify_object_access_with_conditional_bucket_listing(self) -> None:
         from phlo_minio.governance import MinioGovernanceBackend

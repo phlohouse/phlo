@@ -7,7 +7,6 @@ action coverage fails here instead of silently redefining the expectation.
 
 from __future__ import annotations
 
-from phlo.rbac.compiler import TrinoCompiler
 from phlo.rbac.models import CANONICAL_ACTIONS
 from phlo.rbac.registry import COMPILER_REGISTRY
 
@@ -38,14 +37,6 @@ def _compiled_actions() -> set[str]:
 def test_compiled_actions_match_the_documented_contract():
     """Compiler-backed coverage must equal the pinned golden action set."""
     assert _compiled_actions() == GOLDEN_COMPILED_ACTIONS
-
-
-GOLDEN_TRINO_ACTIONS = frozenset({"dataset.query", "dataset.read"})
-
-
-def test_trino_declared_mapping_matches_the_documented_contract():
-    """Trino's declared ACTION_MAPPING must cover exactly its own action set."""
-    assert frozenset(TrinoCompiler.ACTION_MAPPING) == GOLDEN_TRINO_ACTIONS
 
 
 def test_compiler_registry_not_empty():

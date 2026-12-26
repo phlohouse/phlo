@@ -239,6 +239,18 @@ class TableInventory(Protocol):
 
 
 @runtime_checkable
+class TableFolderStore(Protocol):
+    """Optional table-store capability: a table's files are in ``<root>/<schema>/<table>``.
+
+    ``phlo authz sync`` opens those folders to the people whom a rule about the table names.
+    """
+
+    def table_root(self) -> str:
+        """Return the folder that holds the schemas, as a URL such as ``s3://lake/warehouse``."""
+        ...
+
+
+@runtime_checkable
 class TableSizeStore(Protocol):
     """Optional table-store capability to say what tables take up, and join small files."""
 
@@ -1195,11 +1207,9 @@ class CatalogScanner(Protocol):
 class GovernanceBackend(Protocol):
     """Protocol for governance providers (access control, masking, policies).
 
-    Three more methods are optional. ``takes_no_rules()`` says why the service cannot
-    hold rules at all. ``not_here(resource)`` says that it has no such schema or
-    table, so that a rule about it belongs to another service. Both return None
-    otherwise. ``left_to_do()`` lists what someone still has to do before changed
-    rules count.
+    Two more methods are optional. ``not_here(resource)`` says that the service has no
+    such schema or table, so that a rule about it belongs to another service, or returns
+    None. ``left_to_do()`` lists what someone still has to do before changed rules count.
     """
 
     def list_policies(self, *, table_name: str | None = None) -> list[dict[str, Any]]:

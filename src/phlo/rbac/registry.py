@@ -1,16 +1,18 @@
 """Registry of governance backend compilers.
 
-Owns the backend-name to compiler-class mapping. It sits above both
-``phlo.rbac.compiler`` (base classes and the Trino compiler) and
-``phlo.rbac.compilers`` (the other blessed backends), so neither module has
-to import the other in both directions.
+Owns the backend-name to compiler-class mapping.
 """
 
 from __future__ import annotations
 
 from phlo.capabilities.interfaces import GovernanceBackend
-from phlo.rbac.compiler import GovernanceCompiler, TrinoCompiler
-from phlo.rbac.compilers import MinioCompiler, NessieCompiler, PostgresCompiler
+from phlo.rbac.compiler import GovernanceCompiler
+from phlo.rbac.compilers import (
+    MinioCompiler,
+    NessieCompiler,
+    PostgresCompiler,
+    TrinoCompiler,
+)
 
 COMPILER_REGISTRY: dict[str, type[GovernanceCompiler]] = {
     "trino": TrinoCompiler,

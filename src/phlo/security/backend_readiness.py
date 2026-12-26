@@ -41,7 +41,7 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
     a verified match yields ``passed``.
     """
     from phlo.capabilities.resolver import resolve_capability
-    from phlo.rbac.compiler import CompilerContext
+    from phlo.rbac.compiler import project_context
     from phlo.rbac.registry import get_compiler
     from phlo.security.validation import _project_rbac_loader
 
@@ -76,7 +76,6 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
                 ),
                 evidence_source="governance backend",
             )
-    context = CompilerContext(backend_name=backend_name)
 
     def _unobservable(exc: Exception) -> BackendReadinessResult:
         return BackendReadinessResult(
@@ -88,6 +87,7 @@ def observe_policy_convergence(backend_name: str) -> BackendReadinessResult | No
         )
 
     try:
+        context = project_context(backend_name)
         current = compiler.read_current_state(context)
     except Exception as exc:
         return _unobservable(exc)

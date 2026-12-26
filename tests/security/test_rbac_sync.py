@@ -8,12 +8,11 @@ reported rather than raised, and unknown backends are refused.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import cast
+from types import SimpleNamespace
 
 import pytest
 
-from phlo.capabilities.interfaces import GovernanceBackend
-from phlo.rbac.compiler import CompilerContext, GovernanceCompiler
+from phlo.rbac.compiler import CompilerContext, GovernanceCompiler, project_context
 from phlo.rbac.models import (
     BackendArtifact,
     CanonicalRBAC,
@@ -231,30 +230,21 @@ def test_verify_records_failed_backend_as_out_of_sync() -> None:
     assert "inspection timed out" in (result["fake"].error or "")
 
 
-class _WithoutGrants:
-    """A service that holds no rules at all."""
-
-    def takes_no_rules(self) -> str:
-        return "it takes no grants"
-
-
 def test_a_service_that_takes_no_rules_is_a_note_unless_it_was_named(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A lake's Trino refused every grant, so the documented rule never synced."""
-    compiler = _FakeCompiler(plan_error=RuntimeError("planned"))
-    compiler._backend = cast(GovernanceBackend, _WithoutGrants())
-    ctrl = SyncController(loader=_FakeLoader(_make_rbac()), compilers={"trino": compiler})
+    ctrl = SyncController(loader=_FakeLoader(_make_rbac()))
     monkeypatch.setattr(ctrl, "_present", lambda: ["trino"])
 
     synced, verified = ctrl.sync()["trino"], ctrl.verify()["trino"]
-    assert (synced.success, synced.notes) == (True, ("it takes no grants",))
-    assert (verified.in_sync, verified.notes) == (True, ("it takes no grants",))
-    assert not ctrl.plan()["trino"].errors
+    assert synced.success and verified.in_sync and not ctrl.plan()["trino"].errors
+    assert "takes no grants" in synced.notes[0]
+    assert "access_policies" in verified.notes[0]
 
     assert not ctrl.sync(backends=["trino"])["trino"].success
     assert not ctrl.verify(backends=["trino"])["trino"].in_sync
-    assert ctrl.plan(backends=["trino"])["trino"].errors == ("it takes no grants",)
+    assert "takes no grants" in ctrl.plan(backends=["trino"])["trino"].errors[0]
 
 
 def test_only_services_that_the_project_runs_are_synced(
@@ -286,6 +276,25 @@ def test_a_service_whose_package_did_not_load_is_not_in_sync(
     ctrl = SyncController(loader=_FakeLoader(_make_rbac()))
     assert not ctrl.verify()["postgres"].in_sync
     assert not ctrl.sync()["postgres"].success
+
+
+def test_rules_name_the_folder_of_every_table_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Delta tables have a folder of their own, which no rule for MinIO named."""
+
+    class Store:
+        def __init__(self, root: str) -> None:
+            self.root = root
+
+        def table_root(self) -> str:
+            return self.root
+
+    roots = ["s3://lake/warehouse", "s3a://lake/warehouse/delta/", "/srv/lake", "gs://other/lake"]
+    specs = [SimpleNamespace(provider=store) for store in [*map(Store, roots), object()]]
+    monkeypatch.setattr("phlo.capabilities.registry.CapabilityRegistry.list", lambda *_: specs)
+    assert project_context("minio").table_roots == (
+        "s3://lake/warehouse",
+        "s3://lake/warehouse/delta",
+    )
 
 
 def test_list_available_backends(monkeypatch: pytest.MonkeyPatch) -> None:

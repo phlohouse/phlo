@@ -144,6 +144,10 @@ class DuckLakeResource:
             self.settings.prepare_local_paths()
         return lake_attachment(self.settings, read_only=read_only)
 
+    def table_root(self) -> str:
+        """Return the folder that holds the schemas (``TableFolderStore``)."""
+        return self.settings.data_path()
+
     # -- Private copies (LakeCopyStore) ------------------------------------
 
     def create_lake_copy(self, ref: str, *, source: str) -> None:

@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from phlo.logging import get_logger
-from phlo.rbac.compiler import CompilerContext, GovernanceCompiler
+from phlo.rbac.compiler import GovernanceCompiler, project_context
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.models import (
     CanonicalRBAC,
@@ -70,9 +70,9 @@ class SyncController:
 
         for backend_name in target_backends:
             compiler = self._get_or_create_compiler(backend_name)
-            context = CompilerContext(backend_name=backend_name)
 
             try:
+                context = project_context(backend_name)
                 refused = compiler.takes_no_rules()
                 if refused:
                     plans[backend_name] = SyncPlan(
@@ -121,9 +121,9 @@ class SyncController:
 
         for backend_name in target_backends:
             compiler = self._get_or_create_compiler(backend_name)
-            context = CompilerContext(backend_name=backend_name)
 
             try:
+                context = project_context(backend_name)
                 refused = compiler.takes_no_rules()
                 if refused:
                     results[backend_name] = SyncResult(
@@ -202,9 +202,9 @@ class SyncController:
 
         for backend_name in target_backends:
             compiler = self._get_or_create_compiler(backend_name)
-            context = CompilerContext(backend_name=backend_name)
 
             try:
+                context = project_context(backend_name)
                 refused = compiler.takes_no_rules()
                 if refused:
                     results[backend_name] = VerifyResult(

@@ -940,6 +940,10 @@ class IcebergResource:
 
         return duckdb_attachment(get_settings(), ref=self.ref)
 
+    def table_root(self) -> str:
+        """Return the folder that holds the schemas (``TableFolderStore``)."""
+        return get_settings().warehouse_path
+
     def list_tables(self, *, namespace: str, ref: str) -> list[str]:
         """List fully qualified tables through the provider's catalog."""
         tables = self.get_catalog(override_ref=ref).list_tables(namespace)
