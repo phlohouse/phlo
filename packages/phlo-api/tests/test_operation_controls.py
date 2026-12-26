@@ -469,6 +469,17 @@ def test_failed_resolution_remains_non_reinvokable(monkeypatch, tmp_path: Path) 
             execute=lambda: {"should": "not run"},
         )
 
+    # Another opinion later does not open the operation again.
+    with pytest.raises(ValueError, match="only pending or unknown"):
+        resolve_idempotency_claim(
+            idempotency_key="failed-resolution",
+            operation="cancel_run",
+            target="run-failed",
+            resolution="safe_to_retry",
+            resolved_by="operator@example.test",
+            evidence={"provider_lookup": "not found"},
+        )
+
 
 def test_resolution_is_idempotent_across_processes(monkeypatch, tmp_path: Path) -> None:
     """Concurrent reconcilers record one resolution and permit one new claim."""
@@ -802,6 +813,13 @@ def test_local_rate_limit_capacity_preserves_live_limits_and_expires(monkeypatch
         clock[0] += 60.001
         controls.enforce_rate_limit("overflow", "bounded")
         assert len(controls._RATE_LIMITS) == 1
+        # Somebody who never pauses for a minute gets each place back after a minute.
+        monkeypatch.setenv("PHLO_API_RATE_LIMIT_MUTATION", "2")
+        for wait in (0, 40, 40, 40):
+            clock[0] += wait
+            controls.enforce_rate_limit("steady", "bounded")
+        with pytest.raises(HTTPException):
+            controls.enforce_rate_limit("steady", "bounded")
     finally:
         controls._RATE_LIMITS.clear()
 

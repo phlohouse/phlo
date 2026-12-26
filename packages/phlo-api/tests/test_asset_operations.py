@@ -215,6 +215,37 @@ def test_plan_backfill_uses_real_partition_configs_and_downstream_selection(oper
     assert calls[0][1]["idempotency_key"] != calls[1][1]["idempotency_key"]
 
 
+@pytest.mark.parametrize("runs", [2, 3], ids=["the last run", "a run before the last"])
+def test_a_plan_of_which_a_run_was_refused_is_not_reported_as_accepted(
+    operations, monkeypatch, runs
+):
+    http, *_ = operations
+    until = f"2026-09-{25 + runs}T00:00:00Z"
+    asked = []
+
+    class RefusesTheSecond:
+        async def materialize_asset(self, _asset, request):
+            asked.append(request["partition_key"])
+            if len(asked) == 2:
+                return {"accepted": False, "message": "The queue is full."}
+            return {"accepted": True, "run_id": f"run-{len(asked)}"}
+
+    monkeypatch.setattr(
+        orchestrator_operations, "resolve_orchestrator_operations", lambda: RefusesTheSecond()
+    )
+    plan = estimate(http, to_time=until).json()
+    assert len(plan["partition_keys"]) == runs
+    response = http.post(
+        "/api/v1/assets/warehouse/orders/materialize?env=prod",
+        json=action(plan["plan_hash"], to_time=until),
+    )
+
+    result = response.json()["result"]
+    assert result["accepted"] is False
+    assert result["run_ids"] == ["run-1"]  # So that somebody can find what did start.
+    assert asked == plan["partition_keys"][:2]
+
+
 def test_a_backfill_reaches_the_oldest_partition_and_says_which_there_are(operations, monkeypatch):
     http, _, _, nodes = operations
     monkeypatch.setattr(v1_assets, "_PARTITIONS_AT_ONCE", 100)
