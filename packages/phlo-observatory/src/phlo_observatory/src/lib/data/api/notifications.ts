@@ -1,10 +1,20 @@
-/** Loads actor-scoped incident notifications and personal read receipts. */
+/** Loads what someone should know about, failed loads and incidents, and keeps what they read. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { failureReasonSchema } from './activity'
 import { environmentSchema, phloApi } from './client'
 
 const viewSchema = z.enum(['for_you', 'watching', 'all'])
-const itemSchema = z.object({
+const failedLoadSchema = z.object({
+  type: z.literal('failed_load'),
+  id: z.string(),
+  reason: failureReasonSchema,
+  /** Since when it stops something without a break. */
+  occurred_at: z.string(),
+  read: z.boolean(),
+})
+const incidentSchema = z.object({
+  type: z.literal('incident'),
   id: z.string(),
   incident_id: z.string(),
   title: z.string(),
@@ -16,14 +26,23 @@ const itemSchema = z.object({
   occurred_at: z.string(),
   read: z.boolean(),
 })
+const itemSchema = z.discriminatedUnion('type', [
+  failedLoadSchema,
+  incidentSchema,
+])
 const pageSchema = z.object({
   env: environmentSchema,
   view: viewSchema,
+  observed_at: z.string(),
   items: z.array(itemSchema),
+  /** False when the runs could not be read, so failed loads may be missing. */
+  loads_known: z.boolean(),
   unread: z.number().int().nonnegative(),
   truncated: z.boolean(),
   next_cursor: z.string().nullable().optional(),
 })
+export type FailedLoadItem = z.infer<typeof failedLoadSchema>
+export type IncidentItem = z.infer<typeof incidentSchema>
 export type NotificationItem = z.infer<typeof itemSchema>
 export type NotificationPage = z.infer<typeof pageSchema>
 export type NotificationView = z.infer<typeof viewSchema>
@@ -34,15 +53,26 @@ export const getNotifications = createServerFn({ method: 'GET' })
       view: viewSchema.default('for_you'),
       after: z.string().optional(),
       unread_only: z.boolean().optional(),
+      /** The teams that someone chose as theirs. */
+      teams: z.array(z.string()).max(100).optional(),
+      limit: z.number().int().min(1).max(100).default(100),
     }),
   )
-  .handler(({ data }) =>
-    phloApi(
-      `/api/v1/notifications?${new URLSearchParams({ env: data.env, view: data.view, limit: '100', ...(data.after ? { after: data.after } : {}), ...(data.unread_only ? { unread_only: 'true' } : {}) })}`,
-      pageSchema,
-      { env: data.env },
-    ),
-  )
+  .handler(({ data }) => {
+    const params = new URLSearchParams({
+      env: data.env,
+      view: data.view,
+      limit: String(data.limit),
+      ...(data.after ? { after: data.after } : {}),
+      ...(data.unread_only ? { unread_only: 'true' } : {}),
+    })
+    for (const team of data.teams ?? []) params.append('team', team)
+    return phloApi(`/api/v1/notifications?${params}`, pageSchema, {
+      env: data.env,
+      // The first look at a week of runs can take a while.
+      timeoutMs: 30_000,
+    })
+  })
 export const markNotificationsRead = createServerFn({ method: 'POST' })
   .validator(
     z.object({

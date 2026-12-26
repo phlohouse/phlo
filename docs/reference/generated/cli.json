@@ -1,5 +1,5 @@
 {
-  "command_count": 304,
+  "command_count": 305,
   "commands": [
     {
       "capabilities": {
@@ -2058,6 +2058,45 @@
       "kind": "command",
       "package": "phlo",
       "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup tables",
+      "description": "List the tables in a backup.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "backup",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
         {
           "default": false,
           "envvar": null,
@@ -11371,6 +11410,38 @@
           "nargs": 1,
           "options": [
             "--to"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Restore only this table, as schema.table, and leave everything else running. Repeat it for more tables.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "tables",
+          "nargs": 1,
+          "options": [
+            "--table"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "With --table: put the backup's table beside the one of now, under this name.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "as_name",
+          "nargs": 1,
+          "options": [
+            "--as"
           ],
           "required": false,
           "secondary_options": [],

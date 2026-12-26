@@ -23,6 +23,7 @@ from phlo.config.env import use_project_root
 from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.config.project_database import project_database_url
 from phlo.exceptions import PhloConfigError
+from phlo.plugins.stack_hosts import is_stack_host
 from pydantic import Field, PrivateAttr, SecretStr, field_validator
 
 # DuckLake metadata backends and the DuckDB extension each needs.
@@ -39,6 +40,10 @@ _PROJECT_DATABASE_SCHEMA = "ducklake"
 # Data path URL schemes DuckDB reaches through its httpfs S3 client.
 S3_SCHEMES = frozenset({"s3", "s3a", "s3n"})
 URL_STYLES = frozenset({"path", "vhost"})
+
+
+# The server in a database's location: host=NAME, or postgresql://user:password@NAME:5432/db.
+_DATABASE_HOST = re.compile(r"\bhost\s*=\s*'?([^\s';]+)|://(?:[^/@]*@)?([^/:?]+)")
 
 
 class DuckLakeSettings(BaseConfig):
@@ -178,6 +183,18 @@ class DuckLakeSettings(BaseConfig):
     def in_project_database(self) -> bool:
         """Whether the catalogue is in the project's own PostgreSQL."""
         return self.ducklake_catalog.strip().lower() == "postgres"
+
+    def outside_catalog(self) -> str | None:
+        """Where the catalogue is, when that is no file or database of the project."""
+        if self.in_project_database:
+            return None
+        backend, location = self.catalog()
+        if self.catalog_is_local_file():
+            inside = self._root() in Path(location).parents
+            return None if inside else f"the {backend} file {location}"
+        found = _DATABASE_HOST.search(location)
+        host = (found.group(1) or found.group(2)) if found else ""
+        return None if is_stack_host(host) else f"the {backend} database {host}".strip()
 
     def metadata_schema(self) -> str:
         """Return the catalogue schema DuckLake keeps its tables in, or "" for the default.

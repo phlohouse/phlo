@@ -172,3 +172,16 @@ def test_a_database_that_exists_already_is_no_problem(tmp_path, monkeypatch) -> 
 def test_a_server_without_a_password_is_refused(tmp_path) -> None:
     with pytest.raises(native.NativePostgresError, match="POSTGRES_PASSWORD is empty"):
         native.prepare(tmp_path / "data", "phlo", "", "phlo")
+
+
+def test_a_restored_folder_is_closed_to_others_again(tmp_path, monkeypatch) -> None:
+    data = tmp_path / "postgres"
+    data.mkdir()
+    (data / "PG_VERSION").write_text("18")
+    monkeypatch.setattr(native, "_unprivileged", dict)
+    monkeypatch.setattr(native, "_apply_settings", lambda *_args: None)
+    monkeypatch.setattr(native, "binary", lambda name: Path(name))
+    for before, after in ((0o755, 0o700), (0o750, 0o750)):
+        data.chmod(before)
+        native.prepare(data, "phlo", "secret", "phlo")
+        assert data.stat().st_mode & 0o777 == after

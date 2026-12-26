@@ -16,6 +16,9 @@
 | `phlo backup verify BACKUP [--remote] [--json]` | Check a set's manifest and every file digest. With `--remote`, a set that is not local is downloaded first. Exits `1` when the set fails. |
 | `phlo restore BACKUP [--remote]` | Verify the set and describe what a restore would replace. Changes nothing. |
 | `phlo restore BACKUP --confirm BACKUP_ID [--remote] [--no-restart] [--json]` | Replace the project's state with the set. Requires mutation authorisation for `restore`. |
+| `phlo restore BACKUP --table SCHEMA.TABLE [--as SCHEMA.NAME] [--remote]` | Describe what bringing back that table would replace. `--table` can be repeated. Changes nothing. |
+| `phlo restore BACKUP --table SCHEMA.TABLE [--as SCHEMA.NAME] --confirm BACKUP_ID [--keep-current] [--remote] [--json]` | [Bring back single tables](#single-tables) while the project runs. Requires mutation authorisation for `restore`. |
+| `phlo backup tables BACKUP [--json]` | List the tables in a set. |
 | `phlo restore --to TIME [--service NAME]` | Describe a point-in-time recovery of PostgreSQL: the base backup it would start from. Changes nothing. |
 | `phlo restore --to TIME --confirm BASE_ID [--service NAME] [--no-restart] [--json]` | Recover PostgreSQL's databases to `TIME` (ISO 8601; UTC when no offset is given). |
 
@@ -75,7 +78,7 @@ A per-project lock at `.phlo/backup.lock` stops two backups or restores of one p
 
 The set is written to a hidden `.<id>.partial` directory and renamed into place only after every part succeeds, so an interrupted backup never looks complete. Directories are mode `0700` and files `0600`, because the set holds secrets. `--target` writes the set under another directory instead.
 
-`manifest.json` records the format (`phlo-backup`, version `1`), backup id, creation time, reason, Compose project name, installed Phlo package versions, the image of every service, the services that were running, per-part evidence (row counts per table, volume content digests, captured paths) and the size and SHA-256 of every file.
+`manifest.json` records the format (`phlo-backup`, version `1`), backup id, creation time, reason, Compose project name, installed Phlo package versions, the image of every service, the services that were running, the names of the tables in the table store (`tables`, null when they could not be read), per-part evidence (row counts per table, volume content digests, captured paths) and the size and SHA-256 of every file.
 
 ## Verification
 
@@ -105,6 +108,30 @@ Restore is in place. PostgreSQL ends up holding exactly the backed-up databases,
 If any step fails, services are left stopped and the error says so. Run the same restore again after fixing the cause; each run replaces everything from the set. If reconciliation finds a mismatch, the restore fails and PostgreSQL is stopped.
 
 The PostgreSQL dumps are logical, so a set restores onto the same or a newer PostgreSQL major version. Volume archives are byte copies, so restore them with the same object-store image the backup recorded.
+
+## Single tables
+
+`phlo restore --table` leaves the project running and changes only the named tables. It runs in this order:
+
+1. Verify the set and require `--confirm` to equal its backup id. Check that the set has the tables, and that the table store can take them in.
+2. Open the set beside the project, in `.phlo/backups/.table-restore/`. A project with containers gets a second Compose project, `<project>-table-restore`, with new volumes, a network of its own and no published ports. It holds PostgreSQL and the services with the label `phlo.backup.tables: "true"`, and runs on the images of now. A project without containers gets a folder, and processes on free ports for the services that hold tables.
+3. Export the tables from there to Parquet files, in a container of the service that runs the project's work.
+4. Import them with the project's own table store, in one step per table: readers see the old table or the new one. Compare the row count and the values of every column.
+5. Remove the copy. This also happens when a step fails or somebody stops the command.
+
+The import takes over the columns of then. What was loaded later is gone from the table, and those loads still count as done. On Iceberg, DuckLake and Delta the rows that were replaced stay in the table's history, or among the [dropped tables](../guides/maintain-a-table.md) when its columns were different, until maintenance removes them. ClickHouse keeps no history, so use `--keep-current` there if you may want them back.
+
+| Limit | Reason |
+| --- | --- |
+| The table store must implement `TableTransferStore` | Iceberg, DuckLake, Delta and ClickHouse do |
+| A backup from before a service was added does not have that service's tables | The copy leaves the service out, and says so |
+| Tables outside the project, such as a Delta warehouse in your own bucket or a ClickHouse server elsewhere | They are not in the set. A store says so with [`OutsideTableStore`](plugin-api.md) |
+| Iceberg and DuckLake with data files in your own bucket | Works while the files of then are still in the bucket: the catalogue in the set says which they are |
+| Not with `audit.protect_main` | It allows no direct changes to published tables, and this is one. Restore the whole set |
+| ClickHouse columns of the types `Variant` and `Dynamic` | A file cannot hold their values without changing them |
+| A project whose orchestrator has no container to run commands in | Restore the whole set |
+
+Free disk space for the unpacked set is checked before anything is written. A set made before phlo kept the list of tables is opened in the same way when `phlo backup tables` asks for it.
 
 ## Off-host copies
 

@@ -45,12 +45,22 @@ export function BackupPane({
                 Check
               </Button>
               {usable ? (
-                <Button
-                  variant="outline"
-                  onClick={() => onAsk({ what: 'restore', backup })}
-                >
-                  Go back
-                </Button>
+                <>
+                  {backup.tables?.length === 0 ? null : (
+                    <Button
+                      variant="outline"
+                      onClick={() => onAsk({ what: 'table', backup })}
+                    >
+                      Get one table
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() => onAsk({ what: 'restore', backup })}
+                  >
+                    Go back
+                  </Button>
+                </>
               ) : null}
             </>
           ) : null
@@ -71,6 +81,9 @@ export function BackupPane({
             'Size',
             backup.size_bytes ? memory(backup.size_bytes, null) : 'Not known',
           ],
+          ...(backup.tables
+            ? [['Tables', String(backup.tables.length)] as [string, string]]
+            : []),
           ['Made by', `phlo ${backup.phlo_version ?? ''}`],
           ['Made', when],
         ]}

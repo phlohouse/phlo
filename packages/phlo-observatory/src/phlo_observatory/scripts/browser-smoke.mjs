@@ -97,6 +97,15 @@ async function findTable() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
+/** The bell says that something is unread, and its list says why loads fail. */
+async function readNotifications() {
+  await browser('wait', '[aria-label="Notifications, some unread"]')
+  await browser('click', '[data-check="notifications"]')
+  await browser('wait', '--text', 'See what to check')
+  await capture('01g2-notifications')
+  await browser('press', 'Escape')
+}
+
 /** From a file to a table, and on to the row that stops the next load. */
 async function makeTable() {
   const press = (name) =>
@@ -400,6 +409,7 @@ try {
   await capture('01-startup')
   await followFailure()
   await findTable()
+  await readNotifications()
   await makeTable()
   await changeModel()
   await lookAfter()

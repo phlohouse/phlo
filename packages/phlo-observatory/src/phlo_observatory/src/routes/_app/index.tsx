@@ -10,6 +10,7 @@ import { homeTitle, homeView } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
 import { isRetrying, isStanding, missingWords, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
+import { chooseTeams, useChosenTeams } from '@/lib/teams'
 import { servicesNow, troubled } from '@/lib/services'
 import { linesOf, runningShort } from '@/lib/system-health'
 import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
@@ -88,11 +89,6 @@ export const Route = createFileRoute('/_app/')({
   head: () => ({ meta: [{ title: 'Home · phlo' }] }),
   component: HomePage,
 })
-
-const parseTeams = (stored: unknown) =>
-  Array.isArray(stored)
-    ? stored.filter((team): team is string => typeof team === 'string')
-    : []
 
 function HomePage() {
   const { env, activity, services, health, workspaceFeatures } =
@@ -189,7 +185,7 @@ function NewProject({
 
 /** Whose tables Home is about, as this browser remembers it. */
 function useTeams(env: Env, activity: Activity) {
-  const saved = useRemembered(`phlo:teams:${env}`, parseTeams)
+  const saved = useChosenTeams(env)
   const only = useRemembered(`phlo:only-mine:${env}`, (value) => value === true)
   const known = activity.tables.teams.map((row) => row.team)
   const chosen = saved.filter((team) => known.includes(team))
@@ -833,8 +829,8 @@ function TeamChoice({
               key={team}
               aria-pressed={on}
               onClick={() =>
-                remember(
-                  `phlo:teams:${env}`,
+                chooseTeams(
+                  env,
                   on
                     ? chosen.filter((item) => item !== team)
                     : [...chosen, team],

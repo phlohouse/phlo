@@ -395,6 +395,7 @@ def run_job(
     *,
     progress: Progress = lambda _message: None,
     services: ProjectServices | None = None,
+    tables: Callable[[], list[str] | None] = lambda: None,
 ) -> dict[str, Any]:
     """One scheduled run: create, upload, prune; always records the outcome.
 
@@ -418,6 +419,7 @@ def run_job(
             progress=progress,
             online=config.online,
             services=services,
+            tables=tables,
         )
         record["backup_id"] = result.backup_id
         record["mode"] = result.manifest.get("mode")

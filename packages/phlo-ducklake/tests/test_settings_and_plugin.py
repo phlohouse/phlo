@@ -39,6 +39,30 @@ def test_catalog_backends(tmp_path: Path) -> None:
         _settings(tmp_path, ducklake_catalog="oracle:x").catalog()
 
 
+@pytest.mark.parametrize(
+    ("catalog", "outside"),
+    [
+        ("sqlite:lake/meta.sqlite", None),
+        ("duckdb:lake/meta.duckdb", None),
+        ("duckdb:/srv/meta.duckdb", "the duckdb file /srv/meta.duckdb"),
+        ("postgres:host=localhost dbname=lake", None),
+        (
+            "postgres:host=db.example.com password=x dbname=lake",
+            "the postgres database db.example.com",
+        ),
+        (
+            "postgres:postgresql://me:p%40x@db.example.com:5432/lake",
+            "the postgres database db.example.com",
+        ),
+        ("postgres:dbname=lake", "the postgres database"),
+    ],
+)
+def test_a_catalogue_elsewhere_is_in_no_backup(
+    tmp_path: Path, catalog: str, outside: str | None
+) -> None:
+    assert _settings(tmp_path, ducklake_catalog=catalog).outside_catalog() == outside
+
+
 def test_provider_registers_table_store_catalog_and_scanner() -> None:
     provider = DuckLakeResourceProvider()
     assert [spec.name for spec in provider.get_table_stores()] == ["ducklake"]

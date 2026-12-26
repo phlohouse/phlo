@@ -13,6 +13,8 @@ const backupSchema = z.object({
   size_bytes: z.number().nullish(),
   // Whether phlo.yaml and access/ are in it. Not said of one that cannot be read.
   has_settings: z.boolean().optional(),
+  // Null when they could not be read then, or phlo did not keep the list yet.
+  tables: z.array(z.string()).nullish(),
   checked: z
     .object({
       at: z.string(),
