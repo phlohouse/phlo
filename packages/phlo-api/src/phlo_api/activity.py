@@ -13,6 +13,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from itertools import chain
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -329,6 +330,20 @@ class Scene:
     last_worked: dict[str, datetime] = field(default_factory=dict)
     # What failed and is no longer in the project, by the id of the reason.
     gone: Counter[str] = field(default_factory=Counter)
+    # Since when each reason stops something without a break, by its id.
+    began: dict[str, datetime] = field(default_factory=dict)
+
+    def stands(self, reason_id: str) -> bool:
+        """Whether a reason still stops a table or a job."""
+        its_jobs = (stop for stop in self.jobs.values() if stop.reason.id == reason_id)
+        return any(
+            stop.state not in OVER for stop in chain(self.parts[reason_id].values(), its_jobs)
+        )
+
+    def note_failure(self, reason: Reason, seen: SeenRun) -> None:
+        """Remember when a reason began to stop things. A failure while it does is no news."""
+        if not self.stands(reason.id):
+            self.began[reason.id] = seen.moment
 
     def part(self, seen: SeenRun, asset: str) -> Part:
         """What a run was to load of a table."""
@@ -656,6 +671,7 @@ Current = dict[str, dict[Part, Stop]]
 
 def _stop(scene: Scene, current: Current, part: Part, stop: Stop) -> None:
     """Note that a load failed, or had no turn. What it failed for before is over by that."""
+    scene.note_failure(stop.reason, stop.seen)
     for stops in scene.parts.values():
         if (earlier := stops.get(part)) is not None:
             earlier.state = "replaced"
@@ -685,6 +701,7 @@ def _follow(scene: Scene) -> None:
         for asset, reason in seen.reasons.items():
             _stop(scene, current, scene.part(seen, asset), Stop(reason, seen, "failed"))
         if seen.job_reason is not None:
+            scene.note_failure(seen.job_reason, seen)
             scene.jobs[seen.run.job_id] = Stop(seen.job_reason, seen, "failed")
         elif seen.state == "worked" and seen.run.job_id in scene.jobs:
             scene.jobs[seen.run.job_id].state = "recovered"

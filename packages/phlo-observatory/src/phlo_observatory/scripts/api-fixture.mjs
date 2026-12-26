@@ -1127,6 +1127,24 @@ export function startApiFixture({
       '/api/v1/layers': page,
       '/api/v1/runs': page,
       '/api/v1/incidents': page,
+      '/api/v1/notifications': {
+        env,
+        view: url.searchParams.get('view') ?? 'for_you',
+        observed_at: new Date().toISOString(),
+        items: [
+          {
+            type: 'failed_load',
+            id: 'load:0123456789ab:1',
+            reason: failure,
+            occurred_at: failedAt,
+            read: false,
+          },
+        ],
+        loads_known: true,
+        unread: 1,
+        truncated: false,
+        next_cursor: null,
+      },
       '/api/v1/assets': page,
       '/api/v1/jobs': page,
       '/api/v1/query/catalog': {

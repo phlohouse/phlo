@@ -1,7 +1,6 @@
-/** Displays real incident events with durable actor-owned read state. */
+/** The list behind the bell: loads that fail, and what happened to incidents. */
 import * as React from 'react'
-import { Link } from '@tanstack/react-router'
-import { BellIcon, CheckIcon, ClockIcon, RefreshCwIcon } from 'lucide-react'
+import { BellIcon, RefreshCwIcon } from 'lucide-react'
 import {
   getNotifications,
   markNotificationsRead,
@@ -13,14 +12,14 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { dayAndClock, useTimeZone } from '@/lib/time'
-import { eventName } from '@/components/incidents/events'
+import { useChosenTeams } from '@/lib/teams'
+import { useRead } from '@/lib/use-read'
+import { NotificationRow } from '@/components/notifications/row'
 import { Badge } from '@/components/ui/badge'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { CheckLine } from '@/components/ui/checkbox'
 import type {
-  NotificationItem,
   NotificationPage,
   NotificationView,
 } from '@/lib/data/api/notifications'
@@ -30,7 +29,13 @@ const views: Array<{ value: NotificationView; label: string }> = [
   { value: 'watching', label: 'Watching' },
   { value: 'all', label: 'All' },
 ]
+
+/** `teams` only says something when there are some. */
+const asked = (teams: Array<string>) =>
+  teams.length ? { teams: teams.slice(0, 100) } : {}
+
 function useNotificationInbox(env: string) {
+  const teams = useChosenTeams(env)
   const [view, setView] = React.useState<NotificationView>('for_you')
   const [unreadOnly, setUnreadOnly] = React.useState(false)
   const [cursors, setCursors] = React.useState<Array<string>>([])
@@ -57,6 +62,7 @@ function useNotificationInbox(env: string) {
         view,
         ...(after ? { after } : {}),
         ...(unreadOnly ? { unread_only: true } : {}),
+        ...asked(teams),
       },
     })
       .then((value) => {
@@ -76,7 +82,7 @@ function useNotificationInbox(env: string) {
     return () => {
       active = false
     }
-  }, [env, view, revision, after, unreadOnly])
+  }, [env, view, revision, after, unreadOnly, teams])
   async function mark(ids: Array<string>) {
     if (!ids.length || pending) return
     setPending(true)
@@ -142,71 +148,6 @@ function useNotificationInbox(env: string) {
   }
 }
 
-function NotificationRow({
-  item,
-  env,
-  pending,
-  onRead,
-  onOpen,
-}: {
-  item: NotificationItem
-  env: string
-  pending: boolean
-  onRead: () => void
-  onOpen: () => void
-}) {
-  const zone = useTimeZone()
-  return (
-    <li
-      className={`relative flex items-start gap-3 border-b border-line-soft px-5 py-4 ${item.read ? '' : 'bg-raised/50'}`}
-    >
-      {!item.read ? (
-        <span
-          className="absolute top-6 left-2 size-1.5 rounded-full bg-link"
-          aria-label="Unread"
-        />
-      ) : null}
-      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-primary-soft text-link">
-        <ClockIcon className="size-3.5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="m-0 text-[13px] leading-relaxed">
-          <span className="font-medium">{eventName(item.kind)}</span> ·{' '}
-          {item.title}
-        </p>
-        <p className="mt-1 mb-0 break-all font-mono text-xs text-text-3">
-          {item.asset_id}
-        </p>
-        <p className="mt-1 mb-0 text-xs leading-relaxed text-muted-foreground">
-          {dayAndClock(item.occurred_at, zone)}, {item.actor_name}
-        </p>
-        <div className="mt-2 flex items-center gap-3">
-          <Link
-            to="/incidents/$incidentId"
-            params={{ incidentId: item.incident_id }}
-            search={{ env }}
-            className="text-xs"
-            onClick={onOpen}
-          >
-            Open incident
-          </Link>
-          {!item.read ? (
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={pending}
-              onClick={onRead}
-            >
-              <CheckIcon className="size-3" />
-              Mark read
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </li>
-  )
-}
-
 function NotificationList({
   page,
   view,
@@ -226,6 +167,11 @@ function NotificationList({
 }) {
   return (
     <>
+      {page && !page.loads_known ? (
+        <Said tone="warn" className="border-b border-line-soft px-5 py-3">
+          phlo could not read the runs, so failed loads are missing here.
+        </Said>
+      ) : null}
       {page?.items.length ? (
         <ul className="m-0 list-none p-0">
           {page.items.map((item) => (
@@ -233,28 +179,29 @@ function NotificationList({
               key={item.id}
               item={item}
               env={env}
+              now={page.observed_at}
               pending={pending}
               onRead={() => void mark([item.id])}
               onOpen={onOpen}
             />
           ))}
         </ul>
-      ) : page && !error ? (
+      ) : page?.loads_known && !error ? (
         <div className="space-y-2 p-5">
           <Heading level={3}>
             No notifications{' '}
             {view === 'for_you'
-              ? 'assigned to you'
+              ? 'for you'
               : view === 'watching'
                 ? 'from watched incidents'
                 : 'in this environment'}
           </Heading>
           <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
             {view === 'for_you'
-              ? 'What happens to incidents that you own shows here.'
+              ? 'Loads that fail show here: those of your tables, or all of them if you own none and chose no teams on Home. So does what happens to incidents that you own.'
               : view === 'watching'
                 ? 'Follow an incident to see here what happens to it.'
-                : 'Nothing has happened to an incident that you may see.'}
+                : 'No load has failed, and nothing has happened to an incident that you may see.'}
           </p>
         </div>
       ) : null}
@@ -344,7 +291,7 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
           </Said>
         ) : null}
         {pending && !page ? (
-          <Said className="p-5">Loading incident activity…</Said>
+          <Said className="p-5">Reading runs and incidents…</Said>
         ) : null}
         <NotificationList
           page={page}
@@ -376,8 +323,8 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
           </Button>
         </div>
         <p className="m-0">
-          What happened to incidents in {env} in the last 30 days. Only you see
-          what you have read.
+          Loads that failed in {env} in the last 7 days, and what happened to
+          incidents in the last 30. Only you see what you have read.
         </p>
         <p className="m-0">
           {page?.truncated
@@ -394,20 +341,40 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
 
 export function NotificationsButton({ env }: { env: string }) {
   const [open, setOpen] = React.useState(false)
+  // Asks again once someone closes the list, because they may have read some.
+  const [looked, setLooked] = React.useState(0)
+  const teams = useChosenTeams(env)
+  const news = useRead(['unread', env, teams, looked], () =>
+    getNotifications({
+      data: { env, limit: 1, unread_only: true, ...asked(teams) },
+    }),
+  )
+  const unread = Boolean(news.value?.items.length)
+  const show = (next: boolean) => {
+    setOpen(next)
+    if (!next) setLooked((times) => times + 1)
+  }
   return (
     <>
       <Button
         variant="outline"
         size="icon"
-        aria-label="Notifications"
+        aria-label={unread ? 'Notifications, some unread' : 'Notifications'}
+        data-check="notifications"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
-        className="size-9"
+        onClick={() => show(true)}
+        className="relative size-9"
       >
         <BellIcon className="size-4" />
+        {unread ? (
+          <span
+            aria-hidden
+            className="absolute top-1.5 right-1.5 size-2 rounded-full bg-bad"
+          />
+        ) : null}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={show}>
         <DialogContent className="top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-r border-line lg:top-2 lg:left-[248px] lg:h-[calc(100dvh-1rem)] lg:w-[450px] lg:max-w-[calc(100vw-256px)] lg:rounded-xl">
           <DialogHeader className="px-5 pt-4 pb-3">
             <DialogTitle className="flex items-center gap-2 text-[13px]">
@@ -415,7 +382,7 @@ export function NotificationsButton({ env }: { env: string }) {
               Notifications<Badge variant="outline">{env}</Badge>
             </DialogTitle>
           </DialogHeader>
-          <InboxBody key={env} env={env} onOpen={() => setOpen(false)} />
+          <InboxBody key={env} env={env} onOpen={() => show(false)} />
         </DialogContent>
       </Dialog>
     </>

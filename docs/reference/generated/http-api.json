@@ -2308,7 +2308,7 @@
     },
     {
       "deprecated": false,
-      "description": "List your notifications, and count the unread ones.",
+      "description": "List failed loads and what happened to incidents, and count what you have not read.",
       "method": "GET",
       "operation_id": "v1_notifications_api_v1_notifications_get",
       "path": "/api/v1/notifications",
@@ -2319,7 +2319,7 @@
     },
     {
       "deprecated": false,
-      "description": "Mark notifications as read.",
+      "description": "Mark notifications as read, of both kinds.",
       "method": "PUT",
       "operation_id": "v1_notifications_read_api_v1_notifications_read_state_put",
       "path": "/api/v1/notifications/read-state",

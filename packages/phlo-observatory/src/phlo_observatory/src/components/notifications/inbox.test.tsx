@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Tests actual inbox filters and actor-owned receipt requests without invented activity. */
+/** The list behind the bell: what it asks for, what it says and what it marks as read. */
 import {
   cleanup,
   fireEvent,
@@ -12,9 +12,13 @@ import {
   getNotifications,
   markNotificationsRead,
 } from '@/lib/data/api/notifications'
+import { chooseTeams } from '@/lib/teams'
+import { forgetReads } from '@/lib/use-read'
 import { NotificationsButton } from './inbox'
+import type { FailedLoadItem } from '@/lib/data/api/notifications'
 
 vi.mock('@tanstack/react-router', () => ({
+  useRouterState: () => undefined,
   Link: ({
     children,
     onClick,
@@ -66,15 +70,20 @@ vi.mock('@/components/ui/dialog', () => ({
 afterEach(cleanup)
 beforeEach(() => {
   vi.resetAllMocks()
+  forgetReads()
+  window.localStorage.clear()
   vi.mocked(getNotifications).mockImplementation(({ data }) =>
     Promise.resolve({
       env: data.env,
       view: data.view ?? 'for_you',
       unread: 1,
       truncated: false,
+      observed_at: '2026-10-22T13:00:00Z',
+      loads_known: true,
       items: [
         {
           id: 'event-1',
+          type: 'incident',
           incident_id: 'incident-1',
           title: 'Audit failed on actual results',
           asset_id: 'silver/qc_results',
@@ -98,10 +107,13 @@ describe('notification inbox', () => {
         view: data.view ?? 'for_you',
         unread: 1,
         truncated: !data.after,
+        observed_at: '2026-10-22T13:00:00Z',
+        loads_known: true,
         next_cursor: data.after ? null : 'opaque+/cursor=',
         items: [
           {
             id: data.after ? 'event-2' : 'event-1',
+            type: 'incident',
             incident_id: 'incident-1',
             title: data.after
               ? 'Older incident activity'
@@ -117,7 +129,7 @@ describe('notification inbox', () => {
       }),
     )
     render(<NotificationsButton env="sandbox" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
     await screen.findByText(/Newest incident activity/)
     fireEvent.click(screen.getByRole('button', { name: 'Older activity' }))
     await screen.findByText(/Older incident activity/)
@@ -141,10 +153,13 @@ describe('notification inbox', () => {
         .disabled,
     ).toBe(false)
   })
-  it('loads only after opening, switches scoped filters and marks the listed event', async () => {
+  it('looks for unread ones, switches scoped filters and marks the listed event', async () => {
     render(<NotificationsButton env="sandbox" />)
-    expect(getNotifications).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    await screen.findByRole('button', { name: 'Notifications, some unread' })
+    expect(getNotifications).toHaveBeenCalledExactlyOnceWith({
+      data: { env: 'sandbox', limit: 1, unread_only: true },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
     await waitFor(() =>
       expect(screen.getByText('actual-sensor', { exact: false })).toBeTruthy(),
     )
@@ -176,20 +191,25 @@ describe('notification inbox', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Open incident' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
-  it('shows an honest exact-owner empty state instead of creating For you messages', async () => {
+  it('says what would show here when there is nothing, with no dot on the bell', async () => {
     vi.mocked(getNotifications).mockResolvedValue({
       env: 'sandbox',
       view: 'for_you',
       items: [],
       unread: 0,
       truncated: false,
+      observed_at: '2026-10-22T13:00:00Z',
+      loads_known: true,
     })
     render(<NotificationsButton env="sandbox" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
     await waitFor(() =>
-      expect(screen.getByText('No notifications assigned to you')).toBeTruthy(),
+      expect(screen.getByText('No notifications for you')).toBeTruthy(),
     )
     expect(screen.getByText(/incidents that you own/)).toBeTruthy()
+    expect(
+      screen.queryByRole('button', { name: 'Notifications, some unread' }),
+    ).toBeNull()
     expect(markNotificationsRead).not.toHaveBeenCalled()
   })
   it('does not show successful read state when persistence fails', async () => {
@@ -197,7 +217,7 @@ describe('notification inbox', () => {
       new Error('Read receipt unavailable'),
     )
     render(<NotificationsButton env="sandbox" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Mark read' })).toBeTruthy(),
     )
@@ -208,5 +228,110 @@ describe('notification inbox', () => {
       ),
     )
     expect(screen.getByText('1 unread in this list')).toBeTruthy()
+  })
+  const failing = (
+    more: Partial<FailedLoadItem['reason']> = {},
+    read = false,
+  ): FailedLoadItem => ({
+    type: 'failed_load',
+    id: 'load:0123456789ab:1',
+    occurred_at: '2026-10-22T12:00:00Z',
+    read,
+    reason: {
+      id: '0123456789ab',
+      kind: 'unreachable',
+      title: 'shop-db did not answer',
+      detail: 'Connection refused',
+      subject: 'shop-db',
+      error_type: 'ConnectionError',
+      file: null,
+      line: null,
+      stage: null,
+      first_failed_at: '2026-10-22T12:00:00Z',
+      last_failed_at: '2026-10-22T12:30:00Z',
+      latest_run_id: 'run-2',
+      run_count: 2,
+      stopped_count: 1,
+      recovered_count: 0,
+      replaced_count: 0,
+      gone_count: 0,
+      retrying_count: 0,
+      never_loaded_count: 0,
+      buckets: [],
+      teams: [{ team: 'shop', count: 1, files: 0, names: ['orders'] }],
+      affected: ['orders'],
+      missing: [],
+      missing_count: 0,
+      jobs: [],
+      ...more,
+    },
+  })
+  const holding = (items: Array<FailedLoadItem>, known = true) =>
+    vi.mocked(getNotifications).mockResolvedValue({
+      env: 'sandbox',
+      view: 'for_you',
+      observed_at: '2026-10-22T13:00:00Z',
+      items,
+      loads_known: known,
+      unread: items.filter((item) => !item.read).length,
+      truncated: false,
+    })
+
+  it('says why loads fail and what they hold up, and marks that as read', async () => {
+    holding([failing()])
+    vi.mocked(markNotificationsRead).mockResolvedValue({
+      event_ids: ['load:0123456789ab:1'],
+    })
+    render(<NotificationsButton env="sandbox" />)
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+    await screen.findByText(/shop-db did not answer/)
+    expect(screen.getByText('Loads fail')).toBeTruthy()
+    expect(
+      screen.getByText(/orders could not be loaded without it/),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(/2 runs failed for this in 7 days, the last one at/),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'See what to check' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Mark read' }))
+    await screen.findByText('0 unread in this list')
+    expect(markNotificationsRead).toHaveBeenCalledWith({
+      data: { env: 'sandbox', eventIds: ['load:0123456789ab:1'] },
+    })
+    // The bell looks again once the list is closed.
+    holding([])
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Notifications' }),
+      ).toBeTruthy(),
+    )
+  })
+
+  it('says that a load works again', async () => {
+    holding([failing({ stopped_count: 0, recovered_count: 1 }, true)])
+    render(<NotificationsButton env="sandbox" />)
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+    await screen.findByText('Everything it stopped has worked since.')
+    expect(screen.getByText('Loads failed')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mark read' })).toBeNull()
+  })
+
+  it('does not call a list empty when the runs could not be read', async () => {
+    holding([], false)
+    render(<NotificationsButton env="sandbox" />)
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+    await screen.findByText(/could not read the runs/)
+    expect(screen.queryByText('No notifications for you')).toBeNull()
+  })
+
+  it('asks about the teams that someone chose on Home', async () => {
+    chooseTeams('sandbox', ['shop'])
+    render(<NotificationsButton env="sandbox" />)
+    await waitFor(() =>
+      expect(getNotifications).toHaveBeenCalledWith({
+        data: { env: 'sandbox', limit: 1, unread_only: true, teams: ['shop'] },
+      }),
+    )
   })
 })
