@@ -8,7 +8,6 @@ reported rather than raised, and unknown backends are refused.
 from __future__ import annotations
 
 from pathlib import Path
-from types import SimpleNamespace
 from typing import cast
 
 import pytest
@@ -262,21 +261,31 @@ def test_only_services_that_the_project_runs_are_synced(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A pond or puddle with Trino's package installed failed for want of a Trino."""
-    from phlo.capabilities import registry
-
-    class _Registry:
-        def list(self, _kind: str) -> list[SimpleNamespace]:
-            return [SimpleNamespace(name=name, provider=None) for name in ("trino", "postgres")]
-
-    monkeypatch.setattr(registry, "get_capability_registry", _Registry)
-    monkeypatch.chdir(tmp_path)
     ctrl = SyncController(loader=_FakeLoader(_make_rbac()))
+    (tmp_path / "not-set-up").mkdir()
+    monkeypatch.chdir(tmp_path / "not-set-up")
+    assert ctrl._present() == ctrl.list_available_backends()
+
+    monkeypatch.chdir(tmp_path)
     (tmp_path / "phlo.yaml").write_text("name: shop\ninfrastructure:\n  container_backend: none\n")
     assert ctrl._present() == []
 
     (tmp_path / ".phlo").mkdir()
     (tmp_path / ".phlo" / "docker-compose.yml").write_text("services:\n  postgres: {}\n")
     assert ctrl._present() == ["postgres"]
+
+
+def test_a_service_whose_package_did_not_load_is_not_in_sync(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Passing it over would report rules as kept that nobody looked at."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("phlo.capabilities.registry.CapabilityRegistry.list", lambda *_: [])
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text("services:\n  postgres: {}\n")
+    ctrl = SyncController(loader=_FakeLoader(_make_rbac()))
+    assert not ctrl.verify()["postgres"].in_sync
+    assert not ctrl.sync()["postgres"].success
 
 
 def test_list_available_backends(monkeypatch: pytest.MonkeyPatch) -> None:

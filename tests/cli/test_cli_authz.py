@@ -6,6 +6,8 @@ success, failure, deny-rule rejection, and dry-run behavior.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 import yaml
 from click.testing import CliRunner
@@ -337,6 +339,19 @@ def test_a_project_without_services_that_keep_rules_says_so(runner, monkeypatch,
     result = runner.invoke(authz_group, [command, "--path", str(tmp_path)])
     assert result.exit_code == 0
     assert "No service of this project keeps rules of its own" in result.output
+
+
+@pytest.mark.parametrize("command", ["plan", "sync", "verify"])
+def test_path_uses_the_services_of_that_project(runner, monkeypatch, tmp_path, command):
+    """Its rules otherwise went to the services of the folder that you were in."""
+    seen = []
+    ctrl = _FakeController()
+    monkeypatch.setattr(ctrl, command, lambda **_given: seen.append(Path.cwd()) or {})
+    _patch(monkeypatch, controller=ctrl)
+    before = Path.cwd()
+    runner.invoke(authz_group, [command, "--path", str(tmp_path)])
+    assert seen == [tmp_path.resolve()]
+    assert Path.cwd() == before
 
 
 # -- sql ----------------------------------------------------------------------

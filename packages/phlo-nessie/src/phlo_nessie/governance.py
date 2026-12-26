@@ -20,6 +20,7 @@ from typing import Any
 
 from phlo.capabilities.interfaces import AccessPolicy
 from phlo.config.env import project_env_value
+from phlo.config.project_secrets import ProjectSecretsError
 from phlo.config.tls import http_scheme, ssl_context
 from phlo.logging import get_logger
 
@@ -187,7 +188,12 @@ class NessieGovernanceBackend:
 
     def left_to_do(self) -> list[str]:
         """Nessie reads its rules when it starts, and follows them only when told to."""
-        if (project_env_value("NESSIE_AUTHZ_ENABLED") or "").strip().lower() == "true":
+        try:
+            follows = (project_env_value("NESSIE_AUTHZ_ENABLED") or "").strip().lower() == "true"
+        except ProjectSecretsError:
+            # The rules are written by now; not knowing this must not fail them.
+            follows = True
+        if follows:
             return ["Nessie reads its rules when it starts. Run: phlo services restart nessie"]
         return [
             "Nessie has these rules, but follows none yet, because it does not ask who calls. "

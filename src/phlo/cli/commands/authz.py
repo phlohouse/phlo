@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Mapping
-from contextlib import suppress
+from contextlib import chdir, suppress
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -324,7 +324,8 @@ def plan(path, backend, output_json):
     backends = list(backend) if backend else None
 
     try:
-        plans = controller.plan(backends=backends)
+        with chdir(path or Path.cwd()):
+            plans = controller.plan(backends=backends)
     except Exception as e:
         _failed(f"Planning failed: {e}", output_json)
     exit_code = 1 if any(item.errors for item in plans.values()) else 0
@@ -415,10 +416,8 @@ def sync(path, backend, dry_run, output_json):
     backends = list(backend) if backend else None
 
     try:
-        results = controller.sync(
-            backends=backends,
-            dry_run=dry_run,
-        )
+        with chdir(path or Path.cwd()):
+            results = controller.sync(backends=backends, dry_run=dry_run)
     except Exception as e:
         _failed(f"Sync failed: {e}", output_json)
 
@@ -523,7 +522,8 @@ def verify(path, backend, output_json):
     backends = list(backend) if backend else None
 
     try:
-        results = controller.verify(backends=backends)
+        with chdir(path or Path.cwd()):
+            results = controller.verify(backends=backends)
     except Exception as e:
         _failed(f"Verification failed: {e}", output_json)
 

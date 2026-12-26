@@ -240,17 +240,13 @@ class SyncController:
         return results
 
     def _present(self) -> list[str]:
-        """The services of this project that can keep rules of their own.
+        """The services of the current project that can keep rules of their own.
 
-        An installed package is not enough: the project may not run its service.
+        One whose package did not load stays in, so that it fails instead of being
+        passed over. While the project's services are not known, all are tried.
         """
-        from phlo.capabilities.registry import get_capability_registry
-
-        registered = {spec.name for spec in get_capability_registry().list("governance_backend")}
         running = _services_of(Path.cwd())
-        if running is not None:
-            registered &= running
-        return [name for name in COMPILER_REGISTRY if name in registered or name in self._compilers]
+        return [name for name in COMPILER_REGISTRY if running is None or name in running]
 
     def _get_or_create_compiler(
         self,
