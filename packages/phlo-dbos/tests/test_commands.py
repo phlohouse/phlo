@@ -108,6 +108,13 @@ def test_materialize_shows_a_warning_of_a_check_that_ran_with_its_asset(here):
     assert "a: check odd failed (not blocking): 2 rows" in result.output
 
 
+def test_materialize_shows_a_failed_check_once(here, asset):
+    here.add(asset("a", checks=(_check("a", False, blocking=False),)))
+    result = _phlo(cli.materialize, "a")
+    assert result.exit_code == 0, result.output
+    assert result.output.count("a: check positive failed (not blocking)") == 1
+
+
 def test_materialize_shows_retries_and_what_a_failure_stopped(here, asset):
     def flaky(runtime):
         if runtime.routing.attempt < 2:
