@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from subprocess import CompletedProcess
 
 import pytest
 
+from phlo import installed_packages
 from phlo.cli.commands.services import running
 from phlo.hostjobs.helper import JOB_ENV
+from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 
 
 @pytest.fixture(autouse=True)
@@ -27,3 +30,33 @@ def compose_calls(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(running, "run_compose", no_engine)
     return calls
+
+
+@pytest.fixture(scope="session")
+def installed_readings() -> dict[str, object]:
+    return {}
+
+
+@pytest.fixture
+def installed_once(monkeypatch: pytest.MonkeyPatch, installed_readings: dict[str, object]) -> None:
+    """Read the installed service plugins and distributions once per worker.
+
+    A command reads both again after root conftest forgets them, which is where a file
+    with many commands spends its time. What is installed does not change during a run,
+    so opt in only where no test changes it.
+    """
+    resolve = ServiceManifestResolver.resolve_plugin_manifests
+    scan = installed_packages.installed_packages
+
+    def manifests(resolver: ServiceManifestResolver):
+        if "manifests" not in installed_readings:
+            installed_readings["manifests"] = resolve(resolver)
+        return deepcopy(installed_readings["manifests"])
+
+    def packages() -> dict[str, str]:
+        if "packages" not in installed_readings:
+            installed_readings["packages"] = scan()
+        return dict(installed_readings["packages"])
+
+    monkeypatch.setattr(ServiceManifestResolver, "resolve_plugin_manifests", manifests)
+    monkeypatch.setattr(installed_packages, "installed_packages", packages)

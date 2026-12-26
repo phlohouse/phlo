@@ -30,6 +30,8 @@ from phlo.operations.generated_stack import (
 )
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 @pytest.fixture(autouse=True)
 def _compose_validation(request, monkeypatch):
