@@ -49,7 +49,7 @@ const teamCountSchema = z.object({
   /** A few of them. */
   names: z.array(z.string()),
 })
-const failureReasonSchema = z.object({
+export const failureReasonSchema = z.object({
   id: z.string(),
   kind: reasonKindSchema,
   title: z.string(),
