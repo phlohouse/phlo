@@ -106,9 +106,10 @@ def _secret_value_sql(value: Any) -> str:
     return quote_literal(str(value))
 
 
-def secret_sql(name: str, secret: EngineSecret) -> str:
+def secret_sql(name: str, secret: EngineSecret, *, kept_in: str | None = None) -> str:
     """Return the statement that registers ``secret`` for this connection only.
 
+    With ``kept_in`` it is kept in that secret storage, such as MotherDuck's.
     The statement carries the credentials: run it, never log it.
     """
     parts = [f"TYPE {secret.kind}"]
@@ -117,7 +118,9 @@ def secret_sql(name: str, secret: EngineSecret) -> str:
         for key, value in secret.options.items()
         if value is not None
     )
-    return f"CREATE OR REPLACE TEMPORARY SECRET {quote_identifier(name)} ({', '.join(parts)})"
+    kind = "PERSISTENT" if kept_in else "TEMPORARY"
+    place = f" IN {kept_in}" if kept_in else ""
+    return f"CREATE OR REPLACE {kind} SECRET {quote_identifier(name)}{place} ({', '.join(parts)})"
 
 
 # Errors another writer causes for a moment: a SQLite catalogue busy with a
@@ -153,6 +156,15 @@ def retry_transient[T](operation: Callable[[], T], *, attempts: int = RETRY_ATTE
     raise AssertionError("unreachable")
 
 
+def apply_settings(conn: duckdb.DuckDBPyConnection, settings: Mapping[str, str]) -> None:
+    """Give a new DuckDB what the attachment needs, such as MotherDuck's token.
+
+    DuckDB takes these only before the first attach that uses them.
+    """
+    for name, value in settings.items():
+        conn.execute(f"SET {quote_identifier(name)} = {quote_literal(value)}")
+
+
 def _secret_names(attachment: EngineAttachment) -> list[str]:
     return [f"phlo_{attachment.alias}_{index}" for index in range(len(attachment.secrets))]
 
@@ -160,7 +172,8 @@ def _secret_names(attachment: EngineAttachment) -> list[str]:
 def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
     """Register the attachment's secrets and attach it under its alias.
 
-    ``conn`` has the attachment's extensions loaded, and trusts the stack's CA.
+    ``conn`` has the attachment's extensions loaded and its settings applied, and trusts
+    the stack's CA.
     """
     for name, secret in zip(_secret_names(attachment), attachment.secrets, strict=True):
         conn.execute(secret_sql(name, secret))
@@ -175,6 +188,32 @@ def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> Non
     except duckdb.Error as exc:
         # DuckDB repeats the whole address, with the catalogue's password in it.
         raise type(exc)(redact_sensitive_text(str(exc))) from None
+
+
+def attach_catalogue(
+    conn: duckdb.DuckDBPyConnection,
+    settings: DuckLakeSettings,
+    alias: str,
+    *,
+    read_only: bool = False,
+) -> str:
+    """Attach the database with DuckLake's own tables, and return the SQL prefix of them.
+
+    ``conn`` has the settings' ``catalogue_extensions`` and ``engine_settings``.
+    """
+    backend, location = settings.catalog()
+    kind = {"sqlite": "TYPE sqlite", "postgres": "TYPE postgres", "mysql": "TYPE mysql"}
+    options = [kind[backend]] if backend in kind else []
+    if read_only:
+        options.append("READ_ONLY")
+    path = settings.motherduck_tables() if backend == "motherduck" else location
+    rendered = f" ({', '.join(options)})" if options else ""
+    try:
+        conn.execute(f"ATTACH {quote_literal(path)} AS {quote_identifier(alias)}{rendered}")
+    except duckdb.Error as exc:
+        raise type(exc)(redact_sensitive_text(str(exc))) from None
+    schema = settings.metadata_schema() or ("public" if backend == "postgres" else "main")
+    return f"{quote_identifier(alias)}.{quote_identifier(schema)}"
 
 
 def lake_attachment(
@@ -196,6 +235,7 @@ def lake_attachment(
         path=settings.attach_path(),
         options=options,
         extensions=settings.extensions(),
+        settings=settings.engine_settings(),
         secrets=(secret,) if secret else (),
         # An engine locked away from other files and URLs still reads the lake's own.
         locations=(settings.data_path(),),
@@ -229,15 +269,20 @@ def new_connection(extension_directory: str) -> duckdb.DuckDBPyConnection:
 
 # What a borrower can leave in the DuckDB itself, outside the lake and its own session.
 # Not macros: they hold no data, and listing functions takes longer than all of this.
+# MotherDuck adds a database about itself, and lists the secrets that are kept there.
 _LEFTOVERS = """
-SELECT (SELECT count(*) FROM duckdb_databases() WHERE NOT internal AND database_name <> 'memory')
+SELECT (SELECT count(*) FROM duckdb_databases() WHERE NOT internal
+        AND database_name NOT IN ('memory', 'md_information_schema'))
      + (SELECT count(*) FROM duckdb_schemas() WHERE NOT internal AND database_name = 'memory'
         AND schema_name <> 'main')
-     + (SELECT count(*) FROM duckdb_tables() WHERE NOT internal)
-     + (SELECT count(*) FROM duckdb_views() WHERE NOT internal)
-     + (SELECT count(*) FROM duckdb_sequences())
-     + (SELECT count(*) FROM duckdb_types() WHERE NOT internal)
-     + (SELECT count(*) FROM duckdb_secrets())
+     + (SELECT count(*) FROM duckdb_tables() WHERE NOT internal
+        AND database_name <> 'md_information_schema')
+     + (SELECT count(*) FROM duckdb_views() WHERE NOT internal
+        AND database_name <> 'md_information_schema')
+     + (SELECT count(*) FROM duckdb_sequences() WHERE database_name <> 'md_information_schema')
+     + (SELECT count(*) FROM duckdb_types() WHERE NOT internal
+        AND database_name <> 'md_information_schema')
+     + (SELECT count(*) FROM duckdb_secrets() WHERE storage = 'memory')
 """
 
 
@@ -246,6 +291,8 @@ class _Engine:
     """An in-memory DuckDB with its extensions loaded, and the settings it started with."""
 
     root: duckdb.DuckDBPyConnection
+    ready: bool = False
+    # As they are once the lake was attached: the first attach can add some of its own.
     settings: dict[str, str | None] = field(default_factory=dict)
 
     def unchanged(self) -> bool:
@@ -263,6 +310,12 @@ class _Engine:
 
     def read_settings(self) -> dict[str, str | None]:
         return dict(self.root.execute("SELECT name, value FROM duckdb_settings()").fetchall())
+
+    def attach(self, attachment: EngineAttachment) -> None:
+        """Attach the lake to an engine that is ready."""
+        attach(self.root, attachment)
+        if not self.settings:
+            self.settings = self.read_settings()
 
     def detach(self, attachment: EngineAttachment) -> bool:
         """Let go of the lake; return whether that worked.
@@ -282,30 +335,33 @@ class _Engine:
 # Engines between operations, with nothing attached. The key says what an engine
 # was set up with, and the process it belongs to: a forked child has the
 # parent's engines but none of the threads they need.
-_idle: dict[tuple[int, str, tuple[str, ...]], list[_Engine]] = {}
+_idle: dict[tuple[Any, ...], list[_Engine]] = {}
 # As many as one run builds assets at the same time. Each idle one takes about 5 MB.
 MAX_IDLE = 8
 
 
 def _take_engine(
-    extension_directory: str, extensions: tuple[str, ...]
+    extension_directory: str, attachment: EngineAttachment
 ) -> tuple[_Engine, list[_Engine]]:
     """Return an idle engine, or a new one, and the list it goes back to."""
-    idle = _idle.setdefault((os.getpid(), extension_directory, extensions), [])
+    given = tuple(attachment.settings.items())
+    key = (os.getpid(), extension_directory, attachment.extensions, given)
+    idle = _idle.setdefault(key, [])
     try:
         return idle.pop(), idle
     except IndexError:
         return _Engine(new_connection(extension_directory)), idle
 
 
-def _make_ready(engine: _Engine, extensions: tuple[str, ...]) -> None:
+def _make_ready(engine: _Engine, attachment: EngineAttachment) -> None:
     """Load what a new engine needs; one that was used before has it."""
-    if engine.settings:
+    if engine.ready:
         return
-    load_extensions(engine.root, extensions)
-    if "httpfs" in extensions:
+    load_extensions(engine.root, attachment.extensions)
+    if "httpfs" in attachment.extensions:
         trust_stack_ca(engine.root)
-    engine.settings = engine.read_settings()
+    apply_settings(engine.root, attachment.settings)
+    engine.ready = True
 
 
 def _give_back(engine: _Engine, idle: list[_Engine], *, reusable: bool) -> None:
@@ -325,12 +381,12 @@ def _borrowed(
     whose operation raised is closed, whatever state it was left in. Only what
     needs the lake happens during its turn, not starting or checking an engine.
     """
-    engine, idle = _take_engine(extension_directory, attachment.extensions)
+    engine, idle = _take_engine(extension_directory, attachment)
     reusable = False
     try:
-        _make_ready(engine, attachment.extensions)
+        _make_ready(engine, attachment)
         with attachment.turn() if attachment.turn else nullcontext():
-            attach(engine.root, attachment)
+            engine.attach(attachment)
             session = engine.root.cursor()
             try:
                 yield session
@@ -372,10 +428,10 @@ class _Shared:
         """Return a session of the engine, which the first reader attaches."""
         with self.attaching:
             if self.engine is None:
-                engine, idle = _take_engine(self.extension_directory, self.attachment.extensions)
+                engine, idle = _take_engine(self.extension_directory, self.attachment)
                 try:
-                    _make_ready(engine, self.attachment.extensions)
-                    attach(engine.root, self.attachment)
+                    _make_ready(engine, self.attachment)
+                    engine.attach(self.attachment)
                 except BaseException:
                     engine.root.close()
                     raise
@@ -397,9 +453,9 @@ def _start_if_none(extension_directory: str, attachment: EngineAttachment) -> No
         with _shared_lock:
             if any(shared.serves(extension_directory, attachment) for shared in _shared):
                 return
-        engine, idle = _take_engine(extension_directory, attachment.extensions)
+        engine, idle = _take_engine(extension_directory, attachment)
         try:
-            _make_ready(engine, attachment.extensions)
+            _make_ready(engine, attachment)
         except BaseException:
             engine.root.close()
             raise

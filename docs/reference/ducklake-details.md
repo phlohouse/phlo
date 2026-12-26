@@ -30,7 +30,7 @@ services:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `DUCKLAKE_CATALOG` | a SQLite file in the project | `postgres` for the stack's own PostgreSQL, or `postgres:postgresql://...` for another |
+| `DUCKLAKE_CATALOG` | a SQLite file in the project | `postgres` for the stack's own PostgreSQL, `postgres:postgresql://...` for another, or `motherduck:NAME` for a database in MotherDuck |
 | `DUCKLAKE_METADATA_SCHEMA` | `ducklake` in the stack's own PostgreSQL, otherwise the database's default schema | The PostgreSQL schema that holds DuckLake's own tables |
 
 Give the catalogue its own schema in a hosted database. Some, such as Supabase, publish everything in the `public` schema through a web API. A SQLite catalogue has no schemas, so Phlo refuses the second setting there.

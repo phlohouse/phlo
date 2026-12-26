@@ -55,7 +55,7 @@ from phlo.backup.stack import (
 from phlo.config.project_file import settings_or_empty
 from phlo.installed_packages import installed_phlo_packages
 from phlo.plugins.compose.git_source import use_installed_phlo
-from phlo.storage.home import files_home
+from phlo.storage.home import catalogue_place, files_home
 
 FORMAT = "phlo-backup"
 FORMAT_VERSION = 1
@@ -358,8 +358,7 @@ def create_backup(
         warnings = _wait_until_serving(stack, served, silent, progress) if paused else ()
     for warning in warnings:
         progress(warning)
-    if outside:
-        progress(_kept_outside(outside))
+    _say_what_is_elsewhere(outside, progress)
     progress(f"Backup {backup_id} written to {set_dir}")
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest, warnings=warnings)
 
@@ -407,6 +406,17 @@ def _finish_set(staging: Path, set_dir: Path, manifest: dict[str, Any]) -> None:
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     manifest_path.chmod(0o600)
     staging.rename(set_dir)
+
+
+def _say_what_is_elsewhere(files: str | None, progress: Progress) -> None:
+    """Name what a restore finds as it is by then, and not as it is now."""
+    if files:
+        progress(_kept_outside(files))
+    if (catalogue := catalogue_place()) and catalogue["place"]:
+        progress(
+            f"The catalogue of the tables is in {catalogue['place']} and is not in this backup. "
+            "After a restore, the project uses it as it is then."
+        )
 
 
 def _kept_outside(location: str) -> str:
@@ -479,8 +489,7 @@ def _back_up_folder(
         if outside:
             manifest["object_store_outside_stack"] = outside
         _finish_set(staging, set_dir, manifest)
-    if outside:
-        progress(_kept_outside(outside))
+    _say_what_is_elsewhere(outside, progress)
     progress(f"Backup {backup_id} written to {set_dir}")
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest, warnings=warnings)
 

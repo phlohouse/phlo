@@ -22,6 +22,7 @@ from phlo.capabilities.read_only_query import (
 from phlo_duckdb import engine
 from phlo_duckdb.engine import load_extensions
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
+from phlo_duckdb.sessions import lock_down
 from phlo_duckdb.settings import get_settings
 
 QUERY = DuckDBReadOnlyQuery()
@@ -132,6 +133,16 @@ def test_run_has_no_file_access(attachment: EngineAttachment, tmp_path) -> None:
                 f"SELECT * FROM read_csv('{secret}')", scope="lake", limit=5, budget=_budget()
             )
         )
+
+
+def test_a_bucket_is_checked_against_the_machines_certificates(tmp_path: Path) -> None:
+    lake = EngineAttachment(alias="lake", path=":memory:", locations=(f"{tmp_path}/",))
+    with duckdb.connect() as conn:
+        lock_down(conn, lake)
+        [(allowed,)] = conn.execute("SELECT current_setting('allowed_paths')").fetchall()
+        assert "/etc/ssl/certs/ca-certificates.crt" in allowed
+        with pytest.raises(duckdb.PermissionException):
+            conn.execute("SELECT * FROM read_text('/etc/hostname')")
 
 
 def test_run_enforces_the_response_budget(attachment: EngineAttachment) -> None:

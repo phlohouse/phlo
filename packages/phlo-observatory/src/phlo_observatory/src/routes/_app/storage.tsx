@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { HostChangeDialog } from '@/components/host/change-dialog'
 import { FilesMoveDialog } from '@/components/host/files-move'
+import { MotherDuckDialog } from '@/components/host/motherduck'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
 import { PlacePane, TablePane } from '@/components/host/storage-pane'
@@ -81,7 +82,7 @@ function StoragePage() {
         found={found}
         helperRuns={helperRuns}
         onTidy={setAsked}
-        onMove={() => setAsked('files')}
+        onAsk={setAsked}
       />
       {found && show ? (
         <PlaceList found={found} {...common} />
@@ -118,8 +119,8 @@ function StoragePage() {
   )
 }
 
-/** The tables to tidy, or the files of all of them, which can move. */
-type Asked = Array<TableSize> | 'files'
+/** The tables to tidy, or the files or the catalogue of all of them, which can move. */
+type Asked = Array<TableSize> | 'files' | 'catalogue'
 
 function AskedDialog({
   asked,
@@ -135,6 +136,14 @@ function AskedDialog({
   const lake = lakeOf(found)
   if (asked === 'files')
     return found.home ? <FilesMoveDialog home={found.home} {...common} /> : null
+  if (asked === 'catalogue')
+    return found.home && found.catalogue ? (
+      <MotherDuckDialog
+        there={found.catalogue.database}
+        inBucket={!found.home.in_project}
+        {...common}
+      />
+    ) : null
   return lake ? <TidyDialog tables={asked} lake={lake} {...common} /> : null
 }
 
@@ -142,14 +151,15 @@ function Header({
   found,
   helperRuns,
   onTidy,
-  onMove,
+  onAsk,
 }: {
   found: Storage | null
   helperRuns: boolean
   onTidy: (tables: Array<TableSize>) => void
-  onMove: () => void
+  onAsk: (what: 'files' | 'catalogue') => void
 }) {
   const home = found?.home
+  const inMotherDuck = found?.catalogue?.database
   const untidy = (lakeOf(found)?.tables ?? []).filter(isUntidy)
   return (
     <PageHeader
@@ -159,14 +169,22 @@ function Header({
           ? [
               `${size(found.disk.free_bytes)} free of ${size(found.disk.total_bytes)}`,
               ...(home ? [`Table files in ${home.place}`] : []),
+              ...(inMotherDuck
+                ? [`Catalogue in MotherDuck, as ${inMotherDuck}`]
+                : []),
             ].join(' · ')
           : undefined
       }
       actions={
         <>
-          {home ? (
-            <Button variant="outline" onClick={onMove}>
+          {home && !inMotherDuck ? (
+            <Button variant="outline" onClick={() => onAsk('files')}>
               Move the files
+            </Button>
+          ) : null}
+          {found?.catalogue ? (
+            <Button variant="outline" onClick={() => onAsk('catalogue')}>
+              {inMotherDuck ? 'MotherDuck' : 'Use MotherDuck'}
             </Button>
           ) : null}
           {untidy.length ? (

@@ -229,3 +229,31 @@ def test_a_catalogue_and_keys_kept_as_project_secrets_are_described(tmp_path: Pa
     assert endpoint.url == "ducklake:postgres:postgresql://lake:***@db:5432/lake"
     assert endpoint.credential.secret == "DUCKLAKE_S3_SECRET_ACCESS_KEY"
     assert "key-secret" not in repr(endpoint)
+
+
+def test_a_lake_in_motherduck_is_opened_there_with_a_token_that_is_only_named(
+    tmp_path: Path,
+) -> None:
+    from phlo.connect.ducklake import duckdb, jdbc, metabase, power_bi
+
+    context = ConnectContext(
+        project_root=tmp_path,
+        config=DUCKLAKE,
+        env={
+            "DUCKLAKE_CATALOG": "motherduck:shop",
+            "DUCKLAKE_MOTHERDUCK_TOKEN": "do-not-print",
+            "DUCKLAKE_DATA_PATH": "s3://my-bucket/lake",
+        },
+    )
+    endpoint = DuckLakeConnectEndpoint().describe(context)
+    assert endpoint is not None
+    assert endpoint.url == "ducklake:md:__ducklake_metadata_shop"
+    token = "{{secret:DUCKLAKE_MOTHERDUCK_TOKEN}}"
+    snippet = duckdb(endpoint, {}).snippet
+    assert snippet.index(f"SET motherduck_token = '{token}'") < snippet.index("ATTACH")
+    assert "jdbc:duckdb:md:shop;" in jdbc(endpoint, {}).snippet
+    for recipe in (power_bi(endpoint, {}), metabase(endpoint, {}), jdbc(endpoint, {})):
+        assert "do-not-print" not in repr(recipe)
+        assert any("md:shop" in field.value for field in recipe.fields)
+        assert "DUCKLAKE_MOTHERDUCK_TOKEN" in recipe.secrets()
+        assert any("--keep-keys" in note for note in recipe.notes)

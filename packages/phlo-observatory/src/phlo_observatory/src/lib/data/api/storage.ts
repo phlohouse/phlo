@@ -48,6 +48,13 @@ const storageSchema = z.object({
   problems: z.array(z.string()),
   // Where the files of the tables are, or null when they cannot move.
   home: z.object({ place: z.string(), in_project: z.boolean() }).nullable(),
+  // Where the lake's catalogue is when a service keeps it, or null when no service can.
+  catalogue: z
+    .object({
+      service: z.string().nullable(),
+      database: z.string().nullable(),
+    })
+    .nullable(),
   // Why there are no tables to show, or the tables.
   lake: z.union([
     z.object({

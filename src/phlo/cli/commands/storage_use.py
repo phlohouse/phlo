@@ -19,6 +19,7 @@ import click
 
 from phlo.capabilities.interfaces import (
     BucketAddress,
+    CatalogueMove,
     FilesHome,
     FilesMove,
     FilesMoveError,
@@ -63,12 +64,14 @@ def _moves(kwargs: Mapping[str, Any]) -> bool:
 
 @click.group("use", cls=PhloGroup)
 def use_group() -> None:
-    """Choose where the files of the tables are: in a bucket, or in the project.
+    """Choose where the files of the tables are, and their catalogue.
 
-    The tables stay the same, with their history. Their old files are not deleted.
+    The files are in the project or in a bucket. MotherDuck can keep the catalogue. The
+    tables stay the same, with their history, and nothing at the old place is deleted.
 
     Examples:
         phlo storage use r2
+        phlo storage use motherduck
         phlo storage use here
     """
 
@@ -204,8 +207,8 @@ def _to_bucket(place: BucketPlace, *, from_stdin: bool, **options: bool) -> None
     _move(BucketAddress(place.url, place.region, place.endpoint, *keys), **options)
 
 
-def movable_store() -> MovableFilesStore:
-    """The project's table store; an error when its files cannot move."""
+def table_store() -> tuple[str, Any]:
+    """The project's table store, with its name."""
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.resolver import resolve_capability
 
@@ -213,13 +216,19 @@ def movable_store() -> MovableFilesStore:
     found = resolve_capability("table_store")
     if found is None:
         raise user_error("this project has no table store")
-    if not isinstance(found.provider, MovableFilesStore):
+    return found.name, found.provider
+
+
+def movable_store() -> MovableFilesStore:
+    """The project's table store; an error when its files cannot move."""
+    name, provider = table_store()
+    if not isinstance(provider, MovableFilesStore):
         raise user_error(
-            f"the {found.name} table store cannot move its files",
+            f"the {name} table store cannot move its files",
             details=["To keep a new project's tables in a bucket, set object_store in phlo.yaml."],
             reason_code="files_cannot_move",
         )
-    return found.provider
+    return provider
 
 
 def home_text(home: FilesHome) -> str:
@@ -241,7 +250,7 @@ def _move(bucket: BucketAddress | None, *, check: bool, yes: bool, output_json: 
     with progress_on_stderr(output_json):
         try:
             move = movable_store().plan_files_move(bucket)
-            _refuse_set_elsewhere(root, move)
+            refuse_set_elsewhere(root, move)
             source, target = home_text(move.source), home_text(move.target)
             click.echo(f"Trying {target}")
             move.check()
@@ -270,7 +279,7 @@ def _move(bucket: BucketAddress | None, *, check: bool, yes: bool, output_json: 
     report(said, output_json=output_json, moved=not check, **facts)
 
 
-def _refuse_set_elsewhere(root: Path, move: FilesMove) -> None:
+def refuse_set_elsewhere(root: Path, move: FilesMove | CatalogueMove) -> None:
     """Stop when a variable outside phlo.yaml would win over what is about to be written."""
     for name, value in {**move.settings, **move.secrets}.items():
         if (there := os.environ.get(name)) and there != value:
@@ -281,7 +290,7 @@ def _refuse_set_elsewhere(root: Path, move: FilesMove) -> None:
             )
 
 
-def _in_force(root: Path, move: FilesMove) -> None:
+def _in_force(root: Path, move: FilesMove | CatalogueMove) -> None:
     """Refuse to go on when another file still says something else than was just written."""
     from phlo.config.env import load_project_env
 
@@ -300,7 +309,7 @@ def _carry_out(root: Path, move: FilesMove) -> dict[str, Any]:
     with project_lock(root):
         click.echo("Copying the files")
         first = move.copy(progress=click.echo)
-        with _writers_stopped(root, move) as change_settings:
+        with writers_stopped(root, move) as change_settings:
             since = move.copy(progress=click.echo)
             copied = first.files + since.files
             before = f", {first.already_there} were there already" if first.already_there else ""
@@ -320,7 +329,7 @@ def _carry_out(root: Path, move: FilesMove) -> dict[str, Any]:
 
 
 @contextmanager
-def _writers_stopped(root: Path, move: FilesMove) -> Generator[Callable[[], None]]:
+def writers_stopped(root: Path, move: FilesMove | CatalogueMove) -> Generator[Callable[[], None]]:
     """Stop what runs the project's code; yields what puts the new settings in place.
 
     They run again afterwards, with the new settings or the old ones.
@@ -365,7 +374,7 @@ def _writers_stopped(root: Path, move: FilesMove) -> Generator[Callable[[], None
                     click.echo(f"Not everything started again: {exc}. Run: phlo services start")
 
 
-def _with_settings(root: Path, move: FilesMove) -> dict[str, Any]:
+def _with_settings(root: Path, move: FilesMove | CatalogueMove) -> dict[str, Any]:
     """phlo.yaml's content with what the move changes under ``env:``."""
     from phlo.cli.commands.services.utils import project_settings
 

@@ -22,7 +22,7 @@ capabilities:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `DUCKLAKE_CATALOG` | `.phlo/ducklake/catalog.sqlite` | Catalogue as `<backend>:<location>`: `sqlite:<path>`, `postgres:<dsn>`, `mysql:<dsn>` or `duckdb:<path>` (one process at a time) |
+| `DUCKLAKE_CATALOG` | `.phlo/ducklake/catalog.sqlite` | Catalogue as `<backend>:<location>`: `sqlite:<path>`, `postgres:<dsn>`, `mysql:<dsn>`, `duckdb:<path>` (one process at a time) or `motherduck:<database>` |
 | `DUCKLAKE_DATA_PATH` | `.phlo/ducklake/data/` | Where Parquet files are written: a directory, or `s3://bucket/prefix/` |
 | `DUCKLAKE_S3_ACCESS_KEY_ID` / `DUCKLAKE_S3_SECRET_ACCESS_KEY` | the enabled in-stack store's keys, or the `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` secrets | Keys for an `s3://` data path; set both or neither |
 | `DUCKLAKE_S3_ENDPOINT` | AWS | S3-compatible endpoint, for example `https://ACCOUNT_ID.r2.cloudflarestorage.com` |

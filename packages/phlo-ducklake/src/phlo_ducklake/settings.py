@@ -6,6 +6,8 @@ containers the project is mounted at the same root, so every process sees the
 same lake. ``DUCKLAKE_CATALOG=postgres`` keeps the catalogue in the project's
 own PostgreSQL instead. With a location, such as
 ``postgres:host=db dbname=lake user=lake``, it is a database outside the project.
+``motherduck:NAME`` is MotherDuck's DuckLake database of that name: the catalogue is
+there, and DuckDB still works in the project's own processes.
 """
 
 from __future__ import annotations
@@ -32,7 +34,11 @@ CATALOG_BACKENDS: dict[str, str | None] = {
     "duckdb": None,
     "postgres": "postgres",
     "mysql": "mysql",
+    "motherduck": "motherduck",
 }
+
+# MotherDuck keeps a DuckLake database's own tables in a database of this name.
+_MOTHERDUCK_TABLES = "__ducklake_metadata_"
 
 # Where the project's own PostgreSQL holds DuckLake's tables.
 _PROJECT_DATABASE_SCHEMA = "ducklake"
@@ -52,7 +58,13 @@ class DuckLakeSettings(BaseConfig):
     ducklake_catalog: str = Field(
         default="",
         description=(
-            "Where DuckLake keeps its catalogue, as BACKEND:LOCATION, with sqlite, postgres, mysql or duckdb. Without it, a file: .phlo/ducklake/catalog.sqlite. postgres alone means the project's own PostgreSQL. A duckdb file allows only one process at a time."
+            "Where DuckLake keeps its catalogue, as BACKEND:LOCATION, with sqlite, postgres, mysql, duckdb or motherduck. Without it, a file: .phlo/ducklake/catalog.sqlite. postgres alone means the project's own PostgreSQL. A duckdb file allows only one process at a time."
+        ),
+    )
+    ducklake_motherduck_token: SecretStr = Field(
+        default=SecretStr(""),
+        description=(
+            "MotherDuck access token, for a catalogue in MotherDuck. `phlo storage use motherduck` sets it."
         ),
     )
     ducklake_data_path: str = Field(
@@ -147,6 +159,10 @@ class DuckLakeSettings(BaseConfig):
 
         return Path(resolve_project_root(None))
 
+    def project_root(self) -> Path:
+        """Return the project these settings belong to."""
+        return self._root()
+
     def lake_dir(self) -> Path:
         """Return the project's default lake directory."""
         return self._root() / ".phlo" / "ducklake"
@@ -192,6 +208,8 @@ class DuckLakeSettings(BaseConfig):
         if self.catalog_is_local_file():
             inside = self._root() in Path(location).parents
             return None if inside else f"the {backend} file {location}"
+        if backend == "motherduck":
+            return f"the MotherDuck database {location}"
         found = _DATABASE_HOST.search(location)
         host = (found.group(1) or found.group(2)) if found else ""
         return None if is_stack_host(host) else f"the {backend} database {host}".strip()
@@ -446,12 +464,40 @@ class DuckLakeSettings(BaseConfig):
     def attach_path(self) -> str:
         """Return the ``ATTACH`` target, for example ``ducklake:sqlite:/lake/catalog.sqlite``."""
         backend, location = self.catalog()
+        if backend == "motherduck":
+            return f"ducklake:{self.motherduck_tables()}"
         return f"ducklake:{backend}:{location}"
+
+    def motherduck_tables(self) -> str:
+        """The address in MotherDuck of the database with DuckLake's own tables."""
+        return f"md:{_MOTHERDUCK_TABLES}{self.catalog()[1]}"
+
+    def engine_settings(self) -> dict[str, str]:
+        """What DuckDB must be told once, before it attaches the catalogue.
+
+        Raises PhloConfigError without a token: DuckDB would wait for someone to sign in
+        with a browser.
+        """
+        if self.catalog()[0] != "motherduck":
+            return {}
+        token = self.ducklake_motherduck_token.get_secret_value().strip()
+        if not token:
+            raise PhloConfigError(
+                message=(
+                    "The lake's catalogue is in MotherDuck, but DUCKLAKE_MOTHERDUCK_TOKEN is not set"
+                ),
+                suggestions=[
+                    "Make an access token in MotherDuck, then run "
+                    "`phlo secrets set DUCKLAKE_MOTHERDUCK_TOKEN`",
+                ],
+            )
+        # Only what is attached by name: else every database of the account comes along.
+        return {"motherduck_token": token, "motherduck_attach_mode": "single"}
 
     def catalog_has_password(self) -> bool:
         """Whether the catalogue location carries a password (a Postgres or MySQL DSN)."""
         backend, location = self.catalog()
-        if backend in {"sqlite", "duckdb"}:
+        if backend in {"sqlite", "duckdb", "motherduck"}:
             return False
         lowered = location.lower()
         return "password=" in lowered or bool(re.search(r"://[^/@:]+:[^/@]+@", location))
@@ -462,6 +508,11 @@ class DuckLakeSettings(BaseConfig):
         extra = CATALOG_BACKENDS[backend]
         names = ("ducklake", extra) if extra else ("ducklake",)
         return (*names, "httpfs") if self.remote_data() else names
+
+    def catalogue_extensions(self) -> tuple[str, ...]:
+        """Return the DuckDB extensions that open the catalogue as a plain database."""
+        extra = CATALOG_BACKENDS[self.catalog()[0]]
+        return (extra,) if extra else ()
 
     def catalog_is_local_file(self) -> bool:
         """Whether the catalogue is a file on disk, which takes one writer at a time."""
