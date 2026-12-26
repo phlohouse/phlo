@@ -8,9 +8,10 @@ rollback), so nothing here consults installed plugins or service discovery.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import tempfile
-from collections.abc import Generator, Iterable, Sequence
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -143,10 +144,12 @@ class ComposeStack:
         backend: ContainerBackend | None = None,
         beside_processes: bool = False,
         name: str | None = None,
+        settings: Mapping[str, str] | None = None,
     ) -> None:
         """Address the stack; ``beside_processes`` allows one that only holds added tools.
 
         ``name`` is what the engine calls it, when that is not the project's own name.
+        ``settings`` go before what its files say, as variables of the shell do.
         """
         self.project_dir = Path(project_dir).resolve()
         self.phlo_dir = self.project_dir / ".phlo"
@@ -164,6 +167,7 @@ class ComposeStack:
         self.backend = backend or select_container_backend(
             cli_backend=None, config_backend=configured
         )
+        self._settings = dict(settings or {})
         self._model: StackModel | None = None
 
     # -- command plumbing -------------------------------------------------
@@ -172,6 +176,10 @@ class ComposeStack:
     def engine(self) -> str:
         """The container engine binary (docker or podman)."""
         return self.backend.name
+
+    def _environment(self) -> dict[str, str]:
+        # Read for each command: making a Compose command puts the project's secrets there.
+        return {**os.environ, **self._settings}
 
     def compose_cmd(self, *args: str, all_profiles: bool = False) -> list[str]:
         """Return a compose command for this project's own layered files."""
@@ -197,6 +205,7 @@ class ComposeStack:
             completed = subprocess.run(
                 list(cmd),
                 cwd=self.project_dir,
+                env=self._environment(),
                 input=input_bytes,
                 stdin=stdin_stream,
                 stdout=stdout if stdout is not None else subprocess.PIPE,
@@ -311,6 +320,7 @@ class ComposeStack:
                 process = subprocess.Popen(
                     cmd,
                     cwd=self.project_dir,
+                    env=self._environment(),
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=said,

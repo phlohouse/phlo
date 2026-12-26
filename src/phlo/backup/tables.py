@@ -135,16 +135,17 @@ def _opened(
 def list_tables(
     project_dir: Path,
     set_dir: Path,
-    copy: BackupCopy,
+    open_beside: Callable[[], BackupCopy],
     *,
     containers: bool,
     progress: Progress,
 ) -> list[str]:
-    """The tables in a backup; one without a list is opened to look."""
+    """The tables in a backup; one without a list is opened, by ``open_beside``, to look."""
     project_dir = project_dir.resolve()
     manifest = read_set(project_dir, set_dir, containers=containers)
     if (known := recorded_tables(manifest)) is not None:
         return known
+    copy = open_beside()
     with _opened(project_dir, set_dir, manifest, copy, progress):
         done = copy.run(["phlo", "backup", EXPORT_COMMAND])
         return list(answer(done, "read the backup's tables")["tables"])

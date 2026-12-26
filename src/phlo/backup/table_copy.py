@@ -17,7 +17,7 @@ import os
 import shutil
 import subprocess
 import tarfile
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -26,6 +26,7 @@ from phlo.backup import postgres, project_files, settings_files, volumes
 from phlo.backup.capabilities import holds_tables
 from phlo.backup.errors import BackupError
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, StackError, StackModel
+from phlo.backup.stack import project_name as stack_project_name
 from phlo.cache_folders import is_cache
 from phlo.config.layout import env_defaults_path
 from phlo.config.project_secrets import project_env_values, render_dotenv
@@ -37,7 +38,7 @@ logger = get_logger(__name__)
 FOLDER = Path(".phlo/backups/.table-restore")
 # Where the copy writes the tables that were asked for, inside its own folder.
 EXPORTS = Path(".phlo/table-restore")
-_SUFFIX = "-table-restore"
+SUFFIX = "-table-restore"
 _PHLO = Path(".phlo")
 # Of .phlo, the copy sees only what cannot be in the backup and is no state either.
 _SHARED = frozenset({_PHLO / "certs"})
@@ -211,12 +212,18 @@ def needed_services(
             and (name in running or not spec.get("profiles"))
         )
     ]
+    return with_needs(services, wanted)
+
+
+def with_needs(services: Mapping[str, Any], wanted: Collection[str]) -> list[str]:
+    """These services of a Compose file, and the ones that they depend on."""
+    left = list(wanted)
     found: list[str] = []
-    while wanted:
-        name = wanted.pop()
+    while left:
+        name = left.pop()
         if name not in found and name in services:
             found.append(name)
-            wanted.extend(services[name].get("depends_on") or {})
+            left.extend(services[name].get("depends_on") or {})
     return sorted(found)
 
 
@@ -261,16 +268,8 @@ def copy_config(
     used: dict[str, set[str]] = {"volumes": set(), "configs": set(), "secrets": set()}
     for service in sorted({*keep, reader}):
         spec = copy.deepcopy(dict(raw["services"][service]))
-        aliases = [
-            alias
-            for network in _mapping(spec.get("networks")).values()
-            for alias in (network or {}).get("aliases") or ()
-        ]
-        for key in _LEFT_OUT:
-            spec.pop(key, None)
+        _leave_out(spec)
         spec["image"] = images[service]
-        if aliases:
-            spec["networks"] = {"default": {"aliases": sorted(set(aliases))}}
         needs = {} if service == reader else _mapping(spec.get("depends_on"))
         needs = {other: how for other, how in needs.items() if other in keep}
         spec.pop("depends_on", None)
@@ -313,6 +312,61 @@ def copy_config(
     return config
 
 
+def _leave_out(spec: dict[str, Any]) -> None:
+    """Take from a service what would tie it to the running stack."""
+    aliases = [
+        alias
+        for network in _mapping(spec.get("networks")).values()
+        for alias in (network or {}).get("aliases") or ()
+    ]
+    for key in _LEFT_OUT:
+        spec.pop(key, None)
+    if aliases:
+        spec["networks"] = {"default": {"aliases": sorted(set(aliases))}}
+
+
+def tools_config(
+    raw: Mapping[str, Any],
+    *,
+    name: str,
+    keep: Collection[str],
+    publish: Callable[[str, Any], str],
+    project: ProjectCopy,
+) -> dict[str, Any]:
+    """The Compose file of a copy's tools, made from ``raw``, the merged files of the backup.
+
+    Processes reach these at a port of this computer, which ``publish`` chooses.
+    """
+    services: dict[str, Any] = {}
+    for service in sorted(keep):
+        spec = copy.deepcopy(dict(raw["services"][service]))
+        ports = [publish(service, port) for port in spec.get("ports") or ()]
+        _leave_out(spec)
+        spec.setdefault("image", f"{stack_project_name(project.project_dir)}-{service}")
+        spec["ports"] = ports
+        spec["volumes"] = [
+            own for mount in spec.get("volumes") or () for own in _own_mounts(mount, project)
+        ]
+        services[service] = spec
+    return {
+        "name": name,
+        "services": services,
+        "volumes": {key: {} for key in raw.get("volumes") or {}},
+        "networks": {"default": {}},
+        **{
+            kind: {key: _own_source(value, project) for key, value in (raw.get(kind) or {}).items()}
+            for kind in ("configs", "secrets")
+        },
+    }
+
+
+def _own_mounts(mount: Mapping[str, Any], project: ProjectCopy) -> list[dict[str, Any]]:
+    """The files' own paths lead to the copy already; a full path can lead to the project."""
+    if mount.get("type") != "bind" or Path(str(mount["source"])).is_relative_to(project.root):
+        return [dict(mount)]
+    return project.mounts(mount)
+
+
 def _quiet(_message: str) -> None:
     return None
 
@@ -338,13 +392,72 @@ def _own_source(value: Mapping[str, Any], project: ProjectCopy) -> dict[str, Any
     return found
 
 
+def require_engine_space(stack: ComposeStack, needed: int) -> None:
+    """Refuse when the engine's disk cannot hold the copy: a full one stops everything."""
+    said = stack.run(
+        [
+            *stack.helper_run_args(),
+            "--entrypoint",
+            "df",
+            volumes.helper_image(stack),
+            "-Pk",
+            "/",
+        ]
+    ).decode()
+    free = int(said.splitlines()[-1].split()[3]) * 1024
+    if free < needed + _MARGIN:
+        gigabyte = 1024**3
+        raise BackupError(
+            f"opening the backup beside the project takes about {needed / gigabyte:.1f} GB "
+            f"for a while, with 1 GB to spare, and the container engine's disk has "
+            f"{free / gigabyte:.1f} GB free. Nothing was changed."
+        )
+
+
+def take_down(stack: ComposeStack) -> None:
+    """Remove the containers, volumes and network of a copy's stack."""
+    try:
+        stack.run(
+            stack.compose_cmd(
+                "down", "--volumes", "--remove-orphans", "--timeout", "5", all_profiles=True
+            )
+        )
+    except (StackError, RuntimeError, OSError) as exc:
+        logger.warning("table_copy_down_failed", error=str(exc))
+
+
+def remove_from_engine(stack: ComposeStack, name: str) -> None:
+    """Remove what the engine still has of the copy called ``name``, asking through ``stack``."""
+    for label in _LABELS:
+        mine = f"label={label}={name}"
+        for listed, remove in (
+            (["ps", "-aq"], ["rm", "--force", "--volumes"]),
+            (["volume", "ls", "-q"], ["volume", "rm", "--force"]),
+            (["network", "ls", "-q"], ["network", "rm"]),
+        ):
+            found = stack.run([stack.engine, *listed, "--filter", mine]).decode().split()
+            if found:
+                stack.run([stack.engine, *remove, *found])
+
+
+def refuse_shared_volumes(name: str, model: StackModel, live: StackModel | None = None) -> None:
+    """Refuse a copy called ``name`` that would use a volume which is not its own."""
+    shared = {volume for volume in model.volumes.values() if not volume.startswith(name + "_")}
+    if live is not None:
+        shared |= {*live.volumes.values()} & {*model.volumes.values()}
+    if shared:
+        raise BackupError(
+            f"the copy would use the volume {', '.join(sorted(shared))}, which is not its own"
+        )
+
+
 class StackCopy:
     """A backup of a container stack, open beside the project."""
 
     def __init__(self, live: ComposeStack, reader: str, known: Collection[str] = ()) -> None:
         """Plan the copy; ``reader`` is the service whose container phlo commands run in."""
         self.live = live
-        self.name = live.project_name + _SUFFIX
+        self.name = live.project_name + SUFFIX
         self.root = live.project_dir / FOLDER
         self.reader = reader
         self._known = known
@@ -385,7 +498,7 @@ class StackCopy:
         compose.chmod(0o600)
 
         stack = self._stack = self._open_stack()
-        self._refuse_shared_volumes(stack.model())
+        refuse_shared_volumes(self.name, stack.model(), self.live.model())
         progress("Opening the backup beside the project, with databases and volumes of its own")
         stack.up([POSTGRES_SERVICE])
         # What these say would read as if it happened to the project.
@@ -446,15 +559,6 @@ class StackCopy:
             progress(f"Leaving out {', '.join(newer)}: the backup is from before it was there")
         return keep, {**evidence, "volumes": {key: records[key] for key in sorted(held)}}
 
-    def _refuse_shared_volumes(self, model: StackModel) -> None:
-        shared = {
-            name for name in model.volumes.values() if not name.startswith(self.name + "_")
-        } | ({*self.live.model().volumes.values()} & {*model.volumes.values()})
-        if shared:
-            raise BackupError(
-                f"the copy would use the volume {', '.join(sorted(shared))}, which is not its own"
-            )
-
     def _lend_required(self, compose: str) -> None:
         """Values the Compose files of now require, which did not exist at the backup."""
         then = project_env_values(self.root / _PHLO)
@@ -475,7 +579,6 @@ class StackCopy:
     def _check_space(
         self, set_dir: Path, parts: Mapping[str, Any], held: Mapping[str, Any]
     ) -> None:
-        """Refuse when the engine's disk cannot hold the copy: a full one stops everything."""
         archives = [
             set_dir / "volumes" / str(record["file"])
             for record in held["volumes"].values()
@@ -489,24 +592,7 @@ class StackCopy:
         needed = sum(path.stat().st_size for path in archives) + 5 * sum(
             path.stat().st_size for path in dumps
         )
-        said = self.live.run(
-            [
-                *self.live.helper_run_args(),
-                "--entrypoint",
-                "df",
-                volumes.helper_image(self.live),
-                "-Pk",
-                "/",
-            ]
-        ).decode()
-        free = int(said.splitlines()[-1].split()[3]) * 1024
-        if free < needed + _MARGIN:
-            gigabyte = 1024**3
-            raise BackupError(
-                f"opening the backup beside the project takes about {needed / gigabyte:.1f} GB "
-                f"for a while, with 1 GB to spare, and the container engine's disk has "
-                f"{free / gigabyte:.1f} GB free. Nothing was changed."
-            )
+        require_engine_space(self.live, needed)
 
     def run(self, command: Sequence[str]) -> subprocess.CompletedProcess[str]:
         """Run a phlo command in a new container of the reader, against the copy."""
@@ -527,27 +613,9 @@ class StackCopy:
     def close(self) -> None:
         """Remove the copy's containers, volumes, network and files."""
         if (self.root / _PHLO / "docker-compose.yml").is_file():
-            try:
-                stack = self._stack or self._open_stack()
-                stack.run(
-                    stack.compose_cmd(
-                        "down", "--volumes", "--remove-orphans", "--timeout", "5", all_profiles=True
-                    )
-                )
-            except (StackError, RuntimeError, OSError) as exc:
-                logger.warning("table_copy_down_failed", error=str(exc))
+            take_down(self._stack or self._open_stack())
         self._stack = None
-        engine = self.live.engine
-        for label in _LABELS:
-            mine = f"label={label}={self.name}"
-            for listed, remove in (
-                (["ps", "-aq"], ["rm", "--force", "--volumes"]),
-                (["volume", "ls", "-q"], ["volume", "rm", "--force"]),
-                (["network", "ls", "-q"], ["network", "rm"]),
-            ):
-                found = self.live.run([engine, *listed, "--filter", mine]).decode().split()
-                if found:
-                    self.live.run([engine, *remove, *found])
+        remove_from_engine(self.live, self.name)
         self._remove_files()
 
     def _remove_files(self) -> None:

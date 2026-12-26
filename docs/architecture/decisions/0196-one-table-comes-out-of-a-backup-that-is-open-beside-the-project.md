@@ -13,7 +13,7 @@ A backup could only be put back whole. Somebody who lost one table had to give u
 
 ## Decision
 
-1. **The backup is opened beside the project.** Its databases and volumes go into new ones, under a Compose project of its own without published ports, or into a folder with processes on free ports. The table store then reads the table as it reads any other. It is removed afterwards, also after a failure.
+1. **The backup is opened beside the project.** Its databases and volumes go into new ones, under a Compose project of its own without published ports, or into a folder with processes on free ports, and containers for the tools that only run in one. The table store then reads the table as it reads any other. It is removed afterwards, also after a failure.
 2. **The table moves through `TableTransferStore`** ([ADR 0181](0181-table-stores-hand-over-tables.md)): exported from the copy, imported in the project, and compared column by column. Nothing in this knows a store by name. Delta and ClickHouse got the contract too.
 3. **Services say that they hold tables** with the label `phlo.backup.tables`. Only those start, so a copy needs no web pages and no query engine.
 4. **The project keeps running.** The import is one change to one table, like a load.

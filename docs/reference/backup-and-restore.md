@@ -114,7 +114,7 @@ The PostgreSQL dumps are logical, so a set restores onto the same or a newer Pos
 `phlo restore --table` leaves the project running and changes only the named tables. It runs in this order:
 
 1. Verify the set and require `--confirm` to equal its backup id. Check that the set has the tables, and that the table store can take them in.
-2. Open the set beside the project, in `.phlo/backups/.table-restore/`. A project with containers gets a second Compose project, `<project>-table-restore`, with new volumes, a network of its own and no published ports. It holds PostgreSQL and the services with the label `phlo.backup.tables: "true"`, and runs on the images of now. A project without containers gets a folder, and processes on free ports for the services that hold tables.
+2. Open the set beside the project, in `.phlo/backups/.table-restore/`. A project with containers gets a second Compose project, `<project>-table-restore`, with new volumes, a network of its own and no published ports. It holds PostgreSQL and the services with the label `phlo.backup.tables: "true"`, and runs on the images of now. A project without containers gets a folder, and processes on free ports for the services that hold tables. A tool beside it that only runs in a container, such as ClickHouse, gets a container and volumes of its own, also on free ports.
 3. Export the tables from there to Parquet files, in a container of the service that runs the project's work.
 4. Import them with the project's own table store, in one step per table: readers see the old table or the new one. Compare the row count and the values of every column.
 5. Remove the copy. This also happens when a step fails or somebody stops the command.

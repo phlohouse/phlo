@@ -400,3 +400,20 @@ def test_a_preview_of_one_table_says_what_it_replaces(engine, monkeypatch) -> No
     assert "raw.a is replaced; it has 1 row now" in result.output
     assert "raw.b comes back" in result.output
     assert f"--table raw.a --table raw.b --confirm {BACKUP_ID}" in result.output
+
+
+def test_a_recorded_list_of_tables_needs_no_copy_of_the_backup(
+    engine, tmp_path, monkeypatch
+) -> None:
+    from phlo.backup import engine as backups
+    from phlo.backup import tables
+    from phlo.cli.commands import backup_tables
+
+    def refused(_root):
+        raise AssertionError("the backup was opened")
+
+    monkeypatch.setattr(backup_tables, "_open_beside", refused)
+    monkeypatch.setattr(backups, "resolve_backup", lambda *_args: tmp_path)
+    monkeypatch.setattr(tables, "read_set", lambda *_args, **_options: {"tables": ["raw.a"]})
+    result = CliRunner().invoke(backup_tables.backup_tables, [BACKUP_ID])
+    assert result.exit_code == 0 and "raw.a" in result.output, result.output
