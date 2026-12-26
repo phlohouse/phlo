@@ -41,6 +41,7 @@ import dagster as dg
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog, VersionedCatalog
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import resolve_capability
+from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger, setup_logging
@@ -245,7 +246,7 @@ def build_definitions(
 
     # Determine workflows path
     if workflows_path is None:
-        workflows_path = Path(settings.workflows_path)
+        workflows_path = resolve_project_root() / settings.workflows_path
     else:
         workflows_path = Path(workflows_path)
 
