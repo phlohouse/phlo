@@ -53,6 +53,24 @@ def test_a_model_of_your_own_writes_and_does_not_chat(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    ("address", "where"),
+    [
+        ("http://localhost:11434/v1", "your own server"),
+        ("http://192.168.1.4:8000/v1", "your own server"),
+        ("http://[::1]:8000/v1", "your own server"),
+        ("http://ollama:11434/v1", "your own server"),
+        ("http://gpu.lan/v1", "your own server"),
+        ("https://api.models.example/v1", "api.models.example"),
+        ("https://me:secret@8.8.8.8/v1", "8.8.8.8"),
+    ],
+)
+def test_a_server_on_the_internet_is_not_your_own(tmp_path: Path, address: str, where: str) -> None:
+    text = f"assistant: {{enabled: true, model: m, address: '{address}'}}\n"
+    writer = ready_assistant(_project(tmp_path, text)).writer
+    assert (writer.where, writer.stays_here) == (where, where == "your own server")
+
+
+@pytest.mark.parametrize(
     ("chat", "lacks"),
     [
         ("chat_provider: anthropic, chat_model: c", "Save it as PHLO_ASSISTANT_CHAT_KEY"),

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from collections import deque
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -91,6 +91,10 @@ class CompiledQuery:
     dialect: str | None
     columns: tuple[OutputColumn, ...]
     models: tuple[str, ...]
+    # Time dimensions cut to a day or longer, as (model, dimension).
+    calendar_times: tuple[tuple[str, str], ...] = ()
+    # Models joined by their primary key.
+    joined: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -254,13 +258,28 @@ def join_path(
 
 
 class SemanticCompiler:
-    """Compile :class:`SemanticQuery` objects against one :class:`SemanticLayer`."""
+    """Compile :class:`SemanticQuery` objects against one :class:`SemanticLayer`.
 
-    def __init__(self, layer: SemanticLayer) -> None:
+    ``zoned`` are the time dimensions, as (model, dimension), whose values have a time zone.
+    Their days, weeks and longer are those of ``timezone``; an hour is the same everywhere.
+    """
+
+    def __init__(
+        self,
+        layer: SemanticLayer,
+        *,
+        timezone: str = "UTC",
+        zoned: Collection[tuple[str, str]] = (),
+    ) -> None:
         self.layer = layer
+        self._timezone = timezone
+        self._zoned = zoned
+        self._calendar_times: dict[tuple[str, str], None] = {}
+        self._joined: dict[str, None] = {}
 
     def compile(self, query: SemanticQuery, dialect: str | None = None) -> CompiledQuery:
         layer = self.layer
+        self._calendar_times, self._joined = {}, {}
         dimensions = self._check(query)
 
         plan = _Plan()
@@ -336,6 +355,8 @@ class SemanticCompiler:
             dialect=dialect,
             columns=tuple(columns[item] for item in shown),
             models=tuple(base.name for base in bases),
+            calendar_times=tuple(self._calendar_times),
+            joined=tuple(self._joined),
         )
 
     def _check(self, query: SemanticQuery) -> list[ResolvedDimension]:
@@ -436,7 +457,17 @@ class SemanticCompiler:
         for step in path:
             joins.setdefault(step[2].name, list(step))
         if dimension.grain is not None:
+            place = (dimension.model.name, dimension.name)
+            zoned = dimension.grain != "hour" and place in self._zoned
+            if dimension.grain != "hour":
+                self._calendar_times[place] = None
+            if zoned:
+                zone = exp.Literal.string(self._timezone)
+                tree = exp.AtTimeZone(this=exp.paren(tree), zone=zone)
             tree = exp.TimestampTrunc(this=tree, unit=exp.var(dimension.grain.upper()))
+            if zoned:
+                # The start of a day there, without its zone, reads the same on every engine.
+                tree = exp.cast(exp.cast(tree, "date"), "timestamp")
         return tree
 
     def _aggregate(
@@ -464,6 +495,7 @@ class SemanticCompiler:
 
         sql = f"SELECT {', '.join(selected)} FROM {_relation(base)}"
         for name, (left, entity, right) in joins.items():
+            self._joined[name] = None
             primary = right.primary_entity
             assert primary is not None
             sql += (
@@ -509,6 +541,29 @@ class SemanticCompiler:
                 )
             order.append(_quote(name) + (" DESC" if descending else "") + " NULLS LAST")
         return order
+
+
+def time_types_sql(layer: SemanticLayer, model: str, names: Sequence[str]) -> str:
+    """No rows, with a column for each of these time dimensions of a model, for their types."""
+    found = layer.model(model)
+    assert found is not None
+    columns = []
+    for index, name in enumerate(names):
+        dimension = found.dimension(name)
+        assert dimension is not None
+        columns.append(f"{render(qualify(dimension.sql, model))} AS {_quote(f't_{index}')}")
+    return f"SELECT {', '.join(columns)} FROM {_relation(found)} LIMIT 0"
+
+
+def duplicate_key_sql(layer: SemanticLayer, model: str) -> str:
+    """One value that several rows of a model have as their primary key."""
+    found = layer.model(model)
+    assert found is not None and found.primary_entity is not None
+    key = render(qualify(found.primary_entity.sql, model))
+    return (
+        f"SELECT {key} AS {_quote('duplicate')} FROM {_relation(found)} "
+        f"WHERE {key} IS NOT NULL GROUP BY 1 HAVING COUNT(*) > 1 LIMIT 1"
+    )
 
 
 def check_metrics(layer: SemanticLayer) -> None:

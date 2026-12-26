@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -43,6 +44,33 @@ def test_problems_come_from_the_projects_own_sql_and_its_policies(tmp_path: Path
     assert "workflows/fine.sql" not in named
     assert not any("x.sql" in name for name in named)
     assert sql_problems(tmp_path, read="trino", write="trino") == []
+
+
+def test_the_types_in_the_lake_are_part_of_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "phlo.yaml").write_text(
+        "name: shop\n"
+        "access_policies:\n"
+        "  - {table: raw.orders, users: [analyst], row_filter: \"day >= '2026-01-01'\"}\n"
+    )
+    _sql(tmp_path, "workflows/a.sql", "select day + 1 from raw.orders")
+
+    async def columns(*_: Any) -> dict[str, dict[str, str]]:
+        return {"raw.orders": {"day": "DATE"}}
+
+    engine = SimpleNamespace(engine=SimpleNamespace(sql_dialect="duckdb"), scope="lake")
+    monkeypatch.setattr("phlo.semantic.run.resolve_semantic_engine", lambda: engine)
+    monkeypatch.setattr("phlo.capabilities.catalog_columns.list_columns", columns)
+
+    found = sql_problems(tmp_path, read="duckdb", write="trino")
+    assert [problem.text.split(":")[0] for problem in found] == [
+        "workflows/a.sql",
+        "phlo.yaml, row filter of raw.orders",
+    ]
+    # Another engine's types say nothing about this SQL.
+    engine.engine.sql_dialect = "trino"
+    assert sql_problems(tmp_path, read="duckdb", write="trino") == []
 
 
 def test_change_tracking_the_store_cannot_do_is_named_per_asset(

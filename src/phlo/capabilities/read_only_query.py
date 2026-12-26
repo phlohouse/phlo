@@ -66,7 +66,7 @@ class ReadOnlyQueryEngine(Protocol):
     ``run`` executes it under the budget and returns
     ``{"columns": [{"name", "type"}], "rows": [{column: value}], "has_more": bool}``
     where ``type`` is the SQL type name in lower case (``date``, ``timestamp``,
-    ``decimal(10,2)``), because notebooks turn those back into real values.
+    ``timestamp with time zone``, ``decimal(10,2)``), because notebooks turn those back into real values.
     """
 
     sql_dialect: str

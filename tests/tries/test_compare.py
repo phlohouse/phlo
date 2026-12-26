@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from phlo.security.access_policy import parse_access_policies
 from phlo.tries import TableComparison, compare_table, sample_table
 from tests.tries.conftest import LIVE, Lake
@@ -122,11 +124,47 @@ def test_a_change_to_or_from_infinity_counts(lake: Lake) -> None:
     assert _counts(_compare(Lake(), before, after)) == (3, 3, None)
 
 
-def test_a_key_with_an_empty_value_is_not_used(lake: Lake) -> None:
-    rows = f"{ORDERS} UNION ALL SELECT NULL, 'XX', 0.0"
+def test_rows_with_an_empty_key_are_matched_too(lake: Lake) -> None:
+    before = f"{ORDERS} UNION ALL SELECT NULL, 'XX', 0.0"
+    assert _compare(lake, before, before, "id").key == ["id"]
+
+    after = f"{ORDERS} UNION ALL SELECT NULL, 'XX', 1.0"
+    comparison = _compare(Lake(), before, after, "id")
+    assert (comparison.key, _counts(comparison)) == (["id"], (0, 0, 1))
+    assert _counts(_compare(Lake(), before, ORDERS, "id")) == (0, 1, 0)
+    # An empty text is not an empty value.
+    texts = "SELECT * FROM (VALUES ('a', NULL, 1), ('a', '', 2)) t(id, part, n)"
+    assert _compare(Lake(), texts, texts, "id", "part").same
+
+
+def test_two_rows_with_an_empty_key_are_not_unique(lake: Lake) -> None:
+    rows = f"{ORDERS} UNION ALL SELECT NULL, 'XX', 0.0 UNION ALL SELECT NULL, 'YY', 0.0"
     comparison = _compare(lake, rows, rows, "id")
     assert comparison.same
-    assert comparison.note == "id is empty in some rows of the live table, so rows are not matched"
+    assert comparison.note == "id is not unique in the live table, so rows are not matched"
+
+
+@pytest.mark.parametrize(
+    "wrapped", ["[@]", "{{'a': @, 'b': NULL}}", "MAP {{'a': @}}", "[{{'a': [@]}}]"]
+)
+def test_the_last_digits_of_a_float_in_a_list_or_struct_do_not_count(wrapped: str) -> None:
+    def rows(value: str) -> str:
+        return f"SELECT 1 AS id, {wrapped.replace('@', value)} AS x"
+
+    def same(before: str, after: str) -> bool:
+        keyed = _compare(Lake(), rows(before), rows(after), "id")
+        unkeyed = _compare(Lake(), rows(before), rows(after))
+        assert keyed.same == unkeyed.same
+        return keyed.same
+
+    assert same("0.1::DOUBLE + 0.2::DOUBLE", "0.3::DOUBLE")
+    assert not same("0.3::DOUBLE", "0.31::DOUBLE")
+    # Neither large numbers nor small ones that are close are taken for the same.
+    assert not same("123456789::DOUBLE", "123456790::DOUBLE")
+    assert not same("1e-9::DOUBLE", "2e-9::DOUBLE")
+    assert not same("1e300::DOUBLE", "1.0::DOUBLE")
+    assert not same("'inf'::DOUBLE", "'nan'::DOUBLE")
+    assert not same("NULL::DOUBLE", "0.0::DOUBLE")
 
 
 def test_added_removed_and_retyped_columns_are_named(lake: Lake) -> None:

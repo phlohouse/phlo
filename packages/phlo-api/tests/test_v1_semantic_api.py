@@ -194,7 +194,8 @@ def test_query_runs_on_the_engine_read_only_path(semantic_api) -> None:
         ("revenue", "metric"),
         ("aov", "metric"),
     ]
-    assert engine.validated == [body["sql"]]
+    # First whether the key of the joined table is unique, and then the metrics.
+    assert engine.validated[1:] == [body["sql"]]
     assert [audit["result"]["outcome"] for audit in audits] == ["received", "completed"]
 
 

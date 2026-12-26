@@ -443,7 +443,7 @@ The language models that help in Observatory and [read texts in SQL](../guides/a
 | `chat_provider` | `provider`, when it is hosted | Who answers in the chat: a hosted provider, such as `openai` or `anthropic`. Without one, a server of your own gives you no chat. |
 | `chat_model` | same as `model` | The model that answers in the chat. Needed when `chat_provider` is not the same as `provider`. |
 | `show_rows` | `false` | Lets the model see rows that the person asking may read. Hidden columns stay hidden. |
-| `send_texts` | `false` | Lets the [`ai_` functions in SQL](../guides/ask-a-model-in-sql.md) send texts from your rows to a hosted `provider`. A server of your own gets them without this. |
+| `send_texts` | `false` | Lets the [`ai_` functions in SQL](../guides/ask-a-model-in-sql.md) send texts from your rows to a hosted `provider`, or to an `address` on the internet. A server on this computer or its own network gets them without this. |
 | `most_texts` | `1000` | The most new texts that one query or model may ask about with the `ai_` functions, up to 30,000. With more, it is refused before anything is asked. |
 | `show_errors` | `false` | Lets the model see the error of a failed run or query. |
 | `show_logs` | `false` | Lets the model see the last lines of a failed run's log. |

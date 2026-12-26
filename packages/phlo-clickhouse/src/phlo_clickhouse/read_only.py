@@ -43,7 +43,8 @@ def _neutral_type(name: str) -> str:
     if lowered.startswith("date32") or lowered == "date":
         return "date"
     if lowered.startswith("datetime"):
-        return "timestamp"
+        # Such as datetime64(6, 'utc').
+        return "timestamp with time zone" if "'" in lowered else "timestamp"
     return lowered
 
 
@@ -89,6 +90,9 @@ class ClickHouseReadOnlyQuery:
                     f"Query references {table.sql(dialect='clickhouse')}, which is not a table "
                     "of this project."
                 )
+        # Standard SQL, which ClickHouse only has as a function.
+        for zoned in list(statement.find_all(exp.AtTimeZone)):
+            zoned.replace(exp.func("toTimeZone", zoned.this, zoned.args["zone"]))
         return statement.sql(dialect="clickhouse")
 
     async def run(
@@ -141,26 +145,34 @@ class ClickHouseReadOnlyQuery:
         self, sql: str, scope: str, limit: int, budget: ReadOnlyQueryBudget, query_id: str
     ) -> dict[str, Any]:
         client = ClickHouseResource(database=scope).get_client()
+        settings = {
+            "readonly": 1,
+            # Standard outer joins: unmatched columns are NULL, not the
+            # type's default, so a query reads the same as on other engines.
+            "join_use_nulls": 1,
+            # ClickHouse reads 256 KB and 50,000 parts of SQL by default. The answers
+            # of the ai_ functions are in the SQL, and other engines take about 1 MB.
+            "max_query_size": 4 * 1024 * 1024,
+            "max_ast_elements": 500_000,
+            "max_execution_time": max(1, int(budget.seconds)),
+            "max_result_bytes": budget.response_bytes,
+            "result_overflow_mode": "throw",
+        }
         try:
             # One extra row tells has_more; the server stops there instead of the
             # byte budget turning a large result into an error.
             result = client.query(
                 f"SELECT * FROM ({sql}) LIMIT {limit + 1}",
-                settings={
-                    "query_id": query_id,
-                    "readonly": 1,
-                    # Standard outer joins: unmatched columns are NULL, not the
-                    # type's default, so a query reads the same as on other engines.
-                    "join_use_nulls": 1,
-                    # ClickHouse reads 256 KB and 50,000 parts of SQL by default. The answers
-                    # of the ai_ functions are in the SQL, and other engines take about 1 MB.
-                    "max_query_size": 4 * 1024 * 1024,
-                    "max_ast_elements": 500_000,
-                    "max_execution_time": max(1, int(budget.seconds)),
-                    "max_result_bytes": budget.response_bytes,
-                    "result_overflow_mode": "throw",
-                },
+                settings={"query_id": query_id, **settings},
             )
+            columns = [
+                (name, getattr(dtype, "name", None) or str(dtype))
+                for name, dtype in zip(result.column_names, result.column_types, strict=True)
+            ]
+            if not columns:
+                # A result without rows does not say which columns it has.
+                described = client.query(f"DESCRIBE TABLE ({sql})", settings=settings)
+                columns = [(str(row[0]), str(row[1])) for row in described.result_rows]
         except ReadOnlyQueryRejected:
             raise
         except Exception as exc:  # the driver raises its own error types
@@ -170,12 +182,9 @@ class ClickHouseReadOnlyQuery:
             ) from exc
         finally:
             client.close()
-        names = list(result.column_names)
+        names = [name for name, _ in columns]
         return {
-            "columns": [
-                {"name": name, "type": _neutral_type(getattr(dtype, "name", None) or str(dtype))}
-                for name, dtype in zip(names, result.column_types, strict=True)
-            ],
+            "columns": [{"name": name, "type": _neutral_type(kind)} for name, kind in columns],
             "rows": [dict(zip(names, row, strict=True)) for row in result.result_rows[:limit]],
             "has_more": len(result.result_rows) > limit,
         }

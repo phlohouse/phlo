@@ -10,6 +10,7 @@ folder the catalogue says the layer is not configured and queries are refused.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
@@ -300,9 +301,17 @@ async def v1_semantic_compile(
     from phlo.semantic.run import compile_for
 
     try:
-        compiled, _ = compile_for(layer, _query(layer, payload, engine.engine.sql_dialect), engine)
-    except (SemanticError, ReadOnlyQueryInvalid) as exc:
+        query = _query(layer, payload, engine.engine.sql_dialect)
+        compiled, _ = await compile_for(layer, query, engine)
+    except (
+        SemanticError,
+        ReadOnlyQueryInvalid,
+        ReadOnlyQueryRejected,
+        ReadOnlyQueryLimitExceeded,
+    ) as exc:
         raise UnprocessableInputError(str(exc)) from exc
+    except ReadOnlyQueryUnavailable as exc:
+        raise BackendUnavailableError("The query engine is unavailable.") from exc
     return SemanticCompiled(
         env=env,
         engine=engine.name,
@@ -348,6 +357,8 @@ async def v1_semantic_query(
     )
 
 
-def rewrite_query_sql(sql: str, engine: ReadOnlyQueryEngine) -> str:
+async def rewrite_query_sql(
+    sql: str, engine: ReadOnlyQueryEngine, scope: str, allowed: Callable[[str], None]
+) -> str:
     """Compile a semantic SELECT with this project's layer; other SQL is unchanged."""
-    return rewrite_project_sql(sql, engine, project_root())
+    return await rewrite_project_sql(sql, engine, scope, project_root(), allowed=allowed)

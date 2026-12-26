@@ -136,7 +136,7 @@ You can edit these files yourself and commit them. If you [require a review](cha
 | Questions that you type, and SQL in the editor | Always |
 | Queries that people ran often | For **Suggest models**. Values in the queries of other people are left out |
 | Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden |
-| Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model of your own gets them when you use one. A hosted model does only with `send_texts` |
+| Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model on this computer or its own network gets them. A hosted model, or one at an address on the internet, does only with `send_texts` |
 | The error of a failed run or query | Only with `show_errors`. An error can hold a value from a row |
 | The last lines of a failed run's log | Only with `show_logs`. Without `show_errors` they stop before the error, and warnings are left out |
 

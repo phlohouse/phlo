@@ -38,12 +38,12 @@ BINARY_NAME = "phlo-transform"
 # published image (ENGINE_IMAGE) and `phlo transform install` downloads it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
-ENGINE_REVISION = "adc227d2446f502fca2116826d30c79e9fc51f67"
+ENGINE_REVISION = "d172c4c2c64ed26cbdf4df7289f2715d8122055e"
 # The engine repository publishes each main commit's binaries as an image, for
 # Linux, macOS and Windows. Service images copy the engine from it by digest and
 # the host downloads its own, so neither compiles Rust.
 ENGINE_IMAGE_REPOSITORY = "ghcr.io/phlohouse/phlo-transform-engine"
-ENGINE_IMAGE_DIGEST = "sha256:a7a2b813b1603cfd6eb8efefa2d5810820a51229c6df253f4f31f836de8709bc"
+ENGINE_IMAGE_DIGEST = "sha256:3f5c31028ab299d89faf556db290cc32f19ed805901f5b46be5626dd236da201"
 ENGINE_IMAGE = f"{ENGINE_IMAGE_REPOSITORY}:{ENGINE_REVISION}@{ENGINE_IMAGE_DIGEST}"
 
 

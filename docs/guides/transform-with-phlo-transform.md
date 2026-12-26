@@ -84,7 +84,7 @@ uv run phlo materialize orders
 
 Each model is one asset, named after its file. Each file in the `tests/` folder becomes a check on the model it tests, or on the last one to be built if it reads several. The run fails when a model or a test fails.
 
-Not every problem has to stop the run. Put `-- @warn` at the top of a test, and the rows that it finds are a warning: the check shows them, and the models after it are built. A test that cannot run fails, with that line or without.
+Not every problem has to stop the run. Put `-- @warn` at the top of a test, and the rows that it finds are a warning: the check shows them, and the models after it are built. A test that cannot run, for example because its SQL has a mistake, fails with that line or without. The models are still built, except the ones after a model that this test checks.
 
 ```sql
 -- @warn

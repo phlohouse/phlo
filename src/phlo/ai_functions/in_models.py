@@ -38,6 +38,7 @@ logger = get_logger(__name__)
 
 # Who is on the record for what a run asks.
 _PERSON = "phlo"
+_Refused = ReadOnlyQueryInvalid | ReadOnlyQueryRejected
 
 
 # Runs a query in a dialect, and gives its columns and rows.
@@ -73,12 +74,17 @@ class ModelTexts:
         ``written`` is the same query with the model's own names, when the result has to
         keep those. Raises ``PhloConfigError`` for a model that cannot have its answers.
         """
-        seen: list[Mapping[str, object]] = []
+        seen: list[Mapping[str, object] | _Refused] = []
 
         async def fetch(sql: str, limit: int) -> Mapping[str, object]:
             # Not in another thread: some connections are tied to the one that opened them.
-            seen.append(self._read(sql, limit, dialect))
-            return seen[-1]
+            try:
+                found = self._read(sql, limit, dialect)
+            except (ReadOnlyQueryInvalid, ReadOnlyQueryRejected) as exc:
+                seen.append(exc)
+                raise
+            seen.append(found)
+            return found
 
         async def work() -> WithAnswers:
             if not self.asks:
@@ -108,7 +114,9 @@ class ModelTexts:
             self.say(f"{name}: {done.warning}")
         return sql
 
-    async def _again(self, written: str, seen: list[Mapping[str, object]], dialect: str) -> str:
+    async def _again(
+        self, written: str, seen: list[Mapping[str, object] | _Refused], dialect: str
+    ) -> str:
         """Put the same answers into the same query under its other names."""
         rows = iter(seen)
         another = ReadOnlyQueryInvalid(
@@ -118,6 +126,8 @@ class ModelTexts:
         async def fetch(_sql: str, _limit: int) -> Mapping[str, object]:
             if (found := next(rows, None)) is None:
                 raise another
+            if isinstance(found, (ReadOnlyQueryInvalid, ReadOnlyQueryRejected)):
+                raise found
             return found
 
         done = await without_asking(written, dialect=dialect, fetch=fetch, root=self._root)
@@ -135,7 +145,7 @@ class ModelTexts:
         except Exception as exc:  # noqa: BLE001
             raise ReadOnlyQueryRejected(f"phlo could not read its texts. {exc}") from exc
         rows = [dict(zip(columns, row, strict=True)) for row in found]
-        return {"rows": rows[:limit], "has_more": len(rows) > limit}
+        return {"columns": list(columns), "rows": rows[:limit], "has_more": len(rows) > limit}
 
 
 def engine_reader(runtime: RuntimeContext | None = None, ref: str | None = None) -> Read:

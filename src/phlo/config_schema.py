@@ -1209,8 +1209,9 @@ class AssistantConfig(BaseModel):
     send_texts: bool = Field(
         default=False,
         description=(
-            "Lets the `ai_` functions in SQL send texts from your rows to a hosted `provider`. A "
-            "server of your own gets them without this."
+            "Lets the `ai_` functions in SQL send texts from your rows to a hosted `provider`, or "
+            "to an `address` on the internet. A server on this computer or its own network gets them "
+            "without this."
         ),
     )
     most_texts: int = Field(

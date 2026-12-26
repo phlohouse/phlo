@@ -149,9 +149,9 @@ def _day_dimension(
 
 
 def _between(dimension: str, since: dt.date | None, until: dt.date) -> tuple[str, ...]:
-    after = until + dt.timedelta(days=1)
-    floor = (f"{dimension} >= DATE '{since}'",) if since else ()
-    return (*floor, f"{dimension} < DATE '{after}'")
+    # By day, because a day of the project can start at another hour than one in UTC.
+    floor = (f"{dimension}__day >= DATE '{since}'",) if since else ()
+    return (*floor, f"{dimension}__day <= DATE '{until}'")
 
 
 class _Counting:

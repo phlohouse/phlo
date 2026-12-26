@@ -9,6 +9,7 @@ and one added. The SQL is standard (``IS DISTINCT FROM``, ``EXCEPT ALL``,
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -28,6 +29,14 @@ _FLOAT_TOLERANCES = {
 }
 # Digits after the first one that rows without a key are compared on, for the same reason.
 _FLOAT_DIGITS = {"double": 11, "float8": 11, "real": 5, "float": 5, "float4": 5}
+# A double inside a list, a struct or a map, such as `array(double)` or `STRUCT(a DOUBLE)`.
+_INNER_DOUBLE = re.compile(r"\b(?:double(?: precision)?|float8)\b(?=\s*(?:[\[\],)]|$))", re.I)
+# Types whose values can be matched as text, which a key with empty values needs.
+_AS_TEXT = re.compile(
+    r"(?:var)?char|text|string|(?:tiny|small|big|huge|u\w*)?int(?:eger)?|decimal|numeric|bool|date"
+    r"|time|uuid",
+    re.I,
+)
 
 
 class ComparingEngine(Protocol):
@@ -83,9 +92,28 @@ class _Column:
         return self.before.lower() != self.after.lower()
 
 
+def _coarser(kind: str) -> tuple[str, str] | None:
+    """``kind`` with fewer digits for the doubles inside it, or None when it holds none.
+
+    The first has as many digits before the point, and the second as many after the first digit.
+    Only both together tell large numbers apart, and small ones.
+    """
+    if kind.lower() in _FLOAT_TOLERANCES or not _INNER_DOUBLE.search(kind):
+        return None
+    return _INNER_DOUBLE.sub("DECIMAL(38,6)", kind), _INNER_DOUBLE.sub("REAL", kind)
+
+
 def _distinct(new: str, old: str, kind: str) -> str:
     """SQL that is true when two values of type ``kind`` differ, nulls included."""
     test = f"{new} IS DISTINCT FROM {old}"
+    if coarser := _coarser(kind):
+        # What has no coarser value, such as a list with an infinity, has to be equal.
+        close = " AND ".join(
+            f"TRY_CAST({new} AS {other}) IS NOT NULL AND "
+            f"TRY_CAST({new} AS {other}) IS NOT DISTINCT FROM TRY_CAST({old} AS {other})"
+            for other in coarser
+        )
+        return f"({test} AND NOT ({close}))"
     tolerance = _FLOAT_TOLERANCES.get(kind.lower())
     if tolerance is None:
         return test
@@ -95,8 +123,21 @@ def _distinct(new: str, old: str, kind: str) -> str:
     return f"({test} AND NOT coalesce({close}, FALSE))"
 
 
-def _rounded(value: str, kind: str) -> str:
-    """SQL for ``value`` without the last digits of a floating point number."""
+def _rounded(name: str, kind: str) -> str:
+    """SQL for the column ``name`` without the last digits of a floating point number.
+
+    A list or a struct with such numbers takes more columns, which all have to be the same.
+    """
+    if coarser := _coarser(kind):
+        fixed, short = (f"TRY_CAST({name} AS {other})" for other in coarser)
+        return (
+            f"coalesce(TRY_CAST({fixed} AS {kind}), {name}) AS {name}, {short} AS {name}_short, "
+            f"CASE WHEN {fixed} IS NULL OR {short} IS NULL THEN {name} END AS {name}_exact"
+        )
+    return f"{_rounded_number(name, kind)} AS {name}"
+
+
+def _rounded_number(value: str, kind: str) -> str:
     digits = _FLOAT_DIGITS.get(kind.lower())
     if digits is None:
         return value
@@ -129,6 +170,7 @@ class _Sides:
             for name, kind in self.after
             if name.lower() in old
         ]
+        self.empty_keys: set[int] = set()
         self._old_names = {key: name for key, (name, _) in old.items()}
 
     @staticmethod
@@ -166,9 +208,9 @@ class _Sides:
         """One side's rows as they are compared when no key can match them."""
         parts = []
         for index, column in enumerate(self.common):
-            parts.append(f"{_rounded(f'c{index}', column.after)} AS c{index}")
+            parts.append(_rounded(f"c{index}", column.after))
             if column.retyped:
-                parts.append(f"{_rounded(f'r{index}', column.before)} AS r{index}")
+                parts.append(_rounded(f"r{index}", column.before))
         return f"SELECT {', '.join(parts)} FROM ({self.select(side)}) s"
 
     def differs(self, index: int) -> str:
@@ -185,10 +227,23 @@ class _Sides:
 
     def matched(self, key: Sequence[int]) -> str:
         """Both sides joined on the key; ``present`` is null where a side has no row."""
-        condition = " AND ".join(f"n.c{index} = o.c{index}" for index in key)
+        condition = " AND ".join(self._matches(index) for index in key)
         return (
             f"(SELECT s.*, 1 AS present FROM ({self.select('after')}) s) n FULL OUTER JOIN "
             f"(SELECT s.*, 1 AS present FROM ({self.select('before')}) s) o ON {condition}"
+        )
+
+    def _matches(self, index: int) -> str:
+        new, old = f"n.c{index}", f"o.c{index}"
+        if index not in self.empty_keys:
+            return f"{new} = {old}"
+        # Engines join on `=` alone, and there an empty value matches nothing.
+        return " AND ".join(
+            f"{value.format(new)} = {value.format(old)}"
+            for value in (
+                "CASE WHEN {0} IS NULL THEN 1 ELSE 0 END",
+                "coalesce(CAST({0} AS VARCHAR), '')",
+            )
         )
 
     def values(self, key: Sequence[int]) -> list[int]:
@@ -197,9 +252,12 @@ class _Sides:
     def number(self, sql: str) -> int:
         return int(self.engine.query(sql).rows[0][0] or 0)
 
-    def has_empty(self, key: Sequence[int], side: str) -> bool:
-        empty = " OR ".join(f"c{index} IS NULL" for index in key)
-        return bool(self.number(f"SELECT count(*) FROM ({self.select(side)}) s WHERE {empty}"))
+    def find_empty(self, key: Sequence[int]) -> None:
+        """Remember which columns of ``key`` are empty in some rows of either side."""
+        counts = ", ".join(f"count(*) - count(c{index})" for index in key)
+        for side in ("before", "after"):
+            row = _one(self.engine, f"SELECT {counts} FROM ({self.select(side)}) s")
+            self.empty_keys |= {index for index, count in zip(key, row, strict=True) if count}
 
     def is_unique(self, key: Sequence[int], side: str) -> bool:
         columns = ", ".join(f"c{index}" for index in key)
@@ -218,9 +276,12 @@ def _usable_key(sides: _Sides, key: Sequence[str]) -> tuple[list[int], str | Non
     if missing:
         return [], f"the key {', '.join(missing)} is not in both versions, so rows are not matched"
     found = [at for at in positions if at is not None]
+    sides.find_empty(found)
+    for index in sides.empty_keys:
+        if not _AS_TEXT.match(sides.common[index].after):
+            name = sides.common[index].name
+            return [], f"{name} is empty in some rows, so rows are not matched"
     for side, words in (("before", "the live table"), ("after", "the try")):
-        if sides.has_empty(found, side):
-            return [], f"{', '.join(key)} is empty in some rows of {words}, so rows are not matched"
         if not sides.is_unique(found, side):
             return [], f"{', '.join(key)} is not unique in {words}, so rows are not matched"
     return found, None
@@ -346,6 +407,7 @@ def sample_table(
                 f"SELECT {', '.join(old_values)} FROM ({before} EXCEPT ALL {after}) d"
             )
         return samples
+    sides.find_empty(key)
     source = sides.matched(key)
     for name, side, absent, values in (
         ("added", "n", "o", new_values),

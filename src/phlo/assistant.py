@@ -17,6 +17,7 @@ its own, and never in ``phlo.yaml``.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,6 +40,30 @@ class AssistantNotReady(RuntimeError):
     """It is off, or lacks something. The message says what to do, and is safe to show."""
 
 
+# Names that only a private network gives out.
+_NEAR_NAMES = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
+
+
+def _host(address: str) -> str:
+    try:
+        return urlsplit(address).hostname or address
+    except ValueError:
+        return address
+
+
+def _is_near(host: str) -> bool:
+    """Whether ``host`` can only be this computer or one on its own network.
+
+    A company can offer the same kind of server on the internet, and the name of the
+    provider does not say so. A name on the internet has a dot in it.
+    """
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "." not in host or host.lower().rstrip(".").endswith(_NEAR_NAMES)
+    return address.is_private or address.is_loopback or address.is_link_local
+
+
 @dataclass(frozen=True)
 class Answerer:
     """One model of one provider, ready to be asked."""
@@ -51,13 +76,15 @@ class Answerer:
 
     @property
     def stays_here(self) -> bool:
-        """Whether questions go to a server of the project's own."""
-        return not is_hosted(self.provider)
+        """Whether questions go to a server on this computer or its own network."""
+        return not is_hosted(self.provider) and _is_near(_host(self.endpoint.address))
 
     @property
     def where(self) -> str:
         """Who gets to see the questions."""
-        return "your own server" if self.stays_here else self.provider.title
+        if self.stays_here:
+            return "your own server"
+        return self.provider.title if is_hosted(self.provider) else _host(self.endpoint.address)
 
 
 @dataclass(frozen=True)
