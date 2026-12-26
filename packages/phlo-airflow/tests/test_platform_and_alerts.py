@@ -104,9 +104,15 @@ def test_failed_run_and_check_alerts():
     run = alerting.run_failed_event(context)
     assert (run.kind, run.subject, run.run_id) == ("run_failed", "phlo_orders", "manual__1")
     assert run.message.startswith("boom")
-    check = alerting.run_failed_event({**context, "ti": SimpleNamespace(task_id="check__rows")})
+    check = alerting.run_failed_event(
+        {
+            **context,
+            "ti": SimpleNamespace(task_id="check__orders__rows"),
+            "task": SimpleNamespace(task_display_name="orders: rows"),
+        }
+    )
     assert check.kind == "check_failed"
-    assert check.title.endswith("/ rows")
+    assert check.title == "Quality check failed: orders: rows"
 
 
 def test_alerts_are_sent_only_when_enabled_and_never_raise(monkeypatch):
@@ -143,3 +149,31 @@ def test_watch_reports_each_change_once(variables):
     assert alerting.watch_changed("orders", lambda: "v1") is True
     assert alerting.watch_changed("orders", lambda: "v1") is False
     assert alerting.watch_changed("orders", lambda: "v2") is True
+
+
+def test_a_log_field_that_airflow_uses_itself_does_not_end_the_task(monkeypatch):
+    """A refused alert did: Airflow raised, and the next minute sent the alert twice."""
+    import structlog
+    from airflow.sdk.execution_time.supervisor import _log_to_target
+
+    from phlo_airflow.loader import keep_log_fields_apart
+
+    written: list = []
+
+    def written_as_line(_logger, _method, event):
+        written.append(dict(event))
+        raise structlog.DropEvent
+
+    old = structlog.get_config()
+    try:
+        structlog.configure(processors=[written_as_line])
+        keep_log_fields_apart()
+        keep_log_fields_apart()
+        structlog.get_logger().error("alert_delivery_failed", target="slack", msg="no", kind="x")
+    finally:
+        structlog.configure(**old)
+    [event] = written
+    seen: list = []
+    receiver = SimpleNamespace(log=lambda level, msg, **fields: seen.append((msg, fields)))
+    _log_to_target(receiver, 40, event.pop("event"), **event)
+    assert seen == [("alert_delivery_failed", {"target_": "slack", "msg_": "no", "kind": "x"})]

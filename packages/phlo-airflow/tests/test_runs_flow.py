@@ -229,3 +229,27 @@ def test_a_full_refresh_names_its_assets_and_refuses_those_that_cannot(monkeypat
     with pytest.raises(SelectionError, match="No full refresh of raw_orders"):
         run("raw_orders,orders")
     assert len(started) == 1
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_a_stopped_command_cancels_the_run_it_waits_for(monkeypatch, staged):
+    """The run went on while the terminal said it was cancelled; a staged one is meant to."""
+    cancelled: list[str | None] = []
+
+    def stopped(*_args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runs, "_trigger", lambda run, _tags: setattr(run, "run_id", "r1"))
+    monkeypatch.setattr(runs, "_wait", stopped)
+    monkeypatch.setattr(runs, "_cancel", lambda run: cancelled.append(run.run_id))
+    run = runs.PlannedRun(dag_id="phlo_orders", assets=["orders"], partition=None)
+    with pytest.raises(KeyboardInterrupt):
+        runs._run_all(
+            [run],
+            {},
+            keep_going=False,
+            timeout=5,
+            emit=lambda _event: None,
+            cancel_when_stopped=not staged,
+        )
+    assert cancelled == ([] if staged else ["r1"])

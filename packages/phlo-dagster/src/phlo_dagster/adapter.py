@@ -44,7 +44,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -466,6 +466,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
 
         from phlo.orchestrators.grouping import group_asset_specs
 
+        same_schedule = _same_schedule(assets_list)
         asset_defs = []
         for members in group_asset_specs(assets_list):
             run = members[0].run
@@ -473,7 +474,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             asset_defs.append(
                 _build_group(run.group, members)
                 if len(members) > 1 and run.group is not None
-                else self._build_asset(members[0])
+                else self._build_asset(members[0], same_schedule.get(members[0].key, ()))
             )
         check_defs = [self._build_check(check) for check in checks_list if check.fn is not None]
 
@@ -542,7 +543,9 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             schedules=schedules or None,
         )
 
-    def _build_asset(self, spec: AssetSpec) -> dg.AssetsDefinition:
+    def _build_asset(
+        self, spec: AssetSpec, same_schedule: Collection[str] = ()
+    ) -> dg.AssetsDefinition:
         """Create a Dagster asset definition from a capability asset spec."""
         # Declarative checks (no callable) attach to the asset as check specs;
         # checks with a fn become standalone definitions via _build_check.
@@ -557,7 +560,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             if check.fn is None
         ]
 
-        policies = _asset_policies(spec)
+        policies = _asset_policies(spec, same_schedule)
 
         asset_key = asset_key_from_string(spec.key)
         deps = [asset_key_from_string(dep) for dep in spec.deps]
@@ -652,8 +655,49 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         return _check_fn
 
 
-def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
-    """Translate partition and execution policies before constructing the asset."""
+def _on_cron(cron: str, same_schedule: Collection[str]) -> dg.AutomationCondition:
+    """Run at every tick, once what the asset reads and the same tick loads is there.
+
+    Dagster's own ``on_cron`` waits until everything that the asset reads was
+    loaded since the tick. A table that has another schedule, or none, keeps the
+    asset from ever running, and so does each old day of a table with partitions.
+    """
+    condition = dg.AutomationCondition
+    zone = project_timezone().key
+    due = condition.in_latest_time_window() & (
+        condition.cron_tick_passed(cron, zone).since_last_handled()
+    )
+    label = f"on_cron({cron}, {zone})"
+    if not same_schedule:
+        return due.with_label(label)
+    loaded = (
+        condition.newly_updated().since(condition.cron_tick_passed(cron, zone))
+        | condition.will_be_requested()
+        | ~condition.in_latest_time_window()
+    )
+    waits_for = dg.AssetSelection.assets(*map(asset_key_from_string, sorted(same_schedule)))
+    return (due & condition.all_deps_match(loaded).allow(waits_for)).with_label(label)
+
+
+def _same_schedule(assets: Sequence[AssetSpec]) -> dict[str, set[str]]:
+    """For each asset with a cron, the assets that it reads and that have the same one."""
+    crons = {
+        spec.key: spec.run.cron
+        for spec in assets
+        if spec.run and spec.run.cron and spec.run.isolated_write is None
+    }
+    return {
+        spec.key: {dep for dep in spec.deps if crons.get(dep) == crons[spec.key]} - {spec.key}
+        for spec in assets
+        if spec.key in crons
+    }
+
+
+def _asset_policies(spec: AssetSpec, same_schedule: Collection[str] = ()) -> dict[str, Any]:
+    """Translate partition and execution policies before constructing the asset.
+
+    ``same_schedule`` names the assets that it reads and that run at the same times.
+    """
     partitions_def = None
     if spec.partitions and spec.partitions.kind == "daily":
         start = spec.partitions.start_date
@@ -670,7 +714,7 @@ def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
     if spec.run and spec.run.max_retries:
         retry_policy = dg.RetryPolicy(
             max_retries=spec.run.max_retries,
-            delay=spec.run.retry_delay_seconds or 30,
+            delay=30 if spec.run.retry_delay_seconds is None else spec.run.retry_delay_seconds,
         )
 
     automation_condition = None
@@ -680,9 +724,7 @@ def _asset_policies(spec: AssetSpec) -> dict[str, Any]:
         # Under WAP the cron belongs to the asset's WAP schedule: any automation
         # sensor (the project's included) would start runs no launch prepared.
         if not load_wap_config().enabled:
-            automation_condition = dg.AutomationCondition.on_cron(
-                spec.run.cron, cron_timezone=project_timezone().key
-            )
+            automation_condition = _on_cron(spec.run.cron, same_schedule)
 
     return {
         "partitions_def": partitions_def,

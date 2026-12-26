@@ -42,6 +42,7 @@ from phlo.plugins.compose.secret_env import (
 )
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.compose.tls import TLS_SETUP_SERVICE
+from phlo.plugins.discovery.internal_services import INTERNAL_LABEL
 from phlo.plugins.discovery.service_roles import RoleBinder
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_writer import dump_yaml
@@ -49,11 +50,6 @@ from phlo.yaml_writer import dump_yaml
 logger = get_logger(__name__)
 
 
-# These are implementation backends, rather than regulated user entry points.
-# Dagster remains reachable in the production profile because its webserver is a
-# regulated operator surface.  Keep this list deliberately small: applying it
-# to an entry point would silently remove its supported route.
-_PRODUCTION_INTERNAL_SERVICES = frozenset({"postgres", "minio", "nessie", "trino"})
 _PRODUCTION_CREDENTIAL_DEFAULTS = {
     "POSTGRES_USER": "phlo",
     "POSTGRES_PASSWORD": "phlo",
@@ -67,6 +63,15 @@ SERVICE_NAME_VARIABLE = "PHLO_SERVICE_NAME"
 # source of truth (see `phlo services init`).
 UV_LOCK_METADATA_FILES = ("pyproject.toml", "uv.lock")
 _EMPTY_DEFAULT_ENVIRONMENT_EXPRESSION = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*):-\}$")
+
+
+def _label_internal(config: dict[str, Any]) -> None:
+    """Say on the container that only the stack's own services may reach it in production."""
+    labels = config.get("labels")
+    if isinstance(labels, list):
+        config["labels"] = [*labels, f"{INTERNAL_LABEL}=true"]
+    else:
+        config["labels"] = {**(labels or {}), INTERNAL_LABEL: "true"}
 
 
 def _loopback_port(port: str) -> str:
@@ -345,6 +350,8 @@ class ComposeGenerator:
                 user_override=service_override,
                 env_values=env_values,
             )
+            if service.internal:
+                _label_internal(compose["services"][service.name])
             if service.phlo_dev:
                 _name_service(compose["services"][service.name], service.name)
             _apply_credential_files(compose, service, output_dir, env_values or {})
@@ -352,7 +359,7 @@ class ComposeGenerator:
                 config = compose["services"][service.name]
                 config["ports"] = [_loopback_port(port) for port in config["ports"]]
             if deployment_profile == "production":
-                self._apply_production_profile(service.name, compose["services"][service.name])
+                self._apply_production_profile(service, compose["services"][service.name])
             if development_identity and service.name in {"phlo-api", "observatory"}:
                 ports = compose["services"][service.name].get("ports", [])
                 if any(
@@ -391,11 +398,11 @@ class ComposeGenerator:
 """
         return header + dump_yaml(compose)
 
-    def _apply_production_profile(self, service_name: str, config: dict[str, Any]) -> None:
+    def _apply_production_profile(self, service: ServiceDefinition, config: dict[str, Any]) -> None:
         """Apply the bounded production network and credential posture."""
-        if service_name in {"phlo-api", "observatory"}:
+        if service.name in {"phlo-api", "observatory"}:
             config.pop("ports", None)
-        if service_name in _PRODUCTION_INTERNAL_SERVICES:
+        if service.internal:
             config.pop("ports", None)
             self._remove_traefik_labels(config)
         self._require_production_credentials(config)

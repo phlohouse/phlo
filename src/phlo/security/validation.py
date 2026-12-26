@@ -28,11 +28,6 @@ REQUIRED_AUTHORIZATION_MODE = "required"
 PHLO_AUDIT_HMAC_KEY_ENV = "PHLO_AUDIT_HMAC_KEY"
 PHLO_SIGNATURE_HMAC_KEY_ENV = "PHLO_SIGNATURE_HMAC_KEY"
 
-# These services are v1 implementation backends. They are not supported as
-# direct user-facing entry points in a regulated deployment; the production
-# Compose profile must keep them off the host network and out of Traefik.
-INTERNAL_BACKEND_SERVICES = frozenset({"postgres", "minio", "nessie", "trino"})
-
 
 def _project_rbac_loader() -> RBACConfigLoader:
     """Load canonical RBAC from the same configured project as runtime startup."""
@@ -330,11 +325,12 @@ def _check_internal_backend_boundary() -> ValidationResult:
             message="Generated Compose configuration must contain a services mapping",
         )
 
+    from phlo.plugins.discovery.internal_services import internal_services
+
+    configured = internal_services(services)
     violations: list[str] = []
-    for service_name in sorted(INTERNAL_BACKEND_SERVICES):
-        config = services.get(service_name)
-        if config is None:
-            continue
+    for service_name in configured:
+        config = services[service_name]
         if not isinstance(config, dict):
             violations.append(f"{service_name} has an invalid service configuration")
             continue
@@ -355,7 +351,6 @@ def _check_internal_backend_boundary() -> ValidationResult:
             ),
         )
 
-    configured = sorted(name for name in INTERNAL_BACKEND_SERVICES if name in services)
     return ValidationResult(
         name="internal_backend_boundary",
         passed=True,

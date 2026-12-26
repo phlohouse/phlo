@@ -180,6 +180,13 @@ def test_an_interrupted_launch_is_mentioned_and_carried_on_with(here, asset):
     assert here.store.launch(launch)["state"] == "success"
 
 
+def test_a_launch_that_the_worker_has_yet_to_start_is_not_interrupted(here, asset):
+    here.add(asset("a"))
+    here.plan("a")
+    assert here.locks.acquire(worker.WORKER_LOCK)
+    assert "Nothing was interrupted" in _phlo(cli.materialize, "--resume").output
+
+
 def test_a_resumed_launch_that_fails_says_so(here, asset):
     def broken(_runtime):
         raise ValueError("still no good")

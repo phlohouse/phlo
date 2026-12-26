@@ -21,18 +21,21 @@ _WRITTEN_WHILE_RUNNING = frozenset(
 )
 
 
-def project_files(root: Path) -> dict[str, tuple[int, int]]:
-    """What a change means the project must be imported again, with size and time."""
+def project_files(root: Path, workflows: Path | None = None) -> dict[str, tuple[int, int]]:
+    """What a change means the project must be imported again, with size and time.
+
+    ``workflows`` is the folder that holds them, where the project names another one.
+    """
     found: dict[str, tuple[int, int]] = {}
     state = root / ".phlo"
     names = [*project_file_names(root), *workspace_file_names(root)]
     candidates = [root / name for name in names]
     candidates += [*project_env_paths(state), encrypted_secrets_path(state)]
-    for folder in ("workflows", "transforms", "contracts"):
+    for folder in (workflows or root / "workflows", root / "transforms", root / "contracts"):
         candidates += [
             path
-            for path in (root / folder).rglob("*")
-            if not _WRITTEN_WHILE_RUNNING.intersection(path.relative_to(root).parts)
+            for path in folder.rglob("*")
+            if not _WRITTEN_WHILE_RUNNING.intersection(path.relative_to(folder).parts)
         ]
     for path in candidates:
         try:

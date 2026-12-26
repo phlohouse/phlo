@@ -65,7 +65,7 @@ from phlo.cli.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, run_linked
+from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, linked_process, run_linked
 from phlo.cli.output import (
     command_failed_error,
     echo_forwarded_json,
@@ -83,7 +83,7 @@ from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo.plugins.compose.secret_env import display_command
-from phlo.runs import recorder
+from phlo.runs import journal, recorder
 from phlo.runs.live import (
     LiveRunView,
     run_failure_lines,
@@ -179,7 +179,7 @@ def partition_summary_lines(outcomes: Sequence[dict[str, str]]) -> list[str]:
     for outcome in outcomes:
         line = f"  {outcome['partition']}  {words.get(outcome['status'], outcome['status'])}"
         if outcome.get("run_id"):
-            line += f"  (phlo logs --run {outcome['run_id'][:8]})"
+            line += f"  (phlo logs --run {journal.short_run_id(outcome['run_id'])})"
         lines.append(line)
     return lines
 
@@ -196,7 +196,7 @@ def _materialization_failure(
     trees = with_service_activity(trees)
     if returncode == CANCELLED_EXIT_CODE:
         # tagged_materialize ends a run whose cancel it could not deliver with this code.
-        run = f"phlo logs --run {trees[-1].run_id[:8]}" if trees else None
+        run = f"phlo logs --run {journal.short_run_id(trees[-1].run_id)}" if trees else None
         return user_error("materialization was cancelled", run=run, reason_code="cancelled")
     failed = next((tree for tree in trees if tree.failed), None)
     if failed is not None:
@@ -207,7 +207,9 @@ def _materialization_failure(
             for line in run_failure_lines(failed):
                 click.echo(line)
         return command_failed_error(
-            "materialization", exit_code=returncode, run=f"phlo logs --run {failed.run_id[:8]}"
+            "materialization",
+            exit_code=returncode,
+            run=f"phlo logs --run {journal.short_run_id(failed.run_id)}",
         )
     unknown = unknown_selection_hint(output, selection) or unknown_partition_hint(output, selection)
     if unknown is not None:
@@ -396,33 +398,32 @@ def _run_streaming(
     """Run the materialize command while the live view follows its runs.
 
     Returns its exit code, the run trees, its last lines of output and the
-    per-partition result lines it printed.
+    per-partition result lines it printed. Ctrl-C here cancels the run there.
     """
-    process = subprocess.Popen(
+    recent_output: deque[str] = deque(maxlen=20)
+    partition_lines: list[str] = []
+    with linked_process(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-    )
-    recent_output: deque[str] = deque(maxlen=20)
-    partition_lines: list[str] = []
-    recorder.ensure_running()
-    live = LiveRunView(session, quiet=output_json)
-    live.start()
-    if process.stdout:
-        for line in process.stdout:
-            message = line.rstrip()
-            if message.startswith(PARTITION_RESULT_PREFIX):
-                partition_lines.append(message)
-            elif message:
-                recent_output.append(message)
-                logger.debug(
-                    "dagster_materialize_process_output",
-                    source="dagster",
-                    line=message,
-                )
-    returncode = process.wait()
-    return returncode, live.finish(), list(recent_output), partition_lines
+    ) as process:
+        recorder.ensure_running()
+        live = LiveRunView(session, quiet=output_json)
+        live.start()
+        if process.stdout:
+            for line in process.stdout:
+                message = line.rstrip()
+                if message.startswith(PARTITION_RESULT_PREFIX):
+                    partition_lines.append(message)
+                elif message:
+                    recent_output.append(message)
+                    logger.debug(
+                        "dagster_materialize_process_output",
+                        source="dagster",
+                        line=message,
+                    )
+    return process.returncode, live.finish(), list(recent_output), partition_lines
 
 
 def _report_partitions(
@@ -799,7 +800,7 @@ def _report_wap_outcome(
         "WAP publication",
         exit_code=1,
         details=details,
-        run=f"phlo logs --run {outcome.run_id[:8]}",
+        run=f"phlo logs --run {journal.short_run_id(outcome.run_id)}",
     )
 
 
@@ -851,6 +852,7 @@ def _materialize_container(
             partitions=partitions,
             keep_going=keep_going,
             full_refresh=full_refresh,
+            linked=not dry_run,
         )
 
         if dry_run:

@@ -88,6 +88,12 @@ class FakeS3:
         Path(path).write_bytes(self.buckets[bucket]["objects"][key])
 
     def list_objects(self, bucket: str, prefix: str = "", recursive: bool = False):
+        if recursive:
+            return [
+                SimpleNamespace(object_name=key, size=len(value))
+                for key, value in self.buckets[bucket]["objects"].items()
+                if key.startswith(prefix)
+            ]
         names = {k[: len(prefix) + len(BACKUP_ID) + 1] for k in self.buckets[bucket]["objects"]}
         return [SimpleNamespace(object_name=n) for n in sorted(names)]
 
@@ -277,6 +283,24 @@ def test_sets_of_another_project_are_shown_and_never_deleted(tmp_path: Path) -> 
     with pytest.raises(RemoteError, match="'shop'"):
         billing.delete(BACKUP_ID)
     assert len(client.buckets["b"]["objects"]) == 2
+
+
+def test_an_incomplete_remote_set_does_not_cost_the_whole_one_before_it(tmp_path: Path) -> None:
+    client = FakeS3()
+    store = RemoteStore(_config(), {}, project="shop", client=client)
+    store.upload(_set(tmp_path))
+    objects = client.buckets["b"]["objects"]
+    newer = "20261204T120000Z-abcdef"
+    manifest = f"{store._key(BACKUP_ID)}/manifest.json"
+    objects[manifest.replace(BACKUP_ID, newer)] = objects[manifest]
+    policy = BackupRetentionConfig(keep_last=1)
+
+    assert store.missing_files(BACKUP_ID) == []
+    assert store.missing_files(newer) == ["postgres/globals.sql"]
+    pruned = prune(tmp_path / "project", policy, apply=True, store=store, stack=_NoArchive())
+
+    assert pruned["remote"]["deleted"] == [newer]
+    assert store.missing_files(BACKUP_ID) == []
 
 
 def test_a_set_whose_manifest_cannot_be_read_now_is_not_half_deleted(

@@ -2,6 +2,8 @@ name: trino
 description: Answers questions about your tables
 category: core
 default: true
+# Only the stack's own services talk to it, so --production closes its ports.
+internal: true
 
 image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
 

@@ -22,6 +22,7 @@ from phlo.backup import cron
 from phlo.capabilities.settings import SettingsRecord, SettingsScope, SettingsStore
 from phlo.config.base import BaseConfig
 from phlo.config.project import get_environment_targets, project_timezone
+from phlo.config.project_database import project_has_database
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -303,8 +304,24 @@ def parse_operational_settings(values: dict[str, Any]) -> OperationalSettings:
     )
 
 
+def _nowhere_to_keep_settings() -> bool:
+    """Whether the project has no store at all, so nobody can have changed a setting."""
+    config = ObservatorySettingsStorageConfig()
+    return (
+        config.observatory_settings_backend == "postgres"
+        and not config.observatory_settings_db_url
+        and not project_has_database()
+    )
+
+
 def get_operational_settings() -> OperationalSettings:
-    """Read the current authorised revision, failing closed on malformed storage."""
+    """Read the current authorised revision, failing closed on malformed storage.
+
+    A project without a database, as a puddle starts out, has the defaults. One whose
+    database does not answer fails.
+    """
+    if _nowhere_to_keep_settings():
+        return OperationalSettings()
     record = get_settings_service().get(SettingsScope.GLOBAL, ADMIN_SETTINGS_NAMESPACE)
     if record is None:
         return OperationalSettings()

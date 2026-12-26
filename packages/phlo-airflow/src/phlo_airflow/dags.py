@@ -51,6 +51,7 @@ from phlo_airflow import (
     wap_schedules,
 )
 from phlo_airflow.runs import plan_runs
+from phlo_airflow.runtime import CONF_DUE, CONF_TAGS
 from phlo_airflow.timetables import START_DATE, cron_timetable
 
 logger = get_logger(__name__)
@@ -72,9 +73,10 @@ def _task_policy(spec: AssetSpec) -> dict[str, Any]:
     if run is None:
         return policy
     if run.max_retries:
+        delay = run.retry_delay_seconds
         policy["retries"] = run.max_retries
         policy["retry_delay"] = timedelta(
-            seconds=run.retry_delay_seconds or DEFAULT_RETRY_DELAY_SECONDS
+            seconds=DEFAULT_RETRY_DELAY_SECONDS if delay is None else delay
         )
     if run.max_runtime_seconds:
         policy["execution_timeout"] = timedelta(seconds=run.max_runtime_seconds)
@@ -127,18 +129,20 @@ def _check_tasks(
     checks: list[AssetCheckSpec],
     resources: Mapping[str, Any],
 ) -> None:
-    from airflow.providers.standard.operators.python import PythonOperator
+    from phlo_airflow.operators import PhloTask
 
     for check in checks:
         if check.fn is None:
             continue
-        task = PythonOperator(
-            task_id=naming.check_task_id(check.name),
+        task = PhloTask(
+            task_id=naming.check_task_id(check.asset_key, check.name),
             python_callable=functools.partial(
                 execution.run_check, check, specs.get(check.asset_key), resources
             ),
             dag=dag,
             on_failure_callback=alerting.task_failed,
+            # Alerts and Airflow show this in place of the id, which also holds the asset.
+            task_display_name=f"{check.asset_key}: {check.name}",
             doc_md=check.description,
         )
         upstream >> task
@@ -151,7 +155,7 @@ def _asset_dag(
     *,
     started_elsewhere: bool,
 ) -> Any:
-    from airflow.providers.standard.operators.python import PythonOperator
+    from phlo_airflow.operators import PhloTask
 
     dag = _dag(
         naming.asset_dag_id(spec.key),
@@ -159,7 +163,7 @@ def _asset_dag(
         description=spec.description,
         tags=[naming.ASSET_TAG, spec.group or "", *sorted(spec.kinds)],
     )
-    materialize = PythonOperator(
+    materialize = PhloTask(
         task_id=naming.MATERIALIZE_TASK,
         python_callable=functools.partial(execution.run_asset, spec, resources),
         outlets=_outlets([spec], dag.dag_id, checks),
@@ -177,7 +181,7 @@ def _group_dag(
     checks: list[AssetCheckSpec],
     resources: Mapping[str, Any],
 ) -> Any:
-    from airflow.providers.standard.operators.python import PythonOperator
+    from phlo_airflow.operators import PhloTask
 
     first = members[0]
     assert first.run is not None and first.run.group is not None
@@ -189,7 +193,7 @@ def _group_dag(
         description=f"Runs {', '.join(keys)} together ({group.name}).",
         tags=[naming.ASSET_TAG, first.group or "", *sorted(first.kinds)],
     )
-    materialize = PythonOperator(
+    materialize = PhloTask(
         task_id=naming.MATERIALIZE_TASK,
         python_callable=functools.partial(execution.run_group, group, members, resources),
         outlets=_outlets(members, dag.dag_id, checks),
@@ -198,6 +202,18 @@ def _group_dag(
     )
     _check_tasks(dag, materialize, {spec.key: spec for spec in members}, checks, resources)
     return dag
+
+
+def _started_by(trigger: str) -> dict[str, Any]:
+    """The conf of the runs that a schedule or watch starts one after another.
+
+    All of them build the day that was newest when the first one was due, also
+    those that only start after midnight.
+    """
+    return {
+        CONF_TAGS: {"phlo/trigger": trigger},
+        CONF_DUE: "{{ dag_run.run_after.isoformat() }}",
+    }
 
 
 def _watch_dag(
@@ -257,7 +273,7 @@ def _watch_dag(
         trigger = TriggerDagRunOperator(
             task_id=f"run__{key}".replace("/", "_"),
             trigger_dag_id=dag_ids[key],
-            conf={"tags": {"phlo/trigger": "watch"}},
+            conf=_started_by("watch"),
             wait_for_completion=True,
             poke_interval=10,
             dag=dag,
@@ -312,7 +328,7 @@ def _cron_dag(
         started[key] = TriggerDagRunOperator(
             task_id=f"run__{dag_ids[key]}",
             trigger_dag_id=dag_ids[key],
-            conf={"tags": {"phlo/trigger": "cron"}},
+            conf=_started_by("cron"),
             wait_for_completion=True,
             poke_interval=10,
             dag=dag,

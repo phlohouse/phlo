@@ -6,9 +6,10 @@ is left unset unless the caller explicitly enables or disables it.
 
 import getpass
 import platform
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from phlo.cli.infrastructure.container_backend import ContainerBackend, container_host_identity
+from phlo.cli.launcher_link import LAUNCHER_LINK_ENV
 from phlo.config.env import load_project_env
 from phlo.plugins.compose.secret_env import with_secret_env
 
@@ -80,6 +81,19 @@ def _partition_options(
     return []
 
 
+def _journal_env(project_env: Mapping[str, str], session: str | None) -> dict[str, str]:
+    """What the run needs for its journal, which `phlo logs --run` and the live view read.
+
+    The project can turn it off with PHLO_RUN_JOURNAL=false.
+    """
+    env = {"PHLO_RUN_JOURNAL": project_env.get("PHLO_RUN_JOURNAL") or "true"}
+    if keep := project_env.get("PHLO_RUN_KEEP_DEBUG"):
+        env["PHLO_RUN_KEEP_DEBUG"] = keep
+    if session:
+        env["PHLO_RUN_SESSION"] = session
+    return env
+
+
 def build_materialization_command(
     backend: ContainerBackend,
     container_name: str,
@@ -92,6 +106,7 @@ def build_materialization_command(
     partitions: Sequence[str] = (),
     keep_going: bool = False,
     full_refresh: bool = False,
+    linked: bool = False,
 ) -> list[str]:
     """Build an exec command for a selected container without discovering services.
 
@@ -100,7 +115,9 @@ def build_materialization_command(
     names this command in the run journal so the caller can follow its events.
     ``partitions`` (two or more) runs one run per partition, in order, in one
     process; ``keep_going`` carries on after a failed partition. ``full_refresh``
-    rebuilds whole tables, so it takes no partition.
+    rebuilds whole tables, so it takes no partition. ``linked`` is for
+    a command started with :func:`phlo.cli.launcher_link.linked_process`: the run
+    is cancelled when this process goes away.
     """
     partition_options = _partition_options(
         partition, partitions, partition_is_default, keep_going, full_refresh
@@ -119,13 +136,9 @@ def build_materialization_command(
             exec_env[pretty_var] = project_env[pretty_var]
     # Record the ref the run writes and its code location, so phlo-api shows
     # the run in its environment like runs launched from Observatory.
-    # The run journal is what `phlo logs --run` and the live view read; the
-    # project can turn it off with PHLO_RUN_JOURNAL=false.
-    exec_env["PHLO_RUN_JOURNAL"] = project_env.get("PHLO_RUN_JOURNAL") or "true"
-    if project_env.get("PHLO_RUN_KEEP_DEBUG"):
-        exec_env["PHLO_RUN_KEEP_DEBUG"] = project_env["PHLO_RUN_KEEP_DEBUG"]
-    if session:
-        exec_env["PHLO_RUN_SESSION"] = session
+    exec_env.update(_journal_env(project_env, session))
+    if linked:
+        exec_env[LAUNCHER_LINK_ENV] = "1"
     target = _default_run_target()
     default_partition = partition if partition and partition_is_default else None
     # The tagged entry point also records which process runs the run, so a run
@@ -160,4 +173,5 @@ def build_materialization_command(
         env=exec_env,
         workdir="/app",
         command=with_secret_env(command),
+        interactive=linked,
     )

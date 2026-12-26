@@ -79,6 +79,18 @@ def test_requested_partition_and_tags_come_from_conf():
     assert runtime.routing.run_id == "manual__1"
 
 
+def test_a_run_that_starts_after_midnight_builds_the_day_its_schedule_was_due_for():
+    """A model behind a long load built the next day, which had only just ended."""
+    runtime = AirflowRuntime(
+        context=_context(
+            {"due": "2026-03-10T23:00:00+00:00"}, run_after=datetime(2026, 3, 11, 0, 40, tzinfo=UTC)
+        ),
+        asset_key="orders",
+        partitions=DAILY,
+    )
+    assert runtime.partition_key == "2026-03-09"
+
+
 def test_unpartitioned_asset_has_no_partition():
     runtime = AirflowRuntime(context=_context({"partition": "2026-01-02"}), asset_key="orders")
     assert runtime.partition_key is None
@@ -340,3 +352,39 @@ def test_a_contract_that_fails_before_the_error_is_recorded():
     assert context["ti"].xcom_push["phlo_checks__orders"] == [
         {"check": "contract", "passed": False, "severity": "error"}
     ]
+
+
+@pytest.mark.parametrize(("state", "cancelled"), [("failed", True), ("running", False)])
+def test_a_load_that_airflow_stops_ends_at_once(monkeypatch, state, cancelled):
+    """The plain operator carried on, so a cancelled run still wrote its rows."""
+    from phlo_airflow import alerting, run_end
+    from phlo_airflow.operators import PhloTask
+
+    ends: list = []
+    sent: list = []
+    monkeypatch.setattr(run_end.telemetry, "emit", lambda name, **kw: ends.append(kw["outcome"]))
+    monkeypatch.setattr(alerting, "send", sent.extend)
+    wrote: list = []
+
+    def load(_runtime):
+        PhloTask(task_id="materialize", python_callable=load).on_kill()
+        wrote.append(1)
+
+    context = _context()
+    context["ti"].get_dagrun_state = lambda _dag_id, _run_id: state
+    with pytest.raises(KeyboardInterrupt) as stopped:
+        execution.run_asset(_spec(load), {}, **context)
+    alerting.task_failed({**context, "exception": stopped.value})
+    assert wrote == []
+    assert ends == (["cancelled"] if cancelled else [])
+    assert [event.kind for event in sent] == ([] if cancelled else ["run_failed"])
+
+
+def test_a_cancelled_run_is_told_with_a_severity_that_events_have():
+    """An unknown one raised out of sight, and the run stayed running in phlo logs."""
+    from observe_core.models import Outcome, Severity
+
+    from phlo_airflow import run_end
+
+    for outcome, severity in run_end._SEVERITY.items():
+        assert Outcome(outcome) and Severity(severity)

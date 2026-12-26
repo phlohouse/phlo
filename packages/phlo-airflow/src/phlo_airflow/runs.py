@@ -127,6 +127,28 @@ def _observe(run: PlannedRun) -> None:
                 run.summary = json.loads(value) if isinstance(value, str | bytes) else value
 
 
+def _cancel(run: PlannedRun) -> None:
+    """End a run that ``phlo materialize`` started, as Cancel in Observatory does."""
+    from airflow.api.common.mark_tasks import set_dag_run_state_to_failed
+    from airflow.models.dagrun import DagRun
+    from airflow.models.serialized_dag import SerializedDagModel
+    from airflow.utils.session import create_session
+
+    from phlo_airflow.naming import CANCEL_NOTE_PREFIX
+
+    with create_session() as session:
+        dag_run = (
+            session.query(DagRun)
+            .filter(DagRun.dag_id == run.dag_id, DagRun.run_id == run.run_id)
+            .one_or_none()
+        )
+        dag = SerializedDagModel.get_dag(run.dag_id, session=session)
+        if dag_run is None or dag is None or str(dag_run.state) in TERMINAL_STATES:
+            return
+        dag_run.note = f"{CANCEL_NOTE_PREFIX}: phlo materialize was stopped"
+        set_dag_run_state_to_failed(dag=dag, run_id=run.run_id, commit=True, session=session)
+
+
 def _wait(run: PlannedRun, timeout: float, emit: Any) -> None:
     deadline = time.monotonic() + timeout
     reported: dict[str, str] = {}
@@ -221,6 +243,7 @@ def materialize(
             timeout=timeout,
             emit=emit,
             before_each=(lambda: _extend_wap_deadline(batch, timeout)) if batch else None,
+            cancel_when_stopped=batch is None,
         )
     finally:
         if batch is not None:
@@ -335,6 +358,7 @@ def _run_all(
     timeout: float,
     emit: Any,
     before_each: Any = None,
+    cancel_when_stopped: bool = False,
 ) -> int:
     failed = 0
     for run in runs:
@@ -350,7 +374,13 @@ def _run_all(
                 "partition": run.partition,
             }
         )
-        _wait(run, timeout, emit)
+        try:
+            _wait(run, timeout, emit)
+        except KeyboardInterrupt:
+            # A staged run carries on: the batch it belongs to is judged as a whole.
+            if cancel_when_stopped:
+                _cancel(run)
+            raise
         emit(
             {
                 "event": "finished",

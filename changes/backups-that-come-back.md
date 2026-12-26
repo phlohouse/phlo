@@ -10,7 +10,7 @@
 ### Fixed
 - phlo: a backup made with `--online` while services wrote to PostgreSQL could not be restored, because its row counts were taken after the dump
 - phlo: pruning a bucket that several projects share deleted the backups of the other projects
-- phlo: pruning could delete the last whole backup when a newer one was damaged
+- phlo: pruning could delete the last whole backup when a newer one was damaged, also when the newer one is an incomplete one in a bucket, or a copied folder
 - phlo: a restore could clear the project's state and then fail, on a link to an absolute path or a full disk. It now checks first, and puts everything back when it fails
 - phlo: a backup of a project whose state holds a link that cannot be restored was reported as good. It is now refused, with the path
 - phlo: `--remote` used a damaged local copy of a backup instead of downloading it again

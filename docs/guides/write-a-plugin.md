@@ -227,6 +227,16 @@ someone adds it. Two things make that work:
   publish it under `compose.ports`. Python packages that the process needs for
   the tool go in the tool's own `dev.packages`.
 
+### Say that only the stack may reach it
+
+A database or a file store is for the other services, not for people. Say so:
+
+```yaml
+internal: true
+```
+
+`phlo services init --production` then publishes none of its ports and removes its Traefik route. A production or regulated stack that still does fails its checks.
+
 ### Say how a credential rotates
 
 `phlo secrets rotate` replaces generated credentials, and it rotates only those

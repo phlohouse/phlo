@@ -119,6 +119,14 @@ def _warn_of_checks_without_an_asset(checks: list[AssetCheckSpec], keys: set[str
             )
 
 
+def workflows_folder(root: Path) -> Path:
+    """Where the project at ``root`` keeps its workflows."""
+    from phlo.config.env import load_project_env
+
+    env = load_project_env(root)
+    return root / (env.get("PHLO_WORKFLOWS_PATH") or env.get("WORKFLOWS_PATH") or "workflows")
+
+
 def import_project_workflows(project_root: Path | str | None = None) -> bool:
     """Import the project's own workflows, for a command that reads what they declare.
 
@@ -126,11 +134,9 @@ def import_project_workflows(project_root: Path | str | None = None) -> bool:
     fails raises: a command must not answer from half of the declarations,
     unless it only looks and says what it left out (``only_looking``).
     """
-    from phlo.config.env import load_project_env, resolve_project_root
+    from phlo.config.env import resolve_project_root
 
-    root = resolve_project_root(project_root)
-    env = load_project_env(root)
-    folder = root / (env.get("PHLO_WORKFLOWS_PATH") or env.get("WORKFLOWS_PATH") or "workflows")
+    folder = workflows_folder(resolve_project_root(project_root))
     if not folder.is_dir():
         return False
     import_workflow_modules(folder)

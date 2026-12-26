@@ -2,6 +2,8 @@ name: clickhouse
 description: Answers questions about large tables fast (ClickHouse)
 category: data
 default: false
+# Only the stack's own services talk to it, so --production closes its ports.
+internal: true
 
 tool:
   title: ClickHouse
@@ -83,21 +85,6 @@ env_vars:
   CLICKHOUSE_ACCESS_MANAGEMENT:
     default: "1"
     description: "Enable SQL-driven access management (1=enabled, 0=disabled)"
-  CLICKHOUSE_HTTPS_PORT:
-    default: ""
-    description: "HTTPS port (empty = disabled)"
-  CLICKHOUSE_TLS_CERT_FILE:
-    default: ""
-    description: "Path to TLS certificate file"
-  CLICKHOUSE_TLS_KEY_FILE:
-    default: ""
-    description: "Path to TLS private key file"
-  CLICKHOUSE_MAX_MEMORY_USAGE:
-    default: ""
-    description: "Maximum memory usage per query (e.g., 10000000000 for ~10GB)"
-  CLICKHOUSE_MAX_SERVER_MEMORY_USAGE_RATIO:
-    default: ""
-    description: "Max fraction of total RAM the server can use (e.g., 0.9)"
 
 # What a query engine client (the API's read-only notebook path) needs to reach
 # ClickHouse. Host and database follow the defaults phlo_clickhouse.settings uses.

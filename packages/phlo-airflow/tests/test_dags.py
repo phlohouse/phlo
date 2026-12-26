@@ -109,7 +109,7 @@ def test_checks_run_after_materialize():
     dag = build_dags(assets=[_asset("orders")], checks=[check], resources=[])[
         naming.asset_dag_id("orders")
     ]
-    check_task = dag.get_task(naming.check_task_id("not_empty"))
+    check_task = dag.get_task(naming.check_task_id("orders", "not_empty"))
     assert check_task.upstream_task_ids == {"materialize"}
 
 
@@ -130,6 +130,41 @@ def test_group_shares_one_dag():
     assert set(dags) == {ids["orders"]}
     outlets = {outlet.name for outlet in dags[ids["orders"]].get_task("materialize").outlets}
     assert outlets == {"orders", "customers"}
+
+
+def test_assets_of_a_group_can_share_a_checks_name():
+    """Airflow refused the DAG for its duplicate task, and with it every DAG of the project."""
+    group = RunGroupSpec(name="shop", fn=lambda ctx, keys: None)
+    assets = [_asset(key, group=group) for key in ("orders", "customers")]
+    checks = [
+        AssetCheckSpec(name="not_empty", asset_key=spec.key, fn=lambda ctx: None) for spec in assets
+    ]
+    dag = build_dags(assets=assets, checks=checks, resources=[])[asset_dag_ids(assets)["orders"]]
+    named = {}
+    for outlet in dag.get_task("materialize").outlets:
+        [check] = outlet.extra["phlo"]["checks"]
+        named[outlet.name] = check["task"]
+    assert named == {
+        "orders": "check__orders__not_empty",
+        "customers": "check__customers__not_empty",
+    }
+    assert set(dag.task_ids) == {"materialize", *named.values()}
+
+
+def test_a_retry_can_come_at_once():
+    dag = build_dags(
+        assets=[_asset("orders", max_retries=1, retry_delay_seconds=0)], checks=[], resources=[]
+    )[naming.asset_dag_id("orders")]
+    assert dag.get_task("materialize").retry_delay == timedelta(0)
+
+
+def test_what_a_schedule_starts_knows_when_it_was_due():
+    assets = [
+        _asset("orders", cron="0 23 * * *"),
+        replace(_asset("sales", cron="0 23 * * *"), deps=["orders"]),
+    ]
+    dag = build_dags(assets=assets, checks=[], resources=[])[naming.cron_dag_id("0 23 * * *")]
+    assert {task.conf["due"] for task in dag.tasks} == {"{{ dag_run.run_after.isoformat() }}"}
 
 
 def test_watch_dag_starts_the_asset_then_followers():
@@ -276,6 +311,6 @@ def test_asset_dags_store_the_descriptor_the_observatory_reads():
             "name": "not_empty",
             "description": None,
             "blocking": True,
-            "task": naming.check_task_id("not_empty"),
+            "task": naming.check_task_id("orders", "not_empty"),
         },
     ]

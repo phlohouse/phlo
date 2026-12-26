@@ -284,3 +284,68 @@ def test_allow_lists_are_refused_because_duckdb_has_no_users() -> None:
     assert policies is not None
     with pytest.raises(ValueError, match="cannot enforce per-user table allow-lists"):
         DuckDBAccessPolicyEnforcer().validate(policies)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "query('SELECT * FROM sales.customers')",
+        "query_table('sales.customers')",
+        "read_parquet('/lake/data/*.parquet')",
+        "glob('/**')",
+    ],
+)
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT t.* FROM raw.events e, LATERAL {source} t",
+        "SELECT t.* FROM raw.events e LEFT JOIN LATERAL {source} t ON true",
+        "SELECT * FROM (SELECT t.* FROM raw.events e, LATERAL {source} t)",
+        "WITH x AS (SELECT t.* FROM raw.events e, LATERAL {source} t) SELECT * FROM x",
+        "SELECT (SELECT count(*) FROM raw.events e, LATERAL {source} t)",
+        "WITH query AS (SELECT 1) SELECT * FROM {source}",
+    ],
+)
+def test_a_function_cannot_stand_for_a_table(lake: EngineAttachment, sql: str, source: str) -> None:
+    asked = sql.format(source=source)
+    with pytest.raises(ReadOnlyQueryInvalid, match="Table functions"):
+        _run(asked)
+    with duckdb.connect(lake.path) as conn:
+        policies = _for_reader({"access_policies": [POLICY]})
+        layout = access_policies.LakeLayout.read(conn, "lake")
+        with pytest.raises(access_policies.AccessPolicyViolation, match="Table functions"):
+            access_policies.apply_access_policies(asked, policies, layout)
+
+
+def test_lateral_over_a_query_and_unnest_still_work(lake: EngineAttachment) -> None:
+    rows = _run(
+        "SELECT e.id, c.email, u.n FROM raw.events e, "
+        "LATERAL (SELECT * FROM sales.customers x WHERE x.id = e.id) c, unnest([e.id]) u(n) "
+        "ORDER BY e.id"
+    )
+    assert rows == [{"id": 1, "email": "***", "n": 1}, {"id": 3, "email": "***", "n": 3}]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "WITH nested AS (SELECT * FROM nested) SELECT * FROM nested",
+        "WITH RECURSIVE nested AS (SELECT * FROM nested) SELECT * FROM nested",
+        "WITH RECURSIVE nested AS (SELECT * FROM nested UNION ALL SELECT * FROM nested WHERE false) "
+        "SELECT * FROM nested",
+        "WITH RECURSIVE a AS (SELECT * FROM nested), nested AS (SELECT 1) SELECT * FROM a",
+        "WITH a AS (SELECT * FROM nested), nested AS (SELECT 1) SELECT * FROM a",
+    ],
+)
+def test_a_cte_named_like_a_view_does_not_unmask_it(lake: EngineAttachment, sql: str) -> None:
+    with duckdb.connect(lake.path) as conn:
+        conn.execute("CREATE OR REPLACE VIEW main.nested AS SELECT id, email FROM sales.customers")
+    assert _run(sql) == [{"id": 1, "email": "***"}, {"id": 3, "email": "***"}]
+
+
+def test_a_recursive_cte_still_repeats(lake: EngineAttachment) -> None:
+    rows = _run(
+        "WITH RECURSIVE nested AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM nested WHERE n < 3) "
+        "SELECT * FROM nested"
+    )
+    assert rows == [{"n": 1}, {"n": 2}, {"n": 3}]

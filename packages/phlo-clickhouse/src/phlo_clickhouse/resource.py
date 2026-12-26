@@ -22,29 +22,38 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Callable, Collection, Iterable, Iterator
+import uuid
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import clickhouse_connect
-import pandas as pd
 import pyarrow as pa
+import pyarrow.parquet as pq
 from phlo.capabilities import CapabilitySupport
 from phlo.capabilities.interfaces import (
     DroppedTable,
     EngineSession,
     QueryPreviewResult,
     QueryRows,
-    TableColumn,
     TableDetails,
     TableStateObservation,
     TableStore,
 )
+from phlo.capabilities.interfaces import TableColumn as DescribedColumn
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
+from phlo_clickhouse.columns import (
+    TableColumn,
+    column_definitions,
+    fitted,
+    partition_key,
+    quote_identifier,
+    unwrapped,
+)
 from phlo_clickhouse.dropped import dropped_tables, names_in_use, restore_dropped_table
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
@@ -54,22 +63,15 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-_TYPE_WRAPPERS = ("Nullable(", "LowCardinality(")
+# Tables that a merge loads its rows into first. The export destination and undrop skip them.
+STAGING_PREFIX = "_phlo_staging_"
+# A load of a year by day makes 365 partitions, and ClickHouse stops at 100 by default.
+_INSERT_SETTINGS = {"max_partitions_per_insert_block": 1000}
+# What text dates must look like to sort in the order of time.
+_ISO_DATE = "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])($|[^0-9])"
 _RETENTION_HISTORY_DETAIL = (
     "ClickHouse keeps no table history: the retention delete already removed the rows from disk"
 )
-
-
-def takes_nulls(column_type: str) -> bool:
-    """Whether a column of this ClickHouse type can be null."""
-    return column_type.startswith(("Nullable(", "LowCardinality(Nullable("))
-
-
-def plain_type(column_type: str) -> str:
-    """The type inside ``Nullable(...)`` and ``LowCardinality(...)``."""
-    while column_type.startswith(_TYPE_WRAPPERS):
-        column_type = column_type.split("(", 1)[1][:-1]
-    return column_type
 
 
 def _refuse_ref(ref: str | None) -> None:
@@ -208,7 +210,9 @@ class ClickHouseResource(TableStore):
             columns = list(result.column_names)
             return QueryPreviewResult(
                 columns=columns,
-                column_types=[str(dtype) for dtype in result.column_types],
+                column_types=[
+                    getattr(dtype, "name", None) or str(dtype) for dtype in result.column_types
+                ],
                 rows=[
                     dict(zip(columns, row, strict=True)) for row in result.result_rows[:page_size]
                 ],
@@ -278,8 +282,7 @@ class ClickHouseResource(TableStore):
         raise TimeoutError(f"ClickHouse not ready after {timeout:.1f}s") from last_error
 
     def _escape_identifier(self, name: str) -> str:
-        """Wrap an identifier in backticks, doubling any embedded backticks,
-        for safe use in SQL statements.
+        """Wrap an identifier in backticks for safe use in SQL statements.
 
         Example:
             >>> resource = ClickHouseResource()
@@ -287,7 +290,7 @@ class ClickHouseResource(TableStore):
             '`my-table`'
 
         """
-        return f"`{name.replace('`', '``')}`"
+        return quote_identifier(name)
 
     def escaped_name(self, table_name: str) -> tuple[str, str]:
         """Split a possibly namespace-qualified table name into escaped
@@ -317,43 +320,83 @@ class ClickHouseResource(TableStore):
         *,
         table_name: str,
         schema: Any,
-        partition_spec: Any = None,
+        partition_spec: Sequence[tuple[str, str] | str] | None = None,
         override_ref: str | None = None,
     ) -> Any:
-        """Create the destination table if it does not exist, with optional
-        partitioning from (column_name, type) tuples.
+        """Create the table from a ``pyarrow.Schema``, or bring an existing one up to it.
+
+        A column that the schema has and the table lacks is added, empty for the
+        rows that are there. One that may now be empty is changed to allow it. A
+        column of another type is refused. ``partition_spec`` holds
+        ``(column, transform)`` pairs, with ``identity``, ``year``, ``month``,
+        ``day`` or ``hour``, and counts only when the table is created.
 
         The table name may carry a ``<database>.<table>`` namespace; the
         database is created on demand so ingestion can land in namespaces
         other than the configured default.
 
         Example:
-            >>> from pandera import Schema, Column, Int64
-            >>> class MySchema(Schema):
-            ...     id = Column(Int64)
             >>> resource = ClickHouseResource()
-            >>> resource.ensure_table(table_name="raw.my_table", schema=MySchema)
+            >>> schema = pa.schema([("id", pa.int64()), ("at", pa.timestamp("us", tz="UTC"))])
+            >>> resource.ensure_table(
+            ...     table_name="raw.my_table", schema=schema, partition_spec=[("at", "day")]
+            ... )
 
         """
+        _refuse_ref(override_ref)
+        if not isinstance(schema, pa.Schema):
+            raise TypeError(
+                f"Unsupported schema type: {type(schema).__name__}. Expected a pyarrow.Schema."
+            )
         database, table = self.escaped_name(table_name)
         if "." in table_name:
             # Ingestion namespaces may target databases that do not exist yet.
-            namespace = table_name.partition(".")[0]
-            self.command(f"CREATE DATABASE IF NOT EXISTS {self._escape_identifier(namespace)}")
+            self.command(f"CREATE DATABASE IF NOT EXISTS {database}")
+        key, nullable_key = partition_key(partition_spec, schema)
+        partition_by = f" PARTITION BY ({key})" if key else ""
+        settings = " SETTINGS allow_nullable_key = 1" if nullable_key else ""
+        self.command(
+            f"CREATE TABLE IF NOT EXISTS {database}.{table} "
+            f"({', '.join(column_definitions(schema))}) "
+            f"ENGINE = MergeTree(){partition_by} ORDER BY tuple(){settings}"
+        )
+        self._add_missing_columns(table_name, schema)
 
-        columns_def = self._schema_to_columns(schema)
+    def _add_missing_columns(self, table_name: str, schema: pa.Schema) -> None:
+        """Fit an existing table to ``schema``; nothing to do right after it was created."""
+        target = ".".join(self.escaped_name(table_name))
+        existing = {column.name: column for column in self._columns(table_name)}
+        changes: list[str] = []
+        for item, definition in zip(schema, column_definitions(schema), strict=True):
+            name = quote_identifier(item.name)
+            kind = unwrapped(definition[len(name) + 1 :])
+            column = existing.get(item.name)
+            if column is None:
+                # The rows that are there have no value for it.
+                changes.append(f"ADD COLUMN IF NOT EXISTS {name} Nullable({kind})")
+            elif column.base_type != kind and (column.base_type, kind) != ("Date", "Date32"):
+                raise PhloConfigError(
+                    message=(
+                        f"The column {item.name} of {table_name} is {column.base_type}, "
+                        f"and the schema now says {kind}"
+                    ),
+                    suggestions=[
+                        "Add the values under a new column name",
+                        f"Or change the table: ALTER TABLE {target} MODIFY COLUMN {name} {kind}",
+                    ],
+                )
+            elif item.nullable and not column.nullable:
+                changes.append(f"MODIFY COLUMN {name} Nullable({kind})")
+        if changes:
+            self.command(f"ALTER TABLE {target} {', '.join(changes)}")
+            logger.info("clickhouse_table_evolved", table_name=table_name, changes=changes)
 
-        partition_by = ""
-        if partition_spec:
-            partition_cols = [self._escape_identifier(p[0]) for p in partition_spec]
-            partition_by = f"PARTITION BY ({', '.join(partition_cols)})"
+    def _columns(self, table_name: str) -> list[TableColumn]:
+        rows = self.query(f"DESCRIBE TABLE {'.'.join(self.escaped_name(table_name))}").rows
+        return [TableColumn(str(row[0]), str(row[1]), bool(row[2])) for row in rows]
 
-        sql = f"CREATE TABLE IF NOT EXISTS {database}.{table} ({columns_def}) ENGINE = MergeTree() {partition_by} ORDER BY tuple()"
-
-        return self.command(sql)
-
-    def columns(self, table_name: str) -> list[tuple[str, str]] | None:
-        """Return the name and ClickHouse type of each column, or None without a table.
+    def columns(self, table_name: str) -> list[TableColumn] | None:
+        """Return the columns of a table, or None when there is no such table.
 
         ``EXISTS`` fails without permission to see the table, where the system
         tables would show nothing, so a hidden table never looks absent.
@@ -361,8 +404,7 @@ class ClickHouseResource(TableStore):
         database, table = self.escaped_name(table_name)
         if not int(self.command(f"EXISTS TABLE {database}.{table}")):
             return None
-        rows = self.query(f"DESCRIBE TABLE {database}.{table}").rows
-        return [(str(row[0]), str(row[1])) for row in rows]
+        return self._columns(table_name)
 
     def observe_table_state(
         self, *, table_name: str, override_ref: str | None = None
@@ -377,7 +419,7 @@ class ClickHouseResource(TableStore):
         return TableStateObservation(
             state="present",
             schema_hash=hashlib.sha256(
-                json.dumps(columns, separators=(",", ":")).encode()
+                json.dumps([column[:2] for column in columns], separators=(",", ":")).encode()
             ).hexdigest(),
             metadata={"table_store": "clickhouse"},
         )
@@ -390,23 +432,27 @@ class ClickHouseResource(TableStore):
             "AND engine NOT LIKE '%View' AND lower(database) NOT IN "
             "('system', 'information_schema') ORDER BY database, name"
         )
-        return [f"{database}.{table}" for database, table in rows]
+        return [
+            f"{database}.{table}"
+            for database, table in rows
+            if not table.startswith(STAGING_PREFIX)
+        ]
 
     def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
         """Say what a table is made of (``TableInventory``)."""
         _refuse_ref(override_ref)
         database, _, table = table_name.partition(".")
-        [[engine, partition_key, sorting_key]] = self.execute(
+        [[engine, partitioned_by, sorting_key]] = self.execute(
             "SELECT engine, partition_key, sorting_key FROM system.tables "
             "WHERE database = %s AND name = %s",
             [database, table],
         )
         return TableDetails(
             columns=tuple(
-                TableColumn(name, kind, not takes_nulls(kind))
-                for name, kind in self.columns(table_name) or []
+                DescribedColumn(column.name, column.type, not column.nullable)
+                for column in self.columns(table_name) or []
             ),
-            partitioning=((partition_key, "identity"),) if partition_key else (),
+            partitioning=((partitioned_by, "identity"),) if partitioned_by else (),
             properties={
                 "engine": engine,
                 **({"sorting key": sorting_key} if sorting_key else {}),
@@ -433,19 +479,20 @@ class ClickHouseResource(TableStore):
             1000
 
         """
+        _refuse_ref(override_ref)
+        data = fitted(pq.read_table(str(data_path)), self._columns(table_name), table_name)
         database, table = self.escaped_name(table_name)
+        self._insert(f"{database}.{table}", data)
+        return {"rows_inserted": data.num_rows}
 
-        data_path_str = str(data_path)
-        df = pd.read_parquet(data_path_str)
-        row_count = len(df)
-
+    def _insert(self, target: str, data: pa.Table) -> None:
+        if not data.num_rows:
+            return
         client = self.get_client()
         try:
-            client.insert_df(f"{database}.{table}", df)
+            client.insert_arrow(target, data, settings=_INSERT_SETTINGS)
         finally:
             client.close()
-
-        return {"rows_inserted": row_count}
 
     def merge_parquet(
         self,
@@ -457,11 +504,13 @@ class ClickHouseResource(TableStore):
         deduplication_method: str | None = None,
         deduplication_order_by: str | None = None,
     ) -> dict[str, int]:
-        """Upsert Parquet data: delete existing rows whose unique_key matches
-        the incoming data, then insert it. Returns inserted and deleted row
-        counts. The delete is a background mutation, so readers may
-        transiently see both versions of a key. Batch-local duplicate keys
-        are deduplicated deterministically before the write.
+        """Upsert Parquet data: replace the rows whose unique_key is in the incoming data.
+
+        The rows are loaded into a table of their own first, with the same columns
+        and partitions. Data that the table cannot take fails there, before the old
+        rows are deleted. ClickHouse has no transaction over two statements, so for
+        a moment readers see neither version of a key. Batch-local duplicate keys
+        are deduplicated deterministically, and a key without a value is refused.
 
         Example:
             >>> resource = ClickHouseResource()
@@ -474,124 +523,63 @@ class ClickHouseResource(TableStore):
             (100, 100)
 
         """
-        database, table = self.escaped_name(table_name)
-        key = self._escape_identifier(unique_key)
-
-        data_path_str = str(data_path)
-
-        import pyarrow.parquet as pq
         from phlo.helpers import deduplicate_arrow_by_unique_key
 
-        arrow_table = pq.read_table(data_path_str)
-        if unique_key not in arrow_table.schema.names:
+        _refuse_ref(override_ref)
+        data = pq.read_table(str(data_path))
+        if unique_key not in data.schema.names:
             raise ValueError(
                 f"Unique key '{unique_key}' not found in data. "
-                f"Available columns: {arrow_table.schema.names}"
+                f"Available columns: {data.schema.names}"
             )
-        arrow_table, _removed = deduplicate_arrow_by_unique_key(
-            arrow_table,
+        if empty := data.column(unique_key).null_count:
+            raise ValueError(
+                f"The unique key {unique_key} of {table_name} has no value in {empty} of "
+                f"{data.num_rows} rows. Rows without a key cannot be merged."
+            )
+        data, _removed = deduplicate_arrow_by_unique_key(
+            data,
             unique_key,
             method=deduplication_method or "last",
             order_by=deduplication_order_by,
         )
-        df = arrow_table.to_pandas()
-        row_count = len(df)
+        data = fitted(data, self._columns(table_name), table_name)
+        if not data.num_rows:
+            return {"rows_inserted": 0, "rows_deleted": 0}
 
-        unique_keys = df[unique_key].tolist()
-        # ALTER TABLE ... DELETE is a background mutation and returns before
-        # affected rows are actually removed (mutations_sync is left unset).
-        # The insert below therefore races the delete: readers may transiently
-        # observe both the old and the new version of a key.
-        if unique_keys:
-            keys_str = ", ".join(f"'{k}'" for k in unique_keys)
-            delete_sql = f"ALTER TABLE {database}.{table} DELETE WHERE {key} IN ({keys_str})"
-            self.command(delete_sql)
-
-        client = self.get_client()
+        database, table = self.escaped_name(table_name)
+        target = f"{database}.{table}"
+        staged = f"{database}.{quote_identifier(STAGING_PREFIX + uuid.uuid4().hex)}"
+        key = self._escape_identifier(unique_key)
+        names = ", ".join(quote_identifier(name) for name in data.schema.names)
+        self.command(f"CREATE TABLE {staged} AS {target}")
         try:
-            client.insert_df(f"{database}.{table}", df)
-        finally:
-            client.close()
-
-        return {"rows_inserted": row_count, "rows_deleted": len(unique_keys)}
-
-    def _schema_to_columns(self, schema: Any) -> str:
-        """Render a schema as comma-separated "name type" column definitions.
-        Accepts Pandera-style schemas (``columns`` attribute), dataclass-like
-        schemas (``fields`` attribute), and pyarrow schemas - the form
-        produced by ``schema_from_validation_schema``. Raises TypeError for
-        unsupported schema types.
-
-        Example:
-            >>> import pyarrow as pa
-            >>> resource = ClickHouseResource()
-            >>> resource._schema_to_columns(pa.schema([("id", pa.int64())]))
-            '`id` Int64'
-
-        """
-        if isinstance(schema, pa.Schema):
-            columns = [
-                f"{self._escape_identifier(field.name)} "
-                f"{self._arrow_type_to_clickhouse(field.type)}"
-                for field in schema
-            ]
-            return ", ".join(columns)
-
-        if hasattr(schema, "to_schema"):
-            schema = schema.to_schema()
-
-        if hasattr(schema, "columns"):
-            columns = []
-            for name, col in schema.columns.items():
-                ch_type = self._pandas_type_to_clickhouse(col.dtype)
-                columns.append(f"{name} {ch_type}")
-            return ", ".join(columns)
-
-        if hasattr(schema, "fields"):
-            columns = []
-            for field in schema.fields:
-                ch_type = self._python_type_to_clickhouse(field.type)
-                columns.append(f"{field.name} {ch_type}")
-            return ", ".join(columns)
-
-        raise TypeError(
-            f"Unsupported schema type: {type(schema).__name__}. Expected a schema with 'columns' or 'fields' attribute."
-        )
-
-    def _arrow_type_to_clickhouse(self, arrow_type: Any) -> str:
-        """Map an arrow type to its ClickHouse type name, defaulting to
-        "String" for unrecognized types.
-
-        Example:
-            >>> import pyarrow as pa
-            >>> resource = ClickHouseResource()
-            >>> resource._arrow_type_to_clickhouse(pa.int64())
-            'Int64'
-
-        """
-        if pa.types.is_timestamp(arrow_type):
-            if arrow_type.tz is not None:
-                return "DateTime64(6, 'UTC')"
-            return "DateTime64(6)"
-        if pa.types.is_date(arrow_type):
-            return "Date"
-        type_map = {
-            pa.int8(): "Int8",
-            pa.int16(): "Int16",
-            pa.int32(): "Int32",
-            pa.int64(): "Int64",
-            pa.uint8(): "UInt8",
-            pa.uint16(): "UInt16",
-            pa.uint32(): "UInt32",
-            pa.uint64(): "UInt64",
-            pa.float32(): "Float32",
-            pa.float64(): "Float64",
-            pa.bool_(): "Bool",
-            pa.string(): "String",
-            pa.large_string(): "String",
-            pa.binary(): "String",
-        }
-        return type_map.get(arrow_type, "String")
+            self._insert(staged, data)
+            replaced = f"{key} IN (SELECT {key} FROM {staged})"
+            deleted = int(self.command(f"SELECT count() FROM {target} WHERE {replaced}"))
+            if deleted:
+                self.command(
+                    f"ALTER TABLE {target} DELETE WHERE {replaced} "
+                    "SETTINGS mutations_sync = 2, allow_nondeterministic_mutations = 1"
+                )
+        except Exception:
+            self.command(f"DROP TABLE IF EXISTS {staged} SYNC")
+            raise
+        # The old rows are gone from here on, so the new ones stay in the staging table
+        # until they are in the table itself.
+        try:
+            self.command(
+                f"INSERT INTO {target} ({names}) SELECT {names} FROM {staged} "
+                "SETTINGS max_partitions_per_insert_block = 1000"
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                f"The new rows of {table_name} are not in it yet, and the rows that they "
+                f"replace are deleted. They are kept in {staged}. Run the load again, or copy "
+                "them from there."
+            ) from exc
+        self.command(f"DROP TABLE IF EXISTS {staged} SYNC")
+        return {"rows_inserted": data.num_rows, "rows_deleted": deleted}
 
     def schema_from_arrow(self, arrow_schema: Any) -> pa.Schema:
         """ClickHouse tables are created from the Arrow schema itself."""
@@ -617,53 +605,6 @@ class ClickHouseResource(TableStore):
         from phlo_clickhouse.schema_conversion import pandera_to_arrow
 
         return pandera_to_arrow(validation_schema)
-
-    def _pandas_type_to_clickhouse(self, dtype: Any) -> str:
-        """Map a pandas dtype to its ClickHouse type name, falling back to
-        "String" for unrecognized dtypes.
-
-        Example:
-            >>> import pandas as pd
-            >>> resource = ClickHouseResource()
-            >>> resource._pandas_type_to_clickhouse(pd.Int64Dtype())
-            'Int64'
-            >>> resource._pandas_type_to_clickhouse(pd.StringDtype())
-            'String'
-
-        """
-        import pandas as pd
-
-        if pd.api.types.is_integer_dtype(dtype):
-            return "Int64"
-        if pd.api.types.is_float_dtype(dtype):
-            return "Float64"
-        if pd.api.types.is_bool_dtype(dtype):
-            return "UInt8"
-        if pd.api.types.is_datetime64_any_dtype(dtype):
-            return "DateTime64"
-        if pd.api.types.is_string_dtype(dtype):
-            return "String"
-        return "String"
-
-    def _python_type_to_clickhouse(self, py_type: Any) -> str:
-        """Map a Python built-in type to its ClickHouse type name, defaulting
-        to "String" for unknown types.
-
-        Example:
-            >>> resource = ClickHouseResource()
-            >>> resource._python_type_to_clickhouse(int)
-            'Int64'
-            >>> resource._python_type_to_clickhouse(str)
-            'String'
-
-        """
-        type_map = {
-            int: "Int64",
-            float: "Float64",
-            str: "String",
-            bool: "UInt8",
-        }
-        return type_map.get(py_type, "String")
 
     # -- Bringing back dropped tables (DroppedTableStore) -------------------
 
@@ -728,8 +669,7 @@ class ClickHouseResource(TableStore):
                 message=f"retention column {column!r} is not in the table",
                 suggestions=["Name an existing date or timestamp column"],
             )
-        column_type = types[column]
-        column_type = plain_type(column_type)
+        column_type = unwrapped(types[column])
         moment = cutoff.astimezone(UTC)
         if column_type.startswith("DateTime"):
             literal = f"toDateTime64('{moment.replace(tzinfo=None).isoformat(sep=' ')}', 6, 'UTC')"
@@ -740,6 +680,7 @@ class ClickHouseResource(TableStore):
         elif column_type in ("String", "FixedString"):
             # ISO-8601 text sorts chronologically (for example _phlo_partition_date).
             literal = f"'{moment.date().isoformat()}'"
+            self._refuse_other_text(table_name, database, bare, column)
         else:
             raise PhloConfigError(
                 message=f"retention column {column!r} is {types[column]}, not a date or timestamp",
@@ -747,6 +688,23 @@ class ClickHouseResource(TableStore):
             )
         qualified = f"{self._escape_identifier(database)}.{self._escape_identifier(bare)}"
         return qualified, f"{self._escape_identifier(column)} < {literal}"
+
+    def _refuse_other_text(self, table_name: str, database: str, table: str, column: str) -> None:
+        """Refuse text that does not sort by time, such as ``25/12/2026``."""
+        name = self._escape_identifier(column)
+        rows = self.execute(
+            f"SELECT count(), any({name}) FROM {self._escape_identifier(database)}."
+            f"{self._escape_identifier(table)} WHERE isNotNull({name}) "
+            f"AND NOT match(toString({name}), '{_ISO_DATE}')"
+        )
+        if rows and int(rows[0][0]):
+            raise PhloConfigError(
+                message=(
+                    f"retention column {column!r} of {table_name} holds text that is not a date "
+                    f"such as 2026-12-01: {rows[0][1]!r} ({rows[0][0]} rows). Nothing was deleted"
+                ),
+                suggestions=["Age rows by a date or timestamp column, or by ISO dates"],
+            )
 
     def count_rows_older_than(
         self, *, table_name: str, column: str, cutoff: datetime, override_ref: str | None = None

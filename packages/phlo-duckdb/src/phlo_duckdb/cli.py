@@ -7,6 +7,8 @@ project can move to the Iceberg and Trino stack later without rewriting it.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -92,13 +94,30 @@ def duckdb_query(
         columns = [column[0] for column in cursor.description or []]
         rows = cursor.fetchall() if columns else []
     if output_json:
-        click.echo(json.dumps([dict(zip(columns, row, strict=True)) for row in rows], default=str))
+        keys = _told_apart(columns)
+        click.echo(json.dumps([dict(zip(keys, row, strict=True)) for row in rows], default=str))
         return
-    separator = "," if output_format == "csv" else "\t"
-    if columns:
-        click.echo(separator.join(columns))
-    for row in rows:
-        click.echo(separator.join(_format(value) for value in row))
+    lines = [columns] if columns else []
+    lines.extend([_format(value) for value in row] for row in rows)
+    if output_format == "csv":
+        text = io.StringIO()
+        csv.writer(text, lineterminator="\n").writerows(lines)
+        click.echo(text.getvalue(), nl=False)
+        return
+    for line in lines:
+        click.echo("\t".join(line))
+
+
+def _told_apart(columns: list[str]) -> list[str]:
+    """The names with ``_1``, ``_2`` and so on after one that came before, as DuckDB adds."""
+    keys: list[str] = []
+    for column in columns:
+        key, count = column, 0
+        while key in keys or (count and key in columns):
+            count += 1
+            key = f"{column}_{count}"
+        keys.append(key)
+    return keys
 
 
 @contextmanager

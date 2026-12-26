@@ -70,7 +70,8 @@ def deduplicate_arrow_by_unique_key(
     Semantics:
         - ``method="last"`` keeps, per key, the row with the greatest
           ``order_by`` value. ``order_by`` must be provided; Parquet row order
-          is never used as an implicit tiebreaker.
+          is never used as an implicit tiebreaker. A null ``order_by`` counts as
+          the smallest value.
         - ``method="first"`` keeps the first occurrence of each key in input
           order.
         - Rows without duplicate keys are returned unchanged (identity on key).
@@ -117,7 +118,10 @@ def deduplicate_arrow_by_unique_key(
         # Stable Python sort keeps Parquet row order as a deterministic
         # tiebreaker between rows equal on the ordering column.
         order_values = arrow_table.column(order_by).to_pylist()
-        ordered_indices = sorted(range(len(key_values)), key=lambda i: order_values[i])
+        # A row without an order value comes before every row that has one.
+        dated = [i for i in ordered_indices if order_values[i] is not None]
+        ordered_indices = [i for i in ordered_indices if order_values[i] is None]
+        ordered_indices += sorted(dated, key=lambda i: order_values[i])
 
     winners: dict[object, int] = {}
     for index in ordered_indices:

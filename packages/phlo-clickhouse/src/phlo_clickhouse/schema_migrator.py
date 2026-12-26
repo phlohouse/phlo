@@ -20,7 +20,8 @@ from phlo.schema_migration.sql_migrator import (
     refused_type_change,
 )
 
-from phlo_clickhouse.resource import ClickHouseResource, plain_type, takes_nulls
+from phlo_clickhouse.columns import unwrapped
+from phlo_clickhouse.resource import ClickHouseResource
 
 # As ClickHouseResource makes them for a load.
 _TYPES = {
@@ -36,11 +37,11 @@ _TYPES = {
     "float32": "Float32",
     "float64": "Float64",
     "bool": "Bool",
-    "date": "Date",
+    "date": "Date32",
     "timestamp": "DateTime64(6)",
     "timestamptz": "DateTime64(6, 'UTC')",
 }
-_DTYPES = {kind: dtype for dtype, kind in _TYPES.items()} | {"Date32": "date"}
+_DTYPES = {kind: dtype for dtype, kind in _TYPES.items()} | {"Date": "date"}
 _WAIT = "SETTINGS alter_sync = 2, mutations_sync = 2"
 
 
@@ -72,8 +73,8 @@ class ClickHouseSchemaMigrator(SqlSchemaMigrator):
             return None
         return NormalizedSchema(
             fields=[
-                FieldSpec(name, _dtype(plain_type(kind)), nullable=takes_nulls(kind))
-                for name, kind in columns
+                FieldSpec(column.name, _dtype(column.base_type), nullable=column.nullable)
+                for column in columns
             ]
         )
 
@@ -119,7 +120,7 @@ class ClickHouseSchemaMigrator(SqlSchemaMigrator):
             elif change.change_type == "drop":
                 others.append(f"DROP COLUMN {self._quoted(name)}")
             elif change.change_type == "widen_type":
-                modified[name] = _column_type(new, nullable=takes_nulls(types[name]))
+                modified[name] = _column_type(new, nullable="Nullable(" in types[name])
             else:
                 relaxed = change.change_type == "nullability_relaxed"
                 modified[name] = _wrapped(modified.get(name, types[name]), nullable=relaxed)
@@ -161,7 +162,7 @@ def _column_type(dtype: str, *, nullable: bool) -> str:
 
 def _wrapped(kind: str, *, nullable: bool) -> str:
     """The same type with or without room for nulls."""
-    inner = f"Nullable({plain_type(kind)})" if nullable else plain_type(kind)
+    inner = f"Nullable({unwrapped(kind)})" if nullable else unwrapped(kind)
     return f"LowCardinality({inner})" if kind.startswith("LowCardinality(") else inner
 
 

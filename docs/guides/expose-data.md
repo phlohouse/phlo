@@ -60,6 +60,8 @@ def publish_marts(context):
 
 `tables_to_publish` maps the name in Postgres to the table in Trino. `deps` names the assets that build those tables, so the copy is made after them.
 
+Each run replaces the rows in one step. The views, grants and indexes that you made on the table stay. If the columns changed, the table itself is replaced: that stops with an error while a view reads it, and grants and indexes have to be made again.
+
 ```bash
 uv run phlo materialize publish_marts
 ```

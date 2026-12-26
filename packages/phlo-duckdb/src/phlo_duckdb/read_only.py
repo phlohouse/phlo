@@ -30,6 +30,7 @@ from phlo.capabilities.read_only_query import (
     unreadable_sql,
 )
 from phlo.config.project import get_default_environment_ref
+from phlo.sql_changes import is_cte, refuse_table_functions
 from sqlglot import exp, parse
 from sqlglot.errors import SqlglotError
 
@@ -94,11 +95,9 @@ class DuckDBReadOnlyQuery:
             raise ReadOnlyQueryInvalid(
                 "SQL mutations are not allowed, including inside query expressions."
             )
-        ctes = {cte.alias_or_name for cte in statement.find_all(exp.CTE)}
+        refuse_table_functions(statement)
         for table in statement.find_all(exp.Table):
-            if not isinstance(table.this, exp.Identifier):
-                raise ReadOnlyQueryInvalid("Table functions are not allowed.")
-            if not table.db and table.name in ctes:
+            if is_cte(table):
                 continue
             if "/" in table.name or table.name.endswith((".parquet", ".csv", ".json")):
                 raise ReadOnlyQueryInvalid("Reading files is not allowed.")

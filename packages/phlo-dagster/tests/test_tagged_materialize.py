@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import gc
+import time
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from phlo.plugins.compose.secret_env import with_secret_env
@@ -15,7 +17,7 @@ from phlo_dagster import materialization_command, tagged_materialize
 class _Backend:
     name = "docker"
 
-    def container_exec_cmd(self, *, container_name, user, env, workdir, command):
+    def container_exec_cmd(self, *, container_name, user, env, workdir, command, interactive=False):
         # The command loads the service's credentials from its secret file first.
         wrapper = with_secret_env([])
         assert command[: len(wrapper)] == wrapper
@@ -507,3 +509,52 @@ def test_entry_point_rebuilds_partitioned_assets_whole_and_refuses_others(
     assert not built.exists()
     assert run("daily_orders") in (0, None)
     assert built.read_text().split() == ["daily_orders"]
+
+
+def test_a_stopped_command_cancels_its_run_once_that_has_started(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify a run is marked after its start, which would replace an earlier mark."""
+    import threading
+
+    import dagster as dg
+    from dagster import DagsterRunStatus
+
+    @dg.asset
+    def orders() -> None:
+        return None
+
+    stopped: list[Any] = []
+    monkeypatch.setattr(
+        "phlo.cli.launcher_link.stop_with_launcher", lambda *, interrupt: stopped.append(interrupt)
+    )
+    monkeypatch.setattr(tagged_materialize, "CANCEL_POLL_SECONDS", 0.01)
+    stop = threading.Event()
+    job_def = dg.Definitions(assets=[orders]).resolve_implicit_global_asset_job_def()
+    with dg.DagsterInstance.ephemeral() as instance:
+        run = instance.create_run_for_job(job_def, tags={"phlo/run_worker": "cli:me"})
+        gone = tagged_materialize.cancel_with_launcher(instance, "cli:me", stop=stop)
+        assert not gone.is_set()
+        command_ended = threading.Thread(target=stopped[0], daemon=True)
+        command_ended.start()
+        assert gone.wait(5)
+
+        def status() -> DagsterRunStatus:
+            found = instance.get_run_by_id(run.run_id)
+            assert found is not None
+            return found.status
+
+        time.sleep(0.05)
+        assert status() == DagsterRunStatus.NOT_STARTED
+        instance.report_dagster_event(
+            dg.DagsterEvent(
+                event_type_value=dg.DagsterEventType.PIPELINE_START.value, job_name=run.job_name
+            ),
+            run.run_id,
+        )
+        until = time.monotonic() + 5
+        while status() != DagsterRunStatus.CANCELING and time.monotonic() < until:
+            time.sleep(0.01)
+        stop.set()
+        command_ended.join(5)
+        assert status() == DagsterRunStatus.CANCELING

@@ -226,8 +226,11 @@ def test_publish_marts_emits_correlation(monkeypatch) -> None:
         def __exit__(self, exc_type, exc, tb):
             return None
 
-        def execute(self, query) -> None:
+        def execute(self, query, _values=()) -> None:
             return None
+
+        def fetchall(self):
+            return []
 
     class _FakeTrinoCursor:
         def __init__(self) -> None:
@@ -356,8 +359,16 @@ def test_resolve_partition_key_does_not_swallow_runtime_specific_errors() -> Non
         publishing._resolve_partition_key(_ContextWithProviderError())
 
 
-@pytest.mark.parametrize("failure", [None, "empty", "select", "stream", "insert", "swap", "rename"])
-def test_publication_keeps_serving_rows_until_atomic_replacement(tmp_path, monkeypatch, failure):
+@pytest.mark.parametrize(
+    ("published_type", "failure"),
+    [
+        *(("bigint", step) for step in (None, "empty", "select", "stream", "insert", "swap")),
+        *(("integer", step) for step in (None, "empty", "insert", "swap", "rename")),
+    ],
+)
+def test_publication_keeps_serving_rows_until_atomic_replacement(
+    tmp_path, monkeypatch, published_type, failure
+):
     """Failed reads, loads and swaps preserve the previously published table."""
     import sqlite3
     from contextlib import contextmanager
@@ -372,7 +383,7 @@ def test_publication_keeps_serving_rows_until_atomic_replacement(tmp_path, monke
     )
     database = tmp_path / "marts.sqlite"
     with sqlite3.connect(database) as reader:
-        reader.execute("CREATE TABLE orders (id bigint)")
+        reader.execute(f"CREATE TABLE orders (id {published_type})")
         reader.execute("INSERT INTO orders VALUES (91)")
 
     class Postgres:
@@ -390,7 +401,7 @@ def test_publication_keeps_serving_rows_until_atomic_replacement(tmp_path, monke
                 return
             if not self.connection.in_transaction:
                 self.connection.execute("BEGIN")
-            if failure == "swap" and statement.startswith("DROP TABLE"):
+            if failure == "swap" and statement.startswith(("DROP TABLE", "DELETE FROM")):
                 raise RuntimeError("swap failed")
             if failure == "rename" and statement.startswith("ALTER TABLE"):
                 raise RuntimeError("rename failed")
@@ -432,7 +443,12 @@ def test_publication_keeps_serving_rows_until_atomic_replacement(tmp_path, monke
         if failure == "insert":
             raise RuntimeError("insert failed")
 
+    def columns(cursor, schema, table):
+        described = cursor.connection.execute(f'PRAGMA "{schema}".table_info("{table}")')
+        return [(name, kind.lower()) for _position, name, kind, *_rest in described]
+
     monkeypatch.setattr(publishing, "execute_values", insert)
+    monkeypatch.setattr(publishing, "_published_columns", columns)
     postgres = Postgres()
     try:
         kwargs = {
@@ -506,8 +522,9 @@ def test_publish_reads_a_protected_table_through_its_policy(monkeypatch) -> None
         def __exit__(self, *exc):
             return None
 
-        def execute(self, query: object) -> None:
-            if not isinstance(query, str):  # psycopg2 SQL for Postgres
+        def execute(self, query: object, _values: object = ()) -> None:
+            if not isinstance(query, str) or "pg_attribute" in query:  # for Postgres
+                self._rows = []
                 return
             queries.append(query)
             if query.startswith(("DESCRIBE ", "SHOW COLUMNS FROM ")):
@@ -569,3 +586,73 @@ def test_invalid_policies_stop_publishing(monkeypatch) -> None:
     )
     with pytest.raises(ValueError, match="access_policies.0"):
         publishing._publishing_policies()
+
+
+def test_a_published_copy_hides_what_any_policy_on_the_table_hides() -> None:
+    policies = _policies(
+        {
+            "access_policies": [
+                {"table": "silver.orders", "users": ["ana"], "column_masks": {"email": "'***'"}},
+                {"table": "silver.orders", "users": ["bob"], "column_masks": {"card": "NULL"}},
+                {
+                    "table": "silver.orders",
+                    "catalog": "lake",
+                    "roles": ["viewer"],
+                    "row_filter": "n < 5",
+                },
+                {"table": "gold.orders", "users": ["ana"], "column_masks": {"phone": "NULL"}},
+            ]
+        }
+    )
+
+    def hidden(table: str) -> tuple[set[str], str | None]:
+        policy = publishing._protecting_policy(policies, table)
+        assert policy is not None
+        return set(policy.column_masks), policy.row_filter
+
+    assert hidden("lake.silver.orders") == ({"email", "card"}, "n < 5")
+    assert hidden("lake_dev.silver.orders") == ({"email", "card"}, "n < 5")
+    assert hidden("other.silver.orders") == ({"email", "card"}, None)
+    assert hidden("orders") == ({"email", "card", "phone"}, "n < 5")
+
+
+def test_binary_columns_are_published_as_bytes() -> None:
+    assert publishing._TRINO_TO_PG_SIMPLE["varbinary"] == "bytea"
+
+
+@pytest.mark.parametrize("same_columns", [True, False])
+def test_a_published_table_keeps_its_views_or_says_which_are_in_the_way(
+    monkeypatch, same_columns: bool
+) -> None:
+    from types import SimpleNamespace
+
+    import psycopg2
+
+    class _InTheWay(psycopg2.Error):
+        pgcode = "2BP01"
+        diag = SimpleNamespace(message_detail="view marts.v depends on table marts.orders")
+
+    ran: list[str] = []
+
+    class _Cursor:
+        def execute(self, query) -> None:
+            statement = query.as_string(None)
+            if statement.startswith("DROP TABLE IF EXISTS"):
+                raise _InTheWay()
+            ran.append(statement.split(" ")[0])
+
+    monkeypatch.setattr("psycopg2.extensions.quote_ident", lambda name, _connection: f'"{name}"')
+    monkeypatch.setattr(
+        publishing,
+        "_published_columns",
+        lambda _cursor, _schema, table: [
+            ("id", "bigint" if same_columns or table == "staged" else "integer")
+        ],
+    )
+    if same_columns:
+        publishing._put_in_place(_Cursor(), "marts", "staged", "orders")
+        assert ran == ["DELETE", "INSERT", "DROP"]
+    else:
+        with pytest.raises(RuntimeError, match="view marts.v depends.*generate-views"):
+            publishing._put_in_place(_Cursor(), "marts", "staged", "orders")
+        assert ran == []

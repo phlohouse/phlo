@@ -53,7 +53,10 @@ class RustfsSettings(BaseConfig):
         frozen post-init protections. __context is Pydantic-internal.
         """
         host, port = resolve_host(
-            self.rustfs_host, self.rustfs_api_port, port_env_var="RUSTFS_API_PORT"
+            self.rustfs_host,
+            self.rustfs_api_port,
+            port_env_var="RUSTFS_API_PORT",
+            service=("rustfs", 9000),
         )
         object.__setattr__(self, "rustfs_host", host)
         object.__setattr__(self, "rustfs_api_port", port)

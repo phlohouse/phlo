@@ -18,6 +18,7 @@ from phlo_airflow.runtime import CONF_PARTITION
 
 RUN_EVENT = "pipeline.run"
 PRODUCER = "airflow"
+_SEVERITY = {"success": "info", "failure": "error", "cancelled": "warn"}
 
 
 def _as_utc(value: Any) -> datetime | None:
@@ -26,7 +27,7 @@ def _as_utc(value: Any) -> datetime | None:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-def note_run_end(context: Mapping[str, Any], *, failed: bool) -> None:
+def note_run_end(context: Mapping[str, Any], *, outcome: str) -> None:
     """Emit ``pipeline.run`` for the DAG run in ``context`` (never raises)."""
     try:
         dag_run = context.get("dag_run")
@@ -53,11 +54,11 @@ def note_run_end(context: Mapping[str, Any], *, failed: bool) -> None:
         telemetry.emit(
             RUN_EVENT,
             category="pipeline",
-            outcome="failure" if failed else "success",
-            severity="error" if failed else "info",
+            outcome=outcome,
+            severity=_SEVERITY[outcome],
             correlation=correlation,
             entities={"run": entity} if entity else None,
-            attributes={"airflow_state": "failed" if failed else "success"},
+            attributes={"airflow_state": "success" if outcome == "success" else "failed"},
             producer=PRODUCER,
             started_at=started,
             ended_at=ended,
@@ -70,9 +71,9 @@ def note_run_end(context: Mapping[str, Any], *, failed: bool) -> None:
 
 def run_succeeded(context: Mapping[str, Any]) -> None:
     """DAG ``on_success_callback``."""
-    note_run_end(context, failed=False)
+    note_run_end(context, outcome="success")
 
 
 def run_failed(context: Mapping[str, Any]) -> None:
     """DAG ``on_failure_callback``."""
-    note_run_end(context, failed=True)
+    note_run_end(context, outcome="failure")

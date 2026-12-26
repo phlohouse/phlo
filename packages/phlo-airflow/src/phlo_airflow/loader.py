@@ -16,9 +16,11 @@ project's ``workflows`` folder.
 from __future__ import annotations
 
 import os
+from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
 
+import structlog
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -27,10 +29,32 @@ logger = get_logger(__name__)
 def project_paths(project_dir: str | Path | None = None) -> tuple[Path, Path]:
     """The project folder and its workflows folder."""
     from phlo.config.process import get_process_settings
+    from phlo.orchestrators.workflows import workflows_folder
 
     configured_root = get_process_settings().get("PHLO_PROJECT_PATH")
     root = Path(project_dir or configured_root or Path.cwd()).resolve()
-    return root, root / "workflows"
+    return root, workflows_folder(root)
+
+
+def _rename_taken_fields(
+    _logger: Any, _method: str, event: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
+    for name in ("target", "msg"):
+        if name in event:
+            event[f"{name}_"] = event.pop(name)
+    return event
+
+
+def keep_log_fields_apart() -> None:
+    """Rename the log fields that Airflow uses for itself.
+
+    A task sends its log lines to the process that watches it. A field called
+    ``target`` or ``msg`` raises a TypeError there, which ends the task.
+    """
+    processors = structlog.get_config()["processors"]
+    if _rename_taken_fields not in processors:
+        # In place, for the loggers that already hold this list; just before it is written.
+        processors.insert(max(len(processors) - 1, 0), _rename_taken_fields)
 
 
 def phlo_dags(project_dir: str | Path | None = None) -> dict[str, Any]:
@@ -38,6 +62,8 @@ def phlo_dags(project_dir: str | Path | None = None) -> dict[str, Any]:
     from phlo.orchestrators.workflows import load_workflow_specs
 
     from phlo_airflow.dags import build_dags
+
+    keep_log_fields_apart()
 
     root, workflows = project_paths(project_dir)
     # phlo reads phlo.yaml and .phlo/ from the project root.
