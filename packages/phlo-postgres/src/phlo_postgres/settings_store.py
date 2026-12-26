@@ -14,6 +14,8 @@ from typing import Any
 
 from jsonschema import ValidationError, validate
 from phlo.capabilities import SettingsStoreSpec
+from phlo.config.project import runs_without_containers
+from phlo.config.secrets import MissingSecretError
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
     ObservatorySettingsStorageConfig,
@@ -68,8 +70,24 @@ class PostgresSettingsStore:
             return self._configured_db_url
         return get_postgres_settings().get_postgres_connection_string()
 
+    def _has_no_database_yet(self) -> bool:
+        """Whether this project never had a PostgreSQL that could hold a setting.
+
+        A project without containers has one only once a service that needs it is
+        added, and that is when its password is made. Anywhere else a missing
+        password is a mistake, and whoever asks for a setting has to hear of it.
+        """
+        if self._configured_db_url or not runs_without_containers():
+            return False
+        try:
+            return not self._db_url
+        except MissingSecretError:
+            return True
+
     def get(self, scope: SettingsScope, namespace: str) -> SettingsRecord | None:
         """Get settings for a scope and namespace."""
+        if self._has_no_database_yet():
+            return None
         psycopg2 = _get_psycopg2()
         try:
             with psycopg2.connect(self._db_url) as conn:

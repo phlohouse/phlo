@@ -4,7 +4,7 @@ When several people use a table, they need to know who looks after it, how fresh
 
 ## Before you start
 
-You need a project with its services running and a table. The example uses the load `dlt_events` and its table `raw.events`. Put your own names in their place.
+You need a project and a table. If the project has services, they have to run. The example uses the load `dlt_events` and its table `raw.events`. Put your own names in their place.
 
 ## 1. Say who owns the table and who uses it
 
@@ -89,7 +89,7 @@ To turn a table down, use `reject` in place of `promote`. To take a published ta
 - `--expected-state` is the state that the dataset is in now. If someone else has changed it since, the command stops.
 - `--action-id` is a name you choose. If you run the command twice with the same one, it takes effect once.
 
-Phlo records who made the change and when. The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
+Phlo records who made the change and when. The records are in the project's PostgreSQL, or in `.phlo/state/records.sqlite` on a [puddle](run-a-puddle-or-pond.md). The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
 
 ## 5. Look at it
 

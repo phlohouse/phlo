@@ -20,10 +20,12 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from phlo.capabilities.asset_roles import supports_full_refresh
 from phlo.capabilities.specs import AssetSpec
 from phlo.orchestrators.asset_selection import (
     SelectionError,
     partition_batches,
+    plan_full_refresh,
     resolve_selection,
 )
 
@@ -202,6 +204,7 @@ def materialize(
     refresh_contracts: bool = True,
     wait: bool = False,
     launched_by: str | None = None,
+    full_refresh: bool = False,
 ) -> int:
     """Start and await the selected runs; 0 when all succeeded.
 
@@ -210,12 +213,16 @@ def materialize(
     """
     assets, dag_ids = _load()
     keys = resolve_selection(selection, assets)
+    if full_refresh:
+        able = {spec.key for spec in assets if supports_full_refresh(spec)}
+        tags = {**tags, **plan_full_refresh(keys, able)}
     if refresh_contracts:
         _refresh_contracts(keys, emit)
     runs = plan_runs(keys, assets, dag_ids, partitions)
     emit(
         {
             "event": "plan",
+            "full_refresh": full_refresh,
             "runs": [
                 {"dag_id": r.dag_id, "assets": r.assets, "partition": r.partition} for r in runs
             ],
@@ -445,6 +452,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     run.add_argument("--no-contract-refresh", action="store_true")
     run.add_argument("--wait", action="store_true")
     run.add_argument("--launched-by")
+    run.add_argument("--full-refresh", action="store_true")
     commands.add_parser("status")
     args = parser.parse_args(list(argv) if argv is not None else None)
     try:
@@ -461,6 +469,7 @@ def main(argv: Iterable[str] | None = None) -> int:
             refresh_contracts=not args.no_contract_refresh,
             wait=args.wait,
             launched_by=args.launched_by,
+            full_refresh=args.full_refresh,
         )
     except SelectionError as exc:
         _emit({"event": "error", "message": str(exc)})

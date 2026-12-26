@@ -127,9 +127,9 @@ class TestIdempotency:
     def test_memory_store_replays_claim_before_checking_current_state(
         self, make_service, expected_state
     ) -> None:
-        from phlo.dataset_state import MemoryDatasetStateStore
+        from phlo.dataset_state import new_memory_store
 
-        service = make_service(store=MemoryDatasetStateStore())
+        service = make_service(store=new_memory_store())
         request = _request(CANONICAL_CANDIDATE_ID, "claim", "a1", expected_state=expected_state)
         first = service.transition(request)
         assert first.status is TransitionStatus.COMMITTED
@@ -146,9 +146,9 @@ class TestIdempotency:
     ) -> None:
         from dataclasses import replace
 
-        from phlo.dataset_state import MemoryDatasetStateStore
+        from phlo.dataset_state import new_memory_store
 
-        store = MemoryDatasetStateStore()
+        store = new_memory_store()
         service = make_service(store=store)
         service.transition(_request(CANONICAL_CANDIDATE_ID, "claim", "a1"))
         service.transition(_request(CANONICAL_CANDIDATE_ID, "review", "a2"))

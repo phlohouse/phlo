@@ -56,6 +56,7 @@ This plugin registers the following capabilities:
 - **Table Store**: ClickHouse MergeTree engine
 - **Query Engine**: ClickHouse SQL
 - **Publish Target**: ClickHouse marts database
+- **Schema Migrator**: `phlo migrate schema` for ClickHouse tables
 
 ## dbt Integration
 

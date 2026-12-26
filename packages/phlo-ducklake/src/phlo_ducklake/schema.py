@@ -11,12 +11,13 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Literal, get_args, get_origin, get_type_hints
+from typing import Any, Literal, get_args, get_origin
 
 import duckdb
 import pyarrow as pa
 import pyarrow.compute as pc
 from pandera.engines import pandas_engine
+from phlo.capabilities.schema import column_annotations
 from phlo.exceptions import PhloConfigError
 from phlo.operations.arrow_types import (
     DEFAULT_DECIMAL,
@@ -67,14 +68,12 @@ def validate_schema_policy(policy: str) -> None:
 def pandera_to_arrow(model: type[Any], *, add_metadata: bool = True) -> pa.Schema:
     """Return the Arrow schema for a Pandera ``DataFrameModel``, with dlt and Phlo columns."""
     try:
-        annotations = get_type_hints(model)
+        annotations = column_annotations(model)
         built = model.to_schema()
     except Exception as exc:
         raise SchemaConversionError(f"Cannot read Pandera schema {model.__name__}: {exc}") from exc
     fields: list[pa.Field] = []
     for name, annotation in annotations.items():
-        if name.startswith("__") or name == "Config":
-            continue
         nullable = built.columns[name].nullable if name in built.columns else True
         kind = _map_type(name, annotation)
         if pa.types.is_decimal(kind) and name in built.columns:

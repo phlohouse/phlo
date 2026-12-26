@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -174,6 +175,7 @@ def test_entry_point_refuses_an_unknown_code_location(
         ["=x", "--"],
         ["--location", "--"],
         ["--default-partition", "--"],
+        ["--full-refresh", "--default-partition", "2026-02-03", "--"],
         ["--location", "a", "--location", "b", "--"],
     ],
 )
@@ -254,6 +256,7 @@ def _ordered_defs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str)
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "phlo_ordered_defs", raising=False)
     monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
     monkeypatch.setattr(tagged_materialize.sys, "argv", list(tagged_materialize.sys.argv))
     import dagster._cli.asset as asset_cli
@@ -476,6 +479,38 @@ def test_this_process_s_cancelling_runs_are_found_and_recorded_cancelled() -> No
         assert list(found) == [mine.run_id]
         assert instance.get_run_by_id(mine.run_id).status == DagsterRunStatus.CANCELED
         assert instance.get_run_by_id(other.run_id).status == DagsterRunStatus.CANCELING
+
+
+@pytest.mark.filterwarnings(_DAGSTER_CLI_SUPERSEDED)
+def test_entry_point_rebuilds_partitioned_assets_whole_and_refuses_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Dagster's own command refuses a partitioned asset without a partition."""
+    built = _ordered_defs(tmp_path, monkeypatch, failing="never")
+    module = tmp_path / "phlo_ordered_defs.py"
+    module.write_text(
+        module.read_text(encoding="utf-8")
+        .replace(
+            "partitions_def=daily", "partitions_def=daily, tags={'phlo/full_refresh': 'supported'}"
+        )
+        .replace("context.partition_key +", "context.run.tags['phlo/full_refresh_asset'] +")
+        .replace("    if context.partition_key == 'never'", "    if context.has_partition_key")
+        .replace("defs = ", "@dg.asset\ndef load() -> None: ...\ndefs = ")
+        .replace("assets=[daily_orders]", "assets=[daily_orders, load]"),
+        encoding="utf-8",
+    )
+
+    def run(selection: str) -> object:
+        argv = ["--full-refresh", "--", "-m", "phlo_ordered_defs", "-d", str(tmp_path)]
+        with pytest.raises(SystemExit) as exit_info:
+            tagged_materialize.main([*argv, "--select", selection])
+        return exit_info.value.code
+
+    assert run("daily_orders,load") == 1
+    assert "No full refresh of load" in capsys.readouterr().err
+    assert not built.exists()
+    assert run("daily_orders") in (0, None)
+    assert built.read_text().split() == ["daily_orders"]
 
 
 def test_a_stopped_command_cancels_its_run_once_that_has_started(

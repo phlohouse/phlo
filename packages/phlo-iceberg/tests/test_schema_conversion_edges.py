@@ -26,10 +26,8 @@ def test_declared_metadata_keeps_reserved_ids_without_consuming_user_ids(monkeyp
     ]
     monkeypatch.setattr(
         conversion,
-        "get_type_hints",
+        "column_annotations",
         lambda _: {
-            "__ignored": int,
-            "Config": int,
             "first": str,
             **dict.fromkeys(names, str),
             "last": int,
@@ -72,13 +70,13 @@ def test_injected_metadata_preserves_order_types_and_docs() -> None:
 @pytest.mark.parametrize(
     ("boundary", "message"),
     [
-        ("get_type_hints", "Failed to get type hints"),
+        ("column_annotations", "Failed to get type hints"),
         ("to_schema", "Failed to instantiate Pandera schema"),
     ],
 )
 def test_conversion_wraps_boundary_errors(monkeypatch, boundary: str, message: str) -> None:
     error = RuntimeError("broken boundary")
-    if boundary == "get_type_hints":
+    if boundary == "column_annotations":
         monkeypatch.setattr(conversion, boundary, Mock(side_effect=error))
     else:
         monkeypatch.setattr(Model, boundary, Mock(side_effect=error))
@@ -88,7 +86,7 @@ def test_conversion_wraps_boundary_errors(monkeypatch, boundary: str, message: s
 
 
 def test_no_annotations_precedes_schema_instantiation(monkeypatch) -> None:
-    monkeypatch.setattr(conversion, "get_type_hints", lambda _: {})
+    monkeypatch.setattr(conversion, "column_annotations", lambda _: {})
     build = Mock(side_effect=AssertionError("must not build"))
     monkeypatch.setattr(Model, "to_schema", build)
     with pytest.raises(conversion.SchemaConversionError, match="has no field annotations"):

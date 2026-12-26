@@ -55,6 +55,28 @@ def echo_json(data: Any, *, warnings: Sequence[str] | None = None) -> None:
     click.echo(json_envelope(data=data, warnings=warnings))
 
 
+def only_looks(command: Callable[..., Any]) -> Callable[..., Any]:
+    """Let a command that only looks answer without the parts of the project that do not load.
+
+    One dbt model with a mistake in it otherwise keeps people from seeing
+    everything else. The warning goes to stderr. Never put this on a command
+    that runs or changes something: there the missing part must stop it.
+    """
+
+    @functools.wraps(command)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        from phlo.application.discovery import only_looking
+
+        with only_looking(_warn_left_out):
+            return command(*args, **kwargs)
+
+    return wrapper
+
+
+def _warn_left_out(problem: str) -> None:
+    click.echo(f"Warning: a part of the project does not load and is left out. {problem}", err=True)
+
+
 def json_result(build: Callable[..., Any]) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Give a command that streams a tool's output a ``--json`` result, printed when it succeeds.
 

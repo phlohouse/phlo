@@ -54,12 +54,13 @@ def lakehouse_dialect() -> str:
     An engine may declare ``sql_dialect`` in its query-engine metadata; the
     engine's own name is the dialect otherwise.
     """
-    from phlo.application.discovery import discover_capabilities
+    from phlo.application.discovery import discover_resources
     from phlo.capabilities import resolve_capability
 
     from phlo_dbt.runtime_config import resolve_dbt_runtime_config
 
-    discover_capabilities()
+    # Only the engine counts, also while a model of this project does not parse.
+    discover_resources()
     engine = resolve_dbt_runtime_config().engine_type
     resolution = resolve_capability("query_engine", engine)
     declared = (getattr(resolution, "metadata", None) or {}).get("sql_dialect")
@@ -79,11 +80,11 @@ def known_functions(dialect: str) -> frozenset[str]:
     a function the engine has under the name written, even when sqlglot writes
     it another way. Without one, nothing is assumed.
     """
-    from phlo.application.discovery import discover_capabilities
+    from phlo.application.discovery import discover_resources
     from phlo.capabilities.registry import get_capability_registry
 
     try:
-        discover_capabilities()
+        discover_resources()
         specs = get_capability_registry().list("query_engine")
     except Exception:  # noqa: BLE001  # reason: no engine installed means no extra names
         return frozenset()

@@ -501,6 +501,20 @@ def test_the_size_of_tables_and_what_their_old_versions_take(
     assert left.loose_bytes and left.loose_files == 1
 
 
+def test_a_table_is_described_as_the_lake_keeps_it(store: DuckLakeResource) -> None:
+    schema = pa.schema([pa.field("id", pa.int64(), nullable=False), pa.field("day", pa.date32())])
+    store.ensure_table(table_name="raw.days", schema=schema, partition_spec=[("day", "month")])
+
+    details = store.describe_table(table_name="raw.days")
+
+    assert [(c.name, c.type, c.required) for c in details.columns] == [
+        ("id", "BIGINT", True),
+        ("day", "DATE", False),
+    ]
+    assert details.partitioning == (("day", "month"),)
+    assert details.snapshot_id is not None
+
+
 def test_a_decimal_field_keeps_every_digit(store: DuckLakeResource, tmp_path: Path) -> None:
     class Prices(DataFrameModel):
         id: int

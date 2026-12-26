@@ -87,7 +87,7 @@ The function only gives the check its name, so its body stays empty. Phlo finds 
 | --- | --- |
 | `not_null("column")` | No value is null. |
 | `unique("column")` | No value appears twice. |
-| `accepted_values("column", [...])` | Every value is in the list. |
+| `accepted_values("column", [...])` | Every value is in the list. Empty values are left to `not_null`. |
 | `range_between("column", min_value=0, max_value=10)` | Every value is within the bounds, which are included. |
 | `freshness("column", hours=24)` | The newest timestamp is recent enough. |
 

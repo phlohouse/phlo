@@ -1292,3 +1292,24 @@ def test_discover_schema_for_table_prefers_the_schema_named_after_it(monkeypatch
     monkeypatch.setattr(schema_migrate_commands, "_resolve_extractor", lambda: discovery)
 
     assert schema_migrate_commands._discover_schema_for_table("raw.events") is EventsSchema
+
+
+@pytest.mark.parametrize("command", ["plan", "apply", "history", "export-contract"])
+def test_a_table_that_is_not_there_is_named_without_a_traceback(monkeypatch, command) -> None:
+    def missing(**_kwargs: object) -> None:
+        raise LookupError("Table does not exist: raw.nope")
+
+    migrator = SimpleNamespace(diff_schema=missing, get_schema_history=missing)
+    spec = SchemaMigrationSpec(name="store", provider=migrator)
+    monkeypatch.setattr(schema_migrate_commands, "_resolve_migrator", lambda: spec)
+    monkeypatch.setattr(
+        schema_migrate_commands,
+        "_resolve_desired_schema",
+        lambda *_args: (spec, NormalizedSchema(fields=[]), None),
+    )
+
+    result = CliRunner().invoke(cli, ["migrate", "schema", command, "raw.nope"])
+
+    assert result.exit_code == 1
+    assert "There is no table raw.nope" in result.output
+    assert not result.exception or isinstance(result.exception, SystemExit)

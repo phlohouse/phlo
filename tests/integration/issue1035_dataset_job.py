@@ -12,7 +12,6 @@ from phlo_dlt.decorator import get_ingestion_assets, phlo_ingestion
 from phlo_iceberg.resource import IcebergResource
 from phlo_pandera import RangeCheck
 from phlo_pandera.decorator import get_quality_checks, phlo_pandera
-from phlo_postgres.dataset_state_store import SettingsDatasetStateStore
 from phlo_postgres.settings_store import PostgresSettingsStore
 from pyiceberg.catalog import load_catalog
 
@@ -20,6 +19,7 @@ from phlo.dataset.models import TransitionRequest, candidate_dataset_id
 from phlo.dataset.policy import DatasetPolicy, EvidenceCondition, PolicyRule
 from phlo.dataset.service import DatasetService, StaticPolicySource
 from phlo.dataset_projection import DatasetAuthority, RunReportQualityEvidenceSource
+from phlo.dataset_state import SettingsDatasetStateStore
 from phlo.governance.surface import GovernanceSurface
 from phlo.hooks import HookBus
 from phlo.logging import bind_context, clear_context, get_logger

@@ -122,3 +122,15 @@ class TestPanderaSchemaExtractor:
             "fee": "decimal(10,2)",
             "tax": "decimal(12,4)",
         }
+
+
+def test_a_column_has_the_alias_of_its_field_and_a_child_keeps_it() -> None:
+    class Aliased(DataFrameModel):
+        kind: str = Field(alias="class", nullable=True)
+
+    class Child(Aliased):
+        size: int
+
+    fields = PanderaSchemaExtractor().extract(Child).fields
+
+    assert [(field.name, field.nullable) for field in fields] == [("class", True), ("size", False)]

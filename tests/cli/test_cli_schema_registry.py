@@ -11,6 +11,7 @@ from typing import Any
 
 from click.testing import CliRunner
 
+from phlo import schema_registry
 from phlo.cli.commands import schema_registry_cli
 
 
@@ -57,9 +58,8 @@ def test_contracts_snapshot_stores_an_exported_contract_in_the_project_database(
             stored.append((self.url, table, [field.name for field in schema.fields]))
             return "snapshot-1"
 
-    monkeypatch.setattr(schema_registry_cli, "SchemaRegistry", Registry)
-    monkeypatch.setattr(schema_registry_cli, "resolve_registry_db_url", lambda: None)
-    monkeypatch.setattr(schema_registry_cli, "project_database_url", lambda: "postgresql://project")
+    monkeypatch.setattr(schema_registry, "SchemaRegistry", Registry)
+    monkeypatch.setattr(schema_registry, "project_database_url", lambda: "postgresql://project")
 
     result = CliRunner().invoke(
         schema_registry_cli.contracts,
@@ -119,7 +119,7 @@ def test_contracts_check_wraps_registry_failures(monkeypatch) -> None:
             raise RuntimeError("database unavailable")
 
     monkeypatch.setenv("PHLO_REGISTRY_DB_URL", "postgresql://example")
-    monkeypatch.setattr(schema_registry_cli, "SchemaRegistry", BrokenRegistry)
+    monkeypatch.setattr(schema_registry, "SchemaRegistry", BrokenRegistry)
 
     result = CliRunner().invoke(
         schema_registry_cli.contracts,
@@ -143,7 +143,7 @@ def test_contracts_check_wraps_schema_parse_failures(monkeypatch) -> None:
             ]
 
     monkeypatch.setenv("PHLO_REGISTRY_DB_URL", "postgresql://example")
-    monkeypatch.setattr(schema_registry_cli, "SchemaRegistry", RegistryWithInvalidSnapshot)
+    monkeypatch.setattr(schema_registry, "SchemaRegistry", RegistryWithInvalidSnapshot)
 
     result = CliRunner().invoke(
         schema_registry_cli.contracts,
@@ -153,3 +153,33 @@ def test_contracts_check_wraps_schema_parse_failures(monkeypatch) -> None:
     assert result.exit_code == 1
     assert "Failed to check schema compatibility:" in result.output
     assert "Traceback" not in result.output
+
+
+def test_contracts_check_on_a_project_without_containers(monkeypatch, tmp_path) -> None:
+    """It needs no database, and says what one snapshot can and cannot tell."""
+    for name in ("PHLO_REGISTRY_DB_URL", "PHLO_LINEAGE_DB_URL", "DAGSTER_PG_DB_CONNECTION_STRING"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "phlo.yaml").write_text(
+        "name: puddle\ninfrastructure:\n  container_backend: none\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    schema = tmp_path / "schema.json"
+
+    def snapshot(dtype: str) -> None:
+        schema.write_text(f'{{"fields": [{{"name": "id", "dtype": "{dtype}"}}]}}')
+        arguments = ["snapshot", "--table", "raw.orders", "--schema-file", str(schema)]
+        result = CliRunner().invoke(schema_registry_cli.contracts, arguments)
+        assert result.exit_code == 0, result.output
+
+    def check() -> tuple[int, str]:
+        result = CliRunner().invoke(
+            schema_registry_cli.contracts, ["check", "--table", "raw.orders"]
+        )
+        return result.exit_code, result.output
+
+    assert "No snapshot of raw.orders yet" in check()[1]
+    snapshot("int64")
+    assert "No changes detected" in check()[1]
+    snapshot("string")
+    assert check()[0] == 1

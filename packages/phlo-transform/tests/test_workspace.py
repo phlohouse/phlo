@@ -246,3 +246,41 @@ def test_a_model_names_the_table_it_builds(
         sources=(),
     )
     assert model.relation == relation
+
+
+def test_broken_models_in_a_circle_do_not_stop_the_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, list_payload: dict, caplog
+) -> None:
+    """What the engine cannot build is loaded and named, and so is a test that nothing owns."""
+    circle = {"namespace": "loop", "materialization": "table", "problem": "a cycle"}
+    list_payload["models"] += [
+        {**circle, "name": "loop.a", "depends_on": ["loop.b"]},
+        {**circle, "name": "loop.b", "depends_on": ["loop.a"]},
+        {"name": "loop.reader", "depends_on": ["loop.a", "analytics.orders"]},
+    ]
+    list_payload["tests"] += [
+        {"name": "nobodys", "sources": ["raw.other"], "warns": True},
+    ]
+    list_payload["diagnostics"] = [
+        {"severity": "error", "message": "a cycle", "models": ["loop.a", "loop.b"]},
+        {"severity": "error", "message": "it does not parse", "path": "tests/x.sql"},
+    ]
+    root = tmp_path / "workflows" / "transforms"
+    root.mkdir(parents=True)
+    (root / "phlo.toml").write_text("[transform]\n")
+    monkeypatch.setattr(workspace_module, "require_binary", lambda *_: tmp_path / "engine")
+    monkeypatch.setattr(
+        workspace_module, "run_json", lambda *args, **kwargs: (list_payload, _invocation())
+    )
+
+    workspace = load_workspace(tmp_path, TransformSettings(_project_root=tmp_path))
+
+    assert workspace is not None
+    assert workspace.why_not_built("analytics.orders") is None
+    assert workspace.why_not_built("loop.a") == "loop.a cannot be built: a cycle"
+    assert workspace.why_not_built("loop.reader") == (
+        "loop.reader reads loop.a, which cannot be built: a cycle"
+    )
+    assert workspace.problems == ("tests/x.sql: it does not parse",)
+    for said in ("loop.reader", "tests/x.sql", "nobodys"):
+        assert said in caplog.text

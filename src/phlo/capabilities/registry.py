@@ -473,16 +473,19 @@ class _TableWriters:
         """Return the asset with this key, else the assets that write this table."""
         return [table_or_key] if table_or_key in self.keys else self.of(table_or_key)
 
-    def check_key(self, asset_key: str, table: str) -> str:
+    def check_key(self, asset_key: str, table: str, reader: str | None = None) -> str:
         """Return the key of the asset that writes ``table``, else ``asset_key``.
 
         A key that already names an asset wins. A table that no asset, or more
-        than one, writes leaves the key as it was.
+        than one, writes goes to ``reader``, which runs after all of them, and
+        without one leaves the key as it was.
         """
         if asset_key in self.keys:
             return asset_key
         keys = self.of(table)
-        return keys[0] if len(keys) == 1 else asset_key
+        if len(keys) == 1:
+            return keys[0]
+        return reader if reader in self.keys else asset_key
 
     def read_keys(self, table: str, otherwise: str | None) -> builtins.list[str]:
         """Return what an asset that reads ``table`` depends on.
@@ -553,7 +556,7 @@ def _bind_approvals(
 def _bind_check(check: AssetCheckSpec, writers: _TableWriters) -> AssetCheckSpec:
     if check.table is None:
         return check
-    asset_key = writers.check_key(check.asset_key, check.table)
+    asset_key = writers.check_key(check.asset_key, check.table, check.reader)
     return check if asset_key == check.asset_key else replace(check, asset_key=asset_key)
 
 

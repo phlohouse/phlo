@@ -108,7 +108,7 @@ def test_pandera_quality_provider_quotes_accepted_values_sql() -> None:
 
     assert len(checks) == 1
     assert isinstance(checks[0], CustomSQLCheck)
-    assert checks[0].sql == """SELECT ("status""col" IN ('can''t', 'done')) AS is_valid FROM data"""
+    assert checks[0].sql.startswith("""SELECT COALESCE("status""col" IN ('can''t', 'done'), """)
 
 
 def test_pandera_quality_provider_rejects_unknown_neutral_rule() -> None:

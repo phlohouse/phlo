@@ -16,6 +16,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED, tag_list_declares
+
 from phlo_dagster.operations import _graphql
 from phlo_dagster.selection import selection_terms, unmatched_term
 
@@ -53,11 +55,13 @@ class WapSelection:
     ``partitioned_keys`` are the selected assets that are partitioned; they
     share one partitioning, so one partition key applies to all of them. The
     other selected assets are unpartitioned and are rebuilt whole in the same
-    run, as Dagster does without WAP.
+    run, as Dagster does without WAP. ``refreshable_keys`` declare that they can
+    rebuild their whole table on request.
     """
 
     keys: tuple[str, ...]
     partitioned_keys: tuple[str, ...] = ()
+    refreshable_keys: tuple[str, ...] = ()
 
     @property
     def partitioned(self) -> bool:
@@ -160,7 +164,15 @@ def resolve_selection_from_nodes(
             f"({'; '.join(item or 'unnamed' for item in definitions)}): one partition key "
             "cannot apply to all of them. Launch each partitioning separately."
         )
-    return WapSelection(keys=keys, partitioned_keys=tuple(sorted(partitioned)))
+    return WapSelection(
+        keys=keys,
+        partitioned_keys=tuple(sorted(partitioned)),
+        refreshable_keys=tuple(
+            key
+            for key in keys
+            if tag_list_declares(by_key[key].get("tags"), FULL_REFRESH_TAG, SUPPORTED)
+        ),
+    )
 
 
 async def resolve_wap_selection(

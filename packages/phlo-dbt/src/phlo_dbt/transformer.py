@@ -555,6 +555,37 @@ class DbtTransformer(BaseTransformer):
             )
         return build_args
 
+    def _artifact_folder(self, execution_key: str) -> Path:
+        """Where one dbt invocation of the run leaves its files."""
+        target = self.project_dir / "target"
+        if not (run_id := getattr(self.context, "run_id", None)):
+            return target
+        names = (re.sub(r"[^A-Za-z0-9_.-]", "_", str(name)) for name in (run_id, execution_key))
+        return target.joinpath("runs", *names)
+
+    def run_test(self, name: str) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+        """Run one dbt test by itself and return dbt's results and the manifest it used.
+
+        Nothing is built, so this tells nobody about a transform. A test that
+        fails is a result like any other; dbt not running it raises.
+        """
+        ref = self._run_ref()
+        ensure_source_routing(self.project_dir, required=bool(ref))
+        folder = self._artifact_folder(f"test_{name}")
+        args = self._build_args(
+            {"select": [name], "indirect_selection": "empty"},
+            self.context.partition_key,
+            self._profiles_for(ref, folder),
+        )
+        # Results of an earlier attempt must not answer for this one.
+        (folder / "run_results.json").unlink(missing_ok=True)
+        done = self._run_build([*args, *self._artifact_args(folder)], folder)
+        results = _read_run_results(folder / "run_results.json")
+        if not results or not results.get("results"):
+            raise RuntimeError(f"dbt did not run the test {name}: {_what_dbt_said(_output(done))}")
+        dbt_telemetry.emit_dbt_run_results(results)
+        return results, json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+
     def _run_build(self, args: list[str], artifact_path: Path) -> subprocess.CompletedProcess:
         """Run dbt, once more when another build got in its way before it built anything.
 
@@ -607,7 +638,6 @@ class DbtTransformer(BaseTransformer):
             routing.project_id if routing is not None and not routing.project_error else None
         )
         attempt = (routing.attempt if routing is not None else None) or 1
-        run_id = physical_run_id
         asset_key = getattr(self.context, "asset_key", None)
         resolved_asset_key = None
         if asset_key is not None:
@@ -615,15 +645,9 @@ class DbtTransformer(BaseTransformer):
                 resolved_asset_key = str(asset_key.to_user_string())
             else:
                 resolved_asset_key = str(asset_key)
-        artifact_path = self.project_dir / "target"
-        if run_id:
-            safe_run_id = re.sub(r"[^A-Za-z0-9_.-]", "_", str(run_id))
-            safe_asset_key = re.sub(
-                r"[^A-Za-z0-9_.-]",
-                "_",
-                str(parameters.get("execution_key") or resolved_asset_key or "run"),
-            )
-            artifact_path = artifact_path / "runs" / safe_run_id / safe_asset_key
+        artifact_path = self._artifact_folder(
+            str(parameters.get("execution_key") or resolved_asset_key or "run")
+        )
         profiles_dir = self._profiles_for(ref, artifact_path)
         build_args = self._build_args(parameters, partition_key, profiles_dir)
         build_args.extend(self._artifact_args(artifact_path))

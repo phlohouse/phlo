@@ -23,7 +23,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import confirm_action, json_envelope, user_error
+from phlo.cli.output import confirm_action, json_envelope, only_looks, user_error
 from phlo.cli.starts_runs import starts_runs
 
 if TYPE_CHECKING:
@@ -399,6 +399,7 @@ def _list_local(output_json: bool) -> int:
 
 @try_group.command("list", cls=PhloCommand)
 @_json_option
+@only_looks
 def list_cmd(output_json: bool = False) -> None:
     """List the tries that still exist, newest first."""
     # The records are files in the project, so no service is needed.
@@ -441,6 +442,7 @@ def _inspect_local(name: str, table: str | None, rows: int, output_json: bool) -
 )
 @_local_option
 @_json_option
+@only_looks
 def inspect_cmd(
     name: str, table: str | None, rows: int, local: bool, output_json: bool = False
 ) -> None:

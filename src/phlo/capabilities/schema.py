@@ -1,4 +1,4 @@
-"""Default schema change classification helper.
+"""Default schema change classification, and the columns a schema class declares.
 
 Provides conservative (lowest-common-denominator) classification rules that
 storage providers can override via ``SchemaMigrator.classify_change``.
@@ -7,7 +7,7 @@ Imported by the phlo CLI schema-registry command and phlo.schema_migration plann
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, get_type_hints
 
 _DEFAULT_CLASSIFICATIONS: dict[str, str] = {
     "add": "safe",
@@ -46,3 +46,18 @@ def worst_classification(classifications: list[str]) -> str:
         return "safe"
     worst_idx = max(CLASSIFICATION_ORDER.index(c) for c in classifications)
     return CLASSIFICATION_ORDER[worst_idx]
+
+
+def column_annotations(model: type[Any]) -> dict[str, Any]:
+    """Return the annotation of each column of a Pandera model, by the column's own name.
+
+    That is the field's ``alias`` when it has one: on a model's class, a field
+    reads as the name of its column.
+    """
+    found: dict[str, Any] = {}
+    for attribute, annotation in get_type_hints(model).items():
+        if attribute.startswith("__") or attribute == "Config":
+            continue
+        name = getattr(model, attribute, None)
+        found[name if isinstance(name, str) else attribute] = annotation
+    return found

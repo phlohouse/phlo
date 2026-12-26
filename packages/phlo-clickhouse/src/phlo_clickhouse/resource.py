@@ -38,9 +38,11 @@ from phlo.capabilities.interfaces import (
     EngineSession,
     QueryPreviewResult,
     QueryRows,
+    TableDetails,
     TableStateObservation,
     TableStore,
 )
+from phlo.capabilities.interfaces import TableColumn as DescribedColumn
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
@@ -393,25 +395,68 @@ class ClickHouseResource(TableStore):
         rows = self.query(f"DESCRIBE TABLE {'.'.join(self.escaped_name(table_name))}").rows
         return [TableColumn(str(row[0]), str(row[1]), bool(row[2])) for row in rows]
 
+    def columns(self, table_name: str) -> list[TableColumn] | None:
+        """Return the columns of a table, or None when there is no such table.
+
+        ``EXISTS`` fails without permission to see the table, where the system
+        tables would show nothing, so a hidden table never looks absent.
+        """
+        database, table = self.escaped_name(table_name)
+        if not int(self.command(f"EXISTS TABLE {database}.{table}")):
+            return None
+        return self._columns(table_name)
+
     def observe_table_state(
         self, *, table_name: str, override_ref: str | None = None
     ) -> TableStateObservation:
         """Report whether the table exists and a hash of its columns.
 
-        ``EXISTS`` fails without permission to see the table, where the system
-        tables would show nothing, so a hidden table never looks absent.
         ClickHouse keeps no table versions, so there is no revision.
         """
-        database, table = self.escaped_name(table_name)
-        if not int(self.command(f"EXISTS TABLE {database}.{table}")):
+        columns = self.columns(table_name)
+        if columns is None:
             return TableStateObservation(state="absent")
-        columns = [list(row[:2]) for row in self.query(f"DESCRIBE TABLE {database}.{table}").rows]
         return TableStateObservation(
             state="present",
             schema_hash=hashlib.sha256(
-                json.dumps(columns, separators=(",", ":")).encode()
+                json.dumps([column[:2] for column in columns], separators=(",", ":")).encode()
             ).hexdigest(),
             metadata={"table_store": "clickhouse"},
+        )
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table that the user may see as ``database.table``."""
+        _refuse_ref(override_ref)
+        rows = self.execute(
+            "SELECT database, name FROM system.tables WHERE NOT is_temporary "
+            "AND engine NOT LIKE '%View' AND lower(database) NOT IN "
+            "('system', 'information_schema') ORDER BY database, name"
+        )
+        return [
+            f"{database}.{table}"
+            for database, table in rows
+            if not table.startswith(STAGING_PREFIX)
+        ]
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table is made of (``TableInventory``)."""
+        _refuse_ref(override_ref)
+        database, _, table = table_name.partition(".")
+        [[engine, partitioned_by, sorting_key]] = self.execute(
+            "SELECT engine, partition_key, sorting_key FROM system.tables "
+            "WHERE database = %s AND name = %s",
+            [database, table],
+        )
+        return TableDetails(
+            columns=tuple(
+                DescribedColumn(column.name, column.type, not column.nullable)
+                for column in self.columns(table_name) or []
+            ),
+            partitioning=((partitioned_by, "identity"),) if partitioned_by else (),
+            properties={
+                "engine": engine,
+                **({"sorting key": sorting_key} if sorting_key else {}),
+            },
         )
 
     def append_parquet(

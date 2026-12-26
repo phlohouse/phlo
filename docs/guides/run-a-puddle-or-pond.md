@@ -64,7 +64,7 @@ To take Observatory out again, run `uv run phlo services remove observatory`. Yo
 | Something does not start | Read its log: `uv run phlo services logs phlo-api` |
 | You made the puddle with Phlo 0.20 or older | First put `container_backend: none` under `infrastructure:` in `phlo.yaml` |
 
-Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`.
+Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`. The states of your [datasets](govern-a-dataset.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project: moving to another stack does not take them along.
 
 ## Add notebooks or another tool to a puddle
 
@@ -122,7 +122,8 @@ uv run phlo materialize "+by_name"
 ## Query your tables
 
 ```bash
-uv run phlo duckdb tables
+uv run phlo tables list
+uv run phlo tables history raw.events
 uv run phlo duckdb query "select * from raw.events limit 10"
 ```
 

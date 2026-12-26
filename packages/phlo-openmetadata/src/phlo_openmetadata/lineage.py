@@ -17,9 +17,11 @@ from collections.abc import Callable
 from functools import wraps
 from typing import Any, ParamSpec, TypeVar
 
+from phlo.dbt_manifest import node_table, tables_read
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
+_TABLES = ("model.", "seed.", "snapshot.", "source.")
 P = ParamSpec("P")
 R = TypeVar("R")
 
@@ -114,63 +116,20 @@ class LineageExtractor:
         )
 
     def _add_dbt_assets(self, manifest: dict[str, Any]) -> None:
-        """Register named model and source assets before adding edges."""
-        for unique_id, node in manifest.get("nodes", {}).items():
-            if unique_id.startswith("model."):
-                model_name = node.get("name")
-                if not model_name:
-                    logger.warning("dbt_model_name_missing", unique_id=unique_id)
-                    continue
-                self.graph.add_asset(
-                    model_name,
-                    asset_type="transform",
-                    status="unknown",
-                )
-
-        for unique_id, source in manifest.get("sources", {}).items():
-            src_name_part = source.get("source_name") or ""
-            tbl_name_part = source.get("name") or ""
-            source_name = f"{src_name_part}.{tbl_name_part}".strip(".")
-            if not source_name:
-                logger.warning("dbt_source_name_missing", unique_id=unique_id)
-                continue
-            self.graph.add_asset(
-                source_name,
-                asset_type="ingestion",
-                status="unknown",
-            )
+        """Register the table of every source and of everything dbt builds."""
+        for collection, asset_type in (("nodes", "transform"), ("sources", "ingestion")):
+            for unique_id, node in manifest.get(collection, {}).items():
+                table = node_table(node) if unique_id.startswith(_TABLES) else None
+                if table:
+                    self.graph.add_asset(table, asset_type=asset_type, status="unknown")
 
     def _add_dbt_dependencies(self, manifest: dict[str, Any]) -> None:
-        """Add upstream-to-model edges for dependencies present in the manifest."""
-        nodes = manifest.get("nodes", {})
-        sources = manifest.get("sources", {})
-
-        for unique_id, node in nodes.items():
-            if unique_id.startswith("model."):
-                model_name = node.get("name")
-                if not model_name:
-                    logger.warning("dbt_model_name_missing", unique_id=unique_id)
-                    continue
-
-                for dep_id in node.get("depends_on", {}).get("nodes", []):
-                    if dep_id.startswith("model."):
-                        dep_node = nodes.get(dep_id)
-                        if dep_node is None:
-                            logger.warning("dbt_dependency_node_missing", dependency_id=dep_id)
-                            continue
-                        dep_name = dep_node.get("name")
-                        if dep_name:
-                            self.graph.add_edge(dep_name, model_name)
-                    elif dep_id.startswith("source."):
-                        source = sources.get(dep_id)
-                        if source is None:
-                            logger.warning("dbt_source_node_missing", source_id=dep_id)
-                            continue
-                        src_name_part = source.get("source_name") or ""
-                        tbl_name_part = source.get("name") or ""
-                        source_name = f"{src_name_part}.{tbl_name_part}".strip(".")
-                        if source_name:
-                            self.graph.add_edge(source_name, model_name)
+        """Add an edge from every table a model or snapshot reads to its own table."""
+        for unique_id, node in manifest.get("nodes", {}).items():
+            table = node_table(node) if unique_id.startswith(_TABLES) else None
+            if table:
+                for read in tables_read(manifest, unique_id):
+                    self.graph.add_edge(read, table)
 
     @log_extraction_errors("Iceberg")
     def extract_from_iceberg(
@@ -207,19 +166,20 @@ class LineageExtractor:
         Treats dbt models in postgres_schema as "published" tables and maps
         each ingestion source to its downstream published tables.
         """
-        published_models: set[str] = set()
-        for unique_id, node in manifest.get("nodes", {}).items():
-            if not unique_id.startswith("model."):
-                continue
-            if node.get("schema") == postgres_schema and node.get("name"):
-                published_models.add(node["name"])
+        published_models = {
+            node_table(node)
+            for unique_id, node in manifest.get("nodes", {}).items()
+            if unique_id.startswith("model.") and node.get("schema") == postgres_schema
+        }
 
         if not published_models:
             return {}
 
         lineage: dict[str, list[str]] = {}
         for _unique_id, source in manifest.get("sources", {}).items():
-            source_fqn = f"{source.get('source_name')}.{source.get('name')}"
+            source_fqn = node_table(source)
+            if source_fqn is None:
+                continue
             downstream = self.graph.get_downstream(source_fqn)
             published_downstream = sorted(a for a in downstream if a in published_models)
             if published_downstream:

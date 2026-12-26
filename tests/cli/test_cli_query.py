@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from click.testing import CliRunner
 
+from phlo.application.discovery import leave_out
 from phlo.capabilities import resolver
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
 from phlo.cli.main import cli
@@ -170,7 +171,7 @@ def test_a_semantic_query_gives_as_many_rows_as_it_asks_for(engine: Engine, opti
 
 def test_a_project_with_a_broken_asset_can_still_be_queried(engine: Engine, monkeypatch) -> None:
     def discover() -> None:
-        raise PhloCapabilitySetupError("dbt", "model orders has a mistake", required=True)
+        leave_out(PhloCapabilitySetupError("dbt", "model orders has a mistake", required=True))
 
     monkeypatch.setattr("phlo.application.discovery.discover_capabilities", discover)
 

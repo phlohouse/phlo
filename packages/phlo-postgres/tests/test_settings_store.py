@@ -7,10 +7,12 @@ sanitisation, same-process recovery, and DSN override.
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from phlo.capabilities import SettingsStoreSpec
+from phlo.config.secrets import MissingSecretError
 from phlo.plugins.observatory_settings import (
     SettingsScope,
     SettingsStore,
@@ -178,3 +180,27 @@ def test_put_connection_failure_raises_storage_unavailable() -> None:
         pytest.raises(StorageUnavailableError, match="Settings storage is unavailable"),
     ):
         store.put(SettingsScope.GLOBAL, "observatory", {"v": 1})
+
+
+@pytest.mark.parametrize("backend", ["none", "docker"])
+def test_no_password_means_no_settings_only_without_containers(
+    backend: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A puddle that never had a PostgreSQL has no settings; elsewhere it is a mistake."""
+    (tmp_path / "phlo.yaml").write_text(
+        f"name: shop\ninfrastructure:\n  container_backend: {backend}\n", encoding="utf-8"
+    )
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(PostgresSettingsStore, "_db_url", property(_no_password))
+    store = PostgresSettingsStore()
+
+    if backend == "none":
+        assert store.get(SettingsScope.GLOBAL, "phlo.retention") is None
+    else:
+        with pytest.raises(StorageUnavailableError):
+            store.get(SettingsScope.GLOBAL, "phlo.retention")
+
+
+def _no_password(_store: object) -> str:
+    raise MissingSecretError("POSTGRES_PASSWORD")

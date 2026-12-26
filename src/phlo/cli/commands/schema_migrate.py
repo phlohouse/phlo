@@ -34,7 +34,14 @@ from phlo.capabilities.resolver import (
 from phlo.capabilities.specs import SchemaMigrationPlan, SchemaMigrationSpec
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import confirm_action, echo_json, json_envelope, json_option, user_error
+from phlo.cli.output import (
+    confirm_action,
+    echo_json,
+    json_envelope,
+    json_option,
+    only_looks,
+    user_error,
+)
 from phlo.logging import get_logger
 from phlo.schema_migration import artifacts
 from phlo.schema_migration.instructions import (
@@ -226,7 +233,11 @@ def _resolve_desired_schema(
             f"No quality schema found for table: {table_name}. Name one with --schema-class."
         )
 
-    desired = extractor.extract(native_schema)
+    try:
+        desired = extractor.extract(native_schema)
+    except Exception as exc:
+        name = getattr(native_schema, "__name__", native_schema)
+        raise click.ClickException(f"Quality schema {name} cannot be read: {exc}") from exc
     return selected, desired, native_schema
 
 
@@ -257,7 +268,19 @@ def _build_migration_plan(
         )
     except SchemaMigrationPlanningError as exc:
         raise click.ClickException(str(exc)) from exc
+    except Exception as exc:
+        if _is_missing_table_error(exc):
+            raise _no_such_table(table_name) from exc
+        raise
     return migrator, plan
+
+
+def _no_such_table(table_name: str) -> click.ClickException:
+    return user_error(
+        f"There is no table {table_name} to migrate. Load it first, or check its name.",
+        run="phlo tables list",
+        reason_code="table_not_found",
+    )
 
 
 def _ensure_plan_supported(migrator: Any, plan: SchemaMigrationPlan) -> None:
@@ -453,7 +476,7 @@ def refresh_contracts_for_selection(
 def _refresh_contracts(*, selection: str | None, force: bool) -> int:
     registry = get_capability_registry()
     if not registry.list("schema_migrator"):
-        return 0  # No installed store (DuckLake, say) keeps exported contracts.
+        return 0
     selection_value = (selection or "").strip()
     ingestion_assets = [asset for asset in registry.list("asset") if is_ingestion(asset)]
     # A selection naming assets refreshes only the tables those of them that
@@ -528,6 +551,7 @@ def schema_migrate_group() -> None:
 @click.option(
     "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
 )
+@only_looks
 def diff(
     table_name: str,
     schema_class: str | None,
@@ -724,6 +748,7 @@ def apply(
 @click.option(
     "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
 )
+@only_looks
 def history(table_name: str, limit: int, fmt: str) -> None:
     """Show schema version history for a table.
 
@@ -737,6 +762,8 @@ def history(table_name: str, limit: int, fmt: str) -> None:
     try:
         entries = migrator.get_schema_history(table_name=table_name, limit=limit)
     except Exception as exc:
+        if _is_missing_table_error(exc):
+            raise _no_such_table(table_name) from exc
         console.print(f"[red]Could not load schema history for {table_name}: {exc}[/red]")
         sys.exit(1)
 
@@ -801,6 +828,10 @@ def export_contract(
             raise user_error(str(exc), reason_code="file_exists") from exc
         console.print(f"[red]{exc}[/red]")
         sys.exit(1)
+    except Exception as exc:
+        if _is_missing_table_error(exc):
+            raise _no_such_table(table_name) from exc
+        raise
 
     if output_json:
         echo_json({"table": table_name, "contract": str(destination)})
