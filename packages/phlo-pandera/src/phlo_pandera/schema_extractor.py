@@ -52,10 +52,11 @@ from __future__ import annotations
 import types
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Union, get_args, get_origin, get_type_hints
+from typing import Any, Union, get_args, get_origin
 
 from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
+from phlo.capabilities.schema import column_annotations
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 
 _DTYPE_MAP: dict[type, str] = {
@@ -176,8 +177,8 @@ class PanderaSchemaExtractor:
         """Convert a Pandera DataFrameModel class into a NormalizedSchema.
 
         Produces one FieldSpec per annotated column from class annotations and
-        Pandera column metadata. Raise ValueError when a type cannot be mapped to a
-        canonical dtype.
+        Pandera column metadata, named by the field's alias when it has one. Raise
+        ValueError when a type cannot be mapped to a canonical dtype.
 
         Example:
             ```python
@@ -191,15 +192,11 @@ class PanderaSchemaExtractor:
             normalized = extractor.extract(MySchema)
             ```
         """
-        annotations = get_type_hints(native_schema)
         schema_obj = native_schema.to_schema()
         columns = schema_obj.columns
 
         fields: list[FieldSpec] = []
-        for name, annotation in annotations.items():
-            if name.startswith("__") or name == "Config":
-                continue
-
+        for name, annotation in column_annotations(native_schema).items():
             inner_type = _unwrap_field_type(annotation)
             dtype = _map_dtype(inner_type)
 

@@ -52,13 +52,14 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import sleep as _sleep
 from typing import Any
 
 import click
 from phlo.application.discovery import discover_capabilities
 from phlo.cli.contract import PhloCommand
+from phlo.cli.full_refresh import full_refresh_option, rebuild_words, refuse_full_refresh_of_a_day
 from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
     select_project_container_backend,
@@ -78,6 +79,7 @@ from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo.plugins.compose.secret_env import display_command
@@ -285,6 +287,7 @@ def wait_for_dagster_runtime(
     is_flag=True,
     help="Skip automatic schema contract refresh before materialization",
 )
+@full_refresh_option
 @click.option("--dry-run", is_flag=True, help="Show command without executing")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.option("--environment", help="Configured WAP environment, otherwise default_environment.")
@@ -313,6 +316,7 @@ def materialize(
     keep_going: bool = False,
     wait: bool = False,
     timeout: float | None = None,
+    full_refresh: bool = False,
 ) -> None:
     """Materialize Dagster assets via the configured container backend.
 
@@ -322,6 +326,7 @@ def materialize(
     latest complete day of the default daily partitioning (today's partition
     does not exist until the day ends), so ad-hoc runs never execute
     partitioned assets unpartitioned; pass --no-default-partition to opt out.
+    full_refresh rebuilds whole tables, so it takes no partition.
 
     With WAP, the command returns once Dagster accepts the run; ``wait``
     returns once it is published, blocked or failed (exit zero only when
@@ -336,10 +341,11 @@ def materialize(
     if timeout is not None and not wait:
         raise click.UsageError("--timeout applies to --wait.")
     partitions = parse_partitions(partition, partition_range)
+    refuse_full_refresh_of_a_day(full_refresh, partitions)
     if keep_going and len(partitions) < 2:
         raise click.UsageError("--keep-going needs several partitions.")
     partition = partitions[0] if len(partitions) == 1 else None
-    partition_is_default = not partitions and not no_default_partition
+    partition_is_default = not (partitions or no_default_partition or full_refresh)
     if partition_is_default:
         from phlo_dagster.partition_keys import last_daily_partition_key
 
@@ -361,6 +367,7 @@ def materialize(
                 partition_is_default=partition_is_default,
                 wait=wait,
                 timeout=timeout,
+                full_refresh=full_refresh,
             ),
             dry_run,
             output_json,
@@ -379,6 +386,7 @@ def materialize(
         partition_is_default=partition_is_default,
         partitions=partitions if len(partitions) > 1 else (),
         keep_going=keep_going,
+        full_refresh=full_refresh,
     )
 
 
@@ -483,7 +491,8 @@ class WapTarget:
     expression; ``partition_is_default`` marks a partition the CLI chose
     (the latest complete day), dropped when no selected asset is partitioned.
     ``wait`` follows the run until it is published, blocked or failed, for at
-    most ``timeout`` seconds (an hour by default).
+    most ``timeout`` seconds (an hour by default). ``full_refresh`` rebuilds
+    whole tables, without a partition.
     """
 
     selection: str
@@ -492,6 +501,7 @@ class WapTarget:
     partition_is_default: bool = False
     wait: bool = False
     timeout: float | None = None
+    full_refresh: bool = False
 
 
 def _resolve_wap_target(
@@ -523,6 +533,9 @@ def _resolve_wap_target(
                 f"{target.selection} is not partitioned; run it without --partition."
             )
         partition = None
+    if target.full_refresh:
+        # The run builds whole tables, so nothing in it is one partition's.
+        return replace(resolved, partitioned_keys=()), None
     if resolved.partitioned and partition is None:
         # Refused before a branch exists: Dagster would reject the run, or
         # build a partitioned asset without a partition.
@@ -570,6 +583,17 @@ def _prepare_in_line(
         raise click.ClickException(f"{exc}. Nothing was launched.") from exc
 
 
+def _full_refresh_tags(resolved: WapSelection, output_json: bool) -> dict[str, str]:
+    """The tags that make the run a rebuild of every selected asset."""
+    try:
+        tags = plan_full_refresh(resolved.keys, resolved.refreshable_keys)
+    except SelectionError as exc:
+        raise click.ClickException(f"{exc}. Nothing was launched.") from exc
+    if not output_json:
+        click.echo(f"Rebuilding from scratch: {', '.join(resolved.keys)}")
+    return tags
+
+
 def _materialize_wap(
     wap_config: WapConfig,
     target: WapTarget,
@@ -608,6 +632,7 @@ def _materialize_wap(
                         "selection": target.selection,
                         "asset_name": target.selection,
                         "partition": target.partition,
+                        "full_refresh": target.full_refresh,
                         "dagster_url": dagster_url,
                         "mode": "wap",
                     },
@@ -616,6 +641,8 @@ def _materialize_wap(
                 )
             )
             return
+        if target.full_refresh:
+            click.echo(rebuild_words(target.selection))
         click.echo(
             "WAP dry run - would launch "
             f"{target.selection} with logical run ID {logical_run_id} through {dagster_url}"
@@ -637,6 +664,7 @@ def _materialize_wap(
         access_token=access_token,
         location=location,
     )
+    refresh_tags = _full_refresh_tags(resolved, output_json) if target.full_refresh else {}
     wap_launch = _prepare_in_line(
         logical_run_id,
         environment,
@@ -654,7 +682,7 @@ def _materialize_wap(
                 asset_key_path=resolved.keys[0],
                 access_token=access_token,
                 partition_key=partition,
-                extra_tags=_launched_by_tags(),
+                extra_tags={**_launched_by_tags(), **refresh_tags},
             )
         )
     except WapLaunchError as exc:
@@ -786,6 +814,7 @@ def _materialize_container(
     partition_is_default: bool = False,
     partitions: Sequence[str] = (),
     keep_going: bool = False,
+    full_refresh: bool = False,
 ) -> None:
     effective_selection = select or asset_name or ""
 
@@ -821,6 +850,7 @@ def _materialize_container(
             session=session,
             partitions=partitions,
             keep_going=keep_going,
+            full_refresh=full_refresh,
         )
 
         if dry_run:
@@ -831,6 +861,7 @@ def _materialize_container(
                             "selection": effective_selection,
                             "partition": partition,
                             **({"partitions": list(partitions)} if partitions else {}),
+                            "full_refresh": full_refresh,
                             "argv": cmd,
                         },
                         status="planned",
@@ -838,6 +869,8 @@ def _materialize_container(
                     )
                 )
                 return
+            if full_refresh:
+                click.echo(rebuild_words(effective_selection))
             click.echo("Dry run - would execute:\n")
             click.echo(display_command(cmd))
             logger.info(
@@ -855,7 +888,8 @@ def _materialize_container(
             sys.exit(0)
 
         if not output_json:
-            click.echo(f"Materializing {effective_selection}...\n")
+            doing = "Rebuilding from scratch:" if full_refresh else "Materializing"
+            click.echo(f"{doing} {effective_selection}...\n")
 
         returncode, trees, recent_output, partition_lines = _run_streaming(
             cmd, session, output_json, logger
@@ -1054,8 +1088,10 @@ def wap_in_stack_command(
     command.extend(["--select", target.selection] if target.is_select else [target.selection])
     if target.partition and not target.partition_is_default:
         command.extend(["--partition", target.partition])
-    elif not target.partition:
+    elif not target.partition and not target.full_refresh:
         command.append("--no-default-partition")
+    if target.full_refresh:
+        command.append("--full-refresh")
     if environment:
         command.extend(["--environment", environment])
     if target.wait:

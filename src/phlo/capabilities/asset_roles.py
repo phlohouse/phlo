@@ -10,7 +10,7 @@ Declarations:
 - ``asset_type``: the asset's stage, ``"ingestion"`` or ``"transform"``
   (core also uses ``"publish"`` and ``"observe"``).
 - ``phlo/full_refresh``: ``"supported"`` when the asset can replace its whole
-  table on request (a ``phlo/full_refresh_asset`` run tag naming it).
+  table on request (see ``phlo.capabilities.full_refresh``).
 - ``phlo/private_run``: ``"supported"`` when the asset reads and writes only the
   ref its run names, so it can run on a private copy of the lake.
 

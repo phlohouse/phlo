@@ -276,7 +276,7 @@ def _wap_config(**overrides):
     return WapConfig(enabled=True, dagster_url="http://localhost:3000/graphql", **overrides)
 
 
-def _capture_launch(monkeypatch, *, keys, partitioned):
+def _capture_launch(monkeypatch, *, keys, partitioned, refreshable=()):
     """Record what a WAP materialize seals and submits for a resolved selection."""
     from phlo_dagster.wap_selection import WapSelection
 
@@ -286,7 +286,9 @@ def _capture_launch(monkeypatch, *, keys, partitioned):
         captured["selection"] = selection
         captured["resolve"] = kwargs
         partitioned_keys = keys if partitioned is True else tuple(partitioned or ())
-        return WapSelection(keys=keys, partitioned_keys=partitioned_keys)
+        return WapSelection(
+            keys=keys, partitioned_keys=partitioned_keys, refreshable_keys=refreshable
+        )
 
     class Launch:
         context = None
@@ -367,6 +369,28 @@ def test_enabled_wap_refuses_partitioned_assets_without_a_partition(monkeypatch)
 
     assert result.exit_code != 0
     assert "pass --partition" in result.output
+    assert "sealed" not in captured
+
+
+def test_enabled_wap_rebuilds_partitioned_assets_whole(monkeypatch) -> None:
+    """A full refresh seals no partition, and refuses an asset that cannot rebuild."""
+    from phlo.orchestrators.wap.context import WapPartitioning
+
+    keys = ("fct_orders", "seed_regions")
+    captured = _capture_launch(
+        monkeypatch, keys=keys, partitioned=("fct_orders",), refreshable=keys
+    )
+    result = CliRunner().invoke(materialize, ["--select", "group:orders", "--full-refresh"])
+    assert result.exit_code == 0, result.output
+    assert "Rebuilding from scratch: fct_orders, seed_regions" in result.output
+    assert captured["partitioning"] == WapPartitioning(None, ())
+    assert captured["launch"]["partition_key"] is None
+    assert captured["launch"]["tags"]["phlo/full_refresh_asset"] == "fct_orders,seed_regions"
+
+    captured = _capture_launch(monkeypatch, keys=keys, partitioned=True, refreshable=keys[:1])
+    result = CliRunner().invoke(materialize, ["--select", "group:orders", "--full-refresh"])
+    assert result.exit_code != 0
+    assert "No full refresh of seed_regions" in result.output
     assert "sealed" not in captured
 
 

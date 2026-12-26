@@ -245,3 +245,37 @@ def test_failures_dry_runs_and_status_in_json(project):
     assert json.loads(out)["data"]["assets"][0]["state"] == "loaded"
     code, _out, err = _phlo(project, "materialize", "nothing")
     assert code == 2 and "nothing" in err
+
+
+def test_status_shows_what_it_can_while_a_workflow_does_not_import(project):
+    """Only looking goes on without the broken file; running refuses."""
+    assert _phlo(project, "materialize", "first")[0] == 0
+    (project / "workflows" / "shop.py").write_text("import nothing_here\n", encoding="utf-8")
+
+    code, out, err = _phlo(project, "status")
+    assert code == 0, err
+    assert "first" in out and "success" in out
+    assert "workflows/shop.py does not import" in err.replace("\\", "/")
+    code, _out, err = _phlo(project, "materialize", "first")
+    assert code != 0 and "nothing_here" in err
+
+
+def test_a_full_refresh_is_planned_for_whole_tables_and_only_where_supported(project):
+    code, _out, err = _phlo(project, "materialize", "first", "--full-refresh")
+    assert code == 2 and "No full refresh of first: it does not support it" in err
+    source = project / "workflows" / "shop.py"
+    text = source.read_text(encoding="utf-8")
+    text = text.replace(
+        '            group="g",\n',
+        '            group="g",\n            tags={"phlo/full_refresh": "supported"},\n',
+        1,
+    )
+    source.write_text(text, encoding="utf-8")
+
+    code, out, err = _phlo(project, "materialize", "first,daily", "--full-refresh", "--dry-run")
+    assert code == 0, err
+    assert "would rebuild from scratch" in out
+    # No day: the partitioned asset rebuilds its whole table.
+    assert "daily, first" in out and "[" not in out
+    code, _out, err = _phlo(project, "materialize", "daily", "--full-refresh", "-p", "2026-01-01")
+    assert code == 2 and "not days" in err

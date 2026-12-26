@@ -11,6 +11,8 @@ import pandas as pd
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.helpers.quality import QualityRule
 from phlo.helpers.sql import literal, quote_identifier
+from phlo.quality_rules import constraint_relation_sql
+from phlo.references import LogicalRelation
 
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
 from phlo_pandera.partitioning import PartitionScope, apply_partition_scope
@@ -83,7 +85,10 @@ class DatasetConstraintCheck(QualityCheck):
                 parameters.get("source_partition_column") or scope.partition_column
             ),
         )
-        source = apply_partition_scope(f"SELECT * FROM {parameters['source']}", scope=source_scope)
+        source = parameters["source"]
+        if isinstance(source, LogicalRelation):
+            source = constraint_relation_sql(source)
+        source = apply_partition_scope(f"SELECT * FROM {source}", scope=source_scope)
         source = _filtered(source, parameters["source_filters"])
         target = _filtered(query, parameters["target_filters"])
         aggregate = parameters["aggregate"].upper()

@@ -236,3 +236,16 @@ def test_the_runner_in_the_scheduler_is_linked_to_this_command(monkeypatch, tmp_
 
     assert command[:6] == ["docker", "compose", "exec", "-T", "-e", "PHLO_STOP_WITH_LAUNCHER=1"]
     assert "-i=false" not in command and "--interactive=false" not in command
+
+
+def test_a_full_refresh_takes_no_partition(scheduler):
+    calls = scheduler([])
+    result = CliRunner().invoke(cli.materialize, ["orders", "--full-refresh"])
+    assert result.exit_code == 0, result.output
+    assert "--full-refresh" in calls["command"] and "--partition" not in calls["command"]
+
+    result = CliRunner().invoke(cli.materialize, ["orders", "--full-refresh", "-p", "2026-01-01"])
+    assert result.exit_code == 2 and "rebuilds whole tables, not days" in result.output
+
+    result = CliRunner().invoke(cli.materialize, ["orders", "--full-refresh", "--dry-run"])
+    assert "Every table that orders selects is rebuilt from scratch" in result.output

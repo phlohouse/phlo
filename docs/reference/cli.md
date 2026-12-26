@@ -1579,7 +1579,9 @@ phlo contracts COMMAND [ARGS]...
 ## `phlo contracts check`
 
 ```text
-Check schema compatibility for a table against its previous snapshot.
+Check a table's latest snapshot against the different schema before it.
+
+Snapshots of a schema that did not change count as one.
 
 Exits with status 1 when the change classification ranks at or beyond
 ``--fail-on`` (safe < warning < breaking), so it can gate CI.
@@ -2996,6 +2998,7 @@ Supports `--json`.
 | `--no-default-partition` | Do not default the partition to the latest complete day when --partition is omitted. |  |
 | `--select` `TEXT` | Asset selector expression. |  |
 | `--no-contract-refresh` | Skip automatic schema contract refresh before materialization. |  |
+| `--full-refresh` | Rebuild the selected tables from scratch instead of adding to them. |  |
 | `--dry-run` | Show command without executing. |  |
 | `--json` | Emit a structured result. |  |
 | `--environment` `TEXT` | Configured WAP environment, otherwise default_environment. |  |

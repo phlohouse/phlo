@@ -484,12 +484,24 @@ CORE_CHECKS: tuple[Callable[[AdvisorContext], AdvisorCheck], ...] = (
 
 
 def _provider_checks(ctx: AdvisorContext) -> list[AdvisorCheck]:
-    from phlo.application.discovery import discover_capabilities
+    from phlo.application.discovery import discover_capabilities, only_looking
     from phlo.capabilities.registry import get_capability_registry
 
     results: list[AdvisorCheck] = []
+
+    def warn(problem: str) -> None:
+        results.append(
+            finding(
+                "advisor.project_part",
+                AdvisorState.INFO,
+                f"A part of the project does not load: {problem}",
+                source="advisor",
+            )
+        )
+
     try:
-        discover_capabilities()
+        with only_looking(warn):
+            discover_capabilities()
         specs = get_capability_registry().list("security_advisor")
     except Exception as exc:
         return [

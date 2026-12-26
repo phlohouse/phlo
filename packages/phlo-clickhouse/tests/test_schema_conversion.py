@@ -10,7 +10,7 @@ from decimal import Decimal
 
 import pyarrow as pa
 import pytest
-from pandera.pandas import DataFrameModel
+from pandera.pandas import DataFrameModel, Field
 
 from phlo_clickhouse.schema_conversion import (
     SchemaConversionError,
@@ -94,3 +94,12 @@ def test_pandera_to_arrow_decimal_maps_to_float() -> None:
 
     schema = pandera_to_arrow(MoneySchema, add_dlt_metadata=False, add_phlo_metadata=False)
     assert schema.field("amount").type == pa.float64()
+
+
+def test_a_column_has_the_alias_of_its_field() -> None:
+    class Aliased(DataFrameModel):
+        kind: str = Field(alias="class", nullable=True)
+
+    schema = pandera_to_arrow(Aliased, add_dlt_metadata=False, add_phlo_metadata=False)
+
+    assert [(field.name, field.nullable) for field in schema] == [("class", True)]

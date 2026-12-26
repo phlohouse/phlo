@@ -29,6 +29,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from phlo.dbt_manifest import node_table
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.retention import RETENTION_METADATA_KEY, normalize_retention, retention_metadata
@@ -361,8 +362,8 @@ class DbtSpecTranslator:
             metadata["relation"] = relation_name
         if materialized:
             metadata["materialized"] = materialized
-        if schema and alias and materialized != "ephemeral":
-            metadata["phlo/relation"] = f"{schema}.{alias}"
+        if table := node_table(dbt_resource_props):
+            metadata["phlo/relation"] = table
         metadata["format"] = "dbt"
         metadata.update(
             _retention_metadata(name, meta, metadata.get("phlo/relation"), materialized)

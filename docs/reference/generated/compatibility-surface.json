@@ -5285,6 +5285,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "full_refresh",
+          "nargs": 1,
+          "options": [
+            "--full-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "dry_run",
           "nargs": 1,
           "options": [

@@ -95,7 +95,9 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     assets = list(registry.list("asset"))
     checks = list(registry.list("check"))
     validate_external_asset_references(assets)
-    validate_watched_tables(checks, {asset.key for asset in assets})
+    keys = {asset.key for asset in assets}
+    validate_watched_tables(checks, keys)
+    _warn_of_checks_without_an_asset(checks, keys)
     warn_unwatched_freshness(registry)
     return WorkflowSpecs(
         assets=assets,
@@ -104,11 +106,25 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     )
 
 
+def _warn_of_checks_without_an_asset(checks: list[AssetCheckSpec], keys: set[str]) -> None:
+    from phlo.row_counts import CHECK_NAME
+
+    for check in checks:
+        if check.asset_key not in keys and check.name != CHECK_NAME:
+            logger.warning(
+                "A check runs with no asset: no single asset writes its table, or has its name",
+                check=check.name,
+                asset=check.asset_key,
+                table=check.table,
+            )
+
+
 def import_project_workflows(project_root: Path | str | None = None) -> bool:
     """Import the project's own workflows, for a command that reads what they declare.
 
     Returns False when the project has no workflows folder. An import that
-    fails raises: a command must not answer from half of the declarations.
+    fails raises: a command must not answer from half of the declarations,
+    unless it only looks and says what it left out (``only_looking``).
     """
     from phlo.config.env import load_project_env, resolve_project_root
 
@@ -122,7 +138,12 @@ def import_project_workflows(project_root: Path | str | None = None) -> bool:
 
 
 def import_workflow_modules(workflows_path: Path) -> list[Any]:
-    """Import every workflow module or raise diagnostics for all import failures."""
+    """Import every workflow module or raise diagnostics for all import failures.
+
+    While only looking (``only_looking``), a module that fails is left out instead.
+    """
+    from phlo.application.discovery import leave_out, left_out
+
     parent_dir = str(workflows_path.parent.resolve())
     if parent_dir not in sys.path:
         sys.path.insert(0, parent_dir)
@@ -177,7 +198,13 @@ def import_workflow_modules(workflows_path: Path) -> list[Any]:
             failures.append((module_name, py_file, exc))
             continue
 
-    if failures:
+    if failures and left_out() is not None:
+        for _, path, error in failures:
+            shown = path.relative_to(workflows_path.parent)
+            leave_out(
+                PhloDiscoveryError(f"{shown} does not import: {type(error).__name__}: {error}")
+            )
+    elif failures:
         details = "\n".join(
             f"  - module={module_name}, path={path}, error={type(error).__name__}: {error}\n"
             f"{textwrap.indent(''.join(traceback.format_exception(error)).rstrip(), '    ')}"

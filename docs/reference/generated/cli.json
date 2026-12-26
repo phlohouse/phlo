@@ -3948,7 +3948,7 @@
         "json": true
       },
       "command": "phlo contracts check",
-      "description": "Check schema compatibility for a table against its previous snapshot.",
+      "description": "Check a table's latest snapshot against the different schema before it.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -8024,6 +8024,22 @@
           "nargs": 1,
           "options": [
             "--no-contract-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Rebuild the selected tables from scratch instead of adding to them",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "full_refresh",
+          "nargs": 1,
+          "options": [
+            "--full-refresh"
           ],
           "required": false,
           "secondary_options": [],

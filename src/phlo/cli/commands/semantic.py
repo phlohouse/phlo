@@ -21,7 +21,7 @@ import click
 
 from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, only_looks
 
 
 @click.group("semantic", cls=PhloGroup)
@@ -151,6 +151,7 @@ def _query(layer: Any, kwargs: dict[str, Any]) -> Any:
     default=None,
     help="SQL dialect to write (default: the selected query engine's).",
 )
+@only_looks
 def compile_cmd(dialect: str | None, **kwargs: Any) -> None:
     """Print the SQL a semantic query becomes."""
     from phlo.semantic.compiler import SemanticCompiler
@@ -191,6 +192,7 @@ def compile_cmd(dialect: str | None, **kwargs: Any) -> None:
 @click.option(
     "--local", is_flag=True, help="Run in this process instead of the query engine client service."
 )
+@only_looks
 def query_cmd(local: bool, **kwargs: Any) -> None:
     """Run a semantic query on the selected query engine and print the rows."""
     if not local:

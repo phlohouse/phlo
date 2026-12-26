@@ -199,3 +199,33 @@ def test_main_parses_tags_and_reports_selection_errors(monkeypatch, project, cap
     monkeypatch.setattr(runs, "_load", lambda: (ASSETS, asset_dag_ids(ASSETS)))
     assert runs.main(["materialize", "missing"]) == 2
     assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["event"] == "error"
+
+
+def test_a_full_refresh_names_its_assets_and_refuses_those_that_cannot(monkeypatch):
+    from dataclasses import replace
+
+    from phlo.orchestrators.asset_selection import SelectionError
+
+    able = [ASSETS[0], replace(ASSETS[1], tags={"phlo/full_refresh": "supported"})]
+    monkeypatch.setattr(runs, "_load", lambda: (able, asset_dag_ids(able)))
+    monkeypatch.setattr(runs, "_start_wap_batch", lambda *a, **k: None)
+    started = []
+    monkeypatch.setattr(runs, "_run_all", lambda _runs, tags, **_: started.append(tags) or 0)
+
+    def run(selection):
+        return runs.materialize(
+            selection,
+            [None],
+            tags={"team": "a"},
+            keep_going=False,
+            timeout=1,
+            emit=lambda _record: None,
+            refresh_contracts=False,
+            full_refresh=True,
+        )
+
+    assert run("orders") == 0
+    assert started == [{"team": "a", "phlo/full_refresh_asset": "orders"}]
+    with pytest.raises(SelectionError, match="No full refresh of raw_orders"):
+        run("raw_orders,orders")
+    assert len(started) == 1

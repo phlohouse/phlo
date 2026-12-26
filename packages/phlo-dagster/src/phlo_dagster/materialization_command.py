@@ -58,6 +58,28 @@ def _default_run_target() -> tuple[str, str | None] | None:
     return target.nessie_ref, target.dagster_location or None
 
 
+def _partition_options(
+    partition: str | None,
+    partitions: Sequence[str],
+    partition_is_default: bool,
+    keep_going: bool,
+    full_refresh: bool,
+) -> list[str]:
+    """What the entry point is told to build: several partitions, a default one, or all."""
+    if len(partitions) > 1 and (partition or partition_is_default):
+        raise ValueError("Pass either one partition or several partitions, not both")
+    if full_refresh:
+        if partition or partitions:
+            raise ValueError("A full refresh takes no partition")
+        return ["--full-refresh"]
+    if partition and partition_is_default:
+        return ["--default-partition", partition]
+    if len(partitions) > 1:
+        several = ["--partitions", ",".join(partitions)]
+        return [*several, "--keep-going"] if keep_going else several
+    return []
+
+
 def build_materialization_command(
     backend: ContainerBackend,
     container_name: str,
@@ -69,6 +91,7 @@ def build_materialization_command(
     session: str | None = None,
     partitions: Sequence[str] = (),
     keep_going: bool = False,
+    full_refresh: bool = False,
 ) -> list[str]:
     """Build an exec command for a selected container without discovering services.
 
@@ -76,10 +99,12 @@ def build_materialization_command(
     passed on as a default that only partitioned selections use. ``session``
     names this command in the run journal so the caller can follow its events.
     ``partitions`` (two or more) runs one run per partition, in order, in one
-    process; ``keep_going`` carries on after a failed partition.
+    process; ``keep_going`` carries on after a failed partition. ``full_refresh``
+    rebuilds whole tables, so it takes no partition.
     """
-    if len(partitions) > 1 and (partition or partition_is_default):
-        raise ValueError("Pass either one partition or several partitions, not both")
+    partition_options = _partition_options(
+        partition, partitions, partition_is_default, keep_going, full_refresh
+    )
     host_platform = platform.system()
     exec_env = {
         "PHLO_HOST_PLATFORM": host_platform,
@@ -108,13 +133,8 @@ def build_materialization_command(
     launcher = ["python", "-m", "phlo_dagster.tagged_materialize"]
     if target is not None and target[1]:
         launcher.extend(["--location", target[1]])
-    if default_partition is not None:
-        launcher.extend(["--default-partition", default_partition])
-    if len(partitions) > 1:
-        launcher.extend(["--partitions", ",".join(partitions)])
-        if keep_going:
-            launcher.append("--keep-going")
-    elif partitions and not partition:
+    launcher.extend(partition_options)
+    if len(partitions) == 1 and not partition:
         partition = partitions[0]
     if target is not None:
         launcher.append(f"phlo/ref={target[0]}")

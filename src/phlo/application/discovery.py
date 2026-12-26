@@ -14,6 +14,10 @@ from __future__ import annotations
 import hashlib
 import os
 import threading
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +37,12 @@ from phlo.capabilities.registry import (
 )
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
 from phlo.capabilities.specs import AssetSpec
-from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError, PhloDiscoveryError
+from phlo.exceptions import (
+    PhloCapabilitySetupError,
+    PhloConfigError,
+    PhloDiscoveryError,
+    PhloError,
+)
 from phlo.logging_context import get_logger
 from phlo.model_providers.defaults import register_default_model_providers
 from phlo.plugins.discovery._plugin_loading import discover_plugins
@@ -45,6 +54,55 @@ logger = get_logger(__name__)
 _DISCOVERY_LOCK = threading.RLock()
 # (inputs fingerprint, capability registry revision) after the last discovery.
 _last_discovery: tuple[tuple[Any, ...], int] | None = None
+# What the last discovery left out, because only looking asked for it.
+_skipped: tuple[str, ...] = ()
+
+
+@dataclass
+class _Looking:
+    """Work that only looks: who hears about a part that does not load, and what they heard."""
+
+    warn: Callable[[str], None]
+    problems: list[str] = field(default_factory=list)
+
+    def leave_out(self, problem: str) -> None:
+        if problem not in self.problems:
+            self.problems.append(problem)
+            self.warn(problem)
+
+
+_looking: ContextVar[_Looking | None] = ContextVar("phlo_only_looking", default=None)
+
+
+@contextmanager
+def only_looking(warn: Callable[[str], None]) -> Generator[None]:
+    """Go on without the parts of the project that do not load, and ``warn`` of each once.
+
+    For work that only looks: one model with a mistake in it is no reason to
+    hide the rest. Work that runs or changes something stays strict, because
+    there a missing part would quietly not run.
+    """
+    token = _looking.set(_Looking(warn))
+    try:
+        yield
+    finally:
+        _looking.reset(token)
+
+
+def left_out() -> list[str] | None:
+    """What was left out of the project so far, or None when nothing may be."""
+    looking = _looking.get()
+    return None if looking is None else list(looking.problems)
+
+
+def leave_out(error: Exception) -> str:
+    """Go on without the part that raised ``error``, or raise it when this is not only looking."""
+    looking = _looking.get()
+    if looking is None:
+        raise error
+    problem = error.message if isinstance(error, PhloError) else str(error)
+    looking.leave_out(problem)
+    return problem
 
 
 def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
@@ -100,12 +158,18 @@ def discover_capabilities(*, authentication: bool = True) -> None:
     Each step of a run resolves its capabilities this way, so the steps of one
     run share one discovery.
     """
-    global _last_discovery
+    global _last_discovery, _skipped
     with _DISCOVERY_LOCK:
         inputs = _discovery_inputs(authentication)
-        if _last_discovery == (inputs, get_capability_registry().revision):
+        looking = _looking.get()
+        if _last_discovery == (inputs, get_capability_registry().revision) and (
+            looking is not None or not _skipped
+        ):
+            if looking is not None:
+                for problem in _skipped:
+                    looking.leave_out(problem)
             return
-        _discover_capabilities(authentication)
+        _skipped = tuple(_discover_capabilities(authentication))
         # Discovery itself registers plugins, which bumps the plugin registry's
         # version: fingerprint what it left, or the next call would discover
         # again and rebuild every provider (a resolved catalogue would then no
@@ -121,7 +185,7 @@ def discover_resources() -> None:
     """
     with _DISCOVERY_LOCK:
         discover_plugins(plugin_type="resource_provider", auto_register=True)
-        _register_capabilities_for_plugin_type(get_global_registry(), "resource_provider")
+        _register_capabilities_for_plugin_type(get_global_registry(), "resource_provider", {}, [])
 
 
 def capabilities_discovered() -> bool:
@@ -129,7 +193,8 @@ def capabilities_discovered() -> bool:
     return _last_discovery is not None
 
 
-def _discover_capabilities(authentication: bool) -> None:
+def _discover_capabilities(authentication: bool) -> list[str]:
+    """Register everything, and return what had to be left out while only looking."""
     logger.info("capability_discovery_started")
     if authentication:
         register_default_authentication_providers()
@@ -154,8 +219,9 @@ def _discover_capabilities(authentication: bool) -> None:
     registry = get_global_registry()
 
     owners: dict[str, str] = {}
+    skipped: list[str] = []
     provider_counts = {
-        plugin_type: _register_capabilities_for_plugin_type(registry, plugin_type, owners)
+        plugin_type: _register_capabilities_for_plugin_type(registry, plugin_type, owners, skipped)
         for plugin_type in (
             "resource_provider",
             "asset_provider",
@@ -178,6 +244,7 @@ def _discover_capabilities(authentication: bool) -> None:
         ingestion_provider_count=provider_counts["ingestion_provider"],
         orchestrator_provider_count=provider_counts["orchestrator"],
     )
+    return skipped
 
 
 def _refuse_taken_name(asset: AssetSpec, provider: str, owners: dict[str, str]) -> None:
@@ -191,9 +258,13 @@ def _refuse_taken_name(asset: AssetSpec, provider: str, owners: dict[str, str]) 
 
 
 def _register_capabilities_for_plugin_type(
-    registry: Any, plugin_type: str, owners: dict[str, str] | None = None
+    registry: Any, plugin_type: str, owners: dict[str, str], skipped: list[str]
 ) -> int:
-    """Register what the providers of one type offer. ``owners`` says which one has which asset."""
+    """Register what the providers of one type offer.
+
+    ``owners`` says which one has which asset; ``skipped`` receives what a
+    provider that failed said, when only looking goes on without it.
+    """
     provider_count = 0
     for name in registry.list(plugin_type):
         plugin = registry.get(plugin_type, name)
@@ -203,17 +274,18 @@ def _register_capabilities_for_plugin_type(
         try:
             for family, specs in iter_provider_capabilities(plugin):
                 for spec in specs:
-                    if family == "asset" and owners is not None:
+                    if family == "asset":
                         _refuse_taken_name(spec, name, owners)
                     register_capability(family, spec)
-        except PhloDiscoveryError:
-            raise
+        except PhloDiscoveryError as exc:
+            skipped.append(leave_out(exc))
         except PhloCapabilitySetupError as exc:
             if exc.required:
                 # The project uses this provider (a dbt project is there) but it
                 # cannot set up: building the rest without its assets would
                 # quietly drop them from the orchestrator.
-                raise
+                skipped.append(leave_out(exc))
+                continue
             logger.warning(
                 "capability_provider_registration_failed",
                 plugin_type=plugin_type,

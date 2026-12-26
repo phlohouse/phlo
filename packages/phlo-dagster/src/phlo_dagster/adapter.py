@@ -55,6 +55,7 @@ from typing import Any
 import dagster as dg
 import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
+from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
 from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.refs import is_wap_ref
@@ -898,7 +899,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
         runtime = replace(next(iter(runtimes.values())), group_execution=True)
         graph = {key: set(spec.deps) & selected.keys() for key, spec in selected.items()}
         ordered = tuple(TopologicalSorter(graph).static_order())
-        individual = runtime.tags.get("phlo/full_refresh_asset") in selected
+        individual = any(is_full_refresh(runtime.tags, key) for key in selected)
         result = RunGroupResult({})
         if not individual:
             with phlo_observe.dagster_run_scope(context):

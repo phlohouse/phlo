@@ -25,8 +25,13 @@ this one process, so the definitions load once. It stops at the first failed
 partition unless ``--keep-going`` is given, and prints one
 ``PARTITION_RESULT_PREFIX`` line per partition for ``phlo materialize`` to read.
 
+``--full-refresh`` rebuilds the selected assets' whole tables in one run without
+a partition, which Dagster's own command refuses for partitioned assets. An asset
+that does not declare it can is refused before the run starts.
+
 Usage: ``python -m phlo_dagster.tagged_materialize [--location NAME]
-[--default-partition KEY] [--partitions K1,K2] [--keep-going] KEY=VALUE [...] -- <args>``
+[--default-partition KEY] [--partitions K1,K2] [--keep-going] [--full-refresh]
+KEY=VALUE [...] -- <args>``
 """
 
 from __future__ import annotations
@@ -49,10 +54,11 @@ from phlo_dagster.selection import selection_terms, unmatched_term
 
 _USAGE = (
     "usage: tagged_materialize [--location NAME] [--default-partition KEY]"
-    " [--partitions K1,K2] [--keep-going] KEY=VALUE [...] -- <materialize args>"
+    " [--partitions K1,K2] [--keep-going] [--full-refresh]"
+    " KEY=VALUE [...] -- <materialize args>"
 )
 _OPTIONS = ("--location", "--default-partition", "--partitions")
-_FLAGS = ("--keep-going",)
+_FLAGS = ("--keep-going", "--full-refresh")
 PARTITION_RESULT_PREFIX = "phlo-partition-result "
 
 
@@ -74,6 +80,8 @@ def _split(argv: Sequence[str]) -> tuple[dict[str, str], dict[str, str], list[st
             raise SystemExit(_USAGE)
         options[head[0]] = head[1]
         head = head[2:]
+    if len(options.keys() & {"--default-partition", "--partitions", "--full-refresh"}) > 1:
+        raise SystemExit(_USAGE)
     tags: dict[str, str] = {}
     for item in head:
         key, sep, value = item.partition("=")
@@ -162,6 +170,52 @@ def _selection_is_partitioned(asset_cli: Any, select: str, python_pointer_opts: 
         # Mixed partitioning: let Dagster report it with the partition applied.
         return True
     return any(job_def.asset_layer.get(key).partitions_def is not None for key in asset_keys)
+
+
+def _rebuild(asset_cli: Any) -> Any:
+    """Run the selected assets as one full refresh, naming them in the run's tags."""
+
+    def execute(**kwargs: Any) -> None:
+        import click
+        from dagster import AssetSelection
+        from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED
+        from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
+
+        origin = asset_cli.get_repository_python_origin_from_cli_opts(kwargs["python_pointer_opts"])
+        repository = asset_cli.recon_repository_from_origin(origin).get_definition()
+        graph = repository.asset_graph
+        keys = AssetSelection.from_coercible(selection_terms(kwargs["select"])).resolve(graph)
+        # Written with dots, as phlo's own keys are.
+        named = {".".join(key.path): key for key in keys}
+        able = {
+            name
+            for name, key in named.items()
+            if graph.get(key).tags.get(FULL_REFRESH_TAG) == SUPPORTED
+        }
+        try:
+            tags = plan_full_refresh(sorted(named), able)
+        except SelectionError as error:
+            raise click.ClickException(str(error)) from error
+        job = repository.get_implicit_job_def_for_assets(keys)
+        if job is None:
+            raise click.ClickException(
+                "The selected assets have different partitionings; rebuild them one at a time."
+            )
+        result = asset_cli.execute_job(
+            job=asset_cli.recon_job_from_origin(
+                asset_cli.JobPythonOrigin(job.name, repository_origin=origin)
+            ),
+            asset_selection=list(keys),
+            instance=kwargs["instance"],
+            tags=tags,
+            run_config=asset_cli.get_run_config_from_cli_opts(
+                kwargs["config"], kwargs["config_json"]
+            ),
+        )
+        if not result.success:
+            raise click.ClickException("Materialization failed.")
+
+    return execute
 
 
 def _fail_orphaned_runs(fail: Any) -> None:
@@ -358,8 +412,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     location = options.get("--location")
     default_partition = options.get("--default-partition")
     partitions = [key for key in (options.get("--partitions") or "").split(",") if key]
-    if partitions and default_partition is not None:
-        raise SystemExit(_USAGE)
     server = None
     if location is not None or tags:
         workspace = Path(os.environ.get("DAGSTER_HOME", "/opt/dagster")) / "workspace.yaml"
@@ -440,6 +492,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             run_ids=run_ids,
         )
         replacements.append((asset_cli, "execute_materialize_command", each))
+    if "--full-refresh" in options:
+        replacements.append((asset_cli, "execute_materialize_command", _rebuild(asset_cli)))
     # Outermost, so a selection is refused once however many partitions it has.
     materialize = {name: replacement for _, name, replacement in replacements}[
         "execute_materialize_command"

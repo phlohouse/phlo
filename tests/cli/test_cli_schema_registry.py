@@ -153,3 +153,22 @@ def test_contracts_check_wraps_schema_parse_failures(monkeypatch) -> None:
     assert result.exit_code == 1
     assert "Failed to check schema compatibility:" in result.output
     assert "Traceback" not in result.output
+
+
+def test_contracts_check_of_a_schema_that_never_changed_is_safe(monkeypatch) -> None:
+    """The registry keeps equal snapshots as one, so one is enough to answer."""
+
+    class Registry:
+        def __init__(self, db_url: str) -> None:
+            pass
+
+        def get_latest_snapshots(self, table: str, limit: int = 2) -> list[SimpleNamespace]:
+            return [SimpleNamespace(schema_json='{"fields": [{"name": "id", "dtype": "int64"}]}')]
+
+    monkeypatch.setenv("PHLO_REGISTRY_DB_URL", "postgresql://example")
+    monkeypatch.setattr(schema_registry_cli, "SchemaRegistry", Registry)
+
+    result = CliRunner().invoke(schema_registry_cli.contracts, ["check", "--table", "raw.events"])
+
+    assert result.exit_code == 0, result.output
+    assert "No changes detected" in result.output

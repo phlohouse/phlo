@@ -73,6 +73,17 @@ def test_pandera_schema_adds_metadata_columns() -> None:
     assert "_phlo_row_id" in schema.names and "_dlt_id" in schema.names
 
 
+def test_a_column_has_the_alias_of_its_field() -> None:
+    from pandera.pandas import DataFrameModel, Field
+
+    class Aliased(DataFrameModel):
+        kind: str = Field(alias="class", nullable=True)
+
+    schema = pandera_to_arrow(Aliased, add_metadata=False)
+
+    assert [(field.name, field.nullable) for field in schema] == [("class", True)]
+
+
 # -- Data in an S3-compatible bucket ---------------------------------------
 
 R2 = "https://abc123.r2.cloudflarestorage.com"

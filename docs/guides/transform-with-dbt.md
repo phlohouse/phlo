@@ -133,11 +133,15 @@ uv run phlo materialize event_summary --partition 2025-01-15
 
 This builds the table and then runs the two tests.
 
-To load a seed file whose columns changed, name the seed in this tag. The whole table is replaced:
+Tests on a table in `sources.yml` run as checks of the asset that loads the table. If phlo knows no such asset, or several, they run with the first model that reads the table. As for models, `not_null`, `unique` and `relationships` stop the run when they fail, and other tests only warn.
+
+After you change the columns of a seed file, or the SQL of an incremental model, rebuild the table from scratch. This replaces the whole table, so it takes no `--partition`:
 
 ```bash
-uv run phlo materialize countries --tag phlo/full_refresh_asset=countries
+uv run phlo materialize countries --full-refresh
 ```
+
+Add `--dry-run` to see which tables it would replace. phlo refuses the rebuild if a selected asset does not support it. Loads from most sources do not, because their old rows may be gone at the source.
 
 The commands `phlo dbt run` and `phlo dbt test` also exist. Use them only to debug a query. They leave no record in Dagster, so nobody can later see what ran.
 

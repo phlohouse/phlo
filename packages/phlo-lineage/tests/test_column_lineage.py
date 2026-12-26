@@ -147,6 +147,26 @@ class TestExtractColumnLineageSameName:
         assert mappings[0].source_asset == "raw.raw_upstream"
 
 
+def test_a_column_comes_from_the_table_behind_an_ephemeral_model():
+    step = _make_model_node(
+        schema="silver", name="step", columns=["id"], depends_on_nodes=["model.pkg.src"]
+    )
+    step["config"] = {"materialized": "ephemeral"}
+    manifest = _make_manifest(
+        {
+            "model.pkg.src": _make_model_node(schema="bronze", name="src", columns=["id"]),
+            "model.pkg.step": step,
+            "model.pkg.out": _make_model_node(
+                schema="gold", name="out", columns=["id"], depends_on_nodes=["model.pkg.step"]
+            ),
+        }
+    )
+
+    mappings = extract_column_lineage(manifest)
+
+    assert [(m.source_asset, m.target_asset) for m in mappings] == [("bronze.src", "gold.out")]
+
+
 class TestExtractColumnLineageNoColumns:
     """Model with no columns defined yields empty."""
 

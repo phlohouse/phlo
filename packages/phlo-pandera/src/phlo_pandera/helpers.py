@@ -13,6 +13,7 @@ from typing import Any
 from pandera.pandas import DataFrameModel
 from phlo.contracts import SLA
 from phlo.helpers.quality import freshness_rule_from_sla
+from phlo.helpers.sql import literal, quote_identifier
 
 from phlo_pandera.checks import FreshnessCheck, NullCheck, QualityCheck, UniqueCheck
 from phlo_pandera.checks_extra import CustomSQLCheck
@@ -79,19 +80,21 @@ def accepted_values_check(
     values: Iterable[str | int | float | bool],
     *,
     allow_threshold: float = 0.0,
-    include_nulls: bool = False,
+    name: str | None = None,
 ) -> CustomSQLCheck:
-    """Create an accepted-values check using the existing custom SQL check."""
+    """Create a check that every value of a column is accepted.
+
+    An empty value passes: whether a column may be empty is for a null check.
+    """
     accepted = list(values)
     if not accepted:
         raise ValueError("accepted_values_check requires at least one accepted value")
 
-    value_sql = ", ".join(_sql_literal(value) for value in accepted)
-    null_clause = f" OR {_quote_identifier(column)} IS NULL" if include_nulls else ""
-    quoted_column = _quote_identifier(column)
-    sql = f"SELECT ({quoted_column} IN ({value_sql}){null_clause}) AS is_valid FROM data"
+    quoted_column = quote_identifier(column)
+    listed = ", ".join(literal(value) for value in accepted)
+    sql = f"SELECT COALESCE({quoted_column} IN ({listed}), {quoted_column} IS NULL) AS is_valid FROM data"
     return CustomSQLCheck(
-        name_=f"accepted_values_{column}",
+        name_=name or f"accepted_values_{column}",
         sql=sql,
         allow_threshold=allow_threshold,
     )
@@ -120,18 +123,6 @@ def checks_from_contract(
             checks.append(freshness)
 
     return checks
-
-
-def _quote_identifier(identifier: str) -> str:
-    return '"' + identifier.replace('"', '""') + '"'
-
-
-def _sql_literal(value: str | int | float | bool) -> str:
-    if isinstance(value, bool):
-        return "TRUE" if value else "FALSE"
-    if isinstance(value, int | float):
-        return str(value)
-    return "'" + str(value).replace("'", "''") + "'"
 
 
 __all__ = [

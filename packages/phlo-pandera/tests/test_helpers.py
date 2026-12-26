@@ -3,6 +3,7 @@ non-nullable fields, uniqueness, freshness, accepted values, and custom SQL."""
 
 from datetime import UTC, datetime
 
+import pandas as pd
 import pytest
 from pandera.pandas import Field
 from phlo.contracts import SLA
@@ -74,6 +75,16 @@ def test_accepted_values_check_builds_custom_sql_check() -> None:
     assert isinstance(check, CustomSQLCheck)
     assert check.name_ == "accepted_values_status"
     assert "\"status\" IN ('new', 'can''t', 'done')" in check.sql
+
+
+@pytest.mark.parametrize("accepted", [["new"], ["new", None]])
+def test_accepted_values_check_leaves_an_empty_value_to_the_null_check(accepted) -> None:
+    frame = pd.DataFrame({"status": ["new", None, "old"]})
+
+    good = accepted_values_check("status", accepted).execute(frame.head(2), None)
+    bad = accepted_values_check("status", accepted).execute(frame, None)
+
+    assert (good.passed, bad.passed) == (True, False)
 
 
 def test_accepted_values_check_rejects_empty_values() -> None:
