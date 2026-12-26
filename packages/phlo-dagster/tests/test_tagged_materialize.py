@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -255,6 +256,7 @@ def _ordered_defs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str)
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "phlo_ordered_defs", raising=False)
     monkeypatch.setenv("DAGSTER_HOME", str(tmp_path))
     monkeypatch.setattr(tagged_materialize.sys, "argv", list(tagged_materialize.sys.argv))
     import dagster._cli.asset as asset_cli
