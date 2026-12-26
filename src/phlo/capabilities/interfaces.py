@@ -292,10 +292,14 @@ class MovableFilesStore(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class CatalogueHome:
-    """The database at a service that keeps a table store's catalogue now."""
+    """The database at a service that keeps a table store's catalogue now.
+
+    ``place`` says it as a person reads it, such as "the MotherDuck database shop".
+    """
 
     service: str
     database: str
+    place: str
 
 
 @dataclass(frozen=True, slots=True)

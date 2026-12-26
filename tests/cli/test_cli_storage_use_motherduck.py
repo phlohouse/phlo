@@ -111,7 +111,7 @@ def test_it_says_what_motherduck_gets_before_it_asks(store: Store) -> None:
 
 
 def test_a_new_token_is_for_the_database_that_is_used(store: Store) -> None:
-    store.home = CatalogueHome("motherduck", "other_name")
+    store.home = CatalogueHome("motherduck", "other_name", "there")
     assert _use("--stdin", "--check").exit_code == 0
     assert store.asked is not None and store.asked.database == "other_name"
 

@@ -132,6 +132,9 @@ def _what_goes(to: HostedCatalogue | None, move: CatalogueMove) -> str:
             f"The catalogue goes from {move.source} to {move.target}, and MotherDuck loses the "
             "bucket's keys. The files of the tables stay where they are."
         )
+    if move.source == move.target:
+        gets = "gets the bucket's keys again" if to.share_files else "gets no keys of the bucket"
+        return f"phlo uses the new token for {move.target}, and MotherDuck {gets}."
     gets = "the names, columns and history of the tables"
     if to.share_files:
         gets += ", and the bucket's keys, so that it can read them"
@@ -160,7 +163,8 @@ def _move(to: HostedCatalogue | None, *, check: bool, yes: bool, output_json: bo
                 click.echo(f"{_what_goes(to, move)} What writes tables stops meanwhile.")
                 confirm_action("Go on?", yes=yes, abort=True)
                 facts["tables"] = _carry_out(root, move)
-                said = f"The catalogue is in {move.target} now: {facts['tables']} tables read."
+                there = "is still" if move.source == move.target else "is now"
+                said = f"The catalogue {there} in {move.target}: {facts['tables']} tables read."
                 if move.source != move.target:
                     said += (
                         f" What was in {move.source} is still there, and nothing uses it any more."

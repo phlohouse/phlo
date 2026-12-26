@@ -168,8 +168,30 @@ def lock_down(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> 
         # The store's own locations: its catalogue and its table files.
         listed = ", ".join(quote_literal(location) for location in attachment.locations)
         conn.execute(f"SET allowed_directories = [{listed}]")
+        _allow_certificates(conn)
     conn.execute("SET enable_external_access = false")
     conn.execute("SET lock_configuration = true")
+
+
+# Where DuckDB looks for the roots it trusts when ``ca_cert_file`` is not set.
+_CERTIFICATES = (
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+    "/etc/ssl/ca-bundle.pem",
+    "/etc/ssl/cert.pem",
+)
+
+
+def _allow_certificates(conn: duckdb.DuckDBPyConnection) -> None:
+    """Let DuckDB read the certificates that it checks an HTTPS bucket against."""
+    chosen = conn.execute(
+        "SELECT value FROM duckdb_settings() WHERE name = 'ca_cert_file' AND value <> ''"
+    ).fetchall()
+    listed = ", ".join(
+        quote_literal(path) for path in (*(row[0] for row in chosen), *_CERTIFICATES)
+    )
+    conn.execute(f"SET allowed_paths = [{listed}]")
 
 
 def rejected(exc: Exception, policies: AccessPolicies | None, what: str) -> ReadOnlyQueryRejected:

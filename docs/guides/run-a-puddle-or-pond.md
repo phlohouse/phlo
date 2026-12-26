@@ -183,9 +183,52 @@ uv run phlo storage use here
 
 [DuckLake details](../reference/ducklake-details.md#bucket-settings) lists the settings that these commands write. It also explains how to use your machine's AWS sign-in instead of keys.
 
+## Keep the catalogue in MotherDuck
+
+The catalogue lists the tables, and which files belong to them. You can keep it in [MotherDuck](https://motherduck.com), a hosted service for DuckDB. Other computers and people can then open the same tables, and you can query them on MotherDuck's website. Phlo still uses the DuckDB on your machine to load and query data.
+
+First, keep the data in a bucket, as described above. MotherDuck cannot reach files on your machine. Then:
+
+1. In MotherDuck, open [the access tokens](https://app.motherduck.com/settings/tokens) and create a token of the type **Read/Write**.
+2. Run this command. It asks for the token:
+
+   ```bash
+   uv run phlo storage use motherduck
+   ```
+
+You can also do this in Observatory. Open **Lakehouse**, then **Storage**, and select **Use MotherDuck**.
+
+This is what happens during the move:
+
+1. Phlo tests the token.
+2. Phlo stops the services that write tables.
+3. Phlo copies the catalogue to a new database in MotherDuck.
+4. Phlo reads every table through that database.
+5. Phlo starts the services again.
+
+The tables keep their history. If something fails, the tables keep using the old catalogue.
+
+- `--check` tests the token and moves nothing.
+- `--database NAME` chooses the database's name in MotherDuck. Without it, the database has the project's name.
+- `--keep-keys` does not give the bucket's keys to MotherDuck. Phlo works as usual, but MotherDuck cannot read the tables itself.
+
+A token opens every database in its MotherDuck account. Phlo keeps the token with the project's secrets. When you make a new token, or new keys for the bucket, run the command again.
+
+After the move, every load and query asks MotherDuck where the files are. So your machine needs the internet. Each load and query also takes about a second longer. `phlo backup` does not copy a catalogue in MotherDuck.
+
+To bring the catalogue back into the project:
+
+```bash
+uv run phlo storage use motherduck --back
+```
+
+Phlo then removes the bucket's keys from MotherDuck, and the token from the project. The database stays in MotherDuck, and nothing uses it. Delete it there when you no longer want it. Your project still uses the files that this database lists, so do not delete those files.
+
 ## Share a lake between machines
 
-By default a puddle's catalogue is a file on your machine. For several machines to use the same tables, keep the data in a bucket as above, and put the catalogue in a PostgreSQL database that they can all reach.
+By default, a puddle's catalogue is a file on your machine. To use the same tables on several machines, keep the data in a bucket. Then put the catalogue where all the machines can reach it. You can use MotherDuck, as above, or a PostgreSQL database.
+
+For MotherDuck, copy the `env:` settings in `phlo.yaml` and the project's secrets to the other machines. For PostgreSQL:
 
 1. Store the database address as a secret, in the form `postgres:postgresql://USER:PASSWORD@HOST:5432/DATABASE`:
 

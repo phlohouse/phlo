@@ -23,27 +23,26 @@ for path in sys.argv[1:]:
         except Exception as e: print(port,path,e,getattr(e,'read',lambda:b'')()[:300])
 PY
 }
+
+prof() { uvx -q py-spy record --idle -s -r 25 -f raw -o /tmp/$1.raw -- .venv/bin/python -m phlo.cli.main "${@:2}" >/tmp/$1.txt 2>&1; tail -2 /tmp/$1.txt; python3 - /tmp/$1.raw <<'PY'
+import sys,collections,re
+c=collections.Counter(); inc=collections.Counter(); n=0
+for l in open(sys.argv[1]):
+    st,k=l.rsplit(' ',1); k=int(k); fr=st.split(';')
+    if 'MainThread' not in st and 'phlo_ducklake' not in st: continue
+    n+=k; ph=[f for f in fr if 'phlo' in f and 'site-packages' in f or 'phlo_' in f]
+    for f in set(ph): inc[re.sub(r'.*site-packages/','',f)]+=k
+for f,k in inc.most_common(75): print(round(k/25,1),f)
+PY
+}
 shop() { new $N --template online-shop; cd $N
- rm -rf /tmp/ex; git -C "${CHECKOUT:-/home/user/phlo}" ls-files examples/online-shop | while read f; do g=${f#examples/online-shop/}; mkdir -p $(dirname $g); cp "${CHECKOUT:-/home/user/phlo}/$f" $g; done
- uv run -q python shop.py trouble new-column 2025-03-09 | tail -1
- t $P materialize --select '*' --partition 2025-03-09 >/tmp/m1.txt 2>&1; tail -2 /tmp/m1.txt
- q; bucket $N; duck $N; $P storage show | tail -6; q
- t $P services add observatory 2>&1 | tail -5; t $P services start 2>&1 | tail -12
- api '/api/v1/tables?env=sandbox' '/api/v1/query/catalog?env=sandbox' '/api/v1/tables/about?env=sandbox&table=raw.orders'
- uv run -q python shop.py trade 2025-03-10 2025-03-10 | tail -1; t $P materialize --select '*' --partition 2025-03-10 >/tmp/m2.txt 2>&1; tail -9 /tmp/m2.txt; q
- t $P semantic query --metric revenue | tail -3; t $P connect duckdb 2>&1 | head -30
- t $P storage tidy raw.orders 2>&1 | tail -5; t $P try run daily_sales 2>&1 | tail -15
- t $P backup create 2>&1 | tail -12; api /api/v1/tables
- [ -n "${MD_TOKEN:-}" ] && { duck $N --keep-keys; t $P storage use motherduck --back --yes; $P storage show | tail -6; q; }
- $P services stop 2>&1 | tail -2
- [ -n "${MD_TOKEN:-}" ] && { echo token in; grep -rlF "$MD_TOKEN" . | head; }; cd ..; }
-models() { new ${N}b --transform dbt; cd ${N}b; ls; find workflows -type f | head -30; bucket ${N}b; duck ${N}b
- mkdir -p data; printf 'id,amount\n1,5\n2,7\n' > data/a.csv
- M=workflows/transforms/dbt; mkdir -p $M/models/silver
- printf 'name: my_lakehouse\nversion: 1.0.0\nconfig-version: 2\nprofile: phlo\nmodel-paths: ["models"]\nmodels:\n  my_lakehouse:\n    +materialized: table\n' > $M/dbt_project.yml
- echo "select 1 as id, 5 as amount union all select 2, 7" > $M/models/silver/things.sql
- t $P materialize things 2>&1 | tail -25; cat $M/profiles/profiles.yml; $P query --tables | tail
- t $P query --json 'select * from raw.things'
- [ -n "${MD_TOKEN:-}" ] && t $P storage use motherduck --back --yes; cd ..; }
-( shop ) > shop.txt 2>&1 & ( models ) > models.txt 2>&1 & wait
-echo "######## shop"; cat shop.txt; echo "######## dbt"; cat models.txt; echo $N > name
+ rm -rf /tmp/ex; git -C "$CHECKOUT" ls-files examples/online-shop | while read f; do g=${f#examples/online-shop/}; mkdir -p $(dirname $g); cp "$CHECKOUT/$f" $g; done
+ uv run -q python shop.py trouble new-column 2025-03-09 | tail -1; uv run -q python shop.py trade 2025-03-10 2025-03-12 | tail -1
+ t $P materialize --select '*' --partition 2025-03-09 >/tmp/m1.txt 2>&1; tail -1 /tmp/m1.txt
+ bucket $N | tail -1; q; t $P materialize --select '*' --partition 2025-03-10 2>&1 | tail -1
+ duck $N | tail -2; $P storage show | head -4; q; t $P semantic query --metric revenue | tail -2
+ t $P materialize --select '*' --partition 2025-03-11 2>&1 | tail -1
+ prof mat materialize --select '*' --partition 2025-03-12
+ t $P backup create 2>&1 | grep -i catalogue; duck $N --keep-keys | head -4
+ t $P storage use motherduck --back --yes; $P storage show | head -4; q; cd ..; }
+( shop ) > shop.txt 2>&1; cat shop.txt; echo $N > name

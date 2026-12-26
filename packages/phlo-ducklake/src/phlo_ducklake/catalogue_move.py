@@ -48,7 +48,9 @@ _ROWS_KEPT_THERE = "ducklake_inlined_"
 def catalogue_home(settings: DuckLakeSettings) -> CatalogueHome | None:
     """Where the catalogue is, when a service keeps it."""
     backend, location = settings.catalog()
-    return CatalogueHome(MOTHERDUCK, location) if backend == MOTHERDUCK else None
+    if backend != MOTHERDUCK:
+        return None
+    return CatalogueHome(MOTHERDUCK, location, f"the MotherDuck database {location}")
 
 
 def _named(settings: DuckLakeSettings) -> str:
