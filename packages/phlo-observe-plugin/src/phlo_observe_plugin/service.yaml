@@ -10,7 +10,7 @@ tool:
   group: run
   keeps: What it recorded is kept, and is back when you add it again.
 
-image: ghcr.io/phlohouse/phlo-observe/phlo-observer:0.2.3@sha256:14f0dbd17a78228232e38552ea089908c52e121cb7c31eb081be6eb29b1653d5
+image: ghcr.io/phlohouse/phlo-observe/phlo-observer:0.3.0@sha256:96d4b2bbd7c2a4533980de027d8c2081d302ed78cd294789a50e298bfa31405b
 
 depends_on:
   - postgres

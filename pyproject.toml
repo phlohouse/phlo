@@ -44,7 +44,7 @@ dev = [
     "phlo-nessie>=0.3.2",
     "phlo-observatory>=0.1.0",
     "phlo-observe-plugin>=0.1.0",
-    "phlo-observe>=0.2.3,<0.3",
+    "phlo-observe>=0.3.0,<0.4",
     "phlo-polaris>=0.1.0",
     "phlo-observatory-example>=0.1.0",
     "phlo-openmetadata>=0.1.0",
@@ -609,9 +609,6 @@ filterwarnings = [
     "error",
     "ignore:Using `@model_validator` with mode='after' on a classmethod is deprecated:DeprecationWarning",
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning",
-    # reason: phlo-observe-core 0.4.0 (phlohouse/phlo-observe) still imports the
-    # OpenTelemetry log modules renamed in 1.46; drop once its next release is locked.
-    "ignore:The opentelemetry(\\.[a-z_]+)*\\._log(s|_exporter) module is deprecated:DeprecationWarning",
     # reason: dagster and dagster-graphql (1.13.35, the latest) still use asyncio.iscoroutinefunction,
     # which Python 3.14 deprecates (pytest.warns re-emits it without the module, so
     # match the message only; phlo itself uses inspect). Drop once Dagster switches.
@@ -754,12 +751,6 @@ unknown-argument = "error"
 missing-attribute = "error"
 unsupported-operator = "error"
 unused-ignore-comment = "error"
-
-[tool.uv]
-# orjson 3.12.0 and later carry PYSEC-2026-4404 (heap overflow in dumps) on top
-# of the advisories every release has. Stay on 3.11 and drop this once a fixed
-# orjson release ships (issue "security(deps): PyPI/orjson" closes then).
-constraint-dependencies = ["orjson<3.12"]
 
 [tool.uv.sources.phlo]
 workspace = true

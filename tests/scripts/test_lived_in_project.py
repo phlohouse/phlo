@@ -33,11 +33,13 @@ class FakeHost:
         self.lane = lane
         self.faults = faults or set()
         self.commands: list[list[str]] = []
+        self.find_links: dict[str, str | None] = {}
         self.compiles = 0
 
     def __call__(self, args, *, cwd, check=True, capture=False, timeout=None, env=None):
         args = [str(arg) for arg in args]
         self.commands.append(args)
+        self.find_links[" ".join(args[1:])] = (env or {}).get("UV_FIND_LINKS")
         code, out, err = self.answer(args)
         if check and code:
             raise subprocess.CalledProcessError(code, args, out, err)
@@ -150,6 +152,8 @@ def test_a_project_that_keeps_everything_passes(lane, host) -> None:
     assert "services start --build --ready-timeout 900" in commands
     assert all(f"services add {name} --no-start" in commands for name in lane_module.ADDED_SERVICES)
     assert not (lane.project / "uv.lock").exists()
+    # Both the lock and the plan take this repository's wheels, not PyPI's.
+    assert host.find_links["lock"] == host.find_links["upgrade plan"] == str(lane.wheelhouse)
 
 
 @pytest.mark.parametrize(
