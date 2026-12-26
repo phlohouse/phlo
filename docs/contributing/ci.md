@@ -114,7 +114,7 @@ environments.
 | --- | --- |
 | Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. Documentation builds retain their Node-based job and retry the npm install twice. |
 | Behaviour | Pull requests run affected packages' non-integration tests across two shards (`scripts/ci_shard.py`) without coverage overhead; the merge queue runs the full non-integration suite across two shards. Post-merge (`coverage.yml`) and Nightly enforce workspace line/branch coverage floors across four module-preserving shards plus PostgreSQL coverage. Nightly also runs each package's tests alone. Observatory runs in its own Node job using pinned agent-browser with the runner's preinstalled Google Chrome. |
-| Integration and portability | Storage/query contracts and API/operations run in two parallel Linux jobs. Unchanged-MinIO PRs pull the pinned `phlo-minio` image; `phlo-minio` changes, broad PRs, and merge-queue runs build MinIO from checked-in sources. Windows launcher and shared-layout checks run nightly in one native Windows job. |
+| Integration and portability | Storage/query contracts and API/operations run in two parallel Linux jobs. Pull requests whose diff does not touch `packages/phlo-minio/` or `.github/actions/build-minio-image/` pull the pinned `phlo-minio` image; MinIO changes and merge-queue runs build MinIO from checked-in sources. Windows launcher and shared-layout checks run nightly in one native Windows job. |
 | Artifact and dependency safety | Installed-provider wheel and Docker verification (`provider-artifacts.yml`) runs post-merge and nightly. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency risk and commit identity run inside `pr / changed lanes`. |
 
 | Stage | Scope |
@@ -168,12 +168,12 @@ compresses and unpacks every image, which took longer than building it.
 Integration runs in two parallel jobs (`contracts` for storage and API query
 contracts; `operations` for API contracts, PostgreSQL concurrency, quickstart
 smoke, and the recovery drill). Pull requests whose diff does not touch
-`packages/phlo-minio` pull the pinned published MinIO image; `phlo-minio`
-changes, broad PRs, and merge-queue runs build MinIO from checked-in sources
-via `.github/actions/build-minio-image`, importing the default-branch
-publisher's MinIO cache and the integration cache. Scheduled and manual Nightly
-runs on `phlohouse/phlo`'s `main` branch refresh the integration cache through
-the same build-only action.
+`packages/phlo-minio/` or `.github/actions/build-minio-image/` pull the pinned
+published MinIO image; MinIO changes and merge-queue runs build MinIO from
+checked-in sources via `.github/actions/build-minio-image`, importing the
+default-branch publisher's MinIO cache and the integration cache. Scheduled and
+manual Nightly runs on `phlohouse/phlo`'s `main` branch refresh the integration
+cache through the same build-only action.
 
 Integration provisions disposable PostgreSQL, MinIO and Nessie. Named contract
 suites reject missing tests, skips and expected failures through

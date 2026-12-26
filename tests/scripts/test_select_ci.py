@@ -60,6 +60,16 @@ def test_observatory_metadata_selects_frontend() -> None:
     assert select({page})["frontend"] is True
 
 
+def test_release_notes_do_not_require_a_full_docs_site_build() -> None:
+    only_note = select({"changes/ci-faster-pr.md"})
+    assert only_note["python"] is False
+    assert only_note["docs"] is False
+
+    pkg_with_note = select({"packages/phlo-traefik/src/phlo_traefik/plugin.py", "changes/note.md"})
+    assert pkg_with_note["python"] is True
+    assert pkg_with_note["docs"] is False
+
+
 def test_api_changes_run_real_client_contract_and_browser_gates() -> None:
     assert select({"packages/phlo-api/src/phlo_api/v1_contract.py"})["frontend"] is True
     assert select({"packages/phlo-traefik/src/phlo_traefik/plugin.py"})["frontend"] is False

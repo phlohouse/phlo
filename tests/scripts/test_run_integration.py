@@ -29,6 +29,7 @@ FIXTURE_MODULES = {
     "dagster": "packages/phlo-dagster/tests/test_integration_dagster.py",
     "dagster-lifecycle": "packages/phlo-dagster/tests/test_code_server_lifecycle.py",
     "dbt-build": "packages/phlo-dbt/tests/test_integration_dbt.py",
+    "dbt-full-refresh": "packages/phlo-dbt/tests/test_asset_full_refresh.py",
     "api": "packages/phlo-api/tests/test_new_contract.py",
     "preview": "packages/phlo-api/tests/test_preview_provision_integration.py",
     "trino": "packages/phlo-api/tests/test_usage_trino_integration.py",
