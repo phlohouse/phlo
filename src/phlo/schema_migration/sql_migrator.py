@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from typing import Any, ClassVar
 
-from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
+from phlo.capabilities.specs import NormalizedSchema, SchemaChange, SchemaMigrationPlan
 from phlo.hooks.emitters import SchemaMigrationEventContext, SchemaMigrationEventEmitter
 from phlo.logging import get_logger
 from phlo.schema_migration.planning import (
@@ -111,31 +111,19 @@ class SqlSchemaMigrator(ABC):
 
         Raises LookupError when there is no such table.
         """
-        current = self._columns(table_name)
-        dtypes = {field.name: field.dtype for field in current.fields}
-        for old, new in (instructions.renames if instructions else {}).items():
-            dtypes.setdefault(new, dtypes.get(old, ""))
         plan = plan_schema_migration(
             table_name=table_name,
-            current=current,
+            current=self._columns(table_name),
             desired=NormalizedSchema(
-                fields=[self._as_stored(field, dtypes) for field in desired.fields]
+                fields=[
+                    replace(field, dtype=self.stored_dtype(field.dtype)) for field in desired.fields
+                ]
             ),
             policy=self.policy,
             instructions=instructions,
         )
         self._emit("planned", plan, plan.changes)
         return plan
-
-    def _as_stored(self, field: FieldSpec, current: Mapping[str, str]) -> FieldSpec:
-        """The declared column as this store would hold it.
-
-        A load holds a Decimal column as a float. A column that something else
-        made a decimal is compared as one.
-        """
-        if decimal_size(field.dtype) and not decimal_size(current.get(field.name, "")):
-            return replace(field, dtype=self.stored_dtype("float64"))
-        return replace(field, dtype=self.stored_dtype(field.dtype))
 
     def apply_plan(self, *, plan: SchemaMigrationPlan, approved: bool = False) -> dict[str, Any]:
         """Make the planned changes.

@@ -109,13 +109,16 @@ def test_a_breaking_plan_needs_approval(migrator: DuckLakeSchemaMigrator) -> Non
         migrator.apply_plan(plan=plan)
 
 
-def test_a_loaded_decimal_column_is_a_float_and_needs_no_migration(
+def test_a_float_column_does_not_become_a_decimal_in_place(
     store: DuckLakeResource, migrator: DuckLakeSchemaMigrator
 ) -> None:
     _sql(store, "CREATE TABLE lake.raw.loaded (amount DOUBLE)")
+    plan = migrator.diff_schema(
+        table_name="raw.loaded", desired=_schema(FieldSpec("amount", "decimal(38,9)"))
+    )
 
-    desired = _schema(FieldSpec("amount", "decimal(38,9)"))
-    assert migrator.diff_schema(table_name="raw.loaded", desired=desired).changes == []
+    with pytest.raises(ValueError, match=r"can't change from float64 to decimal\(38,9\)"):
+        migrator.apply_plan(plan=plan, approved=True)
 
 
 def test_a_table_that_is_not_there(migrator: DuckLakeSchemaMigrator) -> None:

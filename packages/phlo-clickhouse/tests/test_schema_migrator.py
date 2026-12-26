@@ -67,7 +67,7 @@ def test_renames_go_first_and_a_column_changes_once() -> None:
 
     assert server.commands == [
         f"ALTER TABLE `raw`.`orders` RENAME COLUMN `city` TO `town`{WAIT}",
-        "ALTER TABLE `raw`.`orders` ADD COLUMN `day` Nullable(Date), DROP COLUMN `note`, "
+        "ALTER TABLE `raw`.`orders` ADD COLUMN `day` Nullable(Date32), DROP COLUMN `note`, "
         "MODIFY COLUMN `id` Nullable(Int64), "
         f"MODIFY COLUMN `town` LowCardinality(Nullable(String)){WAIT}",
     ]
@@ -108,7 +108,7 @@ def test_a_change_that_does_not_fit_is_refused_first(
 
 
 def test_bytes_and_decimals_are_compared_as_a_load_holds_them() -> None:
-    server = Server([("blob", "Nullable(String)"), ("amount", "Nullable(Float64)")])
+    server = Server([("blob", "Nullable(String)"), ("amount", "Nullable(Decimal(38, 9))")])
     _migrate(server, FieldSpec("blob", "binary"), FieldSpec("amount", "decimal(38,9)"))
 
     assert server.commands == []
