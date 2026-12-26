@@ -15,6 +15,7 @@ from click.testing import CliRunner, Result
 from phlo.cli.commands import settings as settings_module
 from phlo.cli.commands.services import setting_change
 from phlo.config.layout import SHARED_LAYOUT_MARKER
+from phlo.config.project_secrets import read_project_secrets, update_project_secrets
 from phlo.hostjobs import store
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.plugins.discovery import ServiceDefinition
@@ -234,6 +235,31 @@ def test_a_service_that_does_not_come_back_gets_its_old_settings(
     assert "The settings are as they were before." in result.output
     assert _files(project) == before
     assert containers.asked == [("recreate", ["engine"]), ("recreate", ["engine"])]
+
+
+def test_secrets_go_with_the_settings_and_come_back_with_them(
+    project: Path, containers: Containers
+) -> None:
+    update_project_secrets(project / ".phlo", {"KEY": "old", "GONE": "kept"})
+
+    def change() -> setting_change.SettingChange:
+        planned = setting_change.plan(project, {"name": "shop", "env": {"ENGINE_RUNS": 8}}, ())
+        planned.secrets = {"KEY": "new", "GONE": None, "MORE": "added"}
+        return planned
+
+    def refuse() -> None:
+        assert read_project_secrets(project / ".phlo")["KEY"] == "new"
+        raise ClickException("another file says something else")
+
+    before = _files(project)
+    with pytest.raises(ClickException, match="The settings are as they were before"):
+        setting_change.apply(project, change(), report=print, check=refuse)
+    assert read_project_secrets(project / ".phlo") == {"KEY": "old", "GONE": "kept"}
+    assert {**_files(project), ".phlo/secrets/.env": b""} == {**before, ".phlo/secrets/.env": b""}
+
+    setting_change.apply(project, change(), report=print, broken=[])
+    assert read_project_secrets(project / ".phlo") == {"KEY": "new", "MORE": "added"}
+    assert _saved(project)["env"] == {"ENGINE_RUNS": 8}
 
 
 def test_a_service_that_runs_as_a_process_restarts_as_one(

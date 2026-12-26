@@ -16,6 +16,7 @@ from typing import Any
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.storage_use import home_text, use_group
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
     confirm_action,
@@ -29,23 +30,17 @@ from phlo.cli.output import (
 from phlo.exceptions import PhloConfigError
 from phlo.storage.dropped import LOOK_BACK_DAYS
 from phlo.storage.lake import KEEP_DAYS
+from phlo.storage.places import size_text
 
 _SHOWN = 20
 
 
-def size_text(size: int) -> str:
-    """Bytes as a person reads them."""
-    value = float(size)
-    for unit in ("B", "KB", "MB", "GB"):
-        if value < 1000:
-            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
-        value /= 1000
-    return f"{value:.1f} TB"
-
-
 @click.group("storage", cls=PhloGroup)
 def storage_group() -> None:
-    """See what takes up space, and get some back."""
+    """See what takes up space, and choose where tables are kept."""
+
+
+storage_group.add_command(use_group)
 
 
 def _load_project() -> None:
@@ -74,6 +69,14 @@ def _tables(keep_days: int, *, local: bool) -> dict[str, Any]:
         return json.loads(answer.stdout)["data"]["lake"]
     except (OSError, ValueError, KeyError, TypeError):
         return {"problem": "The tables could not be measured, because the lakehouse is not running"}
+
+
+def _home() -> dict[str, Any] | None:
+    """Where the tables' files are, or None for a table store that cannot move them."""
+    from phlo.storage.home import files_home
+
+    home = files_home()
+    return {"place": home_text(home), "in_project": home.in_project} if home else None
 
 
 def _places() -> dict[str, Any]:
@@ -129,7 +132,9 @@ def _print_tables(lake: dict[str, Any]) -> None:
 def show_cmd(keep_days: int, local: bool, output_json: bool) -> None:
     """Show what takes up space: the disk, every table, and what lies beside them."""
     lake = _tables(keep_days, local=local)
-    beside = None if local else _places()
+    beside: dict[str, Any] | None = None
+    if not local:
+        beside = {**_places(), "home": _home()}
     if output_json:
         click.echo(json_envelope(data={"lake": lake, **(beside or {})}))
         return
@@ -138,6 +143,8 @@ def show_cmd(keep_days: int, local: bool, output_json: bool) -> None:
         click.echo(f"{size_text(disk['free_bytes'])} free of {size_text(disk['total_bytes'])}\n")
     _print_tables(lake)
     if beside:
+        if home := beside["home"]:
+            click.echo(f"\nThe files of the tables are in {home['place']}")
         click.echo("\nOn this computer")
         for place in beside["places"]:
             free = place["unused_bytes"]

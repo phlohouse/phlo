@@ -137,36 +137,51 @@ Both stacks use [DBOS](run-phlo-on-dbos.md) to run loads and schedules. To use D
 
 ## Keep the data in a bucket
 
-You can keep the Parquet files in any storage that works like Amazon S3, such as Cloudflare R2 or Tigris. The catalogue stays where it is.
+You can keep the Parquet files in a bucket. The bucket can be on Cloudflare R2, Amazon S3, or any storage that works like S3. The catalogue does not move. The tables keep their history.
 
-Do this before you load anything. Files you already have are not moved for you.
+For Cloudflare R2:
 
-1. Store the bucket's keys as project secrets. Each command asks for the value:
-
-   ```bash
-   uv run phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
-   uv run phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
-   ```
-
-2. Put the bucket's address in `phlo.yaml`. This example is for Cloudflare R2. For Amazon S3, leave out the endpoint and set your own region:
-
-   ```yaml
-   env:
-     DUCKLAKE_DATA_PATH: s3://my-bucket/lake/
-     DUCKLAKE_S3_ENDPOINT: https://ACCOUNT_ID.r2.cloudflarestorage.com
-     DUCKLAKE_S3_REGION: auto
-   ```
-
-3. If the project uses services, pass the new settings to them:
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/r2/overview), create a bucket. The bucket's settings show its address under **S3 API**.
+2. Select **Manage API tokens**. Create a token with **Object Read & Write** for that bucket. Cloudflare shows the access key ID and the secret access key only once.
+3. Run this command. It asks for the bucket's address and the two keys:
 
    ```bash
-   uv run phlo services init
-   uv run phlo services start
+   uv run phlo storage use r2
    ```
 
-The keys must be allowed to delete files, because Phlo removes files that no table uses any more.
+For Amazon S3, you need an access key. The key must be allowed to list, read, write and delete files in the bucket. Then run:
 
-[DuckLake details](../reference/ducklake-details.md#bucket-settings) lists every setting, and says how to use the AWS sign-in on your machine instead of keys.
+```bash
+uv run phlo storage use s3 --address s3://my-bucket --region eu-west-2
+```
+
+For another service that works like S3, use the same command. Add the service's address with `--endpoint https://storage.example.com`.
+
+You can also do this in Observatory. Open **Lakehouse**, then **Storage**, and select **Move the files**.
+
+This is what happens during the move:
+
+1. Phlo tests the bucket and the keys.
+2. Phlo copies the files you already have. Everything keeps running.
+3. Phlo stops the services that write tables.
+4. Phlo copies the files that are new since step 2.
+5. Phlo reads every table from the bucket.
+6. Phlo starts the services again with the new settings.
+
+If something fails, the tables stay where they were. You can run the command again. It only copies the files that are missing in the bucket.
+
+- `--check` tests the bucket and moves nothing.
+- `--folder NAME` chooses the folder in the bucket. Without it, the folder has the project's name.
+- Phlo does not delete the old files. Delete them yourself when you no longer want them.
+- `phlo backup` does not copy the files in a bucket. To protect them, turn on versioning or replication for the bucket.
+
+To bring the files back into the project:
+
+```bash
+uv run phlo storage use here
+```
+
+[DuckLake details](../reference/ducklake-details.md#bucket-settings) lists the settings that these commands write. It also explains how to use your machine's AWS sign-in instead of keys.
 
 ## Share a lake between machines
 

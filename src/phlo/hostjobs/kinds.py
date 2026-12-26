@@ -151,6 +151,32 @@ class ABucket(_Details):
         return f"{self.endpoint}/{self.bucket}"
 
 
+_FOLDER = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$")]
+
+
+class AnR2Bucket(_Details):
+    """A Cloudflare R2 bucket for the tables' files, by the address Cloudflare shows."""
+
+    address: Annotated[str, StringConstraints(pattern=r"^https://[A-Za-z0-9.-]+/[A-Za-z0-9.-]+$")]
+    folder: _FOLDER | None = None
+    access_key: SecretStr = Field(min_length=1, max_length=1000)
+    secret_key: SecretStr = Field(min_length=1, max_length=1000)
+
+    @property
+    def names_it(self) -> str:
+        return self.address
+
+
+class AnS3Bucket(AnR2Bucket):
+    """A bucket on Amazon S3, or at ``endpoint``, for the tables' files."""
+
+    address: Annotated[str, StringConstraints(pattern=r"^s3://[A-Za-z0-9.-]+$")]
+    region: _NAME
+    endpoint: (
+        Annotated[str, StringConstraints(pattern=r"^https?://[A-Za-z0-9.:\[\]-]{1,254}$")] | None
+    ) = None
+
+
 class AMove(_Details):
     """A move to another stack, and what someone accepted before it."""
 
@@ -396,6 +422,23 @@ def _bucket(details: ABucket) -> Command:
     )
 
 
+def _files_to(kind: str) -> Callable[[AnR2Bucket], Command]:
+    """Move the tables' files to a bucket of this ``kind``."""
+
+    def command(details: AnR2Bucket) -> Command:
+        chosen = ["--address", details.address]
+        for name in ("region", "endpoint", "folder"):
+            if value := getattr(details, name, None):
+                chosen += [f"--{name}", value]
+        keys = (details.access_key, details.secret_key)
+        return Command(
+            ["storage", "use", kind, *chosen, "--stdin", "--yes", "--json"],
+            secret_input="\n".join(key.get_secret_value() for key in keys),
+        )
+
+    return command
+
+
 def _move(details: AMove) -> Command:
     accepted = [
         *(["--replace"] if details.replace else []),
@@ -617,6 +660,24 @@ KINDS: dict[str, HostJobKind] = {
             details=TablesToTidy,
             # It deletes files that a backup may be copying.
             command=_tidy,
+        ),
+        HostJobKind(
+            name="storage.use.r2",
+            title="Keep the tables' files in Cloudflare R2",
+            details=AnR2Bucket,
+            command=_files_to("r2"),
+        ),
+        HostJobKind(
+            name="storage.use.s3",
+            title="Keep the tables' files in a bucket",
+            details=AnS3Bucket,
+            command=_files_to("s3"),
+        ),
+        HostJobKind(
+            name="storage.use.here",
+            title="Keep the tables' files in the project",
+            details=Nothing,
+            command=lambda _details: Command(["storage", "use", "here", "--yes", "--json"]),
         ),
         HostJobKind(
             name="moves.look",

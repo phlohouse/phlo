@@ -29,8 +29,11 @@ from phlo.capabilities.change_merge import (
     ChangeMergePolicy,
 )
 from phlo.capabilities.interfaces import (
+    BucketAddress,
     DroppedTable,
     EngineAttachment,
+    FilesHome,
+    FilesMove,
     LakeSize,
     TableColumn,
     TableDetails,
@@ -41,7 +44,7 @@ from phlo.capabilities.interfaces import (
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
-from phlo_ducklake import copies
+from phlo_ducklake import copies, files_move
 from phlo_ducklake.connection import (
     lake_attachment,
     lake_connection,
@@ -917,6 +920,16 @@ class DuckLakeResource:
         each table had.
         """
         return self.settings.outside_catalog()
+
+    # -- Where the files are (MovableFilesStore) ---------------------------
+
+    def files_home(self) -> FilesHome:
+        """Where the Parquet files are now."""
+        return files_move.files_home(self.settings)
+
+    def plan_files_move(self, bucket: BucketAddress | None) -> FilesMove:
+        """Plan their move to ``bucket``, or with None to where the project keeps them itself."""
+        return files_move.plan_files_move(self.settings, bucket)
 
     # -- Copying between stores (TableTransferStore) -----------------------
 

@@ -9,11 +9,7 @@ and read-write, and from ``setup_statements`` in a fresh session).
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-import time
 import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -28,74 +24,11 @@ from phlo_ducklake.settings import DuckLakeSettings
 
 pytestmark = pytest.mark.integration
 
-MINIO = "ghcr.io/phlohouse/phlo-minio:0.17.6"
 KEY_ID = "phlotest"
 SECRET = "phlotest-secret-key"
 BUCKET = "lake"
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 SCHEMA = pa.schema([pa.field("id", pa.int64(), nullable=False), pa.field("name", pa.string())])
-
-
-def _wait_until_live(port: int) -> None:
-    import urllib.request
-
-    deadline = time.monotonic() + 60
-    while True:
-        try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/minio/health/live", timeout=2):
-                return
-        except OSError:
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(0.5)
-
-
-@pytest.fixture(scope="module")
-def minio_port() -> Iterator[int]:
-    docker = shutil.which("docker")
-    assert docker, "this test starts MinIO in Docker"
-    name = f"phlo-ducklake-s3-{uuid.uuid4().hex[:8]}"
-    subprocess.run(
-        [
-            docker,
-            "run",
-            "-d",
-            "--name",
-            name,
-            "-p",
-            "127.0.0.1::9000",
-            "--tmpfs",
-            "/bitnami/minio/data:uid=1001",
-            "-e",
-            f"MINIO_ROOT_USER={KEY_ID}",
-            "-e",
-            f"MINIO_ROOT_PASSWORD={SECRET}",
-            MINIO,
-        ],
-        check=True,
-        capture_output=True,
-    )
-    try:
-        mapped = subprocess.run(
-            [docker, "port", name, "9000/tcp"], check=True, capture_output=True, text=True
-        ).stdout.splitlines()[0]
-        port = int(mapped.rsplit(":", 1)[1])
-        _wait_until_live(port)
-        _bucket_fs(port).create_dir(BUCKET)
-        yield port
-    finally:
-        subprocess.run([docker, "rm", "-f", name], capture_output=True)
-
-
-def _bucket_fs(port: int) -> fs.S3FileSystem:
-    return fs.S3FileSystem(
-        endpoint_override=f"127.0.0.1:{port}",
-        scheme="http",
-        access_key=KEY_ID,
-        secret_key=SECRET,
-        region="us-east-1",
-        allow_bucket_creation=True,
-    )
 
 
 @pytest.fixture
@@ -130,17 +63,13 @@ def _rows(store: DuckLakeResource, sql: str) -> list[tuple]:
         return conn.execute(sql).fetchall()
 
 
-def _objects(port: int, data_path: str) -> list[str]:
+def _objects(buckets: fs.S3FileSystem, data_path: str) -> list[str]:
     selector = fs.FileSelector(data_path.removeprefix("s3://"), recursive=True)
-    return [
-        info.path
-        for info in _bucket_fs(port).get_file_info(selector)
-        if info.type == fs.FileType.File
-    ]
+    return [info.path for info in buckets.get_file_info(selector) if info.type == fs.FileType.File]
 
 
 def test_lake_lives_in_the_bucket(
-    remote_store: DuckLakeResource, minio_port: int, tmp_path: Path
+    remote_store: DuckLakeResource, open_buckets: fs.S3FileSystem, tmp_path: Path
 ) -> None:
     store = remote_store
     data_path = store.settings.data_path()
@@ -165,7 +94,7 @@ def test_lake_lives_in_the_bucket(
     assert _rows(store, f"SELECT count(*) FROM lake.raw.events AT (VERSION => {before})") == [
         (5000,)
     ]
-    assert any(path.endswith(".parquet") for path in _objects(minio_port, data_path))
+    assert any(path.endswith(".parquet") for path in _objects(open_buckets, data_path))
 
     # Maintenance runs against the bucket too.
     for index in range(3):
@@ -179,9 +108,9 @@ def test_lake_lives_in_the_bucket(
             ),
         )
     assert store.compact(table_name="raw.events")["compaction"]["files_merged"] >= 2
-    files_before = set(_objects(minio_port, data_path))
+    files_before = set(_objects(open_buckets, data_path))
     assert store.vacuum(table_name="raw.events", retain_hours=0)["files_removed"] > 0
-    assert set(_objects(minio_port, data_path)) < files_before
+    assert set(_objects(open_buckets, data_path)) < files_before
     assert _rows(store, "SELECT count(*) FROM lake.raw.events") == [(8001,)]
 
 

@@ -20,6 +20,7 @@ from phlo.backup.engine import BackupError
 from phlo.backup.schedule import run_job
 from phlo.backup.stack import StackError
 from phlo.cache_folders import mark_cache
+from phlo.capabilities.interfaces import FilesHome
 from phlo.deploy.hold import DeployUnderWay, starting_runs
 
 
@@ -81,6 +82,17 @@ def test_a_backup_is_the_folder_while_nothing_writes(project: Path) -> None:
         names = tar.getnames()
     assert ".phlo/lake/raw/orders.parquet" in names and ".phlo/runs.sqlite" in names
     assert not [name for name in names if "engine" in name or "native" in name]
+
+
+def test_table_files_in_a_bucket_are_named_as_missing(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = FilesHome("s3://lake/shop/", "https://nas:9000", in_project=False)
+    monkeypatch.setattr(engine, "files_home", lambda: home)
+    said: list[str] = []
+    result = create_backup(project, progress=said.append, services=_Services(project))
+    assert result.manifest["object_store_outside_stack"] == "s3://lake/shop/"
+    assert any("s3://lake/shop/" in line and "not in this backup" in line for line in said)
 
 
 def test_a_restore_brings_back_exactly_that_moment(project: Path) -> None:

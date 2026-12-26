@@ -3,6 +3,7 @@ import * as React from 'react'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { HostChangeDialog } from '@/components/host/change-dialog'
+import { FilesMoveDialog } from '@/components/host/files-move'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
 import { PlacePane, TablePane } from '@/components/host/storage-pane'
@@ -66,9 +67,8 @@ function StoragePage() {
   const { look, host } = Route.useLoaderData()
   const { env, show } = Route.useSearch()
   const router = useRouter()
-  const [asked, setAsked] = React.useState<Array<TableSize> | null>(null)
+  const [asked, setAsked] = React.useState<Asked | null>(null)
   const found = look?.result ?? null
-  const lake = lakeOf(found)
   const helperRuns = look?.helper.running ?? false
   useRefresh(look?.looking ? 2 : 60, look !== null && asked === null)
   const common = {
@@ -77,7 +77,12 @@ function StoragePage() {
   }
   return (
     <>
-      <Header found={found} helperRuns={helperRuns} onTidy={setAsked} />
+      <Header
+        found={found}
+        helperRuns={helperRuns}
+        onTidy={setAsked}
+        onMove={() => setAsked('files')}
+      />
       {found && show ? (
         <PlaceList found={found} {...common} />
       ) : found ? (
@@ -97,11 +102,11 @@ function StoragePage() {
           )}
         </PageBody>
       )}
-      {asked && lake ? (
-        <TidyDialog
+      {asked && found ? (
+        <AskedDialog
           env={env}
-          tables={asked}
-          lake={lake}
+          asked={asked}
+          found={found}
           helperRuns={helperRuns}
           onClose={() => {
             setAsked(null)
@@ -113,30 +118,63 @@ function StoragePage() {
   )
 }
 
+/** The tables to tidy, or the files of all of them, which can move. */
+type Asked = Array<TableSize> | 'files'
+
+function AskedDialog({
+  asked,
+  found,
+  ...common
+}: {
+  env: Env
+  asked: Asked
+  found: Storage
+  helperRuns: boolean
+  onClose: () => void
+}) {
+  const lake = lakeOf(found)
+  if (asked === 'files')
+    return found.home ? <FilesMoveDialog home={found.home} {...common} /> : null
+  return lake ? <TidyDialog tables={asked} lake={lake} {...common} /> : null
+}
+
 function Header({
   found,
   helperRuns,
   onTidy,
+  onMove,
 }: {
   found: Storage | null
   helperRuns: boolean
   onTidy: (tables: Array<TableSize>) => void
+  onMove: () => void
 }) {
+  const home = found?.home
   const untidy = (lakeOf(found)?.tables ?? []).filter(isUntidy)
   return (
     <PageHeader
       title="Storage"
       meta={
         found
-          ? `${size(found.disk.free_bytes)} free of ${size(found.disk.total_bytes)}`
+          ? [
+              `${size(found.disk.free_bytes)} free of ${size(found.disk.total_bytes)}`,
+              ...(home ? [`Table files in ${home.place}`] : []),
+            ].join(' · ')
           : undefined
       }
       actions={
-        untidy.length ? (
-          <Button disabled={!helperRuns} onClick={() => onTidy(untidy)}>
-            Tidy {counted(untidy.length, 'table')}
-          </Button>
-        ) : undefined
+        <>
+          {home ? (
+            <Button variant="outline" onClick={onMove}>
+              Move the files
+            </Button>
+          ) : null}
+          {untidy.length ? (
+            <Button disabled={!helperRuns} onClick={() => onTidy(untidy)}>
+              Tidy {counted(untidy.length, 'table')}
+            </Button>
+          ) : null}
+        </>
       }
     />
   )

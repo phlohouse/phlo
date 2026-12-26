@@ -31,6 +31,16 @@ _FOLDERS = {
 }
 
 
+def size_text(size: int) -> str:
+    """Bytes as a person reads them."""
+    value = float(size)
+    for unit in ("B", "KB", "MB", "GB"):
+        if value < 1000:
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1000
+    return f"{value:.1f} TB"
+
+
 def folder_bytes(path: Path) -> int:
     """Bytes of everything in ``path``; links are not followed."""
     if path.is_symlink() or not path.is_dir():
