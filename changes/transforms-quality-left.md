@@ -10,7 +10,7 @@
   because rows would be counted more than once.
 
 ### Fixed
-- transforms: with phlo-transform, a test file with a mistake in it fails that test. It stopped every
+- transforms: with phlo-transform, a test file with a mistake in it only fails that test. It stopped every
   model of the project.
 - ai functions: a `LIMIT` inside a query, without an order or with equal rows in it, keeps the same
   rows while phlo asks the model and when it runs the query. Some rows had no answer on Trino.
