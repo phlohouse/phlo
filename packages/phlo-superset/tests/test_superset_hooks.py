@@ -203,8 +203,8 @@ def test_the_manifest_registers_a_read_only_connection_on_the_service_network() 
     command = manifest["compose"]["command"]
     pins = re.findall(r"([a-z][a-z0-9-]*)==([0-9.]+)", command)
     assert dict(pins)["trino"]
-    # orjson 3.12+ carries PYSEC-2026-4404; phlo holds it below 3.12 everywhere.
-    assert tuple(int(part) for part in dict(pins)["orjson"].split(".")[:2]) < (3, 12)
+    # Every release of orjson can corrupt memory; without it, trino reads JSON with json.
+    assert "orjson" not in dict(pins)
     # The install is skipped only when a stamp naming every current pin exists,
     # so a volume installed with older pins gets the new ones.
     stamp = "/app/superset_home/drivers/.pins-" + "-".join(f"{n}-{v}" for n, v in pins)

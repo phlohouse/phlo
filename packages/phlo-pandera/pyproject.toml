@@ -40,7 +40,7 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-dlt = ["dlt>=1.30.0"]
+dlt = ["dlt>=1.34.0"]
 observatory = ["phlo-observatory>=0.1.0"]
 trino = ["phlo-trino>=0.1.0"]
 
