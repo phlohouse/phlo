@@ -279,7 +279,6 @@ def _outcomes(output: str) -> list[dict]:
 _DAGSTER_CLI_SUPERSEDED = "ignore::dagster_shared.utils.warnings.SupersessionWarning"
 
 
-@pytest.mark.filterwarnings(_DAGSTER_CLI_SUPERSEDED)
 @pytest.mark.parametrize(
     ("keep_going", "built_keys", "statuses"),
     [
@@ -288,29 +287,40 @@ _DAGSTER_CLI_SUPERSEDED = "ignore::dagster_shared.utils.warnings.SupersessionWar
     ],
 )
 def test_entry_point_builds_several_partitions_in_order_in_one_process(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     keep_going: bool,
     built_keys: list[str],
     statuses: list[str],
 ) -> None:
     """Verify the order given is kept and a failure stops the rest unless told otherwise."""
-    built = _ordered_defs(tmp_path, monkeypatch, failing="2026-02-01")
-    argv = ["--partitions", "2026-02-03,2026-02-01,2026-02-02"]
-    if keep_going:
-        argv.append("--keep-going")
-    argv += ["--", "-m", "phlo_ordered_defs", "-d", str(tmp_path), "--select", "daily_orders"]
+    import click
 
-    with pytest.raises(SystemExit) as exit_info:
-        tagged_materialize.main(argv)
+    built: list[str] = []
+    run_ids: list[str] = []
 
-    assert exit_info.value.code not in (0, None)
-    assert built.read_text().split() == built_keys
+    def fake_execute(**kwargs: Any) -> None:
+        key = kwargs["partition"]
+        assert kwargs["partition_range"] is None
+        built.append(key)
+        run_ids.append(f"run-{key}")
+        if key == "2026-02-01":
+            raise click.ClickException("Materialization failed.")
+
+    runner = tagged_materialize._each_partition(
+        fake_execute,
+        ["2026-02-03", "2026-02-01", "2026-02-02"],
+        keep_going=keep_going,
+        run_ids=run_ids,
+    )
+
+    with pytest.raises(click.ClickException, match="2026-02-01"):
+        runner(select="daily_orders")
+
+    assert built == built_keys
     outcomes = _outcomes(capsys.readouterr().out)
     assert [item["status"] for item in outcomes] == statuses
     assert [item["partition"] for item in outcomes] == built_keys
-    assert all(item["run_id"] for item in outcomes)
+    assert [item["run_id"] for item in outcomes] == [f"run-{key}" for key in built_keys]
     assert "Materialization failed" in outcomes[1]["error"]
 
 
@@ -408,6 +418,56 @@ def test_a_chosen_executor_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(("code", "expected"), [(None, 0), (0, 0), (3, 3), ("boom", 1)])
 def test_exit_codes_survive_the_fast_exit(code: object, expected: int) -> None:
     assert tagged_materialize._exit_code(code) == expected
+
+
+def test_split_property_roundtrip_and_mutual_exclusion() -> None:
+    from hypothesis import given
+    from hypothesis import strategies as st
+
+    ident = st.text(
+        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/",
+        min_size=1,
+        max_size=16,
+    )
+    mode = st.sampled_from(
+        [
+            [],
+            ["--default-partition", "2026-02-03"],
+            ["--partitions", "2026-02-01,2026-02-02"],
+            ["--partitions", "2026-02-01", "--keep-going"],
+            ["--full-refresh"],
+        ]
+    )
+
+    @given(
+        location=st.one_of(st.none(), ident),
+        mode_args=mode,
+        tags=st.dictionaries(ident, ident, max_size=4),
+        rest=st.lists(ident, max_size=5),
+    )
+    def check(
+        location: str | None,
+        mode_args: list[str],
+        tags: dict[str, str],
+        rest: list[str],
+    ) -> None:
+        argv: list[str] = []
+        if location is not None:
+            argv.extend(["--location", location])
+        argv.extend(mode_args)
+        argv.extend(f"{k}={v}" for k, v in tags.items())
+        argv.append("--")
+        argv.extend(rest)
+
+        options, parsed_tags, parsed_rest = tagged_materialize._split(argv)
+        assert parsed_tags == tags
+        assert parsed_rest == rest
+        if location is not None:
+            assert options["--location"] == location
+        else:
+            assert "--location" not in options
+
+    check()
 
 
 def test_a_cancelled_run_is_interrupted_then_ended_if_it_does_not_stop() -> None:

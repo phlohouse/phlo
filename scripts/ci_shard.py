@@ -29,7 +29,7 @@ SLOW_FILES = {
     "packages/phlo-api/tests/test_v1_upload_ingestion.py": 22,
     "packages/phlo-dagster/tests/test_adapter_assets.py": 13,
     "packages/phlo-dagster/tests/test_step_threads.py": 17,
-    "packages/phlo-dagster/tests/test_tagged_materialize.py": 25,
+    "packages/phlo-dagster/tests/test_tagged_materialize.py": 10,
     "packages/phlo-dbos/tests/test_cli.py": 70,
     "packages/phlo-dbos/tests/test_commands.py": 68,
     "packages/phlo-dbos/tests/test_engine.py": 22,
@@ -49,7 +49,7 @@ SLOW_FILES = {
     "tests/cli/test_cli_services_start.py": 33,
     "tests/cli/test_cli_services_upgrade.py": 53,
     "tests/cli/test_service_file_overrides.py": 21,
-    "tests/observability/test_observe_dagster_e2e.py": 33,
+    "tests/observability/test_observe_dagster_e2e.py": 16,
     "tests/operations/test_table_migration.py": 14,
     "tests/scripts/test_ci_evidence.py": 31,
     "tests/scripts/test_container_security.py": 15,
@@ -57,7 +57,7 @@ SLOW_FILES = {
     "tests/scripts/test_release_observatory_acceptance.py": 13,
     "tests/scripts/test_release_publish.py": 16,
     "tests/security/test_service_hardening.py": 18,
-    "tests/tooling/test_generate_reference_docs.py": 35,
+    "tests/tooling/test_generate_reference_docs.py": 14,
 }
 PLAN_DIGEST = "shard-plan.sha256"
 _TEST = re.compile(r"^\s*(?:async )?def test", re.MULTILINE)

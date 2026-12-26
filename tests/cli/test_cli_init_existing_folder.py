@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
+from importlib import metadata
 from pathlib import Path
 
 import pytest
 import yaml
 from click.testing import CliRunner
+from hypothesis import given
+from hypothesis import strategies as st
 
 from phlo.cli.main import cli
 from phlo.cli.templates.builtin import package_name
@@ -85,3 +89,21 @@ def test_the_project_is_called_as_its_folder(tmp_path: Path, monkeypatch, name: 
     assert yaml.safe_load((tmp_path / name / "phlo.yaml").read_text("utf-8"))["name"] == name
     tomllib.loads((tmp_path / name / "pyproject.toml").read_text("utf-8"))
     assert "dbt" not in (tmp_path / name / "README.md").read_text("utf-8")
+
+
+def test_package_name_does_not_scan_all_distributions(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_scan() -> object:
+        raise AssertionError("package_name should not enumerate every installed distribution")
+
+    monkeypatch.setattr(metadata, "distributions", fail_scan)
+    assert package_name("shop") == "shop"
+    assert package_name("Pydantic") == "Pydantic-project"
+    assert package_name("phlo_api") == "phlo_api-project"
+    assert package_name("phlo") == "phlo-project"
+
+
+@given(folder=st.text(min_size=0, max_size=40))
+def test_package_name_always_produces_valid_pep508_name(folder: str) -> None:
+    result = package_name(folder)
+    assert re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?", result)
+    assert re.sub(r"[-_.]+", "-", result.lower()) != "phlo"
