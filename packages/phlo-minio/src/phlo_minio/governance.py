@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import secrets
 import shlex
 import subprocess
 from collections.abc import Callable
@@ -183,6 +184,23 @@ class MinioGovernanceBackend:
             )
         return rows
 
+    def _ensure_group(self, group: str) -> None:
+        """Create the role's group, empty: MinIO makes one only for a user that joins it.
+
+        The user that does is new, has no rights and is removed again at once.
+        """
+        listed = self._runner(f"mc admin group list {_ALIAS} --json")
+        if any(group in (row.get("groups") or []) for row in _parse_json_lines(listed)):
+            return
+        passing = f"phlo-setup-{secrets.token_hex(4)}"
+        name = shlex.quote(group)
+        self._runner(
+            f"mc admin user add {_ALIAS} {passing} {secrets.token_hex(16)} >/dev/null && "
+            f"trap 'mc admin user remove {_ALIAS} {passing} >/dev/null' EXIT && "
+            f"mc admin group add {_ALIAS} {name} {passing} >/dev/null && "
+            f"mc admin group remove {_ALIAS} {name} {passing} >/dev/null"
+        )
+
     def apply_policy(self, *, policy: AccessPolicy) -> None:
         """Validate, replace the named document, then reconcile its attachments.
 
@@ -214,6 +232,7 @@ class MinioGovernanceBackend:
                     f"mc admin policy detach {_ALIAS} {shlex.quote(name)} --group {shlex.quote(group)}"
                 )
         if policy.principal and policy.principal not in groups:
+            self._ensure_group(policy.principal)
             self._runner(
                 f"mc admin policy attach {_ALIAS} {shlex.quote(name)} "
                 f"--group {shlex.quote(policy.principal)}"

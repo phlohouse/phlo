@@ -69,3 +69,19 @@ def test_a_policy_for_some_columns_is_refused_and_not_widened(effect: str) -> No
     with pytest.raises(ValueError, match="order_id.*column_masks"):
         TrinoGovernanceBackend(trino=trino).apply_policy(policy=policy)
     assert trino.queries == []
+
+
+@pytest.mark.parametrize(
+    ("connector", "refuses"), [("iceberg", True), ("delta_lake", True), ("hive", False)]
+)
+def test_says_when_the_tables_of_the_catalogue_take_no_grants(connector, refuses) -> None:
+    class Trino:
+        catalog = "warehouse"
+
+        def execute(self, _query: str, params: tuple) -> list[tuple]:
+            assert params == ("warehouse",)
+            return [(connector,)]
+
+    said = TrinoGovernanceBackend(trino=Trino()).takes_no_rules()
+    assert bool(said) is refuses
+    assert not refuses or "no grants for warehouse tables" in said

@@ -65,6 +65,35 @@ class PostgresGovernanceBackend:
             return False
         return bool(row)
 
+    def not_here(self, resource: str) -> str | None:
+        """Say so when this database has no such schema or table."""
+        if resource == "*":
+            return None
+        schema, table = _split_resource(resource)
+        if table is None:
+            found = self._pg.query_one("SELECT 1 FROM pg_namespace WHERE nspname = %s", (schema,))
+            return None if found else f"Postgres has no schema {schema}, so nothing to grant there."
+        found = self._pg.query_one(
+            "SELECT 1 FROM information_schema.tables WHERE table_schema = %s AND table_name = %s",
+            (schema, table),
+        )
+        return None if found else f"Postgres has no table {resource}, so nothing to grant there."
+
+    def _run(self, statement: str) -> None:
+        """Run one statement; a refused one must not stop the ones after it."""
+        try:
+            self._pg.execute(statement)
+        except Exception:
+            self._pg.rollback()
+            raise
+
+    def _ensure_role(self, role: str) -> None:
+        """Create the role that carries the grants; nobody can sign in as it."""
+        if role.startswith("phlo_") and not self._pg.query_one(
+            "SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)
+        ):
+            self._run(f"CREATE ROLE {_quote_identifier(role)} NOLOGIN")
+
     def list_policies(self, *, table_name: str | None = None) -> list[dict[str, Any]]:
         """List managed grants as typed rows.
 
@@ -212,6 +241,7 @@ class PostgresGovernanceBackend:
         """
         role = policy.principal
         _quote_identifier(role)
+        self._ensure_role(role)
         scope_hint = str(policy.policy_id or "")
         for privilege in [p.strip() for p in policy.action.split(",") if p.strip()]:
             self._apply_privilege(privilege, policy.table_pattern, role, scope_hint)
@@ -228,27 +258,25 @@ class PostgresGovernanceBackend:
         if pattern == "*":
             if privilege not in _PREDEFINED_ROLES:
                 raise ValueError(f"Unsupported predefined role: {privilege!r}")
-            self._pg.execute(f"GRANT {privilege} TO {role_ref}")
+            self._run(f"GRANT {privilege} TO {role_ref}")
             return
         if privilege not in _ALLOWED_PRIVILEGES:
             raise ValueError(f"Unsupported privilege: {privilege!r}")
         schema_ref = _quote_identifier(schema)
         if table is None:
             if privilege == "USAGE" or scope_hint.endswith("__USAGE"):
-                self._pg.execute(f"GRANT USAGE ON SCHEMA {schema_ref} TO {role_ref}")
+                self._run(f"GRANT USAGE ON SCHEMA {schema_ref} TO {role_ref}")
                 return
             if scope_hint.endswith("__DEFAULT"):
-                self._pg.execute(
+                self._run(
                     f"ALTER DEFAULT PRIVILEGES IN SCHEMA {schema_ref} "
                     f"GRANT {privilege} ON TABLES TO {role_ref}"
                 )
                 return
-            self._pg.execute(
-                f"GRANT {privilege} ON ALL TABLES IN SCHEMA {schema_ref} TO {role_ref}"
-            )
+            self._run(f"GRANT {privilege} ON ALL TABLES IN SCHEMA {schema_ref} TO {role_ref}")
             return
         table_ref = f"{schema_ref}.{_quote_identifier(table)}"
-        self._pg.execute(f"GRANT {privilege} ON TABLE {table_ref} TO {role_ref}")
+        self._run(f"GRANT {privilege} ON TABLE {table_ref} TO {role_ref}")
 
     def revoke_policy(self, *, policy_id: str) -> None:
         """Revoke a grant. policy_id: ``SCOPE:PRIVILEGE:RESOURCE:ROLE``."""
@@ -261,26 +289,24 @@ class PostgresGovernanceBackend:
         if pattern == "*":
             if privilege not in _PREDEFINED_ROLES:
                 raise ValueError(f"Unsupported predefined role: {privilege!r}")
-            self._pg.execute(f"REVOKE {privilege} FROM {role_ref}")
+            self._run(f"REVOKE {privilege} FROM {role_ref}")
             return
         if privilege not in _ALLOWED_PRIVILEGES:
             raise ValueError(f"Unsupported privilege: {privilege!r}")
         schema_ref = _quote_identifier(schema)
         if scope == "schema_usage" or privilege == "USAGE":
-            self._pg.execute(f"REVOKE USAGE ON SCHEMA {schema_ref} FROM {role_ref}")
+            self._run(f"REVOKE USAGE ON SCHEMA {schema_ref} FROM {role_ref}")
             return
         if scope == "default_privileges":
-            self._pg.execute(
+            self._run(
                 f"ALTER DEFAULT PRIVILEGES IN SCHEMA {schema_ref} "
                 f"REVOKE {privilege} ON TABLES FROM {role_ref}"
             )
             return
         if table is None:
-            self._pg.execute(
-                f"REVOKE {privilege} ON ALL TABLES IN SCHEMA {schema_ref} FROM {role_ref}"
-            )
+            self._run(f"REVOKE {privilege} ON ALL TABLES IN SCHEMA {schema_ref} FROM {role_ref}")
             return
-        self._pg.execute(
+        self._run(
             f"REVOKE {privilege} ON TABLE {schema_ref}.{_quote_identifier(table)} FROM {role_ref}"
         )
         logger.info("postgres_governance_revoke_policy", policy_id=policy_id)

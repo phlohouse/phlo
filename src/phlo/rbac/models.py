@@ -378,8 +378,8 @@ class SyncPlan:
     version_hash: str
     backend: str
     changes: tuple[PolicyChange, ...]
-    warnings: tuple[str, ...] = ()
     errors: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -392,6 +392,7 @@ class SyncResult:
     applied_count: int
     failed_count: int
     errors: tuple[str, ...]
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -404,3 +405,4 @@ class VerifyResult:
     extra: tuple[BackendArtifact, ...] = ()
     mismatched: tuple[BackendArtifact, ...] = ()
     error: str | None = None
+    notes: tuple[str, ...] = ()

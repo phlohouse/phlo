@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Mapping
-from contextlib import suppress
+from contextlib import chdir, suppress
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -48,6 +48,11 @@ from phlo.security.policies_now import project_policies, settings_now
 logger = get_logger(__name__)
 
 _NOT_TRIED = "This command does not look whether the table has such a column. The Query page does that first."
+
+_NOBODY_KEEPS_RULES = (
+    "No service of this project keeps rules of its own, so there is nothing to copy. "
+    "Observatory and the API read access/ themselves."
+)
 
 
 def _failed(message: str, output_json: bool) -> None:
@@ -319,7 +324,8 @@ def plan(path, backend, output_json):
     backends = list(backend) if backend else None
 
     try:
-        plans = controller.plan(backends=backends)
+        with chdir(path or Path.cwd()):
+            plans = controller.plan(backends=backends)
     except Exception as e:
         _failed(f"Planning failed: {e}", output_json)
     exit_code = 1 if any(item.errors for item in plans.values()) else 0
@@ -339,12 +345,17 @@ def plan(path, backend, output_json):
                             for change in item.changes
                         ],
                         "errors": list(item.errors or []),
+                        "notes": list(item.notes),
                     }
                     for name, item in plans.items()
                 }
             }
         )
         sys.exit(exit_code)
+
+    if not plans:
+        click.echo(_NOBODY_KEEPS_RULES)
+        sys.exit(0)
 
     for backend_name, plan in plans.items():
         click.echo(f"\n=== {backend_name} ===")
@@ -356,6 +367,9 @@ def plan(path, backend, output_json):
             for change in plan.changes:
                 click.echo(f"  [{change.change_type}] {change.artifact.name}")
                 click.echo(f"    Statement: {change.artifact.statement[:80]}...")
+
+        for note in plan.notes:
+            click.echo(f"Note: {note}")
 
         if plan.errors:
             click.echo("\nErrors:")
@@ -402,10 +416,8 @@ def sync(path, backend, dry_run, output_json):
     backends = list(backend) if backend else None
 
     try:
-        results = controller.sync(
-            backends=backends,
-            dry_run=dry_run,
-        )
+        with chdir(path or Path.cwd()):
+            results = controller.sync(backends=backends, dry_run=dry_run)
     except Exception as e:
         _failed(f"Sync failed: {e}", output_json)
 
@@ -420,12 +432,17 @@ def sync(path, backend, dry_run, output_json):
                         "applied": item.applied_count,
                         "failed": item.failed_count,
                         "errors": list(item.errors or []),
+                        "notes": list(item.notes),
                     }
                     for name, item in results.items()
                 },
             }
         )
         sys.exit(0 if all(item.success for item in results.values()) else 1)
+
+    if not results:
+        click.echo(_NOBODY_KEEPS_RULES)
+        sys.exit(0)
 
     has_failures = False
 
@@ -435,6 +452,9 @@ def sync(path, backend, dry_run, output_json):
         click.echo(f"Success: {result.success}")
         click.echo(f"Applied: {result.applied_count}")
         click.echo(f"Failed: {result.failed_count}")
+
+        for note in result.notes:
+            click.echo(f"Note: {note}")
 
         if result.errors:
             click.echo("\nErrors:")
@@ -455,6 +475,7 @@ def _verify_result(results: dict) -> dict:
         name: {
             "in_sync": item.in_sync,
             "error": item.error,
+            "notes": list(item.notes),
             "missing": [a.name for a in item.missing or []],
             "extra": [a.name for a in item.extra or []],
             "mismatched": [a.name for a in item.mismatched or []],
@@ -501,48 +522,36 @@ def verify(path, backend, output_json):
     backends = list(backend) if backend else None
 
     try:
-        results = controller.verify(backends=backends)
+        with chdir(path or Path.cwd()):
+            results = controller.verify(backends=backends)
     except Exception as e:
         _failed(f"Verification failed: {e}", output_json)
-
-    if not results:
-        _failed("No verification results — nothing was verified.", output_json)
 
     if output_json:
         result = _verify_result(results)
         echo_json(result)
         sys.exit(1 if result.get("errors") else 0)
 
+    if not results:
+        click.echo(_NOBODY_KEEPS_RULES)
+        sys.exit(0)
+
     has_drift = False
 
     for backend_name, result in results.items():
         click.echo(f"\n=== {backend_name} ===")
         click.echo(f"In sync: {result.in_sync}")
-
-        if not result.in_sync:
-            has_drift = True
-
         if result.error:
             click.echo(f"Error: {result.error}")
+        for note in result.notes:
+            click.echo(f"Note: {note}")
 
-        if result.missing:
-            click.echo(f"\nMissing artifacts: {len(result.missing)}")
-            for artifact in result.missing:
-                click.echo(f"  - {artifact.name}")
-            has_drift = True
+        drift = {"Missing": result.missing, "Extra": result.extra, "Mismatched": result.mismatched}
+        for kind, artifacts in drift.items():
+            if artifacts:
+                click.echo(f"\n{kind} artifacts: {len(artifacts)}")
+                for artifact in artifacts:
+                    click.echo(f"  - {artifact.name}")
+        has_drift = has_drift or not result.in_sync or any(drift.values())
 
-        if result.extra:
-            click.echo(f"\nExtra artifacts: {len(result.extra)}")
-            for artifact in result.extra:
-                click.echo(f"  - {artifact.name}")
-            has_drift = True
-
-        if result.mismatched:
-            click.echo(f"\nMismatched artifacts: {len(result.mismatched)}")
-            for artifact in result.mismatched:
-                click.echo(f"  - {artifact.name}")
-            has_drift = True
-
-    if has_drift:
-        sys.exit(1)
-    sys.exit(0)
+    sys.exit(1 if has_drift else 0)

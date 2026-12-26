@@ -44,7 +44,8 @@ def _plan_content_aware(
 ) -> SyncPlan:
     """Plan by name and content: a same-name artifact whose rendered
     content differs is replaced (delete + create), not skipped."""
-    desired_by_name = {a.name: a for a in compiler.compile(rbac, context)}
+    desired, notes = compiler.wanted(rbac, context)
+    desired_by_name = {a.name: a for a in desired}
     current_by_name = {a.name: a for a in compiler.read_current_state(context)}
     changes: list[PolicyChange] = []
     for name, artifact in desired_by_name.items():
@@ -79,6 +80,7 @@ def _plan_content_aware(
         version_hash=rbac.version_hash or "",
         backend=compiler.backend_name,
         changes=tuple(changes),
+        notes=notes,
     )
 
 
@@ -89,7 +91,8 @@ def _verify_content_aware(
 ) -> VerifyResult:
     """Verify by name and content: same-name artifacts whose rendered
     content differs are reported as ``mismatched``."""
-    desired_by_name = {a.name: a for a in compiler.compile(rbac, context)}
+    desired, notes = compiler.wanted(rbac, context)
+    desired_by_name = {a.name: a for a in desired}
     current_by_name = {a.name: a for a in compiler.read_current_state(context)}
     missing = [a for n, a in desired_by_name.items() if n not in current_by_name]
     extra = [a for n, a in current_by_name.items() if n not in desired_by_name]
@@ -104,11 +107,21 @@ def _verify_content_aware(
         missing=tuple(missing),
         extra=tuple(extra),
         mismatched=tuple(mismatched),
+        notes=notes,
     )
+
+
+def _database_role(role: str) -> str:
+    """The Postgres role that carries a role's grants, told apart from other people's roles."""
+    prefix = CompilerContext.managed_prefix
+    return role if role.startswith(prefix) else f"{prefix}{role}"
 
 
 class PostgresCompiler(GovernanceCompiler):
     """Compiler for PostgreSQL role grants.
+
+    The role ``analyst`` becomes the Postgres role ``phlo_analyst``, which has
+    no sign-in of its own: a database administrator grants it to people.
 
     Maps canonical dataset actions onto table, schema, and predefined-role
     grants: ``schema.table`` grants on one table, ``schema.*`` grants USAGE
@@ -176,8 +189,9 @@ class PostgresCompiler(GovernanceCompiler):
         privileges = self.ACTION_MAPPING[policy.action]
         resource = policy.resource_id_pattern
         artifacts: list[BackendArtifact] = []
-        for role_name in policy.principal_roles:
-            _validate_sql_identifier(role_name, "role_name")
+        for role in policy.principal_roles:
+            _validate_sql_identifier(role, "role_name")
+            role_name = _database_role(role)
             if resource == "*":
                 artifacts.append(self._all_data_artifact(role_name, policy))
                 continue
@@ -364,7 +378,7 @@ class PostgresCompiler(GovernanceCompiler):
         satisfied by a broader observed grant (``schema.*`` complete
         coverage, or a predefined ``pg_*_all_data`` membership), and an
         observed grant not covered by any desired one is drift."""
-        desired = self.compile(rbac, context)
+        desired, notes = self.wanted(rbac, context)
         current = [
             artifact
             for artifact in self.read_current_state(context)
@@ -400,6 +414,7 @@ class PostgresCompiler(GovernanceCompiler):
             missing=tuple(missing),
             extra=tuple(extra),
             mismatched=(),
+            notes=notes,
         )
 
     def _apply_generic_policy_change(self, change: Any) -> None:
@@ -452,6 +467,11 @@ def _documents_equivalent(desired: str, current: str) -> bool:
     except (json.JSONDecodeError, TypeError):
         return desired == current
     return _normalize_policy_value(desired_doc) == _normalize_policy_value(current_doc)
+
+
+# A table's own folder: its name, which a catalogue may follow with an id. A plain
+# `orders*` would open the folder of `orders_archive` too.
+_TABLE_FOLDERS = ("/*", f"_{'-'.join('?' * length for length in (8, 4, 4, 4, 12))}/*")
 
 
 class MinioCompiler(GovernanceCompiler):
@@ -511,8 +531,9 @@ class MinioCompiler(GovernanceCompiler):
         """Map a canonical resource pattern to a (bucket, prefix) pair."""
         resource = policy.resource_id_pattern
         if policy.resource_type == "dataset":
+            # Where every stack keeps its tables: `{{object_store.root}}/warehouse`.
             bucket = str(context.extra.get("warehouse_bucket") or "lake")
-            return bucket, resource.replace(".", "/").replace("*", "")
+            return bucket, "warehouse/" + resource.replace(".", "/").replace("*", "")
         if "/" in resource:
             bucket, _, prefix = resource.partition("/")
             return bucket, prefix.rstrip("*")
@@ -539,7 +560,9 @@ class MinioCompiler(GovernanceCompiler):
             actions = self.ACTION_MAPPING[policy.action]
             bucket, prefix = self._resource_prefix(policy, context)
             _validate_sql_identifier(bucket, "bucket")
-            document = self._policy_document(bucket, prefix, actions)
+            exact = policy.resource_type == "dataset" and "*" not in policy.resource_id_pattern
+            under = [f"{prefix}{end}" for end in _TABLE_FOLDERS] if exact else [f"{prefix}*"]
+            document = self._policy_document(bucket, under if prefix else [], actions)
             for role_name in policy.principal_roles:
                 _validate_sql_identifier(role_name, "role_name")
                 name = (
@@ -568,10 +591,10 @@ class MinioCompiler(GovernanceCompiler):
     def _policy_document(
         self,
         bucket: str,
-        prefix: str,
+        patterns: list[str],
         actions: tuple[str, ...],
     ) -> dict[str, Any]:
-        object_arn = f"arn:aws:s3:::{bucket}/{prefix}*" if prefix else f"arn:aws:s3:::{bucket}/*"
+        """The document that allows ``actions`` on the objects that ``patterns`` match, or on all."""
         bucket_arn = f"arn:aws:s3:::{bucket}"
         statements: list[dict[str, Any]] = []
         if "s3:ListBucket" in actions:
@@ -580,8 +603,8 @@ class MinioCompiler(GovernanceCompiler):
                 "Action": ["s3:ListBucket"],
                 "Resource": [bucket_arn],
             }
-            if prefix:
-                list_stmt["Condition"] = {"StringLike": {"s3:prefix": [f"{prefix}*"]}}
+            if patterns:
+                list_stmt["Condition"] = {"StringLike": {"s3:prefix": patterns}}
             statements.append(list_stmt)
         object_actions = [a for a in actions if a != "s3:ListBucket"]
         if object_actions:
@@ -589,7 +612,7 @@ class MinioCompiler(GovernanceCompiler):
                 {
                     "Effect": "Allow",
                     "Action": sorted(object_actions),
-                    "Resource": [object_arn],
+                    "Resource": [f"{bucket_arn}/{pattern}" for pattern in patterns or ["*"]],
                 }
             )
         return {"Version": "2012-10-17", "Statement": statements}

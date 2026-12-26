@@ -222,7 +222,7 @@ uv run phlo authz validate
 uv run phlo authz plan
 ```
 
-`uv run phlo authz sync` then copies the rules to services that keep their own, such as Trino and Postgres.
+`uv run phlo authz sync` then copies the rules to services that keep their own, such as Postgres and MinIO.
 
 To make the API refuse every request when it cannot check these rules, set this in `phlo.yaml`. Sign-in must be on:
 
