@@ -487,7 +487,7 @@ def build_dags(
         _add_dag(dags, dag)
         _add_dag(dags, _wap_request_sweep_dag())
 
-    for dag in platform.platform_dags(asset_list):
+    for dag in platform.platform_dags(asset_list, frozenset(dags)):
         _add_dag(dags, dag)
 
     logger.info(

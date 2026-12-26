@@ -104,6 +104,16 @@ def missed_runs(
             partitions, schedule, slot, zone, _loaded_days(events, since), days
         ):
             missed.setdefault(day, []).append(key)
+    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
+    # A day's load can fail while the tables that read it are built without it, each in a
+    # run of its own. They count as loaded, so they come again with the day.
+    for day, late in missed.items():
+        missed[day] = [
+            key
+            for key in keys
+            if key in late
+            or (by_key[key].partitions is not None and reachable({key}, upstream) & set(late))
+        ]
     late_keys = {key for late in missed.values() for key in late}
     first = built_before(late_keys, keys, assets)
     runs = plan(first, list(assets), dict(dag_ids), [None])
@@ -114,7 +124,6 @@ def missed_runs(
     ]
     if runs:
         logger.info("airflow_missed_days_found", cron=cron, days=sorted(missed))
-    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
     triggers: list[dict[str, Any]] = []
     earlier: set[str] = set()
     for run in runs:

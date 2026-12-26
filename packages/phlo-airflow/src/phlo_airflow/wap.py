@@ -11,6 +11,9 @@ as one run: it is finished when ``phlo materialize`` recorded the batch's DAG
 runs and all of them are finished, and it succeeded only when every one did.
 A batch whose launcher died before recording its runs is failed once the
 last run it started could have ended, plus an hour, so it is never published.
+A batch that needs a DAG the project no longer has (its schedule or its asset
+changed meanwhile) is failed at once: Airflow never ends such a run, and later
+runs of its tables would wait for it.
 
 Tasks may not open Airflow's database (Airflow 3), so the store reads batches
 from their WAP reports and asks Airflow for run states and task results
@@ -22,7 +25,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
@@ -49,6 +52,8 @@ BATCH_PREFIX = "airflow-batch-"
 ABANDONED_AFTER = timedelta(hours=1)
 _TERMINAL = {"success": "success", "failed": "failure"}
 _RUN_TASKS = ("materialize",)
+# Where a batch's tags hold the DAG that launched it, by what triggered it.
+_LAUNCHER_TAGS = {"cron": "phlo/schedule_name", "watch": "phlo/sensor_name"}
 
 
 def wap_enabled() -> bool:
@@ -241,9 +246,21 @@ class AirflowWapRunStore:
     # Names this orchestrator in failure reasons (``airflow_run_failed``).
     orchestrator = "airflow"
 
-    def __init__(self, *, api: AirflowApi | None = None, now: datetime | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        api: AirflowApi | None = None,
+        now: datetime | None = None,
+        dag_ids: Collection[str] | None = None,
+    ) -> None:
+        """``dag_ids`` are the DAGs the project has now, when they are known."""
         self._api = api or TaskSdkApi()
         self._now = now
+        self._dag_ids = dag_ids
+
+    def _is_gone(self, dag_id: Any) -> bool:
+        """Whether the project no longer has this DAG, so that Airflow never ends its runs."""
+        return self._dag_ids is not None and dag_id not in self._dag_ids
 
     def _status(self, report: dict[str, Any]) -> str | None:
         recorded = report.get("airflow_batch_runs")
@@ -252,12 +269,22 @@ class AirflowWapRunStore:
                 # The launcher started no run: nothing was staged, never publish.
                 return "failure"
             states = [self._api.dag_run_state(str(d), str(r)) for d, r in recorded]
-            if not all(state in _TERMINAL for state in states):
-                return None
+            open_dags = [
+                dag
+                for (dag, _), state in zip(recorded, states, strict=True)
+                if state not in _TERMINAL
+            ]
+            if open_dags:
+                return "failure" if any(self._is_gone(dag) for dag in open_dags) else None
             if report.get("airflow_batch_incomplete") is True:
                 # Its launcher stopped before starting every run: never publish part of it.
                 return "failure"
             return "success" if all(state == "success" for state in states) else "failure"
+        tags = report.get("airflow_batch_tags") or {}
+        launcher = tags.get(_LAUNCHER_TAGS.get(tags.get("phlo/trigger"), ""))
+        if launcher and self._is_gone(launcher):
+            # The schedule or watch that started it was changed or removed meanwhile.
+            return "failure"
         deadline = _parse_time(report.get("airflow_batch_deadline")) or (
             (_parse_time(report.get("created_at")) or datetime.now(UTC)) + ABANDONED_AFTER
         )

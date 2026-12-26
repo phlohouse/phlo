@@ -22,6 +22,7 @@ exists only when the project opts in, exactly as there:
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -89,8 +90,11 @@ def send_alerts(assets: list[AssetSpec]) -> int:
     return len(events)
 
 
-def promote_wap(assets: list[AssetSpec]) -> str | None:
-    """One promotion tick; the cursor advances only after the scan finished."""
+def promote_wap(assets: list[AssetSpec], dag_ids: Collection[str] | None = None) -> str | None:
+    """One promotion tick; the cursor advances only after the scan finished.
+
+    ``dag_ids`` are the project's DAGs: a batch that needs another one never ends by itself.
+    """
     from airflow.sdk import Variable
     from phlo.orchestrators.wap import promotion
 
@@ -98,7 +102,7 @@ def promote_wap(assets: list[AssetSpec]) -> str | None:
 
     cursor = Variable.get(_WAP_CURSOR_VARIABLE, default=None)
     next_cursor = promotion.promote_wap_runs(
-        wap.AirflowWapRunStore(),
+        wap.AirflowWapRunStore(dag_ids=dag_ids),
         cursor=cursor,
         approval_policy=promotion.approval_policy(wap.approval_assets(assets)),
         asset_tags={spec.key: dict(spec.tags or {}) for spec in assets},
@@ -139,7 +143,7 @@ def _platform_dag(dag_id: str, schedule: Any, description: str) -> Any:
     )
 
 
-def platform_dags(assets: list[AssetSpec]) -> list[Any]:
+def platform_dags(assets: list[AssetSpec], dag_ids: Collection[str] | None = None) -> list[Any]:
     """The platform DAGs this project opted into."""
     import functools
 
@@ -205,7 +209,7 @@ def platform_dags(assets: list[AssetSpec]) -> list[Any]:
         )
         PythonOperator(
             task_id="promote",
-            python_callable=functools.partial(promote_wap, assets),
+            python_callable=functools.partial(promote_wap, assets, dag_ids),
             dag=dag,
         )
         dags.append(dag)
