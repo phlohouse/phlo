@@ -23,7 +23,7 @@ A puddle's tables can be in a bucket ([ADR 0198](0198-table-files-move-while-the
 
 ## Consequences
 
-- Each step of a load or query asks MotherDuck and waits for the answer. With small tables a query took about 5 seconds longer, and a run of 12 tables took 90 seconds instead of 20. Attaching the lake is about a seventh of that, so keeping it attached between steps would help little. Without the internet nothing works.
+- Each step of a load or query asks MotherDuck and waits for the answer. With small tables a query took 5 to 8 seconds longer, and a run of 12 tables took 90 to 150 seconds instead of 20. Attaching the lake is about a seventh of that, so keeping it attached between steps would help little. Without the internet nothing works.
 - MotherDuck has no tokens for one database. A token opens the whole account, and `phlo connect` warns about it.
 - Two writes that delete rows from the same file at once conflict, and one is tried again, as with PostgreSQL.
 - A backup does not hold the catalogue, and says so.

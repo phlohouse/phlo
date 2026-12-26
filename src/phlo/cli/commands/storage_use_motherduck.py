@@ -140,7 +140,8 @@ def _what_goes(to: HostedCatalogue | None, move: CatalogueMove) -> str:
         gets += ", and the bucket's keys, so that it can read them"
     return (
         f"The catalogue goes from {move.source} to {move.target}. MotherDuck gets {gets}. "
-        "The files stay where they are."
+        "The files stay where they are. Queries take some seconds longer from then on, and "
+        "loads of small tables several times as long."
     )
 
 

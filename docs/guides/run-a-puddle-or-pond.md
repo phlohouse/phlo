@@ -214,7 +214,7 @@ The tables keep their history. If something fails, the tables keep using the old
 
 A token opens every database in its MotherDuck account. Phlo keeps the token with the project's secrets. When you make a new token, or new keys for the bucket, run the command again.
 
-After the move, every load and query asks MotherDuck where the files are. So your machine needs the internet, and everything takes longer. In our test with small tables, a query took about 5 seconds longer. A run of 12 tables took 90 seconds instead of 20. The extra time grows with the number of tables, not with their size. `phlo backup` does not copy a catalogue in MotherDuck.
+After the move, every load and query asks MotherDuck where the files are. So your machine needs the internet, and everything takes longer. In our test with small tables, a query took 5 to 8 seconds longer. A run of 12 tables took 90 to 150 seconds instead of 20. The extra time grows with the number of tables, not with their size. `phlo backup` does not copy a catalogue in MotherDuck.
 
 To bring the catalogue back into the project:
 
