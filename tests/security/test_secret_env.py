@@ -11,6 +11,7 @@ import yaml
 from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
+from phlo.config.project_secrets import ProjectSecretsError, render_runtime_secrets
 from phlo.plugins.compose import secret_env
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.secret_env import (
@@ -114,6 +115,43 @@ def test_generated_secret_file_delivers_literal_values(tmp_path, value: str, nam
     assert config["environment"] == {"PLAIN": "keep"}
     assert result.stderr == ""
     assert not marker.exists()
+
+
+_ONE_LINE = st.text(st.characters(exclude_categories=("Cs",), exclude_characters="\x00\n\r"))
+
+
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(
+    values=st.dictionaries(
+        st.from_regex(r"PHLO_T_[A-Z0-9_]{1,12}|phlo\.t\.[a-z]{1,8}", fullmatch=True),
+        _ONE_LINE,
+        max_size=4,
+    )
+)
+@example(values={"PHLO_T_A": "'quoted'", "PHLO_T_B": '"', "PHLO_T_C": "a\\$b # c="})
+def test_project_secrets_reach_a_service_unchanged(tmp_path, values: dict[str, str]) -> None:
+    result = _run_loader(
+        secret_env._EXEC_SCRIPT,
+        tmp_path,
+        project=render_runtime_secrets(values),
+        service=None,
+    )
+
+    assert result.returncode == 0, result.stderr
+    environment = _environment(result.stdout)
+    assert {name: environment.get(name) for name in values} == values
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r"])
+def test_a_secret_of_two_lines_is_refused_without_showing_it(separator: str) -> None:
+    # Written as it is, the second line would set another variable in the service.
+    value = f"first-canary{separator}PHLO_T_INJECTED=second-canary"
+
+    with pytest.raises(ProjectSecretsError) as error:
+        render_runtime_secrets({"PHLO_T_A": value})
+
+    assert "PHLO_T_A" in str(error.value)
+    assert "canary" not in str(error.value)
 
 
 def test_project_file_never_overrides_the_container_environment(tmp_path) -> None:
