@@ -455,6 +455,12 @@ _LAKE = {
         ("SELECT ordered_on - current_date FROM raw.orders", "DATE_DIFF"),
         ("SELECT id FROM raw.orders WHERE ordered_on >= '2026-01-01'", "compares a date"),
         ("SELECT id FROM raw.orders WHERE paid_at BETWEEN '2026-01-01' AND 'x'", "compares a date"),
+        (
+            "SELECT id FROM raw.orders WHERE ordered_on BETWEEN DATE '2026-01-01' AND '2026-01-31'",
+            "compares a date",
+        ),
+        ("SELECT CAST(round(amount, 1) AS INTEGER) FROM raw.orders", "half goes to the even"),
+        ("SELECT o.ordered_on + 1 FROM {{ ref('source_system', 'orders') }} AS o", "DATE_ADD"),
         ("SELECT id FROM raw.orders WHERE id = code", "compares a number"),
         ("SELECT CAST(amount AS INTEGER) FROM raw.orders", "half goes to the even"),
         ("SELECT CAST(amount AS VARCHAR) FROM raw.orders", "1.5E0"),
@@ -471,8 +477,8 @@ def test_types_of_the_lake_show_what_differs(sql: str, reason: str) -> None:
     found = check_sql(sql, read="duckdb", write="trino", columns=_LAKE)
     assert len(found) == 1
     assert reason in found[0].reason
-    # The SQL alone does not say it.
-    assert check_sql(sql, read="duckdb", write="trino") == []
+    # The SQL alone says it only where it names the type itself.
+    assert "DATE '" in sql or check_sql(sql, read="duckdb", write="trino") == []
 
 
 @pytest.mark.parametrize(
@@ -481,6 +487,7 @@ def test_types_of_the_lake_show_what_differs(sql: str, reason: str) -> None:
         "SELECT ordered_on, id + 1, CAST(id AS VARCHAR), CAST(price AS VARCHAR) FROM raw.orders",
         "SELECT id FROM raw.orders WHERE ordered_on >= DATE '2026-01-01' AND code = 'x'",
         "SELECT CAST(round(amount) AS INTEGER) FROM raw.orders WHERE amount IN (1, 2)",
+        "SELECT CAST(round(price, 1) AS INTEGER), CAST(round(price, 1) AS VARCHAR) FROM raw.orders",
         "SELECT ordered_on + 1 FROM other.table_that_is_not_there",
     ],
 )

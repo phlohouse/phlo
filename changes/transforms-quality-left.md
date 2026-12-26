@@ -26,3 +26,5 @@
   a time with text.
 - clickhouse: a query without rows still shows its columns.
 - clickhouse: `AT TIME ZONE` works in queries and in the definitions of metrics.
+- metrics: `phlo.semantic` no longer has `rewrite_semantic_sql`. `rewrite_query_sql` and `compile_for`
+  are now awaited, because they look at the tables.

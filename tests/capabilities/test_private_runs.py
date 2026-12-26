@@ -140,3 +140,24 @@ def test_only_phlo_makes_a_run_private_and_only_for_assets_that_keep_to_it(
     assert verify_private_run(model, REF)
     with pytest.raises(PhloConfigError, match="export cannot run on a private copy"):
         verify_private_run(export, REF)
+
+
+def test_a_second_signal_does_not_leave_the_child_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    killed: list[int] = []
+
+    class _Child:
+        pid = 7
+
+        def communicate(self) -> None:
+            raise SystemExit(143)
+
+        def send_signal(self, _number: int) -> None: ...
+
+        def wait(self, timeout: float | None = None) -> None:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(private_runs.subprocess, "Popen", lambda *_, **__: _Child())
+    monkeypatch.setattr(private_runs, "_kill_all", lambda child: killed.append(child.pid))
+    with pytest.raises(KeyboardInterrupt):
+        private_runs._said_by(["anything"], {})
+    assert killed == [7]

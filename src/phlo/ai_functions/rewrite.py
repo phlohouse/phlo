@@ -201,7 +201,8 @@ class _Rewriting:
 
         try:
             count = len(query.selects)
-            if any(isinstance(item.unalias(), (exp.Star, exp.Columns)) for item in query.selects):
+            # Also `r.*`, which is a column whose name is a star.
+            if any(item.is_star or item.find(exp.Columns) for item in query.selects):
                 columns = (await looked_at(query)).get("columns")
                 count = len(columns) if isinstance(columns, list) else 0
             given = query.args.get("order")

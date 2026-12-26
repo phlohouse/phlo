@@ -21,6 +21,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import psutil
+
 from phlo.capabilities.interfaces import PrivateRunAsset, PrivateRunResult
 from phlo.capabilities.refs import is_try_ref
 from phlo.exceptions import PhloInfrastructureError
@@ -99,16 +101,24 @@ def _said_by(command: Sequence[str], env: Mapping[str, str]) -> str:
         return child.communicate()[0]
     except BaseException:
         # An interrupt lets it record its run as cancelled. Killed, it would seem to go on.
-        with suppress(OSError, ValueError, subprocess.TimeoutExpired):
-            child.send_signal(signal.SIGINT)
-            child.wait(timeout=_SECONDS_TO_STOP)
-        _kill_all(child)
+        try:
+            with suppress(OSError, ValueError, subprocess.TimeoutExpired):
+                child.send_signal(signal.SIGINT)
+                child.wait(timeout=_SECONDS_TO_STOP)
+        finally:
+            # Also when whoever stops it does not wait, and asks again.
+            _kill_all(child)
         raise
 
 
 def _kill_all(child: subprocess.Popen[str]) -> None:
     """Kill the child and what it started, such as an engine that still builds a model."""
-    if sys.platform != "win32":
+    if sys.platform == "win32":
+        with suppress(psutil.Error):
+            for started in psutil.Process(child.pid).children(recursive=True):
+                with suppress(psutil.Error):
+                    started.kill()
+    else:
         # The group outlives the child for as long as anything in it runs.
         with suppress(ProcessLookupError):
             os.killpg(child.pid, signal.SIGKILL)

@@ -1043,7 +1043,7 @@ def _quiet_sqlglot() -> Generator[None]:
 
 
 _JINJA_REF = re.compile(
-    r"\{\{-?\s*(?:ref|source)\s*\(\s*(?:['\"](\w+)['\"]\s*,\s*)?['\"](\w+)['\"][^)}]*\)\s*-?\}\}"
+    r"\{\{-?\s*(ref|source)\s*\(\s*(?:['\"](\w+)['\"]\s*,\s*)?['\"](\w+)['\"][^)}]*\)\s*-?\}\}"
 )
 _WHOLE_NUMBER, _FRACTION = exp.DataType.INTEGER_TYPES, exp.DataType.FLOAT_TYPES
 _DAY = {exp.DataType.Type.DATE, exp.DataType.Type.DATE32}
@@ -1091,6 +1091,15 @@ def _typed(tree: exp.Expr, read: str, columns: Mapping[str, Mapping[str, str]]) 
     return annotate_types(tree, schema=schema, dialect=read)
 
 
+def _is_whole(node: exp.Expr) -> bool:
+    """Whether a fraction was already rounded to a whole number."""
+    node = node.unnest()
+    if isinstance(node, exp.Round):
+        digits = node.args.get("decimals")
+        return digits is None or digits.sql() == "0"
+    return isinstance(node, (exp.Floor, exp.Ceil))
+
+
 def _type_differences(tree: exp.Expr) -> Generator[tuple[str, bool]]:
     """What DuckDB and Trino do with these types, and whether it always shows."""
 
@@ -1112,7 +1121,12 @@ def _type_differences(tree: exp.Expr) -> Generator[tuple[str, bool]]:
                     True,
                 )
         elif isinstance(node, _COMPARISONS):
-            others = [node.expression, *node.expressions, node.args.get("low")]
+            others = [
+                node.expression,
+                *node.expressions,
+                node.args.get("low"),
+                node.args.get("high"),
+            ]
             sides = [kind(node.this), *(kind(other) for other in others)]
             if any(side in _TEXT for side in sides):
                 if any(side in _DAY | _MOMENT for side in sides):
@@ -1124,9 +1138,12 @@ def _type_differences(tree: exp.Expr) -> Generator[tuple[str, bool]]:
                 elif any(side in exp.DataType.NUMERIC_TYPES for side in sides):
                     yield "compares a number with text, which Trino refuses; cast one of them", True
         elif isinstance(node, exp.Cast):
-            before, after = kind(node.this), node.to.this
+            value = node.this.unnest()
+            # sqlglot calls every rounded number a DOUBLE, also a DECIMAL.
+            rounded = isinstance(value, (exp.Round, exp.Floor, exp.Ceil))
+            before, after = kind(value.this if rounded else value), node.to.this
             if before in _FRACTION and after in _WHOLE_NUMBER:
-                if isinstance(node.this, (exp.Round, exp.Floor, exp.Ceil)):
+                if _is_whole(node.this):
                     continue  # There is no half left.
                 yield (
                     "makes a whole number of a DOUBLE or REAL, where a half goes to the even number "
@@ -1159,9 +1176,9 @@ def _type_issues(
         return []
 
     def named(match: re.Match[str]) -> str:
-        schema, table = match.groups()
+        function, first, table = match.groups()
         # The first argument of ref() is a package and that of source() is a schema.
-        return f"{schema}.{table}" if schema and "source" in match[0] else table
+        return f"{first}.{table}" if first and function == "source" else table
 
     # Unlike a placeholder, the name of a table leads to its columns.
     sql = strip_jinja(_JINJA_REF.sub(named, sql))

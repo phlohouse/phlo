@@ -197,6 +197,7 @@ def test_a_limit_without_an_order_only_shows_rows_that_were_asked_about(lake):
     [
         ("SELECT id, body FROM reviews LIMIT 3", "ORDER BY 1, 2"),
         ("SELECT * FROM reviews ORDER BY stars LIMIT 3", "ORDER BY stars, 1, 2, 3, 4"),
+        ("SELECT r.* FROM reviews AS r LIMIT 3", "ORDER BY 1, 2, 3, 4"),
         ("SELECT id, body FROM reviews UNION ALL SELECT 9, 'x' LIMIT 3", "ORDER BY 1, 2"),
         ("SELECT id, body FROM (SELECT * FROM reviews LIMIT 5) LIMIT 3", "ORDER BY 1, 2, 3, 4"),
         ("SELECT id, body FROM reviews ORDER BY ALL LIMIT 3", "ORDER BY ALL LIMIT"),
