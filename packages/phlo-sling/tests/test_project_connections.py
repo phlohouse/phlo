@@ -362,9 +362,13 @@ def test_cli_run_carries_the_targets_bulk_setting(monkeypatch: pytest.MonkeyPatc
         def run(self) -> None:
             return None
 
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
+    def apply(**_: Any) -> dict[str, str]:
+        monkeypatch.setenv("WAREHOUSE", json.dumps({"type": "snowflake", "use_bulk": False}))
+        return {}
+
+    monkeypatch.delenv("WAREHOUSE", raising=False)
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", apply)
     monkeypatch.setattr("sling.Sling", FakeSling)
-    monkeypatch.setenv("WAREHOUSE", json.dumps({"type": "snowflake", "use_bulk": False}))
     result = CliRunner().invoke(
         cli_commands.run_command,
         ["--source", "warehouse", "--stream", "shop.orders", "--target", "warehouse"],

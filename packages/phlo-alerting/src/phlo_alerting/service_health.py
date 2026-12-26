@@ -121,24 +121,33 @@ class ContainerHealthSource:
         project = self._project(containers)
         current: dict[str, str] = {}
         down: set[str] = set()
+        ended: set[str] = set()
         for container in containers:
             labels = container.get("Labels") or {}
             if project is None or labels.get(_PROJECT_LABEL) != project:
                 continue
             service = labels.get(_SERVICE_LABEL)
-            reason = _problem(container)
-            if service and reason:
+            if not service:
+                continue
+            exited = str(container.get("State") or "").lower() == "exited"
+            if exited:
+                ended.add(service)
+            if reason := _problem(container):
                 current[service] = reason
-                if str(container.get("State") or "").lower() == "exited":
+                if exited:
                     down.add(service)
         # A service that somebody stopped is not unhealthy, also when it had to be
         # killed for it; it counts again once it has run.
-        stopped = down & set(state.get("stopped") or [])
-        if new := down - set(previous) - stopped:
+        stopped = ended & set(state.get("stopped") or [])
+        if new := (down | ended & set(previous)) - stopped:
             names, everything = _asked_to_stop()
             stopped |= new if everything else new & names
         for service in stopped:
-            del current[service]
+            if service in previous:
+                # Stopping it did not make it healthy, so that is not said until it runs.
+                current[service] = previous[service]
+            else:
+                current.pop(service, None)
         return self._changes(previous, current), {"unhealthy": current, "stopped": sorted(stopped)}
 
     @staticmethod
