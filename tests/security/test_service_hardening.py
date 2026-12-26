@@ -2,6 +2,7 @@
 
 import ast
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -13,11 +14,14 @@ from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def manifests():
+@cache
+def manifests() -> tuple[tuple[Path, dict], ...]:
+    found: list[tuple[Path, dict]] = []
     for path in (ROOT / "packages").glob("*/src/*/*.yaml"):
         document = yaml.safe_load(path.read_text())
         if isinstance(document, dict) and "name" in document and "compose" in document:
-            yield path, document
+            found.append((path, document))
+    return tuple(found)
 
 
 def test_bundled_manifests_have_no_known_secret_fallbacks() -> None:
@@ -60,8 +64,11 @@ def _literal_default(node: ast.expr | None) -> str:
 
 def _python_secret_fallbacks(path: Path) -> list[str]:
     """Return secret-named settings fields or environment-variable reads with literal defaults."""
+    text = path.read_text()
+    if not _SECRET_NAME.search(text):
+        return []
     found = []
-    for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+    for node in ast.walk(ast.parse(text, filename=str(path))):
         name, default = "", ""
         if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
             name, default = node.target.id, _literal_default(node.value)
