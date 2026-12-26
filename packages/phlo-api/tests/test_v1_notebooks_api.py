@@ -570,7 +570,7 @@ def test_a_kernel_slower_than_the_first_heartbeat_still_starts(kernel_dir):
         for _ in range(3000):
             if kernel.state in {"ready", "failed"}:
                 break
-            await asyncio.sleep(0.02)
+            await asyncio.sleep(0.02)  # reason: polls a real kernel
         await host.stop_all()
         return kernel
 
@@ -657,7 +657,7 @@ def _start(client, path="market/trials.ipynb") -> dict:
     kernel = started.json()
     deadline = time.monotonic() + 600
     while kernel["status"] in {"installing", "starting"} and time.monotonic() < deadline:
-        time.sleep(0.05)
+        time.sleep(0.05)  # reason: polls a real kernel process, which has no event to wait on
         kernel = next(
             k
             for k in client.get("/api/v1/notebooks/kernels?env=prod").json()
@@ -697,7 +697,7 @@ def _wait(client, kernel: str, run: dict, until=lambda run: run["status"] != "ru
     deadline = time.monotonic() + 120
     while not until(run):
         assert time.monotonic() < deadline, run
-        time.sleep(0.02)
+        time.sleep(0.02)  # reason: polls a real kernel process, which has no event to wait on
         run = client.get(url).json()
     return run
 
@@ -985,7 +985,7 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
         runs = client.get("/api/v1/notebooks/runs?env=prod&path=market/trials.ipynb").json()
         if runs["items"] and runs["items"][0]["status"] != "running":
             break
-        time.sleep(0.05)
+        time.sleep(0.05)  # reason: polls a real kernel process, which has no event to wait on
     latest = runs["items"][0]
     assert latest["status"] == "ok", latest
     assert latest["trigger"] == "manual"
@@ -1409,7 +1409,7 @@ def test_a_whole_notebook_run_uses_each_cells_engine(kernel_api):
         runs = client.get("/api/v1/notebooks/runs?env=prod&path=market/trials.ipynb").json()
         if runs["items"] and runs["items"][0]["status"] != "running":
             break
-        time.sleep(0.05)
+        time.sleep(0.05)  # reason: polls a real kernel process, which has no event to wait on
     assert runs["items"][0]["status"] == "ok", runs["items"][0]
     assert queries.engines == ["clickhouse", None]
 
