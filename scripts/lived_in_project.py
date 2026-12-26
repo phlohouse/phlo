@@ -129,10 +129,15 @@ def run(
     )
 
 
-def phlo(lane: Lane, *args: str, check: bool = True, capture: bool = False, timeout=None):
+def phlo(lane: Lane, *args: str, check: bool = True, capture: bool = False, timeout=None, env=None):
     """Run the operator's installed ``phlo`` in the project."""
     return run(
-        [str(lane.phlo), *args], cwd=lane.project, check=check, capture=capture, timeout=timeout
+        [str(lane.phlo), *args],
+        cwd=lane.project,
+        check=check,
+        capture=capture,
+        timeout=timeout,
+        env=env,
     )
 
 
@@ -300,12 +305,17 @@ def regenerate(lane: Lane, edited: Path | None, policies: Path | None) -> None:
     ]
     for step in steps:
         lock = lane.project / "uv.lock"
+        env = None
         if step[0] == "upgrade":
+            # When a package from outside this repository has a newer release, the
+            # plan installs phlo again with uv. That must find the local wheels,
+            # not the release on PyPI with the same version.
+            env = {**os.environ, "UV_FIND_LINKS": str(lane.wheelhouse)}
             # `phlo upgrade` needs the lock users keep. This lane's packages are
             # local wheels, which image builds cannot read from a lock, so the
             # lock exists only while the plan runs.
-            run(["uv", "lock", "--find-links", str(lane.wheelhouse)], cwd=lane.project)
-        result = phlo(lane, *step, check=False, capture=True, timeout=900)
+            run(["uv", "lock"], cwd=lane.project, env=env)
+        result = phlo(lane, *step, check=False, capture=True, timeout=900, env=env)
         lock.unlink(missing_ok=True)
         # On the latest phlo already, `upgrade plan` reports there is nothing to do.
         if result.returncode != 0 and "nothing to upgrade" not in result.stdout + result.stderr:

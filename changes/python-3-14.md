@@ -8,6 +8,3 @@
 ### Fixed
 - phlo: close urllib HTTP errors after handling them, which Python 3.14 reports as leaked temporary files
 - phlo: the settings reference inventory reads class annotations through `inspect`, so it works with Python 3.14's lazily evaluated annotations
-
-### Security
-- phlo-superset: install orjson 3.11.8 with the Trino driver instead of 3.13.0, which carries PYSEC-2026-4404 that phlo holds back from everywhere else; existing Superset volumes get the new pins on the next start
