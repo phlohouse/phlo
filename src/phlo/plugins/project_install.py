@@ -158,8 +158,8 @@ def _add_to_project(
     if result.returncode != 0 or (hold_phlo and locked != version):
         for path, content in saved.items():
             path.write_bytes(content)
-        if not saved.get(lock) and lock.exists() and result.returncode == 0:
-            lock.unlink()
+        if lock not in saved:
+            lock.unlink(missing_ok=True)
         if result.returncode != 0:
             raise PluginInstallError(
                 f"uv could not add {', '.join(packages)}: {_end_of(result.stderr)}"
