@@ -522,6 +522,12 @@ def _native_dagster(monkeypatch, tmp_path, files):
             "module": "dagster._core.launcher.sync_in_memory_run_launcher",
             "class": "SyncInMemoryRunLauncher",
         },
+        # Capturing a run's output redirects this process's stdout, which an xdist worker
+        # talks to its parent over, and leaves ``tail`` processes behind.
+        "compute_logs": {
+            "module": "dagster._core.storage.noop_compute_log_manager",
+            "class": "NoOpComputeLogManager",
+        },
     }
     # Loading in this process points SIGTERM at Dagster's interrupt handler.
     sigterm = signal.getsignal(signal.SIGTERM)
