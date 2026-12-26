@@ -2,7 +2,7 @@
 
 This guide copies a table from a database that you already have into your lakehouse, and keeps the copy up to date. It works for Postgres, MySQL, SQL Server, Oracle and [about thirty others](https://docs.slingdata.io/connections/database-connections).
 
-The copying is done by [Sling](https://slingdata.io/), a tool that is made for moving whole tables quickly. For Snowflake, BigQuery or Databricks, follow [Read from and deliver to warehouses](connect-warehouses.md) instead.
+[Sling](https://slingdata.io/), a tool made for moving whole tables quickly, does the copying. For Snowflake, BigQuery or Databricks, follow [Read from and deliver to warehouses](connect-warehouses.md) instead.
 
 ## Before you start
 
@@ -29,15 +29,15 @@ Choose a name for the database, here `CRM`. Then store its address under that na
 uv run phlo secrets set CRM
 ```
 
-Phlo asks for the value. For Postgres it looks like this:
+Phlo asks for the value, which is the address. For Postgres it looks like this:
 
 ```text
 postgresql://reader:password@db.example.com:5432/crm
 ```
 
-The [Sling documentation](https://docs.slingdata.io/connections/database-connections) shows the address for each kind of database. The password stays among the project's secrets, not in your code.
+The [Sling documentation](https://docs.slingdata.io/connections/database-connections) shows the address for each kind of database. The address, with its password, is kept with the project's secrets, not in your code.
 
-On a lake, the load runs in a container, and there `localhost` is the container itself. If the database runs on your own computer, write `host.docker.internal` in its place. Docker Desktop and Colima know that name. On Linux, [give it to the services first](sync-airbyte-connections.md).
+On a lake, the load runs in a container, where `localhost` means the container itself. If the database runs on your own computer, write `host.docker.internal` instead of `localhost`. Docker Desktop and Colima know that name. On Linux, give it to the services first, [as for Airbyte](sync-airbyte-connections.md#1-tell-phlo-where-airbyte-is).
 
 ## 2. See which tables there are
 
@@ -75,11 +75,11 @@ def customers(context):
 ```
 
 - `stream_name` is the table in the other database, and `table_name` is the table that you get.
-- `source_conn` is the name from step 1.
-- `primary_key` is the column that no two rows share. A row that is there already is updated, not added again.
+- `source_conn` is the name that you chose in step 1.
+- `primary_key` is the column that no two rows share. A row that has been copied before is updated, not added again.
 - `update_key` is a column that grows when a row changes.
 
-The function can stay empty. The decorator above it says everything.
+The function can stay empty, because the decorator above it says everything.
 
 ## 4. Run it
 
@@ -88,9 +88,9 @@ uv run phlo materialize sling_customers
 uv run phlo query "SELECT * FROM raw.customers LIMIT 5"
 ```
 
-Phlo puts `sling_` in front of the table's name to name the asset.
+The asset is the thing that you run. Phlo names it by putting `sling_` in front of the table's name.
 
-The first run copies every row. A later run copies only the rows whose `updated_at` is as late as the last one, or later.
+The first run copies every row. A later run copies only the rows whose `updated_at` is equal to or later than the latest one already copied.
 
 To copy every morning at six, add `cron="0 6 * * *"` to the decorator.
 
@@ -122,7 +122,7 @@ def orders(context):
     return None
 ```
 
-To work a value out in Python, return it from the function, such as `return {"where": "id > 100"}`.
+If a value has to be worked out in Python, return it from the function, for example `return {"where": "id > 100"}`.
 
 ### Hide personal data
 
@@ -145,19 +145,19 @@ Sling can also read a list of copies from a file, called a *replication*. `uv ru
 uv run phlo sling run --replication replication/sling.yaml
 ```
 
-Such copies go straight from one side to the other. They are not assets, so Phlo does not schedule them, check them or show them on the map.
+Copies made with `phlo sling run` go straight from one side to the other. They are not assets, so Phlo does not schedule them, check them or show them on the map.
 
 ## If it does not work
 
 | What you see | What to do |
 | --- | --- |
 | `discover` does not find the connection | Compare the name with `uv run phlo secrets list`. |
-| Connection refused | Check the host and port. From a container, `localhost` is the container itself. |
+| Connection refused | Check the host and port. Inside a container, `localhost` means the container itself. |
 | `Incremental mode requires an update_key` | Name the column in `update_key`, or use `full-refresh`. |
-| A changed row does not arrive | Look at its `update_key` in the other database. If it did not change with the row, use `full-refresh`. |
+| A changed row does not arrive | Look at its `update_key` in the other database. If it did not change when the row did, use `full-refresh`. |
 
 ## Related
 
 - [Options of `@phlo.ingest.sling`](../reference/python-api.md)
 - [Control how rows are written](control-how-rows-are-written.md)
-- [Full and incremental loads](../concepts/full-and-incremental-loads.md), what the two are and when each goes wrong
+- [Full and incremental loads](../concepts/full-and-incremental-loads.md) explains both and when each goes wrong

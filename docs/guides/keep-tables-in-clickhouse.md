@@ -1,14 +1,14 @@
 # Keep tables in ClickHouse
 
-ClickHouse is a database that answers questions about very large tables quickly. This guide makes it the place where a project keeps its tables, and the engine that queries them. Loads, models, checks and exports then work as before.
+ClickHouse is a database that answers questions about very large tables quickly. This guide shows how to make it both the place where a project keeps its tables and the engine that queries them. Loads, models, checks and exports then work as before.
 
-Choose this if you already use ClickHouse, or if dashboards have to be fast on a lot of rows. If you only want to send finished tables to a ClickHouse that others read, [export to it](export-files.md) instead.
+Choose this if you already use ClickHouse, or if your dashboards have to be fast over a lot of rows. If you only want to send finished tables to a ClickHouse that other people read, [export to it](export-files.md) instead.
 
 ## What you give up
 
-ClickHouse keeps no old versions of a table. So there is no going back to an earlier version, no [write, audit, publish](../concepts/write-audit-publish.md), and no [trying of changes on a copy](try-a-model-change.md). If you need one of these, stay with the tables that your stack started with.
+ClickHouse keeps no old versions of a table. So you cannot go back to an earlier version, use [write, audit, publish](../concepts/write-audit-publish.md) or [try changes on a copy](try-a-model-change.md). If you need any of these, keep the kind of tables that your stack started with.
 
-Tables that you already have are not moved. It is easiest to do this in a new project, or before you load much.
+Tables that you already have are not moved to ClickHouse, so it is easiest to do this in a new project, or before you have loaded much.
 
 ## 1. Add ClickHouse
 
@@ -18,9 +18,9 @@ uv run phlo services add clickhouse
 uv run phlo clickhouse status
 ```
 
-This starts ClickHouse in a container, so it needs Docker, also on a puddle.
+These commands start ClickHouse in a container, so you need Docker, even on a puddle.
 
-To use one that you already run, leave out the second command. Name it in `phlo.yaml` instead, and store its password with `uv run phlo secrets set CLICKHOUSE_PASSWORD`:
+To use a ClickHouse that you already run, leave out the second command. Instead, give its details in `phlo.yaml`, and store its password with `uv run phlo secrets set CLICKHOUSE_PASSWORD`:
 
 ```yaml
 env:
@@ -32,7 +32,7 @@ env:
 
 ## 2. Make it the project's store
 
-In `phlo.yaml`, name it for both jobs, and take out the `catalog` line if there is one:
+In `phlo.yaml`, set `clickhouse` for both jobs, and remove the `catalog` line if there is one:
 
 ```yaml
 capabilities:
@@ -41,7 +41,7 @@ capabilities:
     query_engine: clickhouse
 ```
 
-If the project has services, make them again:
+If the project has services, set them up again and start them:
 
 ```bash
 uv run phlo services init
@@ -57,7 +57,7 @@ uv run phlo query "SELECT * FROM raw.events LIMIT 5"
 
 Loading the same day again updates its rows and adds none, as everywhere in Phlo.
 
-`phlo query` only reads. To run another statement, or one that ClickHouse alone knows, use its own command:
+`phlo query` can only read. To run any other kind of statement, or one that only ClickHouse understands, use the ClickHouse command:
 
 ```bash
 uv run phlo clickhouse query "SHOW DATABASES"
@@ -67,7 +67,7 @@ uv run phlo clickhouse query \
 
 ## 4. Build models
 
-Phlo Transform needs no more settings. dbt needs its ClickHouse adapter:
+Phlo Transform needs no further settings. For dbt, add its ClickHouse adapter:
 
 ```bash
 uv add "phlo-clickhouse[dbt]"
@@ -77,4 +77,4 @@ uv add "phlo-clickhouse[dbt]"
 
 - [ClickHouse Ops](../../examples/lakehouses/clickhouse-ops/README.md), an example project that keeps everything in ClickHouse
 - [Settings and ports](../../packages/phlo-clickhouse/README.md)
-- [Choose your stack](choose-your-stack.md) for the other places to keep tables
+- [Choose your stack](choose-your-stack.md), for the other places to keep tables

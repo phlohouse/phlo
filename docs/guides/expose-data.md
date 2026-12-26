@@ -90,16 +90,16 @@ uv run phlo postgrest reload-schema
 
 ### Serve only chosen dbt models
 
-Give the models that people may read a tag in dbt: `public`, `analyst` or `admin`. Then make a view for each:
+In dbt, tag each model that people may read with `public`, `analyst` or `admin`. Then make a view for each tagged model:
 
 ```bash
 uv run phlo postgrest generate-views --diff
 uv run phlo postgrest generate-views --apply
 ```
 
-The first command shows what would change. The views are in the schema `api`, and a request names it: `curl -H "Accept-Profile: api" http://localhost:3002/orders`. Anyone can read `public` ones. The others need a token whose `role` is `analyst` or `admin`, signed with the `jwt-secret` of PostgREST. The [README of `phlo-postgrest`](../../packages/phlo-postgrest/README.md#hardening) says how to set it.
+The first command shows what would change, and the second makes the change. The views are in the schema `api`, so a request has to name that schema: `curl -H "Accept-Profile: api" http://localhost:3002/orders`. Anyone can read the `public` views. The others need a token whose `role` is `analyst` or `admin`, signed with the `jwt-secret` of PostgREST. The [README of `phlo-postgrest`](../../packages/phlo-postgrest/README.md#hardening) explains how to set that secret.
 
-This does not close the schema `marts`. What you publish there can still be read without a token.
+This does not restrict the schema `marts`. Anything you publish there can still be read without a token.
 
 ## Serve tables over GraphQL
 
@@ -119,11 +119,11 @@ A field is named after its schema and table. After you publish a table under a n
 uv run phlo hasura auto-setup
 ```
 
-If a published table has a foreign key to another one, `auto-setup` joins the two, so that one query can ask for a customer together with their orders.
+If a published table has a foreign key to another one, `auto-setup` links the two, so that one query can ask for, say, a customer together with their orders.
 
 ### Give a role fewer columns or rows
 
-Write what each role may read in a file, here `permissions.yaml`. This lets anyone without a sign-in read two columns, and only the rows of one region:
+Describe in a file what each role may read, here `permissions.yaml`. This example lets anyone who has not signed in read two columns, and only the rows for one region:
 
 ```yaml
 tables:
@@ -141,9 +141,9 @@ uv run phlo hasura sync-permissions \
 uv run phlo hasura permissions
 ```
 
-The second command shows what each role may do now. A role that the file does not name keeps what it had. `filter` is written as in the [Hasura documentation](https://hasura.io/docs/2.0/auth/authorization/permissions/row-level-permissions/).
+The first command applies the file, and the second shows what each role may now do. A role that the file does not name keeps the permissions it had. Write `filter` as described in the [Hasura documentation](https://hasura.io/docs/2.0/auth/authorization/permissions/row-level-permissions/).
 
-To keep all of Hasura's settings in git, save them with `phlo hasura export --output hasura.json`, and load them again with `phlo hasura apply --input hasura.json`.
+To keep all of Hasura's settings in git, save them to a file with `phlo hasura export --output hasura.json`. To load them again, use `phlo hasura apply --input hasura.json`.
 
 ## Read assets through the Phlo API
 

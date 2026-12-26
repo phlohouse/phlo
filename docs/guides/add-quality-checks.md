@@ -34,7 +34,7 @@ class EventsSchema(pa.DataFrameModel):
 
 `isin` limits `name` to known values and `ge=0` refuses a negative `value`. Columns refuse nulls unless you write `pa.Field(nullable=True)`.
 
-If your table has no such file yet, Phlo can write a first one. It loads up to 200 rows and works the columns out. Name the function of the load, and look at the result before you keep it:
+If your table has no such file yet, Phlo can write a first version. It loads up to 200 rows and works out the columns from them. Give it the function that does the load, and look at the result before you keep it:
 
 ```bash
 uv run phlo schema generate --dry-run \

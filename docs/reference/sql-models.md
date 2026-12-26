@@ -1,6 +1,6 @@
 # SQL models
 
-What you can write in the SQL files and settings of [Phlo Transform](../guides/transform-with-phlo-transform.md). For dbt, use [its own documentation](https://docs.getdbt.com/).
+This page lists what you can write in the SQL files and settings of [Phlo Transform](../guides/transform-with-phlo-transform.md). A *model* is a SQL query in a file, which Phlo Transform usually turns into a table or view. For dbt, use [its own documentation](https://docs.getdbt.com/).
 
 ## Where a model lives
 
@@ -11,13 +11,13 @@ What you can write in the SQL files and settings of [Phlo Transform](../guides/t
 | `transforms/finance/daily/orders.sql` | `finance.daily.orders` | `finance.daily__orders` |
 | `workflows/shop/transforms/orders.sql` | `shop.orders` | `shop.orders` |
 
-The first folder is the *namespace*, which becomes the schema. A file that lies straight in `transforms/` gets the `default_namespace` of `phlo.toml`, here `analytics`.
+The first folder inside `transforms/` is the *namespace*, which becomes the schema. A file placed directly in `transforms/` gets the `default_namespace` set in `phlo.toml`, here `analytics`.
 
-Inside a model, write the name of another model as if it were a table. Phlo Transform works out the order.
+Inside a model, refer to another model by name, as if it were a table. Phlo Transform works out which to build first.
 
 ## Lines at the top of a model
 
-Each is a comment that starts with `-- @`, above the SQL:
+Each of these lines is a comment that starts with `-- @`, placed above the SQL:
 
 ```sql
 -- @incremental key=order_id
@@ -32,15 +32,15 @@ from raw.orders
 | --- | --- |
 | `-- @table` | Keep the result as a table. |
 | `-- @view` | Keep only the query, and run it each time someone reads it. |
-| `-- @ephemeral` | Keep nothing. The query becomes a part of the models that read it. |
+| `-- @ephemeral` | Keep nothing. The query becomes part of the models that read it. |
 | `-- @incremental ...` | Add to the table instead of building it again. See below. |
-| `-- @key a` | No two rows share `a`, and it is never empty. Phlo tests both. With `a, b`, the two together are unique. |
-| `-- @not-null a, b` | Neither is ever empty. Phlo tests each. |
+| `-- @key a` | `a` is unique and never empty. Phlo tests both. With `a, b`, the pair is unique. |
+| `-- @not-null a, b` | `a` and `b` are never empty. Phlo tests each. |
 | `-- @owner sales` | Who looks after the model. |
 | `-- @tags daily, finance` | Words to choose models by. |
-| `-- @id finance.orders` | Another name than the one that the file gives. |
+| `-- @id finance.orders` | A name other than the one the file gives. |
 
-A line that Phlo Transform does not know gives the warning `PARSE003`, and the model is built without it. `phlo transform check` shows it.
+If Phlo Transform does not recognise a line, it builds the model without it and gives the warning `PARSE003`. `phlo transform check` shows the warning.
 
 ### Add to a table
 
@@ -55,15 +55,15 @@ A line that Phlo Transform does not know gives the warning `PARSE003`, and the m
 
 With `append`, a run that you repeat adds the rows again. Choose `key` if you are not sure.
 
-The whole table is built again when the key changes, or when a column is added or removed. To ask for it, run `phlo transform run --select NAME --full-refresh`.
+The whole table is built again when the key changes, or when a column is added or removed. To rebuild it yourself, run `phlo transform run --select NAME --full-refresh`.
 
 ## Tests
 
-Each `.sql` file in `tests/` is a test. It passes if its query returns no rows. With `-- @warn` at the top, rows are a warning and stop nothing.
+Each `.sql` file in `tests/` is a test. It passes if its query returns no rows. With `-- @warn` at the top, any rows it returns give a warning and stop nothing.
 
 ## Small tables from CSV files
 
-Each `.csv` file in `seeds/` becomes a table, named after the file. This suits short lists, such as country codes. Name the schema in `phlo.toml`:
+Each `.csv` file in `seeds/` becomes a table, named after the file. These files are called *seeds*, and suit short lists such as country codes. Name their schema in `phlo.toml`:
 
 ```toml
 [seeds]
@@ -74,7 +74,7 @@ A model then reads `seeds/labels.csv` as `ref.labels`.
 
 ## Settings for a folder
 
-A `transform.toml` file holds settings for all models of one namespace. This one is `transforms/finance/transform.toml`:
+A `transform.toml` file holds settings for all models in one namespace. This example is `transforms/finance/transform.toml`:
 
 ```toml
 owner = "finance"
@@ -92,9 +92,9 @@ schema = "fin_daily"
 | `owner`, `tags` | The same as the lines in a model |
 | `schema` | The schema of the tables. Their names then begin with the namespace, such as `fin_daily.finance__daily__orders`. |
 
-The name of a folder starts with the namespace. In `workflows/shop/transforms/transform.toml` it does not: write `[folder.daily]` there.
+In a `[folder."..."]` heading, the folder's name starts with the namespace. The exception is `workflows/shop/transforms/transform.toml`, where you leave the namespace out and write `[folder.daily]`.
 
-The file has to be in a namespace's folder. In `transforms/` itself it has no effect, and `phlo.toml` is the place for the whole project. A line in a model wins over the folder, and the folder wins over `phlo.toml`.
+The file has to be in a namespace's folder. In `transforms/` itself it has no effect. Put settings for the whole project in `phlo.toml`. A line in a model wins over the folder's settings, and these win over `phlo.toml`.
 
 ## Settings for the project
 
@@ -103,7 +103,7 @@ These go in `phlo.toml`:
 | Setting | Meaning |
 | --- | --- |
 | `include` | [Other files to read](../guides/transform-with-phlo-transform.md#split-phlotoml). It goes above the first section. |
-| `[transform]` `default_namespace` | The namespace of models straight in `transforms/` |
+| `[transform]` `default_namespace` | The namespace of models directly in `transforms/` |
 | `[transform]` `default_materialization` | `table` or `view` |
 | `[transform]` `default_schema` | One schema for all models. The namespace then becomes part of the table's name. |
 | `[transform]` `default_catalog` | The catalogue of the tables, where the engine has more than one |
@@ -113,7 +113,7 @@ These go in `phlo.toml`:
 | `[phlo_transform.sources]` | [Which asset writes a table](../guides/transform-with-phlo-transform.md#a-table-that-phlo-cannot-place) |
 | `[phlo_transform.schedules]` | [When models are built again](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule) |
 
-And these are for one model:
+These settings apply to one model:
 
 ```toml
 [model."analytics.events".incremental]
@@ -128,27 +128,27 @@ enforced = true
 order_id = { type = "bigint", nullable = false }
 ```
 
-`overlap` reads a little further back than the last run did, for rows that come late. [Promise a model's columns](../guides/transform-with-phlo-transform.md#promise-a-models-columns) explains the other two, and has a command that writes them.
+`overlap` makes each run read again a little of what the last run covered, to catch rows that arrive late. [Promise a model's columns](../guides/transform-with-phlo-transform.md#promise-a-models-columns) explains the `contract` and `columns` settings, and has a command that writes them.
 
 ## Choose models
 
-`--select` and `--exclude` take these, and you can repeat both:
+`--select` and `--exclude` accept the following, and you can use each more than once:
 
 | Write | It means |
 | --- | --- |
-| `orders` | This model, if only one has the name |
+| `orders` | This model, if only one has that name |
 | `finance.orders` | This model |
-| `finance.*` | Every model whose name starts so |
+| `finance.*` | Every model whose name starts with `finance.` |
 | `tag:daily` | Every model with this tag |
-| `namespace:finance` | Every model of this namespace |
+| `namespace:finance` | Every model in this namespace |
 | `source:raw.orders` | Every model that reads this table |
 | `changed` | Every model that differs from what was built last |
-| `+orders` | The model and all that it is built from |
-| `orders+` | The model and all that is built from it |
+| `+orders` | The model and everything it is built from |
+| `orders+` | The model and everything built from it |
 
 ```bash
 uv run phlo transform run \
-  --select tag:daily --exclude finance.*
+  --select tag:daily --exclude 'finance.*'
 ```
 
 ## Look at models
@@ -163,4 +163,4 @@ uv run phlo transform run \
 | `phlo transform test` | The result of the tests, without building the models |
 | `phlo transform doctor` | Whether the settings, the query engine and the record of what was built are in order |
 
-All of them take `--json`. [Commands](cli.md) lists every option.
+All of these commands accept `--json`. [Commands](cli.md) lists every option.

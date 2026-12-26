@@ -379,24 +379,24 @@ An orchestrator can do more. Each of these is a class with a few methods, and ea
 
 `OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py). The others are in `phlo.capabilities.interfaces`.
 
-To add ready-made definitions to an orchestrator that is there already, such as a Dagster sensor, use `OrchestratorExtensionPlugin`. For Dagster, register it in the group `phlo.plugins.dagster`:
+To add ready-made definitions, such as a Dagster sensor, to an existing orchestrator, use `OrchestratorExtensionPlugin`. For Dagster, register it in the group `phlo.plugins.dagster`:
 
 | Member | Meaning |
 | --- | --- |
 | `get_definitions()` | The definitions to add, in the orchestrator's own form, such as Dagster's `Definitions`. |
 | `get_exports()` | Names to add to `phlo`, for people to use in their workflow files. Optional. |
-| `clear_registries()` | Forgets what the plugin collected, when the code is loaded again. Optional. |
+| `clear_registries()` | Forgets what the plugin collected, for when the code is reloaded. Optional. |
 
 ## A place for secrets
 
-A package can keep a project's secrets in a secret manager, as `phlo-openbao` does. Phlo needs the secrets before it loads plugins, so this has a group of its own:
+A package can keep a project's secrets in a secret manager, as `phlo-openbao` does. Phlo needs the secrets before it loads plugins, so secret managers have an entry point group of their own:
 
 ```toml
 [project.entry-points."phlo.secret_backends"]
 my_vault = "my_package:backend"
 ```
 
-It names a `SecretBackendSpec`. A project chooses it with the same name, in `secrets: {provider: my_vault}` in `phlo.yaml`. Its `provider` has these methods:
+The entry point refers to a `SecretBackendSpec`. A project chooses it by the entry point's name, in `secrets: {provider: my_vault}` in `phlo.yaml`. Its `provider` has these methods:
 
 | Method | What it does |
 | --- | --- |
@@ -411,15 +411,15 @@ No error message may contain a secret. `phlo.capabilities.secrets` has the class
 
 ## Data that a new version cannot read
 
-Some services, such as PostgreSQL, cannot read the files of their last major version. If your service is one of them, write `upgrade: {major_change: reload-from-backup}` in its `service.yaml`, and say how to load the data again. Register a `phlo.upgrade.migrations.DataReload` in the group `phlo.upgrade_reloads`:
+Some services, such as PostgreSQL, cannot read the files written by their previous major version. If your service is one of them, write `upgrade: {major_change: reload-from-backup}` in its `service.yaml`, and tell Phlo how to load the data again. To do that, register a `phlo.upgrade.migrations.DataReload` in the group `phlo.upgrade_reloads`:
 
 | Field | Meaning |
 | --- | --- |
 | `service` | The name of the service |
 | `reload` | A function that starts the service empty, loads the backup into it and stops it again. It gets the project's folder, the id of the backup and a function that reports progress. |
-| `restore_options` | Settings for the restore, if the upgrade is taken back |
+| `restore_options` | Settings for the restore, if the upgrade is undone |
 
-[`phlo-postgres`](../../packages/phlo-postgres/pyproject.toml) has one to copy from.
+[`phlo-postgres`](../../packages/phlo-postgres/pyproject.toml) has one that you can copy.
 
 ## Observatory pages
 
