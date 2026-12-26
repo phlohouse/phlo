@@ -1,7 +1,7 @@
 """Checkpoint lifecycle adapter binding Kafka offset ranges to Phlo state.
 
 Resolves the neutral ``IngestionCheckpointStore`` capability (backed by Phlo
-Postgres) and identifies the complete batch, including source, destination,
+Postgres, or by a file of the project without it) and identifies the complete batch, including source, destination,
 consumer group and every partition's half-open offset range.
 """
 
@@ -17,6 +17,8 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import PhloConfigError
+
+from phlo_kafka.local_checkpoints import LocalIngestionCheckpointStore
 
 
 def idempotency_key(
@@ -37,19 +39,21 @@ def idempotency_key(
 CHECKPOINT_RESOURCE = "ingestion_checkpoints"
 
 
-def resolve_checkpoint_store(name: str | None = None) -> IngestionCheckpointStore:
-    """Resolve the checkpoint store resource, failing closed.
+def resolve_checkpoint_store() -> IngestionCheckpointStore:
+    """The ``ingestion_checkpoints`` resource that a package registers, or the project's own file.
 
-    phlo-postgres registers the store as the ``ingestion_checkpoints`` resource.
+    phlo-postgres registers one. A project without it keeps its checkpoints under
+    ``.phlo/state/kafka``.
     """
-    wanted = name or CHECKPOINT_RESOURCE
     for spec in get_capability_registry().list("resource"):
-        if spec.name == wanted and isinstance(spec.resource, IngestionCheckpointStore):
-            return spec.resource
-    raise PhloConfigError(
-        message="Kafka ingestion requires an ingestion checkpoint store capability.",
-        suggestions=["Install phlo-postgres to enable durable ingestion checkpoints."],
-    )
+        if spec.name == CHECKPOINT_RESOURCE:
+            if isinstance(spec.resource, IngestionCheckpointStore):
+                return spec.resource
+            raise PhloConfigError(
+                message=f"The resource {CHECKPOINT_RESOURCE!r} is no ingestion checkpoint store.",
+                suggestions=["Remove the package that registers it, or give it another name."],
+            )
+    return LocalIngestionCheckpointStore()
 
 
 class KafkaCheckpointAdapter:

@@ -22,8 +22,7 @@ description: {description}
 # infrastructure:
 #   services:
 #     postgres:
-#       host: custom-host  # Override postgres host
-#   container_naming_pattern: "{{project}}_{{service}}"  # Custom naming
+#       memory: 2g
 #
 # phlo-api authorization policy:
 #

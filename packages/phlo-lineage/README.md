@@ -53,13 +53,15 @@ phlo lineage export --format json
 ### Programmatic
 
 ```python
-from phlo_lineage import get_lineage
+from phlo_lineage import get_lineage_graph
 
-# Get upstream lineage for a table
-upstream = get_lineage("gold.fct_orders", direction="upstream")
+graph = get_lineage_graph()
 
-# Get downstream lineage
-downstream = get_lineage("bronze.raw_events", direction="downstream")
+# What an asset reads, directly or through others
+upstream = graph.get_upstream("fct_orders")
+
+# What depends on it, one step away
+downstream = graph.get_downstream("dlt_raw_events", depth=1)
 ```
 
 ## Entry Points

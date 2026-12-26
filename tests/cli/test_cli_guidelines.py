@@ -9,6 +9,7 @@ exit 2 and names the option to pass instead. Cancelling exits 130.
 from __future__ import annotations
 
 import ast
+import inspect
 import json
 import re
 from pathlib import Path
@@ -636,3 +637,19 @@ def test_json_answer_is_one_document_on_stdout_and_stderr_stays_empty(
         document = json.loads(result.stdout)
         assert document["schema_version"] == 1
         assert result.stderr == ""
+
+
+def test_the_export_evidence_examples_pass_every_required_option() -> None:
+    """Each example can be pasted as it stands."""
+    from phlo.cli.commands.compliance import compliance_group
+
+    command = compliance_group.commands["export-evidence"]
+    examples = [
+        line.split()[3:]
+        for line in inspect.getdoc(command.callback).splitlines()
+        if line.strip().startswith("phlo compliance export-evidence")
+    ]
+
+    assert len(examples) == 2
+    for example in examples:
+        command.make_context("export-evidence", example)

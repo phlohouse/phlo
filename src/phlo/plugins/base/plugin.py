@@ -40,9 +40,7 @@ Example:
                 dependencies=["requests>=2.25.0"],
                 requires_capabilities=["query_engine"],
                 optional_capabilities=["catalog"],
-                support=CapabilitySupport(
-                    operational_guarantees=["best_effort"]
-                )
+                support=CapabilitySupport(supports_logs=True),
             )
 
         def initialize(self, config: dict[str, Any]) -> None:
@@ -94,7 +92,7 @@ class PluginMetadata:
             dependencies=["psycopg2-binary>=2.9.0", "sqlalchemy>=2.0.0"],
             requires_capabilities=["query_engine"],
             optional_capabilities=["iceberg"],
-            support=CapabilitySupport(operational_guarantees=["best_effort"])
+            support=CapabilitySupport(supports_logs=True),
         )
         ```
 

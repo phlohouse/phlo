@@ -136,4 +136,4 @@ With `partitioned=False` there is no day to take the interval from, so the run f
 - [`phlo.ingest.dlt` reference](../reference/python-api.md) for every argument.
 - [Write a load in Python](ingest-data.md) for loading by date.
 - [Assets, partitions, and schedules](../concepts/assets-partitions-and-schedules.md)
-- [`examples/data_intervals.py`](https://github.com/phlohouse/phlo/blob/main/examples/data_intervals.py) runs the same steps across a daylight saving change, without a project.
+- [`examples/data_intervals.py`](https://github.com/phlohouse/phlo/blob/main/examples/data_intervals.py) runs the same steps across a daylight saving change. It needs a [lake](choose-your-stack.md#pick-a-stack) with its services running.

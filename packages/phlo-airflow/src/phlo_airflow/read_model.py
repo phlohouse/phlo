@@ -745,14 +745,18 @@ class AirflowReadModel:
                 "A Write-Audit-Publish run is retried with a new phlo materialize, "
                 "which stages a fresh branch."
             )
-        if run.status != "FAILURE":
-            raise OrchestratorActionRefused("Only failed runs can be retried.")
+        if run.status not in {"FAILURE", "CANCELED"}:
+            raise OrchestratorActionRefused("Only failed or cancelled runs can be retried.")
         dag_id, dag_run_id = split_run_id(run_id)
+        path = f"/dags/{quote(dag_id, safe='')}/dagRuns/{quote(dag_run_id, safe='')}"
+        cancelled = run.status == "CANCELED"
+        # Tasks that a cancelled run never reached did not fail, so all of them start again.
         await self._client.request(
-            "POST",
-            f"/dags/{quote(dag_id, safe='')}/dagRuns/{quote(dag_run_id, safe='')}/clear",
-            json={"dry_run": False, "only_failed": True},
+            "POST", f"{path}/clear", json={"dry_run": False, "only_failed": not cancelled}
         )
+        if cancelled:
+            # The note marks it as cancelled, and would still do so if it fails this time.
+            await self._client.request("PATCH", path, json={"note": ""})
         refreshed = await self.get_run(run_id)
         if refreshed is None:
             raise OrchestratorInvalid("Airflow lost the retried run.")

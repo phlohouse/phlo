@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from click.testing import CliRunner, Result
 
 from phlo.capabilities.registry import get_capability_registry
+from phlo.capabilities.specs import PartitionSpec
 from phlo.cli.commands.try_model import try_group
 from tests.tries.conftest import (  # noqa: F401  # reason: fixtures
     LIVE,
@@ -49,6 +51,8 @@ def _phlo(*args: str) -> Result:
 
 
 def test_run_says_what_changed_and_how_to_look_again() -> None:
+    daily = replace(model("orders", unique_key=["id"]), partitions=PartitionSpec(kind="daily"))
+    get_capability_registry().register("asset", daily)
     result = _phlo("run", "orders", "--partition", "2026-12-21", "--local")
     assert result.exit_code == 0, result.output
     assert "Trying orders, for 2026-12-21" in result.stderr

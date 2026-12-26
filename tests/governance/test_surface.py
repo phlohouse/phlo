@@ -76,9 +76,6 @@ def test_surface_derives_complete_table_from_existing_declarations() -> None:
         ],
         "sla": {
             "freshness_hours": 6,
-            "quality_threshold": 1.0,
-            "max_failures": None,
-            "notify": None,
         },
         "access_policies": [
             {

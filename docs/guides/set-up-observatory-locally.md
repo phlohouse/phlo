@@ -67,7 +67,7 @@ You need a CSV file and nothing else. In a new project, **Home** offers it. Late
 
 If a row breaks a check, the load stops and the table keeps the rows it had. The page shows the row. Correct the file, load the other rows without it, or drop the check.
 
-**Undo this load** takes the table away again. The files are kept in `inbox/taken-back`.
+**Remove this table** takes the table away again, with every load of it. The files are kept in `inbox/taken-back`.
 
 Everything is in your project, so you can also work without the page:
 

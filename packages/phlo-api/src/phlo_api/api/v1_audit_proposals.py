@@ -14,6 +14,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
+from phlo_api.errors import UnprocessableInputError
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -97,6 +98,13 @@ class AssetAuditProposal(WireModel):
         return self
 
 
+class AssetAuditProposalView(AssetAuditProposal):
+    """A proposal, and the ways there are to get it into this project."""
+
+    can_save: bool
+    can_open_pull_request: bool
+
+
 class AuditRuleResult(WireModel):
     kind: Literal["not_null", "unique", "range"]
     column: str
@@ -110,7 +118,6 @@ class AssetAuditTestResult(WireModel):
     source_digest: str
     env: Environment
     nessie_ref: str
-    engine: Literal["trino"] = "trino"
     executed_at: AwareDatetime
     rows_checked: int = Field(ge=0, le=100)
     sampled: bool
@@ -123,8 +130,24 @@ def audit_schema_digest(columns: list[tuple[str, str | None]]) -> str:
     return hashlib.sha256(json.dumps(sorted(columns)).encode()).hexdigest()
 
 
+_NUMBER = re.compile(
+    r"^(u?(tiny|small|medium|big|huge)?int(eger)?\d*|long|short|float\d*|double|real|decimal|numeric|number)\b",
+    re.IGNORECASE,
+)
+
+
+def require_fitting_rules(rules: list[AuditRule], types: dict[str, str | None]) -> None:
+    """Refuse a range for a column that is known to hold something else than numbers."""
+    for rule in rules:
+        kind = types.get(rule.column)
+        if isinstance(rule, RangeRule) and kind and not _NUMBER.match(kind):
+            raise UnprocessableInputError(
+                f"{rule.column} holds no numbers ({kind}), so it cannot be between two numbers."
+            )
+
+
 def evaluate_audit_rules(
-    rules: list[AuditRule], rows: list[dict[str, Any]], columns: list[str]
+    rules: list[AuditRule], rows: list[dict[str, Any]], columns: dict[str, str | None]
 ) -> list[AuditRuleResult]:
     """Use the same check implementations as the generated runtime contract."""
     import pandas as pd
@@ -136,7 +159,8 @@ def evaluate_audit_rules(
         install_hint="install a quality provider such as phlo-pandera",
     ).provider
 
-    frame = pd.DataFrame(rows, columns=columns)
+    require_fitting_rules(rules, columns)
+    frame = pd.DataFrame(rows, columns=list(columns))
     results = []
     for rule in rules:
         match rule:
@@ -147,6 +171,8 @@ def evaluate_audit_rules(
                 check = backend.create_check("unique", columns=[column])
                 metric_key = "duplicate_count"
             case RangeRule(column=column, minimum=minimum, maximum=maximum):
+                # An answer has decimals and very large numbers as text.
+                frame[column] = pd.to_numeric(frame[column])
                 check = backend.create_check(
                     "range", column=column, min_value=minimum, max_value=maximum
                 )
@@ -290,13 +316,14 @@ def generate_check_file(
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*", table):
         raise ValueError("Audit table must be a validated schema and table identifier.")
     source = (
-        '"""Generated quality check proposal. Review before merging."""\n\n'
+        '"""A check that was made in Observatory."""\n\n'
         "from phlo_pandera import NullCheck, RangeCheck, UniqueCheck, phlo_pandera\n\n\n"
         "@phlo_pandera(\n"
         f"    table={json.dumps(table)},\n"
         f"    asset_key={json.dumps('.'.join(asset_key))},\n"
         f"    blocking={failure_policy == 'block'!r},\n"
         f"    warn_threshold={0.0 if failure_policy == 'block' else 1.0},\n"
+        f"    description={json.dumps('; '.join(map(_rule_words, rules)), ensure_ascii=False)},\n"
         "    full_table=True,\n"
         "    partition_aware=False,\n"
         "    checks=[\n" + "\n".join(lines) + "\n    ],\n)\n"
@@ -306,6 +333,21 @@ def generate_check_file(
     ast.parse(source, mode="exec")
     path = f"workflows/quality/{'_'.join(asset_key)}_{check_name}.py"
     return path, source
+
+
+def _rule_words(rule: AuditRule) -> str:
+    match rule:
+        case NotNullRule(column=column):
+            return f"{column} is never empty"
+        case UniqueRule(column=column):
+            return f"No two rows have the same {column}"
+        case RangeRule(column=column, minimum=minimum, maximum=maximum):
+            return f"{column} is between {_plain(minimum)} and {_plain(maximum)}"
+
+
+def _plain(value: float) -> str:
+    """100.0 as 100, and never 1e+16 for a number a person typed out."""
+    return str(int(value)) if value.is_integer() else repr(value)
 
 
 def _render_rule(rule: AuditRule) -> str:

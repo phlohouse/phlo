@@ -72,7 +72,7 @@ def _request_with_retry(request_url: str, max_attempts: int) -> dict[str, object
         Consumer(name="research", usage="geographic spine for places and indicators"),
         Consumer(name="operations", usage="station coverage validation"),
     ],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0),
+    sla=SLA(freshness_hours=30),
 )
 def places_registry(partition_date: str) -> object:
     """Merge one day's registry pages; upstream revisions update in place."""

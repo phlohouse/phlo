@@ -11,7 +11,8 @@ from pathlib import Path
 
 from phlo.config.base import BaseConfig
 from phlo.config.env import load_project_env, resolve_project_root
-from pydantic import AliasChoices, Field
+from phlo.exceptions import PhloCapabilitySetupError
+from pydantic import AliasChoices, Field, ValidationError, field_validator
 
 
 class TransformSettings(BaseConfig):
@@ -64,6 +65,7 @@ class TransformSettings(BaseConfig):
     )
     jobs: int = Field(
         default=4,
+        ge=1,
         validation_alias=AliasChoices("PHLO_TRANSFORM_JOBS"),
         description="How many models are built at the same time.",
     )
@@ -89,19 +91,17 @@ class TransformSettings(BaseConfig):
     )
     timeout_seconds: float = Field(
         default=900.0,
+        gt=0,
         validation_alias=AliasChoices("PHLO_TRANSFORM_TIMEOUT_SECONDS"),
         description="How long one phlo-transform command may take, in seconds.",
     )
 
-    @property
-    def asset_key_mode(self) -> str:
-        """Return the validated asset-key mode."""
-
-        mode = self.asset_key.strip().lower()
+    @field_validator("asset_key")
+    @classmethod
+    def _known_asset_key(cls, value: str) -> str:
+        mode = value.strip().lower()
         if mode not in {"leaf", "logical"}:
-            raise ValueError(
-                f"PHLO_TRANSFORM_ASSET_KEY must be 'leaf' or 'logical', got '{self.asset_key}'"
-            )
+            raise ValueError("must be 'leaf' or 'logical'")
         return mode
 
 
@@ -134,7 +134,21 @@ def get_settings(project_root: Path | str | None = None) -> TransformSettings:
     root = resolve_project_root(project_root)
     env = load_project_env(root)
     values = {key: env[key] for key in _ENV_KEYS if env.get(key)}
-    return TransformSettings.model_validate(values)
+    try:
+        return TransformSettings.model_validate(values)
+    except ValidationError as exc:
+        # The project's models depend on it, so this must not pass as an
+        # optional provider that is not set up.
+        raise PhloCapabilitySetupError(
+            capability="transform",
+            required=True,
+            message="; ".join(
+                f"{error['loc'][0]}: {error['msg'].removeprefix('Value error, ')}, "
+                f"but it is '{error['input']}'"
+                for error in exc.errors()
+            ),
+            suggestions=["Correct it in phlo.yaml, .phlo/.env or the shell, or take it out"],
+        ) from None
 
 
 __all__ = ["TransformSettings", "get_settings"]

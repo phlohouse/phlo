@@ -688,6 +688,15 @@ async def wait_for_dagster_http(
                 await asyncio.sleep(poll_interval_seconds)
 
 
+def dagster_answers(url: str, *, timeout_seconds: float = 5.0) -> bool:
+    """Whether the Dagster webserver takes requests now (any HTTP response counts)."""
+    try:
+        httpx.post(url, json={"query": READINESS_QUERY}, timeout=timeout_seconds)
+    except httpx.TransportError:
+        return False
+    return True
+
+
 async def _graphql(
     url: str,
     query: str,

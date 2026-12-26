@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from phlo.capabilities.asset_roles import unique_key
@@ -177,6 +177,8 @@ def run_try(
     the record; anything that stops the try before the models ran is raised,
     and leaves no copy behind.
     """
+    if partition:
+        _check_partition(partition, plan)
     orchestrator = _private_orchestrator()
     lake = _resolve_lake()
     drop_expired_tries(lake)
@@ -212,6 +214,23 @@ def run_try(
             _forget(lake, record)
         raise
     return record
+
+
+def _check_partition(partition: str, plan: TryPlan) -> None:
+    kinds = {asset.partitions.kind for asset in plan.assets if asset.partitions}
+    if not kinds:
+        raise PhloConfigError(
+            f"{plan.model} is built whole, not for one partition",
+            suggestions=["Leave out --partition"],
+        )
+    if "daily" in kinds:
+        try:
+            date.fromisoformat(partition)
+        except ValueError:
+            raise PhloConfigError(
+                f"{plan.model} has a partition for each day, and '{partition}' is not a day",
+                suggestions=["Write the day as 2026-12-21"],
+            ) from None
 
 
 def _note_run(record: TryRecord, result: PrivateRunResult) -> None:

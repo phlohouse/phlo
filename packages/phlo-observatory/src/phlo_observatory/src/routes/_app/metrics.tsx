@@ -41,9 +41,9 @@ import type { MetricModel } from '@/lib/data/api/metrics'
 
 export const Route = createFileRoute('/_app/metrics')({
   validateSearch: z.object({
-    model: z.string().optional(),
-    archived: z.boolean().default(false),
-    view: z.enum(['semantic', 'drafts']).optional(),
+    model: z.string().optional().catch(undefined),
+    archived: z.boolean().default(false).catch(false),
+    view: z.enum(['semantic', 'drafts']).optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     env: search.env,

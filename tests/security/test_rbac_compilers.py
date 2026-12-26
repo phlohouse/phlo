@@ -47,7 +47,7 @@ def _policy(
 
 
 def _ctx(backend: str) -> CompilerContext:
-    return CompilerContext(environment="test", backend_name=backend)
+    return CompilerContext(backend_name=backend)
 
 
 class _FakePostgres:

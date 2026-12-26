@@ -159,3 +159,24 @@ def test_allow_unreleased_outside_a_project_installs_without_the_phlo_pin(
     assert calls == [
         ["/bin/uv", "pip", "install", "--python", sys.executable, "phlo-grafana==0.1.0"]
     ]
+
+
+def test_a_long_error_starts_at_a_whole_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(_project(tmp_path))
+    lines = [f"line {number}: because acme-plugin was not found" for number in range(100)]
+
+    def run(command, **_kwargs):
+        return subprocess.CompletedProcess(command, 1, "", "\n".join(lines))
+
+    monkeypatch.setattr(project_install.subprocess, "run", run)
+    monkeypatch.setattr(project_install.shutil, "which", lambda _name: "uv")
+
+    with pytest.raises(PluginInstallError) as refused:
+        install_packages(["acme-plugin"])
+
+    shown = str(refused.value).partition(": ")[2].splitlines()
+    assert shown[-1] == lines[-1]
+    assert 1 < len(shown) < len(lines)
+    assert set(shown) <= set(lines)

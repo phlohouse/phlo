@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 313,
+  "endpoint_count": 315,
   "endpoints": [
     {
       "deprecated": false,
@@ -41,7 +41,7 @@
     },
     {
       "deprecated": false,
-      "description": "Download the audit records that a search finds.",
+      "description": "Download the audit records that a search finds, the oldest first.",
       "method": "GET",
       "operation_id": "v1_admin_audit_export_api_v1_admin_audit_export_get",
       "path": "/api/v1/admin/audit/export",
@@ -52,7 +52,7 @@
     },
     {
       "deprecated": false,
-      "description": "Search the audit records: who did what, and when.",
+      "description": "Search the audit records: who did what, and when. The newest come first.",
       "method": "GET",
       "operation_id": "v1_admin_audit_records_api_v1_admin_audit_records_get",
       "path": "/api/v1/admin/audit/records",
@@ -255,6 +255,17 @@
       "operation_id": "v1_asset_audit_proposal_pull_request_api_v1_assets__asset_id__audits__proposal_id__pull_request_post",
       "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}/pull-request",
       "summary": "V1 Asset Audit Proposal Pull Request",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Save a proposed quality check in the project. It runs with the table's next load.",
+      "method": "POST",
+      "operation_id": "v1_asset_audit_proposal_save_api_v1_assets__asset_id__audits__proposal_id__save_post",
+      "path": "/api/v1/assets/{asset_id}/audits/{proposal_id}/save",
+      "summary": "V1 Asset Audit Proposal Save",
       "tags": [
         "v1 assets"
       ]
@@ -1135,7 +1146,7 @@
     },
     {
       "deprecated": false,
-      "description": "List the contracts of the tables.",
+      "description": "List the contracts of the tables, and those that SQL models carry themselves.",
       "method": "GET",
       "operation_id": "v1_get_contracts_api_v1_contracts_get",
       "path": "/api/v1/contracts",
@@ -1774,6 +1785,17 @@
       "operation_id": "v1_job_launch_api_v1_jobs__job_id__launch_post",
       "path": "/api/v1/jobs/{job_id}/launch",
       "summary": "V1 Job Launch",
+      "tags": [
+        "v1 jobs and runs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "List the days, or other partitions, that a run of one job can be for.",
+      "method": "GET",
+      "operation_id": "v1_job_partitions_api_v1_jobs__job_id__partitions_get",
+      "path": "/api/v1/jobs/{job_id}/partitions",
+      "summary": "V1 Job Partitions",
       "tags": [
         "v1 jobs and runs"
       ]
@@ -2520,7 +2542,7 @@
     },
     {
       "deprecated": false,
-      "description": "List the queries that finished. Their SQL and rows are left out.",
+      "description": "List the queries that finished, with your own SQL. That of others is left out.",
       "method": "GET",
       "operation_id": "v1_query_history_api_v1_queries_history_get",
       "path": "/api/v1/queries/history",
@@ -2531,7 +2553,7 @@
     },
     {
       "deprecated": false,
-      "description": "List the saved queries.",
+      "description": "List your own saved queries and those of the workspace.",
       "method": "GET",
       "operation_id": "v1_saved_queries_api_v1_queries_saved_get",
       "path": "/api/v1/queries/saved",
@@ -2542,7 +2564,7 @@
     },
     {
       "deprecated": false,
-      "description": "Save a query.",
+      "description": "Save a query, for yourself or for the workspace.",
       "method": "POST",
       "operation_id": "v1_saved_query_create_api_v1_queries_saved_post",
       "path": "/api/v1/queries/saved",
@@ -2553,7 +2575,7 @@
     },
     {
       "deprecated": false,
-      "description": "Delete a saved query.",
+      "description": "Delete a saved query: one of yours, or one of the workspace.",
       "method": "DELETE",
       "operation_id": "v1_saved_query_delete_api_v1_queries_saved__query_id__delete",
       "path": "/api/v1/queries/saved/{query_id}",
@@ -2564,7 +2586,7 @@
     },
     {
       "deprecated": false,
-      "description": "Change a saved query.",
+      "description": "Change a saved query: one of yours, or one of the workspace.",
       "method": "PUT",
       "operation_id": "v1_saved_query_update_api_v1_queries_saved__query_id__put",
       "path": "/api/v1/queries/saved/{query_id}",
@@ -3471,7 +3493,7 @@
       "route": "GET /api/observatory/assets/{asset_id}"
     },
     {
-      "note": "Requires `env`, `job_name`, `partition_set_name` and an idempotency key. A live backfill requires `confirmed: true`.",
+      "note": "Requires `env`, `job_name` and an idempotency key. A live backfill requires `confirmed: true`.",
       "replacements": [
         "POST /api/v1/assets/{asset_id}/backfill"
       ],

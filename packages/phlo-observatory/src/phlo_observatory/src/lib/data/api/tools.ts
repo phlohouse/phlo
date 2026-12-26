@@ -20,8 +20,12 @@ const toolSchema = z.object({
   in_container: z.boolean(),
   // Why it is no use in this lakehouse, if it is not.
   no_use: z.string().nullable(),
+  // The stacks to move to for one that is no use here.
+  works_on: z.array(z.string()),
   support: z.string().nullable(),
   port: z.number().nullable(),
+  // It has a web page of its own, also while it has no port yet.
+  web_page: z.boolean(),
   page: z.string().nullable(),
 })
 export type Tool = z.infer<typeof toolSchema>

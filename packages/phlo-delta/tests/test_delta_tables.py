@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -85,3 +86,26 @@ def test_the_size_and_schema_of_a_table(tmp_path: Path) -> None:
     stats = tables.get_table_stats("raw.t")
     assert (stats["file_count"], stats["total_size_bytes"]) == (1, data.stat().st_size)
     assert helpers.load_table_schema("raw.t") == SCHEMA
+
+
+@pytest.mark.parametrize("write", ["append", "merge", "overwrite"])
+def test_a_decimal_column_keeps_every_digit_or_refuses_the_value(
+    tmp_path: Path, write: str
+) -> None:
+    tables.ensure_table("raw.t", pa.schema([("id", pa.int64()), ("price", pa.decimal128(10, 2))]))
+
+    def load(price: Any) -> None:
+        path = _file(tmp_path, {"id": [1], "price": price})
+        if write == "merge":
+            tables.merge_to_table("raw.t", path, "id")
+        else:
+            {"append": tables.append_to_table, "overwrite": tables.overwrite_table}[write](
+                "raw.t", path
+            )
+
+    for lost in (pa.array([Decimal("1.005")], pa.decimal128(38, 9)), [1.005], [123456789]):
+        with pytest.raises(ValueError, match=r"Unsafe cast for raw\.t\.price"):
+            load(lost)
+    assert _rows(tmp_path, "t") == []
+    load(pa.array([Decimal("19.99")], pa.decimal128(38, 9)))
+    assert _rows(tmp_path, "t") == [{"id": 1, "price": Decimal("19.99")}]

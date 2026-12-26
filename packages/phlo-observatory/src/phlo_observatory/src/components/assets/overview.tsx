@@ -103,7 +103,7 @@ export const unknownTable =
 function Rows({ asset, about, parts, env }: OverviewProps) {
   const quiet = !asset.relation
     ? unknownTable
-    : about.table.state === 'never_loaded'
+    : !about.table.updated_at
       ? 'Nothing yet. Its rows show up here once it has loaded.'
       : parts.rows.error
         ? `Its rows could not be read. ${parts.rows.error}`

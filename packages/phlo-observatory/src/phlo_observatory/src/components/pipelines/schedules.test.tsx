@@ -75,5 +75,8 @@ describe('job schedules', () => {
       'I confirm resuming nightly in dev.',
     )
     expect(scheduleActionLabel(nightly)).toBe('Resume nightly')
+    expect(scheduleActionLabel({ ...nightly, id: 'schedule_0_6_*_*_*' })).toBe(
+      'Resume “Every day at 06:00”',
+    )
   })
 })

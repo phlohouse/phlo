@@ -791,6 +791,27 @@ class NessieResource:
             return str(recorded[0])
         return None
 
+    def was_published(self, ref: str, *, source_hash: str, since_hash: str) -> bool | None:
+        """Say whether ``ref`` published a pinned source after ``since_hash``.
+
+        Reads the history of ``ref`` back to ``since_hash``. True when a commit
+        there is the source or the publication commit that names it; False when
+        every commit since is something else; None when ``since_hash`` is not in
+        the history, so nothing is proven.
+        """
+        for entry in self._paged(f"/api/v2/trees/{ref_segment(ref)}/history", "logEntries", {}):
+            meta = entry.get("commitMeta") or {}
+            commit = meta.get("hash")
+            if commit == source_hash:
+                return True
+            recorded = (meta.get("allProperties") or {}).get(PUBLISHED_SOURCE_PROPERTY)
+            parents = meta.get("parentCommitHashes") or []
+            if recorded == [source_hash] and parents[1:] == recorded:
+                return True
+            if commit == since_hash:
+                return False
+        return None
+
     def _has_ancestor(self, source: str, tip: str, ancestor: str) -> bool:
         """Prove first-parent ancestry from immutable hashes, not mutable HEAD."""
         token = None

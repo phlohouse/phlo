@@ -17,9 +17,11 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
         monkeypatch.setattr(
             incidents,
             "get_request_principal",
-            lambda request: SimpleNamespace(subject=subject["value"]),
+            lambda request: SimpleNamespace(
+                subject=subject["value"], email=f"{subject['value']}@example.com"
+            ),
         )
-        monkeypatch.setattr(notifications, "_visible", lambda request, env, incident_id: True)
+        monkeypatch.setattr(notifications, "_visible", lambda request, incident_id: True)
         incidents.initialize_incidents()
         incidents.initialize_incidents()
         with incidents._transaction() as connection, connection.cursor() as cur:
@@ -81,10 +83,10 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
 def test_notification_backlog_keysets_unread_filter_and_denied_scan_continuation(monkeypatch):
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
-        actor = SimpleNamespace(subject="alice")
+        actor = SimpleNamespace(subject="alice", email="alice@example.com")
         monkeypatch.setattr(incidents, "get_request_principal", lambda request: actor)
         monkeypatch.setattr(
-            notifications, "_visible", lambda request, env, incident_id: incident_id != "hidden"
+            notifications, "_visible", lambda request, incident_id: incident_id != "hidden"
         )
         incidents.initialize_incidents()
         with incidents._transaction() as connection, connection.cursor() as cur:

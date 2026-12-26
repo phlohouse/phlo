@@ -6,6 +6,7 @@ import {
   createIncident,
   incidentOperationKey,
 } from '@/lib/data/api/incidents'
+import { isPast } from '@/lib/reasons'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Said } from '@/components/ui/notice'
 import type { ReasonDetail } from '@/lib/data/api/activity'
@@ -45,7 +46,7 @@ export function Owner({
   // Shown until the page has read the incidents again.
   const [taken, setTaken] = React.useState<IncidentRecord>()
   const assets = reason.tables
-    .filter((table) => table.state !== 'recovered')
+    .filter((table) => !isPast(table.state))
     .map((table) => table.asset_id)
   if (!incidents)
     return (

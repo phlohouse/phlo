@@ -10,7 +10,7 @@ That works in the Airflow phlo runs in its stack and in an Airflow a team
 already runs, as long as the project (and ``phlo-airflow``) is installed where
 Airflow parses DAGs and runs tasks. The project is found from
 ``PHLO_PROJECT_PATH`` (else the working directory); its workflows are the
-project's ``workflows`` folder.
+project's ``PHLO_WORKFLOWS_PATH`` folder (``workflows`` when it is not set).
 """
 
 from __future__ import annotations

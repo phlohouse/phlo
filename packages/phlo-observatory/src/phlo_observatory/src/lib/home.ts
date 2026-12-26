@@ -9,6 +9,7 @@ export type Problem = {
   /** How many tables and exported files it stops, and how many of those are files. */
   stopped: number
   files: number
+  teams: FailureReason['teams']
   jobs: FailureReason['jobs']
 }
 
@@ -29,6 +30,7 @@ export function homeView(activity: Activity, teams: Array<string> | null) {
         reason,
         stopped: ours.reduce((sofar, row) => sofar + row.count, 0),
         files: ours.reduce((sofar, row) => sofar + row.files, 0),
+        teams: ours,
         // No team is known for a job that builds no table.
         jobs: teams ? [] : standingJobs(reason),
       }

@@ -307,7 +307,8 @@ def test_report_owner_rejects_late_writes_without_erasing_receipts(
     assert report["status"] == "promoted"
     assert report["publication_state"] == "promoted"
     assert report["cleanup_state"] == "cleanup_complete"
-    assert report["version"] == 4
+    # The last write said nothing new, so it left no further version.
+    assert report["version"] == 3
 
 
 @pytest.mark.parametrize(
@@ -1334,6 +1335,8 @@ def test_wap_merge_failure_preserves_successful_dagster_run_status(
         "main-h1",
         "branch-h1",
         retry_target,
+        "branch-h1",
+        retry_target,
     ]
     catalog.merge_branch.return_value = False
     store = SQLiteRunEvidenceStore(":memory:")
@@ -1348,6 +1351,9 @@ def test_wap_merge_failure_preserves_successful_dagster_run_status(
     context = MagicMock(instance=instance, cursor=None, evaluation_time=datetime.now(UTC))
 
     wap_auto_promotion_sensor._raw_fn(context)
+    # It is tried again on the next pass, so nobody who waits is told it failed.
+    assert WapEvidence(tmp_path).read_report(run_id)["status"] == "promotion_pending"
+    wap_auto_promotion_sensor._raw_fn(context)
     wap_auto_promotion_sensor._raw_fn(context)
 
     run_row = store.get_run("project-merge-failure", run_id)
@@ -1358,7 +1364,7 @@ def test_wap_merge_failure_preserves_successful_dagster_run_status(
         store.list_catalog_changes("project-merge-failure", run_id, attempt=1)[0]["merge_outcome"]
         == "failed"
     )
-    assert catalog.merge_branch.call_count == (2 if retry_target == "main-h1" else 1)
+    assert catalog.merge_branch.call_count == (3 if retry_target == "main-h1" else 1)
     catalog.delete_branch.assert_not_called()
     report = json.loads((tmp_path / ".phlo" / "wap-reports" / f"{run_id}.json").read_text())
     assert report["status"] == (
@@ -1420,6 +1426,9 @@ def test_wap_cleanup_uses_authoritative_terminated_run_status(monkeypatch, tmp_p
     )
     _write_launch_manifest(
         logical_run_id, dagster_run.run_id, branch_name, project_id="project-cleanup", attempt=2
+    )
+    write_wap_report(
+        logical_run_id, status="promotion_blocked", failure_reason="asset_checks_failed"
     )
     instance = MagicMock()
     instance.get_runs.return_value = [dagster_run]
@@ -1537,6 +1546,9 @@ def test_wap_cleanup_deletes_branch_when_exact_tagged_run_is_terminal(monkeypatc
     branch_name = _wap_branch_name(logical_run_id)
     branch = _cleanup_branch(logical_run_id)
     run = _cleanup_run(logical_run_id, physical_run_id, branch_name)
+    write_wap_report(
+        logical_run_id, status="promotion_blocked", failure_reason="asset_checks_failed"
+    )
     instance = MagicMock()
     instance.get_runs.return_value = [run]
     catalog = MagicMock()
@@ -1661,6 +1673,8 @@ def test_wap_cleanup_retains_branch_and_records_gap(
 
     run_a = _cleanup_run(logical_run_id, "dagster-a", branch_name, **_project_args(project_a))
     run_b = _cleanup_run(logical_run_id, "dagster-b", branch_name, **_project_args(project_b))
+    # Neither is the run that the launch registered, which would decide.
+    run_a.run_id = "dagster-c"
     instance = MagicMock()
     instance.get_runs.return_value = [run_a, run_b]
     catalog = MagicMock()
@@ -1694,6 +1708,9 @@ def test_wap_cleanup_deletes_query_catalog_before_branch(monkeypatch, tmp_path):
     branch_name = _wap_branch_name(logical_run_id)
     branch = _cleanup_branch(logical_run_id)
     run = _cleanup_run(logical_run_id, physical_run_id, branch_name)
+    write_wap_report(
+        logical_run_id, status="promotion_blocked", failure_reason="asset_checks_failed"
+    )
     instance = MagicMock()
     instance.get_runs.return_value = [run]
     catalog = MagicMock()
@@ -2244,7 +2261,7 @@ def test_discard_waits_for_a_run_still_going_and_refuses_published_runs(monkeypa
         )
         is None
     )
-    with pytest.raises(DiscardError, match="has not ended unpublished"):
+    with pytest.raises(DiscardError, match="still going"):
         write_wap_report("logical-held", status="launched")
         request_discard(tmp_path, "logical-held", actor="local:me")
 

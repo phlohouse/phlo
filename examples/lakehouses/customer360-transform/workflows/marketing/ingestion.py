@@ -55,7 +55,7 @@ def read_consent_events(marketing_dir: Path = MARKETING_DIR) -> list[dict[str, o
         Consumer(name="identity-resolution", usage="address variants per identity"),
         Consumer(name="lifecycle-team", usage="audience segmentation"),
     ],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def marketing_contacts(partition_date: str) -> object:
     """Merge the contacts reference; one row per captured address."""
@@ -85,7 +85,7 @@ def marketing_contacts(partition_date: str) -> object:
         Consumer(name="consent-safe-products", usage="current consent state per identity"),
         Consumer(name="privacy-office", usage="grant and revocation audit trail"),
     ],
-    sla=SLA(freshness_hours=48, quality_threshold=1.0, notify=["privacy-office"]),
+    sla=SLA(freshness_hours=48),
 )
 def consent_events(partition_date: str) -> object:
     """Merge consent history; latest occurred_at wins downstream."""

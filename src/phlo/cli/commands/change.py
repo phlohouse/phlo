@@ -280,7 +280,7 @@ def live_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> No
     if not yes and not output_json:
         click.echo("Files:  " + ", ".join(file.path for file in change.files))
         click.echo("Builds: " + ("nothing now" if no_build or not assets else ", ".join(assets)))
-    confirm_action(f"Put {change.id} live?", yes=yes or output_json, abort=True)
+    confirm_action(f"Put {change.id} live?", yes=yes, abort=True)
     # The files may have changed while the project was checked or the question was open.
     live.check_ready(root, change, review_required=required)
     outcome = live.put_live(root, change, by=_who(root))
@@ -317,7 +317,7 @@ def undo_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> No
     outcome = live.check_undo(root, records.outcome(root, change_id), change_id)
     if not yes and not output_json:
         click.echo("Files: " + ", ".join(file.path for file in outcome.live.files))
-    confirm_action(f"Undo {change_id}?", yes=yes or output_json, abort=True)
+    confirm_action(f"Undo {change_id}?", yes=yes, abort=True)
     outcome = live.undo(root, live.check_undo(root, outcome, change_id), by=_who(root))
     step = outcome.undone
     if step is None:

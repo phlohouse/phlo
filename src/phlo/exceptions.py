@@ -98,28 +98,12 @@ class PhloErrorCode(Enum):
 
     # Discovery and Configuration Errors (PHLO-001 to PHLO-099)
     ASSET_NOT_DISCOVERED = "PHLO-001"
-    SCHEMA_MISMATCH = "PHLO-002"
-    INVALID_CRON = "PHLO-003"
-    VALIDATION_FAILED = "PHLO-004"
     MISSING_SCHEMA = "PHLO-005"
 
     # Runtime and Integration Errors (PHLO-006 to PHLO-008)
     INGESTION_FAILED = "PHLO-006"
     TABLE_NOT_FOUND = "PHLO-007"
     INFRASTRUCTURE_ERROR = "PHLO-008"
-
-    # Schema and Type Errors (PHLO-200 to PHLO-299)
-    SCHEMA_CONVERSION_ERROR = "PHLO-200"
-    TYPE_CONVERSION_ERROR = "PHLO-201"
-
-    # DLT Errors (PHLO-300 to PHLO-399)
-    DLT_PIPELINE_FAILED = "PHLO-300"
-    DLT_SOURCE_ERROR = "PHLO-301"
-
-    # Iceberg Errors (PHLO-400 to PHLO-499)
-    ICEBERG_CATALOG_ERROR = "PHLO-400"
-    ICEBERG_TABLE_ERROR = "PHLO-401"
-    ICEBERG_WRITE_ERROR = "PHLO-402"
 
 
 class PhloError(Exception):
@@ -135,7 +119,7 @@ class PhloError(Exception):
     Example:
         raise PhloError(
             message="unique_key 'observation_id' not found in schema",
-            code=PhloErrorCode.SCHEMA_MISMATCH,
+            code=PhloErrorCode.MISSING_SCHEMA,
             suggestions=[
                 "Check that unique_key matches a field in validation_schema",
                 "Available fields: id, city, temperature, timestamp",
@@ -207,24 +191,6 @@ class PhloDiscoveryError(PhloError):
         super().__init__(
             message=message,
             code=PhloErrorCode.ASSET_NOT_DISCOVERED,
-            suggestions=suggestions,
-            cause=cause,
-        )
-
-
-class PhloValidationError(PhloError):
-    """Raised when data validation fails."""
-
-    def __init__(
-        self,
-        message: str,
-        suggestions: list[str] | None = None,
-        cause: Exception | None = None,
-    ):
-        """Initialize a validation error."""
-        super().__init__(
-            message=message,
-            code=PhloErrorCode.VALIDATION_FAILED,
             suggestions=suggestions,
             cause=cause,
         )
@@ -307,54 +273,6 @@ class PhloCapabilitySetupError(PhloError):
         super().__init__(
             message=message,
             code=PhloErrorCode.INFRASTRUCTURE_ERROR,
-            suggestions=suggestions,
-            cause=cause,
-        )
-
-
-class SchemaConversionError(PhloError):
-    """Raised when Pandera schema cannot be converted to PyIceberg."""
-
-    def __init__(self, message: str, suggestions: list[str] | None = None):
-        """Initialize a schema conversion error."""
-        super().__init__(
-            message=message,
-            code=PhloErrorCode.SCHEMA_CONVERSION_ERROR,
-            suggestions=suggestions,
-        )
-
-
-class DLTPipelineError(PhloError):
-    """Raised when DLT pipeline execution fails."""
-
-    def __init__(
-        self,
-        message: str,
-        suggestions: list[str] | None = None,
-        cause: Exception | None = None,
-    ):
-        """Initialize a DLT pipeline error."""
-        super().__init__(
-            message=message,
-            code=PhloErrorCode.DLT_PIPELINE_FAILED,
-            suggestions=suggestions,
-            cause=cause,
-        )
-
-
-class IcebergCatalogError(PhloError):
-    """Raised when Iceberg catalog operations fail."""
-
-    def __init__(
-        self,
-        message: str,
-        suggestions: list[str] | None = None,
-        cause: Exception | None = None,
-    ):
-        """Initialize an Iceberg catalog error."""
-        super().__init__(
-            message=message,
-            code=PhloErrorCode.ICEBERG_CATALOG_ERROR,
             suggestions=suggestions,
             cause=cause,
         )
@@ -565,7 +483,6 @@ def _is_lasting(error: BaseException) -> bool:
             error,
             (
                 NonRetryableError,
-                PhloValidationError,
                 PhloConfigError,
                 *_DETERMINISTIC_ERRORS,
                 *_LASTING_OS_ERRORS,

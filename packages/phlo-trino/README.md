@@ -19,7 +19,6 @@ phlo plugin install trino
 | Variable        | Default   | Description     |
 | --------------- | --------- | --------------- |
 | `TRINO_PORT`    | `10005`   | Trino HTTP host port |
-| `TRINO_VERSION` | `467`     | Trino version   |
 | `TRINO_HOST`    | `trino`   | Trino hostname  |
 | `TRINO_CATALOG` | `iceberg` | Default catalog |
 

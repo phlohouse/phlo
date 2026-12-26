@@ -44,6 +44,7 @@ from phlo.operations.parquet_validation import (
     align_datetime_series,
     contract_frames,
     evaluate_parquet_contract,
+    with_exact_decimals,
 )
 
 if TYPE_CHECKING:
@@ -394,6 +395,11 @@ def _holding_empty_values(df: pd.DataFrame, schema: Any) -> tuple[pd.DataFrame, 
     )
 
 
+def _as_stored(df: pd.DataFrame, schema: Any) -> tuple[pd.DataFrame, Any]:
+    """The frame and contract as the check reads them; never changes ``df``."""
+    return _holding_empty_values(*with_exact_decimals(_frame_for_contract(df, schema), schema))
+
+
 def _frame_for_contract(df: pd.DataFrame, schema: Any) -> pd.DataFrame:
     """``df`` with missing nullable columns added and datetime text parsed; never changes ``df``."""
     missing_nullable = [
@@ -459,7 +465,7 @@ def reject_failing_rows(
         parquet_paths, schema_class=schema_class, mode=mode, batch_size=batch_size
     ):
         contract = schema_class.to_schema()
-        validated, contract = _holding_empty_values(_frame_for_contract(frame, contract), contract)
+        validated, contract = _as_stored(frame, contract)
         try:
             contract.validate(validated, lazy=True)
         except _pandera_schema_errors() as err:
@@ -561,7 +567,7 @@ def evaluate_pandera_contract(
 
     """
     schema = schema_class.to_schema()
-    validated_df, schema = _holding_empty_values(_frame_for_contract(df, schema), schema)
+    validated_df, schema = _as_stored(df, schema)
     try:
         schema.validate(validated_df, lazy=True)
     except _pandera_schema_errors() as err:

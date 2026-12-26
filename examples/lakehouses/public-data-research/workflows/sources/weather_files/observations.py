@@ -76,7 +76,7 @@ def read_observations(partition_date: str, weather_dir: Path = WEATHER_DIR) -> p
         Consumer(name="research", usage="monthly climate indicators"),
         Consumer(name="operations", usage="station coverage monitoring"),
     ],
-    sla=SLA(freshness_hours=800, quality_threshold=1.0),
+    sla=SLA(freshness_hours=800),
 )
 def weather_observations(partition_date: str) -> object:
     """Merge one month of archived observations on the natural key."""

@@ -64,7 +64,6 @@ def _plan_content_aware(
                     change_type="create",
                     backend=compiler.backend_name,
                     artifact=artifact,
-                    revert_id=compiler._generate_revert_id(),
                 )
             )
     for name, artifact in current_by_name.items():

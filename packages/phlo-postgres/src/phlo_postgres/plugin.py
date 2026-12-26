@@ -25,6 +25,7 @@ from phlo.capabilities import (
     BackendReadinessSpec,
     CapabilitySupport,
     CoordinationLockSpec,
+    DatasetEvidenceSourceSpec,
     DatasetStateStoreSpec,
     ExportDestinationSpec,
     GovernanceBackendSpec,
@@ -43,6 +44,7 @@ from phlo.plugins import (
 )
 
 from phlo_postgres.coordination import get_coordination_locks, get_operation_control_stores
+from phlo_postgres.dataset_evidence import get_dataset_evidence_sources
 from phlo_postgres.dataset_state_store import get_dataset_state_stores
 from phlo_postgres.publish_target import PostgresPublishTarget
 from phlo_postgres.resource import PostgresResource
@@ -256,6 +258,10 @@ class PostgresResourceProvider(ResourceProviderPlugin):
         package.
         """
         return get_dataset_state_stores()
+
+    def get_dataset_evidence_sources(self) -> list[DatasetEvidenceSourceSpec]:
+        """Return the check results that this database keeps for each table."""
+        return get_dataset_evidence_sources()
 
     def get_coordination_locks(self) -> list[CoordinationLockSpec]:
         """Return the PostgreSQL ``coordination_lock`` capability spec."""

@@ -116,6 +116,7 @@ class Lakehouse:
         *,
         failed: str = "",
         assets: tuple[tuple[str, ...], ...] | None = None,
+        day: str = "",
     ) -> None:
         """Place a run of ``asset``; ``assets`` is what the orchestrator says it is for."""
         at = NOW - timedelta(minutes=minutes_ago)
@@ -127,6 +128,11 @@ class Lakehouse:
                 started_at=at,
                 ended_at=at + timedelta(seconds=1),
                 assets=((asset,),) if assets is None else assets,
+                tags={
+                    "phlo/ref": "main",
+                    "environment": "prod",
+                    **({"phlo/partition": day} if day else {}),
+                },
             )
         )
         if failed:
@@ -222,8 +228,8 @@ def test_one_source_that_is_down_is_one_reason(lakehouse) -> None:
         ("The column clicks is missing", 1, 1),
     ]
     assert found["reasons"][0]["teams"] == [
-        {"team": "shop", "count": 3, "files": 0},
-        {"team": "finance", "count": 1, "files": 0},
+        {"team": "shop", "count": 3, "files": 0, "names": ["shop_0", "shop_1", "shop_2"]},
+        {"team": "finance", "count": 1, "files": 0, "names": ["finance_0"]},
     ]
     assert found["tables"]["stopped"] == 5
     assert found["complete"] is True
@@ -243,6 +249,78 @@ def test_a_table_that_loaded_since_is_not_held_up_any_more(lakehouse) -> None:
         "shop_1": "failed",
     }
     assert detail["retry_run_ids"] == ["s1"]
+
+
+def _by_day(house: Lakehouse) -> None:
+    """Have every table load one day at a time."""
+    listed = house.list_assets
+
+    async def daily() -> list[OrchestratorAsset]:
+        return [replace(asset, partition_kind="daily") for asset in await listed()]
+
+    house.model.list_assets = daily
+
+
+def test_another_day_does_not_make_up_for_a_failed_one(lakehouse) -> None:
+    http, house = lakehouse
+    _by_day(house)
+    for number, day in enumerate(("2025-03-10", "2025-03-11", "2025-03-12")):
+        house.ran(f"bad{number}", "shop_0", 50, failed=DOWN.format("0"), day=day)
+    house.ran("other-day", "shop_0", 30, day="2025-03-09")
+    house.ran("made-up-for", "shop_0", 20, day="2025-03-11")
+
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["recovered_count"]) == (1, 0)
+    assert (reason["missing"], reason["missing_count"]) == (["2025-03-10", "2025-03-12"], 2)
+    detail = _get(http, f"run-activity/reasons/{reason['id']}")
+    assert detail["retry_run_ids"] == ["bad0", "bad2"]
+    assert detail["tables"][0]["missing"] == [
+        {"partition": "2025-03-10", "run_id": "bad0"},
+        {"partition": "2025-03-12", "run_id": "bad2"},
+    ]
+
+    house.ran("bad0-again", "shop_0", 10, day="2025-03-10")
+    house.ran("bad2-again", "shop_0", 10, day="2025-03-12")
+    activity.forget()
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["recovered_count"]) == (0, 1)
+    assert reason["missing"] == []
+
+
+def test_failing_for_another_reason_is_not_working_again(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("down", "shop_0", 40, failed=DOWN.format("0"))
+    house.ran("column", "shop_0", 30, failed="column clicks is missing")
+
+    def counts() -> dict[str, tuple[int, int, int]]:
+        return {
+            reason["title"]: (
+                reason["stopped_count"],
+                reason["replaced_count"],
+                reason["recovered_count"],
+            )
+            for reason in _get(http, "run-activity")["reasons"]
+        }
+
+    assert counts() == {
+        "shop-db did not answer": (0, 1, 0),
+        "The column clicks is missing": (1, 0, 0),
+    }
+    activity.forget()
+    house.ran("good", "shop_0", 10)
+    assert counts() == {
+        "shop-db did not answer": (0, 0, 1),
+        "The column clicks is missing": (0, 0, 1),
+    }
+
+
+def test_a_table_that_failed_again_is_not_being_loaded_while_its_run_goes_on(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("bad", "shop_0", 30, failed=DOWN.format("0"))
+    house.ran("on", "shop_0", 5, failed=DOWN.format("0"), assets=(("shop_0",), ("shop_1",)))
+    house.runs[-1] = replace(house.runs[-1], status="STARTED", ended_at=None)
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["stopped_count"], reason["retrying_count"]) == (1, 0)
 
 
 def test_what_is_no_longer_in_the_project_is_not_held_up(lakehouse) -> None:
@@ -538,6 +616,47 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
     assert _get(http, "run-activity/logs?hours=6&team=finance")["entries"] == []
 
 
+def test_an_error_that_a_run_got_over_is_unusual_and_every_count_follows_the_filters(
+    lakehouse,
+) -> None:
+    http, house = lakehouse
+    house.ran("fine", "shop_0", 30)
+    _log(house, "fine", 30, [("error", "could not tell the catalog"), ("info", "all is well")])
+    house.ran("broke", "shop_1", 20, failed=DOWN.format(1))
+    _log(house, "broke", 20, [("error", "gave up")])
+    found = _get(http, "run-activity/logs?hours=6")
+    said = {(item["kind"], item["text"]) for item in found["unusual"] if item["kind"] == "error"}
+    assert said == {("error", "could not tell the catalog")}
+    everything = found["lines"]
+    one = _get(http, "run-activity/logs?hours=6&q=catalog")
+    assert (one["lines"], everything > 1) == (1, True)
+    assert sum(bucket["errors"] for bucket in one["buckets"]) == 1
+    assert _get(http, "run-activity/logs?hours=6&q=nothing-says-this")["lines"] == 0
+
+
+def test_a_search_counts_every_line_a_service_wrote() -> None:
+    at = datetime(2026, 1, 1, tzinfo=UTC)
+    entry = v1_activity_logs.LogEntry(
+        at=at,
+        first_at=at,
+        level="error",
+        origin="service",
+        source="trino",
+        source_count=1,
+        text="Connection refused",
+        count=40,
+        run_id=None,
+        teams=[],
+    )
+    said = v1_activity_logs._Said([], [entry], {"trino": Counter({at: 900})})
+
+    found = v1_activity_logs._narrowed(
+        said, None, needle="refused", team=None, service=None, problems=False
+    )
+
+    assert found.written == {"trino": Counter({at: 40})}
+
+
 def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -> None:
     http, house = lakehouse
     phlo = house.root.parents[1]
@@ -549,8 +668,27 @@ def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -
     assert (found["file_lines"][0], found["file_lines"][-1]) == ("ready", "waiting")
     assert "hunter2" not in str(found)
     assert found["services"] == ["worker"]
+    # The file says nothing about when, so nothing is drawn over time.
+    assert (found["lines"], found["buckets"]) == (len(found["file_lines"]), [])
     assert _get(http, "run-activity/logs?service=worker&limit=1")["file_lines"] == ["waiting"]
     assert _get(http, "run-activity/logs?service=other")["file_lines"] == []
+
+
+def test_a_warning_in_the_file_of_a_process_is_a_problem(lakehouse) -> None:
+    http, house = lakehouse
+    phlo = house.root.parents[1]
+    (phlo / "native-processes.json").write_text(json.dumps({"worker": {"pid": 1}}))
+    (phlo / "native-logs").mkdir()
+    now = datetime.now(UTC)
+    stamps = [f"{now - timedelta(minutes=ago):%Y-%m-%d %H:%M:%S} UTC" for ago in (3000, 9, 4)]
+    (phlo / "native-logs" / "worker.log").write_text(
+        "".join(f"{stamp} WARNING killed (signal 9)\n" for stamp in stamps)
+        + f"{stamps[-1]} ready\nWARNING without a time\n"
+    )
+    [seen] = _get(http, "run-activity/logs?level=problems")["entries"]
+    assert (seen["source"], seen["level"], seen["count"]) == ("worker", "warning", 2)
+    assert seen["text"].endswith("WARNING killed (signal 9)")
+    assert len(_get(http, "run-activity/logs?service=worker")["file_lines"]) == 5
 
 
 def test_the_journal_of_another_environment_is_not_shown(lakehouse) -> None:

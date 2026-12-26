@@ -51,7 +51,7 @@ def read_demographics_year(
     add_metadata_columns=True,
     owner="demographics-ops",
     consumers=[Consumer(name="research", usage="denominators for regional rollups")],
-    sla=SLA(freshness_hours=8800, quality_threshold=1.0),
+    sla=SLA(freshness_hours=8800),
 )
 def region_demographics(partition_date: str) -> object:
     """Merge one census year of regional statistics on the surrogate key."""

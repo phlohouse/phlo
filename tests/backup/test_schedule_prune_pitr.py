@@ -352,6 +352,15 @@ def test_install_replaces_only_this_projects_line(tmp_path: Path) -> None:
     assert schedule.remove(tmp_path, run=table, windows=False) is False
 
 
+def test_a_crontab_that_cannot_be_read_is_not_replaced(tmp_path: Path) -> None:
+    def refused(args, **_: Any) -> subprocess.CompletedProcess[str]:
+        assert args == ["crontab", "-l"], "the user's other jobs would be lost"
+        return subprocess.CompletedProcess(args, 1, "", "user is not allowed to use cron\n")
+
+    with pytest.raises(schedule.ScheduleError, match="not allowed to use cron"):
+        schedule.install(tmp_path, "0 2 * * *", run=refused, windows=False)
+
+
 def test_schedule_that_cannot_run_is_not_recorded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -690,3 +699,13 @@ def test_no_archiving_service_means_no_recovery(tmp_path: Path) -> None:
     stack = _ModelStack(tmp_path, StackModel({"postgres": ServiceSpec("postgres", "pg")}, {}))
     with pytest.raises(pitr.PitrError, match="phlo backup pitr enable"):
         recovery._declared_service(stack, None)
+
+
+def test_a_computer_without_cron_says_so_before_anyone_fills_in_a_time(tmp_path) -> None:
+    def no_crontab(*_args, **_kwargs):
+        raise FileNotFoundError("crontab")
+
+    found = schedule.installed(tmp_path, run=no_crontab, windows=False)
+
+    assert found.entry is None
+    assert "no cron" in (found.why_not or "")

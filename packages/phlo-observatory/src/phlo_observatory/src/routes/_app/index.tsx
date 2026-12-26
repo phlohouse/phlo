@@ -8,7 +8,7 @@ import { getWapRuns } from '@/lib/data/api/branches'
 import { getHostJobs, getHostServices } from '@/lib/data/api/host'
 import { homeTitle, homeView } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
-import { isRetrying, isStanding, overWords } from '@/lib/reasons'
+import { isRetrying, isStanding, missingWords, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
 import { servicesNow, troubled } from '@/lib/services'
 import { linesOf, runningShort } from '@/lib/system-health'
@@ -563,7 +563,7 @@ function Over({
         {reasons.map((reason) => (
           <PickLine
             key={reason.id}
-            mark={<StateMark tone="ok" />}
+            mark={<StateMark tone={reason.replaced_count ? 'warn' : 'ok'} />}
             title={reason.title}
             when={ago(reason.last_failed_at, now)}
             {...line(`reason:${reason.id}`)}
@@ -577,7 +577,7 @@ function Over({
 }
 
 function ProblemLine({
-  problem: { reason, stopped, files, jobs },
+  problem: { reason, stopped, files, teams, jobs },
   activity,
   zone,
   ...line
@@ -585,7 +585,7 @@ function ProblemLine({
   const now = activity.observed_at
   const what = [
     stopped
-      ? `${stoppedTables(reason, stopped, files)} ${are(stopped)} behind`
+      ? `${stoppedTables(reason, stopped, files, teams)} ${are(stopped)} behind`
       : '',
     jobs.length ? `${counted(jobs.length, 'job')} stopped` : '',
   ].filter(Boolean)
@@ -608,6 +608,9 @@ function ProblemLine({
     >
       {what.join(', ')}. {counted(reason.run_count, 'run')} failed since{' '}
       {moment(reason.first_failed_at, zone, now)}.
+      {reason.missing_count && stopped === reason.stopped_count
+        ? ` Still missing: ${missingWords(reason)}.`
+        : ''}
     </PickLine>
   )
 }

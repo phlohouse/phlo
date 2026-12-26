@@ -39,15 +39,10 @@ def test_serialize_consumers_emits_plain_dicts() -> None:
 
 def test_serialize_sla_emits_plain_dict_or_none() -> None:
     """serialize_sla should preserve field values and handle missing SLA."""
-    sla = SLA(freshness_hours=24, quality_threshold=0.95, max_failures=2, notify=["#alerts"])
+    sla = SLA(freshness_hours=24)
 
     assert serialize_sla(None) is None
-    assert serialize_sla(sla) == {
-        "freshness_hours": 24,
-        "quality_threshold": 0.95,
-        "max_failures": 2,
-        "notify": ["#alerts"],
-    }
+    assert serialize_sla(sla) == {"freshness_hours": 24}
 
 
 def test_explicit_sla_reference_is_json_safe_and_preserves_instant() -> None:

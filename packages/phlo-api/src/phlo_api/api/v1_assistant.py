@@ -392,6 +392,7 @@ async def _begin(
                 "provider": who.name,
                 "model": who.model,
             },
+            seal=False,
         )
         return ask
 

@@ -6,11 +6,13 @@ import sys
 from types import ModuleType, SimpleNamespace
 
 import pytest
+from phlo.capabilities.interfaces import SourceOffsetRange
 from phlo.capabilities.registry import CapabilityRegistry
 from phlo.capabilities.specs import ResourceSpec
 from phlo.exceptions import PhloConfigError
 
 from phlo_kafka import checkpoints, hooks
+from phlo_kafka import resource as kafka_resource
 from phlo_kafka.resource import KafkaResource
 from phlo_kafka.settings import KafkaSettings
 
@@ -26,6 +28,8 @@ class _Admin:
         if self.fail:
             raise RuntimeError("broker down")
         return SimpleNamespace(topics=self.topics)
+
+    def poll(self, timeout=None): ...
 
     def create_topics(self, new_topics):
         self.created.extend(new_topics)
@@ -65,7 +69,11 @@ def confluent(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
 def test_health_check_uses_the_admin_client(confluent) -> None:
     assert KafkaResource("broker:9092").health_check() is True
-    assert confluent.admins[0].config == {"bootstrap.servers": "broker:9092"}
+    config = confluent.admins[0].config
+    assert (config["bootstrap.servers"], config["security.protocol"]) == (
+        "broker:9092",
+        "PLAINTEXT",
+    )
 
 
 def test_health_check_reports_an_unreachable_broker(confluent) -> None:
@@ -81,6 +89,8 @@ def test_consume_fails_when_the_broker_does_not_answer(confluent) -> None:
 
         def list_topics(self, timeout=None):
             raise RuntimeError("Local: Broker transport failure")
+
+        def poll(self, timeout=None): ...
 
         def subscribe(self, topics):
             pass
@@ -149,11 +159,108 @@ def test_the_checkpoint_store_is_the_registered_resource(monkeypatch: pytest.Mon
     assert checkpoints.resolve_checkpoint_store() is store
 
 
-def test_a_missing_checkpoint_store_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_without_a_registered_store_checkpoints_stay_in_the_project(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
     monkeypatch.setattr(checkpoints, "get_capability_registry", lambda: CapabilityRegistry())
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    batch = [SourceOffsetRange("orders", 0, 5, 9)]
 
-    with pytest.raises(PhloConfigError, match="checkpoint store"):
+    def claim():
+        return checkpoints.resolve_checkpoint_store().claim(
+            source_id="s", target_table="raw.t", ranges=batch, idempotency_key="k"
+        )
+
+    first = claim()
+    store = checkpoints.resolve_checkpoint_store()
+    store.fail(checkpoint_id=first.checkpoint_id, reason="stage failed")
+    assert claim().failure_reason == "stage failed"
+    with pytest.raises(ValueError, match="no audited snapshot"):
+        store.commit(checkpoint_id=first.checkpoint_id)
+    store.record_snapshot(checkpoint_id=first.checkpoint_id, snapshot_id="17")
+    assert [item.snapshot_id for item in store.list_open(source_id="s")] == ["17"]
+    store.commit(checkpoint_id=first.checkpoint_id)
+
+    again = claim()
+    assert (again.checkpoint_id, again.status, again.ranges) == (
+        first.checkpoint_id,
+        "committed",
+        tuple(batch),
+    )
+    assert store.latest_committed(source_id="s", target_table="raw.t") == again
+    assert store.find_by_idempotency_key(idempotency_key="k") == again
+    assert store.list_open(source_id="s") == []
+    assert (tmp_path / ".phlo/state/kafka/checkpoints.sqlite").is_file()
+    with pytest.raises(ValueError, match="not open"):
+        store.fail(checkpoint_id=first.checkpoint_id, reason="late")
+
+
+def test_a_checkpoint_resource_of_another_kind_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    registry = CapabilityRegistry()
+    registry.register("resource", ResourceSpec(name="ingestion_checkpoints", resource=object()))
+    monkeypatch.setattr(checkpoints, "get_capability_registry", lambda: registry)
+
+    with pytest.raises(PhloConfigError, match="no ingestion checkpoint store"):
         checkpoints.resolve_checkpoint_store()
+
+
+def test_an_outside_broker_gets_the_name_password_and_certificate(tmp_path) -> None:
+    (tmp_path / "ca.pem").write_text("certificate")
+    settings = KafkaSettings(
+        kafka_bootstrap_servers="a.example:9093,b.example:9093",
+        kafka_security_protocol="SASL_SSL",
+        kafka_sasl_mechanism="SCRAM-SHA-512",
+        kafka_sasl_username="phlo",
+        kafka_sasl_password="pw",
+        kafka_ssl_ca_location=str(tmp_path / "ca.pem"),
+    )
+    assert settings.client_config() == {
+        "bootstrap.servers": "a.example:9093,b.example:9093",
+        "security.protocol": "SASL_SSL",
+        "sasl.mechanism": "SCRAM-SHA-512",
+        "sasl.username": "phlo",
+        "sasl.password": "pw",
+        "ssl.ca.location": str(tmp_path / "ca.pem"),
+    }
+    assert "pw" not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        ({"kafka_security_protocol": "SASL_SSL", "kafka_sasl_username": "u"}, "is not set"),
+        ({"kafka_sasl_username": "u", "kafka_sasl_password": "p"}, "does not sign in"),
+        ({"kafka_ssl_ca_location": "ca.pem"}, "does not encrypt"),
+        (
+            {"kafka_security_protocol": "SSL", "kafka_ssl_certificate_location": "me.pem"},
+            "Only one of",
+        ),
+        ({"kafka_security_protocol": "SSL", "kafka_ssl_ca_location": "gone.pem"}, "no such file"),
+    ],
+)
+def test_sign_in_settings_that_contradict_each_other_are_refused(values, message) -> None:
+    with pytest.raises(PhloConfigError, match=message):
+        KafkaSettings(**values).client_config()
+
+
+def test_health_check_reports_settings_that_cannot_connect(confluent, monkeypatch) -> None:
+    settings = KafkaSettings(kafka_security_protocol="SASL_SSL")
+    monkeypatch.setattr(kafka_resource, "get_settings", lambda: settings)
+    assert KafkaResource("broker:9092").health_check() is False
+
+
+def test_a_refused_password_is_named(confluent) -> None:
+    class _Refused(_Admin):
+        def list_topics(self, timeout=None):
+            raise RuntimeError("Local: Broker transport failure")
+
+        def poll(self, timeout=None):
+            reason = "SASL authentication error: Authentication failed"
+            self.config["error_cb"](SimpleNamespace(str=lambda: reason))
+
+    sys.modules["confluent_kafka.admin"].AdminClient = _Refused
+    with pytest.raises(RuntimeError, match="did not respond: SASL authentication error"):
+        KafkaResource("broker:9093").topics()
 
 
 class _Message:

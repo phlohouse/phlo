@@ -99,9 +99,6 @@ class IcebergSettings(BaseConfig):
         ),
         description="S3 path for Iceberg warehouse",
     )
-    iceberg_staging_path: str = Field(
-        default="s3://lake/stage", description="S3 path for staging parquet files"
-    )
     iceberg_default_namespace: str = Field(
         default="raw", description="Default namespace/schema for Iceberg tables"
     )
@@ -178,11 +175,6 @@ class IcebergSettings(BaseConfig):
     def warehouse_path(self) -> str:
         """Where Iceberg table data lives."""
         return self._storage_value("iceberg_warehouse_path", self.object_store().warehouse)
-
-    @property
-    def staging_path(self) -> str:
-        """Where parquet files are staged before a commit."""
-        return self._storage_value("iceberg_staging_path", self.object_store().stage)
 
     @property
     def s3_endpoint(self) -> str:

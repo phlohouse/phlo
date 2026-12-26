@@ -657,14 +657,11 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(
     )
     result = CliRunner().invoke(init_cmd, ["--no-dev", "--profile", "api"])
     assert result.exit_code == 0, result.output
-    # What an earlier release generated: every request signed in as dev_user.
+    # A stack without sign-in: every request is dev_user.
     config_file = tmp_path / "phlo.yaml"
     config = yaml.safe_load(config_file.read_text())
     config["authentication"] = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
-    config.setdefault("services", {})["phlo-api"] = {
-        "enabled": True,
-        "environment": {"PHLO_AUTH_DEV_MODE": "true", "PHLO_AUTHENTICATION_PROVIDER": "static"},
-    }
+    config.setdefault("services", {})["phlo-api"] = {"enabled": True}
     config["services"]["observatory"] = {"enabled": True}
     config_file.write_text(yaml.safe_dump(config))
     # Releases up to 0.21 had them in .phlo.
@@ -696,9 +693,6 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(
 
     active = yaml.safe_load(config_file.read_text())
     assert active["authentication"] == {"provider": "jwt"}
-    api_environment = active["services"]["phlo-api"]["environment"]
-    assert "PHLO_AUTH_DEV_MODE" not in api_environment
-    assert api_environment["PHLO_AUTHENTICATION_PROVIDER"] == "jwt"
     assert all(active["services"][name]["enabled"] for name in LOCAL_SIGN_IN_SERVICES)
     roles = yaml.safe_load((tmp_path / "access" / "roles.yaml").read_text())
     assert roles["subjects"]["users"] == {local_subject(): ["admin"]}
@@ -920,5 +914,7 @@ def test_signing_in_is_set_up_in_the_files_that_have_the_settings(tmp_path, monk
 
     assert result.exit_code == 0, result.output
     more = (root / "more.yaml").read_text()
-    assert more.startswith("# Ours\n") and "PHLO_AUTH_DEV_MODE" in more
+    assert (
+        more.startswith("# Ours\n") and yaml.safe_load(more)["services"]["observatory"]["enabled"]
+    )
     assert "authentication" in yaml.safe_load((root / "phlo.yaml").read_text())

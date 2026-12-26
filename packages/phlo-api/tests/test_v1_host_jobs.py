@@ -3,8 +3,10 @@
 import json
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
+from phlo.audit.events import AuditPersistenceError
 from phlo.capabilities import AuthResult
 from phlo.hostjobs import health, store, usage
 from security_test_support import authenticated_client
@@ -44,7 +46,9 @@ def test_a_request_waits_for_the_host_and_then_shows_its_answer(root):
     )
 
     [(name, _)] = store.requests(root)
-    answered = store.Job(**{key: value for key, value in job.items() if key != "title"})
+    answered = store.Job(
+        **{key: value for key, value in job.items() if key not in {"title", "left_alone"}}
+    )
     answered.state, answered.said = "failed", "Trino did not start."
     store.keep(root, answered)
     store.discard(root, name)
@@ -52,6 +56,58 @@ def test_a_request_waits_for_the_host_and_then_shows_its_answer(root):
     one = client.get(f"/api/v1/host-jobs/{job['id']}?last=1").json()
     assert (one["state"], one["said"]) == ("failed", "Trino did not start.")
     assert one["lines"] == ["Trino is slow"]
+
+
+def _sealed(monkeypatch, emit):
+    monkeypatch.setattr(operation_controls, "audit_enabled", lambda: True)
+    monkeypatch.setattr(
+        operation_controls.EnforcementContext,
+        "get_instance",
+        classmethod(lambda cls: SimpleNamespace(audit_emitter=SimpleNamespace(emit=emit))),
+    )
+
+
+def test_the_audit_log_names_what_was_changed_and_never_its_value(root, monkeypatch):
+    events = []
+    _sealed(monkeypatch, lambda event, *, require_durable: events.append(event))
+    client = authenticated_client("admin")
+    _helper(root)
+    ask = {"kind": "secrets.set", "details": {"name": "MY_KEY", "value": "s3cret-value"}}
+
+    assert client.post("/api/v1/host-jobs", json=ask).status_code == 202
+    assert (
+        client.get("/api/v1/host-looks/secrets.look").status_code == 200
+    )  # A look is not a change.
+
+    [event] = events
+    assert (event.action, event.resource_id) == ("secrets.set", "MY_KEY")
+    assert (event.event_type, event.outcome) == ("mutation", "asked")
+    assert "s3cret-value" not in json.dumps(event.to_dict())
+
+
+def test_nothing_is_asked_that_the_audit_log_cannot_keep(root, monkeypatch):
+    def refuse(event, *, require_durable):
+        assert require_durable
+        raise AuditPersistenceError("full")
+
+    _sealed(monkeypatch, refuse)
+    _helper(root)
+
+    response = authenticated_client("admin").post("/api/v1/host-jobs", json=ASK)
+
+    assert response.status_code == 503, response.text
+    assert list(store.requests(root)) == []
+
+
+def test_a_job_that_nobody_will_finish_says_so(root):
+    client = authenticated_client("admin")
+    _helper(root)
+    job = client.post("/api/v1/host-jobs", json=ASK).json()
+    assert job["left_alone"] is False
+    _helper(root, seen_at=datetime.now(UTC) - timedelta(minutes=1))  # It was killed.
+    assert client.get(f"/api/v1/host-jobs/{job['id']}").json()["left_alone"] is True
+    [listed] = client.get("/api/v1/host-jobs").json()["items"]
+    assert listed["left_alone"] is True
 
 
 def test_nothing_is_kept_for_a_host_that_is_not_there(root):

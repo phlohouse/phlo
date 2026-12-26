@@ -19,8 +19,6 @@ phlo plugin install delta
 | Variable                      | Required | Default                        | Description                      |
 | ----------------------------- | -------- | ------------------------------ | -------------------------------- |
 | `DELTA_WAREHOUSE_PATH`        | Yes      | `s3://lake/warehouse/delta`    | S3 path for Delta tables         |
-| `DELTA_STAGING_PATH`          | No       | `s3://lake/stage`              | S3 path for staging              |
-| `DELTA_DEFAULT_NAMESPACE`     | No       | `raw`                          | Default namespace/schema         |
 | `DELTA_S3_ENDPOINT`           | No       | The object store's address     | S3 endpoint URL for Delta I/O   |
 | `DELTA_S3_ALLOW_UNSAFE_RENAME`| No       | `true`                         | Allow unsafe rename for S3       |
 

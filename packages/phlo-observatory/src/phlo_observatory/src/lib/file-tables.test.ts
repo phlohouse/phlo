@@ -5,7 +5,9 @@ import {
   badRows,
   checkWords,
   countByKind,
+  exampleCheck,
   fileTableSummary,
+  isNextRun,
   nameProblem,
   problemMessage,
   problemSummary,
@@ -152,7 +154,30 @@ describe('questions', () => {
 })
 
 it('says how much there is and from when', () => {
-  expect(fileTableSummary(fileTable())).toBe(
+  expect(fileTableSummary(fileTable(), 200)).toBe(
     '200 orders, from 1 Dec 2026 to 12 Dec 2026.',
   )
+})
+
+it('says when the files have more rows than the table', () => {
+  expect(fileTableSummary(fileTable(), 150)).toBe(
+    '150 orders. Its files have 200 now, so load it to bring it up to date.',
+  )
+})
+
+it('gives a check that fits the table as an example', () => {
+  expect(exampleCheck(fileTable())).toBe('every order has a country')
+  expect(exampleCheck(fileTable({ suggested: [] }))).toBeNull()
+})
+
+it.each([
+  ['0 7 * * *', '2026-12-24T07:00:00Z', true],
+  // What the orchestrator still says after someone chose another time.
+  ['0 7 * * *', '2026-12-24T09:00:00Z', false],
+  ['0 7 * * 1-5', '2026-12-26T07:00:00Z', false],
+  ['0 7 * * 6', '2026-12-26T07:00:00Z', true],
+  ['0 * * * *', '2026-12-23T11:00:00Z', true],
+  ['0 * * * *', '2026-12-24T07:00:00Z', false],
+])('knows whether %s runs next at %s', (cron, at, is) => {
+  expect(isNextRun(cron, at, '2026-12-23T10:10:00Z', 'UTC')).toBe(is)
 })

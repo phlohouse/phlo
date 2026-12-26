@@ -181,6 +181,8 @@ def materialize(
     selection = select or asset_name
     if not selection:
         raise click.UsageError("Provide ASSET_NAME or --select.")
+    if asset_name and select:
+        raise click.UsageError("Give ASSET_NAME or --select, not both.")
     partitions = parse_partitions(partition, partition_range)
     if not partitions and not no_default_partition:
         from phlo.orchestrators.partition_keys import last_daily_partition_key

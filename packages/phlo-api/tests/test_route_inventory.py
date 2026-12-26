@@ -107,6 +107,7 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/assets/{asset_id:path}/row-count"): "v1_manifest",
     ("POST", "/api/v1/assets/{asset_id:path}/audits"): "v1_manifest",
     ("POST", "/api/v1/assets/{asset_id:path}/audits/{proposal_id}/test"): "v1_manifest",
+    ("POST", "/api/v1/assets/{asset_id:path}/audits/{proposal_id}/save"): "v1_manifest",
     ("POST", "/api/v1/tables/{table_name}/rollback"): "v1_manifest",
     ("POST", "/api/v1/dropped-tables/restore"): "v1_manifest",
     ("POST", "/api/v1/table-lists"): "v1_manifest",

@@ -50,7 +50,7 @@ def fetch_tickets(url: str = API_URL) -> list[dict[str, object]]:
         Consumer(name="identity-resolution", usage="email variants for canonical identities"),
         Consumer(name="success-team", usage="engagement history per customer"),
     ],
-    sla=SLA(freshness_hours=24, quality_threshold=1.0),
+    sla=SLA(freshness_hours=24),
 )
 def support_tickets(partition_date: str) -> object:
     """Merge the replayed ticket set; replays upsert by ticket id."""

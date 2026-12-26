@@ -3,6 +3,7 @@
 import asyncio
 import copy
 import os
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -77,9 +78,14 @@ def operations(client, monkeypatch, tmp_path):
                 and node["repository"]["location"]["name"] == selector["repositoryLocationName"]
             ]
             for node in scoped:
-                node["partitionKeyConnection"]["results"] = node["partitionKeyConnection"][
-                    "results"
-                ][: variables["limit"]]
+                keys = node["partitionKeyConnection"]["results"]
+                start = keys.index(variables["cursor"]) + 1 if variables["cursor"] else 0
+                page = keys[start : start + variables["limit"]]
+                node["partitionKeyConnection"] = {
+                    "results": page,
+                    "cursor": page[-1] if page else "",
+                    "hasMore": start + len(page) < len(keys),
+                }
             return {
                 "data": {
                     "repositoryOrError": {
@@ -203,6 +209,26 @@ def test_plan_backfill_uses_real_partition_configs_and_downstream_selection(oper
         assert request["tags"]["phlo/ref_hash"] == "head-1"
         assert request["repository_location_name"] == "production_jobs"
     assert calls[0][1]["idempotency_key"] != calls[1][1]["idempotency_key"]
+
+
+def test_a_backfill_reaches_the_oldest_partition_and_says_which_there_are(operations, monkeypatch):
+    http, _, _, nodes = operations
+    monkeypatch.setattr(v1_assets, "_PARTITIONS_AT_ONCE", 100)
+    newest = date(2026, 9, 27)
+    days = [(newest - timedelta(days=back)).isoformat() for back in range(723)]
+    for node in nodes:
+        node["partitionKeyConnection"]["results"] = days
+    oldest = days[-1]
+
+    found = estimate(http, from_time=f"{oldest}T00:00:00Z", to_time=f"{days[-3]}T00:00:00Z")
+    before = estimate(http, from_time="2020-01-01T00:00:00Z", to_time=f"{days[-3]}T00:00:00Z")
+    many = estimate(http, from_time=f"{oldest}T00:00:00Z", to_time=f"{days[0]}T00:00:00Z")
+
+    assert found.json()["partition_keys"] == [oldest, days[-2]]
+    assert before.status_code == 422
+    assert f"from {oldest} up to and including {days[0]}" in before.text
+    assert many.status_code == 422
+    assert "722 parts" in many.text
 
 
 @pytest.mark.parametrize("revision_field", ["hash", "job"])
@@ -420,7 +446,6 @@ def test_duplicate_keys_keep_estimate_materialize_and_latest_backfill_scoped(ope
         "/api/v1/assets/warehouse/orders/backfill?env=staging",
         json={
             "job_name": "warehouse_job",
-            "partition_set_name": "daily",
             "selection": "latest",
             "idempotency_key": "stage-backfill",
         },
@@ -430,7 +455,6 @@ def test_duplicate_keys_keep_estimate_materialize_and_latest_backfill_scoped(ope
         "/api/v1/assets/warehouse/orders/backfill?env=staging",
         json={
             "job_name": "warehouse_job",
-            "partition_set_name": "daily",
             "selection": "latest",
             "idempotency_key": "stage-live-backfill",
             "dry_run": False,
@@ -568,7 +592,6 @@ defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("wareh
             "/api/v1/assets/warehouse/orders/backfill?env=staging",
             json={
                 "job_name": "warehouse_job",
-                "partition_set_name": "warehouse_job_partition_set",
                 "selection": "latest",
                 "idempotency_key": "native-backfill",
                 "dry_run": False,
@@ -827,7 +850,6 @@ def test_under_wap_backfill_queues_one_wap_launch_per_partition(operations, monk
         "/api/v1/assets/warehouse/orders/backfill?env=prod",
         json={
             "job_name": "warehouse_job",
-            "partition_set_name": "warehouse_job_partition_set",
             "selection": "explicit",
             "partitions": ["2026-09-26", "2026-09-25"],
             "dry_run": False,

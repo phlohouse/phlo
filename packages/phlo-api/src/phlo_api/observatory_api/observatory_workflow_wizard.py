@@ -1819,7 +1819,6 @@ def _render_pandera_quality(
 
 @phlo_pandera(
     table={_python_string(target_table)},
-    group="{domain}",
     checks=[
 {checks}
     ],

@@ -13,6 +13,8 @@ Then it runs one scenario at a time:
   becomes current once the run is published;
 - the incremental dbt model again, now that it exists on main;
 - a blocking quality check that fails (nothing may be published);
+- a load that remembers its place, whose second run is not published: the
+  next one must read those rows again;
 - a source that fails its first attempt and succeeds on retry;
 - an asset held for approval, then approved;
 - two overlapping runs of the same table and partition;
@@ -212,6 +214,39 @@ def no_negative_values(frame: pd.DataFrame) -> str | None:
 def bad_rows(partition_date: str) -> object:
     rows = [{"row_id": f"{partition_date}-1", "value": -1}]
     return dlt.resource(rows, name="bad_rows")
+''',
+    "workflows/ingestion/csv/numbered.py": '''"""A source read from where the last load stopped, in a table a person approves."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import dlt
+import pandera.pandas as pa
+import phlo
+
+
+class NumberedSchema(pa.DataFrameModel):
+    number: int
+
+
+@phlo.ingest.dlt(
+    table_name="numbered_rows",
+    unique_key="number",
+    validation_schema=NumberedSchema,
+    group="numbered",
+    partitioned=False,
+    allow_empty=True,
+    approve=True,
+)
+def numbered_rows() -> object:
+    @dlt.resource(name="numbered_rows")
+    def rows(last=dlt.sources.incremental("number", initial_value=0)):
+        Path("data/.numbered-from").write_text(str(last.last_value))
+        upto = int(Path("data/.numbered-upto").read_text())
+        yield [{"number": number} for number in range(last.last_value + 1, upto + 1)]
+
+    return rows
 ''',
     "workflows/ingestion/csv/flaky.py": '''"""A source that fails its first attempt per partition, then succeeds on retry."""
 
@@ -731,6 +766,36 @@ class Scenarios:
         if self.lake.table_exists("raw", "bad_rows"):
             raise MatrixError("raw.bad_rows reached main although its check failed")
 
+    def unpublished_rows_again(self, outcome: Outcome) -> None:
+        """Rows of a rejected run are read again; those of a published run are not."""
+        data = self.lake.project_dir / "data"
+
+        def load(upto: int, *, approve: bool = True) -> int:
+            """Load the numbers up to ``upto``; return the one that the source went on from."""
+            (data / ".numbered-upto").write_text(str(upto), encoding="utf-8")
+            logical = self._held(["dlt_numbered_rows"], outcome)
+            verdict, reached = (
+                ("approve", {"status": "promoted"})
+                if approve
+                else ("reject", {"failure_reason": "approval_rejected"})
+            )
+            self.lake.phlo(["wap", verdict, logical, "--reason", "matrix"], timeout=120)
+            self.lake.wait_for_status(
+                logical,
+                lambda report: reached.items() <= report.items(),
+                timeout=300,
+                what=f"{logical} to be settled by its {verdict}",
+            )
+            return int((data / ".numbered-from").read_text(encoding="utf-8"))
+
+        starts = [load(2), load(4, approve=False), load(5), load(6)]
+        numbers = self.lake.scalar("select count(*) from iceberg.raw.numbered_rows")
+        if (starts, numbers) != ([0, 2, 2, 5], 6):
+            raise MatrixError(
+                "rows of a run that was not published were left out, or published ones read "
+                f"again: loads went on from {starts}, and 6 numbers became {numbers} rows"
+            )
+
     def retried_source(self, outcome: Outcome) -> None:
         self._materialize(
             ["dlt_flaky_rows", "--partition", self.partition(10)],
@@ -1183,31 +1248,29 @@ class Scenarios:
             )
             require_published(self.lake, logical, report)
 
-    def _held(self, partition: str, outcome: Outcome) -> str:
+    def _held(self, args: Sequence[str], outcome: Outcome) -> str:
+        """Materialize one asset that needs approval; return the run that waits for it."""
         before = set(self.lake.reports())
-        self.lake.phlo(
-            ["materialize", "dlt_gated_orders", "--partition", partition],
-            timeout=WAP_TIMEOUT,
-        )
+        self.lake.phlo(["materialize", *args], timeout=WAP_TIMEOUT)
         [(logical, _)] = self.lake.wait_for(
             lambda reports: [
                 (logical, report)
                 for logical, report in reports.items()
                 if logical not in before
-                and "dlt_gated_orders" in _selection(report)
+                and args[0] in _selection(report)
                 and report.get("status") == "promotion_blocked"
             ],
             timeout=WAP_TIMEOUT,
-            what="a dlt_gated_orders run to be held for approval",
+            what=f"a {args[0]} run to be held for approval",
         )
         outcome.reports.append(logical)
         return logical
 
     def discard_drift(self, outcome: Outcome) -> None:
         """A run held because the same table moved on can be discarded."""
-        partition = self.partition(25)
-        older = self._held(partition, outcome)
-        newer = self._held(partition, outcome)
+        gated = ["dlt_gated_orders", "--partition", self.partition(25)]
+        older = self._held(gated, outcome)
+        newer = self._held(gated, outcome)
         self.lake.phlo(["wap", "approve", newer, "--reason", "matrix"], timeout=120)
         self.lake.wait_for_status(
             newer,
@@ -1236,7 +1299,7 @@ class Scenarios:
 
     def reject_then_discard(self, outcome: Outcome) -> None:
         """A rejected run stays rejected once discarded and holds nothing up."""
-        logical = self._held(self.partition(26), outcome)
+        logical = self._held(["dlt_gated_orders", "--partition", self.partition(26)], outcome)
         self.lake.phlo(["wap", "reject", logical, "--reason", "matrix"], timeout=120)
         self.lake.wait_for_status(
             logical,
@@ -1302,6 +1365,7 @@ SCENARIOS: list[tuple[str, str]] = [
     ("mixed selection: dlt + dbt + seed + export", "mixed_selection"),
     ("dbt incremental model on its second run", "incremental_again"),
     ("failing blocking check publishes nothing", "failing_check"),
+    ("rows of an unpublished run are read again", "unpublished_rows_again"),
     ("retried source", "retried_source"),
     ("approval", "approval"),
     ("overlapping runs of one table", "overlap"),

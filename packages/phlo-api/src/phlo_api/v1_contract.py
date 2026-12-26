@@ -79,6 +79,8 @@ class EnvironmentsResponse(WireModel):
     promotion_source_environment: Environment | None = None
     # Whose clock schedules go by, and whose midnight starts a day.
     timezone: str
+    # Whether refusals and changes go into the audit log.
+    audited: bool
 
 
 class ServiceSnapshot(WireModel):

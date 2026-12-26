@@ -8,6 +8,7 @@ from typing import Literal
 
 import pyarrow as pa
 import pyarrow.compute as pc
+from phlo.operations.arrow_types import to_decimal
 from pyiceberg.io.pyarrow import schema_to_pyarrow
 from pyiceberg.table import Table, TableProperties, Transaction
 
@@ -77,32 +78,6 @@ def _compatible_type(source: pa.DataType, target: pa.DataType) -> bool:
     return pa.types.is_decimal(source) and pa.types.is_decimal(target)
 
 
-# A float is the nearest one of its width to a decimal, so a tiny difference from
-# the decimal it is stored as is that rounding, and not a digit that gets lost.
-_FLOAT_NOISE = 5e-10
-_RELATIVE_FLOAT_NOISE = {16: 1e-3, 32: 1.2e-7, 64: 1e-15}
-
-
-def _number_to_decimal(column: pa.ChunkedArray, target: pa.DataType) -> pa.ChunkedArray:
-    """Convert whole numbers or floats to ``target``, refusing a value it can't hold."""
-    if not pa.types.is_floating(column.type):
-        # Arrow asks for room for the widest integer, so go through a wide decimal.
-        return column.cast(pa.decimal256(76, target.scale)).cast(target, safe=True)
-    noise = _RELATIVE_FLOAT_NOISE[column.type.bit_width]
-    column = column.cast(pa.float64())
-    stored = column.cast(target)
-    error = _compute("abs", _compute("subtract", stored.cast(pa.float64()), column))
-    allowed = _compute("add", _compute("multiply", _compute("abs", column), noise), _FLOAT_NOISE)
-    lost = column.filter(_compute("greater", error, allowed))
-    if len(lost):
-        raise pa.ArrowInvalid(f"{lost[0]} does not fit {target} without losing digits")
-    return stored
-
-
-def _compute(function: str, *arguments: object) -> pa.ChunkedArray:
-    return pc.call_function(function, list(arguments))
-
-
 def _validate_required(array: pa.Array, field: pa.Field, path: str) -> None:
     if not field.nullable and array.null_count:
         raise ValueError(f"Required target column '{path}' contains nulls")
@@ -138,10 +113,10 @@ def _align_arrow_table_to_target_schema(
             columns.append(pa.nulls(len(arrow_table), type=field.type))
             continue
         column = arrow_table[field.name]
-        to_decimal = pa.types.is_decimal(field.type) and (
+        number_to_decimal = pa.types.is_decimal(field.type) and (
             pa.types.is_signed_integer(column.type) or pa.types.is_floating(column.type)
         )
-        if not to_decimal and not _compatible_type(column.type, field.type):
+        if not number_to_decimal and not _compatible_type(column.type, field.type):
             raise ValueError(
                 f"Incompatible type for {table_name}.{field.name}: {column.type} -> {field.type}; "
                 "use an explicit schema migration"
@@ -150,8 +125,8 @@ def _align_arrow_table_to_target_schema(
             _validate_required(chunk, field, field.name)
         try:
             column = (
-                _number_to_decimal(column, field.type)
-                if to_decimal
+                to_decimal(column, field.type)
+                if number_to_decimal
                 else column.cast(field.type, safe=True)
             )
         except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError) as exc:

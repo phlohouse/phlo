@@ -180,6 +180,8 @@ def test_values_arrive_as_they_are() -> None:
     ]
     assert _fit("d", "Date32", [date(1955, 3, 2)])["d"].to_pylist() == [date(1955, 3, 2)]
     assert _fit("p", "Decimal(10, 2)", [Decimal("1.1")])["p"].to_pylist() == [Decimal("1.10")]
+    assert _fit("p", "Decimal(10, 2)", [0.1 + 0.2])["p"].to_pylist() == [Decimal("0.30")]
+    assert _fit("p", "Decimal(10, 2)", [7])["p"].to_pylist() == [Decimal("7.00")]
     assert _fit("l", "String", [[1, 2]])["l"].to_pylist() == ["[1, 2]"]
     assert _fit("t", "String", [time(1, 2)])["t"].to_pylist() == ["01:02:00.000000"]
     assert _fit("e", "Nullable(Int64)", pa.nulls(2))["e"].type == pa.int64()
@@ -191,6 +193,7 @@ def test_values_arrive_as_they_are() -> None:
         ("Int64", [1, None], "cannot be empty, and 1 rows"),
         ("Int8", [300], "is Int8, and the data holds int64"),
         ("Int64", ["a"], "is Int64, and the data holds string"),
+        ("Decimal(10, 2)", [1.005], r"is Decimal\(10, 2\), and the data holds double"),
         ("Date", [date(1955, 3, 2)], "keeps 1970 to 2149 only"),
         ("DateTime64(6, 'UTC')", [datetime(1755, 1, 1, tzinfo=UTC)], "from 1900 to 2299"),
     ],

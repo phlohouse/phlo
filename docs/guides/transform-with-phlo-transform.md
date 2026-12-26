@@ -29,7 +29,7 @@ uv run phlo services start
 
 ## 1. Write two models
 
-`phlo init` creates a `phlo.toml` file and a `transforms/` folder at the top of the project. The file sets the schema your models are saved in, and whether they are saved as tables or views:
+`phlo init` creates a `phlo.toml` file and a `transforms/` folder at the top of the project. The file says whether your models are saved as tables or views. Add the line `default_namespace`, which names the schema they are saved in:
 
 ```toml
 [transform]
@@ -73,7 +73,7 @@ uv run phlo transform plan --select analytics.orders
 uv run phlo transform run --select analytics.orders
 ```
 
-This builds in your project's lakehouse. To try the models in a scratch DuckDB file, with no services running, add `--adapter duckdb` to `run`.
+This builds in your project's lakehouse. To build a model without changing its real table, use [`phlo try run`](try-a-model-change.md).
 
 ## 3. Run them in Dagster
 
@@ -82,7 +82,7 @@ uv run phlo materialize stg_orders
 uv run phlo materialize orders
 ```
 
-Each model is one asset, named after its file. Each file in the `tests/` folder becomes a check on the model it tests. The run fails when a model or a test fails.
+Each model is one asset, named after its file. Each file in the `tests/` folder becomes a check on the model it tests, or on the last one to be built if it reads several. The run fails when a model or a test fails.
 
 In Observatory, the **Models** page lists every model by team, with its SQL, its columns, its checks and what depends on it. You can [change a model there](change-a-model.md).
 
@@ -203,7 +203,7 @@ uv run phlo services restart --service dagster-code
 uv run phlo transform status
 ```
 
-To go back, run `uv run phlo transform use dbt` and restart again. Assets keep their names in both directions, so schedules keep working.
+To go back, run `uv run phlo transform use dbt` and restart again. Assets keep their names in both directions, so schedules keep working. If `phlo.yaml` has a `PHLO_TRANSFORMATION_PROVIDER` line, change that line instead, because it counts first.
 
 Before you rely on the new tables, compare them with the ones dbt built. The [Customer 360 transform example](../../examples/lakehouses/customer360-transform/) has a script that builds the same data with both and compares every table. In that example's folder, run:
 

@@ -37,7 +37,7 @@ import { markOf } from '@/lib/marks'
 import { useTimeZone } from '@/lib/time'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, memory } from '@/lib/words'
+import { counted, memory, sentence } from '@/lib/words'
 import type { BackupAsk } from '@/components/host/backup-changes'
 import type { Backups, BackupsLook } from '@/lib/data/api/backups'
 
@@ -221,6 +221,7 @@ function Found({
 
 function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
   const { schedule } = found
+  const cannot = schedule.why_not
   const at = dailyAt(schedule.schedule)
   const elsewhere = isElsewhere(schedule)
   const wrong = elsewhere ? null : trouble(schedule, zone, now)
@@ -246,8 +247,17 @@ function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
           is fine when another one does, such as your server.
         </Said>
       ) : null}
+      {cannot ? (
+        <Said tone="warn" className="mb-2">
+          {sentence(cannot)}.
+        </Said>
+      ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => onAsk({ what: 'plan' })}>
+        <Button
+          variant="outline"
+          disabled={cannot !== null}
+          onClick={() => onAsk({ what: 'plan' })}
+        >
           {schedule.state === 'off'
             ? 'Back up every day'
             : elsewhere

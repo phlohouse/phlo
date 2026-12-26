@@ -8,10 +8,11 @@ instead of repeated, and what is not as it usually is comes first.
 from __future__ import annotations
 
 import asyncio
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from os import SEEK_END
 from pathlib import Path
@@ -54,7 +55,7 @@ class LogEntry(WireModel):
 
 class UnusualEntry(WireModel):
     at: AwareDatetime
-    # failed, changed, silent, stopped, new, down, restarted or unhealthy.
+    # failed, error, changed, silent, stopped, new, down, restarted or unhealthy.
     kind: str
     subject: str
     text: str
@@ -99,10 +100,14 @@ _views: Kept[now.View] = Kept(fresh=30, kept=600)
 
 
 _FILE_BYTES = 256 * 1024
+_DATED = re.compile(
+    r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?\s*(Z|UTC\b|[+-]\d{2}:?\d{2})?"
+)
+_LEVELS: Mapping[str, Literal["info", "warning", "error"]] = {"error": "error", "warn": "warning"}
 
 
-def _file_lines(root: Path, service: str, limit: int) -> list[str]:
-    """The newest lines of a service that runs as a process, whose file keeps no times."""
+def _file_lines(root: Path, service: str) -> list[str]:
+    """The newest lines of a service that runs as a process. Many of them have no time."""
     try:
         with (root / ".phlo" / "native-logs" / f"{service}.log").open("rb") as file:
             start = max(file.seek(0, SEEK_END) - _FILE_BYTES, 0)
@@ -112,7 +117,43 @@ def _file_lines(root: Path, service: str, limit: int) -> list[str]:
         return []
     # The first line is cut when the reading began in the middle of the file.
     whole = lines[1:] if start else lines
-    return [redact_sensitive_text(line) for line in whole if line.strip()][-limit:]
+    return [redact_sensitive_text(line) for line in whole if line.strip()]
+
+
+def _written_at(line: str) -> datetime | None:
+    """When a line says that it was written. Without a zone it is this computer's time."""
+    found = _DATED.match(line)
+    if found is None:
+        return None
+    zone = "+00:00" if found[3] in ("Z", "UTC") else found[3] or ""
+    try:
+        return datetime.fromisoformat(f"{found[1]}T{found[2]}{zone}").astimezone(UTC)
+    except ValueError:
+        return None
+
+
+def _file_problems(root: Path, service: str, since: datetime) -> list[LogEntry]:
+    """Each kind of warning and error in a process's file, from the lines that have a date."""
+    found: dict[tuple[str, str], LogEntry] = {}
+    for line in _file_lines(root, service):
+        shape, readable, level = normal.reduce(line)
+        at = _written_at(line)
+        if level is None or at is None or at < since:
+            continue
+        seen = found.get((shape, level))
+        found[shape, level] = LogEntry(
+            at=at,
+            first_at=seen.first_at if seen else at,
+            level=_LEVELS[level],
+            origin="service",
+            source=service,
+            source_count=1,
+            text=readable,
+            count=seen.count + 1 if seen else 1,
+            run_id=None,
+            teams=[],
+        )
+    return list(found.values())
 
 
 def _own_services(target: EnvironmentTarget, root: Path) -> bool:
@@ -124,10 +165,6 @@ def _own_services(target: EnvironmentTarget, root: Path) -> bool:
 def _service_entries(learned: normal.Normal, since: datetime) -> list[LogEntry]:
     """Each kind of line a service wrote since ``since``."""
     floor = journal.stamp(since)
-    levels: Mapping[str | None, Literal["info", "warning", "error"]] = {
-        "error": "error",
-        "warn": "warning",
-    }
     found = []
     for seen in learned.templates.values():
         last, first = moment_of(seen.last), moment_of(seen.first)
@@ -137,7 +174,7 @@ def _service_entries(learned: normal.Normal, since: datetime) -> list[LogEntry]:
             LogEntry(
                 at=last,
                 first_at=first,
-                level=levels.get(seen.level, "info"),
+                level=_LEVELS.get(seen.level or "", "info"),
                 origin="service",
                 source=learned.service,
                 source_count=1,
@@ -179,7 +216,27 @@ def _line_entries(lines: Sequence[LoggedLine], team: Callable[[str], str]) -> li
     return found
 
 
-def _unusual(scene: Scene, view: now.View | None) -> list[UnusualEntry]:
+def _survived(scene: Scene, lines: Sequence[LoggedLine]) -> list[UnusualEntry]:
+    """Errors that runs wrote and still worked. Those of a failed run are told with its reason."""
+    worked = {seen.run.run_id for seen in scene.runs if seen.state == "worked"}
+    wrong = [line for line in lines if line.level == "error" and line.run_id in worked]
+    return [
+        UnusualEntry(
+            at=entry.at,
+            kind="error",
+            subject=entry.source,
+            text=entry.text,
+            count=entry.count,
+            run_id=entry.run_id,
+            teams=entry.teams,
+        )
+        for entry in _line_entries(wrong, scene.team)
+    ]
+
+
+def _unusual(
+    scene: Scene, view: now.View | None, lines: Sequence[LoggedLine]
+) -> list[UnusualEntry]:
     """What went wrong or is not as it usually is: each failure reason once, then the rest."""
     found = [
         UnusualEntry(
@@ -197,6 +254,7 @@ def _unusual(scene: Scene, view: now.View | None) -> list[UnusualEntry]:
         )
         for reason, _ in failure_reasons(scene)
     ]
+    found += _survived(scene, lines)
     runs = {seen.run.run_id: seen for seen in scene.runs}
     for item in view.unusual if view is not None else ():
         # A run of another environment is not shown.
@@ -226,8 +284,39 @@ class _Said:
 
     lines: list[LoggedLine]
     services: list[LogEntry]
-    # Lines the services wrote, by the time they wrote them.
-    written: Counter[datetime]
+    # How many lines each service wrote, by the time it wrote them.
+    written: dict[str, Counter[datetime]]
+    # Services that run as processes. Nothing learns what they write, so their files are read.
+    processes: Sequence[str] = ()
+
+
+def _narrowed(
+    said: _Said, scene: Scene, *, needle: str, team: str | None, service: str | None, problems: bool
+) -> _Said:
+    """Only what was asked for, so that every count is about the lines that are shown."""
+
+    def wanted(line: LoggedLine | LogEntry) -> bool:
+        return _has(needle, line) and (not problems or line.level in {"error", "warning"})
+
+    lines = [
+        line
+        for line in said.lines
+        if not service and (not team or scene.team(line.source) == team) and wanted(line)
+    ]
+    services = [
+        entry
+        for entry in said.services
+        if not team and service in {None, "", entry.source} and wanted(entry)
+    ]
+    if not needle and not problems:
+        asked = {entry.source for entry in services}
+        written = {name: count for name, count in said.written.items() if name in asked}
+    else:
+        # Of each kind of line that a service writes, only the time of the last one is kept.
+        written = {}
+        for entry in services:
+            written.setdefault(entry.source, Counter())[entry.at] += entry.count
+    return _Said(lines, services, written, said.processes)
 
 
 def _read_said(root: Path, target: EnvironmentTarget, scene: Scene) -> _Said:
@@ -238,17 +327,21 @@ def _read_said(root: Path, target: EnvironmentTarget, scene: Scene) -> _Said:
         if line.run_id in runs and line.level != "debug"
     ]
     if not _own_services(target, root):
-        return _Said(lines, [], Counter())
+        return _Said(lines, [], {})
     entries: list[LogEntry] = []
-    written: Counter[datetime] = Counter()
+    written: dict[str, Counter[datetime]] = defaultdict(Counter)
     for name in normal.known_services(root):
         learned = normal.load(root, name)
         entries += _service_entries(learned, scene.since)
         for stamp, count in learned.buckets.items():
             moment = moment_of(f"{stamp}:00Z")
             if moment is not None and moment >= scene.since:
-                written[moment] += count
-    return _Said(lines, entries, written)
+                written[name][moment] += count
+    learned_of = {entry.source for entry in entries}
+    processes = sorted(set(read_native_state(project_root())) - learned_of)
+    for name in processes:
+        entries += _file_problems(project_root(), name, scene.since)
+    return _Said(lines, entries, written, processes)
 
 
 async def _view(root: Path, hours: int) -> now.View:
@@ -273,8 +366,9 @@ def _log_buckets(scene: Scene, said: _Said) -> list[LogBucket]:
     def bucket(moment: datetime) -> LogBucket:
         return buckets[min(max((moment - scene.since) // width, 0), _LOG_BUCKETS - 1)]
 
-    for moment, count in said.written.items():
-        bucket(moment).lines += count
+    for written in said.written.values():
+        for moment, count in written.items():
+            bucket(moment).lines += count
     for line in said.lines:
         moment = moment_of(line.at)
         if moment is not None:
@@ -300,7 +394,7 @@ async def v1_activity_logs(
     allowed = frozenset({"env", "hours", "q", "team", "service", "level", "limit"})
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, hours, allowed)
-    said = _Said([], [], Counter())
+    said = _Said([], [], {})
     view: now.View | None = None
     if (root := journal_root()) is not None:
         said, view = await asyncio.gather(
@@ -308,44 +402,37 @@ async def v1_activity_logs(
         )
         if not _own_services(target, root):
             view = replace(view, unusual=[i for i in view.unusual if i.run_id], learning=[])
-    unusual = _unusual(scene, view)
+    unusual = _unusual(scene, view, said.lines)
+    known = sorted({*(entry.source for entry in said.services), *said.processes})
+    needle = q.strip().lower() if q else ""
+    said = _narrowed(
+        said, scene, needle=needle, team=team, service=service, problems=level == "problems"
+    )
     entries = [*_line_entries(said.lines, scene.team), *said.services]
-    known = sorted({entry.source for entry in said.services})
-    if needle := q.strip().lower() if q else "":
-        entries = [
-            *_line_entries([line for line in said.lines if _has(needle, line)], scene.team),
-            *(entry for entry in said.services if _has(needle, entry)),
-        ]
+    if needle:
         unusual = [
             item
             for item in unusual
             if needle in "\n".join([item.subject, item.text, *item.tables]).lower()
         ]
     if service:
-        entries = [e for e in entries if e.origin == "service" and e.source == service]
         unusual = [item for item in unusual if item.subject == service]
     if team:
-        entries = [entry for entry in entries if team in entry.teams]
         unusual = [item for item in unusual if team in item.teams]
-    if level == "problems":
-        entries = [entry for entry in entries if entry.level in {"error", "warning"}]
     entries.sort(key=lambda entry: entry.at, reverse=True)
     file_lines: list[str] = []
-    if root is not None and _own_services(target, root):
-        # Nothing learns what services write that run as processes, so their files are read.
-        processes = set(await run_sync(read_native_state, project_root())) - set(known)
-        known = sorted({*known, *processes})
-        # Only a name that the project started leads to a file.
-        if service in processes and not needle and level != "problems":
-            file_lines = await run_sync(_file_lines, project_root(), service, limit)
-    buckets = _log_buckets(scene, said)
+    # Only a name that the project started leads to a file.
+    if service in said.processes and not needle and level != "problems":
+        file_lines = (await run_sync(_file_lines, project_root(), service))[-limit:]
+    # A file keeps no times, so there is nothing to draw over time.
+    buckets = [] if file_lines else _log_buckets(scene, said)
     return ActivityLogs(
         env=env,
         observed_at=scene.observed_at,
         since=scene.since,
         bucket_seconds=hours * 3600 // _LOG_BUCKETS,
         buckets=buckets,
-        lines=sum(bucket.lines for bucket in buckets),
+        lines=len(file_lines) or sum(bucket.lines for bucket in buckets),
         unusual=unusual,
         entries=entries[:limit],
         entry_count=len(entries),

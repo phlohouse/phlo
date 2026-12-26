@@ -40,12 +40,6 @@ class DeltaSettings(BaseConfig):
     delta_warehouse_path: str = Field(
         default="s3://lake/warehouse/delta", description="S3 path for Delta tables"
     )
-    delta_staging_path: str = Field(
-        default="s3://lake/stage", description="S3 path for staging parquet files"
-    )
-    delta_default_namespace: str = Field(
-        default="raw", description="Default namespace/schema for Delta tables"
-    )
     delta_s3_endpoint: str | None = Field(
         default=None,
         validation_alias="DELTA_S3_ENDPOINT",
@@ -87,7 +81,6 @@ class DeltaSettings(BaseConfig):
         """
         unset = {
             "delta_warehouse_path",
-            "delta_staging_path",
             "delta_s3_endpoint",
             "delta_s3_region",
         } - self.model_fields_set
@@ -99,7 +92,6 @@ class DeltaSettings(BaseConfig):
             store = object_store_addressing()
             values = {
                 "delta_warehouse_path": store.location("warehouse", "delta"),
-                "delta_staging_path": store.stage,
                 "delta_s3_endpoint": store.endpoint,
                 "delta_s3_region": store.region,
             }

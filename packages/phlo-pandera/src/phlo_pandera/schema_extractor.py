@@ -57,6 +57,7 @@ from typing import Any, Union, get_args, get_origin, get_type_hints
 from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
+from phlo.operations.arrow_types import declared_decimal
 
 _DTYPE_MAP: dict[type, str] = {
     str: "string",
@@ -91,10 +92,10 @@ def _map_dtype(python_type: type) -> str:
 
 def _sized_decimal(dtype: Any) -> str | None:
     """The canonical dtype of a decimal column that sets its precision and scale."""
-    # Pandera gives a Decimal without either a precision of 28 and no decimals.
-    if not isinstance(dtype, pandas_engine.Decimal) or (dtype.precision, dtype.scale) == (28, 0):
+    if not isinstance(dtype, pandas_engine.Decimal):
         return None
-    return f"decimal({dtype.precision},{dtype.scale})"
+    declared = declared_decimal(dtype)
+    return f"decimal({declared.precision},{declared.scale})"
 
 
 def _unwrap_optional(tp: Any) -> type:

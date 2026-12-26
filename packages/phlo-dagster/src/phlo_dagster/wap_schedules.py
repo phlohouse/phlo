@@ -25,7 +25,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -41,6 +41,9 @@ WAP_SCHEDULE_PREFIX = "phlo_wap_cron_"
 SCHEDULE_NAME_TAG = "phlo/schedule_name"
 SENSOR_NAME_TAG = "phlo/sensor_name"
 TRIGGER_TAG = "phlo/trigger"
+# How often a launch that Dagster refused is made again (its code location may
+# just be reloading). The queued-launch sensor tries every 30 seconds.
+LAUNCH_ATTEMPTS = 5
 
 
 @dataclass(frozen=True)
@@ -50,12 +53,14 @@ class WapTrigger:
     kind: str  # "cron", "watch" or "request" (asked for through the API)
     name: str  # the schedule or sensor name, or who asked
     occurrence: str  # the tick time, change key or request ID
+    attempt: int = 1  # above 1 when Dagster refused the launches before it
 
     @property
     def logical_run_id(self) -> str:
         from phlo.orchestrators.wap.serial import queued_launch_id
 
-        return queued_launch_id(self.kind, self.name, self.occurrence)
+        occurrence = self.occurrence if self.attempt == 1 else f"{self.occurrence}#{self.attempt}"
+        return queued_launch_id(self.kind, self.name, occurrence)
 
     @property
     def tags(self) -> dict[str, str]:
@@ -68,6 +73,29 @@ def _project_root() -> Path:
     from phlo.config.process import get_process_settings
 
     return Path(get_process_settings().get("PHLO_PROJECT_PATH", "."))
+
+
+class DagsterUnavailable(RuntimeError):
+    """The webserver does not answer; nothing was prepared and the launch stays queued."""
+
+
+def _latest_attempt(trigger: WapTrigger, evidence: Any) -> tuple[WapTrigger, dict[str, Any] | None]:
+    """The attempt of a trigger that counts now, and its report when it has one.
+
+    A schedule or watch whose launch Dagster refused goes on to the next
+    attempt, which has a report and staging branch of its own.
+    """
+    report = evidence.read_report(trigger.logical_run_id)
+    while (
+        trigger.kind in {"cron", "watch"}
+        and trigger.attempt < LAUNCH_ATTEMPTS
+        and report is not None
+        and report.get("status") == "launch_rejected"
+        and report.get("failure_reason") == "launch_rejected"
+    ):
+        trigger = replace(trigger, attempt=trigger.attempt + 1)
+        report = evidence.read_report(trigger.logical_run_id)
+    return trigger, report
 
 
 def launch_unattended_wap(
@@ -88,8 +116,9 @@ def launch_unattended_wap(
     project's launch queue (``phlo.orchestrators.wap.serial``) and is started
     by the queued-launch sensor once that run settles. Returns what happened,
     for the tick's log. Raises when the launch could not be prepared or
-    submitted, so Dagster records a failed tick; the
-    staging ref and report are retained as for any WAP launch.
+    submitted, so Dagster records a failed tick. A launch that Dagster's
+    webserver did not answer, or that it refused, goes back to the queue: a
+    tick or a change is not lost because the webserver was restarting.
     """
     from phlo.infrastructure import load_wap_config
     from phlo.orchestrators.wap.serial import WapLaunchQueue
@@ -98,26 +127,16 @@ def launch_unattended_wap(
     if partitioned_keys is None:
         partitioned_keys = tuple(asset_keys) if partition_key else ()
     config = load_wap_config()
+    evidence = WapEvidence(_project_root())
+    trigger, existing = _latest_attempt(trigger, evidence)
     logical_run_id = trigger.logical_run_id
     queue = WapLaunchQueue(_project_root())
-    existing = WapEvidence(_project_root()).read_report(logical_run_id)
     if existing is not None:
         queue.dequeue(logical_run_id)
         return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
     # Runs that write the same table cannot both publish, so this launch waits
     # behind earlier runs of its assets; the queued-launch sensor starts it.
-    queued = queue.enqueue(
-        logical_run_id,
-        asset_keys,
-        {
-            "kind": trigger.kind,
-            "name": trigger.name,
-            "occurrence": trigger.occurrence,
-            "partition_key": partition_key,
-            "partitioned_keys": sorted(partitioned_keys),
-        },
-        build=partition_key,
-    )
+    queued = _enqueue(queue, trigger, asset_keys, partition_key, partitioned_keys)
     if queued.logical_run_id != logical_run_id:
         return (
             f"WAP run {queued.logical_run_id} is already waiting to build the same assets"
@@ -135,12 +154,12 @@ def launch_unattended_wap(
     with queue.claim(logical_run_id) as claimed:
         if not claimed:
             return f"WAP run {logical_run_id} is being launched by another evaluation."
-        existing = WapEvidence(_project_root()).read_report(logical_run_id)
+        existing = evidence.read_report(logical_run_id)
         if existing is not None:
             queue.dequeue(logical_run_id)
             return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
         try:
-            return _submit_unattended_wap(
+            message = _submit_unattended_wap(
                 config,
                 trigger,
                 asset_keys,
@@ -149,17 +168,45 @@ def launch_unattended_wap(
                 extra_tags,
                 environment,
             )
+        except DagsterUnavailable:
+            raise
         except Exception as exc:
             from phlo.orchestrators.wap.serial import (
                 REQUESTED_LAUNCH_KIND,
                 record_failed_request,
             )
 
+            queue.dequeue(logical_run_id)
             if trigger.kind == REQUESTED_LAUNCH_KIND:
                 record_failed_request(logical_run_id, exc)
+            again, report = _latest_attempt(trigger, evidence)
+            if again != trigger and report is None:
+                _enqueue(queue, again, asset_keys, partition_key, partitioned_keys)
             raise
-        finally:
-            queue.dequeue(logical_run_id)
+        queue.dequeue(logical_run_id)
+        return message
+
+
+def _enqueue(
+    queue: Any,
+    trigger: WapTrigger,
+    asset_keys: Sequence[str],
+    partition_key: str | None,
+    partitioned_keys: Sequence[str],
+) -> Any:
+    return queue.enqueue(
+        trigger.logical_run_id,
+        asset_keys,
+        {
+            "kind": trigger.kind,
+            "name": trigger.name,
+            "occurrence": trigger.occurrence,
+            "attempt": trigger.attempt,
+            "partition_key": partition_key,
+            "partitioned_keys": sorted(partitioned_keys),
+        },
+        build=partition_key,
+    )
 
 
 def _submit_unattended_wap(
@@ -175,6 +222,7 @@ def _submit_unattended_wap(
     from phlo.orchestrators.wap.context import WapPartitioning
     from phlo.orchestrators.wap.launch import prepare_wap_launch
 
+    from phlo_dagster.operations import dagster_answers
     from phlo_dagster.settings import get_process_settings
     from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
     from phlo_dagster.wap_launch import submit_wap_launch
@@ -184,6 +232,11 @@ def _submit_unattended_wap(
     access_token = resolve_wap_access_token(
         config, dagster_url, get_process_settings().phlo_dagster_access_token
     )
+    if not dagster_answers(dagster_url):
+        raise DagsterUnavailable(
+            f"Dagster's webserver does not answer at {dagster_url}. WAP run {logical_run_id} "
+            "stays in line and starts once it does."
+        )
     launch = prepare_wap_launch(
         logical_run_id=logical_run_id,
         asset_selection=asset_keys,
@@ -364,7 +417,12 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
             # Waiting behind live runs is not abandonment (a long backfill).
             queue.keep_waiting(queued.logical_run_id)
             continue
-        trigger = WapTrigger(str(launch["kind"]), str(launch["name"]), str(launch["occurrence"]))
+        trigger = WapTrigger(
+            str(launch["kind"]),
+            str(launch["name"]),
+            str(launch["occurrence"]),
+            int(launch.get("attempt") or 1),
+        )
         if trigger.logical_run_id != queued.logical_run_id:
             logger.warning("wap_queued_launch_invalid", logical_run_id=queued.logical_run_id)
             queue.dequeue(queued.logical_run_id)

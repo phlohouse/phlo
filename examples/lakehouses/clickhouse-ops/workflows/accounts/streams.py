@@ -48,7 +48,7 @@ def clickhouse_target() -> str:
         Consumer(name="billing", usage="tenant usage attribution"),
         Consumer(name="sre", usage="tier-1 freshness screening"),
     ],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0),
+    sla=SLA(freshness_hours=30),
 )
 def replicate_chmeta_tenants(context) -> dict[str, str]:
     """Nightly tenant snapshot; the marts join tier onto usage rollups."""

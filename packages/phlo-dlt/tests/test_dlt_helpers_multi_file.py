@@ -20,7 +20,12 @@ from phlo.logging import get_logger
 from pyiceberg.schema import Schema
 from pyiceberg.types import NestedField, StringType
 
-from phlo_dlt.dlt_helpers import extract_to_parquet, merge_to_table_store, stage_to_parquet
+from phlo_dlt.dlt_helpers import (
+    DltStagingError,
+    extract_to_parquet,
+    merge_to_table_store,
+    stage_to_parquet,
+)
 from phlo_dlt.evidence import (
     dlt_execution_identity,
     dlt_observed_metrics,
@@ -36,8 +41,8 @@ def test_stage_to_parquet_collects_all_files_across_load_packages(tmp_path) -> N
     relative_file = tmp_path / "staging" / "part-1.parquet"
     absolute_file = tmp_path / "part-2.parquet"
     relative_file.parent.mkdir(parents=True, exist_ok=True)
-    relative_file.write_text("", encoding="utf-8")
-    absolute_file.write_text("", encoding="utf-8")
+    pq.write_table(pa.table({"id": [1]}), relative_file)
+    pq.write_table(pa.table({"id": [2]}), absolute_file)
     load_info = SimpleNamespace(
         load_packages=[
             SimpleNamespace(
@@ -366,6 +371,34 @@ def test_every_item_type_stages_the_load_columns_table_stores_require(tmp_path, 
     assert [row["id"] for row in rows] == [1, 2]
     assert {row["_dlt_load_id"] for row in rows} <= set(staged.load_info.loads_ids)
     assert len({row["_dlt_id"] for row in rows}) == 2
+
+
+@pytest.mark.parametrize(
+    "empty",
+    [pa.table({"id": pa.array([], pa.int64())}), pd.DataFrame({"id": pd.Series([], dtype=object)})],
+    ids=["arrow", "pandas"],
+)
+def test_a_table_without_rows_is_an_empty_load(tmp_path, monkeypatch, empty):
+    create_pipeline = dlt.pipeline
+
+    def local_pipeline(**kwargs):
+        kwargs["pipelines_dir"] = str(tmp_path / "pipelines")
+        kwargs["destination"] = dlt.destinations.filesystem(bucket_url=str(tmp_path / "bucket"))
+        return create_pipeline(**kwargs)
+
+    monkeypatch.setattr(dlt, "pipeline", local_pipeline)
+
+    def stage(allow_empty: bool):
+        return extract_to_parquet(
+            dlt.resource([empty], name="records"),
+            pipeline_name="no_rows",
+            log=get_logger("test-no-rows"),
+            allow_empty=allow_empty,
+        )
+
+    assert stage(True).parquet_paths == []
+    with pytest.raises(DltStagingError, match="without producing parquet files"):
+        stage(False)
 
 
 def test_a_column_removed_from_the_schema_does_not_come_back_on_a_retry(tmp_path, monkeypatch):

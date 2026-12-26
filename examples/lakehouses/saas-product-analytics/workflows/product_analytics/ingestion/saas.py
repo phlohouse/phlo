@@ -79,7 +79,7 @@ def read_paginated_events(url: str = API_URL, max_attempts: int = 3) -> list[dic
     add_metadata_columns=True,
     owner="product-analytics",
     consumers=[Consumer(name="product", usage="activation and retention")],
-    sla=SLA(freshness_hours=2, quality_threshold=1.0, notify=["product-analytics"]),
+    sla=SLA(freshness_hours=2),
 )
 def saas_events(partition_date: str) -> object:
     del partition_date
@@ -100,7 +100,7 @@ def saas_events(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="revenue-operations",
     consumers=[Consumer(name="product", usage="plan segmentation")],
-    sla=SLA(freshness_hours=30, quality_threshold=1.0),
+    sla=SLA(freshness_hours=30),
 )
 def saas_account_plans(partition_date: str) -> object:
     del partition_date

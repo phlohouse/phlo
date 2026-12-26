@@ -14,7 +14,7 @@ from typing import Any
 
 from phlo.capabilities.model_providers import ModelTool, ModelTurn, ModelUnavailable, ToolCall
 
-from phlo_api.assistant.asking import TEXT, Asking, answer_shape
+from phlo_api.assistant.asking import ERROR_TEXT, ROWS, TEXT, Asking, answer_shape
 from phlo_api.assistant.failures import story_of
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, known_tables, pick_tables
@@ -216,7 +216,7 @@ class _Talk:
         self.asking.show("which runs failed")
         errors = self.asking.assistant.settings.show_errors
         if errors and reasons:
-            self.asking.show("the error text")
+            self.asking.show(ERROR_TEXT)
         lines = []
         for item in reasons[:10]:
             said = f"{item['title']}. {item['detail'][:400]}" if errors else "An error."
@@ -255,7 +255,7 @@ class _Talk:
         asset = self._asset(given["table"])
         await self._step("table", f"The first rows of {asset}")
         preview = await self.asking.lookups.get(f"assets/{asset}/preview", limit=5)
-        self.asking.show("a few rows")
+        self.asking.show(ROWS)
         return "\n".join(str(row)[:1000] for row in preview["rows"]) or "It is empty."
 
 

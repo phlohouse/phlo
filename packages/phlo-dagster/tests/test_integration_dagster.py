@@ -74,7 +74,7 @@ def test_dagster_services_propagate_iceberg_s3_credentials():
             "${MINIO_ROOT_PASSWORD:?Run phlo services init to generate MINIO_ROOT_PASSWORD}}"
         )
         assert environment["ICEBERG_S3_ENDPOINT"] == "http://minio:9000"
-        assert environment["ICEBERG_S3_REGION"] == "us-east-1"
+        assert environment["ICEBERG_S3_REGION"] == "${ICEBERG_S3_REGION:-us-east-1}"
         assert "minio" in service.depends_on
 
 

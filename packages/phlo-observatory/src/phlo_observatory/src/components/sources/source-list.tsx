@@ -38,11 +38,8 @@ const onTime = (source: Source) =>
 const cameFrom = (source: Source) =>
   source.source_name ?? source.compute_kind ?? 'Not said'
 
-// A table that is loaded one day at a time has no load of the whole table to go by.
-const loadedAt = (source: Source, zone: string, now: string) => {
-  const at = source.last_materialization_at ?? source.freshness_observed_at
-  return at ? moment(at, zone, now) : 'Never'
-}
+const loadedAt = (source: Source, zone: string, now: string) =>
+  source.loaded_at ? moment(source.loaded_at, zone, now) : 'Never'
 const lastRun = (source: Source) =>
   source.last_run_id ?? source.materializations?.[0]?.run_id
 

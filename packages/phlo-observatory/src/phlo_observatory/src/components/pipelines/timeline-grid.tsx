@@ -1,4 +1,5 @@
 /** When each job ran, as one line of marks for each job. */
+import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { dayAndClock } from '@/lib/time'
 import { counted } from '@/lib/words'
@@ -26,7 +27,10 @@ export const looks = {
 const track =
   'grid h-[22px] grid-cols-[repeat(48,minmax(0,1fr))] items-center gap-0.5 bg-[linear-gradient(to_right,var(--line-soft)_1px,transparent_1px)] bg-[length:12.5%_100%]'
 const line =
-  'grid min-w-[640px] grid-cols-[minmax(140px,220px)_minmax(0,1fr)] items-center gap-x-3 border-b border-line-soft px-3'
+  'grid min-w-[640px] grid-cols-[132px_minmax(0,1fr)] items-center gap-x-3 border-b border-line-soft px-3 sm:grid-cols-[220px_minmax(0,1fr)]'
+
+/** The names stay in sight while the rest scrolls sideways. */
+const names = 'sticky left-0 z-10 -ml-3 bg-card py-1 pr-1 pl-3'
 
 const stepOf = (at: string, { start, step }: Over) =>
   Math.floor((Date.parse(at) - start) / step)
@@ -51,15 +55,21 @@ export function TimelineGrid({
   windows: Parameters<typeof overlappingMaintenance>[0]
 }) {
   const at = (index: number) => over.start + index * over.step
+  const grid = React.useRef<HTMLDivElement>(null)
+  // On a phone it does not fit, and what ran last is at its right end.
+  React.useLayoutEffect(() => {
+    grid.current?.scrollTo({ left: grid.current.scrollWidth })
+  }, [over.step])
   return (
     <div
+      ref={grid}
       tabIndex={0}
       role="region"
       aria-label="Run timeline grid, scrolls sideways"
       className="shrink-0 overflow-x-auto"
     >
       <div className={cn(line, 'text-xs text-muted-foreground')}>
-        <span>Job</span>
+        <span className={names}>Job</span>
         <div className="grid grid-cols-4 py-1">
           {[0, 12, 24, 36].map((index) => (
             <time key={index}>{dayAndClock(at(index), zone)}</time>
@@ -68,7 +78,7 @@ export function TimelineGrid({
       </div>
       {windows.length ? (
         <div className={cn(line, 'text-xs text-muted-foreground')}>
-          <span>Planned maintenance</span>
+          <span className={names}>Planned maintenance</span>
           <div className={track}>
             {Array.from({ length: STEPS }, (_, index) => {
               const [window] = overlappingMaintenance(
@@ -95,7 +105,10 @@ export function TimelineGrid({
             params={{ jobName: job.id }}
             search={{ env }}
             title={job.id}
-            className="truncate font-mono text-[12px] text-foreground"
+            className={cn(
+              names,
+              'truncate font-mono text-[12px] text-foreground',
+            )}
           >
             {formatJobLabel(job.id)}
           </Link>

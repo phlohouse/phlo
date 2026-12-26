@@ -155,6 +155,15 @@ def test_a_column_can_name_the_schema_that_its_table_leaves_out(lake: EngineAtta
     assert _run("SELECT * FROM sales.called ORDER BY id") == expected
 
 
+def test_a_view_that_renames_a_protected_tables_columns_is_refused(
+    lake: EngineAttachment,
+) -> None:
+    with duckdb.connect(lake.path) as conn:
+        conn.execute("CREATE VIEW sales.renamed(a, b) AS SELECT id, email FROM sales.customers")
+    with pytest.raises(ReadOnlyQueryInvalid, match="renames its columns"):
+        _run("SELECT * FROM sales.renamed")
+
+
 def test_unprotected_tables_and_same_named_tables_elsewhere_are_untouched(
     lake: EngineAttachment,
 ) -> None:

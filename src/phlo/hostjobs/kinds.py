@@ -23,17 +23,30 @@ class UnknownHostJob(ValueError):
 class _Details(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    @property
+    def names_it(self) -> str:
+        """What this is done to, for the audit log: a name, and never a value or a secret."""
+        return ""
+
 
 class Services(_Details):
     """Which services; at least one, because all of them would take the page away too."""
 
     services: list[_NAME] = Field(min_length=1, max_length=50)
 
+    @property
+    def names_it(self) -> str:
+        return ", ".join(self.services)
+
 
 class ATool(_Details):
     """A tool someone may add or remove: the name of a service or of a group of them."""
 
     name: _NAME
+
+    @property
+    def names_it(self) -> str:
+        return self.name
 
 
 class AlertAddress(_Details):
@@ -48,17 +61,29 @@ class ATry(_Details):
     model: _ASSET
     change: _NAME
 
+    @property
+    def names_it(self) -> str:
+        return self.model
+
 
 class AChange(_Details):
     """A change made in Observatory."""
 
     change: _NAME
 
+    @property
+    def names_it(self) -> str:
+        return self.change
+
 
 class ATryName(_Details):
     """A try that exists."""
 
     name: _NAME
+
+    @property
+    def names_it(self) -> str:
+        return self.name
 
 
 class Nothing(_Details):
@@ -69,6 +94,10 @@ class ABackup(_Details):
     """A backup that exists."""
 
     backup: _NAME
+
+    @property
+    def names_it(self) -> str:
+        return self.backup
 
 
 class ARestore(ABackup):
@@ -83,6 +112,10 @@ class ABackupSchedule(_Details):
     cron: Annotated[str, StringConstraints(pattern=r"^[0-9*][0-9A-Za-z*,/ -]{8,99}$")]
     keep_days: int = Field(ge=1, le=3650)
 
+    @property
+    def names_it(self) -> str:
+        return self.cron
+
 
 class ABucket(_Details):
     """Where a copy of every backup goes."""
@@ -94,6 +127,10 @@ class ABucket(_Details):
     access_key: SecretStr = Field(min_length=1, max_length=1000)
     secret_key: SecretStr = Field(min_length=1, max_length=1000)
 
+    @property
+    def names_it(self) -> str:
+        return f"{self.endpoint}/{self.bucket}"
+
 
 class AMove(_Details):
     """A move to another stack, and what someone accepted before it."""
@@ -104,17 +141,29 @@ class AMove(_Details):
     # Some SQL reads differently there, and is fixed afterwards.
     ignore_sql: bool = False
 
+    @property
+    def names_it(self) -> str:
+        return self.to
+
 
 class ARelease(_Details):
     """A phlo release to upgrade to, or none for the newest."""
 
     to: Annotated[str, StringConstraints(pattern=r"^[0-9][0-9A-Za-z.]{0,31}$")] | None = None
 
+    @property
+    def names_it(self) -> str:
+        return self.to or "the newest"
+
 
 class AnUpgrade(_Details):
     """An upgrade that was planned."""
 
     token: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+
+    @property
+    def names_it(self) -> str:
+        return self.token
 
 
 # As an environment variable is named; the command refuses those that steer programs.
@@ -126,11 +175,19 @@ class SecretNames(_Details):
 
     names: list[_SECRET] = Field(min_length=1, max_length=200)
 
+    @property
+    def names_it(self) -> str:
+        return ", ".join(self.names)
+
 
 class ASecret(_Details):
     """A key of one's own."""
 
     name: _SECRET
+
+    @property
+    def names_it(self) -> str:
+        return self.name
 
 
 class ASecretValue(ASecret):
@@ -159,6 +216,10 @@ class SettingChanges(_Details):
         ]
     ] = Field(min_length=1, max_length=100)
 
+    @property
+    def names_it(self) -> str:
+        return ", ".join(change.partition("=")[0] for change in self.changes)
+
 
 # A table as the catalog names it: its schema, a dot and its own name.
 _TABLE = Annotated[str, StringConstraints(pattern=r"^[^\s\x00-\x1f-][^\x00-\x1f]{0,254}$")]
@@ -170,11 +231,19 @@ class TablesToTidy(_Details):
     tables: list[_TABLE] = Field(min_length=1, max_length=500)
     keep_days: int = Field(ge=1, le=3650)
 
+    @property
+    def names_it(self) -> str:
+        return ", ".join(self.tables)
+
 
 class ARun(_Details):
     """A run: its id, or the start of it."""
 
     run: _NAME
+
+    @property
+    def names_it(self) -> str:
+        return self.run
 
 
 class ASubject(_Details):
@@ -182,11 +251,19 @@ class ASubject(_Details):
 
     subject: _ASSET
 
+    @property
+    def names_it(self) -> str:
+        return self.subject
+
 
 class AnAsset(_Details):
     """An asset of the project."""
 
     asset: _ASSET
+
+    @property
+    def names_it(self) -> str:
+        return self.asset
 
 
 class ALoad(AnAsset):
@@ -200,11 +277,19 @@ class AClient(_Details):
 
     client: _NAME
 
+    @property
+    def names_it(self) -> str:
+        return self.client
+
 
 class AModel(_Details):
     """A model as the project's files have it now."""
 
     model: _ASSET
+
+    @property
+    def names_it(self) -> str:
+        return self.model
 
 
 class AStoragePlace(_Details):
@@ -213,6 +298,10 @@ class AStoragePlace(_Details):
     place: Annotated[
         str, StringConstraints(pattern=r"^[a-z]+(?:-[a-z]+)*:[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$")
     ]
+
+    @property
+    def names_it(self) -> str:
+        return self.place
 
 
 class AReviewedPlan(_Details):
@@ -348,14 +437,14 @@ KINDS: dict[str, HostJobKind] = {
             name="changes.live",
             title="Put a change live",
             details=AChange,
-            command=lambda details: Command(["change", "live", details.change, "--json"]),
+            command=lambda details: Command(["change", "live", details.change, "--yes", "--json"]),
             own_route=True,
         ),
         HostJobKind(
             name="changes.undo",
             title="Undo a change",
             details=AChange,
-            command=lambda details: Command(["change", "undo", details.change, "--json"]),
+            command=lambda details: Command(["change", "undo", details.change, "--yes", "--json"]),
             own_route=True,
         ),
         HostJobKind(

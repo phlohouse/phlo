@@ -87,6 +87,11 @@ def test_a_lakehouse_without_containers_says_which_tools_do_not_work_there(
     works = {name for name, tool in tools.items() if tool["no_use"] is None}
     assert {"notebooks", "clickhouse", "clickstack", "kafka", "pgweb", "postgrest"} <= works
     assert not {"superset", "hasura", "catalog", "grafana", "openmetadata"} & works
+    # It names the stacks that have what the tool asks for, and none for one that works.
+    assert tools["superset"]["works_on"] == tools["openmetadata"]["works_on"] == ["lake"]
+    assert tools["hasura"]["works_on"] == ["pond", "lake"]
+    assert tools["pgweb"]["works_on"] == []
+    assert tools["pgweb"]["web_page"] and not tools["kafka"]["web_page"]
     said = CliRunner().invoke(tools_module.tools_cmd, []).output
     assert f"Hasura does not work here. {tools['hasura']['no_use']}" in said
     assert "The others run in a container here, which needs Docker or Podman." in said

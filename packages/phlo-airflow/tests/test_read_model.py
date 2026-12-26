@@ -227,9 +227,19 @@ def test_retry_clears_only_failed_tasks(airflow: FakeAirflow) -> None:
     assert clear[3] == {"dry_run": False, "only_failed": True}
 
 
+def test_a_cancelled_run_starts_again_whole_and_without_its_note(airflow: FakeAirflow) -> None:
+    airflow.runs = [_run("running")]
+    model = _model(airflow)
+    run(model.cancel(phlo_run_id(DAG, RUN)))
+    run(model.retry(phlo_run_id(DAG, RUN)))
+    [clear] = [call for call in airflow.calls if call[1].endswith("/clear")]
+    assert clear[3] == {"dry_run": False, "only_failed": False}
+    assert [call[3] for call in airflow.calls if call[0] == "PATCH"][-1] == {"note": ""}
+
+
 def test_retry_refuses_successful_and_wap_runs(airflow: FakeAirflow) -> None:
     model = _model(airflow)
-    with pytest.raises(OrchestratorActionRefused, match="Only failed runs"):
+    with pytest.raises(OrchestratorActionRefused, match="Only failed or cancelled runs"):
         run(model.retry(phlo_run_id(DAG, RUN)))
     airflow.runs = [_run("failed", conf={"tags": {"phlo/wap_branch": "wap-1"}})]
     with pytest.raises(OrchestratorActionRefused, match="Write-Audit-Publish"):

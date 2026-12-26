@@ -7,14 +7,19 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from phlo.audit.events import AuditEventSink
 from phlo.compliance.audit.sealed import AuditStore
 
+# The fields of an event that a search asks for by their exact value.
+_EXACT = ("event_type", "decision", "actor_subject", "action", "resource_id")
+
 if TYPE_CHECKING:
     from phlo.audit.events import CanonicalAuditEvent
     from phlo.compliance.audit.sealed import (
+        AuditSearch,
         ChainVerificationResult,
         SealedAuditRecord,
     )
@@ -23,6 +28,42 @@ if TYPE_CHECKING:
 def _decode_event_data(data: Any) -> dict[str, Any]:
     """Decode JSON returned by psycopg across text and JSONB adapters."""
     return data if isinstance(data, dict) else json.loads(data)
+
+
+def _is_wanted(record: SealedAuditRecord, wanted: AuditSearch) -> bool:
+    event, sealed_at = record.event, datetime.fromisoformat(record.sealed_at)
+    return (
+        (wanted.since is None or sealed_at >= wanted.since)
+        and (wanted.until is None or sealed_at < wanted.until)
+        and all(getattr(wanted, name) in (None, getattr(event, name)) for name in _EXACT)
+        and (not wanted.signed_only or isinstance(event.attributes.get("signature_id"), str))
+        and (
+            wanted.text is None
+            or wanted.text.casefold() in json.dumps(event.to_dict(), ensure_ascii=False).casefold()
+        )
+    )
+
+
+def _where(surface: str, wanted: AuditSearch) -> tuple[str, list[Any]]:
+    """The same as :func:`_is_wanted` in SQL, so the database looks through the whole log."""
+    terms = ["surface = %s"]
+    params: list[Any] = [surface]
+    if wanted.since is not None:
+        terms.append("sealed_at >= %s")
+        params.append(wanted.since)
+    if wanted.until is not None:
+        terms.append("sealed_at < %s")
+        params.append(wanted.until)
+    for name in _EXACT:
+        if (value := getattr(wanted, name)) is not None:
+            terms.append(f"event_data->>'{name}' = %s")
+            params.append(value)
+    if wanted.signed_only:
+        terms.append("jsonb_typeof(event_data->'attributes'->'signature_id') = 'string'")
+    if wanted.text is not None:
+        terms.append("strpos(lower(event_data::text), lower(%s)) > 0")
+        params.append(wanted.text)
+    return " AND ".join(terms), params
 
 
 class InMemoryAuditStore(AuditStore):
@@ -68,6 +109,44 @@ class InMemoryAuditStore(AuditStore):
                 and (before is None or r.sequence_number < before)
             ]
             return filtered[:limit]
+
+    def search(
+        self,
+        surface: str,
+        wanted: AuditSearch,
+        *,
+        after: int | None = None,
+        before: int | None = None,
+        limit: int = 1000,
+        newest_first: bool = False,
+    ) -> list[SealedAuditRecord]:
+        """Return the records that ``wanted`` describes."""
+        with self._lock:
+            found = [
+                record
+                for record in self._records.get(surface, [])
+                if (after is None or record.sequence_number > after)
+                and (before is None or record.sequence_number < before)
+                and _is_wanted(record, wanted)
+            ]
+        return (found[::-1] if newest_first else found)[:limit]
+
+    def count(self, surface: str, wanted: AuditSearch) -> int:
+        """Return how many records ``wanted`` describes."""
+        with self._lock:
+            return sum(_is_wanted(record, wanted) for record in self._records.get(surface, []))
+
+    def named(self, surface: str, wanted: AuditSearch) -> tuple[list[str], list[str]]:
+        """Return who and what the records that ``wanted`` describes name."""
+        with self._lock:
+            events = [
+                record.event
+                for record in self._records.get(surface, [])
+                if _is_wanted(record, wanted)
+            ]
+        return sorted({event.actor_subject for event in events}), sorted(
+            {event.action for event in events}
+        )
 
     def verify_chain(
         self,
@@ -267,50 +346,73 @@ class PostgresAuditStore(AuditStore):
         limit: int = 1000,
     ) -> list[SealedAuditRecord]:
         """Return stored records matching the given filters."""
+        from phlo.compliance.audit.sealed import AuditSearch
+
+        return self.search(surface, AuditSearch(), after=after, before=before, limit=limit)
+
+    def search(
+        self,
+        surface: str,
+        wanted: AuditSearch,
+        *,
+        after: int | None = None,
+        before: int | None = None,
+        limit: int = 1000,
+        newest_first: bool = False,
+    ) -> list[SealedAuditRecord]:
+        """Return the records that ``wanted`` describes."""
         from phlo.audit.events import CanonicalAuditEvent
+        from phlo.compliance.audit.sealed import SealedAuditRecord
 
-        query_sql = """
-            SELECT sequence_number, sealed_at, previous_hash, record_hash, event_data
-            FROM compliance_audit_log
-            WHERE surface = %s
-        """
-        params: list[Any] = [surface]
-
+        where, params = _where(surface, wanted)
         if after is not None:
-            query_sql += " AND sequence_number > %s"
+            where += " AND sequence_number > %s"
             params.append(after)
         if before is not None:
-            query_sql += " AND sequence_number < %s"
+            where += " AND sequence_number < %s"
             params.append(before)
+        rows = self._rows(
+            "SELECT sequence_number, sealed_at, previous_hash, record_hash, event_data "
+            f"FROM compliance_audit_log WHERE {where} "
+            f"ORDER BY sequence_number {'DESC' if newest_first else 'ASC'} LIMIT %s",
+            [*params, limit],
+        )
+        return [
+            SealedAuditRecord(
+                sequence_number=row[0],
+                sealed_at=row[1].isoformat() if hasattr(row[1], "isoformat") else str(row[1]),
+                previous_hash=row[2],
+                record_hash=row[3],
+                event=CanonicalAuditEvent(**_decode_event_data(row[4])),
+            )
+            for row in rows
+        ]
 
-        query_sql += " ORDER BY sequence_number ASC LIMIT %s"
-        params.append(limit)
+    def count(self, surface: str, wanted: AuditSearch) -> int:
+        """Return how many records ``wanted`` describes."""
+        where, params = _where(surface, wanted)
+        return self._rows(f"SELECT count(*) FROM compliance_audit_log WHERE {where}", params)[0][0]
 
+    def named(self, surface: str, wanted: AuditSearch) -> tuple[list[str], list[str]]:
+        """Return who and what the records that ``wanted`` describes name."""
+        where, params = _where(surface, wanted)
+        pairs = self._rows(
+            "SELECT DISTINCT event_data->>'actor_subject', event_data->>'action' "
+            f"FROM compliance_audit_log WHERE {where}",
+            params,
+        )
+        return sorted({who for who, _ in pairs if who}), sorted({what for _, what in pairs if what})
+
+    def _rows(self, sql: str, params: list[Any]) -> list[Any]:
         cursor = self._conn.cursor()
         try:
-            cursor.execute(query_sql, tuple(params))
-            rows = cursor.fetchall()
+            cursor.execute(sql, tuple(params))
+            return cursor.fetchall()
         except Exception:
             self._conn.rollback()
             raise
         finally:
             cursor.close()
-
-        from phlo.compliance.audit.sealed import SealedAuditRecord
-
-        results = []
-        for row in rows:
-            event = CanonicalAuditEvent(**_decode_event_data(row[4]))
-            results.append(
-                SealedAuditRecord(
-                    sequence_number=row[0],
-                    sealed_at=row[1].isoformat() if hasattr(row[1], "isoformat") else str(row[1]),
-                    previous_hash=row[2],
-                    record_hash=row[3],
-                    event=event,
-                )
-            )
-        return results
 
     def verify_chain(
         self,

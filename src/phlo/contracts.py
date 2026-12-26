@@ -17,9 +17,6 @@ class SLA:
     """Service-level agreement metadata for a data asset."""
 
     freshness_hours: int | None = None
-    quality_threshold: float = 1.0
-    max_failures: int | None = None
-    notify: list[str] | None = None
     freshness_column: str | None = field(default=None, kw_only=True)
     freshness_reference_time: datetime | None = field(default=None, kw_only=True)
 

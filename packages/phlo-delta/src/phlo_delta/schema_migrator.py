@@ -17,7 +17,7 @@ Example:
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from typing import Any
 
 import pyarrow as pa
@@ -65,6 +65,8 @@ def _arrow_type_to_dtype(arrow_type: pa.DataType) -> str:
     dtype = _ARROW_TYPE_MAP.get(arrow_type)
     if dtype is not None:
         return dtype
+    if pa.types.is_decimal(arrow_type):
+        return f"decimal({arrow_type.precision},{arrow_type.scale})"
     if isinstance(arrow_type, pa.TimestampType):
         if arrow_type.tz:
             return "timestamptz"
@@ -97,6 +99,8 @@ def _dtype_to_arrow_type(dtype: str) -> pa.DataType:
         # Returns: pa.int64()
 
     """
+    if size := decimal_size(dtype):
+        return pa.decimal128(*size)
     result = _DTYPE_TO_ARROW.get(dtype)
     if result is None:
         raise ValueError(f"Unsupported dtype for Delta conversion: {dtype}")
@@ -182,13 +186,7 @@ class DeltaSchemaMigrator:
         plan = plan_schema_migration(
             table_name=table_name,
             current=NormalizedSchema(fields=current_fields),
-            desired=NormalizedSchema(
-                fields=[
-                    # Delta tables hold a Decimal column as float64 (see schema_conversion).
-                    replace(field, dtype="float64") if decimal_size(field.dtype) else field
-                    for field in desired.fields
-                ]
-            ),
+            desired=desired,
             policy=DELTA_SCHEMA_POLICY,
             instructions=instructions,
         )

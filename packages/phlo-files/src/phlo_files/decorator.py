@@ -321,8 +321,8 @@ def files(
     return decorator
 
 
-def _table_missing(runtime: RuntimeContext, table_name: str | None) -> bool:
-    """Whether the table a source loads is known not to exist where this run writes.
+def _destination(runtime: RuntimeContext, table_name: str | None) -> tuple[str | None, bool]:
+    """The ref that this run writes to, and whether the table is known not to exist there.
 
     The kept state says which files are loaded, but not into which store. A
     dropped table, or a project moved to a store its rows were not copied to,
@@ -333,17 +333,17 @@ def _table_missing(runtime: RuntimeContext, table_name: str | None) -> bool:
     discover_capabilities()
     resolution = resolve_capability("table_store", runtime=runtime)
     if table_name is None or resolution is None:
-        return False
+        return None, False
+    ref = resolve_runtime_ref(runtime, support=resolution.support)
     store = resolution.provider
     if not isinstance(store, TableStateObserver):
-        return False
-    ref = resolve_runtime_ref(runtime, support=resolution.support)
+        return ref, False
     try:
         observed = store.observe_table_state(table_name=table_name, override_ref=ref)
     except Exception:  # noqa: BLE001  # reason: the write itself reports a store that is down
-        return False
+        return ref, False
     state = observed.get("state") if isinstance(observed, dict) else observed.state
-    return state == "absent"
+    return ref, state == "absent"
 
 
 def _own(
@@ -361,9 +361,8 @@ def _own(
     inner = spec.run.fn
 
     def run(runtime: RuntimeContext) -> Iterator[RunResult]:
-        refresh[part] = runtime.tags.get(FULL_REFRESH_TAG) == spec.key or _table_missing(
-            runtime, spec.metadata.get("phlo/relation")
-        )
+        source.ref, missing = _destination(runtime, spec.metadata.get("phlo/relation"))
+        refresh[part] = missing or runtime.tags.get(FULL_REFRESH_TAG) == spec.key
         succeeded = False
         try:
             yield from inner(runtime)

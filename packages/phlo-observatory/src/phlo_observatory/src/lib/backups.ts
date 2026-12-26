@@ -107,3 +107,14 @@ export function standing(
     ? { words: `Whole, ${moment(checked.at, zone, now)}`, tone: 'ok' }
     : { words: 'Damaged', tone: 'bad' }
 }
+
+/** What a backup brings back, which is less for one that was made before settings were in it. */
+export const becomes = ({ has_settings: settings }: Backup) =>
+  settings
+    ? [
+        'Tables, run history, passwords, settings and who may do what become what they were then.',
+      ]
+    : [
+        'Tables, run history and passwords become what they were then.',
+        'This backup has no settings in it, so phlo.yaml and who may do what stay as they are now.',
+      ]

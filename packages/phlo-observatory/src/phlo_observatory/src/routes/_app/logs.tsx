@@ -96,9 +96,11 @@ function LogsPage() {
         crumbs={[{ label: 'Runs', to: '/runs' }]}
         title="Logs"
         meta={
-          everything
-            ? `${counted(logs.lines, 'line')} ${words[range]}`
-            : sentence(words[range])
+          file
+            ? `The last ${counted(logs.lines, 'line')} of its log`
+            : everything
+              ? `${counted(logs.lines, 'line')} ${words[range]}`
+              : sentence(words[range])
         }
         views={
           <Segmented

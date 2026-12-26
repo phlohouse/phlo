@@ -67,6 +67,7 @@ from phlo.operations.parquet_validation import (
     ValidationMode,
     align_datetime_series,
     evaluate_parquet_contract,
+    with_exact_decimals,
 )
 
 from phlo_pandera.contract import PANDERA_CONTRACT_CHECK_NAME, QualityCheckContract
@@ -155,7 +156,8 @@ def evaluate_pandera_contract(
             )
 
     try:
-        schema_class.validate(df, lazy=True)
+        df, schema = with_exact_decimals(df, schema)
+        schema.validate(df, lazy=True)
     except pandera.errors.SchemaErrors as err:
         failure_cases = err.failure_cases
         sample = failure_cases.head(20).to_dict(orient="records")

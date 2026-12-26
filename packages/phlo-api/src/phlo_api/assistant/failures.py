@@ -10,7 +10,7 @@ from typing import Any
 from sqlglot import parse_one
 from sqlglot.errors import SqlglotError
 
-from phlo_api.assistant.asking import TEXT, Asking, answer_shape, many
+from phlo_api.assistant.asking import ERROR_TEXT, LOG_LINES, TEXT, Asking, answer_shape, many
 from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.assistant.schema_text import KnownTable, known_tables
 from phlo_api.assistant.sql import missing_columns
@@ -96,7 +96,7 @@ async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Mode
     if story["last_worked_at"]:
         lines.append(f"It last worked at {story['last_worked_at']}.")
     if reason and settings.show_errors:
-        asking.show("the error text")
+        asking.show(ERROR_TEXT)
         where = f" in {reason['file']}, line {reason['line']}" if reason["file"] else ""
         lines.append(f"The error{where}:\n{reason['title']}\n{reason['detail'][:3000]}")
         lines += [f"phlo guesses: {guess}" for guess in story["probably"]]
@@ -108,7 +108,7 @@ async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Mode
     if settings.show_logs and (
         written := await _lines(lookups, run, with_error=settings.show_errors)
     ):
-        asking.show("the lines of the log around it")
+        asking.show(LOG_LINES)
         lines.append(f"The log around it:\n{written}")
     models = _Models()
     failed = [table["asset_id"] for table in story["tables"] if table["state"] == "failed"]

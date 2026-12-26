@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, optionalRead, phloApi } from './client'
 import { jobsSchema } from './pipelines'
+import { readAllTables } from './tables'
 
 const sourceSchema = z.object({
   id: z.string(),
@@ -24,7 +25,7 @@ const sourcePageSchema = z.object({
   items: z.array(sourceSchema),
   next_cursor: z.string().nullable(),
 })
-export type Source = z.infer<typeof sourceSchema>
+export type Source = Awaited<ReturnType<typeof getSources>>['items'][number]
 const identifier = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/)
 const sourceKindFieldSchema = z.object({
   name: z.string(),
@@ -102,15 +103,32 @@ export const getSources = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const params = new URLSearchParams({ env: data.env, limit: '100' })
     if (data.cursor) params.set('cursor', data.cursor)
-    const [sources, jobs] = await Promise.all([
+    const [sources, jobs, tables] = await Promise.all([
       phloApi(`api/v1/sources?${params}`, sourcePageSchema, { env: data.env }),
       optionalRead(
         phloApi(`api/v1/jobs?env=${encodeURIComponent(data.env)}`, jobsSchema, {
           env: data.env,
         }),
       ),
+      optionalRead(readAllTables(data.env)),
     ])
-    return { ...sources, jobs, observed_at: new Date().toISOString() }
+    // What a table's own page goes by: going back a version is not a load.
+    const loaded = new Map(
+      tables.state === 'available'
+        ? tables.data.map((table) => [table.asset_id, table.updated_at])
+        : [],
+    )
+    return {
+      ...sources,
+      items: sources.items.map((source) => ({
+        ...source,
+        loaded_at: loaded.has(source.id)
+          ? (loaded.get(source.id) ?? null)
+          : source.last_materialization_at,
+      })),
+      jobs,
+      observed_at: new Date().toISOString(),
+    }
   })
 
 /** Source kinds declared by the installed ingestion packages. */

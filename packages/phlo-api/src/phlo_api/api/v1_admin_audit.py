@@ -5,15 +5,20 @@ from __future__ import annotations
 import json
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
 import psycopg2
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from phlo.compliance.audit.sealed import GENESIS_HASH, AuditStore, compute_record_hash
+from phlo.compliance.audit.sealed import (
+    GENESIS_HASH,
+    AuditSearch,
+    AuditStore,
+    compute_record_hash,
+)
 from phlo.compliance.audit.store import PostgresAuditStore
 from phlo.config.process import get_process_settings
+from phlo.security.mode import audit_enabled
 from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints
 
 from phlo_api.errors import BackendUnavailableError
@@ -32,7 +37,6 @@ FilterValue = Annotated[str | None, Query(min_length=1, max_length=512)]
 SearchValue = Annotated[str | None, Query(min_length=1, max_length=200)]
 
 _QUERY_BATCH_SIZE = 1000
-_SEARCH_SCAN_LIMIT = 5000
 
 
 class AuditEventView(WireModel):
@@ -53,9 +57,17 @@ class AuditRecord(WireModel):
 
 class AuditRecordPage(WireModel):
     surface: str
+    # The newest first.
     items: list[AuditRecord]
-    next_after: int | None
-    scan_truncated: bool
+    # Give this as ``before`` for the older ones, or nothing when there are none.
+    next_before: int | None
+    # How many events the search finds in the whole log.
+    total: int = Field(ge=0)
+    # Everyone and everything in the days asked for, whoever and whatever the search is about.
+    actors: list[str]
+    actions: list[str]
+    # Whether what happens now is written down here.
+    recording: bool
 
 
 class AuditChainVerification(WireModel):
@@ -84,107 +96,7 @@ def _audit_store() -> Generator[AuditStore, None, None]:
             connection.close()
 
 
-def _matches(
-    record: Any,
-    *,
-    event_type: str | None,
-    decision: str | None,
-    actor_subject: str | None,
-    action: str | None,
-    resource_id: str | None,
-    search: str | None,
-    since: datetime | None = None,
-    until: datetime | None = None,
-    signed_only: bool = False,
-) -> bool:
-    event = record.event
-    sealed_at = datetime.fromisoformat(record.sealed_at)
-    if since is not None and sealed_at < since:
-        return False
-    if until is not None and sealed_at >= until:
-        return False
-    if signed_only and not isinstance(event.attributes.get("signature_id"), str):
-        return False
-    if event_type is not None and event.event_type != event_type:
-        return False
-    if decision is not None and event.decision != decision:
-        return False
-    if actor_subject is not None and event.actor_subject != actor_subject:
-        return False
-    if action is not None and event.action != action:
-        return False
-    if resource_id is not None and event.resource_id != resource_id:
-        return False
-    if search is None:
-        return True
-    return search.casefold() in json.dumps(event.to_dict(), sort_keys=True).casefold()
-
-
-def _query_records(
-    store: AuditStore,
-    surface: str,
-    *,
-    after: int | None,
-    before: int | None,
-    limit: int,
-    event_type: str | None,
-    decision: str | None,
-    actor_subject: str | None,
-    action: str | None,
-    resource_id: str | None,
-    search: str | None,
-    since: datetime | None = None,
-    until: datetime | None = None,
-    signed_only: bool = False,
-) -> tuple[list[Any], int | None, bool]:
-    items: list[Any] = []
-    cursor = after
-    scanned = 0
-    exhausted = False
-    while len(items) < limit and scanned < _SEARCH_SCAN_LIMIT:
-        batch_limit = min(_QUERY_BATCH_SIZE, _SEARCH_SCAN_LIMIT - scanned)
-        batch = store.query(surface, after=cursor, before=before, limit=batch_limit)
-        if not batch:
-            exhausted = True
-            break
-        scanned += len(batch)
-        cursor = batch[-1].sequence_number
-        items.extend(
-            record
-            for record in batch
-            if _matches(
-                record,
-                event_type=event_type,
-                decision=decision,
-                actor_subject=actor_subject,
-                action=action,
-                resource_id=resource_id,
-                search=search,
-                since=since,
-                until=until,
-                signed_only=signed_only,
-            )
-        )
-        if len(batch) < batch_limit:
-            exhausted = True
-            break
-    page = items[:limit]
-    scan_truncated = not exhausted and scanned >= _SEARCH_SCAN_LIMIT
-    if len(page) == limit:
-        next_after = page[-1].sequence_number
-    elif scan_truncated:
-        next_after = cursor
-    else:
-        next_after = None
-    return page, next_after, scan_truncated
-
-
-@router.get("/admin/audit/records", response_model=AuditRecordPage)
-def v1_admin_audit_records(
-    surface: Surface,
-    after: Sequence | None = None,
-    before: Sequence | None = None,
-    limit: PageLimit = 100,
+def _search(
     event_type: FilterValue = None,
     decision: FilterValue = None,
     actor_subject: FilterValue = None,
@@ -194,33 +106,48 @@ def v1_admin_audit_records(
     since: AwareDatetime | None = None,
     until: AwareDatetime | None = None,
     signed_only: bool = False,
-) -> AuditRecordPage:
-    """Search the audit records: who did what, and when."""
+) -> AuditSearch:
     if since is not None and until is not None and since >= until:
         raise HTTPException(status_code=422, detail="since must precede until")
+    return AuditSearch(
+        since=since,
+        until=until,
+        event_type=event_type,
+        decision=decision,
+        actor_subject=actor_subject,
+        action=action,
+        resource_id=resource_id,
+        signed_only=signed_only,
+        text=search,
+    )
+
+
+Wanted = Annotated[AuditSearch, Depends(_search)]
+
+
+@router.get("/admin/audit/records", response_model=AuditRecordPage)
+def v1_admin_audit_records(
+    surface: Surface,
+    wanted: Wanted,
+    before: Sequence | None = None,
+    limit: PageLimit = 100,
+) -> AuditRecordPage:
+    """Search the audit records: who did what, and when. The newest come first."""
     with _audit_store() as store:
-        records, next_after, scan_truncated = _query_records(
-            store,
-            surface,
-            after=after,
-            before=before,
-            limit=limit,
-            event_type=event_type,
-            decision=decision,
-            actor_subject=actor_subject,
-            action=action,
-            resource_id=resource_id,
-            search=search,
-            since=since,
-            until=until,
-            signed_only=signed_only,
-        )
-        return AuditRecordPage(
-            surface=surface,
-            items=[AuditRecord.model_validate(record.to_dict()) for record in records],
-            next_after=next_after,
-            scan_truncated=scan_truncated,
-        )
+        # One more than asked for says whether there are older ones.
+        found = store.search(surface, wanted, before=before, limit=limit + 1, newest_first=True)
+        actors, actions = store.named(surface, AuditSearch(since=wanted.since, until=wanted.until))
+        total = store.count(surface, wanted)
+    page = found[:limit]
+    return AuditRecordPage(
+        surface=surface,
+        items=[AuditRecord.model_validate(record.to_dict()) for record in page],
+        next_before=page[-1].sequence_number if len(found) > limit else None,
+        total=total,
+        actors=actors,
+        actions=actions,
+        recording=audit_enabled(),
+    )
 
 
 @router.get("/admin/audit/verify", response_model=AuditChainVerification)
@@ -269,49 +196,24 @@ def v1_admin_audit_verify(surface: Surface) -> AuditChainVerification:
 )
 def v1_admin_audit_export(
     surface: Surface,
+    wanted: Wanted,
     after: Sequence | None = None,
     before: Sequence | None = None,
     limit: ExportLimit = 1000,
-    event_type: FilterValue = None,
-    decision: FilterValue = None,
-    actor_subject: FilterValue = None,
-    action: FilterValue = None,
-    resource_id: FilterValue = None,
-    search: SearchValue = None,
-    since: AwareDatetime | None = None,
-    until: AwareDatetime | None = None,
-    signed_only: bool = False,
 ) -> StreamingResponse:
-    """Download the audit records that a search finds."""
-    if since is not None and until is not None and since >= until:
-        raise HTTPException(status_code=422, detail="since must precede until")
+    """Download the audit records that a search finds, the oldest first."""
     with _audit_store() as store:
-        records, next_after, scan_truncated = _query_records(
-            store,
-            surface,
-            after=after,
-            before=before,
-            limit=limit,
-            event_type=event_type,
-            decision=decision,
-            actor_subject=actor_subject,
-            action=action,
-            resource_id=resource_id,
-            search=search,
-            since=since,
-            until=until,
-            signed_only=signed_only,
-        )
-        body = "".join(
-            f"{json.dumps(record.to_dict(), sort_keys=True, separators=(',', ':'))}\n"
-            for record in records
-        )
+        found = store.search(surface, wanted, after=after, before=before, limit=limit + 1)
+    records = found[:limit]
+    body = "".join(
+        f"{json.dumps(record.to_dict(), sort_keys=True, separators=(',', ':'))}\n"
+        for record in records
+    )
     return StreamingResponse(
         iter([body]),
         media_type="application/x-ndjson",
         headers={
             "Content-Disposition": f'attachment; filename="audit-{surface}.jsonl"',
-            "X-Audit-Scan-Truncated": str(scan_truncated).lower(),
-            "X-Audit-Next-After": str(next_after) if next_after is not None else "",
+            "X-Audit-Next-After": str(records[-1].sequence_number) if len(found) > limit else "",
         },
     )

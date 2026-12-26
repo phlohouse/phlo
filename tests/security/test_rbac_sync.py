@@ -1,8 +1,8 @@
 """Tests for RBAC sync controller.
 
 Drives SyncController with fake loaders and compilers to pin plan, sync,
-verify, and revert behavior: dry-run applies nothing, apply errors are
-reported rather than raised, and unknown backends are skipped.
+and verify behavior: dry-run applies nothing, apply errors are
+reported rather than raised, and unknown backends are refused.
 """
 
 from __future__ import annotations
@@ -51,7 +51,6 @@ _CHANGE = PolicyChange(
     change_type="create",
     backend="fake",
     artifact=_ARTIFACT,
-    revert_id="fake_abc123",
 )
 
 
@@ -73,24 +72,21 @@ class _FakeCompiler(GovernanceCompiler):
         self,
         *,
         plan_result: SyncPlan | None = None,
+        plan_error: Exception | None = None,
         apply_result: tuple[list[str], list[str]] | None = None,
         apply_error: Exception | None = None,
         verify_result: VerifyResult | None = None,
         verify_error: Exception | None = None,
-        revert_result: tuple[list[str], list[str]] | None = None,
-        revert_error: Exception | None = None,
     ) -> None:
         super().__init__(backend=None)
         self._plan_result = plan_result
+        self._plan_error = plan_error
         self._apply_result = apply_result or ([], [])
         self._apply_error = apply_error
         self._verify_result = verify_result
         self._verify_error = verify_error
-        self._revert_result = revert_result or ([], [])
-        self._revert_error = revert_error
         self.plan_called = False
         self.apply_called = False
-        self.revert_called = False
 
     @property
     def backend_name(self) -> str:
@@ -107,6 +103,8 @@ class _FakeCompiler(GovernanceCompiler):
 
     def plan(self, rbac: CanonicalRBAC, context: CompilerContext) -> SyncPlan:
         self.plan_called = True
+        if self._plan_error:
+            raise self._plan_error
         if self._plan_result is not None:
             return self._plan_result
         return SyncPlan(version_hash="abc", backend="fake", changes=())
@@ -124,14 +122,6 @@ class _FakeCompiler(GovernanceCompiler):
             return self._verify_result
         return VerifyResult(backend="fake", in_sync=True)
 
-    def revert(
-        self, revert_ids: list[str], context: CompilerContext
-    ) -> tuple[list[str], list[str]]:
-        self.revert_called = True
-        if self._revert_error:
-            raise self._revert_error
-        return self._revert_result
-
 
 # -------------------------------------------------------------------
 # Tests
@@ -144,20 +134,26 @@ def test_plan_returns_plans_from_compilers() -> None:
     compiler = _FakeCompiler(plan_result=plan)
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.plan(backends=["fake"], environment="dev")
+    result = ctrl.plan(backends=["fake"])
 
     assert "fake" in result
     assert result["fake"] is plan
     assert compiler.plan_called
 
 
-def test_plan_skips_unknown_backend() -> None:
-    rbac = _make_rbac()
-    ctrl = SyncController(loader=_FakeLoader(rbac), compilers={})
+def test_unknown_backend_is_refused() -> None:
+    ctrl = SyncController(loader=_FakeLoader(_make_rbac()), compilers={})
 
-    result = ctrl.plan(backends=["nonexistent"], environment="dev")
+    for act in (ctrl.plan, ctrl.sync, ctrl.verify):
+        with pytest.raises(ValueError, match="Unknown backend 'nonexistent'"):
+            act(backends=["nonexistent"])
 
-    assert result == {}
+
+def test_plan_keeps_the_error_of_a_backend_that_fails() -> None:
+    compiler = _FakeCompiler(plan_error=RuntimeError("connection lost"))
+    ctrl = SyncController(loader=_FakeLoader(_make_rbac()), compilers={"fake": compiler})
+
+    assert ctrl.plan(backends=["fake"])["fake"].errors == ("connection lost",)
 
 
 def test_sync_applies_changes() -> None:
@@ -165,16 +161,15 @@ def test_sync_applies_changes() -> None:
     plan = SyncPlan(version_hash="h1", backend="fake", changes=(_CHANGE,))
     compiler = _FakeCompiler(
         plan_result=plan,
-        apply_result=(["fake_abc123"], []),
+        apply_result=(["phlo_admin_grant"], []),
     )
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.sync(backends=["fake"], environment="dev")
+    result = ctrl.sync(backends=["fake"])
 
     assert result["fake"].success is True
     assert result["fake"].applied_count == 1
     assert result["fake"].failed_count == 0
-    assert "fake_abc123" in result["fake"].revert_ids
     assert compiler.apply_called
 
 
@@ -184,7 +179,7 @@ def test_sync_dry_run_does_not_apply() -> None:
     compiler = _FakeCompiler(plan_result=plan)
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.sync(backends=["fake"], environment="dev", dry_run=True)
+    result = ctrl.sync(backends=["fake"], dry_run=True)
 
     assert result["fake"].success is True
     assert result["fake"].applied_count == 0
@@ -200,7 +195,7 @@ def test_sync_handles_apply_error() -> None:
     )
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.sync(backends=["fake"], environment="dev")
+    result = ctrl.sync(backends=["fake"])
 
     assert result["fake"].success is False
     assert "connection lost" in result["fake"].errors[0]
@@ -212,7 +207,7 @@ def test_verify_returns_results() -> None:
     compiler = _FakeCompiler(verify_result=vr)
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.verify(backends=["fake"], environment="dev")
+    result = ctrl.verify(backends=["fake"])
 
     assert result["fake"] is vr
     assert result["fake"].in_sync is False
@@ -225,32 +220,11 @@ def test_verify_records_failed_backend_as_out_of_sync() -> None:
     compiler = _FakeCompiler(verify_error=RuntimeError("inspection timed out"))
     ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
 
-    result = ctrl.verify(backends=["fake"], environment="dev")
+    result = ctrl.verify(backends=["fake"])
 
     assert "fake" in result
     assert result["fake"].in_sync is False
     assert "inspection timed out" in (result["fake"].error or "")
-
-
-def test_revert_calls_compiler_revert() -> None:
-    rbac = _make_rbac()
-    compiler = _FakeCompiler(revert_result=(["id1"], []))
-    ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
-
-    result = ctrl.revert(revert_ids=["id1"], backends=["fake"], environment="dev")
-
-    assert compiler.revert_called
-    assert result["fake"] == (["id1"], [])
-
-
-def test_revert_handles_exception() -> None:
-    rbac = _make_rbac()
-    compiler = _FakeCompiler(revert_error=RuntimeError("revert failed"))
-    ctrl = SyncController(loader=_FakeLoader(rbac), compilers={"fake": compiler})
-
-    result = ctrl.revert(revert_ids=["id1"], backends=["fake"], environment="dev")
-
-    assert result["fake"] == ([], ["revert failed"])
 
 
 def test_list_available_backends(monkeypatch: pytest.MonkeyPatch) -> None:

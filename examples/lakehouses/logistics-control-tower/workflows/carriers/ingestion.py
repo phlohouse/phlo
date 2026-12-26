@@ -80,7 +80,7 @@ def _register_event_asset(carrier: str, table_name: str) -> None:
             Consumer(name="control-tower", usage="canonical shipment state"),
             Consumer(name="carrier-ops", usage="exception follow-up"),
         ],
-        sla=SLA(freshness_hours=6, quality_threshold=1.0),
+        sla=SLA(freshness_hours=6),
     )
     def carrier_feed(partition_date: str) -> object:
         """Merge one day of carrier events; replays are idempotent on event_id."""
@@ -112,7 +112,7 @@ _register_event_asset("CORSAIR", "carrier_events_corsair")
     add_metadata_columns=True,
     owner="logistics-carrier-ops",
     consumers=[Consumer(name="control-tower", usage="carrier coverage attribution")],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def carrier_directory(partition_date: str) -> object:
     """Reference merge of registered carriers; small lookup, never partitioned."""
@@ -138,7 +138,7 @@ def carrier_directory(partition_date: str) -> object:
     add_metadata_columns=True,
     owner="logistics-contract-admin",
     consumers=[Consumer(name="control-tower", usage="SLA breach detection")],
-    sla=SLA(freshness_hours=192, quality_threshold=1.0),
+    sla=SLA(freshness_hours=192),
 )
 def sla_terms(partition_date: str) -> object:
     """Reference merge of contractual transit allowances per carrier."""

@@ -10,7 +10,6 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -79,9 +78,15 @@ def query_cmd(
         ReadOnlyQueryRejected,
         ReadOnlyQueryUnavailable,
     )
+    from phlo.exceptions import PhloCapabilitySetupError
     from phlo.semantic.run import list_tables, resolve_semantic_engine, run_sql
 
-    discover_capabilities()
+    try:
+        discover_capabilities()
+    except PhloCapabilitySetupError as exc:
+        # Assets that do not load, such as a dbt model with a mistake in it, are
+        # no reason to keep people from their tables. The engines come first.
+        click.echo(f"Warning: a part of the project does not load. {exc.message}", err=True)
     statement = warning = None
     try:
         selected = resolve_semantic_engine(env, engine)
@@ -115,6 +120,8 @@ def query_cmd(
 
 def _print(selected: Any, statement: str | None, result: dict[str, Any], output_json: bool) -> None:
     if output_json:
+        from phlo.orchestrators.results import json_safe
+
         click.echo(
             json_envelope(
                 data={
@@ -123,8 +130,7 @@ def _print(selected: Any, statement: str | None, result: dict[str, Any], output_
                     "env": selected.env,
                     "sql": statement,
                     "columns": result["columns"],
-                    # Engine values (dates, decimals) as JSON values.
-                    "rows": json.loads(json.dumps(result["rows"], default=str)),
+                    "rows": json_safe(result["rows"]),
                     "has_more": result["has_more"],
                 }
             )

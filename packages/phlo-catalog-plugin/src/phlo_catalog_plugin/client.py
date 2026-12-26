@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
+from phlo.config.network import resolve_url
 from phlo.config.settings import Settings
 
 from phlo_catalog_plugin.settings import get_catalog_settings
@@ -13,7 +14,12 @@ from phlo_catalog_plugin.settings import get_catalog_settings
 def catalog_base_url() -> str | None:
     """Return configured phlo-catalog base URL, or None when disabled."""
     raw = (Settings().phlo_catalog_url or "").strip()
-    return raw.rstrip("/") if raw else None
+    return resolve_url(raw, port_env_var="PHLO_CATALOG_PORT").rstrip("/") or None
+
+
+def default_catalog_url() -> str:
+    """Return where the project's own phlo-catalog answers, at the port it publishes."""
+    return resolve_url("http://catalog:8085", port_env_var="PHLO_CATALOG_PORT").rstrip("/")
 
 
 def catalog_ingest_token() -> str | None:

@@ -16,7 +16,14 @@ from typing import Any, Literal, get_args, get_origin, get_type_hints
 import duckdb
 import pyarrow as pa
 import pyarrow.compute as pc
+from pandera.engines import pandas_engine
 from phlo.exceptions import PhloConfigError
+from phlo.operations.arrow_types import (
+    DEFAULT_DECIMAL,
+    declared_decimal,
+    is_number,
+    to_decimal,
+)
 
 SchemaPolicy = Literal["strict", "additive", "drop_extra"]
 SCHEMA_POLICIES = frozenset({"strict", "additive", "drop_extra"})
@@ -39,7 +46,8 @@ _SCALAR_TYPES: dict[Any, pa.DataType] = {
     datetime: pa.timestamp("us", tz="UTC"),
     date: pa.date32(),
     bytes: pa.binary(),
-    Decimal: pa.float64(),
+    Decimal: DEFAULT_DECIMAL,
+    pandas_engine.Decimal: DEFAULT_DECIMAL,
 }
 
 
@@ -68,7 +76,10 @@ def pandera_to_arrow(model: type[Any], *, add_metadata: bool = True) -> pa.Schem
         if name.startswith("__") or name == "Config":
             continue
         nullable = built.columns[name].nullable if name in built.columns else True
-        fields.append(pa.field(name, _map_type(name, annotation), nullable=nullable))
+        kind = _map_type(name, annotation)
+        if pa.types.is_decimal(kind) and name in built.columns:
+            kind = declared_decimal(built.columns[name].dtype)
+        fields.append(pa.field(name, kind, nullable=nullable))
     if not fields:
         raise SchemaConversionError(f"Pandera schema {model.__name__} declares no fields")
     if add_metadata:
@@ -292,7 +303,11 @@ def plan_write(
     for field in target:
         if field.name in incoming.names:
             source = incoming.field(field.name).type
-            if not compatible_type(source, field.type):
+            # Whether a number fits a decimal depends on its value, which `align` checks.
+            fits = compatible_type(source, field.type) or (
+                pa.types.is_decimal(field.type) and is_number(source)
+            )
+            if not fits:
                 raise ValueError(
                     f"Incompatible type for {table_name}.{field.name}: {source} -> {field.type}; "
                     "use an explicit schema migration"
@@ -319,7 +334,11 @@ def align(table: pa.Table, target: pa.Schema, *, table_name: str) -> pa.Table:
             raise ValueError(f"Required target column '{field.name}' contains nulls")
         if column.type != field.type:
             try:
-                column = pc.cast(column, field.type, safe=True)
+                column = (
+                    to_decimal(column, field.type)
+                    if pa.types.is_decimal(field.type) and is_number(column.type)
+                    else pc.cast(column, field.type, safe=True)
+                )
             except (pa.ArrowInvalid, pa.ArrowTypeError, pa.ArrowNotImplementedError) as exc:
                 raise ValueError(f"Unsafe cast for {table_name}.{field.name}: {exc}") from exc
         columns.append(column)

@@ -31,7 +31,6 @@ from phlo.semantic.compiler import (
 from phlo.semantic.definitions import Entity, SemanticLayer, project_semantic_layer
 from phlo.semantic.errors import SemanticError
 from phlo.semantic.run import (
-    DEFAULT_ROW_LIMIT,
     MAX_ROW_LIMIT,
     SemanticEngine,
     run_semantic_query,
@@ -154,7 +153,8 @@ def _engine(request: Request, env: Environment, name: str | None) -> SemanticEng
 
 def _query(layer: SemanticLayer, payload: SemanticQueryRequest, dialect: str) -> SemanticQuery:
     if payload.sql is not None:
-        if payload.metrics or payload.dimensions or payload.where or payload.having:
+        parts = (payload.metrics, payload.dimensions, payload.where, payload.having)
+        if any((*parts, payload.order_by)):
             raise UnprocessableInputError("Send either sql or metrics and dimensions, not both.")
         query = parse_semantic_sql(payload.sql, layer, dialect=dialect)
         if query is None:
@@ -185,6 +185,7 @@ def _audit(
             "dimensions": payload.dimensions,
         },
         result={"outcome": outcome},
+        seal=False,
     )
 
 
@@ -322,7 +323,7 @@ async def v1_semantic_query(
     try:
         query = _query(layer, payload, engine.engine.sql_dialect)
         compiled, result = await run_semantic_query(
-            layer, query, engine, row_limit=payload.limit or DEFAULT_ROW_LIMIT
+            layer, query, engine, row_limit=payload.limit or None
         )
     except (SemanticError, ReadOnlyQueryInvalid, ReadOnlyQueryRejected) as exc:
         _audit(request, env, engine.name, payload, "rejected")

@@ -282,11 +282,9 @@ def setting_environment_names(model: Any, name: str, field: Any) -> list[str]:
         names = [alias]
     else:
         names = [str(model.model_config.get("env_prefix", "")) + name]
-    return (
-        names
-        if model.model_config.get("case_sensitive", False)
-        else [item.upper() for item in names]
-    )
+    if not model.model_config.get("case_sensitive", False):
+        names = [item.upper() for item in names]
+    return list(dict.fromkeys(names))
 
 
 def settings_docs(root: Path) -> tuple[dict[str, object], str]:
@@ -372,11 +370,13 @@ def settings_docs(root: Path) -> tuple[dict[str, object], str]:
             "| Variable | What it does |",
             "| --- | --- |",
         ]
+        rows = []
         for field in sorted(package_fields, key=lambda item: item["environment_names"]):
             names = ", ".join(f"`{cell(name)}`" for name in field["environment_names"])
             text = " ".join(filter(None, (_sentence(field["description"]), setting_default(field))))
-            lines.append(f"| {names} | {cell(text)} |")
-        lines.append("")
+            rows.append(f"| {names} | {cell(text)} |")
+        # Two settings classes of a package may read the same variable.
+        lines += [*dict.fromkeys(rows), ""]
     return data, "\n".join(lines).rstrip() + "\n"
 
 
@@ -425,7 +425,7 @@ LEGACY_REPLACEMENTS: dict[str, tuple[tuple[str, ...], str]] = {
     ),
     "POST /api/observatory/assets/{asset_id}/backfill": (
         ("POST /api/v1/assets/{asset_id}/backfill",),
-        "Requires `env`, `job_name`, `partition_set_name` and an idempotency key. "
+        "Requires `env`, `job_name` and an idempotency key. "
         "A live backfill requires `confirmed: true`.",
     ),
     "GET /api/observatory/assets/{asset_id}/materializations": (

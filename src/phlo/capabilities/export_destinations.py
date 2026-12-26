@@ -18,6 +18,7 @@ Nothing here names a destination.
 from __future__ import annotations
 
 import json
+import struct
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -329,7 +330,13 @@ def read_arrow(path: Path) -> Any:
     pc: Any = pyarrow.compute
 
     if path.suffix.lower() == ".parquet":
-        return plain_columns(pq.read_table(path))
+        table = plain_columns(pq.read_table(path))
+        columns = pq.read_metadata(path).schema
+        for column in (columns.column(index) for index in range(len(columns))):
+            if column.converted_type == "INTERVAL" and column.path in table.column_names:
+                # Arrow has no such type, and leaves the bytes that Parquet keeps it in.
+                table = _interval_as_text(table, column.path)
+        return table
     guessed = _read_csv(path)
     numbers = [item.name for item in guessed.schema if str(item.type) in {"int64", "double"}]
     if not numbers:
@@ -350,6 +357,20 @@ def read_arrow(path: Path) -> Any:
         filled = pc.if_else(pc.equal(table.column(name), ""), None, table.column(name))
         table = table.set_column(table.column_names.index(name), name, filled)
     return table
+
+
+def _interval_as_text(table: Any, name: str) -> Any:
+    """``table`` with one Parquet interval column in ISO 8601, such as ``P1M2DT3S``."""
+    import pyarrow as pa
+
+    def text(value: bytes) -> str:
+        months, days, milliseconds = struct.unpack("<III", value)
+        seconds = f"{milliseconds // 1000}.{milliseconds % 1000:03d}".rstrip("0").rstrip(".")
+        return f"P{months}M{days}DT{seconds}S"
+
+    values = [None if value is None else text(value) for value in table.column(name).to_pylist()]
+    index = table.column_names.index(name)
+    return table.set_column(index, pa.field(name, pa.string()), pa.array(values, pa.string()))
 
 
 def _read_csv(path: Path, text: Sequence[str] = ()) -> Any:

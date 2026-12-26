@@ -139,7 +139,7 @@ The API and Observatory read the same `environments` map. `default_environment` 
 
 `PHLO_V1_ENVIRONMENTS`, when set, replaces the whole map from `phlo.yaml` and never merges with it.
 
-Sign-in belongs to an API deployment, not to an environment, so changing `?env=` never changes who is signed in. `PHLO_AUTHENTICATION_PROVIDER`, `PHLO_AUTHENTICATION_METHOD` and `authentication.provider` in `phlo.yaml` must agree, or the API does not start.
+Sign-in belongs to an API deployment, not to an environment, so changing `?env=` never changes who is signed in. `PHLO_AUTHENTICATION_PROVIDER` and `authentication.provider` in `phlo.yaml` must agree, or the API does not start.
 
 ## Readiness receipt
 

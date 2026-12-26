@@ -128,11 +128,13 @@ authentication:
     assert get_authentication_provider() is provider
 
 
-def test_authentication_method_and_provider_must_match(monkeypatch) -> None:
+def test_the_provider_in_phlo_yaml_and_the_environment_must_match(monkeypatch) -> None:
     from phlo_api.api.authentication import get_authentication_provider
 
-    monkeypatch.setenv("PHLO_AUTHENTICATION_METHOD", "proxy")
     monkeypatch.setenv("PHLO_AUTHENTICATION_PROVIDER", "jwt")
+    monkeypatch.setattr(
+        "phlo.config.project.get_authentication_provider_config", lambda _root: "proxy"
+    )
 
     with pytest.raises(RuntimeError, match="Conflicting authentication settings"):
         get_authentication_provider()
@@ -291,25 +293,26 @@ def test_phlo_api_service_passes_v1_operator_gates_without_enabling_them() -> No
 
 def test_phlo_api_passes_oidc_settings_to_compose_and_dev_process() -> None:
     service_defn = _load_packaged_definition("service.yaml")
-    oidc_defaults = {
-        "PHLO_AUTHENTICATION_PROVIDER": "",
-        "PHLO_AUTH_JWT_SECRET": "",
-        "PHLO_AUTH_JWT_ISSUER": "",
-        "PHLO_AUTH_JWT_AUDIENCE": "",
-        "PHLO_AUTH_JWT_JWKS_URL": "",
-        "PHLO_AUTH_JWT_GROUPS_CLAIM": "groups",
-        "PHLO_AUTH_JWT_CA_FILE": "",
-        "PHLO_AUTH_JWT_LEEWAY": "30",
-        "PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS": "300",
-        "PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS": "5",
-    }
+    # Empty, so that phlo.yaml decides whatever nobody sets here.
+    oidc_settings = (
+        "PHLO_AUTHENTICATION_PROVIDER",
+        "PHLO_AUTH_JWT_SECRET",
+        "PHLO_AUTH_JWT_ISSUER",
+        "PHLO_AUTH_JWT_AUDIENCE",
+        "PHLO_AUTH_JWT_JWKS_URL",
+        "PHLO_AUTH_JWT_GROUPS_CLAIM",
+        "PHLO_AUTH_JWT_CA_FILE",
+        "PHLO_AUTH_JWT_LEEWAY",
+        "PHLO_AUTH_JWT_JWKS_CACHE_TTL_SECONDS",
+        "PHLO_AUTH_JWT_REFRESH_MIN_INTERVAL_SECONDS",
+    )
 
     for environment in (
         _container_variables(service_defn),
         service_defn["dev"]["environment"],
     ):
-        for setting, default in oidc_defaults.items():
-            assert environment[setting] == f"${{{setting}:-{default}}}", setting
+        for setting in oidc_settings:
+            assert environment[setting] == f"${{{setting}:-}}", setting
 
 
 def test_phlo_api_service_does_not_mount_docker_socket_by_default() -> None:

@@ -293,15 +293,16 @@ def rules(
     **kwargs: Any,
 ) -> Callable:
     """Build a quality decorator from provider-neutral rules."""
-    if any(rule.kind in {"grain", "reconcile_aggregate"} for rule in rules):
+    constrained = any(rule.kind in {"grain", "reconcile_aggregate"} for rule in rules)
+    if constrained and kwargs.get("query") is not None:
+        raise ValueError("Dataset constraints target named relations, not query overrides")
+    if constrained or isinstance(table, LogicalRelation):
         from phlo.quality_rules import _constraint_relation_sql
 
-        if kwargs.get("query") is not None:
-            raise ValueError("Dataset constraints target named relations, not query overrides")
+        if kwargs.get("query") is None:
+            kwargs["query"] = f"SELECT * FROM {_constraint_relation_sql(table)}"
         if isinstance(table, LogicalRelation):
             kwargs.setdefault("asset_key", table.asset_key)
-        kwargs["query"] = f"SELECT * FROM {_constraint_relation_sql(table)}"
-        if isinstance(table, LogicalRelation):
             table = table.relation or ".".join(part for part in (table.schema, table.table) if part)
     provider_plugin = _quality_provider_or_raise(provider_name)
     native_checks = provider_plugin.build_checks_from_rules(rules)

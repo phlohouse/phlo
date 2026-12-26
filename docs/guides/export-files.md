@@ -89,7 +89,7 @@ def event_report(context: ExportContext) -> None:
 - `context.staging_dir` is where you write them. Create folders inside it for nested paths, and close each file.
 - `reads` names the tables that the function reads. The export runs after whatever writes them.
 - `cron`, which is not used here, runs the export on a schedule of its own, such as `cron="0 6 * * *"`. If the project has a [schedule](../reference/configuration.md#schedules), the export already follows it and runs right after the table it reads.
-- `resources` names what the function uses. `trino` runs a query and returns a list of rows.
+- `resources` names what the function uses. `trino` runs a query and returns a list of rows. On a puddle or a pond, write `duckdb` in both places.
 
 ### Why use `context.select`
 
@@ -234,7 +234,7 @@ If several exports use the same destination, write `<export>.<output>` so that e
 | `postgresql://user@host[:port]/database` | `password`, `schema` (default `public`, created when missing), `tables`, `mode`. libpq query keys such as `?sslmode=require` pass through. One transaction loads every table, so readers see all of a run or none of it. |
 | `clickhouse://user@host:8123/database` (`clickhouses://` for HTTPS) | `password`, `tables`, `mode`. Each table is swapped with `EXCHANGE TABLES`, one at a time. |
 
-`mode: replace` (the default) replaces the rows in the table. `mode: append` adds to them. Column types come from Parquet files as they are, and are guessed for CSV files. A CSV column stays text when a number would lose digits, such as the postcode `01069`. Lists and nested values are stored as JSON text.
+`mode: replace` (the default) replaces the rows in the table. `mode: append` adds to them. Column types come from Parquet files as they are, and are guessed for CSV files. A CSV column stays text when a number would lose digits, such as the postcode `01069`. Lists and nested values are stored as JSON text, and intervals as ISO 8601 text such as `P1M2DT3.5S`.
 
 Phlo adds a small table called `phlo_export_deliveries` next to yours. It uses that to notice when a run has been sent before.
 
@@ -245,7 +245,7 @@ The last complete set stays current. Fix the function and run it again. Until th
 | You see | Do this |
 | --- | --- |
 | `Missing export output: events.csv` | The function returned without writing a file named in `outputs`. |
-| `KeyError: 'trino'` | Add the name to `resources=[...]` in the decorator. |
+| `KeyError: 'trino'` | Add the name to `resources=[...]` in the decorator. On a puddle or a pond, use `duckdb` instead. |
 | `Export run ... already has different content` | A retry of the same run wrote other data than the first attempt. Start a new run. |
 
 ## Add a destination

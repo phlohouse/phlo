@@ -15,6 +15,7 @@ import {
   StepOf,
   WithNext,
 } from '@/components/file-tables/path'
+import { NoFileTable } from '@/components/file-tables/no-table'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
@@ -33,6 +34,7 @@ export const Route = createFileRoute('/_app/file-tables/$table/checks')({
     meta: [{ title: `Checks on ${params.table} · phlo` }],
   }),
   pendingComponent: PageSkeleton,
+  notFoundComponent: NoFileTable,
   component: ChecksPage,
 })
 

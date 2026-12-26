@@ -167,8 +167,10 @@ def test_regulated_validation_rejects_missing_provider_settings(monkeypatch) -> 
 def test_regulated_validation_rejects_conflicting_identity_provider_settings(monkeypatch) -> None:
     from phlo.security.validation import _check_identity_provider
 
-    monkeypatch.setenv("PHLO_AUTHENTICATION_METHOD", "proxy")
     monkeypatch.setenv("PHLO_AUTHENTICATION_PROVIDER", "jwt")
+    monkeypatch.setattr(
+        "phlo.config.project.get_authentication_provider_config", lambda _root: "proxy"
+    )
 
     result = _check_identity_provider()
 

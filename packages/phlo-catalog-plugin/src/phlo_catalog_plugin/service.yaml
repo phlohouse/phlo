@@ -57,8 +57,8 @@ env_vars:
     default: 8085
     description: Host port for the phlo-catalog HTTP service
   PHLO_CATALOG_URL:
-    default: "http://localhost:8085"
-    description: Base URL of phlo-catalog for host-side `phlo catalog` commands (containers get the in-network address)
+    default: "http://catalog:8085"
+    description: Base URL of phlo-catalog; on this computer, `catalog` stands for localhost with PHLO_CATALOG_PORT
   PHLO_CATALOG_AUTH_MODE:
     default: ""
     description: Auth mode (dev, hardened, or empty to follow the lakehouse's sign-in)

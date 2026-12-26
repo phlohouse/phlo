@@ -42,6 +42,7 @@ from pydantic import BaseModel
 from phlo_api.api.operation_controls import (
     IdempotencyConflict,
     MutationDeferred,
+    NothingChanged,
     audit_operation,
     enforce_rate_limit,
     idempotency_key_target,
@@ -254,7 +255,8 @@ def _maintenance_execution(
         try:
             outcome = plan.apply(journal, subject=subject)
         except MaintenanceError as exc:
-            raise _error(400, exc.code, exc.identifiers) from exc
+            # The plan finds its table store before it claims or submits anything.
+            raise NothingChanged(_error(400, exc.code, exc.identifiers)) from exc
         except OperationJournalError as exc:
             if exc.code == "conflicting_claim":
                 # execute_maintenance refuses the claim before marking submitted

@@ -545,10 +545,7 @@ def phlo_ingestion(
                 Consumer(name="analytics", contact="analytics@company.com"),
                 "finance-team",
             ],
-            sla=SLA(
-                freshness_hours=(1, 4),
-                quality_checks=["null_check", "freshness_check"],
-            ),
+            sla=SLA(freshness_hours=4),
         )
         def load_orders(partition_date: str):
             return fetch_orders(partition_date)
@@ -632,6 +629,7 @@ def phlo_ingestion(
         namespace=namespace,
         asset_key=asset_key,
         interval_column=interval_column,
+        phlo_columns=add_metadata_columns,
     )
     normalized_consumers = normalize_consumers(consumers)
 
@@ -657,7 +655,7 @@ def phlo_ingestion(
                     name=PANDERA_CONTRACT_CHECK_NAME,
                     asset_key=table_config.ingestion_asset_key,
                     blocking=bool(strict_validation),
-                    description=f"Pandera schema contract for {table_config.table_name}",
+                    description="Every row fits the table's description",
                 )
             )
         if table_config.rejected_rows is not None:

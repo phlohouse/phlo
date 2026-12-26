@@ -369,7 +369,6 @@ class PolicyChange:
     change_type: str  # "create", "update", "delete"
     backend: str
     artifact: BackendArtifact
-    revert_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -393,7 +392,6 @@ class SyncResult:
     applied_count: int
     failed_count: int
     errors: tuple[str, ...]
-    revert_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
