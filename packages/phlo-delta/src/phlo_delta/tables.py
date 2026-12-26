@@ -26,6 +26,9 @@ Example:
 from __future__ import annotations
 
 import importlib
+import random
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -39,6 +42,9 @@ from phlo.operations.arrow_types import exact_decimals
 from phlo_delta.settings import get_settings
 
 logger = get_logger(__name__)
+
+# How often a change to rows is made again when another writer got ahead of it.
+_WRITE_ATTEMPTS = 10
 
 DeltaTable = Any
 # Type alias for DeltaTable from deltalake package (lazy-loaded).
@@ -212,9 +218,9 @@ def append_to_table(
         source_row_count = len(arrow_table)
 
         if delta_table_cls.is_deltatable(table_uri, storage_options=opts):
-            arrow_table = _with_exact_decimals(
-                delta_table_cls(table_uri, storage_options=opts), arrow_table, table_name
-            )
+            table = delta_table_cls(table_uri, storage_options=opts)
+            _refuse_new_columns(table, arrow_table.schema, table_name)
+            arrow_table = _fitted(table, arrow_table, table_name)
         write_deltalake(
             table_uri,
             arrow_table,
@@ -245,13 +251,29 @@ def append_to_table(
     return result
 
 
+def retry_conflicts[T](write: Callable[[], T]) -> T:
+    """Run a change to rows again, on the table as it is by then, while other writers get ahead.
+
+    Delta refuses to commit a change to rows when another writer changed them since they were
+    read. ``write`` has to open the table itself.
+    """
+    from deltalake.exceptions import CommitFailedError
+
+    for attempt in range(1, _WRITE_ATTEMPTS):
+        try:
+            return write()
+        except CommitFailedError:
+            time.sleep(min(2.0, 0.05 * 2**attempt) * (0.5 + random.random()))
+    return write()
+
+
 def quote_identifier(name: str) -> str:
     """Quote a column name for a Delta SQL expression."""
     return '"' + name.replace('"', '""') + '"'
 
 
 def _refuse_new_columns(table: DeltaTable, incoming: pa.Schema, table_name: str) -> None:
-    """Refuse columns that the table lacks, which a Delta merge would leave out unsaid."""
+    """Refuse columns that the table lacks: Delta says so unclearly, and in a merge not at all."""
     held = {field.name for field in table.schema().fields}
     if new := [name for name in incoming.names if name not in held]:
         raise PhloConfigError(
@@ -260,9 +282,25 @@ def _refuse_new_columns(table: DeltaTable, incoming: pa.Schema, table_name: str)
         )
 
 
-def _with_exact_decimals(table: DeltaTable, incoming: pa.Table, table_name: str) -> pa.Table:
-    """Fit numbers to the decimal columns of ``table``; Delta itself would round them."""
-    return exact_decimals(incoming, pa.schema(table.schema().to_arrow()), table_name=table_name)
+def _fitted(table: DeltaTable, incoming: pa.Table, table_name: str) -> pa.Table:
+    """Fit a batch to the columns of ``table``.
+
+    Numbers go into decimal columns without the rounding that Delta itself would do. A
+    column that the batch lacks, because no row had a value for it, is added as null:
+    Delta would refuse to append such a batch, and a merge would keep the old values.
+    """
+    held = pa.schema(table.schema().to_arrow())
+    incoming = exact_decimals(incoming, held, table_name=table_name)
+    for field in held:
+        if field.name in incoming.column_names:
+            continue
+        if not field.nullable:
+            raise ValueError(
+                f"Required target column '{field.name}' is missing from source data for "
+                f"{table_name}"
+            )
+        incoming = incoming.append_column(field, pa.nulls(len(incoming), type=field.type))
+    return incoming
 
 
 def merge_to_table(
@@ -341,21 +379,24 @@ def merge_to_table(
             order_by=deduplication_order_by,
         )
 
-        dt = delta_table_cls(table_uri, storage_options=opts)
-        _refuse_new_columns(dt, arrow_table.schema, table_name)
-        arrow_table = _with_exact_decimals(dt, arrow_table, table_name)
         key = quote_identifier(unique_key)
-        merge_result = (
-            dt.merge(
-                source=arrow_table,
-                predicate=f"target.{key} = source.{key}",
-                source_alias="source",
-                target_alias="target",
+
+        def merge() -> dict[str, Any]:
+            dt = delta_table_cls(table_uri, storage_options=opts)
+            _refuse_new_columns(dt, arrow_table.schema, table_name)
+            return (
+                dt.merge(
+                    source=_fitted(dt, arrow_table, table_name),
+                    predicate=f"target.{key} = source.{key}",
+                    source_alias="source",
+                    target_alias="target",
+                )
+                .when_matched_update_all()
+                .when_not_matched_insert_all()
+                .execute()
             )
-            .when_matched_update_all()
-            .when_not_matched_insert_all()
-            .execute()
-        )
+
+        merge_result = retry_conflicts(merge)
 
         rows_updated = merge_result.get("num_target_rows_updated", 0)
         rows_inserted = merge_result.get("num_target_rows_inserted", 0)
@@ -425,9 +466,9 @@ def overwrite_table(
         source_row_count = len(arrow_table)
 
         if delta_table_cls.is_deltatable(table_uri, storage_options=opts):
-            arrow_table = _with_exact_decimals(
-                delta_table_cls(table_uri, storage_options=opts), arrow_table, table_name
-            )
+            table = delta_table_cls(table_uri, storage_options=opts)
+            _refuse_new_columns(table, arrow_table.schema, table_name)
+            arrow_table = _fitted(table, arrow_table, table_name)
         write_deltalake(
             table_uri,
             arrow_table,
@@ -488,8 +529,7 @@ def delete_rows_from_table(
     delta_table_cls, _write_deltalake = _load_deltalake()
 
     try:
-        dt = delta_table_cls(table_uri, storage_options=opts)
-        dt.delete(predicate)
+        retry_conflicts(lambda: delta_table_cls(table_uri, storage_options=opts).delete(predicate))
     except Exception as exc:
         logger.error(
             "delta_table_delete_failed",
@@ -696,7 +736,9 @@ def rollback_table_to_version(
 
     try:
         dt = delta_table_cls(table_uri, storage_options=opts)
-        dt.restore(version)
+        # Delta refuses to restore the version that a table is at already.
+        if dt.version() != version:
+            dt.restore(version)
     except Exception as exc:
         logger.error(
             "delta_table_rollback_failed",

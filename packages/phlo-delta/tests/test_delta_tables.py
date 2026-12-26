@@ -109,3 +109,72 @@ def test_a_decimal_column_keeps_every_digit_or_refuses_the_value(
     assert _rows(tmp_path, "t") == []
     load(pa.array([Decimal("19.99")], pa.decimal128(38, 9)))
     assert _rows(tmp_path, "t") == [{"id": 1, "price": Decimal("19.99")}]
+
+
+def test_a_column_without_any_value_in_the_batch_is_null_in_the_table(tmp_path: Path) -> None:
+    tables.ensure_table("raw.t", SCHEMA)
+    tables.append_to_table("raw.t", _file(tmp_path, {"id": [1, 2], "v": ["a", "b"]}))
+    tables.append_to_table("raw.t", _file(tmp_path, {"id": [3]}))
+    tables.merge_to_table("raw.t", _file(tmp_path, {"id": [1]}), "id")
+    assert _rows(tmp_path, "t") == [
+        {"id": 1, "v": None},
+        {"id": 2, "v": "b"},
+        {"id": 3, "v": None},
+    ]
+    tables.overwrite_table("raw.t", _file(tmp_path, {"id": [4]}))
+    assert _rows(tmp_path, "t") == [{"id": 4, "v": None}]
+
+
+@pytest.mark.parametrize("write", [tables.append_to_table, tables.overwrite_table])
+def test_a_batch_must_hold_every_required_column(tmp_path: Path, write: Any) -> None:
+    tables.ensure_table("raw.t", pa.schema([SCHEMA.field("id").with_nullable(False), SCHEMA[1]]))
+    with pytest.raises(ValueError, match="Required target column 'id' is missing"):
+        write("raw.t", _file(tmp_path, {"v": ["a"]}))
+
+
+@pytest.mark.parametrize("write", [tables.append_to_table, tables.overwrite_table])
+def test_writes_refuse_a_column_that_the_table_lacks(tmp_path: Path, write: Any) -> None:
+    tables.ensure_table("raw.t", SCHEMA)
+    with pytest.raises(PhloConfigError, match=r"raw\.t does not have: price"):
+        write("raw.t", _file(tmp_path, {"id": [1], "v": ["b"], "price": [1]}))
+
+
+def test_rolling_back_to_the_current_version_changes_nothing(tmp_path: Path) -> None:
+    tables.ensure_table("raw.t", SCHEMA)
+    tables.append_to_table("raw.t", _file(tmp_path, {"id": [1], "v": ["a"]}))
+    tables.rollback_table_to_version("raw.t", 1)
+    assert _rows(tmp_path, "t") == [{"id": 1, "v": "a"}]
+    tables.rollback_table_to_version("raw.t", 0)
+    assert _rows(tmp_path, "t") == []
+
+
+def test_a_change_that_another_writer_got_ahead_of_is_made_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tables.time, "sleep", lambda _seconds: None)
+    tables.ensure_table("raw.t", SCHEMA)
+    tables.append_to_table("raw.t", _file(tmp_path, {"id": [1, 2], "v": ["a", "b"]}))
+    uri = str(tmp_path / "delta" / "raw" / "t")
+    ahead = iter([{"v": "'x'"}])
+
+    def with_another_writer(change: str) -> None:
+        real = getattr(DeltaTable, change)
+
+        def late(self: DeltaTable, *args: Any, **kwargs: Any) -> Any:
+            if updates := next(ahead, None):
+                DeltaTable(uri).update(updates=updates, predicate="id = 1")
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(DeltaTable, change, late)
+
+    with_another_writer("merge")
+    tables.merge_to_table("raw.t", _file(tmp_path, {"id": [1, 3], "v": ["c", "d"]}), "id")
+    assert _rows(tmp_path, "t") == [
+        {"id": 1, "v": "c"},
+        {"id": 2, "v": "b"},
+        {"id": 3, "v": "d"},
+    ]
+    ahead = iter([{"v": "'y'"}])
+    with_another_writer("delete")
+    tables.delete_rows_from_table("raw.t", "id < 3")
+    assert _rows(tmp_path, "t") == [{"id": 3, "v": "d"}]

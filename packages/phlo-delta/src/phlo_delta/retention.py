@@ -17,7 +17,12 @@ import pyarrow as pa
 from phlo.exceptions import PhloConfigError
 
 from phlo_delta.settings import get_settings
-from phlo_delta.tables import _load_deltalake, _resolve_table_uri, quote_identifier
+from phlo_delta.tables import (
+    _load_deltalake,
+    _resolve_table_uri,
+    quote_identifier,
+    retry_conflicts,
+)
 
 
 def _literal(value: str) -> str:
@@ -112,8 +117,12 @@ def count_rows_older_than(*, table_name: str, column: str, cutoff: datetime) -> 
 
 def delete_rows_older_than(*, table_name: str, column: str, cutoff: datetime) -> dict[str, int]:
     """Delete rows with ``column`` before ``cutoff`` and return ``rows_deleted``."""
-    table = _open(table_name)
-    metrics = table.delete(_older_than(table, table_name, column, cutoff))
+
+    def delete() -> dict[str, Any]:
+        table = _open(table_name)
+        return table.delete(_older_than(table, table_name, column, cutoff))
+
+    metrics = retry_conflicts(delete)
     return {"rows_deleted": int(metrics.get("num_deleted_rows") or 0)}
 
 
