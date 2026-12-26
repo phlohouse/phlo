@@ -47,7 +47,6 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-iceberg-cli = ["phlo-iceberg>=0.1.0"]
 observatory = ["phlo-observatory>=0.1.0"]
 trino = ["phlo-trino>=0.1.0"]
 

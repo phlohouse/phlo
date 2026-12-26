@@ -17,7 +17,7 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services import setting_change
 from phlo.cli.commands.services.utils import project_settings
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
+from phlo.cli.output import echo_json, json_option, only_looks, progress_on_stderr, user_error
 from phlo.config.project import runs_without_containers
 from phlo.config_schema import ProjectConfig
 from phlo.exceptions import PhloConfigError
@@ -53,6 +53,7 @@ def settings_group() -> None:
 
 @settings_group.command("list", cls=PhloCommand)
 @json_option
+@only_looks
 def list_settings(output_json: bool) -> None:
     """List the settings of this project, and what each one is now.
 

@@ -5197,6 +5197,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "full_refresh",
+          "nargs": 1,
+          "options": [
+            "--full-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "dry_run",
           "nargs": 1,
           "options": [
@@ -11931,12 +11946,43 @@
     },
     {
       "command": "phlo tables",
-      "package": "phlo-nessie",
-      "parameters": []
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "command": "phlo tables history",
-      "package": "phlo-nessie",
+      "package": "phlo",
       "parameters": [
         {
           "default": "Sentinel.UNSET",
@@ -11964,7 +12010,7 @@
           "type": "integer range"
         },
         {
-          "default": "main",
+          "default": null,
           "envvar": null,
           "is_flag": false,
           "kind": "option",
@@ -11979,25 +12025,25 @@
           "type": "text"
         },
         {
-          "default": "table",
+          "default": false,
           "envvar": null,
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "output_format",
+          "name": "output_json",
           "nargs": 1,
           "options": [
             "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
+          "type": "boolean"
         }
       ]
     },
     {
       "command": "phlo tables inspect",
-      "package": "phlo-nessie",
+      "package": "phlo",
       "parameters": [
         {
           "default": "Sentinel.UNSET",
@@ -12010,7 +12056,7 @@
           "type": "text"
         },
         {
-          "default": "main",
+          "default": null,
           "envvar": null,
           "is_flag": false,
           "kind": "option",
@@ -12043,7 +12089,7 @@
     },
     {
       "command": "phlo tables list",
-      "package": "phlo-nessie",
+      "package": "phlo",
       "parameters": [
         {
           "default": null,
@@ -12061,7 +12107,7 @@
           "type": "text"
         },
         {
-          "default": "main",
+          "default": null,
           "envvar": null,
           "is_flag": false,
           "kind": "option",
@@ -12076,19 +12122,19 @@
           "type": "text"
         },
         {
-          "default": "table",
+          "default": false,
           "envvar": null,
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "output_format",
+          "name": "output_json",
           "nargs": 1,
           "options": [
             "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
+          "type": "boolean"
         }
       ]
     },

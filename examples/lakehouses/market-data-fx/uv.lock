@@ -3088,7 +3088,6 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "marshmallow", specifier = ">=3.18,<4" },
     { name = "phlo", editable = "../../../" },
-    { name = "phlo-iceberg", marker = "extra == 'iceberg-cli'", editable = "../../../packages/phlo-iceberg" },
     { name = "phlo-observatory", marker = "extra == 'observatory'", editable = "../../../packages/phlo-observatory" },
     { name = "phlo-trino", marker = "extra == 'trino'", editable = "../../../packages/phlo-trino" },
     { name = "pynessie", specifier = ">=0.67.0,<0.68" },
@@ -3096,7 +3095,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev", "iceberg-cli", "observatory", "trino"]
+provides-extras = ["dev", "observatory", "trino"]
 
 [[package]]
 name = "phlo-oauth2-proxy"

@@ -96,6 +96,15 @@ def test_unpartitioned_assets_join_a_partitioned_run():
     assert resolved.partitioned
 
 
+def test_a_selection_says_which_assets_can_rebuild_their_table():
+    nodes = [
+        node("dlt_orders"),
+        node("orders", deps=["dlt_orders"], tags={"phlo/full_refresh": "supported"}),
+    ]
+    resolved = resolve_selection_from_nodes(nodes, "+orders", job_name=JOB, location="code")
+    assert resolved.refreshable_keys == ("orders",)
+
+
 def test_two_partitionings_cannot_be_one_run():
     monthly = node(
         "monthly_rollup",

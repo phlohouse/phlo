@@ -40,11 +40,12 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, get_args, get_origin, get_type_hints
+from typing import Any, get_args, get_origin
 
 import pyarrow as pa
 from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
+from phlo.capabilities.schema import column_annotations
 from phlo.logging import get_logger
 from phlo.operations.arrow_types import DEFAULT_DECIMAL, declared_decimal
 
@@ -80,7 +81,7 @@ def pandera_to_arrow(
     DLT and Phlo metadata columns.
     """
     try:
-        annotations = get_type_hints(pandera_schema)
+        annotations = column_annotations(pandera_schema)
     except Exception as exc:
         logger.exception(
             "clickhouse_schema_conversion_type_hints_failed",
@@ -104,9 +105,6 @@ def pandera_to_arrow(
 
     fields: list[pa.Field] = []
     for field_name, annotation in annotations.items():
-        if field_name.startswith("__") or field_name == "Config":
-            continue
-
         nullable = True
         if field_name in pandera_schema_obj.columns:
             nullable = pandera_schema_obj.columns[field_name].nullable

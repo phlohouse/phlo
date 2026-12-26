@@ -28,6 +28,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal, get_args
 
+from phlo.capabilities.schema import column_annotations
 from phlo.config.env import resolve_project_root
 from phlo.config.project import runs_without_containers
 from phlo.config.project_secrets import (
@@ -114,14 +115,17 @@ def _schema_label(schema: Any) -> str:
 def declared_column_names(schema: Any) -> set[str]:
     """Column names a validation model, a pyiceberg/Arrow schema or similar declares.
 
-    A model's inherited columns, and columns stored under an alias, count too.
+    A model's inherited columns count too, and an alias stands for its field.
     """
     names: set[str] = set()
-    for owner in reversed(getattr(schema, "__mro__", (schema,))):
-        names.update(getattr(owner, "__annotations__", {}))
     to_schema = getattr(schema, "to_schema", None)
     if callable(to_schema):
         names.update(getattr(to_schema(), "columns", {}))
+        if isinstance(schema, type):
+            names.update(column_annotations(schema))
+    else:
+        for owner in reversed(getattr(schema, "__mro__", (schema,))):
+            names.update(getattr(owner, "__annotations__", {}))
     for attribute in ("column_names", "names"):
         declared = getattr(schema, attribute, None)
         if isinstance(declared, (list, tuple)) and all(isinstance(n, str) for n in declared):

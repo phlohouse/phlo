@@ -98,3 +98,12 @@ def test_pandera_to_arrow_keeps_decimals_exact() -> None:
 
     schema = pandera_to_arrow(MoneySchema, add_dlt_metadata=False, add_phlo_metadata=False)
     assert schema.types == [pa.decimal128(38, 9), pa.decimal128(10, 2)]
+
+
+def test_a_column_has_the_alias_of_its_field() -> None:
+    class Aliased(DataFrameModel):
+        kind: str = Field(alias="class", nullable=True)
+
+    schema = pandera_to_arrow(Aliased, add_dlt_metadata=False, add_phlo_metadata=False)
+
+    assert [(field.name, field.nullable) for field in schema] == [("class", True)]

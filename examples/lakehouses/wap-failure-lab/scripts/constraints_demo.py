@@ -33,6 +33,7 @@ from phlo.dataset import (
     candidate_dataset_id,
 )
 from phlo.dataset_projection import RunReportQualityEvidenceSource
+from phlo.dataset_state import SettingsDatasetStateStore
 from phlo.hooks import get_hook_bus
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.quality import rules
@@ -41,7 +42,6 @@ from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 from phlo.run_evidence.report import build_run_report
 from phlo.run_evidence.store import SQLiteRunEvidenceStore
 from phlo_pandera import clear_quality_checks, get_quality_checks
-from phlo_postgres.dataset_state_store import SettingsDatasetStateStore
 from phlo_postgres.settings_store import PostgresSettingsStore
 from phlo_trino.resource import TrinoResource
 from testcontainers.community.postgres import PostgresContainer

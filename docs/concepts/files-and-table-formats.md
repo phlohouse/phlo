@@ -50,7 +50,7 @@ Here version 14 has 19 orders, from the first day that was loaded, and version 2
 
 ## Look at it
 
-On a lake, list the versions of a table and see what it is made of:
+List the versions of a table and see what it is made of:
 
 ```bash
 uv run phlo tables history raw.events

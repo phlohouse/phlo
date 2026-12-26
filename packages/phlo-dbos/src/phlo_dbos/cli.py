@@ -20,7 +20,8 @@ from typing import Any
 import click
 from phlo.cli.backfill import Backfill, backfill_command
 from phlo.cli.contract import PhloCommand
-from phlo.cli.output import json_envelope
+from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_day
+from phlo.cli.output import json_envelope, only_looks
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
 
@@ -68,6 +69,7 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
     help="Skip automatic schema contract refresh before materialization",
 )
 @click.option("--tag", "tags", multiple=True, help="Run tag KEY=VALUE (repeatable)")
+@full_refresh_option
 @click.option(
     "--resume",
     is_flag=True,
@@ -97,6 +99,7 @@ def materialize(
     select: str | None,
     no_contract_refresh: bool,
     tags: tuple[str, ...],
+    full_refresh: bool,
     resume: bool,
     wait: bool,
     timeout: float | None,
@@ -106,7 +109,8 @@ def materialize(
     """Build the selected assets here, upstream first, independent ones side by side.
 
     An omitted ``--partition`` builds partitioned assets for the latest
-    complete day, as on Dagster. Ctrl-C cancels the launch.
+    complete day, as on Dagster; ``--full-refresh`` builds no day at all but
+    whole tables. Ctrl-C cancels the launch.
     """
     from phlo_dbos.stack import handed_to_worker, run_in_worker
 
@@ -120,7 +124,7 @@ def materialize(
         run_in_worker(ctx, launched_by=_launched_by())
         return
     if resume:
-        if selection or partition or partition_range or tags:
+        if selection or partition or partition_range or tags or full_refresh:
             raise click.UsageError("--resume carries on with what was launched; pass it alone.")
         with _answer_only_on_stdout(output_json):
             answer, code = _resume(output_json=output_json, dry_run=dry_run, wait=wait_seconds)
@@ -129,7 +133,8 @@ def materialize(
     if not selection:
         raise click.UsageError("Provide ASSET_NAME or --select.")
     partitions = parse_partitions(partition, partition_range)
-    if not partitions and not no_default_partition:
+    refuse_full_refresh_of_a_day(full_refresh, partitions)
+    if not partitions and not no_default_partition and not full_refresh:
         from phlo.orchestrators.partition_keys import last_daily_partition_key
 
         default_key = last_daily_partition_key()
@@ -140,6 +145,7 @@ def materialize(
             selection,
             partitions,
             tags=launch_tags,
+            full_refresh=full_refresh,
             keep_going=keep_going,
             refresh=not no_contract_refresh,
             wait=wait_seconds,
@@ -243,10 +249,16 @@ def _materialize(
     wait: float | None,
     dry_run: bool,
     output_json: bool,
+    full_refresh: bool = False,
     ended: list[tuple[str | None, bool]] | None = None,
 ) -> tuple[str | None, int]:
     """Plan, record and run one launch; ``ended`` receives each run's day and success."""
-    from phlo.orchestrators.asset_selection import SelectionError, resolve_selection
+    from phlo.capabilities.asset_roles import supports_full_refresh
+    from phlo.orchestrators.asset_selection import (
+        SelectionError,
+        plan_full_refresh,
+        resolve_selection,
+    )
 
     from phlo_dbos import engine
     from phlo_dbos.project import load_project, plan_launch
@@ -256,6 +268,9 @@ def _materialize(
     launch_id = uuid.uuid4().hex
     try:
         keys = resolve_selection(selection, list(project.assets.values()))
+        if full_refresh:
+            able = {key for key, spec in project.assets.items() if supports_full_refresh(spec)}
+            tags = {**tags, **plan_full_refresh(keys, able)}
         plan = plan_launch(
             launch_id,
             project,
@@ -268,7 +283,11 @@ def _materialize(
     except SelectionError as exc:
         raise click.UsageError(str(exc)) from exc
     if dry_run:
-        return _show_plan(selection, partitions, plan, output_json=output_json), 0
+        return _show_plan(
+            selection, partitions, plan, full_refresh=full_refresh, output_json=output_json
+        ), 0
+    if full_refresh and not output_json:
+        click.echo(f"Rebuilding from scratch: {', '.join(keys)}")
     warnings: list[str] = []
     if refresh:
         with engine.interrupt_kept():
@@ -317,7 +336,12 @@ def _printer(quiet: bool) -> Any:
 
 
 def _show_plan(
-    selection: str, partitions: list[str], plan: dict[str, Any], *, output_json: bool
+    selection: str,
+    partitions: list[str],
+    plan: dict[str, Any],
+    *,
+    full_refresh: bool,
+    output_json: bool,
 ) -> str | None:
     runs = [
         {
@@ -328,11 +352,17 @@ def _show_plan(
     ]
     if output_json:
         return json_envelope(
-            data={"selection": selection, "partitions": partitions, "runs": runs},
+            data={
+                "selection": selection,
+                "partitions": partitions,
+                "full_refresh": full_refresh,
+                "runs": runs,
+            },
             status="planned",
             reason_code="materialization_planned",
         )
-    click.echo("Dry run - would build:\n")
+    how = "rebuild from scratch, replacing each whole table" if full_refresh else "build"
+    click.echo(f"Dry run - would {how}:\n")
     for run in runs:
         where = f" [{run['partition']}]" if run["partition"] else ""
         click.echo(f"  {', '.join(run['assets'])}{where}")
@@ -520,8 +550,10 @@ def _when(moment: float | None) -> str:
 @click.command(cls=PhloCommand, help="Show the latest run of each asset and what is unfinished.")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.pass_context
+@only_looks
 def status(ctx: click.Context, output_json: bool) -> None:
     """The newest run of every asset, from the run database, and whether a worker runs."""
+    from phlo.application.discovery import left_out
     from phlo.runs.journal import short_run_id
 
     from phlo_dbos import engine
@@ -551,7 +583,11 @@ def status(ctx: click.Context, output_json: bool) -> None:
         locks.close()
         store.close()
     rows: list[dict[str, Any]] = []
-    for key in sorted(spec.key for unit in project.units for spec in unit):
+    keys = {spec.key for unit in project.units for spec in unit}
+    if left_out():
+        # The assets of the part that does not load are known by their runs alone.
+        keys |= latest.keys() | loaded.keys()
+    for key in sorted(keys):
         run = latest.get(key)
         if run and run["finished_at"] and loaded.get(key, 0) > run["finished_at"]:
             run = None  # Loaded since, by another stack this project was on.

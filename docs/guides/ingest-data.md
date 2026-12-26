@@ -27,6 +27,8 @@ class UserSchema(pa.DataFrameModel):
     plan: str = pa.Field(isin=["free", "team", "enterprise"])
 ```
 
+A column whose name Python does not allow, such as `class`, gets its name from the field: `kind: str = pa.Field(alias="class")`.
+
 By default, if any row breaks the schema, the run fails and the table is left as it was. The same happens if the data has a column you did not declare. [Control how rows are written](control-how-rows-are-written.md#decide-what-happens-when-the-source-schema-changes) shows how to accept new columns instead.
 
 ## 2. Write the asset

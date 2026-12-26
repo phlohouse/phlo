@@ -178,18 +178,7 @@ def sync(
     if dbt:
         try:
             parser = DbtManifestParser.from_settings(cfg)
-            if dbt_schema:
-                dbt_stats = parser.sync_to_openmetadata(client, schema_name=dbt_schema)
-            else:
-                # Default to syncing schemas present in manifest by iterating models.
-                manifest = parser.load_manifest()
-                schemas = {m.get("schema") for m in parser.get_models(manifest).values()}
-                schemas = {s for s in schemas if isinstance(s, str)}
-                dbt_stats = {"created": 0, "failed": 0}
-                for schema_name in sorted(schemas):
-                    partial = parser.sync_to_openmetadata(client, schema_name=schema_name)
-                    dbt_stats["created"] += partial.get("created", 0)
-                    dbt_stats["failed"] += partial.get("failed", 0)
+            dbt_stats = parser.sync_to_openmetadata(client, schema_name=dbt_schema)
             result["dbt"] = dbt_stats
             say(f"[green]dbt sync[/green]: {dbt_stats}")
             logger.info("openmetadata_dbt_sync_completed", stats=dbt_stats)

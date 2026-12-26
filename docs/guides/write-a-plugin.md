@@ -414,7 +414,7 @@ The keys live in `phlo.capabilities.asset_roles`.
 |---|---|---|
 | `asset_type: ingestion` or `asset_type: transform` | tags | The asset's stage |
 | `table_name` (one table) or `output_tables` (several) | metadata | Tables an ingestion asset lands |
-| `phlo/full_refresh: supported` | tags | The asset can replace its whole table when a run tag `phlo/full_refresh_asset` names it |
+| `phlo/full_refresh: supported` | tags | The asset can replace its whole table on request (`phlo materialize --full-refresh`) |
 
 ```python
 from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, INGESTION
@@ -429,7 +429,9 @@ AssetSpec(
 )
 ```
 
-Only declare `phlo/full_refresh` when your run honours it.
+Only declare `phlo/full_refresh` when your run honours it: ask
+`phlo.capabilities.full_refresh.is_full_refresh(runtime.tags, asset_key)`. Such a run
+has no partition.
 
 ## Offer a source in Observatory
 

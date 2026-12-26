@@ -32,6 +32,8 @@ from phlo.capabilities.interfaces import (
     DroppedTable,
     EngineAttachment,
     LakeSize,
+    TableColumn,
+    TableDetails,
     TableExport,
     TableStateObservation,
     TableStoreSupport,
@@ -606,6 +608,17 @@ class DuckLakeResource:
         logger.info("ducklake_change_merge_completed", table_name=str(name), **result)
         return result
 
+    def _has_current_view(self, conn: Any, name: TableName) -> bool:
+        view = _current_view(name)
+        found = _first_row(
+            conn.execute(
+                "SELECT count(*) FROM duckdb_views() WHERE database_name = ? "
+                "AND schema_name = ? AND view_name = ?",
+                [self.catalog_name, view.namespace, view.table],
+            )
+        )
+        return bool(found and found[0])
+
     def _ensure_current_view(
         self, conn: Any, name: TableName, target: pa.Schema, *, replace: bool
     ) -> bool:
@@ -613,16 +626,9 @@ class DuckLakeResource:
 
         Returns whether the view was written.
         """
-        view = TableName(f"{name.namespace}{CURRENT_VIEW_SUFFIX}", name.table)
+        view = _current_view(name)
         lake = quote_identifier(self.catalog_name)
-        exists = _first_row(
-            conn.execute(
-                "SELECT count(*) FROM duckdb_views() WHERE database_name = ? "
-                "AND schema_name = ? AND view_name = ?",
-                [self.catalog_name, view.namespace, view.table],
-            )
-        )
-        if exists and exists[0] and not replace:
+        if not replace and self._has_current_view(conn, name):
             return False
         store = [c for c in target.names if c in STORE_COLUMNS]
         exclude = f" EXCLUDE ({', '.join(quote_identifier(c) for c in store)})" if store else ""
@@ -654,6 +660,41 @@ class DuckLakeResource:
             override_ref=override_ref,
             schema_policy=schema_policy,
         )
+
+    def alter_table(
+        self,
+        *,
+        table_name: str,
+        changes: Sequence[str],
+        check: Callable[[Callable[[str | None], bool]], None],
+    ) -> None:
+        """Run every ``ALTER TABLE`` change in one snapshot, or none of them.
+
+        ``check`` may refuse first. It gets a function that says whether the table
+        has a row that is null in a column, or any row at all for None.
+        """
+        name = self._name(table_name)
+        qualified = name.qualified(self.catalog_name)
+
+        def alter() -> None:
+            with (
+                self.connect() as conn,
+                _labelled_transaction(conn, self.catalog_name, name, "alter"),
+            ):
+
+                def holds(column: str | None) -> bool:
+                    where = f" WHERE {quote_identifier(column)} IS NULL" if column else ""
+                    found = conn.execute(f"SELECT 1 FROM {qualified}{where} LIMIT 1").fetchall()
+                    return bool(found)
+
+                check(holds)
+                for change in changes:
+                    conn.execute(f"ALTER TABLE {qualified} {change}")
+                target = self._table_schema(conn, name)
+                if target is not None and self._has_current_view(conn, name):
+                    self._ensure_current_view(conn, name, target, replace=True)
+
+        retry_transient(alter)
 
     def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
         """Remove the table; its rows stay readable in the lake's history until it expires."""
@@ -877,6 +918,26 @@ class DuckLakeResource:
                 [self.catalog_name],
             ).fetchall()
         return [str(TableName(namespace, table)) for namespace, table in rows]
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table is made of (``TableInventory``)."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+        with self.connect(read_only=True) as conn:
+            columns = conn.execute(
+                "SELECT column_name, data_type, is_nullable FROM information_schema.columns "
+                "WHERE table_catalog = ? AND table_schema = ? AND table_name = ? "
+                "ORDER BY ordinal_position",
+                [self.catalog_name, name.namespace, name.table],
+            ).fetchall()
+            return TableDetails(
+                columns=tuple(
+                    TableColumn(column, kind, nullable == "NO")
+                    for column, kind, nullable in columns
+                ),
+                snapshot_id=_latest_table_snapshot(conn, self.settings, name),
+                partitioning=tuple(_table_partition_spec(conn, self.settings, name)),
+            )
 
     def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
         """Return the table's exact row count."""
@@ -1324,6 +1385,11 @@ class DuckLakeResource:
             "snapshots_expired": count,
             "detail": detail,
         }
+
+
+def _current_view(name: TableName) -> TableName:
+    """The view with the rows of ``name`` that are not deleted."""
+    return TableName(f"{name.namespace}{CURRENT_VIEW_SUFFIX}", name.table)
 
 
 def _first_row(result: Any) -> tuple[Any, ...] | None:

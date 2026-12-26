@@ -2,7 +2,7 @@
 
 When your data gains, loses or renames a column, two things have to change: the schema file in your project, and the table. You edit the schema file. Phlo shows how the table differs and changes it when you say so.
 
-You need a project with its services running, and a table in Iceberg or Delta. A lake keeps its tables in Iceberg. The examples add and then rename a column of `raw.events`, whose schema is `EventsSchema` in `workflows/schemas/csv.py`. Put your own names in their place.
+You need a project and a table. If the project has services, they have to run. This works for tables in Iceberg, DuckLake, ClickHouse and Delta, so on a lake, a puddle and a pond alike. The examples add and then rename a column of `raw.events`, whose schema is `EventsSchema` in `workflows/schemas/csv.py`. Put your own names in their place.
 
 ## Know which changes are safe
 
@@ -12,12 +12,14 @@ You need a project with its services running, and a table in Iceberg or Delta. A
 | Rename a column | Renames it and keeps the values, if you name both columns with `--rename`. |
 | Accept nulls in a column | Changes the column. |
 | Widen a number, such as 32-bit to 64-bit, or a decimal to more digits | Changes the type. |
-| Drop a column | Warns, then drops it. Old values stay readable through earlier snapshots until those expire. |
+| Drop a column | Warns, then drops it. Old values stay readable through earlier snapshots until those expire. ClickHouse has no snapshots, so there Phlo asks for approval. |
 | Stop accepting nulls | Asks for approval. Refused while the column holds nulls. |
 | Change to another type, such as number to text | Refused, also with approval. Add a new column instead. |
 | Add a column that may not be null | Asks for approval. Refused while the table has rows, because they hold no value for it. |
 
-A change applies completely or not at all.
+A change applies completely or not at all. ClickHouse renames first and makes the other changes after that, so there a failure can leave only the renames.
+
+On Delta, Phlo can add a column that may be null. It shows other changes but does not make them.
 
 ## 1. Edit the schema
 
@@ -103,7 +105,15 @@ renames:
 
 ## Change a type
 
-Iceberg changes a type only from 32-bit to 64-bit, or from a decimal to one with more digits and the same number of decimal places. For any other change, add a column with the new type, fill it from the old one in the ingestion function or a dbt model, move the consumers across, and then drop the old column.
+Phlo changes a type only when every value stays the same:
+
+| Table store | What can change |
+| --- | --- |
+| Iceberg | 32-bit to 64-bit, and a decimal to one with more digits and the same number of decimal places. |
+| DuckLake, ClickHouse | The same, any whole number to a bigger type, a whole number of at most 32 bits to a 64-bit floating-point number, and a decimal to one with more decimal places and at least as many digits before the point. |
+| Delta | Nothing. |
+
+For any other change, add a column with the new type, fill it from the old one in the ingestion function or a dbt model, move the consumers across, and then drop the old column.
 
 ## Check changes in CI
 

@@ -31,6 +31,8 @@ from phlo_transform.binary import Invocation
 from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import WorkspaceTest
 
+MODELS = ("stg_orders", "orders")
+
 
 def _invocation(returncode: int = 0) -> Invocation:
     return Invocation(command=("phlo-transform",), returncode=returncode, stdout="{}", stderr="")
@@ -459,8 +461,8 @@ def test_grouped_runs_attribute_model_and_test_evidence(
     checks = [item for item in result.outcomes["orders"] if isinstance(item, CheckResult)]
     assert len(checks) == 1 and checks[0].asset_key == "orders"
     assert checks[0].passed == (test_status == "passed")
-    built = model_status in {"passed", "cached", "skipped"}
-    assert checks[0].metadata.get("not_run", False) is not built
+    ran = test_status in {"passed", "failed"}
+    assert checks[0].metadata.get("not_run", False) is not ran
 
 
 def test_grouped_subset_ignores_extra_dependency_reports(
@@ -1022,3 +1024,152 @@ def test_a_failed_run_says_why_its_models_failed() -> None:
         ": analytics.stg_events: SYNTAX_ERROR: mismatched input '-'"
     )
     assert assets_module._failure_detail({"status": "failed"}) == ""
+
+
+def test_a_test_that_warns_stops_nothing(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    warns = WorkspaceTest(id="w", name="odd", targets=("analytics.stg_orders",), warns=True)
+    workspace = replace(fake_workspace, tests=(warns,))
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
+    ended = {"test": "odd", "status": "warned", "row_count": 2}
+
+    def answer(binary, args, **kwargs):
+        models = [{"model": f"analytics.{name}", "status": "passed"} for name in MODELS]
+        failure = {"message": "test returned 2 row(s)"}
+        tests = [{**ended, "failure": failure}]
+        return {"status": "passed", "models": models, "tests": tests}, _invocation()
+
+    monkeypatch.setattr(assets_module, "run_json", answer)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    [declared] = specs["stg_orders"].checks
+    assert declared.blocking is False
+    # Its readers do not have to wait for it in a later step.
+    assert specs["orders"].run.group is specs["stg_orders"].run.group
+
+    outcomes = list(specs["stg_orders"].run.fn(FakeRuntimeContext()))
+    check, built = outcomes
+    assert (check.passed, check.severity) == (False, "warn")
+    assert check.metadata["error"] == "test returned 2 row(s)"
+    assert built.status == "success" and "error" not in built.metadata
+
+    # One that cannot run did not find rows, and is an error.
+    ended["status"] = "failed"
+    check, built = specs["stg_orders"].run.fn(FakeRuntimeContext())
+    assert check.severity == "error" and built.status == "failure"
+
+
+def test_a_broken_model_fails_with_its_readers_and_no_others(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    staging, orders = fake_workspace.models
+    broken = replace(staging, name="analytics.bad", problem="bad.sql:1: no such word")
+    reader = replace(orders, name="analytics.on_bad", depends_on=("analytics.bad",))
+    # A test that also reads the broken model is not a reason for `orders` to wait for it.
+    both = WorkspaceTest(id="b", name="both", targets=("analytics.bad", "analytics.orders"))
+    workspace = replace(
+        fake_workspace,
+        models=(staging, orders, broken, reader),
+        tests=(*fake_workspace.tests, both),
+    )
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
+    ran: list[list[str]] = []
+
+    def answer(binary, args, **kwargs):
+        if args[0] != "run":
+            return {}, _invocation()
+        ran.append(args)
+        models = [{"model": f"analytics.{name}", "status": "passed"} for name in MODELS]
+        tests = [{"test": fake_workspace.tests[0].name, "status": "passed"}]
+        return {"status": "passed", "models": models, "tests": tests}, _invocation()
+
+    monkeypatch.setattr(assets_module, "run_json", answer)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    assert specs["orders"].deps == ["stg_orders"]
+    assert [check.name for check in specs["bad"].checks] == ["both"]
+    assert "no such word" in specs["on_bad"].metadata["transform_problem"]
+
+    result = specs["bad"].run.group.fn(FakeRuntimeContext(), frozenset(specs))
+    assert [arg for arg in ran[0] if arg.startswith("analytics.")] == [
+        "analytics.stg_orders",
+        "analytics.orders",
+    ]
+    ended = {
+        key: next(item for item in items if isinstance(item, MaterializeResult))
+        for key, items in result.outcomes.items()
+    }
+    assert {key: item.status for key, item in ended.items()} == {
+        "stg_orders": "success",
+        "orders": "success",
+        "bad": "failure",
+        "on_bad": "failure",
+    }
+    assert ended["bad"].metadata["error"] == (
+        "analytics.bad cannot be built: bad.sql:1: no such word"
+    )
+    assert "analytics.on_bad reads analytics.bad" in ended["on_bad"].metadata["error"]
+
+    # Alone, nothing is asked of the engine.
+    ran.clear()
+    outcomes = list(specs["on_bad"].run.fn(FakeRuntimeContext()))
+    assert outcomes[-1].status == "failure" and ran == []
+
+
+def test_a_test_of_a_source_is_a_check_of_the_first_model_that_reads_it(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    staging, orders = fake_workspace.models
+    again = replace(orders, name="analytics.again", sources=("raw.orders",))
+    test = WorkspaceTest(id="s", name="src", targets=(), sources=("raw.orders",))
+    workspace = replace(fake_workspace, models=(again, orders, staging), tests=(test,))
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
+    failure = {"message": "the test `src` of a source that it reads failed: 3 rows"}
+
+    def answer(binary, args, **kwargs):
+        models = [{"model": "analytics.stg_orders", "status": "blocked", "failure": failure}]
+        tests = [{"test": "src", "status": "failed", "failure": {"message": "3 rows"}}]
+        return {"status": "failed", "models": models, "tests": tests}, _invocation(1)
+
+    monkeypatch.setattr(assets_module, "run_json", answer)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    assert {key: [c.name for c in spec.checks] for key, spec in specs.items()} == {
+        "again": [],
+        "orders": [],
+        "stg_orders": ["src"],
+    }
+    # The engine runs it before the models, so they can be built together.
+    assert specs["orders"].run.group is specs["stg_orders"].run.group
+    check, built = specs["stg_orders"].run.fn(FakeRuntimeContext())
+    assert not check.passed and "not_run" not in check.metadata
+    assert built.metadata["error"] == failure["message"]
+
+
+def test_an_ephemeral_model_has_nothing_to_build(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    staging, orders = fake_workspace.models
+    workspace = replace(
+        fake_workspace, models=(replace(staging, materialization="ephemeral"), orders)
+    )
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: ({"status": "passed"}, _invocation())
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    [built] = specs["stg_orders"].run.fn(FakeRuntimeContext())
+    assert (built.status, built.metadata["transform_status"]) == ("success", "inlined")
+
+
+def test_a_run_that_fails_around_a_model_says_why(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    def answer(binary, args, **kwargs):
+        models = [{"model": "analytics.stg_orders", "status": "skipped"}]
+        tests = [{"test": "elsewhere", "status": "failed", "failure": {"message": "9 rows"}}]
+        return {"status": "failed", "models": models, "tests": tests}, _invocation(1)
+
+    monkeypatch.setattr(assets_module, "run_json", answer)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    [built] = specs["stg_orders"].run.fn(FakeRuntimeContext())
+    assert built.status == "failure"
+    assert "elsewhere: 9 rows" in built.metadata["error"]

@@ -144,6 +144,32 @@ class TestDbtManifestParser:
         assert graph["glucose_metrics"] == ["glucose_readings"]
         assert graph["glucose_readings"] == []
 
+    def test_a_view_reads_the_table_of_its_model(self, tmp_path):
+        """dbt names the table by alias, and an ephemeral model has none."""
+
+        def node(name, parents=(), **more):
+            return {"name": name, "schema": "marts", "depends_on": {"nodes": parents}, **more}
+
+        manifest = {
+            "nodes": {
+                "model.p.orders.v1": node("orders", ["model.p.step"], version=1, alias="orders_v1"),
+                "model.p.orders.v2": node("orders", ["model.p.step"], version=2, alias="orders_v2"),
+                "model.p.step": node("step", ["model.p.b"], config={"materialized": "ephemeral"}),
+                "model.p.b": node("b", alias="base"),
+            }
+        }
+        path = tmp_path / "manifest.json"
+        path.write_text(json.dumps(manifest))
+
+        sql = ViewGenerator(str(path), source_schema="marts").generate_all_views()
+
+        views = [line for line in sql.splitlines() if line.startswith(("CREATE", "FROM"))]
+        assert views == [
+            part
+            for table in ("base", "orders_v1", "orders_v2")
+            for part in (f"CREATE OR REPLACE VIEW api.{table} AS", f"FROM marts.{table};")
+        ]
+
     def test_parse_uses_configured_source_schema(self, manifest_file):
         """Should allow the source dbt schema to be selected explicitly."""
         parser = DbtManifestParser(manifest_file, source_schema="bronze")

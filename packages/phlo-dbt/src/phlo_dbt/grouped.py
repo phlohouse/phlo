@@ -11,6 +11,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from phlo.capabilities.full_refresh import full_refresh_parts
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import RunGroupResult
 
@@ -42,17 +43,18 @@ def run_dbt_group(
 ) -> RunGroupResult:
     """Build selected models and owned tests using one isolated dbt invocation.
 
-    ``--full-refresh`` counts for everything that dbt builds, so an asset that the
-    run rebuilds in full gets an invocation of its own, between what it reads and
-    the rest. Nothing more is built after an invocation that failed.
+    ``--full-refresh`` counts for everything that dbt builds, so assets that the
+    run rebuilds in full get an invocation of their own, between what they read
+    and the rest. Nothing more is built after an invocation that failed.
     """
-    refreshed = runtime.tags.get("phlo/full_refresh_asset")
     outcomes: dict[str, Any] = {}
-    for part in _parts(selected, refreshed, manifest["nodes"], asset_keys):
+    for part, full_refresh in full_refresh_parts(
+        selected, runtime.tags, _upstream(manifest["nodes"], asset_keys)
+    ):
         built = _build_part(
             runtime,
             part,
-            full_refresh=part == {refreshed},
+            full_refresh=full_refresh,
             project_dir=project_dir,
             profiles_dir=profiles_dir,
             manifest=manifest,
@@ -66,26 +68,17 @@ def run_dbt_group(
     return RunGroupResult(outcomes=outcomes, error=None)
 
 
-def _parts(
-    selected: frozenset[str],
-    refreshed: str | None,
-    nodes: Mapping[str, Any],
-    asset_keys: Mapping[str, str],
-) -> list[frozenset[str]]:
-    """What is built together, in order: all of it, unless one asset is rebuilt in full."""
-    if refreshed not in selected:
-        return [selected]
-    before: set[str] = set()
-    following = [uid for uid, key in asset_keys.items() if key == refreshed and uid in nodes]
-    while following:
-        read = (nodes.get(following.pop()) or {}).get("depends_on") or {}
-        for parent in read.get("nodes") or ():
-            if parent in nodes and asset_keys.get(parent) not in before:
-                before.add(asset_keys[parent])
-                following.append(parent)
-    first = frozenset(before) & selected
-    parts = (first, frozenset({refreshed}), selected - first - {refreshed})
-    return [part for part in parts if part]
+def _upstream(nodes: Mapping[str, Any], asset_keys: Mapping[str, str]) -> dict[str, list[str]]:
+    """The assets of this project that each of its assets reads."""
+    return {
+        asset_keys[uid]: [
+            asset_keys[parent]
+            for parent in (props.get("depends_on") or {}).get("nodes") or ()
+            if parent in nodes and parent in asset_keys
+        ]
+        for uid, props in nodes.items()
+        if uid in asset_keys and props.get("resource_type") in {"model", "seed", "snapshot"}
+    }
 
 
 def _build_part(

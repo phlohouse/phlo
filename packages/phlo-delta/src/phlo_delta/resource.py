@@ -27,7 +27,12 @@ from typing import Any, cast
 
 import pyarrow as pa
 from pandera.pandas import DataFrameModel
-from phlo.capabilities.interfaces import TableStateObservation, TableStoreSupport
+from phlo.capabilities.interfaces import (
+    TableColumn,
+    TableDetails,
+    TableStateObservation,
+    TableStoreSupport,
+)
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.io import announce_file_table
 from phlo.logging import get_logger
@@ -208,6 +213,54 @@ class DeltaResource:
             revision=str(table.version()),
             schema_hash=hashlib.sha256(table.schema().to_json().encode()).hexdigest(),
             metadata={"table_store": "delta"},
+        )
+
+    def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+        """Return every table in the warehouse folder as ``namespace.table``.
+
+        Delta has no catalogue: a table is a folder with a ``_delta_log``.
+        """
+        import pyarrow.fs as pafs
+        from deltalake.exceptions import TableNotFoundError
+        from deltalake.fs import DeltaStorageHandler
+
+        _resolve_delta_ref(override_ref)
+        settings = get_settings()
+        try:
+            handler = DeltaStorageHandler(
+                settings.delta_warehouse_path, settings.get_storage_options()
+            )
+        except TableNotFoundError:
+            return []  # A local warehouse folder that no load has made yet.
+        warehouse = pafs.PyFileSystem(handler)
+
+        def folders(path: str) -> list[str]:
+            entries = warehouse.get_file_info(pafs.FileSelector(path, allow_not_found=True))
+            return [entry.path for entry in entries if entry.type == pafs.FileType.Directory]
+
+        return sorted(
+            table.replace("/", ".")
+            for namespace in folders("")
+            for table in folders(namespace)
+            if f"{table}/_delta_log" in folders(table)
+        )
+
+    def describe_table(self, *, table_name: str, override_ref: str | None = None) -> TableDetails:
+        """Say what a table is made of (``TableInventory``)."""
+        _resolve_delta_ref(override_ref)
+        table = self.get_table(table_name)
+        metadata = table.metadata()
+        return TableDetails(
+            columns=tuple(
+                TableColumn(
+                    field.name, getattr(field.type, "type", str(field.type)), not field.nullable
+                )
+                for field in table.schema().fields
+            ),
+            location=self.table_uri(table_name),
+            snapshot_id=table.version(),
+            partitioning=tuple((column, "identity") for column in metadata.partition_columns),
+            properties=dict(metadata.configuration),
         )
 
     def schema_from_validation_schema(

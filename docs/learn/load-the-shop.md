@@ -324,7 +324,7 @@ C02          Ben   d8736b509aad8da11ac191aa191cc8f4...  Cardiff
 C03          Cem   6a6bd6f8651f8c888c7a6614ac623a1c...  Leeds
 ```
 
-Your codes will differ. They are made with a secret key, so that nobody can find an address by trying many. Phlo made that key in this load, and keeps it encrypted in `.phlo/secrets.sops.env`. The same address always gives the same code, so you can still see that two rows are the same person, but not who. [Privacy and access](../concepts/privacy-and-access.md) has more on this.
+Your codes will differ. They are made with a secret key, so that nobody can find an address by trying many. Phlo made that key in this load, and keeps it in `.phlo/secrets/.env`, which git leaves out. The same address always gives the same code, so you can still see that two rows are the same person, but not who. [Privacy and access](../concepts/privacy-and-access.md) has more on this.
 
 ## 8. Load the last two tables
 

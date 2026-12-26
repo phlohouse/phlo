@@ -22,6 +22,7 @@ from collections.abc import Collection, Mapping
 from typing import Any
 
 from phlo.capabilities.runtime import configured_project_id
+from phlo.config.env import resolve_project_root
 from phlo.dataset.evidence import EvidenceRecord
 from phlo.dataset.models import (
     WORKFLOW_STATE_OPEN,
@@ -520,7 +521,8 @@ def build_dataset_authority(
     """
     resolved_surface = surface if surface is not None else build_governance_surface()
     if store is None:
-        store = resolve_dataset_state_store(project_root or ".", mode=store_mode)
+        root = project_root or str(resolve_project_root())
+        store = resolve_dataset_state_store(root, mode=store_mode)
     if evidence_source is None:
         evidence_source = CompositeEvidenceSource(
             GovernanceSurfaceEvidenceSource(resolved_surface),

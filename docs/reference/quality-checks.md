@@ -31,7 +31,7 @@ def orders_are_valid() -> None: ...
 | `not_null("a", "b")` | None of these columns has an empty value. |
 | `unique("a", "b")` | No two rows have the same values in all of these columns. |
 | `grain("a", "b")` | The same as `unique`, and none of the columns is empty. |
-| `accepted_values("a", [...])` | Every value is in the list. |
+| `accepted_values("a", [...])` | Every value is in the list. Empty values are left to `not_null`. |
 | `range_between("a", min_value=0, max_value=10)` | Every value is between the two. Both ends are allowed, and you can leave one out. |
 | `freshness("a", hours=24)` | The newest time in the column is at most this old. |
 | `reconcile_aggregate(...)` | A total is the same in two tables. [Compare a total](#compare-a-total-in-two-tables) lists its options. |

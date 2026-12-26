@@ -10,9 +10,10 @@ asset.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from graphlib import TopologicalSorter
 
+from phlo.capabilities.full_refresh import full_refresh_tags
 from phlo.capabilities.specs import AssetSpec
 
 
@@ -21,7 +22,7 @@ class SelectionError(ValueError):
 
 
 def reachable(start: set[str], edges: Mapping[str, set[str]]) -> set[str]:
-    """``start`` and everything its edges lead to."""
+    """Everything in ``start``, and everything its edges lead to."""
     seen = set(start)
     pending = list(start)
     while pending:
@@ -73,6 +74,17 @@ def resolve_selection(selection: str, assets: Sequence[AssetSpec]) -> list[str]:
     # Sets have no fixed order, so sorting keeps the plan the same in every process.
     graph = {key: sorted((reachable({key}, upstream) - {key}) & chosen) for key in sorted(chosen)}
     return list(TopologicalSorter(graph).static_order())
+
+
+def plan_full_refresh(keys: Sequence[str], supported: Collection[str]) -> dict[str, str]:
+    """Return the run tags that rebuild ``keys``, refusing assets that cannot rebuild."""
+    if lacking := [key for key in keys if key not in supported]:
+        raise SelectionError(
+            f"No full refresh of {', '.join(lacking)}: "
+            f"{'it does' if len(lacking) == 1 else 'they do'} not support it. "
+            "Select only assets that do, such as models and seeds"
+        )
+    return full_refresh_tags(keys)
 
 
 def partition_batches(

@@ -46,7 +46,6 @@ _HELP = {
     },
     "phlo_hasura.cli_plugin:HasuraCliPlugin": {"hasura": "Hasura GraphQL metadata management CLI."},
     "phlo_nessie.cli_plugin:NessieCliPlugin": {
-        "tables": "List and inspect the lakehouse's Iceberg tables (Nessie-backed).",
         "branch": "Manage Nessie branches for data versioning.",
     },
     "phlo_dagster.cli_plugin:DagsterCliPlugin": {

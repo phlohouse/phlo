@@ -24,8 +24,7 @@ from phlo.dataset import (
     state_store_namespace,
 )
 from phlo.dataset.evidence import EvidenceRecord
-
-from phlo_postgres.dataset_state_store import SettingsDatasetStateStore
+from phlo.dataset_state import SettingsDatasetStateStore
 
 
 class NoEvidence:

@@ -8,7 +8,7 @@ from phlo.dataset_state import (
     MODE_DURABLE,
     MODE_MEMORY,
     DatasetStoreResolutionError,
-    MemoryDatasetStateStore,
+    SettingsDatasetStateStore,
     memory_store,
     reset_memory_store,
     resolve_dataset_state_store,
@@ -47,7 +47,7 @@ def test_memory_mode_returns_process_local_singleton() -> None:
     first = resolve_dataset_state_store("/projects/demo", mode=MODE_MEMORY)
     second = resolve_dataset_state_store("/projects/other", mode=MODE_MEMORY)
     assert first is second
-    assert isinstance(first, MemoryDatasetStateStore)
+    assert isinstance(first, SettingsDatasetStateStore)
     assert first is memory_store()
 
 

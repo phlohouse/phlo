@@ -19,7 +19,7 @@ import click
 from phlo.cli._local_user import local_user
 from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, only_looks
 
 _MAX_ROWS = 10_000  # phlo.semantic.run.MAX_ROW_LIMIT, without importing sqlglot for --help
 _DEFAULT_QUERY_ROWS = 100
@@ -40,6 +40,7 @@ _DEFAULT_QUERY_ROWS = 100
 @click.option(
     "--local", is_flag=True, help="Run in this process instead of the query engine client service."
 )
+@only_looks
 def query_cmd(
     sql: str | None,
     tables: bool,
@@ -78,15 +79,9 @@ def query_cmd(
         ReadOnlyQueryRejected,
         ReadOnlyQueryUnavailable,
     )
-    from phlo.exceptions import PhloCapabilitySetupError
     from phlo.semantic.run import list_tables, resolve_semantic_engine, run_sql
 
-    try:
-        discover_capabilities()
-    except PhloCapabilitySetupError as exc:
-        # Assets that do not load, such as a dbt model with a mistake in it, are
-        # no reason to keep people from their tables. The engines come first.
-        click.echo(f"Warning: a part of the project does not load. {exc.message}", err=True)
+    discover_capabilities()
     statement = warning = None
     try:
         selected = resolve_semantic_engine(env, engine)
