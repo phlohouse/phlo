@@ -24,7 +24,7 @@ A catalogue is only as good as what goes into it. Phlo sends what you wrote in t
     pii={"email": "hash"},
 )
 def orders(partition_date: str):
-    """Orders from the web shop, one row per order."""
+    """Orders from the web shop."""
     ...
 ```
 
@@ -63,7 +63,7 @@ If your Phlo Catalog runs somewhere else, give its address in `phlo.yaml` and st
 
 ```yaml
 env:
-  PHLO_CATALOG_URL: https://catalogue.example.com
+  PHLO_CATALOG_URL: https://catalog.example
 ```
 
 ```bash
@@ -79,7 +79,7 @@ uv run phlo services add openmetadata
 uv run phlo openmetadata health
 ```
 
-Sign in as `admin`. This command shows the password that Phlo created:
+Sign in as `admin@open-metadata.org`. This command shows the password that Phlo created:
 
 ```bash
 uv run phlo secrets get OPENMETADATA_PASSWORD

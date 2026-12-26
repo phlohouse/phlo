@@ -4,14 +4,14 @@ This page lists what you can write in the SQL files and settings of [Phlo Transf
 
 ## Where a model lives
 
-| File | Model | Table |
-| --- | --- | --- |
-| `transforms/orders.sql` | `analytics.orders` | `analytics.orders` |
-| `transforms/finance/orders.sql` | `finance.orders` | `finance.orders` |
-| `transforms/finance/daily/orders.sql` | `finance.daily.orders` | `finance.daily__orders` |
-| `workflows/shop/transforms/orders.sql` | `shop.orders` | `shop.orders` |
+| File | Model |
+| --- | --- |
+| `transforms/orders.sql` | `analytics.orders` |
+| `transforms/finance/orders.sql` | `finance.orders` |
+| `transforms/finance/daily/orders.sql` | `finance.daily.orders` |
+| `workflows/shop/transforms/orders.sql` | `shop.orders` |
 
-The first folder inside `transforms/` is the *namespace*, which becomes the schema. A file placed directly in `transforms/` gets the `default_namespace` set in `phlo.toml`, here `analytics`.
+The first folder inside `transforms/` is the *namespace*, which becomes the schema. A file placed directly in `transforms/` gets the `default_namespace` set in `phlo.toml`, here `analytics`. The table has the same name as the model, except that a further folder becomes part of it: `finance.daily.orders` is kept in the table `finance.daily__orders`.
 
 Inside a model, refer to another model by name, as if it were a table. Phlo Transform works out which to build first.
 

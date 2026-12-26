@@ -32,7 +32,7 @@ uv run phlo secrets set CRM
 Phlo asks for the value, which is the address. For Postgres it looks like this:
 
 ```text
-postgresql://reader:password@db.example.com:5432/crm
+postgresql://reader:password@host:5432/crm
 ```
 
 The [Sling documentation](https://docs.slingdata.io/connections/database-connections) shows the address for each kind of database. The address, with its password, is kept with the project's secrets, not in your code.
