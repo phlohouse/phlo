@@ -8,7 +8,7 @@ stack's services, in the stack's ``dbos-worker`` container.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
@@ -70,6 +70,12 @@ class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
         from phlo_dbos.private_run import run_privately
 
         return run_privately(assets, ref=ref, partition=partition)
+
+    def interrupted_runs(self) -> Mapping[str, str]:
+        """Runs that no process holds the lock of (``InterruptedRuns``)."""
+        from phlo_dbos.interrupted import interrupted_runs
+
+        return interrupted_runs()
 
     def services_starting_runs(self) -> Sequence[str]:
         """None: the worker, which starts runs, also carries them (``CodeDeployOrchestrator``)."""

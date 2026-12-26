@@ -51,7 +51,7 @@ from workflows.schemas.csv import EventsSchema
     unique_key="event_id",
     validation_schema=EventsSchema,
     group="csv",
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
 )
 def csv_events(partition_date: str) -> object:
     events = pd.read_csv(Path("data/events.csv"))

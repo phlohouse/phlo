@@ -37,7 +37,7 @@ class EventsSchema(pa.DataFrameModel):
     unique_key="id",  # merge key for re-runs
     validation_schema=EventsSchema,
     group="csv",
-    freshness_hours=(1, 24),  # warn after 1h, error after 24h
+    freshness_hours=(26, 48),  # warn after 26h, error after 48h
 )
 def csv_events(partition_date: str) -> object:
     rows = pd.read_csv("data/events.csv").to_dict(orient="records")

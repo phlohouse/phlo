@@ -35,17 +35,17 @@ uv run phlo status
 ```
 
 ```text
-ASSET            STATE        FINISHED             RUN
-dim_customers    success      2026-12-23 15:19:44  6fc7d0df
-dim_products     success      2026-12-23 15:19:43  6fc7d0df
-dlt_customers    success      2026-12-23 15:19:42  6fc7d0df
-dlt_order_items  failed       2026-12-23 15:19:41  6fc7d0df
-dlt_orders       success      2026-12-23 15:19:41  6fc7d0df
-dlt_payments     failed       2026-12-23 15:19:33  6fc7d0df
-dlt_products     success      2026-12-23 15:19:41  6fc7d0df
-fct_sales        skipped      2026-12-23 15:19:44  6fc7d0df
-order_items      skipped      2026-12-23 15:19:41  6fc7d0df
-orders           success      2026-12-23 15:19:44  6fc7d0df
+ASSET            STATE        FINISHED             FRESHNESS    RUN
+dim_customers    success      2026-12-23 15:19:44  fresh        6fc7d0df
+dim_products     success      2026-12-23 15:19:43  fresh        6fc7d0df
+dlt_customers    success      2026-12-23 15:19:42  fresh        6fc7d0df
+dlt_order_items  failed       2026-12-23 15:19:41  -            6fc7d0df
+dlt_orders       success      2026-12-23 15:19:41  fresh        6fc7d0df
+dlt_payments     failed       2026-12-23 15:19:33  -            6fc7d0df
+dlt_products     success      2026-12-23 15:19:41  fresh        6fc7d0df
+fct_sales        skipped      2026-12-23 15:19:44  fresh        6fc7d0df
+order_items      skipped      2026-12-23 15:19:41  fresh        6fc7d0df
+orders           success      2026-12-23 15:19:44  fresh        6fc7d0df
 ```
 
 Two failed, and two were *skipped*. Phlo did not build `order_items` and `fct_sales`, because what they need was not there. So ask what people see who look at the report now:

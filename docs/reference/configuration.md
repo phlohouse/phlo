@@ -237,8 +237,8 @@ schedules:
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `cron` | none | When every load, model and export runs that has no `cron` of its own, each after what it reads. Without it, only assets with a `cron` run by themselves. `cron="never"` on an asset keeps it out. |
-| `catch_up_days` | `7` | How many days back a scheduled run looks for days that were missed, to load them too. `0` loads only the latest day. |
-| `late_after_hours` | `2` | How long after its scheduled time a table counts as late. A table with `freshness_hours` goes by those. |
+| `catch_up_days` | `7` | How many days back a scheduled run looks for days that were missed, to load them too, also after you paused a schedule. `0` loads only the latest day. |
+| `late_after_hours` | `2` | How long after its scheduled time a table counts as late. A table with `freshness_hours` goes by those. `phlo status --stale` uses the same limits. |
 | `heartbeat` | none | A web address that Phlo requests every 5 minutes while schedules run. An outside service then tells you when the requests stop. |
 | `tidy` | none | When to [tidy every table](../guides/maintain-a-table.md#tidy-on-a-schedule). To keep old versions for longer than 7 days, write `{cron: 0 4 * * 0, keep_days: 30}`. |
 

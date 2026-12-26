@@ -24,6 +24,7 @@ _CANCELLED = "phlo_cancelled"
 _ERROR_LIMIT = 1500
 _MATERIALIZED_PREFIX = "phlo_materialized__"
 _WATCH_PREFIX = "phlo_watch_cursor__"
+_UNANSWERED_PREFIX = "phlo_watch_unanswered__"
 
 
 def _variable_key(prefix: str, asset_key: str) -> str:
@@ -163,6 +164,9 @@ def watch_change(
     from airflow.sdk import Variable
 
     change = poll()
+    silent_since = _variable_key(_UNANSWERED_PREFIX, asset_key)
+    if Variable.get(silent_since, default=None):
+        Variable.set(silent_since, "")
     if change is None:
         return None
     previous = Variable.get(_variable_key(_WATCH_PREFIX, asset_key), default=None)
@@ -171,6 +175,39 @@ def watch_change(
     if remember:
         remember_watch_change(asset_key, change)
     return change
+
+
+def watch_unanswered(asset_key: str, context: Mapping[str, Any]) -> None:
+    """Airflow ``on_failure_callback`` of a watch's poll: tell once that its source is silent.
+
+    Airflow looks again at the next interval, so one alert stands for every
+    look until the source answers.
+    """
+    from airflow.sdk import Variable
+    from airflow.sdk.exceptions import AirflowTaskTimeout
+    from phlo.orchestrators.asset_schedules import WATCH_LIMIT_SECONDS
+
+    if not isinstance(context.get("exception"), AirflowTaskTimeout):
+        return
+    silent_since = _variable_key(_UNANSWERED_PREFIX, asset_key)
+    if Variable.get(silent_since, default=None):
+        return
+    now = datetime.now(UTC).isoformat(timespec="minutes")
+    Variable.set(silent_since, now)
+    send(
+        [
+            AlertEvent(
+                kind="run_failed",
+                key=f"watch:{asset_key}:{now}",
+                title=f"Source did not answer: {asset_key}",
+                message=f"The source of {asset_key} did not answer within "
+                f"{WATCH_LIMIT_SECONDS / 60:g} minutes, so nothing knows whether it changed. "
+                "Airflow keeps looking.",
+                severity="error",
+                subject=asset_key,
+            )
+        ]
+    )
 
 
 def remember_watch_change(asset_key: str, change: str) -> None:

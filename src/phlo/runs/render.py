@@ -361,6 +361,7 @@ def render_tree(
         "ok": style("ok", fg="green", bold=True),
         "running": style("running", fg="cyan", bold=True),
         "cancelled": style("cancelled", fg="yellow", bold=True),
+        "interrupted": style("interrupted", fg="yellow", bold=True),
     }[tree.status]
     head = [f"run {short}", status]
     took = duration(tree.duration_ms)
@@ -414,6 +415,8 @@ def render_tree(
         )
     if not tree.steps and not loose and not about_cause:
         lines.append(_no_steps(tree))
+    if tree.status == "interrupted":
+        lines.append(f"Its process is gone. Carry on with it: {tree.carry_on}")
     while lines and not lines[-1]:
         lines.pop()
     return lines
@@ -422,13 +425,10 @@ def render_tree(
 def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
     """Recent runs, one per line, newest first."""
     lines = []
+    width = max([9, *(len(run.status) for run in runs)])
+    colours = {"failed": "red", "ok": "green", "running": "cyan"}
     for run in runs:
-        status = {
-            "failed": style(f"{'failed':<9}", fg="red"),
-            "ok": style(f"{'ok':<9}", fg="green"),
-            "running": style(f"{'running':<9}", fg="cyan"),
-            "cancelled": style("cancelled", fg="yellow"),
-        }[run.status]
+        status = style(f"{run.status:<{width}}", fg=colours.get(run.status, "yellow"))
         when = _started(run.started_at)
         assets = ", ".join(run.assets[:3]) + (" ..." if len(run.assets) > 3 else "")
         partition = f"  partition {run.partition}" if run.partition else ""
@@ -492,7 +492,9 @@ def render_diff(diff: RunDiff, *, style: Style = plain) -> list[str]:
 
 def render_answer(answer: Answer, *, style: Style = plain) -> list[str]:
     """The answer to ``phlo why``: facts and guesses, labelled apart."""
-    colour = {"failed": "red", "ok": "green", "cancelled": "yellow"}.get(answer.status, "cyan")
+    colour = {"failed": "red", "ok": "green", "cancelled": "yellow", "interrupted": "yellow"}.get(
+        answer.status, "cyan"
+    )
     lines = [style(answer.headline, fg=colour, bold=True)]
     if answer.status != "failed":
         lines.append("")
@@ -517,6 +519,7 @@ _KIND_COLOURS = {
     "failed": "red",
     "down": "red",
     "silent": "red",
+    "interrupted": "yellow",
     "new": "magenta",
     "changed": "yellow",
     "stopped": "yellow",
@@ -552,9 +555,10 @@ def running_line(run: Running, style: Style = plain) -> str:
 def unusual_lines(items: list[Unusual], style: Style = plain) -> list[str]:
     """Unusual things, one per line, in aligned columns."""
     width = min(max((len(item.subject) for item in items), default=0), 28)
+    kinds = max([9, *(len(item.kind) for item in items)])
     lines = []
     for item in items:
-        kind = style(f"{item.kind:<9}", fg=_KIND_COLOURS.get(item.kind))
+        kind = style(f"{item.kind:<{kinds}}", fg=_KIND_COLOURS.get(item.kind))
         hint = f"  {style(item.hint, dim=True)}" if item.hint else ""
         when = clock(item.at) or "        "
         lines.append(

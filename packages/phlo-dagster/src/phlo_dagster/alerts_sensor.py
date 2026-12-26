@@ -139,10 +139,8 @@ def _check_failure_event(instance: Any, record: Any) -> AlertEvent | None:
     )
 
 
-def _late_assets(
-    instance: Any, now: datetime, awake_since: datetime
-) -> tuple[list[AlertEvent], set[str]]:
-    """Alerts for assets past their freshness window or scheduled time, and which are late.
+def _late_assets(instance: Any, now: datetime, awake_since: datetime) -> list[AlertEvent]:
+    """Alerts for assets past their freshness window or scheduled time.
 
     Dagster keeps a freshness policy's state to itself: it is not a check, so
     no check event reports it.
@@ -222,10 +220,10 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
         *found,
     ]
 
-    late_events, late = _late_assets(instance, now, awake_since)
+    late = _late_assets(instance, now, awake_since)
     already = set(cursor.get("late") or [])
-    events.extend(event for event in late_events if event.subject not in already)
-    next_cursor["late"] = sorted(late)
+    events.extend(event for event in late if event.key not in already)
+    next_cursor["late"] = [event.key for event in late]
 
     source_events, next_cursor["sources"] = collect_source_events(cursor.get("sources") or {})
     events.extend(source_events)

@@ -97,7 +97,7 @@ Observatory marks the same loads on Home and on the page of the table, also with
 ## What to expect
 
 - **Failed runs, checks, approvals and unusual loads** arrive within about a minute. Dagster looks for them once a minute. Things that failed before you turned alerts on are not sent.
-- **A late table** is reported once, and again only if it catches up and becomes late again. A table with [`freshness_hours`](../reference/python-api.md) that has never been loaded counts as late.
+- **A late table** is reported once, and again only if it catches up and becomes late again. A table with `freshness_hours` also warns once, at the first of its two numbers. A table with [`freshness_hours`](../reference/python-api.md) that has never been loaded counts as late.
 - **A file that does not come** is reported once. For a table made from files, set how long is too long on its **Keep it up to date** page, or as `expect_within_hours` in `workflows/files/<table>.yml`.
 - **An unhealthy service** is reported once, and once more when it is healthy again. If Phlo cannot find out how the services are, it tells you that too.
 - **Little memory or disk** is reported once, again if it gets worse, and once more when there has been enough for half an hour. Memory has to be short for five minutes first, because one large question can need it all for a moment. This needs the [helper](monitor-and-debug.md#restart-a-service-from-the-browser), which `phlo services start` starts.

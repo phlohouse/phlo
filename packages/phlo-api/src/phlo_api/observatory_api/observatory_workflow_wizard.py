@@ -1683,7 +1683,7 @@ from workflows.schemas.{domain} import {class_name}
     validation_schema={class_name},
     group="{domain}",
     cron={_python_string(cron)},
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
 )
 def {table_name}(partition_date: str):
     base_url = {_python_string(api_base_url)}
@@ -1736,7 +1736,7 @@ def _render_sling_asset(
     primary_key={_python_string(primary_key)},
     update_key={_python_string(resolved_update_key)},
     cron={_python_string(cron)},
-    freshness_hours=(4, 24),
+    freshness_hours=(26, 48),
 )
 def replicate_{table_name}(context):
     return None

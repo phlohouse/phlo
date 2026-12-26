@@ -10,6 +10,8 @@ from phlo import telemetry
 from phlo.capabilities.alerts import AlertEvent
 from phlo.logging import get_logger
 
+from phlo_dbos.store import Store
+
 logger = get_logger(__name__)
 
 PRODUCER = "dbos"
@@ -85,19 +87,34 @@ def failure_events(run: Mapping[str, Any], assets: Iterable[Mapping[str, Any]]) 
     return events
 
 
-def run_ended(run: Mapping[str, Any], assets: Iterable[Mapping[str, Any]]) -> None:
-    """Note a run's result, which ``phlo logs`` reads, and send its alerts.
+def report_failures(run: Mapping[str, Any], assets: Iterable[Mapping[str, Any]]) -> None:
+    """Send the alerts for what failed among ``assets``, which a run has just finished with.
 
     A run on a private copy sends none: nothing live failed.
     """
     from phlo.config.process import get_process_settings
 
+    if not get_process_settings().phlo_private_run:
+        send(failure_events(run, assets))
+
+
+def run_ended(run: Mapping[str, Any]) -> None:
+    """Note a run's result, which ``phlo logs`` reads."""
     try:
         _emit_run(run)
     except Exception as exc:  # noqa: BLE001  # reason: noting the result must never fail the run
         logger.warning("dbos_run_end_not_noted", run_id=run["run_id"], error=str(exc))
-    if not get_process_settings().phlo_private_run:
-        send(failure_events(run, assets))
+
+
+def launch_given_up(store: Store, launch_id: str, message: str) -> None:
+    """End a launch nothing will run any more, and report what that failed.
+
+    Assets that had failed before then were reported when they did.
+    """
+    runs, assets = store.fail_launch(launch_id, message)
+    for run in runs:
+        run_ended(run)
+        report_failures(run, assets)
 
 
 def _emit_run(run: Mapping[str, Any]) -> None:

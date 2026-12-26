@@ -79,15 +79,13 @@ def send_alerts(assets: list[AssetSpec]) -> int:
     state = Variable.get(_SOURCE_STATE_VARIABLE, default=None, deserialize_json=True) or {}
     events, next_state = collect_source_events(state)
     now = datetime.now(UTC)
-    stale_events, stale = freshness_events(
-        assets, now, alerting.last_materialized, awake_since=_awake_since(now)
-    )
+    late = freshness_events(assets, now, alerting.last_materialized, awake_since=_awake_since(now))
     already = set(Variable.get(_STALE_SENT_VARIABLE, default=None, deserialize_json=True) or [])
     # One freshness alert per stale spell, not one a minute.
-    events.extend(event for event in stale_events if event.subject not in already)
+    events.extend(event for event in late if event.key not in already)
     deliver(events)
     Variable.set(_SOURCE_STATE_VARIABLE, next_state, serialize_json=True)
-    Variable.set(_STALE_SENT_VARIABLE, sorted(stale), serialize_json=True)
+    Variable.set(_STALE_SENT_VARIABLE, [event.key for event in late], serialize_json=True)
     return len(events)
 
 

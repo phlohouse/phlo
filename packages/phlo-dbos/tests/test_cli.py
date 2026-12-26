@@ -247,6 +247,45 @@ def test_failures_dry_runs_and_status_in_json(project):
     assert code == 2 and "nothing" in err
 
 
+def test_status_judges_each_table_by_its_own_limit(project):
+    """An old load is stale only where the asset's freshness_hours or cron says so."""
+    source = project / "workflows" / "shop.py"
+    text = source.read_text(encoding="utf-8")
+    text = text.replace("partitions=None):", "partitions=None, **run):")
+    text = text.replace("run=RunSpec(fn=build)", "run=RunSpec(fn=build, **run)")
+    text = text.replace('asset("first")', 'asset("first", freshness_hours=(2, 4))')
+    text += 'asset("hourly", cron="0 * * * *")\nasset("old")\n'
+    source.write_text(text, encoding="utf-8")
+    assert _phlo(project, "materialize", "first,hourly,old")[0] == 0
+
+    def freshness(*options: str) -> dict[str, str]:
+        code, out, err = _phlo(project, "status", "--json", *options)
+        assert code == 0, err
+        rows = json.loads(out)["data"]["assets"]
+        return {row["asset"]: row["freshness"] for row in rows}
+
+    never = {"broken": "never_run", "daily": "never_run", "second": "never_run"}
+    assert freshness() == {"first": "fresh", "hourly": "fresh", "old": "no_limit", **never}
+
+    database = sqlite3.connect(project / ".phlo" / "dbos" / "runs.sqlite")
+    with contextlib.closing(database), database:
+        for table in ("asset_runs", "loads"):
+            columns = [row[1] for row in database.execute(f"PRAGMA table_info({table})")]
+            for column in {"finished_at", "loaded_at", "materialized_at"} & set(columns):
+                database.execute(f"UPDATE {table} SET {column} = {column} - 5 * 3600")
+    assert freshness("--stale") == {"first": "stale", "hourly": "stale", **never}
+    _code, out, _err = _phlo(project, "status", "--stale")
+    assert "never run" in out and "old" not in out.split("Worker")[0]
+
+
+def test_backfill_refuses_a_timeout_that_would_limit_nothing(project):
+    days = ("--start-date", "2026-01-01", "--end-date", "2026-01-01")
+    code, _out, err = _phlo(project, "backfill", "daily", *days, "--timeout", "5")
+    assert code == 2 and "max_runtime_seconds" in err
+    assert not (project / ".phlo" / "backfill_state.json").exists()
+    assert _built(project) == []
+
+
 def test_status_shows_what_it_can_while_a_workflow_does_not_import(project):
     """Only looking goes on without the broken file; running refuses."""
     assert _phlo(project, "materialize", "first")[0] == 0

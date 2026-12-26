@@ -336,6 +336,7 @@ def _show_runs(
     """Print one run as a tree, or the list of recent runs, from the journal."""
     from phlo.cli.output import user_error
     from phlo.runs import journal
+    from phlo.runs.interrupted import note_interrupted
     from phlo.runs.render import plain, render_runs, render_tree
     from phlo.runs.tree import build_run_tree
 
@@ -350,6 +351,7 @@ def _show_runs(
         raise click.UsageError("--diff compares one run; name it with --run.")
     if run_ref is None:
         runs = journal.list_runs(root, private=True)[:30]
+        note_interrupted(runs)
         if output_json:
             click.echo(json.dumps([run.to_dict() for run in runs]))
             return
@@ -370,6 +372,7 @@ def _show_runs(
     from phlo.runs import services as run_services
 
     tree = build_run_tree(summary.run_id, run_services.run_events(root, summary.run_id))
+    note_interrupted([tree])
     tries = max((len(step.attempts) for step in tree.steps), default=0)
     if attempt is not None and attempt > tries:
         raise user_error(f"run {journal.short_run_id(tree.run_id)} has {tries} attempt(s)")

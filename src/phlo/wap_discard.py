@@ -10,19 +10,12 @@ again that nothing of the run was published or is still running.
 
 from __future__ import annotations
 
-import json
-import os
-import re
-import tempfile
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-_SCHEMA = "phlo.wap_discard.v1"
-_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
-_LIMIT = 16 * 1024
-_REASON_LIMIT = 2000
+from phlo.wap_requests import WapRequestError, WapRequests
+
 # A launch rejected before any run started (refused, or its launcher died
 # between preparing and submitting) wrote nothing to its staging branch.
 _ENDED = frozenset({"failed", "cancelled", "launch_rejected"})
@@ -46,7 +39,7 @@ _NOT_PUBLISHED = frozenset(
 )
 
 
-class DiscardError(ValueError):
+class DiscardError(WapRequestError):
     """A discard that cannot be requested, with a reason fit to show a person."""
 
 
@@ -83,85 +76,12 @@ def discard_refusal(report: Mapping[str, Any] | None) -> str | None:
     return f"This run is still going or may still be published (status: {status})."
 
 
-class WapDiscards:
+class WapDiscards(WapRequests):
     """Write-once discard requests for a project's WAP runs."""
 
-    def __init__(self, project_root: Path):
-        self.directory = project_root / ".phlo" / "state" / "wap-discards"
-
-    def path(self, logical_run_id: str) -> Path:
-        """Locate the request file for one run."""
-        if not _ID.fullmatch(logical_run_id):
-            raise DiscardError("Invalid WAP run ID.")
-        return self.directory / f"{logical_run_id}.json"
-
-    def read(self, logical_run_id: str) -> dict[str, Any] | None:
-        """Return the request for this run, or None when there is none or it is damaged."""
-        try:
-            with self.path(logical_run_id).open("rb") as handle:
-                raw = handle.read(_LIMIT + 1)
-            payload = json.loads(raw)
-        except (OSError, ValueError, DiscardError):
-            return None
-        if (
-            len(raw) > _LIMIT
-            or not isinstance(payload, dict)
-            or payload.get("schema_version") != _SCHEMA
-            or payload.get("logical_run_id") != logical_run_id
-            or not isinstance(payload.get("actor"), str)
-        ):
-            return None
-        return payload
-
-    def requested(self) -> list[str]:
-        """Runs with a discard request, oldest name first."""
-        try:
-            names = sorted(path.stem for path in self.directory.glob("*.json"))
-        except OSError:
-            return []
-        return [name for name in names if _ID.fullmatch(name)]
-
-    def record(self, logical_run_id: str, *, actor: str, reason: str | None) -> dict[str, Any]:
-        """Write a request once; asking again keeps the first request."""
-        if not actor or not actor.strip():
-            raise DiscardError("Who is asking is unknown.")
-        reason = (reason or "").strip() or None
-        if reason is not None and len(reason) > _REASON_LIMIT:
-            raise DiscardError(f"The reason is longer than {_REASON_LIMIT} characters.")
-        existing = self.read(logical_run_id)
-        if existing is not None:
-            return existing
-        payload = {
-            "schema_version": _SCHEMA,
-            "logical_run_id": logical_run_id,
-            "actor": actor.strip(),
-            "requested_at": datetime.now(UTC).isoformat(),
-            "reason": reason,
-        }
-        path = self.path(logical_run_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, temporary_name = tempfile.mkstemp(
-            prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
-        )
-        temporary = Path(temporary_name)
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(json.dumps(payload, indent=2).encode())
-            handle.flush()
-            os.fsync(handle.fileno())
-        try:
-            os.link(temporary, path)
-        except FileExistsError:
-            return self.read(logical_run_id) or payload
-        finally:
-            temporary.unlink(missing_ok=True)
-        return payload
-
-    def finish(self, logical_run_id: str) -> None:
-        """Remove a request once it has been carried out or can never be."""
-        try:
-            self.path(logical_run_id).unlink(missing_ok=True)
-        except (OSError, DiscardError):
-            return
+    folder = "wap-discards"
+    schema = "phlo.wap_discard.v1"
+    error = DiscardError
 
 
 def request_discard(

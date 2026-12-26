@@ -40,6 +40,17 @@ class Backfill:
 type BuildPartitions = Callable[[Backfill, list[tuple[str | None, bool]]], int]
 
 
+def refuse_timeout_without_wap(timeout: float | None) -> None:
+    """Without Write-Audit-Publish nothing waits for a publication, so a limit on it says nothing."""
+    from phlo.config.project import load_wap_config
+
+    if timeout is not None and not load_wap_config().enabled:
+        raise click.UsageError(
+            "--timeout limits the wait for publication, so it requires WAP to be enabled. "
+            "To limit how long an asset may run, set max_runtime_seconds on it."
+        )
+
+
 def days_to_build(
     start_date: str | None, end_date: str | None, partitions: str | None
 ) -> list[str]:
@@ -121,12 +132,17 @@ def _save(path: Path, selection: str, asked: list[str], left: list[str]) -> None
 
 
 def backfill_command(
-    build: BuildPartitions, *, forward: Callable[[click.Context], bool] | None = None
+    build: BuildPartitions,
+    *,
+    forward: Callable[[click.Context], bool] | None = None,
+    timeout_needs_wap: bool = False,
 ) -> click.Command:
     """The ``phlo backfill`` command that builds days with ``build``.
 
     ``forward`` runs the command somewhere else (a container that holds the
-    orchestrator) and returns true when it did.
+    orchestrator) and returns true when it did. With ``timeout_needs_wap``,
+    ``--timeout`` limits only the wait for a publication, and is refused where
+    nothing is published.
     """
 
     @click.command(
@@ -171,6 +187,8 @@ def backfill_command(
 
         if forward is not None and forward(ctx):
             return
+        if timeout_needs_wap:
+            refuse_timeout_without_wap(timeout)
         path = resolve_project_root(None) / STATE_FILE
         if resume:
             if asset_name or select or start_date or end_date or partitions:

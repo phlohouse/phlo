@@ -231,6 +231,29 @@ def test_status_tells_running_from_interrupted(here, asset):
     assert "Worker: not running" in _phlo(cli.status).output
 
 
+def test_only_the_runs_that_nobody_works_on_are_called_interrupted(here, asset):
+    from phlo_dbos.interrupted import interrupted_runs
+
+    here.add(asset("done"), asset("running"), asset("gone"))
+    here.run(here.plan("done"))
+    running, gone = here.plan("running"), here.plan("gone")
+    for launch in (running, gone):
+        here.store.start_launch(launch, host="here", pid=1)
+    assert here.locks.acquire(launch_lock(running))
+    [run] = here.store.runs_of(gone)
+    assert interrupted_runs() == {run["run_id"]: "phlo materialize --resume"}
+
+
+def test_a_project_without_a_run_database_gets_none(tmp_path, monkeypatch):
+    from phlo_dbos.interrupted import interrupted_runs
+
+    database = tmp_path / "runs.sqlite"
+    monkeypatch.setenv("PHLO_DBOS_DATABASE_URL", f"sqlite:///{database}")
+    get_settings.cache_clear()
+    assert interrupted_runs() == {} and not database.exists()
+    get_settings.cache_clear()
+
+
 # A launch the worker starts
 
 
@@ -263,7 +286,7 @@ def test_workflows_that_do_not_load_end_the_launch(here, asset, monkeypatch):
 
     monkeypatch.setattr("phlo_dbos.project.load_project", broken)
     reported = []
-    monkeypatch.setattr(reporting, "run_ended", lambda run, _assets: reported.append(run["state"]))
+    monkeypatch.setattr(reporting, "run_ended", lambda run: reported.append(run["state"]))
     assert runner.main([launch]) == 1
     ended = here.store.launch(launch)
     assert ended["state"] == "failed" and "half a file" in ended["error"]

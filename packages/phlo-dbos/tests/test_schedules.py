@@ -157,6 +157,27 @@ def test_a_poll_that_fails_is_reported_and_tried_again(shop, asset):
     assert "could not check its source: source is down" in said[0]
 
 
+def test_a_source_that_does_not_answer_is_left_told_and_asked_again(shop, asset, monkeypatch):
+    monkeypatch.setattr(module, "WATCH_LIMIT_SECONDS", 0.2)
+    sent, asked, said = [], [], []
+    monkeypatch.setattr(module.reporting, "send", sent.extend)
+
+    def look():
+        asked.append(1)
+        while len(asked) < 3:  # The first two looks never end by themselves.
+            time.sleep(0.01)
+        return "new file"
+
+    shop.add(asset("a", watch=WatchSpec(fn=look, interval_seconds=120)))
+    schedules = Schedules(shop.project, shop.store, shop.locks, said.append)
+    schedules._next_poll = _Never()
+    _until(schedules, lambda: shop.store.unfinished("watch:a"))
+    assert "The source of a did not answer" in said[0]
+    assert "The next look is in 2 minutes" in said[1]
+    _until(schedules, lambda: sent)
+    assert [event.title for event in sent] == ["Source did not answer: a"]
+
+
 def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):
     from phlo.capabilities.alerts import AlertEvent
 
@@ -164,7 +185,7 @@ def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):
     stale = AlertEvent(kind="stale", key="stale:a", title="a is stale", message="", subject="a")
     monkeypatch.setattr("phlo.alerts.collect_source_events", lambda _state: ([], {}))
     monkeypatch.setattr("phlo.alerts.deliver", sent.extend)
-    answers = [([stale], {"a"}), ([stale], {"a"}), ([], set()), ([stale], {"a"})]
+    answers = [[stale], [stale], [], [stale]]
     monkeypatch.setattr(module, "freshness_events", lambda *_args, **_options: answers.pop(0))
     schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     counts = []
@@ -233,6 +254,34 @@ def test_a_run_first_loads_the_days_that_were_missed(shop, asset):
     schedules.tick(_at(10))
     [again] = _launches(shop)
     assert _built(again) == [("a", "2026-03-09"), ("b", "2026-03-09"), ("model", None)]
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_what_the_missed_days_read_is_built_before_them(shop, asset, monkeypatch, staged):
+    monkeypatch.setattr(module.wap, "enabled", lambda: staged)
+    monkeypatch.setattr(Schedules, "_tick_wap", lambda self, now: None)
+    daily = PartitionSpec(kind="daily")
+    shop.add(
+        asset("shops", cron="0 * * * *"),
+        asset("orders", ("shops",), cron="0 * * * *", partitions=daily),
+        asset("sales", ("orders",), cron="0 * * * *"),
+    )
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
+    schedules.tick(_at(8))
+    _loaded(shop, "orders", "2026-03-06")
+    schedules.tick(_at(9))
+    today = [("orders", "2026-03-09"), ("sales", None)]
+    launches = [_built(launch) for launch in _launches(shop)]
+    if staged:
+        assert launches == [
+            [("shops", None), ("orders", "2026-03-07")],
+            [("orders", "2026-03-08")],
+            [("shops", None), *today],
+        ]
+    else:
+        assert launches == [
+            [("shops", None), ("orders", "2026-03-07"), ("orders", "2026-03-08"), *today]
+        ]
 
 
 def test_missed_days_can_be_left_alone(shop, asset, tmp_path, monkeypatch):

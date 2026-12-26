@@ -241,7 +241,7 @@ def test_csv_batch_template_generates_runnable_files(tmp_path) -> None:
     assert "@phlo.ingest.dlt(" in workflow_text
     assert 'unique_key="event_id"' in workflow_text
     assert 'events["event_id"]' in workflow_text
-    assert "freshness_hours=(1, 24)" in workflow_text
+    assert "freshness_hours=(26, 48)" in workflow_text
     assert "partition_date: str" in workflow_text
     assert "dlt.resource" in workflow_text
     assert 'name="events"' in workflow_text
@@ -384,7 +384,7 @@ def test_api_ingestion_template_generates_runnable_files(tmp_path) -> None:
     schema_text = (project_dir / "workflows" / "schemas" / "api.py").read_text()
     assert 'unique_key="event_id"' in workflow_text
     assert 'events["event_id"]' in workflow_text
-    assert "freshness_hours=(1, 24)" in workflow_text
+    assert "freshness_hours=(26, 48)" in workflow_text
     assert "partition_date: str" in workflow_text
     assert "dlt.resource" in workflow_text
     assert "API demo event records." in schema_text

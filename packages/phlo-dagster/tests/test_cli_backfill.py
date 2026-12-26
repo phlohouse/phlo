@@ -1458,3 +1458,13 @@ def test_backfill_refuses_days_it_would_misread(options: list[str], problem: str
     result = CliRunner().invoke(backfill, ["orders", *options])
     assert result.exit_code == 2
     assert problem in result.output
+
+
+def test_backfill_refuses_a_timeout_that_would_limit_nothing(monkeypatch, tmp_path):
+    """Without WAP nothing waits for a publication, so --timeout must not be taken silently."""
+    monkeypatch.setattr("phlo_dagster.cli_backfill.BACKFILL_STATE_FILE", tmp_path / "state.json")
+    result = CliRunner().invoke(
+        backfill, ["orders", "--partitions", "2024-01-01", "--timeout", "60", "--dry-run"]
+    )
+    assert result.exit_code == 2
+    assert "max_runtime_seconds" in result.output

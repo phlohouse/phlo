@@ -51,7 +51,7 @@ def total_is_plausible(frame: pd.DataFrame) -> str | None:
     unique_key="event_id",
     validation_schema=EventsSchema,
     group="csv",
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
     quality_checks=[total_is_plausible],
 )
 def csv_events(partition_date: str) -> object: ...  # unchanged

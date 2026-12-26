@@ -3,8 +3,8 @@
 Dagster's cron automation builds only the latest partition, so days on which the
 daemon was off, or whose run failed, would stay empty. Once for each new day this
 sensor looks for them and starts one run for each, one after the other and oldest
-first. Models on the same cron that are not built by the day run once more after
-them. Under Write-Audit-Publish the cron's own schedule launches the days instead
+first. Tables on the same cron that are not built by the day run once before them if
+the days read them, and once more after them if they read the days. Under Write-Audit-Publish the cron's own schedule launches the days instead
 (:mod:`phlo_dagster.wap_schedules`), before its latest one.
 """
 
@@ -20,7 +20,7 @@ from phlo.backup import cron as crons
 from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone
 from phlo.logging import get_logger
-from phlo.orchestrators.asset_schedules import missed_partition_keys
+from phlo.orchestrators.asset_schedules import built_before, missed_partition_keys
 from phlo.orchestrators.asset_selection import reachable
 from phlo.orchestrators.partition_windows import scheduled_partition_key
 
@@ -70,6 +70,8 @@ def _steps(
                 same.append(spec)
         steps += [{"day": day, "keys": sorted(spec.key for spec in some)} for some in apart]
     loaded = {spec.key for late in missed.values() for spec in late}
+    if first := built_before(loaded, sorted(spec.key for spec in members), assets):
+        steps.insert(0, {"day": None, "keys": first})
     upstream = {spec.key: set(spec.deps) for spec in assets}
     models = sorted(
         spec.key

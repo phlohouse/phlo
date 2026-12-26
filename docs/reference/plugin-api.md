@@ -374,6 +374,7 @@ An orchestrator can do more. Each of these is a class with a few methods, and ea
 | `CodeDeployOrchestrator` | `services_starting_runs`, `hold_runs`, `release_runs`, `loaded_assets` | [`phlo deploy`](../guides/put-a-version-live.md), which changes the code while nothing runs |
 | `PrivateRunOrchestrator` | `run_privately` | Trying a change to a model without a trace in the live runs |
 | `CodeReloadOrchestrator` | `reload_command` | Loading changed files again |
+| `InterruptedRuns` | `interrupted_runs` | Runs whose process was killed: `phlo logs` and `phlo why` then say so, with the command that carries them on |
 | `LoadHistory` | `list_loads`, `accept_loads` | [`phlo migrate history`](../guides/move-between-stacks.md) |
 
 `OrchestratorReadModel` is in [`phlo.capabilities.orchestrator_reads`](../../src/phlo/capabilities/orchestrator_reads.py), and its `features` say which parts you have. `LoadHistory` is in [`phlo.capabilities.load_history`](../../src/phlo/capabilities/load_history.py). The others are in `phlo.capabilities.interfaces`.

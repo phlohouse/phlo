@@ -170,10 +170,7 @@ class Launcher:
         deaths = launch["starts"] - launch["stops"]
         message = f"its process died {deaths} times without finishing"
         _warn(f"{launch['plan']['job']}: given up, {message}")
-        ended = self._store.fail_launch(launch["launch_id"], message)
-        assets = self._store.assets_of(launch["launch_id"])
-        for run in ended:
-            reporting.run_ended(run, assets)
+        reporting.launch_given_up(self._store, launch["launch_id"], message)
 
     def stop(self) -> None:
         """Stop this machine's launches that a worker started; they resume with the next."""

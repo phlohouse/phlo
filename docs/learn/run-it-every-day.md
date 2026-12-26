@@ -50,7 +50,7 @@ If you do not want to wait until 06:00, change the time to a few minutes from no
 
 A few things are good to know:
 
-- **It catches up.** If the worker was off for three days, it loads each of those days when it comes back, the oldest first. It looks back 7 days. `catch_up_days`, below `cron`, changes that.
+- **It catches up.** If the worker was off for three days, it loads each of those days when it comes back, the oldest first. It looks back 7 days. `catch_up_days`, below `cron`, changes that. Tables without days that those loads read come first.
 - **`shop.py` does not run by itself.** A real shop has new orders each day. This one has them only when you run `uv run python shop.py trade yesterday`. If you leave the worker on overnight, run that after midnight and before the load at 06:00. Otherwise `dlt_payments` fails, because there is no payment file for that day.
 - **Stopping it is safe.** Press Ctrl-C. A run that was busy continues when you start the worker again.
 - **Nothing runs twice at once.** If you type a command while the worker is busy with the same table, yours waits.
@@ -95,7 +95,7 @@ You now get a message in three cases:
 
 - **A run fails.**
 - **A check fails.**
-- **A table is late.** This is the one that is hard to notice yourself: nothing went wrong, no error, only a number that stays the same. Phlo knows when each table is due, because you gave it a time. When a table is not there two hours later, you hear about it.
+- **A table is late.** This is the one that is hard to notice yourself: nothing went wrong, no error, only a number that stays the same. Phlo knows when each table is due, because you gave it a time. When a table is not there two hours later, you hear about it. `uv run phlo status --stale` shows the same tables.
 
 [Send alerts](../guides/send-alerts.md) shows how to use email or another system. [Freshness and service levels](../concepts/freshness-and-service-levels.md) is about tables that need a stricter limit than two hours.
 

@@ -173,8 +173,13 @@ def request_dag_run_id(logical_run_id: str) -> str:
     return f"{REQUEST_TRIGGER}__{logical_run_id}"
 
 
-def request_missed_day(cron: str, run: Any, slot: datetime) -> dict[str, Any]:
-    """Queue a staged launch of a day that a schedule missed, and return the run that starts it."""
+def request_missed_day(
+    cron: str, run: Any, slot: datetime, after: Sequence[str] = ()
+) -> dict[str, Any]:
+    """Queue a staged launch of a day that a schedule missed, and return the run that starts it.
+
+    It waits until the launches of ``after``, which it reads, are published.
+    """
     from phlo.orchestrators.wap.serial import project_launch_queue, request_launch
 
     name = naming.wap_cron_dag_id(cron)
@@ -184,7 +189,8 @@ def request_missed_day(cron: str, run: Any, slot: datetime) -> dict[str, Any]:
         requested_by=name,
         request_id=f"{slot.isoformat()}:{run.dag_id}:{run.partition}",
         partition_key=run.partition,
-        partitioned_keys=run.assets,
+        partitioned_keys=run.assets if run.partition else (),
+        after=after,
         tags={SCHEDULE_NAME_TAG: name},
     )
     return {

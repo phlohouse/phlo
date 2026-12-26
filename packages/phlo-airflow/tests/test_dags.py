@@ -178,6 +178,8 @@ def test_watch_dag_starts_the_asset_then_followers():
     dags = build_dags(assets=[watched, follower], checks=[], resources=[])
     watch = dags[naming.watch_dag_id("orders")]
     assert watch.timetable.delta == timedelta(seconds=60)
+    # A source that hangs must not keep the next look from starting.
+    assert watch.get_task("source_changed").execution_timeout == timedelta(minutes=5)
     trigger_ids = [t.trigger_dag_id for t in watch.tasks if hasattr(t, "trigger_dag_id")]
     assert trigger_ids == [naming.asset_dag_id("orders"), naming.asset_dag_id("orders_daily")]
 

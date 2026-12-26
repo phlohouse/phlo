@@ -1395,3 +1395,131 @@ def test_the_targets_history_settles_a_publication_another_writer_passed(
         _promote(run)
         report = environment.evidence.read_report("cut-off")
         assert report["failure_reason"] == "target_hash_drift"
+
+
+def _settle(tmp_path, run_id, outcome):
+    from phlo.wap_settle import request_settlement
+
+    return request_settlement(
+        tmp_path, run_id, outcome, actor="local:ana", reason="Read the history of qa"
+    )
+
+
+@pytest.mark.parametrize("outcome", ["published", "not_published"])
+def test_a_person_settles_a_publication_whose_outcome_is_unknown(
+    environment, monkeypatch, published_after_approval, tmp_path, outcome
+):
+    from phlo.wap_settle import WapSettlements
+
+    published_after_approval(False)
+    launch, run = _staged(environment, "cut-off")
+    _cut_off_while_publishing(environment, monkeypatch, run)
+    environment.catalog.refs["qa"] = "someone-else"
+    _promote(run)
+    held = environment.evidence.read_report("cut-off")
+    assert held["failure_reason"] == "merge_outcome_unknown"
+
+    _settle(tmp_path, "cut-off", outcome)
+    _promote(run)
+    _promote(run)
+
+    report = environment.evidence.read_report("cut-off")
+    assert report["settlement"]["outcome"] == outcome
+    assert report["settlement"]["decided_by"] == "local:ana"
+    assert report["settlement"]["reason"] == "Read the history of qa"
+    # Nothing is published on a person's word: the target keeps what it had.
+    assert environment.catalog.merges == []
+    assert environment.catalog.refs["qa"] == "someone-else"
+    assert WapSettlements(tmp_path).requested() == []
+    if outcome == "published":
+        assert report["status"] == "promoted"
+        assert launch.branch not in environment.catalog.refs
+    else:
+        # Judged again against the target as it is now, which has moved.
+        assert report["failure_reason"] == "target_hash_drift"
+        assert launch.branch in environment.catalog.refs
+
+
+def test_a_run_a_second_person_published_is_finished_once_they_say_so(
+    environment, monkeypatch, published_after_approval, tmp_path
+):
+    from phlo.wap_approval import unpublished_runs
+    from phlo.wap_settle import SettleError
+
+    published_after_approval(False)
+    monkeypatch.setattr(
+        wap_sensors,
+        "get_operational_settings",
+        lambda: SimpleNamespace(
+            second_gold_reviewer=True, require_merge_reason=False, settings_revision=1
+        ),
+    )
+    launch, run = _staged(environment, "gold")
+    _promote(run)
+    held = environment.evidence.read_report("gold")
+    assert held["failure_reason"] == "independent_gold_review_required"
+    with pytest.raises(SettleError, match="second person"):
+        _settle(tmp_path, "gold", "not_published")
+
+    # Said too early: the target has not moved, so nothing can be in it.
+    _settle(tmp_path, "gold", "published")
+    _promote(run)
+    assert environment.evidence.read_report("gold")["status"] == "promotion_blocked"
+    assert launch.branch in environment.catalog.refs
+    [item] = unpublished_runs(tmp_path)
+    assert "nothing was published" in item["note"]
+
+    environment.catalog.refs["qa"] = "merged-by-a-reviewer"
+    _settle(tmp_path, "gold", "published")
+    _promote(run)
+
+    report = environment.evidence.read_report("gold")
+    assert report["status"] == "promoted"
+    assert report["settlement"]["held_for"] == "independent_gold_review_required"
+    assert launch.branch not in environment.catalog.refs
+    assert environment.catalog.merges == []
+
+
+def test_nobody_can_say_published_while_the_target_never_moved(
+    environment, monkeypatch, published_after_approval, tmp_path
+):
+    published_after_approval(False)
+    launch, run = _staged(environment, "cut-off")
+    _cut_off_while_publishing(environment, monkeypatch, run)
+    environment.catalog.refs[launch.branch] = "changed-since"
+    _promote(run)
+    held = environment.evidence.read_report("cut-off")
+    assert held["failure_reason"] == "merge_outcome_unknown"
+
+    _settle(tmp_path, "cut-off", "published")
+    _promote(run)
+
+    report = environment.evidence.read_report("cut-off")
+    assert report["failure_reason"] == "merge_outcome_unknown"
+    assert "nothing was published" in report["settlement_refused"]
+    assert launch.branch in environment.catalog.refs
+
+
+def test_a_settlement_answers_only_the_hold_it_was_given_for(
+    environment, monkeypatch, published_after_approval, tmp_path
+):
+    from phlo.wap_settle import SettleError, WapSettlements
+
+    published_after_approval(False)
+    _, run = _staged(environment, "cut-off")
+    with pytest.raises(SettleError, match="No such WAP run"):
+        _settle(tmp_path, "unknown", "published")
+    with pytest.raises(SettleError, match="Phlo knows how this run stands"):
+        _settle(tmp_path, "cut-off", "published")
+    _cut_off_while_publishing(environment, monkeypatch, run)
+    environment.catalog.refs["qa"] = "someone-else"
+    _promote(run)
+    _settle(tmp_path, "cut-off", "not_published")
+    with pytest.raises(SettleError, match="already settled cut-off as not published"):
+        _settle(tmp_path, "cut-off", "published")
+
+    # The catalog's own proof goes first, whatever a person said.
+    environment.catalog.refs["qa"] = "audited"
+    _promote(run)
+    assert environment.evidence.read_report("cut-off")["status"] == "promoted"
+    assert WapSettlements(tmp_path).requested() == []

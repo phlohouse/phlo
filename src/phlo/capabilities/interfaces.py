@@ -954,6 +954,20 @@ class CodeReloadOrchestrator(Protocol):
         ...
 
 
+@runtime_checkable
+class InterruptedRuns(Protocol):
+    """Optional orchestrator capability: say which runs nothing works on any more.
+
+    A run whose process was killed, or whose machine went off, says nothing
+    about its end, so without this it is shown as running until it has been
+    quiet for long.
+    """
+
+    def interrupted_runs(self) -> Mapping[str, str]:
+        """The ids of those runs, each with the command that carries on with it."""
+        ...
+
+
 class HeldProject(Protocol):
     """The project whose code a deploy is changing, as an orchestrator sees it."""
 

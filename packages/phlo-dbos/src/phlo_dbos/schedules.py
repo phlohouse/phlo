@@ -18,7 +18,6 @@ import threading
 import time
 import uuid
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -30,7 +29,11 @@ from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
-from phlo.orchestrators.asset_schedules import missed_partition_keys
+from phlo.orchestrators.asset_schedules import (
+    WATCH_LIMIT_SECONDS,
+    built_before,
+    missed_partition_keys,
+)
 from phlo.orchestrators.asset_selection import resolve_selection
 from phlo.orchestrators.partition_windows import scheduled_partition_key
 from phlo.orchestrators.platform_jobs import (
@@ -44,6 +47,7 @@ from phlo.orchestrators.platform_jobs import (
 )
 
 from phlo_dbos import reporting, wap
+from phlo_dbos.calls import Poll
 from phlo_dbos.locks import Locks
 from phlo_dbos.project import Project, plan_tick
 from phlo_dbos.store import Store
@@ -57,6 +61,8 @@ RETENTION_CRON = "17 3 * * *"
 # Launches publish themselves; this catches approvals and launches whose process died.
 PUBLISH_SECONDS = 15.0
 WAP_CLEANUP_CRON = "7 * * * *"
+# A source that did not answer is looked at again after longer and longer, up to this.
+_LONGEST_WATCH_PAUSE_SECONDS = 3600
 
 
 def schedule_job(expression: str) -> str:
@@ -92,7 +98,9 @@ class Schedules:
     say: Callable[[str], None]
     _crons: dict[str, tuple[cron.CronSchedule, list[str]]] = field(default_factory=dict)
     _watches: dict[str, list[str]] = field(default_factory=dict)
-    _polls: dict[str, Future[str | None]] = field(default_factory=dict)
+    _polls: dict[str, Poll] = field(default_factory=dict)
+    # How many looks in a row a watched source did not answer.
+    _unanswered: dict[str, int] = field(default_factory=dict)
     _next_poll: dict[str, float] = field(default_factory=dict)
     _jobs: dict[str, threading.Thread] = field(default_factory=dict)
     _next_alerts: float = 0.0
@@ -134,7 +142,6 @@ class Schedules:
                         "asset phlo can run in this project."
                     )
                 self._watches[spec.key] = resolve_selection(",".join(selected), assets)
-        self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="phlo-watch")
         self._alerts = alerts_enabled()
         self._retention = bool(collect_policies())
         self._wap = wap.enabled()
@@ -233,7 +240,9 @@ class Schedules:
 
     def close(self) -> None:
         """Stop polling."""
-        self._pool.shutdown(wait=False, cancel_futures=True)
+        for poll in self._polls.values():
+            poll.abandon()
+        self._polls.clear()
 
     # Cron
 
@@ -273,10 +282,15 @@ class Schedules:
         if self._wap:
             # A staged launch is published whole, so a missed day that fails
             # must not hold back the others. Launches of one table wait in line.
+            first = built_before(
+                {key for late in missed.values() for key in late},
+                keys,
+                list(self.project.assets.values()),
+            )
             for day, late in missed.items():
                 self._launch(
                     _launch_id(self.store.schema, source, slot, day),
-                    late,
+                    [*first, *late],
                     at,
                     origin="schedule",
                     source=source,
@@ -284,6 +298,7 @@ class Schedules:
                     tags=tags,
                     partition=day,
                 )
+                first = []  # Published with the first of the days.
             missed = {}
         self._launch(
             _launch_id(self.store.schema, source, slot),
@@ -357,15 +372,19 @@ class Schedules:
 
     def _tick_watch(self, key: str, keys: list[str], now: datetime) -> None:
         """Poll a source off the main loop, so a slow one delays nothing else."""
+        run = self.project.assets[key].run
+        assert run is not None and run.watch is not None
         poll = self._polls.get(key)
         if poll is not None:
-            if not poll.done():
-                return
-            del self._polls[key]
-            run = self.project.assets[key].run
-            assert run is not None and run.watch is not None
-            self._next_poll[key] = time.monotonic() + run.watch.interval_seconds
-            self._polled(key, keys, poll, now)
+            if poll.done():
+                del self._polls[key]
+                self._unanswered.pop(key, None)
+                self._next_poll[key] = time.monotonic() + run.watch.interval_seconds
+                self._polled(key, keys, poll, now)
+            elif time.monotonic() - poll.began >= WATCH_LIMIT_SECONDS:
+                del self._polls[key]
+                poll.abandon()
+                self._no_answer(key, run.watch.interval_seconds)
             return
         if time.monotonic() < self._next_poll.get(key, 0.0):
             return
@@ -373,18 +392,39 @@ class Schedules:
             stopped_cursor(watch_job(key))
         ):
             return
-        run = self.project.assets[key].run
-        assert run is not None and run.watch is not None
-        self._polls[key] = self._pool.submit(run.watch.fn)
+        self._polls[key] = Poll(run.watch.fn, name=f"phlo-watch-{key}")
 
-    def _polled(self, key: str, keys: list[str], poll: Future[str | None], now: datetime) -> None:
-        source = f"watch:{key}"
-        error = poll.exception()
-        if error is not None:
-            logger.warning("dbos_watch_poll_failed", asset_key=key, error=str(error))
-            self.say(f"watch {key}: could not check its source: {error}")
+    def _no_answer(self, key: str, interval: int) -> None:
+        """Say that a source did not answer, and leave it alone for a while."""
+        times = self._unanswered[key] = self._unanswered.get(key, 0) + 1
+        pause = min(WATCH_LIMIT_SECONDS * 2 ** (times - 1), _LONGEST_WATCH_PAUSE_SECONDS)
+        pause = max(interval, pause)
+        self._next_poll[key] = time.monotonic() + pause
+        message = (
+            f"The source of {key} did not answer within {WATCH_LIMIT_SECONDS / 60:g} minutes, "
+            f"so nothing knows whether it changed. The next look is in {pause / 60:g} minutes."
+        )
+        logger.warning("dbos_watch_poll_unanswered", asset_key=key, times=times)
+        self.say(f"watch {key}: {message}")
+        if times > 1:
             return
-        change = poll.result()
+        alert = AlertEvent(
+            kind="run_failed",
+            key=f"watch:{key}:{datetime.now(UTC):%Y-%m-%dT%H:%M}",
+            title=f"Source did not answer: {key}",
+            message=message,
+            severity="error",
+            subject=key,
+        )
+        self._start_job(f"alert about {key}", lambda: reporting.send([alert]))
+
+    def _polled(self, key: str, keys: list[str], poll: Poll, now: datetime) -> None:
+        source = f"watch:{key}"
+        if poll.error is not None:
+            logger.warning("dbos_watch_poll_failed", asset_key=key, error=str(poll.error))
+            self.say(f"watch {key}: could not check its source: {poll.error}")
+            return
+        change = poll.change
         seen = self.store.cursor(source) or {}
         if change is None or change == seen.get("change"):
             return
@@ -445,7 +485,7 @@ class Schedules:
             moment = written.get(key)
             return None if moment is None else datetime.fromtimestamp(moment, UTC)
 
-        stale_events, stale = freshness_events(
+        late = freshness_events(
             self.project.assets.values(),
             datetime.now(UTC),
             last,
@@ -459,8 +499,8 @@ class Schedules:
         )
         # One alert per stale spell, not one a minute.
         already = set(self.store.cursor("alert_stale") or [])
-        events = [*events, *(event for event in stale_events if event.subject not in already)]
+        events = [*events, *(event for event in late if event.key not in already)]
         if events:
             deliver(events)
         self.store.set_cursor("alert_sources", state)
-        self.store.set_cursor("alert_stale", sorted(stale))
+        self.store.set_cursor("alert_stale", [event.key for event in late])

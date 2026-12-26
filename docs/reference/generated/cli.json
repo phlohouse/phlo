@@ -1,5 +1,5 @@
 {
-  "command_count": 306,
+  "command_count": 307,
   "commands": [
     {
       "capabilities": {
@@ -16338,7 +16338,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Show only stale assets",
+          "help": "Show only assets that failed, never ran or are past their freshness_hours or cron",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -19044,6 +19044,96 @@
           "required": true,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": true,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo wap settle",
+      "description": "Say whether a held run was published, when phlo cannot tell.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "run_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Whether the run's data is in the target branch.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "published",
+          "nargs": 1,
+          "options": [
+            "--published"
+          ],
+          "required": false,
+          "secondary_options": [
+            "--not-published"
+          ],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "How you know; kept with the run's evidence.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "reason",
+          "nargs": 1,
+          "options": [
+            "--reason"
+          ],
+          "required": true,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not ask for confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,

@@ -233,6 +233,8 @@ class Feed:
                     self.event(f"finished: {what}", "ok", who)
                 elif run.status == "cancelled":
                     self.event(f"cancelled: {what}", "warning", who)
+                elif run.status == "interrupted":
+                    self.event(f"interrupted: {what}", "warning", who)
             self._seen_runs[run.run_id] = run.status
         for item in snapshot.unusual:
             if item.key not in self._seen_unusual:

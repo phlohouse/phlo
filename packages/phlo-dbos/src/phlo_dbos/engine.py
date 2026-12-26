@@ -492,6 +492,7 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
     if work["assets"]:
         with session.writing(work["assets"], ", ".join(work["assets"])):
             built = _build(session, run, unit, work)
+        _step("report_failures", _report_failures, run, unit)
         state = FAILED if state == FAILED else built
     return state
 
@@ -499,8 +500,16 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
 @_needs_database
 def _finish_run(run: int, state: str) -> None:
     session = _current()
-    row = session.store.finish_run(session.plan["runs"][run]["run_id"], state)
-    reporting.run_ended(row, session.store.assets_of(session.launch_id))
+    reporting.run_ended(session.store.finish_run(session.plan["runs"][run]["run_id"], state))
+
+
+@_needs_database
+def _report_failures(run: int, unit: int) -> None:
+    """Send a unit's alerts now: the rest of its launch may take hours."""
+    session = _current()
+    run_id = session.plan["runs"][run]["run_id"]
+    assets = [row for row in session.store.assets_of(session.launch_id) if row["unit"] == unit]
+    reporting.report_failures({"run_id": run_id, "job": session.plan["job"]}, assets)
 
 
 @DBOS.workflow(name="phlo_launch")
@@ -624,7 +633,7 @@ def end_cancelled(store: Store, launch_id: str, reason: str | None = None) -> No
     store.finish_launch(launch_id, CANCELLED, reason)
     for row in store.runs_of(launch_id):
         if row["state"] == CANCELLED and row["started_at"]:
-            reporting.run_ended(row, [])
+            reporting.run_ended(row)
 
 
 @contextmanager
@@ -723,8 +732,7 @@ def run_launch(
                 state, error = _execute(session, _config(settings, launch), requested)
             else:
                 state = FAILED
-                for run in store.fail_launch(launch_id, error):
-                    reporting.run_ended(run, store.assets_of(launch_id))
+                reporting.launch_given_up(store, launch_id, error)
         store.finish_launch(launch_id, state, error)
         session.emit("launch_finished", state=state, message=error)
         _publish(session)

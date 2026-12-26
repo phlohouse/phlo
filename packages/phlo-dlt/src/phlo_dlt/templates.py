@@ -76,7 +76,7 @@ from workflows.schemas.csv import EventsSchema
     unique_key="event_id",
     validation_schema=EventsSchema,
     group="csv",
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
 )
 def csv_events(partition_date: str) -> object:
     events = pd.read_csv(Path("data/events.csv"))
@@ -138,7 +138,7 @@ from workflows.schemas.api import EventsSchema
     unique_key="event_id",
     validation_schema=EventsSchema,
     group="api",
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
 )
 def api_events(partition_date: str) -> object:
     events = pd.DataFrame([{"id": 1, "name": "sample"}])
@@ -184,7 +184,7 @@ logger = logging.getLogger(__name__)
     unique_key="event_id",
     validation_schema=EventsSchema,
     group="observability",
-    freshness_hours=(1, 24),
+    freshness_hours=(26, 48),
 )
 def observability_events(partition_date: str) -> object:
     logger.info("loading observability demo events")

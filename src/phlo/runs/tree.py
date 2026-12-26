@@ -206,6 +206,8 @@ class RunTree:
     cancelled: bool = False
     # Without a word for so long that a failed step is taken as its end.
     silent: bool = False
+    # The command that carries on with it, when nothing works on it any more.
+    carry_on: str = ""
     services: ServiceReport = field(default_factory=ServiceReport)
     assets: list[str] = field(default_factory=list)
     started: list[Started] = field(default_factory=list)
@@ -247,10 +249,17 @@ class RunTree:
         return any(step.failed for step in self.steps) or self.lost_to is not None
 
     @property
+    def has_verdict(self) -> bool:
+        """Whether the run itself, or what ran it, said how it ended."""
+        return self.run_failed is not None
+
+    @property
     def status(self) -> str:
-        """``cancelled``, ``failed``, ``ok`` or ``running``."""
+        """``cancelled``, ``failed``, ``interrupted``, ``ok`` or ``running``."""
         if self.cancelled:
             return "cancelled"
+        if self.carry_on:
+            return "interrupted"
         if self.failed and (self.finished or self.silent):
             return "failed"
         return "ok" if self.finished else "running"
@@ -263,8 +272,8 @@ class RunTree:
             if step.key not in whole:
                 parts = [step.about(asset) for asset in step.assets if asset in keys]
                 steps += [part for part in parts if part is not None]
-        # Cancelling the run only cut off what had not finished: an asset that
-        # was built, or that failed for good, before then keeps its own result.
+        # Cancelling or interrupting the run only cut off what had not finished: an
+        # asset that was built, or that failed for good, before then keeps its result.
         cut_off = (
             not steps
             or any(step.status == "cancelled" for step in steps)
@@ -281,10 +290,12 @@ class RunTree:
             version=self.version,
             partitions={key: value for key, value in self.partitions.items() if key in keys},
             job=self.job,
-            finished=self.finished,
+            # Nothing in an interrupted run goes on, so what it finished is over.
+            finished=self.finished or (bool(self.carry_on) and not cut_off),
             run_failed=any(step.failed for step in steps),
             cancelled=self.cancelled and cut_off,
             silent=self.silent,
+            carry_on=self.carry_on if cut_off else "",
             services=self.services,
             assets=[asset for asset in self.assets if asset in keys],
         )

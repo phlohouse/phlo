@@ -154,6 +154,11 @@ class PartitionSpec:
     # None is the project's time zone, which every orchestrator adapter fills in.
     timezone: str | None = None
 
+    def __post_init__(self) -> None:
+        if self.kind != "daily":
+            # Every orchestrator would run it as an asset without partitions.
+            raise ValueError(f"PartitionSpec.kind must be 'daily', not {self.kind!r}")
+
 
 @dataclass(frozen=True, slots=True)
 class IsolatedWriteSpec:

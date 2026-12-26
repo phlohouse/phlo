@@ -301,20 +301,30 @@ class Store:
                     .values(state=ended, finished_at=now)
                 )
 
-    def fail_launch(self, launch_id: str, message: str) -> list[dict[str, Any]]:
+    def fail_launch(
+        self, launch_id: str, message: str
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         """End a launch nothing will run any more: everything left in it failed for ``message``.
 
-        Returns the runs this ended; those that had ended before are left as they were.
+        Returns the runs and the assets this ended; those that had ended before
+        are left as they were.
         """
         now = time.time()
         with self._db.begin() as db:
-            left = set(
-                db.execute(
-                    sa.select(runs.c.run_id).where(
-                        runs.c.launch_id == launch_id, runs.c.state.in_(UNFINISHED)
+            left = {
+                table: {
+                    tuple(row)
+                    for row in db.execute(
+                        sa.select(*key).where(
+                            table.c.launch_id == launch_id, table.c.state.in_(UNFINISHED)
+                        )
                     )
-                ).scalars()
-            )
+                }
+                for table, key in (
+                    (runs, [runs.c.run_id]),
+                    (asset_runs, [asset_runs.c.run_id, asset_runs.c.asset]),
+                )
+            }
             for table in (asset_runs, runs):
                 values: dict[str, Any] = {"state": "failed", "finished_at": now}
                 if table is asset_runs:
@@ -325,7 +335,14 @@ class Store:
                     .values(**values)
                 )
         self.finish_launch(launch_id, "failed", message)
-        return [run for run in self.runs_of(launch_id) if run["run_id"] in left]
+        return (
+            [run for run in self.runs_of(launch_id) if (run["run_id"],) in left[runs]],
+            [
+                row
+                for row in self.assets_of(launch_id)
+                if (row["run_id"], row["asset"]) in left[asset_runs]
+            ],
+        )
 
     # Runs and assets
 

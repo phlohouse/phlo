@@ -80,6 +80,39 @@ def test_missed_days_run_one_after_the_other_and_models_last(ticks):
         ]
 
 
+def test_what_the_missed_days_read_is_built_before_them(monkeypatch):
+    assets = [
+        _asset("shops"),
+        _asset("orders", ("shops",), partitions=DAILY),
+        _asset("sales", ("orders",)),
+    ]
+    steps = catch_up._steps({"2026-03-08": [assets[1]]}, assets, assets)
+    assert [(step["day"], step["keys"]) for step in steps] == [
+        (None, ["shops"]),
+        ("2026-03-08", ["orders"]),
+        (None, ["sales"]),
+    ]
+
+    launched = []
+    monkeypatch.setattr(
+        wap_schedules,
+        "launch_unattended_wap",
+        lambda _trigger, keys, partition, partitioned: launched.append(
+            (keys, partition, list(partitioned))
+        ),
+    )
+    days = {"2026-03-07": [assets[1]], "2026-03-08": [assets[1]]}
+    monkeypatch.setattr(catch_up, "missed_days", lambda *_args: days)
+    keys = ["orders", "sales", "shops"]
+    with dg.instance_for_test() as instance:
+        context = dg.build_schedule_context(instance=instance)
+        wap_schedules._launch_missed_days(context, "s", CRON, [assets[1]], keys, assets, NOW)
+    assert launched == [
+        (["shops", "orders"], "2026-03-07", ["orders"]),
+        (["orders"], "2026-03-08", ["orders"]),
+    ]
+
+
 def test_the_next_day_waits_for_the_run_of_the_one_before(ticks):
     sensor = catch_up.build_catch_up_sensor({CRON: ASSETS}, ASSETS, now=lambda: NOW)
     with dg.instance_for_test() as instance:

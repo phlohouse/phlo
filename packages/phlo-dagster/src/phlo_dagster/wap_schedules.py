@@ -291,19 +291,30 @@ def _launch_missed_days(
     name: str,
     cron: str,
     daily: Sequence[AssetSpec],
+    keys: Sequence[str],
+    assets: Sequence[AssetSpec],
     tick: datetime,
 ) -> None:
-    """Launch each missed day; one that cannot be launched does not stop the tick's own run."""
+    """Launch each missed day; one that cannot be launched does not stop the tick's own run.
+
+    The first one also builds the schedule's ``keys`` that the missed ones read.
+    """
+    from phlo.orchestrators.asset_schedules import built_before
+
     from phlo_dagster.catch_up import missed_days, newest_day
 
     if not daily:
         return
     newest = newest_day(daily, tick)
-    for day, late in missed_days(context.instance, cron, daily, tick).items():
+    missed = missed_days(context.instance, cron, daily, tick)
+    first = built_before({spec.key for late in missed.values() for spec in late}, keys, assets)
+    for day, late in missed.items():
         # Named after the tick's day, so a day that keeps failing is tried once daily.
         trigger = WapTrigger("cron", name, f"{newest}:missed:{day}")
         try:
-            context.log.info(launch_unattended_wap(trigger, [spec.key for spec in late], day))
+            late_keys = [spec.key for spec in late]
+            context.log.info(launch_unattended_wap(trigger, [*first, *late_keys], day, late_keys))
+            first = []
         except Exception as exc:  # reason: today's data matters more than a missed day's
             logger.exception("wap_missed_day_failed", schedule=name, day=day)
             context.log.error(f"The missed day {day} could not be launched: {exc}")
@@ -315,6 +326,7 @@ def build_wap_cron_schedule(
     partitions_def: Any,
     partitioned_keys: Sequence[dg.AssetKey] | None = None,
     daily: Sequence[AssetSpec] = (),
+    assets: Sequence[AssetSpec] = (),
 ) -> dg.ScheduleDefinition:
     """One schedule that launches ``asset_keys`` as one WAP run at each tick.
 
@@ -323,7 +335,8 @@ def build_wap_cron_schedule(
 
     ``partitioned_keys`` (all of ``asset_keys`` when omitted and
     ``partitions_def`` is set) build the latest partition of
-    ``partitions_def`` at the tick; the rest are rebuilt whole.
+    ``partitions_def`` at the tick; the rest are rebuilt whole. ``assets`` are
+    all of the project's, which say what reads what.
     """
     keys = sorted(key.to_user_string() for key in asset_keys)
     partitioned = (
@@ -345,7 +358,7 @@ def build_wap_cron_schedule(
         partition = _latest_partition(partitions_def, tick)
         if partitioned and partition is None:
             return dg.SkipReason(f"No partition of {', '.join(partitioned)} exists at {tick}.")
-        _launch_missed_days(context, name, cron, daily, tick)
+        _launch_missed_days(context, name, cron, daily, keys, assets or daily, tick)
         message = launch_unattended_wap(trigger, keys, partition, partitioned)
         context.log.info(message)
         return dg.SkipReason(message)
