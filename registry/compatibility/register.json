@@ -795,6 +795,15 @@
     },
     {
       "surface": "cli",
+      "subject": "phlo dbt publishing",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "An asset that calls publish_marts_to_postgres names the tables to publish.",
+      "decision": "It wrote publishing.yaml, which nothing read. Pre-1.0 with no users outside the maintainer.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
       "subject": "phlo dbt publishing scaffold",
       "change": "removed",
       "removed_in": "0.21.0",
