@@ -673,9 +673,12 @@ def look_at_an_empty_shop(reader: Reader) -> None:
         empty.type("uv run phlo services stop")
 
 
-# A shop made with this phlo must still work after an update. It is the first that did the
-# whole course. Move it on only when an update is meant to need more than UPDATE does.
-OLDER_PHLO = "73b58b9fba45be09a361d881e27a47e66e877118"
+# A shop made with this phlo must still work after an update. It is the first that leaves
+# the packages it adds free to move on: with an older one, Observatory stays pinned to the
+# version it was added at. Move it on only when an update is meant to need more than UPDATE
+# does.
+OLDER_PHLO = "e7e2aa3d7a7172070ba5730beebc3a43d7328048"
+VERSION = re.compile(r'^(version = "\d+\.\d+\.)(\d+)"', re.M)
 UPDATE = """uv run phlo services stop
 uv lock --upgrade
 uv sync
@@ -691,7 +694,7 @@ def update_an_older_shop(reader: Reader, repository: Path) -> None:
     older.type(first)
     try:
         older.type("uv run phlo services add observatory")
-        _checkout_as_repository(repository)
+        _checkout_as_repository(repository, later=True)
         older.type(UPDATE)
         older.use_observatory("in an older shop after an update")
     finally:
@@ -711,16 +714,28 @@ def _older_phlo_as_repository(folder: Path) -> None:
     _commit(folder)
 
 
-def _checkout_as_repository(folder: Path) -> Path:
-    """This checkout's files as a repository. uv cannot use a shallow one, which CI has."""
+def _checkout_as_repository(folder: Path, *, later: bool = False) -> Path:
+    """This checkout's files as a repository. uv cannot use a shallow one, which CI has.
+
+    ``later`` gives every package the version after its own, as a release does. Otherwise
+    a shop that cannot take a new version would first show it in the release.
+    """
     _clear(folder)
     files = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     for name in filter(None, files):
         if (ROOT / name).is_file():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, folder / name)
+    if later:
+        for project in (folder / "pyproject.toml", *folder.glob("packages/*/pyproject.toml")):
+            text = project.read_text(encoding="utf-8")
+            project.write_text(VERSION.sub(_next_version, text, count=1), encoding="utf-8")
     _commit(folder)
     return folder
+
+
+def _next_version(version: re.Match[str]) -> str:
+    return f'{version[1]}{int(version[2]) + 1}"'
 
 
 def _clear(folder: Path) -> None:

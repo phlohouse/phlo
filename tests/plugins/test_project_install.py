@@ -80,6 +80,8 @@ def test_a_plugin_is_added_to_the_project_and_synced(
     assert install_packages(["phlo-trino"], cwd=root / ".") == "project-env"
     assert calls == [
         ["/bin/uv", "add", "--no-sync", "phlo-trino==0.18.0"],
+        # Pinned in the project, it would stay behind, or stop the update, when phlo moves on.
+        ["/bin/uv", "add", "--no-sync", "phlo-trino>=0.18.0"],
         ["/bin/uv", "sync", "--inexact"],
     ]
 
@@ -97,6 +99,28 @@ def test_a_plugin_that_would_change_phlo_is_refused_and_the_project_restored(
     assert (root / "pyproject.toml").read_text() == before
     assert not (root / "uv.lock").exists()
     assert [call[1] for call in calls] == ["add"]
+
+
+def test_a_plugin_whose_second_step_fails_leaves_the_project_as_it_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path)
+    before = (root / "pyproject.toml").read_text()
+    _fake_uv(monkeypatch, locked_phlo="0.19.0")
+    add = project_install.subprocess.run
+
+    def run(command, **kwargs):
+        done = add(command, **kwargs)
+        done.returncode = int("phlo-trino>=0.18.0" in command)
+        return done
+
+    monkeypatch.setattr(project_install.subprocess, "run", run)
+
+    with pytest.raises(PluginInstallError, match="could not add"):
+        install_packages(["phlo-trino"], cwd=root)
+
+    assert (root / "pyproject.toml").read_text() == before
+    assert not (root / "uv.lock").exists()
 
 
 def test_outside_a_project_the_install_requires_the_installed_phlo(
