@@ -18,7 +18,7 @@ Ask the people who use the data. "Nothing" and "at once" are possible answers, a
 | A load failed | Run it again. See [Retries without duplicates](retries-without-duplicates.md). |
 | A model was wrong | Correct it and build the table again from the raw rows |
 | Someone deleted rows today | An older [version of the table](files-and-table-formats.md) |
-| Someone deleted a whole table | A backup, or point in time recovery |
+| Someone deleted a whole table | [That one table](../guides/back-up-and-restore.md#bring-back-one-table) from a backup, or point in time recovery |
 | The disk or the machine is gone | A backup on **another** machine |
 
 Versions of a table are not a backup. They are on the same disk as the table.

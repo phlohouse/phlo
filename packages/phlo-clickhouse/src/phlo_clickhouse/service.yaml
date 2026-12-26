@@ -19,6 +19,8 @@ compose:
   entrypoint: ["/entrypoint.sh"]
   restart: unless-stopped
   labels:
+    # A restore of one table reads it from here (phlo.backup.capabilities).
+    phlo.backup.tables: "true"
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "clickhouse:9363"
     phlo.metrics.path: "/metrics"

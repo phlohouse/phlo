@@ -16,18 +16,15 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities.interfaces import TableExport
 from phlo.exceptions import PhloConfigError
 from phlo.operations.stack_move import COPY_RESULT, EXPORT_FOLDER, MoveRecord, move_folder
+from phlo.operations.table_files import describe, described
 from phlo.operations.table_migration import (
     TableMigrationResult,
     export_checked,
     import_checked,
     resolve_transfer_store,
 )
-
-_TABLE = "table.json"
-_SCHEMA = "schema.arrow"
 
 
 def export_from_old_stack(root: Path, move_id: str, *, history: bool) -> dict[str, Any]:
@@ -44,7 +41,7 @@ def export_from_old_stack(root: Path, move_id: str, *, history: bool) -> dict[st
         try:
             directory = folder / EXPORT_FOLDER / f"{index:05d}"
             directory.mkdir(parents=True)
-            _describe(export_checked(store, name, directory), directory)
+            describe(export_checked(store, name, directory), directory)
         except Exception as exc:  # noqa: BLE001  # reason: report every table that fails
             result.state, result.message = "failed", str(exc) or type(exc).__name__
         results.append(result)
@@ -60,7 +57,7 @@ def import_into_new_stack(root: Path, move_id: str, *, replace: bool) -> dict[st
     store = resolve_transfer_store(record.target_store)
     results = []
     for directory in sorted((folder / EXPORT_FOLDER).glob("*")):
-        export = _described(directory)
+        export = described(directory)
         result = TableMigrationResult(table_name=export.table_name, state="planned")
         try:
             import_checked(
@@ -94,33 +91,6 @@ def _record(root: Path, move_id: str) -> tuple[MoveRecord, Path]:
             f"This project has no move called {move_id}. `phlo migrate stack` starts one."
         ) from exc
     return MoveRecord(**json.loads(saved)), folder
-
-
-def _describe(export: TableExport, directory: Path) -> None:
-    """Keep what the files alone do not say: the exact schema and the partitioning."""
-    (directory / _SCHEMA).write_bytes(export.schema.serialize().to_pybytes())
-    described = {
-        "table_name": export.table_name,
-        "files": [str(path.relative_to(directory)) for path in export.files],
-        "rows": export.rows,
-        "partition_spec": export.partition_spec,
-    }
-    (directory / _TABLE).write_text(json.dumps(described), encoding="utf-8")
-
-
-def _described(directory: Path) -> TableExport:
-    import pyarrow as pa
-
-    described = json.loads((directory / _TABLE).read_text(encoding="utf-8"))
-    return TableExport(
-        table_name=described["table_name"],
-        schema=pa.ipc.read_schema(pa.py_buffer((directory / _SCHEMA).read_bytes())),
-        files=tuple(directory / name for name in described["files"]),
-        rows=described["rows"],
-        partition_spec=tuple(
-            (column, transform) for column, transform in described["partition_spec"]
-        ),
-    )
 
 
 def _write_result(folder: Path, result: dict[str, Any]) -> dict[str, Any]:

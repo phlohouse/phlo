@@ -91,6 +91,7 @@ from phlo.config.object_store import ListableObjectStore
 from phlo.config.tls import ca_file
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.plugins.stack_hosts import outside_address
 from pyiceberg.catalog import Catalog
 from pyiceberg.exceptions import NoSuchTableError
 from pyiceberg.io.pyarrow import schema_to_pyarrow
@@ -952,6 +953,15 @@ class IcebergResource:
     def list_namespaces(self, *, ref: str) -> list[str]:
         """List namespaces through the provider's catalog."""
         return [namespace[0] for namespace in self.get_catalog(override_ref=ref).list_namespaces()]
+
+    def outside_backup(self) -> str | None:
+        """The catalogue, when it is not the project's own (``OutsideTableStore``).
+
+        A bucket elsewhere is no hindrance: the catalogue in the backup says which files
+        each table had.
+        """
+        where = outside_address(get_settings().iceberg_catalog_uri)
+        return f"the catalogue at {where}" if where else None
 
     # -- Copying between stores (TableTransferStore) -----------------------
 

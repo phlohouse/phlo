@@ -556,6 +556,20 @@ class TableTransferStore(Protocol):
 
 
 @runtime_checkable
+class OutsideTableStore(Protocol):
+    """Optional capability of a table store that can be somewhere else than the project.
+
+    A backup holds the project's own services and files. When the tables are not in
+    those, a copy of the backup would show the tables of now, so whoever reads tables
+    from a backup asks first.
+    """
+
+    def outside_backup(self) -> str | None:
+        """Where the tables are, when no backup of the project holds them; else None."""
+        ...
+
+
+@runtime_checkable
 class HistoryTableStore(Protocol):
     """Opt into atomic immutable history writes with snapshot-guarded comparison.
 

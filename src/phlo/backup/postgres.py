@@ -233,6 +233,25 @@ def restore(
     return {"databases": restored}
 
 
+def use_configured_password(stack: ComposeStack) -> None:
+    """Give the superuser the password that the service is configured with now.
+
+    Restoring roles brings back the password of the backup. That one is no longer
+    configured when the secret manager has a newer one.
+    """
+    name = superuser(stack)
+    script = (
+        'if [ -n "${POSTGRES_PASSWORD_FILE:-}" ]; then value=$(cat "$POSTGRES_PASSWORD_FILE"); '
+        "else value=$POSTGRES_PASSWORD; fi; "
+        'exec psql -X -v ON_ERROR_STOP=1 -v value="$value" -v name="$1" -U "$1" -d "$2"'
+    )
+    stack.exec(
+        POSTGRES_SERVICE,
+        ["sh", "-c", script, "sh", name, _MAINTENANCE_DB],
+        stdin=b"ALTER ROLE :\"name\" PASSWORD :'value';\n",
+    )
+
+
 def reconcile(evidence: dict[str, Any], restored: dict[str, Any]) -> list[str]:
     """Compare per-table row counts; return human-readable mismatches."""
     problems: list[str] = []

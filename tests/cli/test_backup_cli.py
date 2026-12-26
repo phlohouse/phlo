@@ -49,7 +49,17 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         calls.restore.append({"confirm": confirm, "restart": restart})
         return SimpleNamespace(backup_id=BACKUP_ID, restarted=(), evidence={}, warnings=())
 
-    def create(project, *, reason, target, progress, online=False, space_check=True, services=None):
+    def create(
+        project,
+        *,
+        reason,
+        target,
+        progress,
+        online=False,
+        space_check=True,
+        services=None,
+        tables=None,
+    ):
         calls.create.append(
             {"reason": reason, "target": target, "online": online, "space_check": space_check}
         )
@@ -247,7 +257,7 @@ def test_restore_to_time_previews_then_needs_the_base_id(monkeypatch, tmp_path: 
 def test_going_back_can_keep_what_is_there_now(engine, monkeypatch) -> None:
     import phlo.backup.engine as backup
 
-    def create(_project, *, reason, progress, services=None):
+    def create(_project, *, reason, progress, services=None, tables=None):
         engine.create.append(reason)
         name = "20261209T000000Z-bbbbbb"
         return SimpleNamespace(backup_id=name, path=Path(name))
@@ -361,3 +371,32 @@ def test_a_set_kept_elsewhere_is_restored_by_its_path(tmp_path, monkeypatch) -> 
     monkeypatch.chdir(tmp_path)
     assert _restore_name(tmp_path / ".phlo" / "backups" / BACKUP_ID) == BACKUP_ID
     assert _restore_name(Path("/mnt/my disk") / BACKUP_ID) == f"'/mnt/my disk/{BACKUP_ID}'"
+
+
+@pytest.mark.parametrize(
+    ("options", "said"),
+    [
+        (["--table", "raw.a", "--table", "raw.b", "--as", "raw.c"], "one --table"),
+        (["--table", "raw.a", "--no-restart"], "--no-restart"),
+        (["--as", "raw.c"], "--table"),
+    ],
+)
+def test_options_that_do_not_go_with_one_table_are_refused(engine, options, said) -> None:
+    result = CliRunner().invoke(restore_cmd, [BACKUP_ID, *options])
+    assert result.exit_code == 2 and said in result.output
+    assert not engine.restore
+
+
+def test_a_preview_of_one_table_says_what_it_replaces(engine, monkeypatch) -> None:
+    from phlo.backup import tables
+    from phlo.cli.commands import backup_tables
+
+    monkeypatch.setattr(backup_tables, "_open_beside", lambda _root: (object(), True))
+    monkeypatch.setattr(tables, "read_set", lambda *_args, **_options: _manifest())
+    rows = {"raw.a": 1, "raw.b": None}
+    monkeypatch.setattr(tables, "check_targets", lambda *_args: {"rows": rows})
+    result = CliRunner().invoke(restore_cmd, [BACKUP_ID, "--table", "raw.a", "--table", "raw.b"])
+    assert result.exit_code == 0, result.output
+    assert "raw.a is replaced; it has 1 row now" in result.output
+    assert "raw.b comes back" in result.output
+    assert f"--table raw.a --table raw.b --confirm {BACKUP_ID}" in result.output

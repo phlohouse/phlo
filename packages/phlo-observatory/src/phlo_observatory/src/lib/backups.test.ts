@@ -5,7 +5,9 @@ import {
   dailyAt,
   headline,
   isElsewhere,
+  isTable,
   kept,
+  nameBeside,
   trouble,
   usable,
   why,
@@ -104,4 +106,12 @@ it('knows a schedule that another computer runs', () => {
   ).toBe(false)
   for (const state of ['off', 'ok', 'failed', 'missed'] as const)
     expect(isElsewhere({ state, installed: false, why_not: null })).toBe(false)
+})
+
+it('knows a whole table name, and calls the one from a backup after it', () => {
+  expect(isTable('raw.orders')).toBe(true)
+  for (const name of ['', 'orders', 'raw.', '--raw.x', 'raw.my orders'])
+    expect(isTable(name)).toBe(false)
+  expect(nameBeside('raw.orders')).toBe('raw.orders_backup')
+  expect(nameBeside('')).toBe('')
 })

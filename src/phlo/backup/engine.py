@@ -132,7 +132,7 @@ def _versions() -> dict[str, str]:
 
 
 @contextmanager
-def _project_lock(project_dir: Path) -> Generator[None, None, None]:
+def project_lock(project_dir: Path) -> Generator[None, None, None]:
     lock_path = project_dir / _LOCK_NAME
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+") as handle:
@@ -228,6 +228,7 @@ def create_backup(
     online: bool = False,
     space_check: bool = True,
     services: ProjectServices | None = None,
+    tables: Callable[[], list[str] | None] = lambda: None,
 ) -> BackupResult:
     """Back up the project's whole lakehouse and return the finished set.
 
@@ -250,11 +251,22 @@ def create_backup(
     ``services`` are the processes of a project without containers. Its backup
     is a copy of its files, always taken while they are stopped, and of the data
     of tools that run in containers beside them.
+
+    ``tables`` lists the project's tables while its services still run, for the
+    manifest; None says that nobody could tell, and changes nothing else.
     """
     project_dir = Path(project_dir).resolve()
+    names = tables()
     if services is not None:
         return _back_up_folder(
-            project_dir, services, reason, target, progress, online=online, space_check=space_check
+            project_dir,
+            services,
+            reason,
+            target,
+            progress,
+            online=online,
+            space_check=space_check,
+            tables=names,
         )
     stack = stack or ComposeStack(project_dir)
     backup_id = _new_id()
@@ -262,7 +274,7 @@ def create_backup(
     set_dir = root / backup_id
     staging = root / f".{backup_id}.partial"
 
-    with _project_lock(project_dir):
+    with project_lock(project_dir):
         model = stack.model()
         if POSTGRES_SERVICE not in model.services:
             raise BackupError("the project's Compose files define no postgres service")
@@ -324,7 +336,7 @@ def create_backup(
             _restart_after_backup(stack, stopped if paused else [], started_postgres, progress)
 
         manifest: dict[str, Any] = {
-            **_manifest(backup_id, reason, stack.project_name),
+            **_manifest(backup_id, reason, stack.project_name, names),
             "mode": "online" if online else "offline",
             "paused_services": stopped,
             "images": {
@@ -371,8 +383,11 @@ def _make_root(project_dir: Path, root: Path, state: list[Path]) -> None:
         root.chmod(0o700)
 
 
-def _manifest(backup_id: str, reason: str, project: str) -> dict[str, Any]:
+def _manifest(
+    backup_id: str, reason: str, project: str, tables: list[str] | None
+) -> dict[str, Any]:
     return {
+        **({} if tables is None else {"tables": tables}),
         "format": FORMAT,
         "format_version": FORMAT_VERSION,
         "backup_id": backup_id,
@@ -410,6 +425,7 @@ def _back_up_folder(
     *,
     online: bool,
     space_check: bool,
+    tables: list[str] | None,
 ) -> BackupResult:
     """A set of a project without containers: a copy of its files while nothing writes."""
     if online:
@@ -421,7 +437,7 @@ def _back_up_folder(
     root = Path(target).resolve() if target else project_dir / DEFAULT_DIR
     set_dir = root / backup_id
     staging = root / f".{backup_id}.partial"
-    with _project_lock(project_dir):
+    with project_lock(project_dir):
         _make_root(project_dir, root, folder.state_paths(project_dir))
         _remove_unfinished(project_dir, progress)
         if space_check:
@@ -450,7 +466,7 @@ def _back_up_folder(
         finally:
             warnings = _start_again(services, stopped, progress)
         manifest = {
-            **_manifest(backup_id, reason, project_name(project_dir)),
+            **_manifest(backup_id, reason, project_name(project_dir), tables),
             "containers": False,
             "mode": "offline",
             "paused_services": stopped,
@@ -804,6 +820,7 @@ def list_backups(project_dir: Path) -> list[dict[str, Any]]:
                 ),
                 "phlo_version": (manifest.get("phlo_versions") or {}).get("phlo"),
                 "size_bytes": size,
+                "tables": manifest.get("tables"),
                 "has_settings": settings_files.held_by(
                     (manifest.get("parts") or {}).get("project") or {}
                 ),
@@ -867,7 +884,7 @@ def restore_backup(
         raise BackupError(f"{problem} Nothing was changed.")
     if services is not None:
         return _restore_folder(project_dir, set_dir, manifest, services, restart, progress)
-    with _project_lock(project_dir):
+    with project_lock(project_dir):
         stack = stack or ComposeStack(project_dir)
         running = stack.running_services()
         served = _serving(stack, running)
@@ -916,7 +933,7 @@ def _restore_folder(
     backup_id = str(manifest["backup_id"])
     part = manifest["parts"]["project"]
     in_volumes = manifest["parts"].get("volumes")
-    with _project_lock(project_dir):
+    with project_lock(project_dir):
         try:
             with folder.quiet(project_dir, services, progress) as running:
                 progress("Putting tables, secrets and project state back")
@@ -1017,7 +1034,7 @@ def replace_postgres_data(
     manifest = verification.manifest
     backup_id = str(manifest["backup_id"])
     evidence = manifest["parts"]["postgres"]
-    with _project_lock(project_dir):
+    with project_lock(project_dir):
         stack = stack or ComposeStack(project_dir)
         running = stack.running_services()
         if running:

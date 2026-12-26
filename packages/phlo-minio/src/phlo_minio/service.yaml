@@ -51,6 +51,8 @@ compose:
   entrypoint: ["minio"]
   restart: unless-stopped
   labels:
+    # A restore of one table reads it from here (phlo.backup.capabilities).
+    phlo.backup.tables: "true"
     # MinIO writes each object to a temporary path and renames it into place, so
     # an online backup (backup.online) can copy its volume while it serves.
     phlo.backup.online: "true"

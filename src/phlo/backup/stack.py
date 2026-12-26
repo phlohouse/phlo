@@ -143,8 +143,12 @@ class ComposeStack:
         *,
         backend: ContainerBackend | None = None,
         beside_processes: bool = False,
+        name: str | None = None,
     ) -> None:
-        """Address the stack; ``beside_processes`` allows one that only holds added tools."""
+        """Address the stack; ``beside_processes`` allows one that only holds added tools.
+
+        ``name`` is what the engine calls it, when that is not the project's own name.
+        """
         self.project_dir = Path(project_dir).resolve()
         self.phlo_dir = self.project_dir / ".phlo"
         configured = _read_backend_name(self.project_dir)
@@ -157,7 +161,7 @@ class ComposeStack:
                 f"{self.project_dir} has no .phlo/docker-compose.yml. "
                 "Run `phlo services init` in the project first."
             )
-        self.project_name = project_name(self.project_dir)
+        self.project_name = name or project_name(self.project_dir)
         self.backend = backend or select_container_backend(
             cli_backend=None, config_backend=configured
         )
@@ -215,11 +219,20 @@ class ComposeStack:
 
     # -- model ------------------------------------------------------------
 
+    def config(self, *, interpolate: bool = True) -> dict[str, Any]:
+        """The merged Compose files, with every profile.
+
+        Without ``interpolate`` the ``${NAME}`` references stay, so it holds no secrets.
+        """
+        options = () if interpolate else ("--no-interpolate",)
+        return json.loads(
+            self.run(self.compose_cmd("config", *options, "--format", "json", all_profiles=True))
+        )
+
     def model(self) -> StackModel:
         """Resolve every service in every profile from the project's Compose files."""
         if self._model is None:
-            raw = self.run(self.compose_cmd("config", "--format", "json", all_profiles=True))
-            self._model = parse_model(json.loads(raw))
+            self._model = parse_model(self.config())
         return self._model
 
     def reload(self) -> None:
