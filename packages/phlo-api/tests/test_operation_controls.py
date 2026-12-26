@@ -881,6 +881,49 @@ def test_rejection_retry_policy_preserves_key_binding(
         assert failed.value.detail == {"error": "idempotency_outcome_failed"}
 
 
+def test_a_missing_orchestrator_does_not_lock_the_run(monkeypatch, tmp_path) -> None:
+    """Nothing was started, so the same run may be asked for again once there is one."""
+    from phlo_api.observatory_api import dagster
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    class Launcher:
+        async def terminate(self, **_kwargs):
+            return SimpleNamespace(
+                to_dict=lambda: {
+                    "operation": "cancel_run",
+                    "dry_run": False,
+                    "accepted": True,
+                    "status": "CANCELING",
+                    "message": "Asked to stop.",
+                }
+            )
+
+    def missing():
+        raise ImportError("Orchestrator run operations needs a provider")
+
+    async def execute():
+        return (await dagster.cancel_run("run-1", dagster.CancelRunRequest())).model_dump()
+
+    def cancel(key: str):
+        return asyncio.run(
+            replay_or_execute_async(
+                idempotency_key=key,
+                operation="cancel_run",
+                target="run-1",
+                exclusion_target="run-1",
+                execute=execute,
+            )
+        )
+
+    monkeypatch.setattr(dagster, "_dagster_operations", missing)
+    with pytest.raises(HTTPException) as refused:
+        cancel("first")
+    assert refused.value.status_code == 503
+    monkeypatch.setattr(dagster, "_dagster_operations", Launcher)
+    assert cancel("second")["accepted"]
+
+
 @pytest.mark.parametrize("use_async", [False, True])
 def test_local_unknown_excludes_other_keys_and_payloads(monkeypatch, tmp_path, use_async) -> None:
     """Uncertainty fences a resource, not just one actor's request digest."""

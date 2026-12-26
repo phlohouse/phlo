@@ -52,6 +52,13 @@ logger = get_logger(__name__)
 
 
 _DISCOVERY_LOCK = threading.RLock()
+_PROVIDER_TYPES = (
+    "resource_provider",
+    "asset_provider",
+    "quality_provider",
+    "ingestion_provider",
+    "orchestrator",
+)
 # (inputs fingerprint, capability registry revision) after the last discovery.
 _last_discovery: tuple[tuple[Any, ...], int] | None = None
 # What the last discovery left out, because only looking asked for it.
@@ -210,11 +217,8 @@ def _discover_capabilities(authentication: bool) -> list[str]:
     register_default_model_providers()
     # Resource providers first: asset providers (dbt) read the selected query
     # engine and table store while they build their specs.
-    discover_plugins(plugin_type="resource_provider", auto_register=True)
-    discover_plugins(plugin_type="asset_provider", auto_register=True)
-    discover_plugins(plugin_type="quality_provider", auto_register=True)
-    discover_plugins(plugin_type="ingestion_provider", auto_register=True)
-    discover_plugins(plugin_type="orchestrator", auto_register=True)
+    for plugin_type in _PROVIDER_TYPES:
+        discover_plugins(plugin_type=plugin_type, auto_register=True)
 
     registry = get_global_registry()
 
@@ -222,13 +226,7 @@ def _discover_capabilities(authentication: bool) -> list[str]:
     skipped: list[str] = []
     provider_counts = {
         plugin_type: _register_capabilities_for_plugin_type(registry, plugin_type, owners, skipped)
-        for plugin_type in (
-            "resource_provider",
-            "asset_provider",
-            "quality_provider",
-            "ingestion_provider",
-            "orchestrator",
-        )
+        for plugin_type in _PROVIDER_TYPES
     }
 
     from phlo.table_exports import register_table_exports
@@ -309,6 +307,18 @@ def _register_capabilities_for_plugin_type(
     return provider_count
 
 
+def _did_not_load() -> str:
+    """The installed plugins that fail to load and why, as a sentence, or nothing."""
+    failures: list[dict[str, str]] = []
+    for plugin_type in _PROVIDER_TYPES:
+        # A scan with a failure is not kept, so this looks at the failed ones again.
+        discover_plugins(plugin_type=plugin_type, failure_level="debug", failure_sink=failures)
+    if not failures:
+        return ""
+    found = "; ".join(sorted({f"{one['plugin_name']} ({one['error']})" for one in failures}))
+    return f". Installed, but did not load: {found}"
+
+
 def require_capability(
     family: str,
     name: str | None = None,
@@ -328,5 +338,6 @@ def require_capability(
     if resolved is None:
         raise PhloConfigError(
             message=f"{needed_for} needs a {family!r} capability provider; {install_hint}"
+            + _did_not_load()
         )
     return resolved
