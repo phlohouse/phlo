@@ -335,10 +335,43 @@ def command_failed_error(
     return user_error(f"{command_name} failed", details=failure_details, run=run)
 
 
+def no_service_here_error(service: str) -> click.ClickException:
+    """Return the error for a command that needs a service that only runs in a container."""
+    return user_error(
+        f"This command needs {service}, which this project does not have: it runs without containers.",
+        details=["To get it, move the project to a stack that has it."],
+        run="phlo migrate stack lake --check",
+        reason_code="project_without_containers",
+    )
+
+
+def service_failed_error(
+    message: str, service: str, details: Mapping[str, object] | None = None
+) -> click.ClickException:
+    """Return the error for a command that failed while it used ``service``."""
+    if _without_containers():
+        return no_service_here_error(service)
+    return user_error(message, details=details, run="phlo services status")
+
+
+def refuse_without_containers(service: str) -> None:
+    """Stop a command that runs inside the container of ``service`` in a project without any."""
+    if _without_containers():
+        raise no_service_here_error(service)
+
+
+def _without_containers() -> bool:
+    from phlo.config.project import runs_without_containers
+
+    return runs_without_containers(Path.cwd())
+
+
 def service_unavailable_error(
     service: str, *, run: str = "phlo services start"
 ) -> click.ClickException:
     """Return the standard error for commands that need a running service."""
+    if _without_containers():
+        return no_service_here_error(service)
     return user_error(
         f"{service} is not available",
         details=[f"Make sure the {service} service is running."],

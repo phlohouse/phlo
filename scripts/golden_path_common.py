@@ -30,20 +30,25 @@ _CORE_PATH = (
 _CORE_MODULE = "phlo_golden_path_harness_core"
 
 
-def _load_core():
-    loaded = sys.modules.get(_CORE_MODULE)
+# How phlo reads its own env files; the module imports nothing but the standard library.
+_DOTENV_PATH = Path(__file__).resolve().parents[1] / "src" / "phlo" / "config" / "dotenv.py"
+
+
+def _load(name: str, path: Path):
+    loaded = sys.modules.get(name)
     if loaded is not None:
         return loaded
-    spec = importlib.util.spec_from_file_location(_CORE_MODULE, _CORE_PATH)
+    spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load harness helpers from {_CORE_PATH}")
+        raise ImportError(f"Cannot load harness helpers from {path}")
     module = importlib.util.module_from_spec(spec)
-    sys.modules[_CORE_MODULE] = module
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
 
-_core = _load_core()
+_core = _load(_CORE_MODULE, _CORE_PATH)
+parse_dotenv = _load("phlo_golden_path_dotenv", _DOTENV_PATH).parse_dotenv
 
 log = _core.log
 log_step = _core.log_step
@@ -209,12 +214,7 @@ def decrypted_secrets(phlo_dir: Path, phlo: Sequence[str]) -> dict[str, str]:
     )
     if result.returncode != 0:
         raise RuntimeError(f"phlo secrets export failed: {result.stderr.strip()[-500:]}")
-    values: dict[str, str] = {}
-    for line in result.stdout.splitlines():
-        key, sep, value = line.partition("=")
-        if sep:
-            values[key] = value
-    return values
+    return parse_dotenv(result.stdout)
 
 
 def secrets_exec_prefix(phlo_dir: Path, phlo: Sequence[str]) -> list[str]:

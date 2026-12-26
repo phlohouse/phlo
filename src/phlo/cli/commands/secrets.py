@@ -29,6 +29,7 @@ from phlo.cli.output import (
 )
 from phlo.config import age_keys
 from phlo.config import project_secrets as store
+from phlo.config.project import runs_without_containers
 
 if TYPE_CHECKING:
     from phlo.cli.commands.services.containerless import ProcessStack
@@ -52,6 +53,12 @@ def _relative(path: Path) -> str:
         return path.relative_to(Path.cwd()).as_posix()
     except ValueError:
         return str(path)
+
+
+def _where(phlo_dir: Path, path: Path) -> str:
+    """Where a changed secret is now: the project's file, or its secret manager."""
+    provider = _guard(lambda: store.project_provider(phlo_dir))
+    return _relative(path) if provider is None else _guard(provider.describe)
 
 
 def _guard(action):
@@ -121,7 +128,10 @@ def secrets_status(output_json: bool) -> None:
         click.echo(json_envelope(data=data))
         return
     if form == "absent":
-        click.echo("This project has no secrets yet. Run `phlo services init`.")
+        make = (
+            "phlo secrets set NAME" if runs_without_containers(Path.cwd()) else "phlo services init"
+        )
+        click.echo(f"This project has no secrets yet. Run `{make}`.")
         return
     if form == "provider":
         click.echo(f"Secrets are in {data['location']} (phlo.yaml secrets.provider).")
@@ -283,7 +293,7 @@ def secrets_set(
     if output_json:
         echo_json({"set": name, "file": _relative(path)})
         return
-    click.echo(f"Set {name} in {_relative(path)}. {_APPLY_HINT}")
+    click.echo(f"Set {name} in {_where(phlo_dir, path)}. {_APPLY_HINT}")
 
 
 @secrets_group.command("unset", cls=PhloCommand)
@@ -315,7 +325,7 @@ def secrets_unset(name: str, yes: bool, apply_now: bool, output_json: bool) -> N
     if output_json:
         echo_json({"removed": name, "file": _relative(path)})
         return
-    click.echo(f"Removed {name} from {_relative(path)}. {_APPLY_HINT}")
+    click.echo(f"Removed {name} from {_where(phlo_dir, path)}. {_APPLY_HINT}")
 
 
 def _compose_reads_plaintext_file(phlo_dir: Path) -> bool:
@@ -561,8 +571,6 @@ def _running_native_services(root: Path) -> list[str]:
 
 def _processes(root: Path) -> ProcessStack | None:
     """The project's services as processes, or None when they run in containers."""
-    from phlo.config.project import runs_without_containers
-
     if not runs_without_containers(root):
         return None
     from phlo.cli.commands.services.containerless import ProcessStack

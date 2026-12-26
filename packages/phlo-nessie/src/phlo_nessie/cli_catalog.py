@@ -28,7 +28,7 @@ from typing import Any
 
 import click
 from phlo.capabilities import TableVersion
-from phlo.cli.output import user_error
+from phlo.cli.output import service_failed_error, user_error
 from phlo.logging import get_logger
 from rich.console import Console
 from rich.table import Table
@@ -216,10 +216,8 @@ def tables(namespace: str | None, ref: str, output_format: str) -> None:
             error=str(e),
             exc_info=True,
         )
-        raise user_error(
-            "could not list catalog tables",
-            details={"Reference": ref},
-            run="phlo services status",
+        raise service_failed_error(
+            "could not list catalog tables", "Nessie", details={"Reference": ref}
         ) from e
 
 
@@ -342,13 +340,13 @@ def describe(table_name: str, ref: str, output_json: bool) -> None:
             error=str(e),
             exc_info=True,
         )
-        raise user_error(
+        raise service_failed_error(
             "could not describe catalog table",
+            "Nessie",
             details={
                 "Table": table_name,
                 "Reference": ref,
             },
-            run="phlo services status",
         ) from e
 
 
@@ -453,11 +451,11 @@ def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
             error=str(e),
             exc_info=True,
         )
-        raise user_error(
+        raise service_failed_error(
             "could not show table history",
+            "Nessie",
             details={
                 "Table": table_name,
                 "Reference": ref,
             },
-            run="phlo services status",
         ) from e

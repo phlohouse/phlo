@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from phlo.config.project_file import FileChange
+from phlo.operations.generated_stack import BASELINE, generation_baseline
 from phlo.operations.run_history import history_dir
 from phlo.operations.stack_move import (
     MoveRecord,
@@ -252,6 +253,30 @@ def test_a_failed_move_leaves_no_authorization_of_the_new_stack(
     with pytest.raises(StackMoveError):
         _move(root, commands)
     assert (roles.read_text() if roles.exists() else None) == before
+
+
+def test_a_failed_move_leaves_none_of_the_files_it_generated(root: Path) -> None:
+    state = root / ".phlo"
+    (state / ".gitignore").write_text("*\n")
+    commands = RecordedCommands(root, fail_at="build")
+
+    def generate() -> None:
+        (state / ".gitignore").write_text("*\n!/runner/\n")
+        for name in ("runner/Dockerfile", "mine/Dockerfile"):
+            (state / name).parent.mkdir()
+            (state / name).write_text("FROM a")
+        files = ["phlo.yaml", ".phlo/runner/Dockerfile", ".phlo/mine/Dockerfile"]
+        (state / BASELINE).write_text(generation_baseline(root, files))
+        (state / "mine/Dockerfile").write_text("FROM mine")
+
+    commands.on_init = generate
+    with pytest.raises(StackMoveError):
+        _move(root, commands)
+
+    assert (state / ".gitignore").read_text() == "*\n"
+    assert not (state / "runner").exists()
+    assert (state / "mine/Dockerfile").read_text() == "FROM mine"
+    assert (root / "phlo.yaml").read_text() == "old"
 
 
 def test_the_next_try_may_replace_only_what_a_failed_move_wrote(root: Path) -> None:

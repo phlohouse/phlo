@@ -58,10 +58,12 @@ def apply_setting(root: Path, config: dict[str, Any], *, setting: str) -> list[s
     """Apply ``setting`` to the running services. Returns the ones that restarted."""
     known = ServiceDiscovery().discover()
     if runs_without_containers(root):
-        from phlo.cli.commands.services.containerless import ProcessStack
+        from phlo.cli.commands.services.containerless import ProcessStack, has_services
         from phlo.cli.commands.services.init import set_up
         from phlo.secret_rotation import RotationError
 
+        if not has_services(root):
+            return []
         set_up()
         processes = ProcessStack(root)
         orchestrator = [name for name in processes.running_services() if known[name].orchestrator]

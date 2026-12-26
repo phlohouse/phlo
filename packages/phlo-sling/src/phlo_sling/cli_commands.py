@@ -81,48 +81,44 @@ def run_command(
             "The --replication file names its own connections, streams and mode; "
             "give no --source, --target, --stream, --object or --mode with it."
         )
-    from phlo_sling.runtime import run_sling, sling_module
-
-    Sling = sling_module().Sling
-
-    enforce_surface_mutation_authorization("sling.run", get_sling_adapter)
-    apply_sling_connection_env(names=[source, target, *_replication_connections(replication)])
-    resolved_mode = mode or get_settings().sling_default_mode
-
-    if replication:
-        click.echo(f"Running replication from {replication}", err=True)
-        rows = run_sling(Sling(replication=replication))
-        if output_json:
-            echo_json({"replication": replication, "rows": rows or 0})
-    elif source and stream:
+    if not replication:
+        if not (source and stream):
+            raise click.UsageError("Provide --replication YAML or --source/--stream.")
         if not target:
             raise click.UsageError("Provide --target for ad-hoc runs.")
-        resolved_target_object = _resolve_target_object(stream=stream, target_object=target_object)
-        click.echo(f"Replicating {stream} from {source}", err=True)
-        arguments: dict[str, Any] = {
+
+    enforce_surface_mutation_authorization("sling.run", get_sling_adapter)
+    if replication:
+        doing = f"Running replication from {replication}"
+        arguments: dict[str, Any] = {"replication": replication}
+        answer: dict[str, Any] = {"replication": replication}
+    else:
+        doing = f"Replicating {stream} from {source}"
+        answer = {
+            "source": source,
+            "stream": stream,
+            "target": target,
+            "object": _resolve_target_object(stream=str(stream), target_object=target_object),
+            "mode": mode or get_settings().sling_default_mode,
+        }
+        arguments = {
             "src_conn": source,
             "src_stream": stream,
             "tgt_conn": target,
-            "tgt_object": resolved_target_object,
-            "mode": resolved_mode,
+            "tgt_object": answer["object"],
+            "mode": answer["mode"],
         }
-        bulk = target_bulk_options(target)
-        if bulk:
+        if bulk := target_bulk_options(str(target)):
             arguments["tgt_options"] = bulk
-        rows = run_sling(Sling(**arguments))
-        if output_json:
-            echo_json(
-                {
-                    "source": source,
-                    "stream": stream,
-                    "target": target,
-                    "object": resolved_target_object,
-                    "mode": resolved_mode,
-                    "rows": rows or 0,
-                }
-            )
-    else:
-        raise click.UsageError("Provide --replication YAML or --source/--stream.")
+    apply_sling_connection_env(names=[source, target, *_replication_connections(replication)])
+
+    # Sling downloads its program when it is first imported, so everything else is settled by now.
+    from phlo_sling.runtime import run_sling, sling_module
+
+    click.echo(doing, err=True)
+    rows = run_sling(sling_module().Sling(**arguments))
+    if output_json:
+        echo_json({**answer, "rows": rows or 0})
 
 
 @sling_group.command("connections")

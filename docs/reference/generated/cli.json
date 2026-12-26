@@ -14961,6 +14961,16 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
           "help": "Reset only specific service volume(s), e.g. --service postgres,minio or --service postgres --service minio.",
           "is_flag": false,
           "kind": "option",
@@ -15108,6 +15118,16 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
           "help": "Restart only specific service(s) (e.g., --service postgres,minio)",
           "is_flag": false,
           "kind": "option",
@@ -15236,6 +15256,16 @@
           ],
           "required": false,
           "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
           "type": "text"
         },
         {
@@ -15424,6 +15454,16 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
           "help": "Show only specific service(s), e.g. --service postgres,minio or --service postgres.",
           "is_flag": false,
           "kind": "option",
@@ -15513,6 +15553,16 @@
           ],
           "required": false,
           "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "names",
+          "nargs": -1,
+          "options": [],
+          "required": false,
           "type": "text"
         },
         {

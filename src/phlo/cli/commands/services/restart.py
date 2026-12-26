@@ -20,6 +20,7 @@ from phlo.cli.commands.services.common import (
     load_enabled_service_names,
     parse_service_args,
     run_compose,
+    service_names,
     validate_requested_profiles,
 )
 from phlo.cli.commands.services.running import require_rendered, running_services
@@ -85,11 +86,7 @@ def _without(names: list[str], native: list[str]) -> list[str]:
     multiple=True,
     help="Restart optional profile services (e.g., observability, api)",
 )
-@click.option(
-    "--service",
-    multiple=True,
-    help="Restart only specific service(s) (e.g., --service postgres,minio)",
-)
+@service_names("Restart only specific service(s) (e.g., --service postgres,minio)")
 @click.option(
     "--dev",
     is_flag=True,
@@ -120,7 +117,7 @@ def restart_cmd(
     Examples:
         phlo services restart
         phlo services restart --profile observability
-        phlo services restart --service postgres
+        phlo services restart postgres
         phlo services restart --build
     """
     refused = {"--build": build, "--dev": dev, "--profile": profile, "--backend": backend_name}

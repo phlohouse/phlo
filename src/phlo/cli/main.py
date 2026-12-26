@@ -888,6 +888,18 @@ def _is_settings_store_unavailable(exc: BaseException) -> bool:
     )
 
 
+def _no_settings_store() -> str:
+    from phlo.cli.output import no_service_here_error
+    from phlo.config.project import runs_without_containers
+
+    if runs_without_containers(Path.cwd()):
+        return no_service_here_error("Phlo's settings in Postgres").message
+    return (
+        "Can't read Phlo's settings: the settings store is unavailable.\n\n"
+        "Start the stack, then run the command again:\n    phlo services start"
+    )
+
+
 def main():
     """Main entry point for CLI."""
     from phlo.cli.launcher_link import stop_with_launcher
@@ -924,11 +936,7 @@ def main():
             raise
         # Settings live in the stack's Postgres; outside a running stack a
         # command that needs them stops here (fail closed) and says why.
-        click.echo(
-            "Error: Can't read Phlo's settings: the settings store is unavailable.\n\n"
-            "Start the stack, then run the command again:\n    phlo services start",
-            err=True,
-        )
+        click.echo(f"Error: {_no_settings_store()}", err=True)
         sys.exit(1)
     finally:
         fall_back_on(None)

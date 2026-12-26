@@ -17,6 +17,7 @@ from phlo.cli.commands.services.common import (
     load_compose_service_names,
     parse_service_args,
     run_compose,
+    service_names,
 )
 from phlo.cli.commands.services.processes import _stop_native_services
 from phlo.cli.commands.services.running import require_rendered
@@ -70,10 +71,8 @@ def _remaining_project_containers(project_name: str, backend_name: str | None) -
     multiple=True,
     help="Stop optional profile services",
 )
-@click.option(
-    "--service",
-    multiple=True,
-    help="Stop only specific service(s) (e.g., --service postgres,minio or --service postgres --service minio)",
+@service_names(
+    "Stop only specific service(s) (e.g., --service postgres,minio or --service postgres --service minio)"
 )
 @click.option(
     "--backend",
@@ -99,8 +98,8 @@ def stop_cmd(
         phlo services stop
         phlo services stop --volumes --yes
         phlo services stop --profile observability
-        phlo services stop --service postgres
-        phlo services stop --service postgres,minio
+        phlo services stop postgres
+        phlo services stop postgres minio
     """
     project_root = Path.cwd()
     if runs_without_containers(project_root):
@@ -222,6 +221,7 @@ def _stop_compose_services(
         project_name=project_name,
         profiles=compose_profiles,
         backend_name=backend_name,
+        creates_containers=False,
     )
 
     if services_list:

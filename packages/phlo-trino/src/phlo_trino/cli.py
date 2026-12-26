@@ -41,6 +41,7 @@ from phlo.cli.output import (
     file_read_error,
     has_terminal,
     missing_query_error,
+    refuse_without_containers,
 )
 from phlo.cli.sql import is_mutating_sql
 from phlo.plugins.observatory_settings import StorageUnavailableError, get_operational_settings
@@ -107,6 +108,7 @@ def trino_group(ctx: click.Context, trino_args: tuple[str, ...]) -> None:
             args=list(trino_args[1:]), prog_name="phlo trino preview", standalone_mode=False
         )
         return
+    refuse_without_containers("Trino")
     if trino_args and trino_args[0] == "query":
         trino_query.main(
             args=list(trino_args[1:]),

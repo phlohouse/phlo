@@ -45,7 +45,7 @@ def running_services(phlo_dir: Path, project_name: str) -> list[str]:
     """The services that run now; none when the container engine does not answer."""
     if not (phlo_dir / "docker-compose.yml").is_file():
         return []
-    base = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name)
+    base = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name, creates_containers=False)
     try:
         listed = run_compose(
             [*base, "ps", "--services", "--status", "running"], capture_output=True
@@ -159,6 +159,8 @@ def remove_containers(phlo_dir: Path, project_name: str, services: Sequence[str]
     if not services:
         return True
     profiles = sorted({name for service in services for name in _profiles(defined.get(service))})
-    base = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name, profiles=profiles)
+    base = compose_base_cmd(
+        phlo_dir=phlo_dir, project_name=project_name, profiles=profiles, creates_containers=False
+    )
     result = run_compose([*base, "rm", "--stop", "--force", *services], capture_output=False)
     return result.returncode == 0

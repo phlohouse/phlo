@@ -82,7 +82,7 @@ def test_transitions_alert_once_and_recover(docker) -> None:
         ("service_recovered", "nessie"),
         ("service_recovered", "trino"),
     ]
-    assert state == {"unhealthy": {}}
+    assert state == {"unhealthy": {}, "stopped": []}
 
 
 def test_non_zero_exit_is_unhealthy(docker) -> None:
@@ -102,3 +102,38 @@ def test_a_project_without_a_stack_has_no_services_to_watch(docker, monkeypatch)
     monkeypatch.setattr(service_health, "runs_in_container", lambda: False)
     docker[:] = ["down"]
     assert ContainerHealthSource().collect({}) == ([], {})
+
+
+def test_a_paused_service_is_unhealthy(docker) -> None:
+    docker[:] = [_me(), _container("trino", "paused", "Up 2 minutes (Paused)")]
+    events, _ = ContainerHealthSource().collect({})
+    assert "trino is unhealthy: it is paused" in events[0].message
+
+
+def test_a_service_that_a_command_stopped_is_not_unhealthy(docker, tmp_path, monkeypatch) -> None:
+    from phlo.runs import journal
+    from phlo.runs.recorder import Asked
+
+    root = tmp_path / ".phlo" / "runs" / "journal"
+    root.mkdir(parents=True)
+    (root.parent / "recorder.json").write_text("{}")
+    monkeypatch.setattr(journal, "journal_root", lambda *_: root)
+    source = ContainerHealthSource()
+    with Asked("stop", ["seaweedfs"]):
+        pass
+    docker[:] = [
+        _me(),
+        _container("seaweedfs", "exited", "Exited (137) 5 seconds ago"),
+        _container("nessie", "exited", "Exited (143) 5 seconds ago"),
+        _container("trino", "exited", "Exited (137) 5 seconds ago"),
+    ]
+    events, state = source.collect({})
+    assert [event.subject for event in events] == ["trino"]
+
+    # Still so once the request is long ago, until the service has run again.
+    monkeypatch.setattr(service_health, "_asked_to_stop", lambda: (set(), False))
+    assert source.collect(state)[0] == []
+    docker[1] = _container("seaweedfs", "running", "Up 5 seconds")
+    _, state = source.collect(state)
+    docker[1] = _container("seaweedfs", "exited", "Exited (137) 5 seconds ago")
+    assert [event.subject for event in source.collect(state)[0]] == ["seaweedfs"]

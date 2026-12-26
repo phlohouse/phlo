@@ -18,6 +18,7 @@ import json
 import re
 import socket
 from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
@@ -32,7 +33,11 @@ PROXY_URL = "http://alerts-docker:2375"
 _PROJECT_LABEL = "com.docker.compose.project"
 _SERVICE_LABEL = "com.docker.compose.service"
 _EXIT_CODE = re.compile(r"^Exited \((-?\d+)\)")
+# 143 is the end that a stop command asks for (SIGTERM); some programs report it.
+_STOPPED = frozenset({0, 143})
 _UNAVAILABLE = "service-health"
+# How long ago a command may have stopped a service that is first seen down now.
+_ASKED_BEFORE = timedelta(minutes=10)
 
 
 def _problem(container: Mapping[str, Any]) -> str | None:
@@ -43,13 +48,29 @@ def _problem(container: Mapping[str, Any]) -> str | None:
         return "its health check is failing" if "(unhealthy)" in status else None
     if state == "restarting":
         return "it keeps restarting"
+    if state == "paused":
+        return "it is paused"
     if state == "dead":
         return "it is dead"
     if state == "exited":
         match = _EXIT_CODE.match(status)
         code = int(match.group(1)) if match else None
-        return None if code == 0 else f"it exited with code {code if code is not None else '?'}"
+        return (
+            None if code in _STOPPED else f"it exited with code {code if code is not None else '?'}"
+        )
     return None
+
+
+def _asked_to_stop() -> tuple[set[str], bool]:
+    """The services a phlo command stopped just now, and whether one stopped them all."""
+    from phlo.runs import journal, recorder
+
+    root = journal.journal_root()
+    if root is None:
+        return set(), False
+    now = datetime.now(UTC)
+    requests_ = [names for _, _, names in recorder.asked(root, now - _ASKED_BEFORE, now)]
+    return {name for names in requests_ for name in names}, any(not names for names in requests_)
 
 
 class ContainerHealthSource:
@@ -95,9 +116,11 @@ class ContainerHealthSource:
             current = {_UNAVAILABLE: "the alerts Docker proxy cannot be reached"}
             # Keep the services already known to be down; only add the outage.
             current.update({k: v for k, v in previous.items() if k != _UNAVAILABLE})
-            return self._changes(previous, current), {"unhealthy": current}
+            stopped = list(state.get("stopped") or [])
+            return self._changes(previous, current), {"unhealthy": current, "stopped": stopped}
         project = self._project(containers)
         current: dict[str, str] = {}
+        down: set[str] = set()
         for container in containers:
             labels = container.get("Labels") or {}
             if project is None or labels.get(_PROJECT_LABEL) != project:
@@ -106,7 +129,17 @@ class ContainerHealthSource:
             reason = _problem(container)
             if service and reason:
                 current[service] = reason
-        return self._changes(previous, current), {"unhealthy": current}
+                if str(container.get("State") or "").lower() == "exited":
+                    down.add(service)
+        # A service that somebody stopped is not unhealthy, also when it had to be
+        # killed for it; it counts again once it has run.
+        stopped = down & set(state.get("stopped") or [])
+        if new := down - set(previous) - stopped:
+            names, everything = _asked_to_stop()
+            stopped |= new if everything else new & names
+        for service in stopped:
+            del current[service]
+        return self._changes(previous, current), {"unhealthy": current, "stopped": sorted(stopped)}
 
     @staticmethod
     def _changes(previous: Mapping[str, str], current: Mapping[str, str]) -> list[AlertEvent]:

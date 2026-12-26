@@ -109,6 +109,8 @@ def alerts_on(from_stdin: bool, output_json: bool) -> None:
             hide_input=True,
         )
     )
+    if not url:
+        raise user_error("there is no address, so nothing changed")
     click.echo("Sending a test...", err=True)
     try:
         sent = send_test(url, root)

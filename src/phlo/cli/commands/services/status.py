@@ -11,7 +11,7 @@ from pathlib import Path
 
 import click
 
-from phlo.cli.commands.services.common import parse_service_args, run_compose
+from phlo.cli.commands.services.common import parse_service_args, run_compose, service_names
 from phlo.cli.commands.services.processes import _pid_running
 from phlo.cli.commands.services.utils import (
     _load_native_state,
@@ -41,10 +41,8 @@ logger = get_logger(__name__)
     help="Container backend for this command.",
 )
 @click.option("--json", "output_json", is_flag=True, help="Output as JSON")
-@click.option(
-    "--service",
-    multiple=True,
-    help="Show only specific service(s), e.g. --service postgres,minio or --service postgres.",
+@service_names(
+    "Show only specific service(s), e.g. --service postgres,minio or --service postgres."
 )
 def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, ...]):
     """Show status of Phlo infrastructure services.
@@ -96,6 +94,7 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
         phlo_dir=phlo_dir,
         project_name=project_name,
         backend_name=backend_name,
+        creates_containers=False,
     )
     if output_json:
         cmd.extend(["ps", *services_list, "--format", "json"])

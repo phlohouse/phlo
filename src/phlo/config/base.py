@@ -34,11 +34,15 @@ class ProjectConfigSettingsSource(EnvSettingsSource):
 
     ``phlo services init`` copies the block into ``.phlo/.env``, but a project
     that needs no services never runs it. Read last, so the generated files win,
-    as they do in ``load_project_env``.
+    as they do in ``load_project_env``. Containers and ``load_project_env`` take
+    names as they are written, so only a setting's real, upper-case name counts.
     """
 
     def _load_env_vars(self) -> Mapping[str, str | None]:
-        return _settings_values(self, parse_project_config_env(resolve_project_root()))
+        written = parse_project_config_env(resolve_project_root())
+        return _settings_values(
+            self, {name: value for name, value in written.items() if name == name.upper()}
+        )
 
 
 def _settings_values(source: EnvSettingsSource, values: Mapping[str, str]) -> dict[str, str | None]:

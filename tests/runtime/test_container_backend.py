@@ -608,3 +608,35 @@ def test_container_host_identity_warns_when_the_engine_cannot_be_queried(
     assert identity == (1234, 2345)
     assert "could not tell whether podman runs rootless" in capsys.readouterr().err
     container_backend.container_host_identity.cache_clear()
+
+
+def test_looking_at_and_stopping_services_works_while_secrets_cannot_be_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.config.project_secrets import SecretsUnavailableError
+
+    phlo_dir = tmp_path / ".phlo"
+    (phlo_dir / "overrides").mkdir(parents=True)
+    (phlo_dir / "docker-compose.yml").write_text(
+        "services: {postgres: {environment: {PASSWORD: '${HUNT_PASSWORD:?Run phlo services init}'}}}\n"
+    )
+    (phlo_dir / "overrides" / "compose.host.yaml").write_text("services: {}\n")
+
+    def unreadable(*_args: object, **_options: object) -> dict[str, str]:
+        raise SecretsUnavailableError("no OpenBao token on this machine")
+
+    monkeypatch.setattr(container_backend, "read_project_secrets", unreadable)
+    monkeypatch.setattr("phlo.config.project_secrets.read_project_secrets", unreadable)
+    monkeypatch.setenv("HUNT_PASSWORD", "x")
+    monkeypatch.delenv("HUNT_PASSWORD")
+    monkeypatch.setattr(container_backend, "_exported_secrets", {})
+    backend = DockerBackend()
+
+    with pytest.raises(SecretsUnavailableError):
+        backend.compose_base_cmd(phlo_dir=phlo_dir, project_name="demo")
+    with container_backend.without_creating_containers():
+        command = backend.compose_base_cmd(phlo_dir=phlo_dir, project_name="demo")
+
+    assert command[:2] == ["docker", "compose"]
+    # Compose refuses even `ps` while a required value is missing.
+    assert container_backend.os.environ["HUNT_PASSWORD"] == "unavailable"

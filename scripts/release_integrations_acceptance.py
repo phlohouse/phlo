@@ -29,7 +29,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import release_golden_path as golden
-from golden_path_common import ENCRYPTED_SECRETS_FILE, env_destination
+from golden_path_common import ENCRYPTED_SECRETS_FILE, env_destination, parse_dotenv
 
 #: OpenBao's own image, pinned by digest (multi-arch index); only the run's
 #: secret store, never part of the candidate.
@@ -239,11 +239,7 @@ def project_secrets(config: golden.RunConfig) -> dict[str, str]:
         cwd=config.project_dir,
         capture_output=True,
     )
-    values: dict[str, str] = {}
-    for line in result.stdout.splitlines():
-        key, separator, value = line.partition("=")
-        if separator and key:
-            values[key] = value
+    values = parse_dotenv(result.stdout)
     if not values:
         raise golden.CandidateError("phlo secrets export returned no secrets")
     return values

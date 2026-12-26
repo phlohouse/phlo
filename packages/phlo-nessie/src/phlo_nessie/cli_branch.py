@@ -31,7 +31,13 @@ from urllib.parse import quote
 import click
 import requests
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import confirm_action, echo_json, service_unavailable_error, user_error
+from phlo.cli.output import (
+    confirm_action,
+    echo_json,
+    service_failed_error,
+    service_unavailable_error,
+    user_error,
+)
 from phlo.logging import get_logger
 from rich.console import Console
 from rich.table import Table
@@ -242,7 +248,7 @@ def list(all: bool, format: str):
             error=str(e),
             exc_info=True,
         )
-        raise user_error("could not list Nessie branches", run="phlo services status") from e
+        raise service_failed_error("could not list Nessie branches", "Nessie") from e
 
 
 @branch.command()
@@ -360,13 +366,13 @@ def create(branch_name: str, from_ref: str, output_json: bool):
             error=str(e),
             exc_info=True,
         )
-        raise user_error(
+        raise service_failed_error(
             "could not create branch",
+            "Nessie",
             details={
                 "Branch": branch_name,
                 "From": from_ref,
             },
-            run="phlo services status",
         ) from e
 
 
@@ -465,10 +471,8 @@ def delete(branch_name: str, yes: bool, output_json: bool):
             error=str(e),
             exc_info=True,
         )
-        raise user_error(
-            "could not delete branch",
-            details={"Branch": branch_name},
-            run="phlo services status",
+        raise service_failed_error(
+            "could not delete branch", "Nessie", details={"Branch": branch_name}
         ) from e
 
 
@@ -741,13 +745,13 @@ def merge(
             error=str(e),
             exc_info=True,
         )
-        raise user_error(
+        raise service_failed_error(
             "could not merge branches",
+            "Nessie",
             details={
                 "Source": source_branch,
                 "Target": target_branch,
             },
-            run="phlo services status",
         ) from e
 
 
