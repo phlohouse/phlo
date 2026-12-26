@@ -15,7 +15,7 @@ dev = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
     "charset-normalizer>=3.4",
-    "dlt>=1.18.2",
+    "dlt>=1.34.0",
     "paramiko>=5.0",
     "openpyxl>=3.1.5",
     "pillow>=11.0",
@@ -44,12 +44,12 @@ files = "phlo_files.plugin:FilesAssetProvider"
 files = "phlo_files.plugin:FilesIngestionProvider"
 
 [project.optional-dependencies]
-az = ["dlt[az]>=1.18.2"]
+az = ["dlt[az]>=1.34.0"]
 dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-gs = ["dlt[gs]>=1.18.2"]
+gs = ["dlt[gs]>=1.34.0"]
 
 [project.readme]
 content-type = "text/plain"

@@ -1,29 +1,34 @@
 """Import boundary checks for phlo-openmetadata optional peers.
 
-Reloads package modules to prove they import cleanly without the optional peer
-packages installed.
+Imports the package's modules in a process of their own. Importing them again
+in this one would leave a second copy of each on the package, and later tests
+would patch the copy that nothing uses.
 """
 
 from __future__ import annotations
 
-import importlib
+import subprocess
 import sys
 
+_IMPORT_ALONE = """
+import importlib, sys
 
-def test_openmetadata_modules_import_without_peer_packages(monkeypatch) -> None:
+for name in (
+    "phlo_openmetadata.cli_openmetadata",
+    "phlo_openmetadata.settings",
+    "phlo_openmetadata.lineage",
+):
+    importlib.import_module(name)
+peers = ("phlo_nessie", "phlo_trino", "phlo_lineage")
+print(",".join(sorted(name for name in sys.modules if name.startswith(peers))))
+"""
+
+
+def test_openmetadata_modules_import_without_peer_packages() -> None:
     """OpenMetadata generic modules should not import peer packages at import time."""
-    peer_prefixes = ("phlo_nessie", "phlo_trino", "phlo_lineage")
-    target_modules = (
-        "phlo_openmetadata.cli_openmetadata",
-        "phlo_openmetadata.settings",
-        "phlo_openmetadata.lineage",
+    result = subprocess.run(
+        [sys.executable, "-c", _IMPORT_ALONE], capture_output=True, text=True, check=False
     )
 
-    for name in list(sys.modules):
-        if name.startswith(peer_prefixes) or name in target_modules:
-            monkeypatch.delitem(sys.modules, name, raising=False)
-
-    for module_name in target_modules:
-        importlib.import_module(module_name)
-
-    assert not any(name.startswith(peer_prefixes) for name in sys.modules)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ""
