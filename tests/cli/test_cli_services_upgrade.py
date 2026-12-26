@@ -59,6 +59,8 @@ def _init(tmp_path: Path, monkeypatch, *options: str, release: str = "") -> Path
         monkeypatch.chdir(generated)
         # Real installed provider discovery and templates, not fake service files.
         result = CliRunner().invoke(init_cmd, ["--no-dev", *options])
+        if result.exit_code != 0:
+            shutil.rmtree(generated)  # Or the next tests would copy half a project.
         assert result.exit_code == 0, result.output
     shutil.copytree(generated, tmp_path, dirs_exist_ok=True)
     monkeypatch.chdir(tmp_path)

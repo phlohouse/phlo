@@ -12,6 +12,7 @@ from phlo import installed_packages
 from phlo.cli.commands.services import running
 from phlo.cli.templates import builtin
 from phlo.hostjobs.helper import JOB_ENV
+from phlo.orchestrators import selection
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 
 
@@ -45,16 +46,18 @@ def installed_once(monkeypatch: pytest.MonkeyPatch, installed_readings: dict[str
 
     A command reads both again after root conftest forgets them, which is where a file
     with many commands spends its time. What is installed does not change during a run,
-    so opt in only where no test changes it.
+    so opt in only where no test changes it, or where one that does replaces these readings.
     """
     resolve = ServiceManifestResolver.resolve_plugin_manifests
     scan = installed_packages.installed_packages
     every = builtin.distributions
 
     def manifests(resolver: ServiceManifestResolver):
-        if "manifests" not in installed_readings:
-            installed_readings["manifests"] = resolve(resolver)
-        return deepcopy(installed_readings["manifests"])
+        # The project's orchestrator decides which of its services run by default.
+        found = f"manifests for {selection.active_orchestrator_name()}"
+        if found not in installed_readings:
+            installed_readings[found] = resolve(resolver)
+        return deepcopy(installed_readings[found])
 
     def packages() -> dict[str, str]:
         if "packages" not in installed_readings:
