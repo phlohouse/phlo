@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import subprocess
 import sys
 import threading
 from collections.abc import Iterator
@@ -14,8 +12,14 @@ from pathlib import Path
 import duckdb
 import pytest
 import yaml
+from click.testing import CliRunner
 
-from phlo_dbt.model_answers import answers_environment, dbt_command, uses_ai_functions
+from phlo_dbt.model_answers import (
+    answers_environment,
+    dbt_command,
+    uses_ai_functions,
+    with_answers_in,
+)
 from phlo_dbt.transformer import DbtTransformer
 
 pytest.importorskip("dbt.adapters.duckdb")
@@ -72,14 +76,30 @@ class _Model(BaseHTTPRequestHandler):
 def server() -> Iterator[_Asked]:
     found = _Asked(("127.0.0.1", 0), _Model)
     found.texts = []
-    threading.Thread(target=found.serve_forever, daemon=True).start()
+    thread = threading.Thread(target=found.serve_forever, kwargs={"poll_interval": 0.01})
+    thread.start()
     yield found
     found.shutdown()
     found.server_close()
+    thread.join()
 
 
 @pytest.fixture
 def project(tmp_path: Path, server: _Asked, monkeypatch: pytest.MonkeyPatch) -> Path:
+    from dbt.compilation import Compiler
+    from phlo.capabilities.registry import clear_capabilities
+    from phlo.model_providers.defaults import register_default_model_providers
+
+    # dbt's own compiler and adapter, in this process: a fresh one for every build takes
+    # seconds. The test of the assets runs ``python -m phlo_dbt.model_answers`` itself.
+    monkeypatch.setattr(Compiler, "compile_node", Compiler.compile_node)
+    with_answers_in(Compiler)
+    # Only the HTTP model provider is needed, not discovery of every installed service.
+    clear_capabilities("model_provider")
+    register_default_model_providers()
+    # dbt's locks would otherwise start a helper process that outlives the test.
+    monkeypatch.setattr("multiprocessing.synchronize.Lock", lambda **_: threading.Lock())
+    monkeypatch.setattr("multiprocessing.synchronize.RLock", lambda **_: threading.RLock())
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     address = f"http://127.0.0.1:{server.server_port}/v1"
@@ -108,15 +128,22 @@ def project(tmp_path: Path, server: _Asked, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def _run(project: Path, *args: str, command: str = "run") -> str:
-    done = subprocess.run(
-        [*dbt_command("dbt", project), command, "--profiles-dir", str(project), *args],
-        cwd=project,
-        env=os.environ | {"DO_NOT_TRACK": "1"},
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return f"{done.returncode}\n{done.stdout}{done.stderr}"
+    from dbt.adapters.duckdb.connections import DuckDBConnectionManager
+    from dbt.cli.main import cli
+    from dbt_common.events.event_manager_client import cleanup_event_logger
+
+    where = ["--project-dir", str(project), "--profiles-dir", str(project)]
+    try:
+        # No log file: dbt would leave it open.
+        done = CliRunner().invoke(
+            cli,
+            ["--log-level-file", "none", command, *where, *args],
+            env={"DO_NOT_TRACK": "1"},
+        )
+    finally:
+        DuckDBConnectionManager.close_all_connections()
+        cleanup_event_logger()
+    return f"{done.exit_code}\n{done.output}"
 
 
 def _topics(project: Path) -> list[tuple[object, ...]]:

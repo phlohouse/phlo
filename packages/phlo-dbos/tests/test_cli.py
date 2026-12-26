@@ -19,7 +19,6 @@ from click.testing import CliRunner
 from phlo.capabilities.registry import get_capability_registry
 from phlo.cli.commands.why import why_cmd
 from phlo.cli.contract import PhloGroup
-from phlo.logging import _remove_phlo_handlers
 
 from phlo_dbos.cli import backfill, materialize, worker
 from phlo_dbos.cli import status as status_cmd
@@ -97,12 +96,19 @@ def project(tmp_path):
     return tmp_path
 
 
-def _start(project, *arguments: str) -> subprocess.Popen:
+def _environment(project, *, every_plugin: bool = False) -> dict[str, str]:
     environment = {**os.environ, "PHLO_ORCHESTRATOR": "dbos", "PHLO_PROJECT_PATH": str(project)}
+    if not every_plugin:
+        # Loading every plugin of the workspace takes most of a process's start.
+        environment["PLUGINS_WHITELIST"] = '["dbos"]'
+    return environment
+
+
+def _start(project, *arguments: str, every_plugin: bool = False) -> subprocess.Popen:
     return subprocess.Popen(
         [sys.executable, "-c", "from phlo.cli.main import main; main()", *arguments],
         cwd=project,
-        env=environment,
+        env=_environment(project, every_plugin=every_plugin),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -112,10 +118,8 @@ def _start(project, *arguments: str) -> subprocess.Popen:
 def _phlo(project: Path, *arguments: str) -> tuple[int, str, str]:
     """Run ``phlo`` in-process against ``project`` with isolated env and workflow state."""
     previous_cwd = Path.cwd()
-    saved_env = {
-        key: os.environ.get(key)
-        for key in ("PHLO_ORCHESTRATOR", "PHLO_PROJECT_PATH", "PHLO_DBOS_DATABASE_URL")
-    }
+    previous_env = dict(os.environ)
+    handlers = list(logging.getLogger().handlers)
     os.environ["PHLO_ORCHESTRATOR"] = "dbos"
     os.environ["PHLO_PROJECT_PATH"] = str(project)
     os.environ.pop("PHLO_DBOS_DATABASE_URL", None)
@@ -135,14 +139,11 @@ def _phlo(project: Path, *arguments: str) -> tuple[int, str, str]:
         return result.exit_code, out, err
     finally:
         os.chdir(previous_cwd)
-        for key, value in saved_env.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
+        os.environ.clear()
+        os.environ.update(previous_env)
         get_capability_registry().clear("asset")
         get_settings.cache_clear()
-        _remove_phlo_handlers(logging.getLogger())
+        logging.getLogger().handlers[:] = handlers
         phlo_telemetry.reset_for_tests()
 
 
@@ -190,7 +191,7 @@ def _runner(project, launch: str) -> subprocess.Popen:
     return subprocess.Popen(
         [sys.executable, "-m", "phlo_dbos.runner", launch],
         cwd=project,
-        env={**os.environ, "PHLO_PROJECT_PATH": str(project)},
+        env=_environment(project),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -262,7 +263,8 @@ def test_a_stop_is_told_from_a_death_even_while_the_project_loads(project):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")
 def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
-    process = _start(project, "materialize", "first+")
+    # Every plugin, as installed: any library one imports may take the signal.
+    process = _start(project, "materialize", "first+", every_plugin=True)
     _until_second_is_running(project)
     process.send_signal(signal.SIGINT)
     out, _err = process.communicate(timeout=60)
@@ -279,9 +281,8 @@ def test_failures_dry_runs_and_status_in_json(project):
     code, out, _err = _phlo(project, "materialize", "first,broken", "--json")
     answer = json.loads(out)
     assert code == 1
-    assert answer["errors"] == [{"message": "broken: ValueError: no good"}] or (
-        "broken: ValueError: no good" in str(answer["errors"])
-    )
+    [error] = answer["errors"]
+    assert error.startswith("broken: ValueError: no good")
     code, out, _err = _phlo(project, "materialize", "first+", "--dry-run", "--json")
     assert json.loads(out)["data"]["runs"] == [{"partition": None, "assets": ["first", "second"]}]
     code, out, _err = _phlo(project, "status", "--json")

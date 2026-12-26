@@ -122,6 +122,20 @@ def test_refuses_a_rehearsal_bom(tmp_path: Path) -> None:
         publish.Release(candidate(tmp_path, rehearsal=True))
 
 
+def test_refuses_provenance_commit_mismatch_and_tampered_distribution(tmp_path: Path) -> None:
+    root = candidate(tmp_path)
+    (root / "provenance.json").write_text(
+        json.dumps({"candidate_sha": "b" * 40, "rehearsal": False})
+    )
+    with pytest.raises(publish.PublishError, match="different commits"):
+        publish.Release(root)
+
+    tampered = candidate(tmp_path / "tampered")
+    (tampered / "distributions" / "phlo-0.19.1.tar.gz").write_bytes(b"tampered")
+    with pytest.raises(bom_module.BomError):
+        publish.Release(tampered)
+
+
 def test_tag_is_created_once_and_must_name_the_release_commit(tmp_path: Path) -> None:
     release = publish.Release(candidate(tmp_path))
     fresh = Recorder()
@@ -132,6 +146,24 @@ def test_tag_is_created_once_and_must_name_the_release_commit(tmp_path: Path) ->
     assert not again.ran("git", "push")
     with pytest.raises(publish.PublishError, match="names"):
         publish.publish_tag(release, Recorder(remote_tag="b" * 40))
+
+
+def test_annotated_tag_peels_to_commit_sha(tmp_path: Path) -> None:
+    release = publish.Release(candidate(tmp_path))
+    tag_obj = "c" * 40
+    commands: list[list[str]] = []
+
+    def annotated(commit: str):
+        def _run(command: list[str]) -> str:
+            commands.append(command)
+            return f"{tag_obj}\trefs/tags/v0.19.1\n{commit}\trefs/tags/v0.19.1^{{}}\n"
+
+        return _run
+
+    publish.publish_tag(release, annotated(SHA))
+    assert all(cmd[:2] != ["git", "tag"] for cmd in commands)
+    with pytest.raises(publish.PublishError, match="names"):
+        publish.publish_tag(release, annotated("d" * 40))
 
 
 @pytest.mark.parametrize("already", [set(), {"phlo-0.19.1.tar.gz"}, set(FILES)])
@@ -249,10 +281,17 @@ def test_pypi_refuses_to_upload_without_the_workflow_oidc_token(
     assert runner.commands == []
 
 
-def test_pypi_refuses_token_credentials(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setenv("UV_PUBLISH_TOKEN", "pypi-secret")
+@pytest.mark.parametrize(
+    "var", ["UV_PUBLISH_TOKEN", "UV_PUBLISH_USERNAME", "UV_PUBLISH_PASSWORD", "PYPI_API_TOKEN"]
+)
+def test_pypi_refuses_token_credentials(tmp_path: Path, monkeypatch, var: str) -> None:
+    for name in publish.TOKEN_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(var, "pypi-secret")
+    runner = Recorder()
     with pytest.raises(publish.PublishError, match="trusted publishing"):
-        publish.publish_pypi(publish.Release(candidate(tmp_path)), Recorder(), lambda *_: {})
+        publish.publish_pypi(publish.Release(candidate(tmp_path)), runner, lambda *_: {})
+    assert runner.commands == []
 
 
 def test_pypi_read_after_write_is_retried_then_fails_closed(tmp_path: Path) -> None:
@@ -331,11 +370,28 @@ def test_dry_run_plans_a_rehearsal_set_but_publishing_refuses_it(
     root = candidate(tmp_path, rehearsal=True)
     changelog = tmp_path / "CHANGELOG.md"
     changelog.write_text("## [phlo 0.19.1] - 2026-12-08\n\n- fix\n")
-    monkeypatch.setattr(publish, "run", lambda command: "[[]]" if command[0] == "gh" else "")
+    executed: list[list[str]] = []
+
+    def fake_run(command: list[str]) -> str:
+        executed.append(command)
+        return "[[]]" if command[0] == "gh" else ""
+
+    def missing_remote_image(_reference: str) -> str:
+        raise bom_module.BomError("manifest unknown")
+
+    monkeypatch.setattr(publish, "run", fake_run)
+    monkeypatch.setattr(publish, "pypi_files", lambda _project, _version: {})
+    monkeypatch.setattr(bom_module, "resolve_image_digest", missing_remote_image)
     publish.publish(root, changelog, dry_run=True)
-    assert "would run: uv publish" in capsys.readouterr().out
+    planned = capsys.readouterr().out
+    assert "would run: uv publish" in planned
+    assert "would run: docker buildx imagetools create" in planned
+    assert "would run: cosign sign --yes" in planned
+    assert "would run: gh release create" in planned
+    executed.clear()
     with pytest.raises(publish.PublishError, match="rehearsal"):
         publish.publish(root, changelog)
+    assert executed == []
 
 
 def test_dry_run_names_projects_that_need_a_pending_publisher(
@@ -413,6 +469,19 @@ def test_an_image_tag_with_another_digest_stops_the_release(tmp_path: Path) -> N
         publish.publish_images(
             publish.Release(candidate(tmp_path)), runner, lambda _: "sha256:" + "0" * 64
         )
+    assert not runner.ran("cosign")
+
+
+def test_image_tag_resolving_to_wrong_digest_after_create_stops_before_signing(
+    tmp_path: Path,
+) -> None:
+    runner = Recorder()
+    answers = iter([None, "sha256:" + "0" * 64])
+    with pytest.raises(publish.PublishError, match="not the tested"):
+        publish.publish_images(
+            publish.Release(candidate(tmp_path)), runner, lambda _: next(answers)
+        )
+    assert len(runner.ran("docker", "buildx", "imagetools", "create")) == 1
     assert not runner.ran("cosign")
 
 

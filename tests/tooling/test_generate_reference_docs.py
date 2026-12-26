@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import shutil
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -21,11 +23,29 @@ generator = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(generator)
 
 
-def test_write_outputs_detects_drift_and_writes_atomically(tmp_path: Path) -> None:
+@pytest.fixture(scope="module", autouse=True)
+def restore_spark_address():
+    """An import made while building the inventories sets SPARK_LOCAL_IP."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SPARK_LOCAL_IP", os.environ.get("SPARK_LOCAL_IP", "127.0.0.1"))
+        yield
+
+
+@pytest.fixture(scope="module")
+def live_inventory():
+    """Build each real repository inventory once; assertions only read these results."""
+    return cache(lambda builder: builder(ROOT))
+
+
+@pytest.mark.parametrize("existing", [None, "stale\n"])
+def test_write_outputs_detects_drift_and_writes_atomically(tmp_path: Path, existing) -> None:
     target = tmp_path / "nested/reference.md"
+    if existing is not None:
+        target.parent.mkdir()
+        target.write_text(existing, encoding="utf-8")
     rendered = {target: "current\n"}
     assert generator.write_outputs(rendered, check=True) == [target]
-    assert not target.exists()
+    assert (target.read_text(encoding="utf-8") if target.exists() else None) == existing
     assert generator.write_outputs(rendered, check=False) == [target]
     assert target.read_text(encoding="utf-8") == "current\n"
     assert generator.write_outputs(rendered, check=True) == []
@@ -85,12 +105,13 @@ def test_package_support_rejects_unknown_status(tmp_path: Path) -> None:
         generator.topology_docs,
     ],
 )
-def test_live_inventory_is_deterministic(builder) -> None:
-    assert builder(ROOT) == builder(ROOT)
+def test_live_inventory_is_deterministic(builder, live_inventory) -> None:
+    # The second build must remain uncached or this would compare an object with itself.
+    assert live_inventory(builder) == builder(ROOT)
 
 
-def test_settings_page_names_a_variable_once_in_a_package() -> None:
-    _, markdown = generator.settings_docs(ROOT)
+def test_settings_page_names_a_variable_once_in_a_package(live_inventory) -> None:
+    _, markdown = live_inventory(generator.settings_docs)
 
     for section in markdown.split("\n## ")[1:]:
         rows = [line.split(" | ")[0] for line in section.splitlines() if line.startswith("| `")]
@@ -98,10 +119,10 @@ def test_settings_page_names_a_variable_once_in_a_package() -> None:
         assert len(names) == len(set(names)), section.splitlines()[0]
 
 
-def test_live_inventories_are_internally_consistent() -> None:
-    cli, _ = generator.cli_docs(ROOT)
-    settings, _ = generator.settings_docs(ROOT)
-    http, _ = generator.http_docs(ROOT)
+def test_live_inventories_are_internally_consistent(live_inventory) -> None:
+    cli, _ = live_inventory(generator.cli_docs)
+    settings, _ = live_inventory(generator.settings_docs)
+    http, _ = live_inventory(generator.http_docs)
 
     command_paths = [item["command"] for item in cli["commands"]]
     assert cli["command_count"] == len(command_paths)
@@ -123,10 +144,10 @@ def test_live_inventories_are_internally_consistent() -> None:
     assert ("GET", "/health") in endpoint_keys
 
 
-def test_compatibility_surface_covers_only_blessed_core_surfaces() -> None:
+def test_compatibility_surface_covers_only_blessed_core_surfaces(live_inventory) -> None:
     """ADR 0053 decision 2 excludes preview/optional packages and legacy HTTP families."""
-    cli, _ = generator.cli_docs(ROOT)
-    http, _ = generator.http_docs(ROOT)
+    cli, _ = live_inventory(generator.cli_docs)
+    http, _ = live_inventory(generator.http_docs)
     surface = generator.compatibility_surface(ROOT, cli, http)
 
     owners = {item["command"]: item["package"] for item in cli["commands"]}
@@ -229,7 +250,7 @@ def test_service_port_default_disagreement_is_not_generated_away(tmp_path: Path)
         generator.topology_docs(tmp_path)
 
 
-def test_migrated_settings_inventory_is_complete() -> None:
+def test_migrated_settings_inventory_is_complete(live_inventory) -> None:
     """Every original supported read and explicitly discovered dynamic key is documented."""
     original = json.loads((ROOT / "tests/tooling/phlo_env_reads_inventory.json").read_text())
     internal = json.loads((ROOT / "tests/tooling/phlo_env_reads_allowlist.json").read_text())
@@ -270,7 +291,7 @@ def test_migrated_settings_inventory_is_complete() -> None:
         "PHLO_LOG_LEVEL",
         "PHLO_SERVICE_NONCE_DB_URL",
     }
-    settings, markdown = generator.settings_docs(ROOT)
+    settings, markdown = live_inventory(generator.settings_docs)
     aliases = set()
     for model in settings["models"]:
         assert model["status"] == "introspected", model
@@ -286,8 +307,8 @@ def test_migrated_settings_inventory_is_complete() -> None:
     assert not supported - markdown_names
 
 
-def test_supported_phlo_environment_names_have_one_declaring_owner() -> None:
-    settings, _ = generator.settings_docs(ROOT)
+def test_supported_phlo_environment_names_have_one_declaring_owner(live_inventory) -> None:
+    settings, _ = live_inventory(generator.settings_docs)
     owners = {}
     for model in settings["models"]:
         assert model["status"] == "introspected", model
@@ -355,8 +376,8 @@ def test_helpers_page_shows_a_call_without_types_or_addresses() -> None:
     assert data["helper_count"] == page.count("\n- `")
 
 
-def test_settings_page_lists_what_only_a_container_reads() -> None:
-    data, page = generator.settings_docs(ROOT)
+def test_settings_page_lists_what_only_a_container_reads(live_inventory) -> None:
+    data, page = live_inventory(generator.settings_docs)
 
     settings = {item["name"]: item for item in data["service_settings"]}
     assert settings["KAFKA_CLUSTER_ID"]["service"] == "kafka"
