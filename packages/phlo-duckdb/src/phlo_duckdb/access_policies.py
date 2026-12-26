@@ -207,18 +207,41 @@ def _resolve(table: exp.Table, layout: LakeLayout, default_schema: str) -> tuple
     return None
 
 
-def _masked_relation(
+# What can follow a table's name in a query. It works on what is shown of the
+# table, not on the raw rows: PIVOT could give a hidden column another name.
+_AFTER_THE_NAME = ("pivots", "laterals", "joins", "sample")
+
+
+def _put_instead(table: exp.Table, query: exp.Query) -> exp.Subquery:
+    """Put ``query`` where ``table`` stands, with its alias and all that followed its name.
+
+    What followed is moved and not copied, since a join can hold other protected tables.
+    """
+    shown = exp.Subquery(
+        this=query,
+        alias=table.args.get("alias")
+        or exp.TableAlias(this=exp.to_identifier(table.name, quoted=True)),
+    )
+    for part in _AFTER_THE_NAME:
+        if value := table.args.get(part):
+            table.set(part, None)
+            shown.set(part, value)
+    return shown
+
+
+def _masked_query(
     table: exp.Table,
     entry: TableAccessPolicy,
     resolved: tuple[str, str],
     layout: LakeLayout,
-) -> exp.Expr:
-    raw = table.copy()
-    alias = raw.args.get("alias")
-    raw.set("alias", None)
-    raw.set("catalog", exp.to_identifier(layout.catalog, quoted=True))
-    raw.set("db", exp.to_identifier(resolved[0], quoted=True))
-    raw.set("this", exp.to_identifier(resolved[1], quoted=True))
+) -> exp.Query:
+    raw = exp.Table(
+        this=exp.to_identifier(resolved[1], quoted=True),
+        db=exp.to_identifier(resolved[0], quoted=True),
+        catalog=exp.to_identifier(layout.catalog, quoted=True),
+    )
+    if version := table.args.get("when"):
+        raw.set("when", version.copy())
     masks = {column.lower(): text for column, text in entry.column_masks.items()}
     projections: list[exp.Expr] = []
     for column in layout.columns(*resolved):
@@ -234,11 +257,7 @@ def _masked_relation(
     select = exp.select(*projections).from_(raw)
     if entry.row_filter is not None:
         select = select.where(sqlglot.parse_one(entry.row_filter, read=DIALECT))
-    return select.subquery(
-        alias
-        if alias is not None
-        else exp.TableAlias(this=exp.to_identifier(table.name, quoted=True))
-    )
+    return select
 
 
 def _view_query(sql: str, schema: str, name: str) -> exp.Query:
@@ -271,6 +290,18 @@ def _call_columns_by_table(statement: exp.Expr, table: exp.Table, schema: str) -
             column.set("catalog", None)
 
 
+def _refuse_older(table: exp.Table, why: str) -> None:
+    """Refuse an older version of ``table``, for which no rule can be found.
+
+    The rules go by the names that tables have now, and a view has only its text of today.
+    """
+    if table.args.get("when") is not None:
+        raise AccessPolicyViolation(
+            f"An older version of {table.name!r} cannot be read while some columns or rows are "
+            f"hidden, because it {why}."
+        )
+
+
 def _rewrite(
     statement: exp.Expr,
     policies: AccessPolicies | None,
@@ -287,7 +318,7 @@ def _rewrite(
         raise AccessPolicyViolation("Views nest too deeply to apply access policies.")
     protected_names = {entry.table_name.lower() for entry in policies.tables} if policies else set()
     applied = False
-    replacements: list[tuple[exp.Table, str, exp.Expr]] = []
+    replacements: list[tuple[exp.Table, str, exp.Query]] = []
     if policies is not None:
         try:
             refuse_table_functions(statement)
@@ -308,12 +339,12 @@ def _rewrite(
             continue
         resolved = _resolve(table, layout, default_schema)
         if resolved is None:
+            if policies is not None:
+                _refuse_older(table, "was dropped or renamed since")
             continue
         entry = policy_for_table(policies, *resolved, catalog=layout.catalog)
         if entry is not None:
-            replacements.append(
-                (table, resolved[0], _masked_relation(table, entry, resolved, layout))
-            )
+            replacements.append((table, resolved[0], _masked_query(table, entry, resolved, layout)))
             continue
         view_sql = layout.views.get(resolved)
         if view_sql is None or policies is None:
@@ -322,17 +353,15 @@ def _rewrite(
             _view_query(view_sql, *resolved), policies, layout, resolved[0], depth + 1
         )
         if touched:
-            alias = table.args.get("alias") or exp.TableAlias(
-                this=exp.to_identifier(table.name, quoted=True)
-            )
-            replacements.append((table, resolved[0], exp.Subquery(this=body, alias=alias)))
-    for table, schema, replacement in replacements:
+            _refuse_older(table, "is a view of a table with hidden columns or rows")
+            assert isinstance(body, exp.Query)
+            replacements.append((table, resolved[0], body))
+    for table, schema, query in replacements:
         applied = True
         _call_columns_by_table(statement, table, schema)
-        if table is statement:
-            statement = replacement
-        else:
-            table.replace(replacement)
+        # SUMMARIZE and DESCRIBE take a query as it is, without a name.
+        bare = isinstance(table.parent, exp.Summarize | exp.Describe)
+        table.replace(query if bare else _put_instead(table, query))
     return statement, applied
 
 

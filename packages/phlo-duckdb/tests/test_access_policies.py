@@ -19,7 +19,12 @@ from phlo.security.access_policy import parse_access_policies
 from phlo.security.reader import Reader, current_reader, reading_as
 
 from phlo_duckdb import access_policies, engine
-from phlo_duckdb.access_policies import DuckDBAccessPolicyEnforcer, check_duckdb_sql
+from phlo_duckdb.access_policies import (
+    DuckDBAccessPolicyEnforcer,
+    LakeLayout,
+    apply_access_policies,
+    check_duckdb_sql,
+)
 from phlo_duckdb.plugin import DuckDBResourceProvider
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
 
@@ -358,3 +363,54 @@ def test_a_recursive_cte_still_repeats(lake: EngineAttachment) -> None:
         "SELECT * FROM nested"
     )
     assert rows == [{"n": 1}, {"n": 2}, {"n": 3}]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM sales.customers PIVOT (max(email) FOR id IN (1 AS id, 3 AS email))",
+        "SELECT * FROM sales.customers AS c PIVOT (max(email) FOR id IN (1 AS id, 3 AS name)) AS p",
+        "SELECT * FROM sales.customers UNPIVOT (v FOR k IN (name, email))",
+        "SELECT * FROM (sales.customers AS a JOIN sales.customers AS b USING (id))",
+        "SELECT * FROM sales.customers TABLESAMPLE 100 PERCENT (bernoulli)",
+    ],
+)
+def test_what_follows_a_protected_table_works_on_what_is_shown(
+    lake: EngineAttachment, sql: str
+) -> None:
+    rows = _run(sql)
+    assert rows
+    assert "@x" not in json.dumps(rows, default=str) and "Ada" not in str(rows)
+
+
+def test_a_protected_table_can_be_joined_in_brackets(lake: EngineAttachment) -> None:
+    joined = "SELECT a.id, b.email FROM (sales.customers a JOIN main.customers b ON a.id < b.id)"
+    assert _run(f"{joined} ORDER BY a.id") == [
+        {"id": 1, "email": "main@x"},
+        {"id": 3, "email": "main@x"},
+    ]
+
+
+@pytest.mark.parametrize("word", ["SUMMARIZE", "DESCRIBE"])
+def test_a_protected_table_can_be_described(word: str) -> None:
+    policies = _parse({"access_policies": [{**POLICY, "column_masks": {"email": "'***'"}}]})
+    with duckdb.connect() as conn:
+        conn.execute("ATTACH ':memory:' AS lake; CREATE SCHEMA lake.sales; USE lake")
+        conn.execute("CREATE TABLE lake.sales.customers AS SELECT 1 id, 'a@x' email, 'EU' region")
+        layout = LakeLayout.read(conn, "lake")
+        rows = conn.execute(
+            apply_access_policies(f"{word} sales.customers", policies, layout)
+        ).fetchall()
+    assert [row[0] for row in rows] == ["id", "email", "region"]
+    assert "a@x" not in str(rows)
+
+
+@pytest.mark.parametrize(
+    ("table", "message"),
+    [("sales.people", "was dropped or renamed"), ("sales.eu_emails", "is a view of a table")],
+)
+def test_an_older_version_that_no_rule_can_be_about_is_refused(
+    lake: EngineAttachment, table: str, message: str
+) -> None:
+    with pytest.raises(ReadOnlyQueryInvalid, match=message):
+        _run(f"SELECT * FROM {table} AT (VERSION => 3)")
