@@ -877,6 +877,9 @@ def test_interrupt_stops_a_long_cell_and_the_kernel_reports_busy(kernel_api, mon
     started = _begin(client, kernel, {"kind": "python", "source": source})
     # Interrupting a cell that has not begun would not stop it.
     _wait(client, kernel, started, lambda run: run["result"])
+    # A cell may say nothing for longer than one poll of its output and still be running.
+    time.sleep(1.2)  # reason: the silence under test outlasts the one-second poll
+    assert client.get(f"{base}/runs/{started['id']}?env=prod").json()["status"] == "running"
     assert [k["status"] for k in client.get("/api/v1/notebooks/kernels?env=prod").json()] == [
         "busy"
     ]
