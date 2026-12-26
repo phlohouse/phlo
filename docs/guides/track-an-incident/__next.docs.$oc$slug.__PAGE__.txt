@@ -1,0 +1,46 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+22:"ViewportBoundary"
+23:I[97367,["$4","$5"],"$22"]
+24:"MetadataBoundary"
+25:I[97367,["$4","$5"],"$24"]
+26:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#keep-track-of-a-problem","title":"Keep track of a problem"},{"depth":2,"url":"#take-a-failure-that-phlo-found","title":"Take a failure that Phlo found"},{"depth":2,"url":"#write-one-down-yourself","title":"Write one down yourself"},{"depth":2,"url":"#work-on-it","title":"Work on it"},{"depth":2,"url":"#close-it","title":"Close it"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"keep-track-of-a-problem","children":"Keep track of a problem"}],"\n",["$","p",null,{"children":["When a table is wrong, several people can lose a morning on the same question. An ",["$","em",null,{"children":"incident"}]," is one page in Observatory where the problem is written down, with who looks at it and what they found."]}],"\n",["$","p",null,{"children":["You need ",["$","$L14",null,{"href":"set-up-observatory-locally.md","children":"Observatory"}],". It works on every stack."]}],"\n",["$","$L13",null,{"as":"h2","id":"take-a-failure-that-phlo-found","children":"Take a failure that Phlo found"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":["On ",["$","strong",null,{"children":"Home"}],", pick the problem."]}],"\n",["$","li",null,{"children":["Under ",["$","strong",null,{"children":"Who's on it"}],", choose ",["$","strong",null,{"children":"I'll take it"}],"."]}],"\n"]}],"\n",["$","p",null,{"children":["Phlo opens an incident with the tables that the problem stopped and the run that failed. Others now see your name there, so they do not start on it too. The bell at the top of the menu shows what happens to it, under ",["$","strong",null,{"children":"For you"}],"."]}],"\n",["$","$L13",null,{"as":"h2","id":"write-one-down-yourself","children":"Write one down yourself"}],"\n",["$","p",null,{"children":"For what Phlo cannot see, such as a number that finance says is wrong:"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":["Open ",["$","strong",null,{"children":"Runs"}],", then ",["$","strong",null,{"children":"Incidents"}],", and choose ",["$","strong",null,{"children":"New incident"}],"."]}],"\n",["$","li",null,{"children":["Give it a title, a kind such as ",["$","strong",null,{"children":"Wrong data"}],", and how soon someone has to look at it."]}],"\n",["$","li",null,{"children":["Under ",["$","strong",null,{"children":"Tables it affects"}],", choose the tables from the list."]}],"\n",["$","li",null,{"children":["Say what is wrong: what you saw, and where. Then choose ",["$","strong",null,{"children":"Create incident"}],"."]}],"\n"]}],"\n",["$","p",null,{"children":"Two boxes do something more:"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":["One tells the people who look after quality, by email. For that, set ",["$","code",null,{"children":"PHLO_ALERT_EMAIL_SMTP_HOST"}]," to your mail server and ",["$","code",null,{"children":"PHLO_ALERT_QA_EMAIL_RECIPIENTS"}]," to their addresses. ",["$","$L14",null,{"href":"../reference/settings.md","children":"All settings"}]," lists both. Without them, or if you may not send alerts, Phlo still makes the incident. Its page then says why nobody was told, and has ",["$","strong",null,{"children":"Try again"}],"."]}],"\n",["$","li",null,{"children":"The other pauses the schedules of the gold tables that are built from these, so the mistake does not travel further. The page of the incident names the schedules, or says that there was nothing to pause."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"work-on-it","children":"Work on it"}],"\n",["$","p",null,{"children":"Open the incident for its own page:"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Tab"}],["$","th",null,{"children":"What it holds"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","strong",null,{"children":"What is known"}]}],["$","td",null,{"children":"The check that failed, its rows, the columns before and now, and the queries that you keep with it"}]]}],"$L15","$L16","$L17"]}]]}]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d"]}]}],["$L1e","$L1f"],"$L20"]}],"p":"$@21","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"guides/track-an-incident","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L23",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L25",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$26",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@27","v":null,"s":"$a"}},"u":"$@28","b":"-C7plmew1CHVIBcXg8JqO"}
+29:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","tr",null,{"children":[["$","td",null,{"children":["$","strong",null,{"children":"Runs"}]}],["$","td",null,{"children":"The runs of its tables"}]]}]
+16:["$","tr",null,{"children":[["$","td",null,{"children":["$","strong",null,{"children":"What was done"}]}],["$","td",null,{"children":"Everything that happened, in order"}]]}]
+17:["$","tr",null,{"children":[["$","td",null,{"children":["$","strong",null,{"children":"Left to do"}]}],["$","td",null,{"children":"What has to be done after it, by whom and when"}]]}]
+18:["$","p",null,{"children":["Choose ",["$","strong",null,{"children":"Acknowledge"}]," when you start. The state changes to ",["$","strong",null,{"children":"Being looked at"}],". Choose ",["$","strong",null,{"children":"Follow"}]," to see what happens to an incident that is not yours. It is then in the list behind the bell, at the top of the menu, under ",["$","strong",null,{"children":"Watching"}],". Write what you find under ",["$","strong",null,{"children":"Say something about it"}],"."]}]
+19:["$","$L13",null,{"as":"h2","id":"close-it","children":"Close it"}]
+1a:["$","p",null,{"children":["Choose ",["$","strong",null,{"children":"Resolve…"}],", say how it was solved, and choose ",["$","strong",null,{"children":"Sign and resolve"}],". The incident is kept with your name, under ",["$","strong",null,{"children":"Resolved"}],". If the problem comes back, you can open it again."]}]
+1b:["$","p",null,{"children":["If your project ",["$","$L14",null,{"href":"../reference/auth-and-access.md#ask-for-a-second-sign-in-step","children":"asks for a second sign-in step"}],", you need it to close an incident."]}]
+1c:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1d:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"monitor-and-debug.md","children":"Monitor and debug"}]," to find the cause"]}],"\n",["$","li",null,{"children":[["$","$L14",null,{"href":"recover-a-failed-run.md","children":"Recover a failed run"}]," to repair the table"]}],"\n",["$","li",null,{"children":["$","$L14",null,{"href":"send-alerts.md","children":"Send alerts"}]}],"\n"]}]
+1e:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1f:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+20:["$","$L29",null,{"children":["$","$26",null,{"name":"Next.MetadataOutlet","children":"$@2a"}]}]
+28:true
+a:300
+2a:null
+a:C
+8:"$undefined"
+27:"$undefined"
+21:"$undefined"

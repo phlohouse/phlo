@@ -1,0 +1,42 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1e:"ViewportBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"MetadataBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0143-tables-are-found-by-team-and-the-map-shows-one-table-at-a-time","title":"ADR 0143: Tables are found by team, and the map shows one table at a time"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0143-tables-are-found-by-team-and-the-map-shows-one-table-at-a-time","children":"ADR 0143: Tables are found by team, and the map shows one table at a time"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-23)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo_api.api.v1_tables"}],", ",["$","code",null,{"children":"phlo_api.lookup"}],", ",["$","code",null,{"children":"phlo_api.engine_columns"}],", the ",["$","code",null,{"children":"/api/v1/tables"}],", ",["$","code",null,{"children":"/api/v1/tables/about"}],", ",["$","code",null,{"children":"/api/v1/tables/map"}]," and ",["$","code",null,{"children":"/api/v1/table-lists"}]," routes, ",["$","code",null,{"children":"in_observatory"}]," on an access policy surface, and Observatory's Tables, Map and table pages."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Observatory showed every table in one list, one page of rows at a time, and a table's page had ten tabs named after the parts of the software: snapshots, audits, usage evidence. That works for ten tables. In a lakehouse with hundreds, nobody finds a table by paging, and a drawing of everything at once is a grey block. People also ask the same few questions about a table: is it up to date, is it right, who looks after it, what is in it."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The API searches, not the browser."}]," A search covers names, descriptions and columns, and an answer is one page. The page works the same with 40 tables and with 4,000."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["A team is the table's ",["$","code",null,{"children":"owner"}],", or else its group."]}]," This is the rule that Home and Runs already use. Nothing new has to be configured."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"People can keep their own lists."}]," A list belongs to one person and one environment. It holds names only, so it gives nobody access to anything."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Column names come from what is already known, then from the query engine."}]," They are kept in memory and read again when the tables change. While some are missing, the page says that it searched only names and descriptions."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The map starts from one table."}]," It shows what that table is built from and what uses it, and folds the rest into groups that can be opened. A failure is followed to who notices it first."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A table's page answers the questions first."}]," Details of the store and the engine come after. Each part is read on its own, so a query engine that is down costs the rows and not the page."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What is hidden is shown as hidden."}]," An engine says whether Observatory itself reads through a restricted place (","$L14","). A masked value is then marked as hidden, so that nobody takes it for an empty one."]}],"\n","$L15","\n"]}],"\n","$L16","\n","$L17","\n","$L18","\n","$L19"]}]}],["$L1a","$L1b"],"$L1c"]}],"p":"$@1d","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0143-tables-found-by-team-and-map","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L21",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$22",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@23","v":null,"s":"$a"}},"u":"$@24","b":"-C7plmew1CHVIBcXg8JqO"}
+25:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","code",null,{"children":"in_observatory"}]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"History is the versions of the table together with the runs that failed."}]," Going back to a version is on the version."]}]
+16:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":"The API keeps the asset list for a few seconds, and while it reads a new one it answers with the list it has, for up to a minute. A change is always checked against a list that was just read."}],"\n",["$","li",null,{"children":"The first search after a start asks the engine for every column once."}],"\n",["$","li",null,{"children":"A table store without versions shows the runs of the last seven days instead."}],"\n"]}]
+18:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"One drawing of every table, with zoom."}]," Rejected: with 400 tables nothing on it can be read."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A search index in a service of its own."}]," Rejected: names, descriptions and columns of thousands of tables fit in memory."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Lists shared by a team."}]," Rejected for now: a team is already a list."]}],"\n"]}]
+1a:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1b:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1c:["$","$L25",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]
+24:true
+a:300
+26:null
+a:C
+8:"$undefined"
+23:"$undefined"
+1d:"$undefined"

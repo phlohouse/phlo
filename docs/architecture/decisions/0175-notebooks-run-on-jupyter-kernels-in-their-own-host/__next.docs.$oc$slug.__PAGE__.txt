@@ -1,0 +1,40 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1c:"ViewportBoundary"
+1d:I[97367,["$4","$5"],"$1c"]
+1e:"MetadataBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0175-notebooks-are-jupyter-files-and-their-kernels-run-in-a-container-of-their-own","title":"ADR 0175: Notebooks are Jupyter files, and their kernels run in a container of their own"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0175-notebooks-are-jupyter-files-and-their-kernels-run-in-a-container-of-their-own","children":"ADR 0175: Notebooks are Jupyter files, and their kernels run in a container of their own"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (back-filled 2026-12-24). Amended by ",["$","$L14",null,{"href":"0158-change-data-and-access-with-sql.md","children":"ADR 0158"}],": SQL cells can also change tables."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: November 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1292","children":"#1292"}]," (merged 2026-11-20)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["A notebook runs any Python that its author writes. If that happens inside ",["$","code",null,{"children":"phlo-api"}],", the code can read the passwords and tokens of the API. People also want to open their notebooks in other tools."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["A notebook is an ",["$","code",null,{"children":".ipynb"}]," file"]}]," in the folder ",["$","code",null,{"children":"notebooks/"}]," of the project. It can be opened in Jupyter and kept in Git."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Jupyter kernels run the cells"}],", and Observatory draws the page."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The kernels run in a separate container"}],", ",["$","code",null,{"children":"phlo-notebook-kernels"}],". It holds no passwords of the lake. Each kernel has its own Unix user, and cannot read the files of another."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A SQL cell goes through the API"}],", on the same read-only path as the Query page. The rows are handed to Python, up to ",["$","code",null,{"children":"PHLO_NOTEBOOK_MAX_ROWS"}],", which is 10,000 by default."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Results are stored under ",["$","code",null,{"children":".phlo/"}]]}]," and not in the notebook, so that data does not end up in Git."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Packages are installed from wheels only"}],", because building one would run its code during the install."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It is an option"}],", added with ",["$","code",null,{"children":"phlo services add notebooks"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"A notebook can read the lake but not change it."}],"\n",["$","li",null,{"children":["Python in a notebook sees at most the rows that the API sends, unless the project opens the network of the kernels (",["$","$L14",null,{"href":"0075-notebook-kernel-network-choice.md","children":"ADR 0075"}],")."]}],"\n",["$","li",null,{"children":"There is one more container to run."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n","$L15","\n","$L16","\n","$L17"]}]}],["$L18","$L19"],"$L1a"]}],"p":"$@1b","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0175-notebooks-run-on-jupyter-kernels-in-their-own-host","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$20",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@21","v":null,"s":"$a"}},"u":"$@22","b":"-C7plmew1CHVIBcXg8JqO"}
+23:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Kernels inside the API."}]," The first version in #1292, changed during review because the code of a notebook could reach the secrets of the API."]}],"\n"]}]
+16:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0088-read-only-query-per-engine.md","children":"ADR 0088"}],", ",["$","$L14",null,{"href":"0095-notebook-cells-pick-query-engine.md","children":"ADR 0095"}]," and ",["$","$L14",null,{"href":"../../guides/use-notebooks.md","children":"Use notebooks"}]]}],"\n"]}]
+18:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+19:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1a:["$","$L23",null,{"children":["$","$20",null,{"name":"Next.MetadataOutlet","children":"$@24"}]}]
+22:true
+a:300
+24:null
+a:C
+8:"$undefined"
+21:"$undefined"
+1b:"$undefined"

@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="578" viewBox="0 0 440 453.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Batch, micro-batch and streaming: when events reach the table</title>
+<rect x="0.75" y="0.75" width="438.5" height="452.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Batch</text>
+<text x="420" y="34" font-size="13" fill="#aeb2ba" text-anchor="end">collect, then load once</text>
+<rect x="20" y="48" width="400" height="32" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<circle cx="30" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="62" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="84" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="120" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="158" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="176" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="214" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="240" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="262" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="300" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="332" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="356" cy="64" r="6" fill="#5b93d6"/>
+<circle cx="398" cy="64" r="6" fill="#5b93d6"/>
+<path d="M220 82 L220 101" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="220.0,103.0 214.5,93.0 225.5,93.0" fill="#aeb2ba"/>
+<rect x="175" y="104" width="90" height="30" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="220" y="123.76" font-size="14" fill="#a9cdf8" text-anchor="middle" font-weight="600">Load</text>
+<text x="20" y="170" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Micro-batch</text>
+<text x="420" y="170" font-size="13" fill="#aeb2ba" text-anchor="end">the same, every few minutes</text>
+<rect x="20" y="184" width="116" height="32" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="140" y="184" width="138" height="32" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="282" y="184" width="138" height="32" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<circle cx="30" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="62" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="84" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="120" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="158" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="176" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="214" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="240" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="262" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="300" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="332" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="356" cy="200" r="6" fill="#4fa97b"/>
+<circle cx="398" cy="200" r="6" fill="#4fa97b"/>
+<path d="M78 218 L78 237" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="78.0,239.0 72.5,229.0 83.5,229.0" fill="#aeb2ba"/>
+<rect x="33" y="240" width="90" height="30" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="78" y="259.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Load</text>
+<path d="M209 218 L209 237" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="209.0,239.0 203.5,229.0 214.5,229.0" fill="#aeb2ba"/>
+<rect x="164" y="240" width="90" height="30" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="209" y="259.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Load</text>
+<path d="M351 218 L351 237" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="351.0,239.0 345.5,229.0 356.5,229.0" fill="#aeb2ba"/>
+<rect x="306" y="240" width="90" height="30" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="351" y="259.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Load</text>
+<text x="20" y="306" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Streaming</text>
+<text x="420" y="306" font-size="13" fill="#aeb2ba" text-anchor="end">each event by itself</text>
+<circle cx="30" cy="336" r="6" fill="#8a74cf"/>
+<path d="M30 346 L30 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="30.0,369.0 24.5,359.0 35.5,359.0" fill="#8a74cf"/>
+<circle cx="62" cy="336" r="6" fill="#8a74cf"/>
+<path d="M62 346 L62 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="62.0,369.0 56.5,359.0 67.5,359.0" fill="#8a74cf"/>
+<circle cx="84" cy="336" r="6" fill="#8a74cf"/>
+<path d="M84 346 L84 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="84.0,369.0 78.5,359.0 89.5,359.0" fill="#8a74cf"/>
+<circle cx="120" cy="336" r="6" fill="#8a74cf"/>
+<path d="M120 346 L120 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="120.0,369.0 114.5,359.0 125.5,359.0" fill="#8a74cf"/>
+<circle cx="158" cy="336" r="6" fill="#8a74cf"/>
+<path d="M158 346 L158 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="158.0,369.0 152.5,359.0 163.5,359.0" fill="#8a74cf"/>
+<circle cx="176" cy="336" r="6" fill="#8a74cf"/>
+<path d="M176 346 L176 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="176.0,369.0 170.5,359.0 181.5,359.0" fill="#8a74cf"/>
+<circle cx="214" cy="336" r="6" fill="#8a74cf"/>
+<path d="M214 346 L214 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="214.0,369.0 208.5,359.0 219.5,359.0" fill="#8a74cf"/>
+<circle cx="240" cy="336" r="6" fill="#8a74cf"/>
+<path d="M240 346 L240 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="240.0,369.0 234.5,359.0 245.5,359.0" fill="#8a74cf"/>
+<circle cx="262" cy="336" r="6" fill="#8a74cf"/>
+<path d="M262 346 L262 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="262.0,369.0 256.5,359.0 267.5,359.0" fill="#8a74cf"/>
+<circle cx="300" cy="336" r="6" fill="#8a74cf"/>
+<path d="M300 346 L300 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="300.0,369.0 294.5,359.0 305.5,359.0" fill="#8a74cf"/>
+<circle cx="332" cy="336" r="6" fill="#8a74cf"/>
+<path d="M332 346 L332 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="332.0,369.0 326.5,359.0 337.5,359.0" fill="#8a74cf"/>
+<circle cx="356" cy="336" r="6" fill="#8a74cf"/>
+<path d="M356 346 L356 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="356.0,369.0 350.5,359.0 361.5,359.0" fill="#8a74cf"/>
+<circle cx="398" cy="336" r="6" fill="#8a74cf"/>
+<path d="M398 346 L398 367" fill="none" stroke="#8a74cf" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="398.0,369.0 392.5,359.0 403.5,359.0" fill="#8a74cf"/>
+<rect x="20" y="372" width="400" height="30" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="220" y="391.76" font-size="14" fill="#c9bbf7" text-anchor="middle" font-weight="600">A program that never stops</text>
+<text x="20" y="430" font-size="13" fill="#aeb2ba" text-anchor="start">time</text>
+<path d="M54 426 L418 426" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="420.0,426.0 410.0,431.5 410.0,420.5" fill="#aeb2ba"/>
+</svg>

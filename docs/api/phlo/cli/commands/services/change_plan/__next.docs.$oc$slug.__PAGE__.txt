@@ -1,0 +1,51 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+27:"ViewportBoundary"
+28:I[97367,["$4","$5"],"$27"]
+29:"MetadataBoundary"
+2a:I[97367,["$4","$5"],"$29"]
+2b:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#functions","title":"Functions"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli","children":"cli"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli/commands","children":"commands"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services","children":"services"}]," / change_plan"]}],"\n",["$","p",null,{"children":"What adding or removing a service would change, worked out before anything is changed."}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"phlo services add"}]," and ",["$","code",null,{"children":"phlo services remove"}]," use the same plan for ",["$","code",null,{"children":"--check"}]," and\nfor the change itself, so what someone read is what happens."]}],"\n",["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/Part","children":"Part"}]," — One service a change touches."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/Need","children":"Need"}]," — A setting only a person can fill in, without which a service does not start."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/TakenPort","children":"TakenPort"}]," — A port the change needs that another program on this computer already uses."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/ServiceChange","children":"ServiceChange"}]," — Everything one change does to the project and its running services."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/PlannedStack","children":"PlannedStack"}]," — The stack a project's configuration asks for, worked out but not written."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/FileChange","children":"FileChange"}]," — One of the project's settings files, before and after a change."]}],"\n"]}],"\n",["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/with_added","children":"with_added"}]," — The configuration with these services enabled, and with none that they need disabled."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/with_removed","children":"with_removed"}]," — The configuration with these services disabled."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/chosen","children":"chosen"}]," — The services this project runs: the defaults and those phlo.yaml enables."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/needed_by","children":"needed_by"}]," — These services and everything they need to run, directly or not."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/going_with","children":"going_with"}]," — What leaves with ",["$","code",null,{"children":"names"}],": those in use that need them, and the helpers left alone."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/changed_services","children":"changed_services"}]," — Services whose containers Compose makes again, going from one stack to the other."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/plan_change","children":"plan_change"}]," — Compare the stack of ","$L15"," with that of ","$L16","; nothing is written."]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n"]}]]}]}],["$L23","$L24"],"$L25"]}],"p":"$@26","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/cli/commands/services/change_plan","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L28",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L2a",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2b",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2c","v":null,"s":"$a"}},"u":"$@2d","b":"-C7plmew1CHVIBcXg8JqO"}
+2e:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"config"}]
+16:["$","code",null,{"children":"changed"}]
+17:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/add_what_is_missing","children":"add_what_is_missing"}]," —"]}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/provided_values","children":"provided_values"}]," — Return, per service of a Compose document, the settings it already supplies."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/unset_required","children":"unset_required"}]," — Return, per service, the required values that neither ",["$","code",null,{"children":"env"}]," nor its Compose file has."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/normalize_services_enabled_disabled_config","children":"normalize_services_enabled_disabled_config"}]," — Normalize services enabled/disabled lists and resolve contradictions."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/plan_stack","children":"plan_stack"}]," — Work out the stack for ",["$","code",null,{"children":"config"}],". Nothing in the project changes."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/user_error","children":"user_error"}]," — Build a concise, recoverable CLI error."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/read_project_files","children":"read_project_files"}]," — Read phlo.yaml and what it includes."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/get_logger","children":"get_logger"}]," — Return a structlog logger, configuring logging on first use."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/host_identity_home","children":"host_identity_home"}]," — The HOME of a rendered service that runs as the host user, or None for others."]}]
+20:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/is_job","children":"is_job"}]," — Whether a service only runs once, to prepare something for another."]}]
+21:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/disabled_with_dependents","children":"disabled_with_dependents"}]," — Return the disabled names plus every service that depends on one, transitively."]}]
+22:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/services/change_plan/load_yaml","children":"load_yaml"}]," — Parse the first YAML document in ",["$","code",null,{"children":"source"}]," into plain Python values only."]}]
+23:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+24:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+25:["$","$L2e",null,{"children":["$","$2b",null,{"name":"Next.MetadataOutlet","children":"$@2f"}]}]
+2d:true
+a:300
+2f:null
+a:C
+8:"$undefined"
+2c:"$undefined"
+26:"$undefined"

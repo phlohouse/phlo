@@ -1,0 +1,45 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+21:"ViewportBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"MetadataBoundary"
+24:I[97367,["$4","$5"],"$23"]
+25:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0191-suggest-what-to-hide-and-let-a-person-decide","title":"ADR 0191: Suggest what to hide, and let a person decide"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0191-suggest-what-to-hide-and-let-a-person-decide","children":"ADR 0191: Suggest what to hide, and let a person decide"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-25)"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.security.personal_data"}],", ",["$","code",null,{"children":"not_personal_data"}],", ",["$","code",null,{"children":"SHOW PERSONAL DATA"}],", ",["$","code",null,{"children":"phlo authz personal-data"}],", ",["$","code",null,{"children":"/api/v1/admin/personal-data"}]," and the page Personal data in Observatory."]}],"\n",["$","li",null,{"children":["Builds on ",["$","$L14",null,{"href":"0084-access-policies-column-masks-and-row-filters.md","children":"ADR 0084"}]," and ",["$","$L14",null,{"href":"0185-hide-data-by-role-and-more-with-sql.md","children":"ADR 0185"}],", which hide columns."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Phlo can hide a column from people, but someone has to know that the column needs it. In a lakehouse with hundreds of tables nobody reads them all, and a column ",["$","code",null,{"children":"contact"}]," or ",["$","code",null,{"children":"note"}]," does not say that it has email addresses in it. Snowflake solves this with sensitive data classification: it samples a table, names the kind of data and can put tags and masks on by itself."]}],"\n",["$","p",null,{"children":"A program that looks for personal data is wrong in both directions. It misses some, and it takes a template's name for a person's."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo suggests, and a person decides."}]," Nothing is hidden, tagged or changed by a look. There is no setting that hides by itself. A wrong mask breaks reports without anyone having asked for it, and a list that hides by itself would be taken for complete."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Hiding is the masking that exists."}]," Each suggestion is one ",["$","code",null,{"children":"ALTER TABLE ... SET MASK"}]," statement, which goes through the same check, file and audit as one written by hand. There is no second kind of rule and there are no tags."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"\"Not personal data\" is an answer too."}]," It is kept in ",["$","code",null,{"children":"not_personal_data"}],", in the same file as the table's masks, so it is reviewed and in Git. Without it the same wrong suggestions would come back each time, and people would stop reading them."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Names and values count together."}]," Values that can be only one thing, such as email addresses or card numbers with a right check digit, count whatever the column is called. Kinds that values alone cannot show, such as a date of birth, need a name that says so, and values that fit. Values that do not fit overrule a name."]}],"\n",["$","li",null,{"children":["$L15"," Rules run everywhere, cost nothing, give the same answer twice and can say why. A model would have to see the values, which is the thing to protect."]}],"\n","$L16","\n","$L17","\n","$L18","\n"]}],"\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c"]}]}],["$L1d","$L1e"],"$L1f"]}],"p":"$@20","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0191-suggest-what-to-hide-and-let-a-person-decide","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L22",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$25",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@26","v":null,"s":"$a"}},"u":"$@27","b":"-C7plmew1CHVIBcXg8JqO"}
+28:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","strong",null,{"children":"It uses rules, and no language model."}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"No value leaves the look."}]," Up to 1,000 rows are read through the engine's read-only path, as the person who asks. What is kept and shown is the kind and how many values fit."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"It works on every engine that can answer a query."}]," It needs only the list of columns and ",["$","code",null,{"children":"SELECT"}],". Whether hiding is offered depends on the engine's ",["$","code",null,{"children":"access_policy_enforcer"}]," capability."]}]
+18:["$","li",null,{"children":[["$","strong",null,{"children":"Someone has to start it."}]," Reading values of every table costs on a large lake, so that happens when an administrator asks, one table after the other. Until then names alone count, and the page says so. Opening the access tab of one table reads that table."]}]
+19:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":"An empty list is no proof. The page and the docs say how far Phlo has looked."}],"\n",["$","li",null,{"children":"The first rows of a table are read, not a random sample: engines sample in different ways, and some read the whole table for it. Personal data that is only in later rows can be missed."}],"\n",["$","li",null,{"children":"The names that Phlo knows are English. Other languages are found by their values only."}],"\n",["$","li",null,{"children":"Columns whose names a rule cannot hold, such as ones with a space, are listed but cannot be hidden."}],"\n",["$","li",null,{"children":"Suggestions follow the table: a new column is suggested by its name right away, and by its values after the next look."}],"\n"]}]
+1b:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1c:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Hide likely columns by itself."}]," Rejected, as point 1 says."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Look during each load."}]," Rejected for now: it would slow every load to find what rarely changes. A look on a timetable can come later."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Tag columns, and have rules for tags."}]," Rejected: it is a second way to say the same, and phlo's rules are per table."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Use Presidio."}]," Rejected: it brings language models of hundreds of megabytes for free text, and for whole columns a check of the format does the same."]}],"\n"]}]
+1d:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1e:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1f:["$","$L28",null,{"children":["$","$25",null,{"name":"Next.MetadataOutlet","children":"$@29"}]}]
+27:true
+a:300
+29:null
+a:C
+8:"$undefined"
+26:"$undefined"
+20:"$undefined"

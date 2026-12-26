@@ -1,0 +1,42 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1e:"ViewportBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"MetadataBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0174-apiv1-is-the-one-api-for-every-client","title":["ADR 0174: ",["$","code",null,{"children":"/api/v1"}]," is the one API for every client"]},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0174-apiv1-is-the-one-api-for-every-client","children":["ADR 0174: ",["$","code",null,{"children":"/api/v1"}]," is the one API for every client"]}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October 2026"}],"\n",["$","li",null,{"children":["Evidence: issue ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/issues/1035","children":"#1035"}],"; the plan ",["$","code",null,{"children":"docs/architecture/unified-api-phase-0.md"}]," in ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/commit/363d07a08cd7439aeae585ae4131be06bb289e69","children":["$","code",null,{"children":"363d07a0"}]}]," (2026-10-04); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1040","children":"#1040"}]," to ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1051","children":"#1051"}]," (2026-10-04); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1236","children":"#1236"}]," (2026-10-31, agents); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1433","children":"#1433"}]," (2026-12-08, old routes removed); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1694","children":"#1694"}]," (2026-12-23)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Observatory had routes of its own under ",["$","code",null,{"children":"/api/observatory"}],", made to fit its pages. Agents used some of those, and other routes had no version at all. Each group had its own errors, its own way to split long lists and its own idea of who may call it."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["There is one API, ",["$","code",null,{"children":"/api/v1"}],"."]}]," Observatory, ",["$","code",null,{"children":"phlo-mcp"}],", scripts and other programs all use it. No client gets private routes."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"All routes follow one contract"}]," for errors, long lists, permissions and requests that are sent twice."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An environment is part of the request"}],", so that a client says where it wants to work."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The API decides who may do something."}]," A client can hide a button, but that is not the protection."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Agents can do daily work through ",["$","code",null,{"children":"phlo-mcp"}],"."]}]," Tools that change something are off until ",["$","code",null,{"children":"--enable-write-tools"}],". Merging a branch, resolving an incident and rolling back a table have no tool, because a person has to confirm them."]}],"\n",["$","li",null,{"children":["$","strong",null,{"children":["Only the check that the service is alive, ",["$","code",null,{"children":"/health"}],", is outside."]}]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"What Observatory can do, a script can do too."}],"\n",["$","li",null,{"children":"A page that needs new data gets a route that others can use, which takes more thought than a private one."}],"\n","$L15","\n"]}],"\n","$L16","\n","$L17","\n","$L18","\n","$L19"]}]}],["$L1a","$L1b"],"$L1c"]}],"p":"$@1d","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0174-one-versioned-api-for-every-client","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L21",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$22",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@23","v":null,"s":"$a"}},"u":"$@24","b":"-C7plmew1CHVIBcXg8JqO"}
+25:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":["The routes are part of what 1.0 promises (",["$","$L14",null,{"href":"0053-what-1-0-promises.md","children":"ADR 0053"}],"), and a check compares them before each release (",["$","$L14",null,{"href":"0100-stability-deprecation-and-upgrade-paths.md","children":"ADR 0100"}],")."]}]
+16:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["A group of routes for Observatory inside ",["$","code",null,{"children":"/api/v1"}],"."]}]," Ruled out in the plan."]}],"\n"]}]
+18:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"../../reference/http-api.md","children":"HTTP API"}],", ",["$","$L14",null,{"href":"0051-dataset-authority.md","children":"ADR 0051"}]," and ",["$","$L14",null,{"href":"0066-observatory-node-runtime-as-api-adapter-tier.md","children":"ADR 0066"}]]}],"\n"]}]
+1a:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1b:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1c:["$","$L25",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]
+24:true
+a:300
+26:null
+a:C
+8:"$undefined"
+23:"$undefined"
+1d:"$undefined"

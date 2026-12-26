@@ -1,0 +1,39 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1b:"ViewportBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+1d:"MetadataBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0151-assets-say-which-tables-they-read-and-phlo-finds-who-writes-them","title":"ADR 0151: Assets say which tables they read, and Phlo finds who writes them"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0151-assets-say-which-tables-they-read-and-phlo-finds-who-writes-them","children":"ADR 0151: Assets say which tables they read, and Phlo finds who writes them"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"AssetSpec.reads"}],", the capability registry, and every package that loads tables or builds models."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["A model reads a table, and an asset writes it. To run them in order, Phlo needs the link between the two. People had to write it down: a ",["$","code",null,{"children":"[phlo_transform.sources]"}]," map for Phlo Transform, a ",["$","code",null,{"children":"phlo_asset_key"}]," line for each dbt source. Without it, ",["$","code",null,{"children":"phlo materialize --select \"*\""}]," could build a model before its load had run."]}],"\n",["$","p",null,{"children":["Phlo already had both halves. A model names the tables it reads in its SQL, and a load declares the table it writes in its metadata. phlo-dbt guessed instead: it took a source called ",["$","code",null,{"children":"raw_..."}]," to be a dlt load."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The writer declares its tables."}]," ",["$","code",null,{"children":"phlo/relation"}]," names one, ",["$","code",null,{"children":"output_tables"}]," several, always with the schema. phlo-sling did not do so and now does."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The reader declares its tables."}]," ",["$","code",null,{"children":"AssetSpec.reads"}]," maps each table to the key to use when nothing writes it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The registry joins them when assets are listed."}]," Only then has every package registered its assets, so their order does not matter. Orchestrators see plain dependencies and need no change. Lineage that a run reports asks the same function."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A reader depends on every writer of its table."}]," If two loads write one table, it is complete once both have run. Nothing is picked."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Schema and table must both match."}]," The catalog in front is ignored, as it is for checks."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What a project names itself wins."}]," The two old settings stay for a table that no Phlo asset declares, such as one written by an asset defined straight in the orchestrator."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"A package from someone else gets the links by declaring its tables. No package is named in the code."}],"\n",["$","li",null,{"children":"A table that nothing declares behaves as before: a dbt source stays an external asset, with a warning, and a Phlo Transform source adds no dependency."}],"\n","$L14","\n"]}],"\n","$L15","\n","$L16"]}]}],["$L17","$L18"],"$L19"]}],"p":"$@1a","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0151-assets-say-which-tables-they-read","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@20","v":null,"s":"$a"}},"u":"$@21","b":"-C7plmew1CHVIBcXg8JqO"}
+22:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":["A Fivetran connection without ",["$","code",null,{"children":"tables="}]," declares nothing, so its dbt sources still need ",["$","code",null,{"children":"phlo_asset_key"}],"."]}]
+15:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Let phlo-transform read the assets of the ingestion packages."}]," Rejected: it depends on the order in which packages load, and phlo-dbt would need the same code."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Refuse a table with two writers."}]," Rejected: loading two regions into one table is normal, and the right order is known."]}],"\n"]}]
+17:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+18:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+19:["$","$L22",null,{"children":["$","$1f",null,{"name":"Next.MetadataOutlet","children":"$@23"}]}]
+21:true
+a:300
+23:null
+a:C
+8:"$undefined"
+20:"$undefined"
+1a:"$undefined"

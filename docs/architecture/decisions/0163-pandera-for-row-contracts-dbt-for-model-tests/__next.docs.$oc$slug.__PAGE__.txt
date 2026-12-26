@@ -1,0 +1,47 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+23:"ViewportBoundary"
+24:I[97367,["$4","$5"],"$23"]
+25:"MetadataBoundary"
+26:I[97367,["$4","$5"],"$25"]
+27:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0163-pandera-checks-rows-as-they-arrive-dbt-tests-check-models","title":"ADR 0163: Pandera checks rows as they arrive, dbt tests check models"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#why-this-makes-sense-written-afterwards","title":"Why this makes sense (written afterwards)"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0163-pandera-checks-rows-as-they-arrive-dbt-tests-check-models","children":"ADR 0163: Pandera checks rows as they arrive, dbt tests check models"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October 2025"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/commit/943f40e946b6b3815f688add521178e3873296b5","children":["$","code",null,{"children":"943f40e9"}]}]," (2025-10-10, Great Expectations added); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/4","children":"#4"}]," (2025-10-12, moved to Pandera); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/19","children":"#19"}]," (2025-11-06, more schemas)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["The project started with Great Expectations and replaced it with Pandera two days later. #4 describes what moved: reusable schemas and an asset check that stops the run and records what it found. ",["$","strong",null,{"children":"It does not say what was wrong with Great Expectations."}]]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A Pandera schema is the contract of a load."}]," It is a Python class with the columns, their types and the values that are allowed. ",["$","code",null,{"children":"validation_schema"}]," names it, and the same class decides the types of the table."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Rows are checked before they reach the table."}]," If they do not fit, the load fails."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"dbt tests check the models"}]," that are built from those tables, because they are written next to the model in the same language."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"@phlo.quality.pandera"}]," checks a table that exists"]}],", for rules that belong to neither."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"All three report in the same way"}],", as checks of the asset, with one rule for what stops a run (",["$","$L14",null,{"href":"0003-quality-severity-policy.md","children":"ADR 0003"}],")."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"why-this-makes-sense-written-afterwards","children":"Why this makes sense (written afterwards)"}],"\n",["$","p",null,{"children":"No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The contract is a Python class."}]," The code that loads the rows, the types of the table and the documentation can all use it. In Great Expectations the rules were in a JSON file, with a checkpoint and a configuration file beside it, all apart from the code."]}],"\n","$L15","\n","$L16","\n","$L17","\n"]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e"]}]}],["$L1f","$L20"],"$L21"]}],"p":"$@22","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0163-pandera-for-row-contracts-dbt-for-model-tests","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L24",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L26",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$27",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@28","v":null,"s":"$a"}},"u":"$@29","b":"-C7plmew1CHVIBcXg8JqO"}
+2a:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"It checks a data frame in memory"}],", so a load can be stopped before its rows are stored. That is the moment at which Phlo needs an answer."]}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"There is little to set up."}]," A project needs one class, and no folder of its own for checks."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"An editor and a type checker understand it"}],", and a change to a rule is a normal change to code."]}]
+18:["$","p",null,{"children":["What speaks against it: Great Expectations can check a table inside the database, and makes readable reports. Pandera has to load the rows into memory. For tables that exist, dbt tests and ",["$","code",null,{"children":"@phlo.quality.pandera"}]," do that work, and Observatory shows the results."]}]
+19:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":"One class is both the documentation of a source and the check on it."}],"\n",["$","li",null,{"children":["A single bad row stops the whole load. Since December 2026 a load can choose to keep the good rows and store the bad ones apart, with ",["$","code",null,{"children":"rejected_rows"}]," (",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1683","children":"#1683"}],")."]}],"\n",["$","li",null,{"children":["Pandera is one provider of checks. Others can be added under ",["$","code",null,{"children":"phlo.quality"}]," (",["$","$L14",null,{"href":"0167-one-decorator-family-for-each-stage.md","children":"ADR 0167"}],")."]}],"\n"]}]
+1b:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1c:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Great Expectations."}]," Used for two days and replaced. See the reasons above."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Only dbt tests."}]," They run after the rows are stored, which is too late to keep bad rows out."]}],"\n"]}]
+1d:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1e:["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L14",null,{"href":"../../concepts/data-quality.md","children":"Data quality"}]}],"\n"]}]
+1f:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+20:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+21:["$","$L2a",null,{"children":["$","$27",null,{"name":"Next.MetadataOutlet","children":"$@2b"}]}]
+29:true
+a:300
+2b:null
+a:C
+8:"$undefined"
+28:"$undefined"
+22:"$undefined"

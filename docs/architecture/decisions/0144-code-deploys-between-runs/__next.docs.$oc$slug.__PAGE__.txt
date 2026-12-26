@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0144-a-version-of-the-project-goes-live-between-runs-in-the-folder-that-runs","title":"ADR 0144: A version of the project goes live between runs, in the folder that runs"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0144-a-version-of-the-project-goes-live-between-runs-in-the-folder-that-runs","children":"ADR 0144: A version of the project goes live between runs, in the folder that runs"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-23)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo deploy"}],", ",["$","code",null,{"children":"phlo.deploy"}],", ",["$","code",null,{"children":"phlo.runs.code_version"}],", the ",["$","code",null,{"children":"CodeDeployOrchestrator"}]," capability, and the orchestrator packages that implement it."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Every service mounts the project's folder, so whatever is in that folder is live. Changing it with ",["$","code",null,{"children":"git pull"}]," could mix two versions inside one running job, load a version that does not import, and leave nobody able to say which code made a number. Staging promotion covers one stack only, needs a second code location, and cannot go back."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A version is a git commit, and the folder stays the one place that runs."}]," There is no second folder, image or registry to keep in step. A deploy checks out another commit in the live folder, and refuses when that would lose uncommitted work."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The version is loaded in a git worktree first."}]," The copy sees the project's untracked files in ",["$","code",null,{"children":".phlo"}]," through links, with its own packages when the version locks other ones. Most mistakes stop here, before anything live is touched."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Runs are held, not stopped."}]," One file, ",["$","code",null,{"children":".phlo/deploy/hold.json"}],", says that a deploy is at work. Commands that start runs take a lock each, so a deploy waits for those that began earlier and later ones are refused. Then the orchestrator is held, last, because a command may still need it to start its next run."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Core names no orchestrator."}]," ",["$","code",null,{"children":"CodeDeployOrchestrator"}]," says which services only start runs, what still runs, how to let runs start again, and how to load the project where it runs:","\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"DBOS: its worker sees the hold, starts nothing, and records that it has stopped;"}],"\n",["$","li",null,{"children":"Dagster: the daemon is stopped, so runs wait in the queue while the ones in progress end;"}],"\n",["$","li",null,{"children":"Airflow: each DAG's limit of active runs is set to 0. Pausing would also keep the remaining tasks of a current run from starting, so that run would never end."}],"\n"]}],"\n"]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A failed deploy undoes itself."}]," The hold ends only after the project has loaded where it runs. If it does not, the folder returns to the version before. If the command is killed half-way, a record of what was under way stays, no run starts, and ","$L14"," undoes it."]}],"\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0144-code-deploys-between-runs","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","code",null,{"children":"phlo deploy --back"}]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"Going back is code only."}]," Tables keep their rows and columns. The command lists the tables written since, because undoing data is a decision for the person who knows them."]}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Every run says which version it ran."}]," The mark is read from git once per process and written with the run's first event. It does not depend on ",["$","code",null,{"children":"phlo deploy"}],", and a folder with uncommitted changes says so."]}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Nothing runs while the services restart, about half a minute with containers."}],"\n",["$","li",null,{"children":["The version's committed ",["$","code",null,{"children":".phlo/docker-compose.yml"}]," decides its services: a service it adds is started, and one it no longer has is stopped."]}],"\n",["$","li",null,{"children":["Another Phlo release or another orchestrator is refused, since both change more than code. ",["$","code",null,{"children":"phlo upgrade"}]," stays the way to change the release."]}],"\n",["$","li",null,{"children":"An orchestrator that does not implement the capability cannot be deployed to, and says so."}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A folder per version with a link to the live one."}]," Rejected: services mount the folder, tools and people work in it, and every untracked file would have to follow."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An image per version."}]," Rejected: it needs a registry, and a puddle has no containers."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Changing the folder without waiting."}]," Rejected: Python imports late, so a running job would mix both versions."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Restoring tables on the way back."}]," Rejected: it would drop rows that good runs wrote meanwhile."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

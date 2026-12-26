@@ -1,0 +1,42 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0149-tools-describe-themselves-and-a-change-is-known-before-it-is-made","title":"ADR 0149: Tools describe themselves, and a change is known before it is made"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0149-tools-describe-themselves-and-a-change-is-known-before-it-is-made","children":"ADR 0149: Tools describe themselves, and a change is known before it is made"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-23)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to the ",["$","code",null,{"children":"tool"}]," block of ",["$","code",null,{"children":"service.yaml"}]," and the plugin registry, ",["$","code",null,{"children":"phlo services tools"}],", ",["$","code",null,{"children":"phlo services add"}]," and ",["$","code",null,{"children":"remove"}]," with ",["$","code",null,{"children":"--check"}],", and Observatory's Tools page."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"People should be able to add Superset or Kafka to a lakehouse without knowing what a service, a profile or a package is. The service list could not help them: it mixes tools with databases and setup jobs, and describes them for engineers."}],"\n",["$","p",null,{"children":"Adding was also a leap. Nobody could see beforehand which services would restart. A new password made Compose create nearly every container again, because their configuration lists the project's secrets. A tool that kept crashing was reported as started. After a failure, the project kept the package, the settings, and a volume with a password that it no longer knew."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A service is a tool because its manifest says so."}]," The ",["$","code",null,{"children":"tool"}]," block has its name, one plain sentence, the group it belongs to, what stays after removal and where to open it. No page or command has a list of tools. The registry carries the same block, so tools that are not installed are listed too."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The plan and the change are the same code."}]," ",["$","code",null,{"children":"--check"}]," works out the stack before and after, and compares them. The change writes that plan."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A tool that is not installed is checked in a throwaway environment."}]," It has the project's own Phlo versions plus the new package. If the package cannot be downloaded, the answer says that it is incomplete."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Only what is new starts."}]," Then only the services whose configuration really changed are created again."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A tool that does not start leaves no trace."}]," Phlo puts back the files and packages, and removes the new containers and the volumes that did not exist before."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Broken is not the same as slow."}]," A service is broken if it stopped with an error, says it is unhealthy, or restarted five times. Then the change stops at once. A slow service is waited for for five minutes, and then stays, with a warning."]}],"\n","$L14","\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0149-tools-describe-themselves","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"-C7plmew1CHVIBcXg8JqO"}
+24:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+25:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":[["$","strong",null,{"children":"Helpers follow their tool."}]," A service without a ",["$","code",null,{"children":"tool"}]," block that nothing else needs leaves with the tool."]}]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":["Adding and removing from a page uses the helper of ",["$","$L24",null,{"href":"0146-a-helper-on-the-host.md","children":"ADR 0146"}]," and the looks of ",["$","$L24",null,{"href":"0148-backups-and-upgrades-from-a-page.md","children":"ADR 0148"}],". Only administrators can do it."]}],"\n",["$","li",null,{"children":"Removing a tool keeps its volumes and its package."}],"\n",["$","li",null,{"children":"On a stack without containers, the tools that need one are listed and cannot be added."}],"\n",["$","li",null,{"children":"An answer that another version of Phlo gave is not shown, since its shape can differ."}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A list of tools in Observatory."}]," Rejected: a package from someone else could never be in it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Install the package first, then show the plan."}]," Rejected: looking would then change the project."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep a tool that failed, so that people can look into it."}]," Rejected: the project would keep failing for everyone. The last lines of the log are in the answer."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1b:["$","$L25",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]
+23:true
+a:300
+26:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"

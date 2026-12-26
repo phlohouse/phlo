@@ -1,0 +1,34 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+15:I[97367,["$4","$5"],"OutletBoundary"]
+16:"$Sreact.suspense"
+19:"ViewportBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"MetadataBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0181-tables-move-between-stores-through-one-contract","title":"ADR 0181: Tables move between stores through one contract"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0181-tables-move-between-stores-through-one-contract","children":"ADR 0181: Tables move between stores through one contract"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: December 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1407","children":"#1407"}]," (2026-12-07)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"A project that starts with DuckLake and moves to Iceberg would have to load everything again. Some sources no longer have their old data. A program for each pair of stores would not scale with the number of stores."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A table store can hand over and take in tables"}],", with the contract ",["$","code",null,{"children":"TableTransferStore"}],": list the tables, count the rows, export and import."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo migrate tables"}]," knows no store by name."]}]," It asks for the two stores that the project names."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It copies the current rows, the types and the partitions"}],", from one snapshot, and compares the number of rows on both sides."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The source is never changed."}]," A target that has rows is refused, unless ",["$","code",null,{"children":"--replace"}]," is given."]}],"\n",["$","li",null,{"children":["$","strong",null,{"children":"The history of a table does not move."}]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"A new store that follows the contract can exchange tables with all others."}],"\n",["$","li",null,{"children":"Reading a table as it was before the move is only possible in the old store."}],"\n",["$","li",null,{"children":["The record of what is loaded moves separately (",["$","$L14",null,{"href":"0137-carry-load-history-between-stacks.md","children":"ADR 0137"}],"), and one command does both (",["$","$L14",null,{"href":"0138-move-between-stacks-with-one-command.md","children":"ADR 0138"}],")."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Load everything again."}]," Always possible if the source still has the data."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"related","children":"Related"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L14",null,{"href":"../../guides/move-between-stacks.md","children":"Move between stacks"}]}],"\n"]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]],["$","$L15",null,{"children":["$","$16",null,{"name":"Next.MetadataOutlet","children":"$@17"}]}]]}],"p":"$@18","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0181-table-stores-hand-over-tables","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$16",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1d","v":null,"s":"$a"}},"u":"$@1e","b":"-C7plmew1CHVIBcXg8JqO"}
+17:null
+1e:true
+a:300
+a:C
+8:"$undefined"
+1d:"$undefined"
+18:"$undefined"

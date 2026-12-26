@@ -1,0 +1,41 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0159-a-project-has-one-schedule-and-it-makes-up-missed-days","title":"ADR 0159: A project has one schedule, and it makes up missed days"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0159-a-project-has-one-schedule-and-it-makes-up-missed-days","children":"ADR 0159: A project has one schedule, and it makes up missed days"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"schedules"}]," in ",["$","code",null,{"children":"phlo.yaml"}],", ",["$","code",null,{"children":"cron"}]," on assets, ",["$","code",null,{"children":"phlo backfill"}]," and the adapters for Dagster, Airflow and DBOS."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["The course on phlohouse.com wrote the same ",["$","code",null,{"children":"cron"}]," on five loads, on the models and on an export. After an outage of three days, a schedule loaded only yesterday, and a person had to see the gap and load the rest. A person also worked out ",["$","code",null,{"children":"freshness_hours"}]," from the ",["$","code",null,{"children":"cron"}],", although the two say the same thing, and ran ",["$","code",null,{"children":"phlo storage tidy"}]," by hand. ",["$","code",null,{"children":"phlo backfill"}]," existed only with Dagster."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"schedules.cron"}]," runs everything that has no ",["$","code",null,{"children":"cron"}]," of its own"]}],", each asset after what it reads. An asset keeps its own ",["$","code",null,{"children":"cron"}],". ",["$","code",null,{"children":"cron=\"never\""}]," keeps it out. An asset that watches its source, or that writes on its own (",["$","code",null,{"children":"isolated_write"}],"), is left out too. Without ",["$","code",null,{"children":"schedules.cron"}]," nothing changes."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A scheduled run loads the days that were missed"}],", oldest first, up to ",["$","code",null,{"children":"catch_up_days"}]," back (7; 0 turns it off). A day was missed when the schedule had a run for it, no run loaded it, and an earlier day was loaded. So a new project does not load days from before it began. Models that have no days run once, at the end."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["A scheduled table is late ",["$","code",null,{"children":"late_after_hours"}]," after its time"]}]," (2), if it was not loaded. ",["$","code",null,{"children":"freshness_hours"}]," on an asset still wins."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"tidy"}]," and ",["$","code",null,{"children":"heartbeat"}]," are schedules like the others."]}]," They are off until someone sets them, because tidying deletes old versions, and a heartbeat sends a request out."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The core decides and the adapters act."}]," ",["$","code",null,{"children":"phlo.orchestrators.asset_schedules"}]," and ",["$","code",null,{"children":"phlo.orchestrators.platform_jobs"}]," say which days were missed, what is late and what is due. Each adapter turns that into its own runs. No part of the core names an orchestrator."]}],"\n","$L14","\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0159-one-schedule-that-makes-up-missed-days","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"-C7plmew1CHVIBcXg8JqO"}
+24:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo backfill"}]," is a core command."]}]," An adapter offers it with the function that builds its days. ",["$","code",null,{"children":"--parallel"}]," and ",["$","code",null,{"children":"--delay"}]," stay with Dagster."]}]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":"A project that was off loads up to seven more days on its next run. Each is a run of its own, so one bad day does not stop the others. A source that cannot give old days fails for those days, and the setting turns them off."}],"\n",["$","li",null,{"children":"With write-audit-publish, a missed day is published by itself, before the run of today."}],"\n",["$","li",null,{"children":["Alerts about late tables now come for every table with a schedule. Before, they came only for tables with ",["$","code",null,{"children":"freshness_hours"}],"."]}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Let each orchestrator catch up in its own way."}]," Rejected: Airflow would run every missed time, Dagster only the last, and DBOS one, so the same project would hold different data."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Load every missing day since the first."}]," Rejected: a gap that somebody left on purpose would come back each night."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Make a load start what reads it."}]," Rejected: a model with three loads would be built three times."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1b:["$","$L24",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@25"}]}]
+23:true
+a:300
+25:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"

@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0169-sign-in-and-permissions-are-capabilities-with-one-set-of-roles-for-all-backends","title":"ADR 0169: Sign-in and permissions are capabilities, with one set of roles for all backends"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0169-sign-in-and-permissions-are-capabilities-with-one-set-of-roles-for-all-backends","children":"ADR 0169: Sign-in and permissions are capabilities, with one set of roles for all backends"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: March 2026, extended in September and October 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/290","children":"#290"}]," (2026-03-10, permissions); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/291","children":"#291"}]," (2026-03-11, sign-in); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/292","children":"#292"}]," (2026-03-12, roles compiled for each backend); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/938","children":"#938"}]," (2026-09-12, Postgres, MinIO and Nessie); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1050","children":"#1050"}]," (2026-10-04, OIDC); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1144","children":"#1144"}]," (2026-10-19, list of roles)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Trino, Postgres, MinIO and Nessie each have users and rules of their own. If those are kept by hand, they drift apart. Before #938 only Trino followed Phlo's roles, so a table that was closed in Trino could be open in the bucket."}],"\n",["$","p",null,{"children":"Phlo also has to work with the sign-in that an organisation already has."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Who someone is"}]," comes from an authentication provider: fixed tokens for development, a proxy in front of Phlo, tokens for services, or OIDC."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What they may do"}]," comes from an authorisation backend. The built-in one, ",["$","code",null,{"children":"default"}],", uses the roles of the project. With more than one installed, the project has to name one."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Roles are written once"}],", and compiled into the rules of each backend. ",["$","code",null,{"children":"phlo authz plan"}]," shows the differences and ",["$","code",null,{"children":"phlo authz sync"}]," applies them."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A rule that a backend cannot carry out is an error."}]," Phlo does not drop it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A name sent by a caller is not trusted"}]," unless it comes through a proxy that the project lists."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"The same role gives the same access in SQL, in the bucket and on a branch."}],"\n",["$","li",null,{"children":"A new backend needs a compiler before it can take part."}],"\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0169-sign-in-and-permissions-are-capabilities","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":["The core has an adapter for Open Policy Agent, ",["$","code",null,{"children":"opa"}],", that is an example. Only a test uses it."]}]
+16:["$","li",null,{"children":["A plain new project has no sign-in. It is turned on with an option (",["$","$L14",null,{"href":"0086-opt-in-sign-in-for-web-uis.md","children":"ADR 0086"}],")."]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Rules by hand in each system."}]," The state before #292."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0047-v1-production-trust-and-readiness.md","children":"ADR 0047"}],", ",["$","$L14",null,{"href":"0060-regulated-mode-and-signed-service-identity.md","children":"ADR 0060"}]," and ",["$","$L14",null,{"href":"0154-roles-start-with-rules.md","children":"ADR 0154"}]]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

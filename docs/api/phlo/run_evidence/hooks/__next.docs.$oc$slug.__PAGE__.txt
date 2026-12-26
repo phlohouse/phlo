@@ -1,0 +1,50 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+26:"ViewportBoundary"
+27:I[97367,["$4","$5"],"$26"]
+28:"MetadataBoundary"
+29:I[97367,["$4","$5"],"$28"]
+2a:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#constants","title":"Constants"},{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#functions","title":"Functions"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/run_evidence","children":"run_evidence"}]," / hooks"]}],"\n",["$","p",null,{"children":"Core hook sink that records correlated lifecycle events."}],"\n",["$","p",null,{"children":"CoreRunEvidenceHookProvider translates lifecycle hook events into rows\nin the run-evidence store. Persistence is observational: failures are\nlogged, never raised, and events without a complete (project_id,\nrun_id) correlation are intentionally skipped rather than persisted\nunder partial keys.\nImported by the phlo hooks bus and the phlo.run_evidence package as the core sink that records\nlifecycle events through phlo.plugins.hooks."}],"\n",["$","$L14",null,{"as":"h2","id":"constants","children":"Constants"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Name"}],["$","th",null,{"children":"Type"}],["$","th",null,{"children":"Value"}],["$","th",null,{"children":"Description"}]]}]}],["$","tbody",null,{"children":["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"undeclared_evidence_provider","children":["$","code",null,{"children":"UNDECLARED_EVIDENCE_PROVIDER"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"\"hook\""}]}],["$","td",null,{}]]}]}]]}]}],"\n",["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/CoreRunEvidenceHookProvider","children":"CoreRunEvidenceHookProvider"}]," — Persist the provider-neutral lifecycle events already emitted by Phlo."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/ResourceRef","children":"ResourceRef"}]," — Reference to a resource being accessed."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/HookEvent","children":"HookEvent"}]," — Base event payload shared by all hook events, providing routing, schema versioning, and correlation tracking. All events are immutable dataclasses created with kw_only=True to force explicit field naming."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/IngestionEvent","children":"IngestionEvent"}]," — Event emitted at the start and end of ingestion runs from sources into the lakehouse, capturing status, performance metrics (rows processed, bytes written, duration), and errors."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/LineageEvent","children":"LineageEvent"}]," — Event emitted for lineage edges between assets."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/PublishEvent","children":"PublishEvent"}]," — Event emitted when publishing data to downstream targets."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/QualityResultEvent","children":"QualityResultEvent"}]," — Event emitted with data quality check outcomes: pass/fail status, severity level when failed, check type, and check-specific metadata."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunEvidenceObservationEvent","children":"RunEvidenceObservationEvent"}]," — Provider-neutral observation emitted after an authoritative result."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/TransformEvent","children":"TransformEvent"}]," — Event emitted for dbt transformation runs, recording the tool, project directory, target environment, executed model names, final status, and performance metrics."]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n"]}],"\n","$L20","\n","$L21"]}]}],["$L22","$L23"],"$L24"]}],"p":"$@25","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/run_evidence/hooks","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L27",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L29",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2a",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2b","v":null,"s":"$a"}},"u":"$@2c","b":"-C7plmew1CHVIBcXg8JqO"}
+2d:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/FailurePolicy","children":"FailurePolicy"}]," — Failure handling policy for hook handlers."]}]
+16:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/HookFilter","children":"HookFilter"}]," — Filter criteria for deciding whether a hook should run."]}]
+17:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/HookRegistration","children":"HookRegistration"}]," — Registration details for a hook handler."]}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/PipelineRun","children":"PipelineRun"}]," — Authoritative project-scoped record for one pipeline execution."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunArtifact","children":"RunArtifact"}]," — Durable identity for an artifact even after its content expires."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunCatalogChange","children":"RunCatalogChange"}]," — Catalog/WAP change associated with a run."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunEvent","children":"RunEvent"}]," — Immutable lifecycle event with producer-scoped idempotency identity."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunLineageEdge","children":"RunLineageEdge"}]," — Historical lineage edge observed or declared for one run."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunQualityResult","children":"RunQualityResult"}]," — One quality result correlated to its run and optional stage."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunResource","children":"RunResource"}]," — Input, staged, or output resource observed by a run."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/RunStage","children":"RunStage"}]," — Observed lifecycle stage within a pipeline run."]}]
+20:["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}]
+21:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/is_blocking_severity","children":"is_blocking_severity"}]," — Return whether a severity value blocks (single owner of the rule)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/step_try_identity","children":"step_try_identity"}]," — Identity parts that set a retry's evidence apart; empty on a first try."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/default_run_evidence_store","children":"default_run_evidence_store"}]," — Resolve the production DSN or the local SQLite path from environment."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/run_evidence/hooks/running_code_version","children":"running_code_version"}]," — The version this process runs: what the project's folder held at its first run."]}],"\n"]}]
+22:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+23:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+24:["$","$L2d",null,{"children":["$","$2a",null,{"name":"Next.MetadataOutlet","children":"$@2e"}]}]
+2c:true
+a:300
+2e:null
+a:C
+8:"$undefined"
+2b:"$undefined"
+25:"$undefined"

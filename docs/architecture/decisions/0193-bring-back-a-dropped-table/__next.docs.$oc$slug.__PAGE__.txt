@@ -1,0 +1,41 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0193-bring-back-a-dropped-table","title":"ADR 0193: Bring back a dropped table"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0193-bring-back-a-dropped-table","children":"ADR 0193: Bring back a dropped table"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-25)"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.storage.dropped"}],", ",["$","code",null,{"children":"UNDROP TABLE"}],", ",["$","code",null,{"children":"/api/v1/dropped-tables"}],", ",["$","code",null,{"children":"phlo storage dropped"}]," and ",["$","code",null,{"children":"undrop"}],", and the table stores."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["People can change tables with SQL, and each change to the rows has a way back. A ",["$","code",null,{"children":"DROP TABLE"}]," had none, although the data is usually still there: Nessie keeps the commit before the drop, DuckLake keeps the snapshot, and ClickHouse waits some minutes before it deletes. Without a command, getting it back takes knowledge of each of them, at a bad moment to learn it."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The table store finds and restores dropped tables."}]," ",["$","code",null,{"children":"DroppedTableStore"}]," is an optional capability. Core, the API and Observatory name no store."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An Iceberg store asks its catalogue."}]," The files stay after a drop, and only the catalogue knows which metadata file the name had. That is the capability ",["$","code",null,{"children":"CatalogDroppedTables"}],", and Nessie has it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo keeps no list of its own."}]," The stores' history also knows about drops from Trino, dbt or a script. A list by Phlo would miss those, and could name tables that are gone."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A table comes back whole or not at all."}]," The Iceberg store checks that every file is there before it changes the catalogue."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A name that is taken is refused."}]," The table that is there now is never replaced. The person gives another name."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"UNDROP TABLE"}]," needs the right to change the table"]}],", and is refused for a table with rows or columns hidden from the person. A table that needs approval may come back under its own name, because its rows were approved before. No other table may take its name."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Working tables stay out of the list."}]," dbt and other tools make and drop tables on every run. The transformation provider says which names those are."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It adds no waiting time."}]," How long a dropped table is kept is what the store keeps anyway."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"On DuckLake, all tables share one history. Tidying one table ends the way back for every table dropped before the days that are kept. The guide, the terminal and Observatory say so."}],"\n","$L14","\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0193-bring-back-a-dropped-table","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"-C7plmew1CHVIBcXg8JqO"}
+24:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":"DuckLake cannot put a dropped table back in its catalogue, so its rows are copied into a new table. A large one takes as long as a copy, and its older versions do not come back."}]
+15:["$","li",null,{"children":"In ClickHouse there are about eight minutes, unless the server is set to wait longer."}]
+16:["$","li",null,{"children":"A dropped view or schema is not brought back. A table whose schema is gone comes back with the schema."}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["Rename a table on ",["$","code",null,{"children":"DROP"}],", and delete it later."]}]," Rejected: it works only for drops that go through Phlo, and leaves names that other tools list."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Go back to an earlier commit of the whole catalogue."}]," Rejected: it would undo every other change since then."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Support Delta too."}]," Nothing in Phlo remembers the name of a dropped Delta table. Left out until a catalogue does."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1b:["$","$L24",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@25"}]}]
+23:true
+a:300
+25:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"

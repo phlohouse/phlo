@@ -1,0 +1,34 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+15:I[97367,["$4","$5"],"OutletBoundary"]
+16:"$Sreact.suspense"
+19:"ViewportBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"MetadataBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0172-phlo-builds-images-only-for-its-own-code","title":"ADR 0172: Phlo builds images only for its own code"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0172-phlo-builds-images-only-for-its-own-code","children":"ADR 0172: Phlo builds images only for its own code"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: August 2026, one exception in October 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/687","children":"#687"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/688","children":"#688"}]," (2026-08-10); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1080","children":"#1080"}]," (2026-10-08)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Phlo used to rebuild the images of the tools in its stack, such as Trino, Postgres and Grafana. Each came with a Dockerfile, checksums, scans and exceptions for known vulnerabilities, all to be kept up to date by Phlo."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo builds an image only if its own code is in it."}]," These are the images of the API, the notebook kernels, Observatory and the orchestrators."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"All other services use the image of their maker"}],", pinned to an exact digest that covers both processor types."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"MinIO is the exception."}]," The image it used before was no longer maintained, so Phlo builds one from source with a checked checksum, and ships the licence and the source with it (#1080)."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A new exception needs the same reason"}],": nobody else maintains an image that can be used."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Security fixes of a tool arrive with a new digest, and not with a new build."}],"\n",["$","li",null,{"children":"Phlo cannot add a helper to such an image. The health check of Loki was given up for that reason."}],"\n",["$","li",null,{"children":"For MinIO, Phlo has to follow security fixes itself."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep building all images."}]," Rejected in #688, which removed 16 Dockerfiles."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"related","children":"Related"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0063-dependency-and-container-vulnerability-policy.md","children":"ADR 0063"}]," and ",["$","$L14",null,{"href":"0121-packages-extend-service-images.md","children":"ADR 0121"}]]}],"\n"]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]],["$","$L15",null,{"children":["$","$16",null,{"name":"Next.MetadataOutlet","children":"$@17"}]}]]}],"p":"$@18","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0172-phlo-builds-only-its-own-images","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$16",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1d","v":null,"s":"$a"}},"u":"$@1e","b":"-C7plmew1CHVIBcXg8JqO"}
+17:null
+1e:true
+a:300
+a:C
+8:"$undefined"
+1d:"$undefined"
+18:"$undefined"

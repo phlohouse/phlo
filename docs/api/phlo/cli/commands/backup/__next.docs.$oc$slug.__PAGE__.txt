@@ -1,0 +1,51 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+27:"ViewportBoundary"
+28:I[97367,["$4","$5"],"$27"]
+29:"MetadataBoundary"
+2a:I[97367,["$4","$5"],"$29"]
+2b:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#constants","title":"Constants"},{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#functions","title":"Functions"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli","children":"cli"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli/commands","children":"commands"}]," / backup"]}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"phlo backup"}]," and ",["$","code",null,{"children":"phlo restore"}],": whole-lakehouse backup and in-place restore."]}],"\n",["$","$L14",null,{"as":"h2","id":"constants","children":"Constants"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Name"}],["$","th",null,{"children":"Type"}],["$","th",null,{"children":"Value"}],["$","th",null,{"children":"Description"}]]}]}],["$","tbody",null,{"children":["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"table_commands","children":["$","code",null,{"children":"TABLE_COMMANDS"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"(backup_tables, table_check, table_export, table_import)"}]}],["$","td",null,{}]]}]}]]}]}],"\n",["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/PhloCommand","children":"PhloCommand"}]," — A command with structured failures when its --json option is selected."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/PhloGroup","children":"PhloGroup"}]," — A group with inherited output/interaction policy for installed commands."]}],"\n"]}],"\n",["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_group","children":"backup_group"}]," — Back up the whole lakehouse: databases, object storage, secrets and state."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_create","children":"backup_create"}]," — Back up the lakehouse of the project in the current directory."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_push","children":"backup_push"}]," — Upload an existing backup set to backup.remote."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_list","children":"backup_list"}]," — List the backups under .phlo/backups (or, with --remote, backup.remote), newest first."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_status","children":"backup_status"}]," — Show how far back you can go, the schedule, and where copies are kept."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_verify","children":"backup_verify"}]," — Check a backup's manifest and every file digest."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_run","children":"backup_run"}]," — Run one scheduled backup: create, upload, prune, record the outcome."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/backup_prune","children":"backup_prune"}]," — Delete backup sets the retention policy no longer keeps."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/schedule_group","children":"schedule_group"}]," — Run backups on a schedule with the host's scheduler (cron or Task Scheduler)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/schedule_enable","children":"schedule_enable"}]," — Install the schedule and record it as backup.schedule in phlo.yaml."]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n"]}]]}]}],["$L23","$L24"],"$L25"]}],"p":"$@26","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/cli/commands/backup","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L28",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L2a",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2b",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2c","v":null,"s":"$a"}},"u":"$@2d","b":"-C7plmew1CHVIBcXg8JqO"}
+2e:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/schedule_disable","children":"schedule_disable"}]," — Remove the schedule from the host and from phlo.yaml. Sets are kept."]}]
+16:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/schedule_status","children":"schedule_status"}]," — Show the schedule, the next run and whether the last run succeeded."]}]
+17:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/pitr_group","children":"pitr_group"}]," — Point-in-time recovery for PostgreSQL (WAL archiving); off by default."]}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/pitr_enable","children":"pitr_enable"}]," — Archive PostgreSQL's WAL so ",["$","code",null,{"children":"phlo restore --to TIME"}]," can recover to a moment."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/pitr_disable","children":"pitr_disable"}]," — Stop archiving WAL. The archive volume and base backups are left in place."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/pitr_status","children":"pitr_status"}]," — Show each archiving service's archive and the window recovery can reach."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/restore_cmd","children":"restore_cmd"}]," — Restore a backup into this project's stack, replacing its current data."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/require_mutation_authorization","children":"require_mutation_authorization"}]," — Decorator that enforces authorization on a mutation Click command."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/remote_group","children":"remote_group"}]," — Send a copy of every backup to an S3 bucket, away from this machine."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/set_backup_setting","children":"set_backup_setting"}]," — Set (or with None remove) ",["$","code",null,{"children":"backup.<key>"}]," in phlo.yaml, validating the result."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/restore_tables","children":"restore_tables"}]," — Preview or do the restore of single tables, for ",["$","code",null,{"children":"phlo restore --table"}],"."]}]
+20:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/tables_now","children":"tables_now"}]," — The project's tables for a new backup to list, or None when they cannot be read now."]}]
+21:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/json_envelope","children":"json_envelope"}]," — Render the shared agent-friendly JSON envelope."]}]
+22:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/backup/user_error","children":"user_error"}]," — Build a concise, recoverable CLI error."]}]
+23:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+24:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+25:["$","$L2e",null,{"children":["$","$2b",null,{"name":"Next.MetadataOutlet","children":"$@2f"}]}]
+2d:true
+a:300
+2f:null
+a:C
+8:"$undefined"
+2c:"$undefined"
+26:"$undefined"

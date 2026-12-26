@@ -1,0 +1,49 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+25:"ViewportBoundary"
+26:I[97367,["$4","$5"],"$25"]
+27:"MetadataBoundary"
+28:I[97367,["$4","$5"],"$27"]
+29:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#functions","title":"Functions"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli","children":"cli"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli/commands","children":"commands"}]," / migrate"]}],"\n",["$","p",null,{"children":"Data migration CLI commands."}],"\n",["$","p",null,{"children":"Subcommands validate and run migration specs (with dry-run override and\nrecorded execution history), list specs, report status, and run the dated\ncodemod that rewrites flow decorators."}],"\n",["$","p",null,{"children":"Wired into the phlo CLI command tree by src/phlo/cli/main.py; runs migrations\nthrough phlo.migrations."}],"\n",["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/MigrationExecutor","children":"MigrationExecutor"}]," — Execute data migrations from parsed specs."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/MigrationSpecError","children":"MigrationSpecError"}]," — Raised when migration spec parsing fails."]}],"\n"]}],"\n",["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_group","children":"migrate_group"}]," — Data migration commands."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/decorators_2026_05","children":"decorators_2026_05"}]," — Migrate May 2026 decorator APIs."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/validate","children":"validate"}]," — Validate a migration spec without executing."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/run","children":"run"}]," — Load the source that a migration spec names into its table."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/list_specs","children":"list_specs"}]," — List available migration spec files."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/status","children":"status"}]," — Show recent migration history."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/database_group","children":"database_group"}]," — Phlo's own metadata database schema (ADR 0072)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/database_status","children":"database_status"}]," — Show each component's schema version against this release; changes nothing."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/database_apply","children":"database_apply"}]," — Back up, stop writers, apply pending steps and restart the stack."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/config_cmd","children":"config_cmd"}]," — Bring phlo.yaml to this release's format (ADR 0073)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_tables_cmd","children":"migrate_tables_cmd"}]," — Copy tables from one table store to another, checking row counts."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_history_group","children":"migrate_history_group"}]," — Carry run history to another stack: loaded days and run evidence."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_history_save_cmd","children":"migrate_history_save_cmd"}]," — Save which days are loaded, and the run evidence, in the project's files."]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n"]}]]}]}],["$L21","$L22"],"$L23"]}],"p":"$@24","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/cli/commands/migrate","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L26",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L28",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$29",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2a","v":null,"s":"$a"}},"u":"$@2b","b":"-C7plmew1CHVIBcXg8JqO"}
+2c:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_history_load_cmd","children":"migrate_history_load_cmd"}]," — Give the saved history to the stack this project runs on now."]}]
+16:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_stack_cmd","children":"migrate_stack_cmd"}]," — Move this project to another stack: its tables, loaded days and views."]}]
+17:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_stacks_cmd","children":"migrate_stacks_cmd"}]," — Show which stack this project is on, and what moving to the others means."]}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_stack_check_cmd","children":"migrate_stack_check_cmd"}]," — Check that the selected providers can do what the assets ask for."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_stack_export_cmd","children":"migrate_stack_export_cmd"}]," — Export a move's tables and history; runs with the old stack's settings."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_stack_import_cmd","children":"migrate_stack_import_cmd"}]," — Load a move's tables, history and views; runs with the new stack's settings."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/require_mutation_authorization","children":"require_mutation_authorization"}]," — Decorator that enforces authorization on a mutation Click command."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/echo_json","children":"echo_json"}]," — Print a command's structured result (the shared envelope's ",["$","code",null,{"children":"data"}],")."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/user_error","children":"user_error"}]," — Build a concise, recoverable CLI error."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/migrate_decorators_2026_05_source","children":"migrate_decorators_2026_05_source"}]," — Migrate legacy Phlo decorators to the May 2026 API style."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/read_migration_history","children":"read_migration_history"}]," — Read recent migration results from local history, newest first."]}]
+20:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/cli/commands/migrate/load_migration_spec","children":"load_migration_spec"}]," — Load a migration spec from YAML."]}]
+21:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+22:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+23:["$","$L2c",null,{"children":["$","$29",null,{"name":"Next.MetadataOutlet","children":"$@2d"}]}]
+2b:true
+a:300
+2d:null
+a:C
+8:"$undefined"
+2a:"$undefined"
+24:"$undefined"

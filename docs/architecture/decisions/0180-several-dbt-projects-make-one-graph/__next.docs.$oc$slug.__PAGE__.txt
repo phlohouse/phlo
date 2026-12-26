@@ -1,0 +1,35 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+17:"ViewportBoundary"
+18:I[97367,["$4","$5"],"$17"]
+19:"MetadataBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0180-several-dbt-projects-can-form-one-graph-of-assets","title":"ADR 0180: Several dbt projects can form one graph of assets"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0180-several-dbt-projects-can-form-one-graph-of-assets","children":"ADR 0180: Several dbt projects can form one graph of assets"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: August 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/794","children":"#794"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/796","children":"#796"}]," (2026-08-27)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Phlo found every dbt project in a folder but used only one, the first in the alphabet, and said nothing about the others. Teams that keep a dbt project each could not see how their models depend on one another."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"DBT_PROJECT_DIRS"}]," lists the dbt projects to use together."]}]," Without it, one project works as before."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Names can carry the project"}],", as in ",["$","code",null,{"children":"sales.deal_pipeline"}],", with ",["$","code",null,{"children":"DBT_NAMESPACED_ASSET_KEYS"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Each project writes to its own schema"}],", unless ",["$","code",null,{"children":"DBT_SHARED_SCHEMA"}]," says otherwise."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A clash is an error."}]," Two projects with the same name, or two assets with the same key, stop the start."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A model may name an asset of another package"}],", such as a load. Phlo checks such names when all packages have reported their assets, and warns once for each that does not exist."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"One run can follow data from one team to another."}],"\n",["$","li",null,{"children":"The projects share one installation of dbt and its adapters."}],"\n",["$","li",null,{"children":"Turning on the names with the project changes the keys of existing assets."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Let each package check its own references."}]," The first version in #794. It warned about every load, because dbt does not know them."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"related","children":"Related"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0039-dbt-project-under-workflows.md","children":"ADR 0039"}],", ",["$","$L14",null,{"href":"0151-assets-say-which-tables-they-read.md","children":"ADR 0151"}]," and the ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/tree/main/examples/lakehouses/federated-domains","children":"Federated Domains example"}]]}],"\n"]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]],"$L15"]}],"p":"$@16","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0180-several-dbt-projects-make-one-graph","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L18",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1a",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1b",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1c","v":null,"s":"$a"}},"u":"$@1d","b":"-C7plmew1CHVIBcXg8JqO"}
+1e:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","$L1e",null,{"children":["$","$1b",null,{"name":"Next.MetadataOutlet","children":"$@1f"}]}]
+1d:true
+a:300
+1f:null
+a:C
+8:"$undefined"
+1c:"$undefined"
+16:"$undefined"

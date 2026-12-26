@@ -1,0 +1,34 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+15:I[97367,["$4","$5"],"OutletBoundary"]
+16:"$Sreact.suspense"
+19:"ViewportBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"MetadataBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#submodules","title":"Submodules"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / changes"]}],"\n",["$","p",null,{"children":"A change to the project's models that can be tried, reviewed, put live and undone."}],"\n",["$","p",null,{"children":["Someone writes a change on a page. The API keeps it in ",["$","code",null,{"children":".phlo/state/changes"}],",\nand nothing about the live project moves (:mod:",["$","$L13",null,{"href":"/docs/api/phlo/changes/records","children":["$","code",null,{"children":"phlo.changes.records"}]}],"). A try\nbuilds it in a copy of the project's files and a copy of the lake\n(:mod:",["$","$L13",null,{"href":"/docs/api/phlo/changes/copy_of_project","children":["$","code",null,{"children":"phlo.changes.copy_of_project"}]}],"). Putting it live writes the files on the\nhost, which also keeps what they said before (:mod:",["$","$L13",null,{"href":"/docs/api/phlo/changes/live","children":["$","code",null,{"children":"phlo.changes.live"}]}],"), so that\nundoing it writes them back."]}],"\n",["$","$L14",null,{"as":"h2","id":"submodules","children":"Submodules"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"copy_of_project","children":"copy_of_project"}]," — A copy of the project's files with a change in it, so that a try leaves the real ones alone."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"live","children":"live"}]," — Writing a change's files into the project, and writing them back."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"model_files","children":"model_files"}]," — Which files a change may write: the project's models, and what is said about its tables."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"records","children":"records"}]," — What a change is, and where it is kept."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"words","children":"words"}]," — Which changes only say something about tables, so that no table has to be built for them."]}],"\n"]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]],["$","$L15",null,{"children":["$","$16",null,{"name":"Next.MetadataOutlet","children":"$@17"}]}]]}],"p":"$@18","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/changes","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$16",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1d","v":null,"s":"$a"}},"u":"$@1e","b":"-C7plmew1CHVIBcXg8JqO"}
+17:null
+1e:true
+a:300
+a:C
+8:"$undefined"
+1d:"$undefined"
+18:"$undefined"

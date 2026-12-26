@@ -1,0 +1,44 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+20:"ViewportBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"MetadataBoundary"
+23:I[97367,["$4","$5"],"$22"]
+24:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0161-work-is-described-as-assets-and-dagster-runs-them-by-default","title":"ADR 0161: Work is described as assets, and Dagster runs them by default"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#why-this-makes-sense-written-afterwards","title":"Why this makes sense (written afterwards)"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0161-work-is-described-as-assets-and-dagster-runs-them-by-default","children":"ADR 0161: Work is described as assets, and Dagster runs them by default"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October 2025"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/commit/44f8014cded475584b2c9948fe15935ac33f1aad","children":["$","code",null,{"children":"44f8014c"}]}]," (2025-10-08, jobs replaced by assets), with ",["$","code",null,{"children":"ASSET_BASED_ARCHITECTURE.md"}]," in that commit"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Dagster was there from the first days of the repository. ",["$","strong",null,{"children":"No issue or document records why it was chosen over Airflow, Prefect or another orchestrator."}]]}],"\n",["$","p",null,{"children":"The first version had three separate jobs for loading, transforming and checking. The document that came with the change says that they had no clear order between them, showed nothing of the lineage and had to be coordinated by hand."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The unit of work is an asset"}],", usually one table, and not a job. An asset names the assets that it needs."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Order, lineage and backfills follow from the assets."}]," Nobody writes a separate graph."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Dagster is the default orchestrator"}]," of the lake."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"why-this-makes-sense-written-afterwards","children":"Why this makes sense (written afterwards)"}],"\n",["$","p",null,{"children":"No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo is about tables, and so are Dagster's assets."}]," In Dagster the asset comes first, and the run follows from it. Airflow and Prefect start from tasks. With those, Phlo would have had to keep its own list of which table comes from which."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What a lakehouse needs was already there in October 2025"}],": days as partitions, backfills, checks that belong to a table, and a graph of all tables. Airflow got partitions for its assets only in version 3.2, in 2026."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It is Python"}],", like the loads and the checks, and it reads a dbt project as one asset for each model."]}],"\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b"]}]}],["$L1c","$L1d"],"$L1e"]}],"p":"$@1f","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0161-dagster-assets-as-the-first-orchestrator","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L21",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L23",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$24",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@25","v":null,"s":"$a"}},"u":"$@26","b":"-C7plmew1CHVIBcXg8JqO"}
+27:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","p",null,{"children":["What speaks against it: Dagster needs several processes and a database, and used 813 MB while idle in the measurement of ",["$","$L14",null,{"href":"0136-dbos-as-an-orchestrator-without-services.md","children":"ADR 0136"}],". Airflow is also more widely used. That is why both others were added later, and why the default is only a default."]}]
+16:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":"One asset, or an asset and all that depends on it, can be run on its own."}],"\n",["$","li",null,{"children":["The core used Dagster's own types at first. ",["$","$L14",null,{"href":"0041-capability-primitives-and-orchestrator-adapters.md","children":"ADR 0041"}]," replaced them with ",["$","code",null,{"children":"AssetSpec"}]," and made Dagster an adapter. The idea of assets stayed, so Airflow (",["$","$L14",null,{"href":"0123-airflow-as-a-second-orchestrator.md","children":"ADR 0123"}],") and DBOS (",["$","$L14",null,{"href":"0136-dbos-as-an-orchestrator-without-services.md","children":"ADR 0136"}],") run the same projects."]}],"\n",["$","li",null,{"children":"An orchestrator that thinks in tasks needs an adapter that turns assets into tasks."}],"\n"]}]
+18:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep the jobs."}]," Rejected for the reasons above."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Airflow or Prefect."}]," No comparison was recorded at the time. See the reasons above."]}],"\n"]}]
+1a:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0178-steps-on-threads-and-retries-that-can-help.md","children":"ADR 0178"}],": how a run executes its steps"]}],"\n"]}]
+1c:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1d:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1e:["$","$L27",null,{"children":["$","$24",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+26:true
+a:300
+28:null
+a:C
+8:"$undefined"
+25:"$undefined"
+1f:"$undefined"

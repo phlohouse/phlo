@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="242" viewBox="0 0 440 189.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A table with freshness_hours=(6, 24) warns after 6 hours and fails after 24</title>
+<rect x="0.75" y="0.75" width="438.5" height="188.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="32" font-size="14" fill="#eceef1" text-anchor="start" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">freshness_hours=(6, 24)</text>
+<rect x="20" y="78" width="100" height="42" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="70" y="103.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">fine</text>
+<rect x="120" y="78" width="180" height="42" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="210" y="103.76" font-size="14" fill="#f3c983" text-anchor="middle" font-weight="600">late: warn</text>
+<rect x="300" y="78" width="120" height="42" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="360" y="103.76" font-size="14" fill="#f7aaa3" text-anchor="middle" font-weight="600">too old: fail</text>
+<path d="M20 66 L20 134" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<text x="20" y="58" font-size="13" fill="#eceef1" text-anchor="start">06:00</text>
+<path d="M120 66 L120 134" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<text x="120" y="58" font-size="13" fill="#eceef1" text-anchor="middle">12:00</text>
+<path d="M300 66 L300 134" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<text x="300" y="58" font-size="13" fill="#eceef1" text-anchor="middle">06:00 next day</text>
+<circle cx="20" cy="142" r="7" fill="#5b93d6"/>
+<path d="M29 142 L418 142" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="420.0,142.0 410.0,147.5 410.0,136.5" fill="#aeb2ba"/>
+<text x="20" y="166" font-size="13" fill="#a9cdf8" text-anchor="start">last load</text>
+<text x="120" y="166" font-size="13" fill="#aeb2ba" text-anchor="middle">6 hours</text>
+<text x="300" y="166" font-size="13" fill="#aeb2ba" text-anchor="middle">24 hours</text>
+</svg>

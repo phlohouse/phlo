@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="392" viewBox="0 0 440 308" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>The files you write and the services that use them</title>
+<rect x="0.75" y="0.75" width="438.5" height="306.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#c9bbf7" text-anchor="start" font-weight="600">Your files</text>
+<rect x="20" y="46" width="184" height="38" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="112" y="69.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">data/events.csv</text>
+<rect x="20" y="94" width="184" height="38" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="112" y="117.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">ingestion/events.py</text>
+<rect x="20" y="142" width="184" height="38" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="112" y="165.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">schemas/csv.py</text>
+<text x="240" y="34" font-size="15" fill="#a9cdf8" text-anchor="start" font-weight="600">Services</text>
+<rect x="240" y="46" width="180" height="86" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="330" y="77.1" font-size="15" fill="#a9cdf8" text-anchor="middle" font-weight="600">Dagster</text>
+<text x="330" y="95.1" font-size="13" fill="#aeb2ba" text-anchor="middle">runs your code</text>
+<text x="330" y="112.1" font-size="13" fill="#aeb2ba" text-anchor="middle">and keeps the record</text>
+<path d="M204 65 L222 65 L222 89" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<path d="M204 113 L222 113 L222 89" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<path d="M204 161 L222 161 L222 89" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<path d="M222 89 L237 89" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="239.0,89.0 229.0,94.5 229.0,83.5" fill="#aeb2ba"/>
+<path d="M330 132 L330 161" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="330.0,163.0 324.5,153.0 335.5,153.0" fill="#aeb2ba"/>
+<rect x="240" y="164" width="180" height="52" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="330" y="186.26" font-size="14" fill="#a9cdf8" text-anchor="middle" font-weight="600">MinIO and Nessie</text>
+<text x="330" y="204.26" font-size="13" fill="#aeb2ba" text-anchor="middle">files, and the list of tables</text>
+<path d="M285 216 L285 245" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="285.0,247.0 279.5,237.0 290.5,237.0" fill="#aeb2ba"/>
+<path d="M375 216 L375 245" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="375.0,247.0 369.5,237.0 380.5,237.0" fill="#aeb2ba"/>
+<rect x="240" y="248" width="86" height="40" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="283" y="272.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Trino</text>
+<rect x="334" y="248" width="86" height="40" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="377" y="272.08" font-size="12" fill="#93dcb3" text-anchor="middle" font-weight="600">Observatory</text>
+<path d="M237 268 L207 268" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="205.0,268.0 215.0,262.5 215.0,273.5" fill="#aeb2ba"/>
+<text x="20" y="264" font-size="13" fill="#aeb2ba" text-anchor="start">you ask a question,</text>
+<text x="20" y="282" font-size="13" fill="#aeb2ba" text-anchor="start">and get rows back</text>
+</svg>

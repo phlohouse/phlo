@@ -1,0 +1,56 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[24110,["$4","$5","$c","$d","$e","$f","$10"],"Image"]
+15:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+16:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"CodeBlock"]
+17:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"Pre"]
+2c:"ViewportBoundary"
+2d:I[97367,["$4","$5"],"$2c"]
+2e:"MetadataBoundary"
+2f:I[97367,["$4","$5"],"$2e"]
+30:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#transactions-and-concurrent-writes","title":"Transactions and concurrent writes"},{"depth":2,"url":"#all-or-nothing","title":"All or nothing"},{"depth":2,"url":"#an-example-from-the-shop","title":"An example from the shop"},{"depth":2,"url":"#two-writers-at-once","title":"Two writers at once"},{"depth":2,"url":"#several-tables-at-once","title":"Several tables at once"},{"depth":2,"url":"#what-this-means-for-you","title":"What this means for you"},{"depth":2,"url":"#further-reading","title":"Further reading"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"transactions-and-concurrent-writes","children":"Transactions and concurrent writes"}],"\n",["$","p",null,{"children":["What does a person see when they read a table while a load is writing to it? And what happens when two loads write to the same table? In a lakehouse the answer to both is the ",["$","em",null,{"children":"commit"}],": the one moment at which a change becomes visible."]}],"\n",["$","p",null,{"children":["$","$L14",null,{"sizes":"(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 900px","alt":"A load writes new files while people still read version 7. At the commit the table switches to version 8 in one step, and people who read after that see version 8.","src":{"src":"/phlo/_next/static/media/reads-during-a-write.34b0hkruvmo_c.svg","width":560,"height":382,"blurWidth":0,"blurHeight":0},"className":"rounded-lg"}]}],"\n",["$","$L13",null,{"as":"h2","id":"all-or-nothing","children":"All or nothing"}],"\n",["$","p",null,{"children":"A load first writes its new files where nobody looks. Then it commits: it makes a new version of the table and moves the catalogue to it, in one step."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Before the commit, readers see the old rows."}],"\n",["$","li",null,{"children":"After it, they see the new rows."}],"\n",["$","li",null,{"children":"If the load fails halfway, there is no commit, and the table is as it was."}],"\n"]}],"\n",["$","p",null,{"children":["A change that happens completely or not at all is called ",["$","em",null,{"children":"atomic"}],". A query that has started keeps reading the version it started with, so its numbers agree with each other."]}],"\n",["$","$L13",null,{"as":"h2","id":"an-example-from-the-shop","children":"An example from the shop"}],"\n",["$","p",null,{"children":["The shop in the ",["$","$L15",null,{"href":"../learn/index.md","children":"course"}]," loads 44 items for 17 March, and one of them has a quantity of -1. How many of the 44 are in the table after that load?"]}],"\n",["$","p",null,{"children":["None. The 43 good ones are not there either, and ",["$","code",null,{"children":"phlo why"}]," says so in its last line:"]}],"\n",["$","$L16",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"<svg viewBox=\"0 0 24 24\"><path d=\"M 6,1 C 4.354992,1 3,2.354992 3,4 v 16 c 0,1.645008 1.354992,3 3,3 h 12 c 1.645008,0 3,-1.354992 3,-3 V 8 7 A 1.0001,1.0001 0 0 0 20.707031,6.2929687 l -5,-5 A 1.0001,1.0001 0 0 0 15,1 h -1 z m 0,2 h 7 v 3 c 0,1.645008 1.354992,3 3,3 h 3 v 11 c 0,0.564129 -0.435871,1 -1,1 H 6 C 5.4358712,21 5,20.564129 5,20 V 4 C 5,3.4358712 5.4358712,3 6,3 Z M 15,3.4140625 18.585937,7 H 16 C 15.435871,7 15,6.5641288 15,6 Z\" fill=\"currentColor\" /></svg>","children":["$","$L17",null,{"children":["$","code",null,{"children":[["$","span",null,{"className":"line","children":["$","span",null,{"children":"Cause   ... 1 of 44 rows failed:"}]}],"\n",["$","span",null,{"className":"line","children":["$","span",null,{"children":"        quantity is not more than 0"}]}],"\n","$L18","\n","$L19"]}]}]}],"\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n","$L24","\n","$L25","\n","$L26","\n","$L27"]}]}],["$L28","$L29"],"$L2a"]}],"p":"$@2b","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"concepts/transactions-and-concurrent-writes","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L2d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L2f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$30",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@31","v":null,"s":"$a"}},"u":"$@32","b":"-C7plmew1CHVIBcXg8JqO"}
+33:I[97367,["$4","$5"],"OutletBoundary"]
+18:["$","span",null,{"className":"line","children":["$","span",null,{"children":"Effect  no table commit was recorded"}]}]
+19:["$","span",null,{"className":"line","children":["$","span",null,{"children":"        in this run"}]}]
+1a:["$","p",null,{"children":"That is easier to work with than 43 rows. The table has all of 16 March and nothing of 17 March, so every day in it is complete. After the shop has corrected the row, you load the day again and all 44 arrive at once. There is nothing to clean up first."}]
+1b:["$","$L13",null,{"as":"h2","id":"two-writers-at-once","children":"Two writers at once"}]
+1c:["$","p",null,{"children":"Say two loads both start from version 7. The first commits version 8. The second then finds that version 7 is no longer the newest, so its commit is refused."}]
+1d:["$","p",null,{"children":"Phlo handles that for you. It reads the table again, and repeats the write on top of version 8. Adding and updating rows can be repeated safely, because each load only touches its own keys. A load that replaces the whole table is not repeated, since it would remove what the other one has just written. It fails instead, and you decide."}]
+1e:["$","p",null,{"children":["Checking for a conflict at the end, instead of locking the table at the start, is called ",["$","em",null,{"children":"optimistic concurrency"}],". It works well when conflicts are rare."]}]
+1f:["$","$L13",null,{"as":"h2","id":"several-tables-at-once","children":"Several tables at once"}]
+20:["$","p",null,{"children":"Normally each table has its own commit. If a run writes three tables, someone may see the first new and the other two old."}]
+21:["$","p",null,{"children":["When tables have to change together, use ",["$","$L15",null,{"href":"write-audit-publish.md","children":"write-audit-publish"}],". It publishes all tables of a run in one step. It needs the ",["$","code",null,{"children":"lake"}]," stack."]}]
+22:["$","$L13",null,{"as":"h2","id":"what-this-means-for-you","children":"What this means for you"}]
+23:["$","ul",null,{"children":["\n",["$","li",null,{"children":"You do not need to load at night to keep people out of the way."}],"\n",["$","li",null,{"children":["You can load several days at once with ",["$","code",null,{"children":"phlo backfill --parallel"}]," on Dagster."]}],"\n",["$","li",null,{"children":"Use Phlo for all writes to a table. Two different programs that write to the same table can conflict in ways that neither expects."}],"\n"]}]
+24:["$","$L13",null,{"as":"h2","id":"further-reading","children":"Further reading"}]
+25:["$","p",null,{"children":[["$","em",null,{"children":"Designing Data-Intensive Applications"}]," by Martin Kleppmann and Chris Riccomini explains transactions, and which kinds of mistake each kind of database still allows."]}]
+26:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+27:["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L15",null,{"href":"retries-without-duplicates.md","children":"Retries without duplicates"}]}],"\n",["$","li",null,{"children":["$","$L15",null,{"href":"files-and-table-formats.md","children":"Files and table formats"}]}],"\n"]}]
+28:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+29:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+2a:["$","$L33",null,{"children":["$","$30",null,{"name":"Next.MetadataOutlet","children":"$@34"}]}]
+32:true
+a:300
+34:null
+a:C
+8:"$undefined"
+31:"$undefined"
+2b:"$undefined"

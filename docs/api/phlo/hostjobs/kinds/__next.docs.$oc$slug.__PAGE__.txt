@@ -1,0 +1,511 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+c3:"ViewportBoundary"
+c4:I[97367,["$4","$5"],"$c3"]
+c5:"MetadataBoundary"
+c6:I[97367,["$4","$5"],"$c5"]
+c7:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#constants","title":"Constants"},{"depth":1,"url":"#it-deletes-files-that-a-backup-may-be-copying","title":"It deletes files that a backup may be copying."},{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#functions","title":"Functions"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/hostjobs","children":"hostjobs"}]," / kinds"]}],"\n",["$","p",null,{"children":"The commands a page may ask the host to run, and what each may be told."}],"\n",["$","$L14",null,{"as":"h2","id":"constants","children":"Constants"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Name"}],["$","th",null,{"children":"Type"}],["$","th",null,{"children":"Value"}],["$","th",null,{"children":"Description"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"kinds","children":["$","code",null,{"children":"KINDS"}]}]}],["$","td",null,{"children":["$","code",null,{"children":"dict[str, HostJobKind]"}]}],["$","td",null,{"children":"`{"}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"kind.name: kind"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"for kind in ("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"name=\"services.restart\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Restart services\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"details=Services,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"restart\", *_chosen(details), \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"name=\"services.stop\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Stop services\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"details=Services,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"stop\", *_chosen(details), \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"refuses=lambda root, details: pages.why_not_stop(root, details.services),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"name=\"services.start.chosen\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Start services\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"details=Services,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"command=_start,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"name=\"alerts.on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Turn alerts on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"details=AlertAddress,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"[\"alerts\", \"on\", \"--stdin\", \"--json\"], secret_input=details.url.get_secret_value()"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":["$L15","$L16","$L17","$L18"]}],"$L19","$L1a","$L1b","$L1c","$L1d","$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31","$L32","$L33","$L34","$L35","$L36","$L37","$L38","$L39","$L3a","$L3b","$L3c","$L3d","$L3e","$L3f","$L40","$L41","$L42","$L43","$L44","$L45","$L46","$L47","$L48","$L49","$L4a","$L4b","$L4c","$L4d","$L4e","$L4f","$L50","$L51","$L52","$L53","$L54","$L55","$L56","$L57","$L58","$L59","$L5a","$L5b","$L5c","$L5d","$L5e","$L5f","$L60","$L61","$L62","$L63","$L64","$L65","$L66","$L67","$L68","$L69","$L6a","$L6b","$L6c","$L6d","$L6e","$L6f","$L70","$L71","$L72","$L73","$L74","$L75","$L76","$L77","$L78","$L79","$L7a","$L7b","$L7c","$L7d","$L7e","$L7f","$L80","$L81","$L82","$L83","$L84","$L85","$L86","$L87","$L88","$L89","$L8a","$L8b","$L8c","$L8d","$L8e","$L8f","$L90","$L91","$L92","$L93","$L94","$L95","$L96","$L97","$L98","$L99","$L9a","$L9b","$L9c","$L9d","$L9e","$L9f","$La0","$La1","$La2","$La3","$La4","$La5","$La6","$La7","$La8","$La9","$Laa","$Lab","$Lac","$Lad","$Lae","$Laf","$Lb0","$Lb1","$Lb2","$Lb3","$Lb4","$Lb5","$Lb6","$Lb7","$Lb8"]}]]}]}],"\n","$Lb9","\n","$Lba","\n","$Lbb","\n","$Lbc","\n","$Lbd","\n","$Lbe"]}]}],["$Lbf","$Lc0"],"$Lc1"]}],"p":"$@c2","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/hostjobs/kinds","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$Lc4",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$Lc6",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$c7",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@c8","v":null,"s":"$a"}},"u":"$@c9","b":"-C7plmew1CHVIBcXg8JqO"}
+d4:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","td",null,{"children":"),"}]
+16:["$","td",null,{}]
+17:["$","td",null,{}]
+18:["$","td",null,{}]
+19:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1a:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1b:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"alerts.off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1c:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Turn alerts off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1d:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1e:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"alerts\", \"off\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1f:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+20:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+21:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"alerts.test\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+22:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Send a test alert\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+23:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+24:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"alerts\", \"test\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+25:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+26:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+27:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+28:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"changes.try\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+29:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Try a change on a copy\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2a:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATry,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2b:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2c:["$","tr",null,{"children":[["$","td",null,{"children":"[\"try\", \"run\", details.model, \"--change\", details.change, \"--json\"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2d:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2e:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2f:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+30:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+31:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+32:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"changes.live\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+33:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Put a change live\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+34:["$","tr",null,{"children":[["$","td",null,{"children":"details=AChange,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+35:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"change\", \"live\", details.change, \"--yes\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+36:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+37:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+38:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+39:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"changes.undo\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3a:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Undo a change\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3b:["$","tr",null,{"children":[["$","td",null,{"children":"details=AChange,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3c:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"change\", \"undo\", details.change, \"--yes\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3d:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3e:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3f:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+40:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tries.discard\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+41:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Delete a try's copy\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+42:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATryName,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+43:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"try\", \"discard\", details.name, \"--yes\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+44:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+45:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+46:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+47:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+48:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+49:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at the backups\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4a:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4b:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"status\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4c:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4d:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4e:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4f:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+50:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.create\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+51:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Back up the lakehouse\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+52:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+53:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"create\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+54:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+55:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+56:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.check\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+57:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Check a backup\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+58:["$","tr",null,{"children":[["$","td",null,{"children":"details=ABackup,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+59:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"backup\", \"verify\", details.backup, \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5a:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5b:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5c:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5d:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.restore\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5e:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Go back to a backup\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5f:["$","tr",null,{"children":[["$","td",null,{"children":"details=ARestore,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+60:["$","tr",null,{"children":[["$","td",null,{"children":"command=_restore,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+61:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+62:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+63:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.table\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+64:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Get one table from a backup\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+65:["$","tr",null,{"children":[["$","td",null,{"children":"details=ARestoredTable,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+66:["$","tr",null,{"children":[["$","td",null,{"children":"command=_restore_table,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+67:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+68:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+69:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.schedule.on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6a:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Back up on a schedule\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6b:["$","tr",null,{"children":[["$","td",null,{"children":"details=ABackupSchedule,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6c:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6d:["$","tr",null,{"children":[["$","td",null,{"children":"["}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6e:["$","tr",null,{"children":[["$","td",null,{"children":"*(\"backup\", \"schedule\", \"enable\", \"--cron\", details.cron),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6f:["$","tr",null,{"children":[["$","td",null,{"children":"*(\"--keep-days\", str(details.keep_days), \"--json\"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+70:["$","tr",null,{"children":[["$","td",null,{"children":"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+71:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+72:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+73:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+74:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.schedule.off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+75:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Stop backing up on a schedule\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+76:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+77:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"schedule\", \"disable\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+78:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+79:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7a:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.remote.on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7b:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Send backups to a bucket\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7c:["$","tr",null,{"children":[["$","td",null,{"children":"details=ABucket,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7d:["$","tr",null,{"children":[["$","td",null,{"children":"command=_bucket,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7e:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7f:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+80:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.remote.off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+81:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Keep backups here only\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+82:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+83:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"remote\", \"off\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+84:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+85:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+86:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+87:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at the tools\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+88:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+89:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"services\", \"tools\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8a:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8b:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8c:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8d:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8e:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.add.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8f:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at what adding a tool changes\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+90:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+91:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"add\", details.name, \"--check\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+92:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+93:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+94:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+95:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+96:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.remove.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+97:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at what removing a tool changes\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+98:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+99:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9a:["$","tr",null,{"children":[["$","td",null,{"children":"[\"services\", \"remove\", details.name, \"--check\", \"--json\"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9b:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9c:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9d:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9e:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9f:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a0:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.add\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a1:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Add a tool\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a2:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a3:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"add\", details.name, \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a4:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a5:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a6:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.remove\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a7:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Remove a tool\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a8:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a9:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+aa:["$","tr",null,{"children":[["$","td",null,{"children":"[\"services\", \"remove\", details.name, \"--yes\", \"--json\"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ab:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ac:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ad:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ae:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"storage.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+af:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at what takes up space\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b0:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b1:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"storage\", \"show\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b2:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b3:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b4:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b5:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b6:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"storage.tidy\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b7:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Tidy tables\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b8:["$","tr",null,{"children":[["$","td",null,{"children":"details=TablesToTidy,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b9:["$","$L14",null,{"as":"h1","id":"it-deletes-files-that-a-backup-may-be-copying","children":"It deletes files that a backup may be copying."}]
+ca:T1a2f,command=_tidy,
+),
+HostJobKind(
+name="moves.look",
+title="Look at the stacks",
+details=Nothing,
+command=lambda _details: Command(["migrate", "stacks", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="moves.go",
+title="Move to another stack",
+details=AMove,
+command=_move,
+),
+HostJobKind(
+name="moves.undo",
+title="Go back to the stack before",
+details=Nothing,
+command=lambda _details: Command(["migrate", "stack", "--undo", "--yes", "--json"]),
+),
+HostJobKind(
+name="secrets.look",
+title="Look at the passwords and keys",
+details=Nothing,
+command=lambda _details: Command(["secrets", "list", "--details", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="secrets.swap",
+title="Swap passwords for new ones",
+details=SecretNames,
+command=lambda details: Command(
+["secrets", "rotate", *details.names, "--yes", "--json"]
+),
+),
+HostJobKind(
+name="secrets.swap.undo",
+title="Put the old passwords back",
+details=Nothing,
+command=lambda _details: Command(["secrets", "rotate", "--rollback", "--json"]),
+),
+HostJobKind(
+name="secrets.set",
+title="Save a key",
+details=ASecretValue,
+command=lambda details: Command(
+["secrets", "set", details.name, "--stdin", "--apply", "--json"],
+secret_input=details.value.get_secret_value(),
+),
+),
+HostJobKind(
+name="secrets.remove",
+title="Remove a key",
+details=ASecret,
+command=lambda details: Command(
+["secrets", "unset", details.name, "--yes", "--apply", "--json"]
+),
+),
+HostJobKind(
+name="secrets.encrypt",
+title="Encrypt the passwords",
+details=Nothing,
+command=lambda _details: Command(["secrets", "encrypt", "--json"]),
+),
+HostJobKind(
+name="settings.look",
+title="Look at the settings",
+details=Nothing,
+command=lambda _details: Command(["settings", "list", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="settings.set.look",
+title="Look at what new settings change",
+details=SettingChanges,
+command=lambda details: Command(
+["settings", "set", *details.changes, "--check", "--json"]
+),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="settings.set",
+title="Change settings",
+details=SettingChanges,
+command=lambda details: Command(["settings", "set", *details.changes, "--json"]),
+),
+HostJobKind(
+name="access.change",
+title="Change who may do what",
+details=AccessSql,
+command=_access,
+own_route=True,
+),
+HostJobKind(
+name="upgrades.look",
+title="Look at the upgrades",
+details=Nothing,
+command=lambda _details: Command(["upgrade", "status", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="upgrades.plan",
+title="Look for a newer phlo",
+details=ARelease,
+command=lambda details: Command(
+["upgrade", "plan", *(["--to", details.to] if details.to else []), "--json"]
+),
+),
+HostJobKind(
+name="upgrades.apply",
+title="Upgrade phlo",
+details=AnUpgrade,
+command=lambda details: Command(["upgrade", "apply", details.token, "--json"]),
+),
+HostJobKind(
+name="upgrades.rollback",
+title="Go back to the phlo before",
+details=AnUpgrade,
+command=lambda details: Command(
+["upgrade", "rollback", details.token, "--confirm", details.token, "--json"]
+),
+),
+HostJobKind(
+name="runs.log",
+title="Show what a run said",
+details=ARun,
+command=lambda details: Command(["logs", "--run", details.run, "--no-color"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.diff",
+title="Compare a run with the last good one",
+details=ARun,
+command=lambda details: Command(["logs", "--run", details.run, "--diff", "--no-color"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.debug",
+title="Show everything a run said",
+details=ARun,
+command=lambda details: Command(
+["logs", "--run", details.run, "--verbose", "--no-color"]
+),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.again",
+title="Build an asset again",
+details=ALoad,
+command=_build_again,
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="tries.show",
+title="Show a try again",
+details=ATryName,
+command=lambda details: Command(["try", "inspect", details.name]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.why",
+title="Say why something failed",
+details=ASubject,
+command=lambda details: Command(["why", details.subject, "--no-color"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="changes.show",
+title="Show a change",
+details=AChange,
+command=lambda details: Command(["change", "show", details.change]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="models.try",
+title="Try a model on a copy",
+details=AModel,
+command=lambda details: Command(["try", "run", details.model]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="exports.deliver",
+title="Send an exported file again",
+details=AnAsset,
+command=lambda details: Command(["exports", "deliver", details.asset]),
+prints=True,
+),
+HostJobKind(
+name="storage.clear",
+title="Delete what nothing uses",
+details=AStoragePlace,
+command=lambda details: Command(["storage", "clear", details.place, "--yes"]),
+prints=True,
+),
+HostJobKind(
+name="secrets.show",
+title="Show a password",
+details=ASecret,
+command=lambda details: Command(["secrets", "get", details.name]),
+alone=False,
+prints=True,
+only_here=True,
+private=True,
+),
+HostJobKind(
+name="connect.show",
+title="Show how to connect, with passwords",
+details=AClient,
+command=lambda details: Command(["connect", details.client, "--show-secrets"]),
+alone=False,
+prints=True,
+only_here=True,
+private=True,
+),
+HostJobKind(
+name="terminal.on",
+title="Turn on terminals",
+details=Nothing,
+command=lambda _details: Command(["settings", "set", "terminal.enabled=true"]),
+prints=True,
+only_here=True,
+),
+HostJobKind(
+name="secrets.vaults",
+title="Say how to use a vault",
+details=Nothing,
+command=lambda _details: Command(["secrets", "use", "--help"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="services.ports",
+title="Show the ports",
+details=Nothing,
+command=lambda _details: Command(["services", "ports"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="sources.search",
+title="Look for packages that add sources",
+details=Nothing,
+command=lambda _details: Command(["plugin", "search", "ingestion"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="sign_in.plan",
+title="Plan sign-in",
+details=Nothing,
+command=lambda _details: Command(
+["services", "upgrade", "--auth", "--output", _SIGN_IN_PLAN]
+),
+prints=True,
+),
+HostJobKind(
+name="sign_in.apply",
+title="Add sign-in",
+details=AReviewedPlan,
+command=lambda details: Command(
+[
+*("services", "upgrade", "--auth"),
+*("--apply", _SIGN_IN_PLAN, "--confirm", details.token),
+]
+),
+prints=True,
+),
+HostJobKind(
+name="services.start",
+title="Start the lakehouse",
+details=Nothing,
+command=lambda _details: Command(["services", "start"]),
+prints=True,
+),
+HostJobKind(
+name="upgrades.packages",
+title="Upgrade phlo",
+details=Nothing,
+command=lambda _details: Command(["upgrade", "packages", "--json"]),
+),
+)
+}` |  |ba:["$","p",null,{"children":"$ca"}]
+bb:["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}]
+bc:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/UnknownHostJob","children":"UnknownHostJob"}]," — Someone asked for work that is not on the list, or with details that do not fit."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/Services","children":"Services"}]," — Which services; at least one, because all of them would take the page away too."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ATool","children":"ATool"}]," — A tool someone may add or remove: the name of a service or of a group of them."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AlertAddress","children":"AlertAddress"}]," — Where alerts go. It holds a password or is one, so it is a secret."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ATry","children":"ATry"}]," — A model to try with a change in it, on a copy of the lake."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AChange","children":"AChange"}]," — A change made in Observatory."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ATryName","children":"ATryName"}]," — A try that exists."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/Nothing","children":"Nothing"}]," — For what needs no details."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ABackup","children":"ABackup"}]," — A backup that exists."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ARestore","children":"ARestore"}]," — A backup to go back to, and whether to keep a backup of what is there now."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ARestoredTable","children":"ARestoredTable"}]," — A table to bring back from a backup, in its place or under another name beside it."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ABackupSchedule","children":"ABackupSchedule"}]," — When backups are made by themselves, and for how long they are kept."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ABucket","children":"ABucket"}]," — Where a copy of every backup goes."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AMove","children":"AMove"}]," — A move to another stack, and what someone accepted before it."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ARelease","children":"ARelease"}]," — A phlo release to upgrade to, or none for the newest."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AnUpgrade","children":"AnUpgrade"}]," — An upgrade that was planned."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/SecretNames","children":"SecretNames"}]," — Passwords that phlo made, to swap for new ones."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ASecret","children":"ASecret"}]," — A key of one's own."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ASecretValue","children":"ASecretValue"}]," — A key of one's own, and what it is from now on."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AccessSql","children":"AccessSql"}]," — Statements that change who may do what, who wrote them, and why."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/SettingChanges","children":"SettingChanges"}]," — New settings, each written as ",["$","code",null,{"children":"phlo settings set"}]," takes it."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/TablesToTidy","children":"TablesToTidy"}]," — Tables to tidy, and how old a version must be to go."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ARun","children":"ARun"}]," — A run: its id, or the start of it."]}],"\n","$Lcb","\n","$Lcc","\n","$Lcd","\n","$Lce","\n","$Lcf","\n","$Ld0","\n","$Ld1","\n","$Ld2","\n","$Ld3","\n"]}]
+bd:["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}]
+be:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/kind_of","children":"kind_of"}]," — The entry with this name."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/checked","children":"checked"}]," — The entry with this name and its details, once they fit."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/shown","children":"shown"}]," — The details as they may be kept and shown: a secret says only that it was there."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/written","children":"written"}]," — The details with their secrets, for the request that the host deletes on reading."]}],"\n"]}]
+bf:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+c0:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+c1:["$","$Ld4",null,{"children":["$","$c7",null,{"name":"Next.MetadataOutlet","children":"$@d5"}]}]
+c9:true
+a:300
+cb:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ASubject","children":"ASubject"}]," — An asset or a run to explain."]}]
+cc:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AnAsset","children":"AnAsset"}]," — An asset of the project."]}]
+cd:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/ALoad","children":"ALoad"}]," — An asset to build again, for one partition of it where it has any."]}]
+ce:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AClient","children":"AClient"}]," — A program that connects to the lakehouse, as ",["$","code",null,{"children":"phlo connect"}]," names it."]}]
+cf:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AModel","children":"AModel"}]," — A model as the project's files have it now."]}]
+d0:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AStoragePlace","children":"AStoragePlace"}]," — Something beside the tables that takes up space, as ",["$","code",null,{"children":"phlo storage show"}]," names it."]}]
+d1:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/AReviewedPlan","children":"AReviewedPlan"}]," — The plan for sign-in that someone read, by the token that was printed with it."]}]
+d2:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/Command","children":"Command"}]," — What to run after ",["$","code",null,{"children":"phlo"}],". A secret goes in on standard input, never as an argument."]}]
+d3:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/kinds/HostJobKind","children":"HostJobKind"}]," — One entry of the list."]}]
+d5:null
+a:C
+8:"$undefined"
+c8:"$undefined"
+c2:"$undefined"

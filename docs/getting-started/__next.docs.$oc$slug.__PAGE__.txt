@@ -1,0 +1,35 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+17:"ViewportBoundary"
+18:I[97367,["$4","$5"],"$17"]
+19:"MetadataBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#where-to-start","title":"Where to start"},{"depth":2,"url":"#pick-your-way-in","title":"Pick your way in"},{"depth":2,"url":"#what-each-part-of-these-docs-is-for","title":"What each part of these docs is for"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"where-to-start","children":"Where to start"}],"\n",["$","p",null,{"children":"Phlo collects data from many places into tables that you can query with SQL. You write short Python functions and SQL files. Phlo runs them, checks the rows, and keeps the tables."}],"\n",["$","$L13",null,{"as":"h2","id":"pick-your-way-in","children":"Pick your way in"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"If you"}],["$","th",null,{"children":"Start with"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":"have not built data pipelines before"}],["$","td",null,{"children":[["$","$L14",null,{"href":"../learn/index.md","children":"The course"}],". It starts from an empty folder and explains each idea where you need it. You do not need to read anything else first, and you do not need Docker."]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"have built them before, and want to see how Phlo works"}],["$","td",null,{"children":[["$","$L14",null,{"href":"install.md","children":"Install Phlo"}],", then ",["$","$L14",null,{"href":"first-pipeline.md","children":"try it in ten minutes"}],". You need Docker."]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"know Phlo, and have a job to do"}],["$","td",null,{"children":[["$","$L14",null,{"href":"../guides/index.md","children":"The how-to guides"}],". Each one does one job."]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"let a coding agent write the code"}],["$","td",null,{"children":["$","$L14",null,{"href":"coding-agents.md","children":"Use Phlo with coding agents"}]}]]}]]}]]}]}],"\n",["$","p",null,{"children":"You do not need both the course and the ten-minute try. They teach the same first steps, with different projects."}],"\n",["$","$L13",null,{"as":"h2","id":"what-each-part-of-these-docs-is-for","children":"What each part of these docs is for"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Part"}],["$","th",null,{"children":"What it is"}],["$","th",null,{"children":"How to read it"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","$L14",null,{"href":"../learn/index.md","children":"Course"}]}],["$","td",null,{"children":"Six chapters that build one project, an online shop. The data is made for you."}],["$","td",null,{"children":"In order, and type along"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","$L14",null,{"href":"../guides/index.md","children":"How-to guides"}]}],["$","td",null,{"children":"The steps for one job, such as loading from an API, in your own project"}],["$","td",null,{"children":"Only the one you need"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","$L14",null,{"href":"../concepts/how-phlo-works.md","children":"Concepts"}]}],["$","td",null,{"children":"One idea of data engineering per page, and how Phlo does it. There is nothing to type."}],["$","td",null,{"children":"When you want to know why"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","$L14",null,{"href":"../reference/cli.md","children":"Reference"}]}],["$","td",null,{"children":"Every command, setting and argument"}],["$","td",null,{"children":"To look something up"}]]}]]}]]}]}],"\n",["$","p",null,{"children":["If you want to change Phlo itself, start with the ",["$","$L14",null,{"href":"../contributing/engineering-map.md","children":"engineering map"}]," and the ",["$","$L14",null,{"href":"../architecture/index.md","children":"decisions behind it"}],"."]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]],"$L15"]}],"p":"$@16","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"getting-started","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L18",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1a",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1b",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1c","v":null,"s":"$a"}},"u":"$@1d","b":"-C7plmew1CHVIBcXg8JqO"}
+1e:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","$L1e",null,{"children":["$","$1b",null,{"name":"Next.MetadataOutlet","children":"$@1f"}]}]
+1d:true
+a:300
+1f:null
+a:C
+8:"$undefined"
+1c:"$undefined"
+16:"$undefined"

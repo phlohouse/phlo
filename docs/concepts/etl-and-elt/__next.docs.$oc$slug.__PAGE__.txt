@@ -1,0 +1,53 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[24110,["$4","$5","$c","$d","$e","$f","$10"],"Image"]
+15:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+16:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"CodeBlock"]
+28:"ViewportBoundary"
+29:I[97367,["$4","$5"],"$28"]
+2a:"MetadataBoundary"
+2b:I[97367,["$4","$5"],"$2a"]
+2c:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#etl-and-elt","title":"ETL and ELT"},{"depth":2,"url":"#etl-change-it-first","title":"ETL: change it first"},{"depth":2,"url":"#elt-store-it-first","title":"ELT: store it first"},{"depth":2,"url":"#an-example-from-the-shop","title":"An example from the shop"},{"depth":2,"url":"#some-changes-still-come-first","title":"Some changes still come first"},{"depth":2,"url":"#how-phlo-does-it","title":"How Phlo does it"},{"depth":2,"url":"#reverse-etl","title":"Reverse ETL"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"etl-and-elt","children":"ETL and ELT"}],"\n",["$","p",null,{"children":["Data has to be fetched (",["$","em",null,{"children":"extract"}],"), changed into a useful shape (",["$","em",null,{"children":"transform"}],") and stored (",["$","em",null,{"children":"load"}],"). ETL and ELT are the same three words in a different order, and the order decides what you can still fix later."]}],"\n",["$","p",null,{"children":["$","$L14",null,{"sizes":"(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 900px","alt":"ETL changes data between the source and the useful table, so what it throws away is gone. ELT stores a raw table first and builds the useful table from it with SQL, as often as needed.","src":{"src":"/phlo/_next/static/media/etl-and-elt.1u09jp--7uif8.svg","width":560,"height":484,"blurWidth":0,"blurHeight":0},"className":"rounded-lg"}]}],"\n",["$","$L13",null,{"as":"h2","id":"etl-change-it-first","children":"ETL: change it first"}],"\n",["$","p",null,{"children":"A program fetches the data, cleans it, and stores only the result. This was normal when storage was expensive."}],"\n",["$","p",null,{"children":"The trouble comes later. Someone asks for a column you left out, or you find a mistake in the cleaning. The original is gone, and the source may not have it any more."}],"\n",["$","$L13",null,{"as":"h2","id":"elt-store-it-first","children":"ELT: store it first"}],"\n",["$","p",null,{"children":"Store the data as it came, then build useful tables from it with SQL. Storage is cheap, and query engines are quick enough to do the work."}],"\n",["$","p",null,{"children":"When the rules change, you change the SQL and build the table again from the raw rows. Nothing has to be fetched a second time."}],"\n",["$","$L13",null,{"as":"h2","id":"an-example-from-the-shop","children":"An example from the shop"}],"\n",["$","p",null,{"children":["On 4 March, the shop in the ",["$","$L15",null,{"href":"../learn/index.md","children":"course"}]," sells for 999.50. A week later the owner says that orders which were sent back should not count."]}],"\n",["$","p",null,{"children":[["$","strong",null,{"children":"With ETL"}],", the program added up the day before it stored it. The table has one row: 4 March, 999.50. How much of that came back? The table cannot say. You have to fetch the old orders again, if the shop still has them."]}],"\n",["$","p",null,{"children":[["$","strong",null,{"children":"With ELT"}],", the orders themselves are there, each with its status. You add one line to the model, ",["$","code",null,{"children":"where not returned"}],", and build it again:"]}],"\n",["$","$L16",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"<svg viewBox=\"0 0 24 24\"><path d=\"M 6,1 C 4.354992,1 3,2.354992 3,4 v 16 c 0,1.645008 1.354992,3 3,3 h 12 c 1.645008,0 3,-1.354992 3,-3 V 8 7 A 1.0001,1.0001 0 0 0 20.707031,6.2929687 l -5,-5 A 1.0001,1.0001 0 0 0 15,1 h -1 z m 0,2 h 7 v 3 c 0,1.645008 1.354992,3 3,3 h 3 v 11 c 0,0.564129 -0.435871,1 -1,1 H 6 C 5.4358712,21 5,20.564129 5,20 V 4 C 5,3.4358712 5.4358712,3 6,3 Z M 15,3.4140625 18.585937,7 H 16 C 15.435871,7 15,6.5641288 15,6 Z\" fill=\"currentColor\" /></svg>","children":"$L17"}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23"]}]}],["$L24","$L25"],"$L26"]}],"p":"$@27","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"concepts/etl-and-elt","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L29",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L2b",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2c",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2d","v":null,"s":"$a"}},"u":"$@2e","b":"-C7plmew1CHVIBcXg8JqO"}
+2f:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"Pre"]
+30:I[97367,["$4","$5"],"OutletBoundary"]
+17:["$","$L2f",null,{"children":["$","code",null,{"children":[["$","span",null,{"className":"line","children":["$","span",null,{"children":"sold_on     before  after"}]}],"\n",["$","span",null,{"className":"line","children":["$","span",null,{"children":"2025-03-04  999.50  774.50"}]}]]}]}]
+18:["$","p",null,{"children":"Every other day is corrected in the same run, and the shop's database was not asked for anything."}]
+19:["$","$L13",null,{"as":"h2","id":"some-changes-still-come-first","children":"Some changes still come first"}]
+1a:["$","p",null,{"children":"A few things should happen before the data is stored:"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Personal data you do not need."}]," Once it is stored, it is in the files, the old versions and the backups. Remove it on the way in. See ",["$","$L15",null,{"href":"privacy-and-access.md","children":"Privacy and access"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Rows that cannot be right."}]," See ",["$","$L15",null,{"href":"data-quality.md","children":"Data quality"}],"."]}],"\n"]}]
+1c:["$","$L13",null,{"as":"h2","id":"how-phlo-does-it","children":"How Phlo does it"}]
+1d:["$","p",null,{"children":"Phlo follows ELT, and does those two on the way in."}]
+1e:["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Step"}],["$","th",null,{"children":"In Phlo"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":"Extract and load"}],["$","td",null,{"children":["A function with ",["$","code",null,{"children":"@phlo.ingest"}],", which fills a table such as ",["$","code",null,{"children":"raw.orders"}]]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Before the write"}],["$","td",null,{"children":[["$","code",null,{"children":"validation_schema"}]," checks each row, and ",["$","code",null,{"children":"pii"}]," hashes or drops personal data"]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Transform"}],["$","td",null,{"children":"A SQL model, run by dbt or Phlo Transform"}]]}]]}]]}]}]
+1f:["$","p",null,{"children":"Keep the function small. It fetches rows and hands them over. If you find yourself joining and adding up in Python, that part probably belongs in a SQL model, where you can build it again without calling the source."}]
+20:["$","$L13",null,{"as":"h2","id":"reverse-etl","children":"Reverse ETL"}]
+21:["$","p",null,{"children":["Sometimes the finished table has to go back to a tool that people work in, such as a customer system or a partner's database. This is called reverse ETL. In Phlo it is an ",["$","$L15",null,{"href":"../guides/export-files.md#4-store-the-passwords-of-the-destinations","children":"export"}],"."]}]
+22:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+23:["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L15",null,{"href":"../guides/ingest-data.md","children":"Write a load in Python"}]}],"\n",["$","li",null,{"children":["$","$L15",null,{"href":"../guides/transform-with-dbt.md","children":"Transform with dbt"}]}],"\n",["$","li",null,{"children":[["$","$L15",null,{"href":"bronze-silver-and-gold.md","children":"Bronze, silver and gold"}]," for how to arrange the tables"]}],"\n"]}]
+24:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+25:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+26:["$","$L30",null,{"children":["$","$2c",null,{"name":"Next.MetadataOutlet","children":"$@31"}]}]
+2e:true
+a:300
+31:null
+a:C
+8:"$undefined"
+2d:"$undefined"
+27:"$undefined"

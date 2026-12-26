@@ -1,0 +1,41 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0196-one-table-comes-out-of-a-backup-that-is-open-beside-the-project","title":"ADR 0196: One table comes out of a backup that is open beside the project"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0196-one-table-comes-out-of-a-backup-that-is-open-beside-the-project","children":"ADR 0196: One table comes out of a backup that is open beside the project"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-26)"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo restore --table"}],", ",["$","code",null,{"children":"phlo backup tables"}]," and the Backups page."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"A backup could only be put back whole. Somebody who lost one table had to give up everything that happened since in all others. The table is in the backup, but not as a file with its name: it is spread over a database dump that holds the catalogue and an archive of the object store, in a layout that each table store has for itself."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The backup is opened beside the project."}]," Its databases and volumes go into new ones, under a Compose project of its own without published ports, or into a folder with processes on free ports, and containers for the tools that only run in one. The table store then reads the table as it reads any other. It is removed afterwards, also after a failure."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["The table moves through ",["$","code",null,{"children":"TableTransferStore"}]]}]," (",["$","$L14",null,{"href":"0181-table-stores-hand-over-tables.md","children":"ADR 0181"}],"): exported from the copy, imported in the project, and compared column by column. Nothing in this knows a store by name. Delta and ClickHouse got the contract too."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Services say that they hold tables"}]," with the label ",["$","code",null,{"children":"phlo.backup.tables"}],". Only those start, so a copy needs no web pages and no query engine."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The project keeps running."}]," The import is one change to one table, like a load."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The copy cannot reach what is in use."}]," It gets no name or option of a volume or network of the project, and phlo refuses to start it when one of its volumes is not its own. The project lends files that the backup does not have, such as models, to read only."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A backup lists its tables"}],", so that a person can choose one without opening it. When they cannot be read, the backup is made without the list."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A store says when its tables are elsewhere"}]," with ",["$","code",null,{"children":"OutsideTableStore"}],". Opening a backup would then show the tables of now, and phlo would report a restore that changed nothing."]}],"\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0196-one-table-comes-out-of-a-backup-that-is-open-beside-the-project","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"-C7plmew1CHVIBcXg8JqO"}
+24:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":"The whole backup is unpacked for one table, which takes its time and its space."}],"\n",["$","li",null,{"children":"Loads from after the backup still count as done. phlo says so, and does not decide which to run again."}],"\n",["$","li",null,{"children":"The copy runs on the images of now, so a backup from an old version opens as a whole restore of it would."}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Read the files in the archive directly."}]," It needs no copy, but a reader for each store and catalogue that keeps up with their formats."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Export every table to Parquet with each backup."}]," It makes restoring one table easy, and every backup about twice as large and slow."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Restore everything elsewhere and let the person copy the table."}]," That is what this does, without the person."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1b:["$","$L24",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@25"}]}]
+23:true
+a:300
+25:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"

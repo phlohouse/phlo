@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0167-one-family-of-decorators-for-each-stage-with-policies-as-arguments","title":"ADR 0167: One family of decorators for each stage, with policies as arguments"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0167-one-family-of-decorators-for-each-stage-with-policies-as-arguments","children":"ADR 0167: One family of decorators for each stage, with policies as arguments"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: November 2025 (first decorators), May 2026 (families)"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/20","children":"#20"}]," (2025-11-20); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/512","children":"#512"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/513","children":"#513"}]," (2026-05-18); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1714","children":"#1714"}]," (2026-12-23)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["At first a project had one decorator for a load and one for a check, ",["$","code",null,{"children":"@phlo_ingestion"}]," and ",["$","code",null,{"children":"@phlo_quality"}],". Both were tied to one library, dlt and Pandera. A second way to load, with Sling, needed a decorator of its own, and there was no pattern for its name."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Each stage has one family, and the provider is the last part of the name"}],": ",["$","code",null,{"children":"phlo.ingest.dlt"}],", ",["$","code",null,{"children":"phlo.ingest.sling"}],", ",["$","code",null,{"children":"phlo.quality.pandera"}],". The package of a provider adds its own name to the family."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Stages without a choice of provider have one decorator"}],": ",["$","code",null,{"children":"phlo.publish"}],", ",["$","code",null,{"children":"phlo.observe"}],", ",["$","code",null,{"children":"phlo.contract"}],", ",["$","code",null,{"children":"phlo.access"}]," and ",["$","code",null,{"children":"phlo.export"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A policy is an argument and not another decorator."}]," Examples are ",["$","code",null,{"children":"on_schema_change"}],", ",["$","code",null,{"children":"pii"}],", ",["$","code",null,{"children":"retention"}],", ",["$","code",null,{"children":"approve"}]," and ",["$","code",null,{"children":"rejected_rows"}],". A load then says everything about itself in one place."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Every provider understands a policy in the same way."}]," One that cannot carry it out refuses it, and does not ignore it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A decorator that does nothing is removed."}]," ",["$","code",null,{"children":"phlo.transform.sql"}]," never ran its SQL and was removed in #1714. The earlier ones went under ",["$","$L14",null,{"href":"0065-deprecation-and-removal-schedule.md","children":"ADR 0065"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"To change the provider of a load, change the last part of the name and the arguments that belong to that provider."}],"\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0167-one-decorator-family-for-each-stage","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":"A new policy has to be built for each provider that can carry it out."}]
+16:["$","li",null,{"children":"Signatures get long."}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"One decorator for each library"}],", as in ",["$","code",null,{"children":"@phlo_ingestion"}],". Replaced in #512."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A decorator for each policy, stacked on the load."}]," No discussion is recorded. ",["$","code",null,{"children":"retention"}]," and ",["$","code",null,{"children":"approve"}]," were both built as arguments (",["$","$L14",null,{"href":"0083-opt-in-data-retention.md","children":"ADR 0083"}],", ",["$","$L14",null,{"href":"0093-approval-before-publish.md","children":"ADR 0093"}],")."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L14",null,{"href":"../../reference/python-api.md","children":"Python API"}]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

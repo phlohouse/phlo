@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0170-one-stream-of-events-for-logs-metrics-and-traces-and-monitoring-tools-as-add-ons","title":"ADR 0170: One stream of events for logs, metrics and traces, and monitoring tools as add-ons"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0170-one-stream-of-events-for-logs-metrics-and-traces-and-monitoring-tools-as-add-ons","children":"ADR 0170: One stream of events for logs, metrics and traces, and monitoring tools as add-ons"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (back-filled 2026-12-24). Amends ",["$","$L14",null,{"href":"0040-centralized-logging-layer.md","children":"ADR 0040"}],"."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: March and September 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/278","children":"#278"}]," (2026-03-07); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/282","children":"#282"}],", ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/283","children":"#283"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/285","children":"#285"}]," (2026-03-08, OpenTelemetry and ClickStack); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/286","children":"#286"}]," (2026-03-08, ",["$","code",null,{"children":"phlo-metrics"}]," moved into the core); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/962","children":"#962"}]," (2026-09-22, ",["$","code",null,{"children":"phlo-observe"}],"); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1448","children":"#1448"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1451","children":"#1451"}]," (2026-12-10)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Phlo sent logs, hook events, metrics and OpenTelemetry data along separate paths. #962 describes the effect: the same operation had different names in each, and the parts could not be matched with certainty."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo-observe"}]," is the one event layer."]}]," A log line, a metric and the start or end of a step are all events with the same identifiers for the run, the asset and the attempt."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The other forms are made from those events"}],": the readable output in the terminal, the run history and what is sent with OpenTelemetry."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo-observe"}]," knows nothing about Phlo."]}]," It is a separate project. What a run or a load is stays in Phlo."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Telemetry never stops a run."}]," If a receiver is down, the work goes on."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A monitoring tool is a package."}]," ClickStack is the one that is supported, because logs, metrics and traces are in one place. Prometheus, Loki and Grafana still exist as preview packages."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Observatory finds logs and links through a capability"}],", ",["$","code",null,{"children":"monitoring_source"}],", so it is not tied to one tool."]}],"\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0170-one-event-stream-for-telemetry","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":"One identifier leads from a failed run to its log lines and its traces."}],"\n",["$","li",null,{"children":["Phlo works without any monitoring tool, because the run history is its own (",["$","$L14",null,{"href":"0114-run-journal-and-run-tree.md","children":"ADR 0114"}],")."]}],"\n",["$","li",null,{"children":["Evidence for audits is separate and strict. It does not go through this stream (",["$","$L14",null,{"href":"0048-blessed-run-evidence-composition.md","children":"ADR 0048"}],")."]}],"\n",["$","li",null,{"children":["A change to the shape of events needs a release of ",["$","code",null,{"children":"phlo-observe"}]," first."]}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep separate paths."}]," Rejected in #962."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Prometheus, Loki and Grafana as the standard set."}]," That is three tools to run and to connect."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"../../concepts/observability.md","children":"Observability"}]," and ",["$","$L14",null,{"href":"../../guides/add-observability.md","children":"Add observability"}]]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

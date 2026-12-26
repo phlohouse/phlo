@@ -1,0 +1,42 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1e:"ViewportBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"MetadataBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0148-backups-and-upgrades-from-a-page","title":"ADR 0148: Backups and upgrades from a page"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0148-backups-and-upgrades-from-a-page","children":"ADR 0148: Backups and upgrades from a page"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-23)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.hostjobs"}],", ",["$","code",null,{"children":"/api/v1/host-looks"}],", ",["$","code",null,{"children":"phlo backup status"}],", ",["$","code",null,{"children":"phlo backup remote"}],", ",["$","code",null,{"children":"phlo restore --keep-current"}],", ",["$","code",null,{"children":"phlo upgrade status"}],", how backups, restores and upgrades wait for services, and Observatory's Backups and Upgrades pages."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":[["$","$L14",null,{"href":"0146-a-helper-on-the-host.md","children":"ADR 0146"}]," lets a page ask the host to change something. A page about backups or upgrades must first show how things are. The answer is on the host: the backup files, the scheduler, the packages. The API runs in a container and cannot see them."]}],"\n",["$","p",null,{"children":"A lakehouse with a service that was already broken had a second problem. A restore put all data back, then reported a failure and left everything stopped, because that one service did not start."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A page can ask the host to look."}]," A look is an entry of ",["$","code",null,{"children":"phlo.hostjobs.kinds"}]," that only reads. It runs beside other jobs, changes nothing, and is not in the job list. The helper keeps the last answer, and the API returns it with its age. A page can show the last answer when the helper is not running, and says how old it is."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["A look is the command's own ",["$","code",null,{"children":"--json"}]," answer."]}]," ",["$","code",null,{"children":"phlo backup status --json"}]," and ",["$","code",null,{"children":"phlo upgrade status --json"}]," hold what the pages show."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Looking for a newer Phlo happens when someone asks."}]," No page contacts a package index by itself."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An upgrade can only apply the plan that was shown."}]," The page sends the plan's code. If the project changed since, the upgrade refuses."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A service is waited for if it answered before."}]," This holds for a backup and an upgrade. A restore waits for the others for one minute. A service that was broken before does not make the work fail. The result names it. Going back to the release before is done once its files and data are back. A service that then stays down is named."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A copy to a bucket is tried before it is turned on."}]," ",["$","code",null,{"children":"phlo backup remote on"}]," writes, reads and deletes a small file. If that fails, or if a lock was asked for and the bucket has none, nothing changes."]}],"\n","$L15","\n"]}],"\n","$L16","\n","$L17","\n","$L18","\n","$L19"]}]}],["$L1a","$L1b"],"$L1c"]}],"p":"$@1d","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0148-backups-and-upgrades-from-a-page","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L21",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$22",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@23","v":null,"s":"$a"}},"u":"$@24","b":"-C7plmew1CHVIBcXg8JqO"}
+25:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"Going back can keep today's data."}]," ",["$","code",null,{"children":"phlo restore --keep-current"}]," makes a backup first and checks it. If that backup is damaged, nothing is replaced. The page always offers it."]}]
+16:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Only administrators can look, because the answer holds paths and the names of buckets."}],"\n",["$","li",null,{"children":"An upgrade takes the API and Observatory offline. The helper goes on, and the page finds the job again."}],"\n",["$","li",null,{"children":"A stack without containers has no backup or upgrade command. The pages say so, and how to copy the project's folder."}],"\n"]}]
+18:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Mount the backups in the API's container."}]," Rejected: a fault in the API would then give away every backup, with the passwords in it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Look for a newer Phlo once a day."}]," Rejected: a lakehouse should not contact the internet unless someone asks."]}],"\n"]}]
+1a:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1b:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1c:["$","$L25",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]
+24:true
+a:300
+26:null
+a:C
+8:"$undefined"
+23:"$undefined"
+1d:"$undefined"

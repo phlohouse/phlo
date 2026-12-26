@@ -1,0 +1,44 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+20:"ViewportBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"MetadataBoundary"
+23:I[97367,["$4","$5"],"$22"]
+24:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0127-the-observatory-reads-any-orchestrator-through-a-read-model","title":"ADR 0127: The Observatory reads any orchestrator through a read model"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0127-the-observatory-reads-any-orchestrator-through-a-read-model","children":"ADR 0127: The Observatory reads any orchestrator through a read model"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-17)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Builds on ",["$","$L14",null,{"href":"0123-airflow-as-a-second-orchestrator.md","children":"ADR 0123"}]," (Airflow as a second orchestrator) and ",["$","$L14",null,{"href":"0124-write-audit-publish-on-airflow.md","children":"ADR 0124"}]," (Write-Audit-Publish on Airflow)."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["phlo-api read the Observatory's assets, jobs, runs, schedules, partitions, check history and run logs from Dagster's GraphQL API, and launched, retried and cancelled runs through it. On a project that runs on Airflow every data page failed with \"Dagster is unavailable\"; only the Query page and notebooks worked. Generated stacks also asserted the environment-pinned ref/tag contract only when services named ",["$","code",null,{"children":"dagster"}]," and ",["$","code",null,{"children":"dagster-daemon"}]," were present, so Observatory actions stayed off on Airflow."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["A new capability family, ",["$","code",null,{"children":"orchestrator_read_model"}],"."]}]," An orchestrator adapter declares one ",["$","code",null,{"children":"OrchestratorReadModel"}]," (",["$","code",null,{"children":"phlo.capabilities.orchestrator_reads"}],"): neutral records for assets, materializations, runs, run events, step logs, jobs, schedules, check executions and partitions, and the actions launch, retry, cancel and schedule on/off. It names the features it implements; phlo-api answers HTTP 501 for a feature an orchestrator lacks."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"phlo-api uses the active orchestrator's read model when it has one."}]," It converts the neutral records into the same internal shapes the Dagster path produces, so every view, scope check and contract is shared. With no read model (Dagster today) the GraphQL path is unchanged."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Airflow's read model uses its REST API v2 and the descriptors phlo stores in Airflow."}]," Each asset's Airflow ",["$","code",null,{"children":"Asset"}]," carries a ",["$","code",null,{"children":"phlo"}]," descriptor in ",["$","code",null,{"children":"extra"}]," (key, group, kinds, deps, metadata, checks, partitions, freshness, DAG); each write's metadata, partition and ref go on the asset event; in-band check results are an XCom of the materialize task, pushed before a failing check fails it. A phlo run id is ",["$","code",null,{"children":"<dag_id>~<dag_run_id>"}],". Cancel marks the run failed with a \"Cancelled by phlo\" note (shown as cancelled); retry clears only failed tasks and is refused for WAP batches, which are retried with a new ","$L15","; a schedule is the DAG's pause flag. A launch must select every asset of its DAG, because an Airflow run always runs all of them."]}],"\n","$L16","\n","$L17","\n"]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b"]}]}],["$L1c","$L1d"],"$L1e"]}],"p":"$@1f","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0127-observatory-on-any-orchestrator","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L21",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L23",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$24",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@25","v":null,"s":"$a"}},"u":"$@26","b":"-C7plmew1CHVIBcXg8JqO"}
+27:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"phlo materialize"}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Adapters declare the ref/tag contract."}]," ",["$","code",null,{"children":"OrchestratorAdapterPlugin.run_ref_tag_services()"}]," names the services that together keep each run's ",["$","code",null,{"children":"phlo/ref"}]," tag; ",["$","code",null,{"children":"phlo services init"}]," asserts the contract when the stack runs all of them. ",["$","code",null,{"children":"code_location()"}]," names the location ",["$","code",null,{"children":"phlo services init"}]," writes as an environment's ",["$","code",null,{"children":"dagster_location"}],"."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"Refusals start nothing, so they can be retried."}]," An orchestrator refusal, a missing feature, a stale materialization plan or a run or schedule in the wrong state is a ",["$","code",null,{"children":"MutationDeferred"}],": the idempotency journal no longer records an unknown outcome that blocked further actions on that asset, run or schedule."]}]
+18:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":"The Observatory's data pages and actions work on Airflow; Dagster keeps its existing behaviour."}],"\n",["$","li",null,{"children":["phlo-airflow no longer needs Apache Airflow to be imported by phlo-api: the runtime is the ",["$","code",null,{"children":"phlo-airflow[runtime]"}]," extra, and phlo-api gains an ",["$","code",null,{"children":"airflow"}]," extra."]}],"\n",["$","li",null,{"children":"A rebuild-downstream materialization spanning several Airflow DAGs is refused (no single job runs it)."}],"\n",["$","li",null,{"children":"Airflow keeps no logs or check history beyond its own retention."}],"\n"]}]
+1a:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Translate Airflow into Dagster's GraphQL shapes inside phlo-airflow."}]," Rejected: it would tie every orchestrator to one vendor's schema."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Read assets from the project's code in phlo-api."}]," Rejected: phlo-api would need every workflow's dependencies; Airflow already holds what it parsed."]}],"\n"]}]
+1c:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1d:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1e:["$","$L27",null,{"children":["$","$24",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+26:true
+a:300
+28:null
+a:C
+8:"$undefined"
+25:"$undefined"
+1f:"$undefined"

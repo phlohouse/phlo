@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0176-a-write-never-changes-the-columns-of-a-table-silently-and-history-can-be-loaded-twice","title":"ADR 0176: A write never changes the columns of a table silently, and history can be loaded twice"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0176-a-write-never-changes-the-columns-of-a-table-silently-and-history-can-be-loaded-twice","children":"ADR 0176: A write never changes the columns of a table silently, and history can be loaded twice"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October 2026"}],"\n",["$","li",null,{"children":["Evidence: issues ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/issues/1065","children":"#1065"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/issues/1066","children":"#1066"}],"; ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1075","children":"#1075"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1077","children":"#1077"}]," (2026-10-08); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1137","children":"#1137"}]," (2026-10-19)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"A load could bring columns that the table did not have. A merge then dropped them and stored the rest, and only a warning in the log said so."}],"\n",["$","p",null,{"children":"Some sources publish numbered versions that must all be kept, such as corrected documents. Appending them stores a version twice when a load is repeated. Merging them loses the older ones."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The table store checks the columns before it writes anything."}]," ",["$","code",null,{"children":"schema_policy"}]," says what may happen."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["The default is ",["$","code",null,{"children":"strict"}]]}],": a column too many is an error."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"additive"}]," adds new columns"]}]," that may be empty, in the same commit as the rows. ",["$","strong",null,{"children":[["$","code",null,{"children":"drop_extra"}]," leaves them out"]}],", because the project asked for it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An existing column is never changed by a load."}]," That takes a migration."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"merge_strategy=\"history\""}]," keeps every version."]}]," A version that is there already is skipped. The same version with other contents is refused, and nothing of that load is stored."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A table with rows in it becomes a history table only after a check"}]," of all its rows."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":["A source that adds a column stops the load until someone decides. The option ",["$","code",null,{"children":"on_schema_change"}]," lets a load decide beforehand (",["$","$L14",null,{"href":"0077-source-schema-change-policy.md","children":"ADR 0077"}],")."]}],"\n",["$","li",null,{"children":"A history load can be repeated as often as needed."}],"\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0176-a-write-never-changes-a-schema-silently","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":"The versions of one load have to fit in memory."}]
+16:["$","li",null,{"children":"The promise holds while only history loads write to the table."}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Drop the columns and warn."}]," The old behaviour, rejected in #1065. It is still possible with ",["$","code",null,{"children":"drop_extra"}],", when a project asks for it."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"../../guides/evolve-a-schema.md","children":"Evolve a schema"}]," and ",["$","$L14",null,{"href":"0132-change-tracking-merge-policy.md","children":"ADR 0132"}]]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

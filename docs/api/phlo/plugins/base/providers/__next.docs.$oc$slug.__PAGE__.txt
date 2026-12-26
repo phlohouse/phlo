@@ -1,0 +1,63 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+33:"ViewportBoundary"
+34:I[97367,["$4","$5"],"$33"]
+35:"MetadataBoundary"
+36:I[97367,["$4","$5"],"$35"]
+37:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#classes","title":"Classes"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/plugins","children":"plugins"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/plugins/base","children":"base"}]," / providers"]}],"\n",["$","p",null,{"children":"Provider plugin classes."}],"\n",["$","p",null,{"children":"This module defines plugin types that provide asset and resource specifications."}],"\n",["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AssetProviderPlugin","children":"AssetProviderPlugin"}]," — Base class for capability plugins that provide asset specs."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ResourceProviderPlugin","children":"ResourceProviderPlugin"}]," — Base class for plugins that provide resource specs."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AlertDestinationSpec","children":"AlertDestinationSpec"}]," — Alert destination capability: delivers alerts to the URLs it recognises."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AlertSinkSpec","children":"AlertSinkSpec"}]," — Alert sink capability (for example PagerDuty/Slack manager)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AlertSourceSpec","children":"AlertSourceSpec"}]," — Alert source capability: reports conditions only its plugin can observe."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ApiBackendSpec","children":"ApiBackendSpec"}]," — API/backend capability (for example Hasura, PostgREST, custom graph API)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AssetCheckSpec","children":"AssetCheckSpec"}]," — Check spec for assets, with optional execution function."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AssetSpec","children":"AssetSpec"}]," — Orchestrator-agnostic asset specification."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AuthenticationProviderSpec","children":"AuthenticationProviderSpec"}]," — Authentication provider capability."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/AuthorizationPolicyBackendSpec","children":"AuthorizationPolicyBackendSpec"}]," — Authorization policy backend capability (PDP for access control)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/CatalogScannerSpec","children":"CatalogScannerSpec"}]," — Catalog scanner capability for metadata sync and table discovery."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/CatalogSpec","children":"CatalogSpec"}]," — Catalog capability (for example Nessie, Hive Metastore, Glue)."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ConnectClientSpec","children":"ConnectClientSpec"}]," — A tool ",["$","code",null,{"children":"phlo connect"}]," can explain how to connect."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ConnectEndpointSpec","children":"ConnectEndpointSpec"}]," — A way into the stack for tools outside it (",["$","code",null,{"children":"phlo connect"}],")."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ConnectionTypeSpec","children":"ConnectionTypeSpec"}]," — Connection type capability: one ","$L15"," of ","$L16"," connection (","$L17",", ...)."]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n","$L24","\n","$L25","\n","$L26","\n","$L27","\n","$L28","\n","$L29","\n","$L2a","\n","$L2b","\n","$L2c","\n","$L2d","\n","$L2e","\n"]}]]}]}],["$L2f","$L30"],"$L31"]}],"p":"$@32","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/plugins/base/providers","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L34",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L36",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$37",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@38","v":null,"s":"$a"}},"u":"$@39","b":"-C7plmew1CHVIBcXg8JqO"}
+3a:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"type"}]
+16:["$","code",null,{"children":"phlo.yaml"}]
+17:["$","code",null,{"children":"snowflake"}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/DataMigrationSourceSpec","children":"DataMigrationSourceSpec"}]," — Data migration source adapter capability (registered provider)."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/EventSourceSpec","children":"EventSourceSpec"}]," — An observable part of an environment that feeds ",["$","code",null,{"children":"/v1/events"}],"."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ExportDestinationSpec","children":"ExportDestinationSpec"}]," — Export destination capability: delivers export sets to the URLs it recognises."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/GovernanceBackendSpec","children":"GovernanceBackendSpec"}]," — Governance backend capability (for example Trino RBAC, Ranger, OPA)."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/LineageSinkSpec","children":"LineageSinkSpec"}]," — Lineage sink capability (for example OpenLineage, graph store)."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/MaintenanceExecutorSpec","children":"MaintenanceExecutorSpec"}]," — Provider for ref-aware table maintenance execution."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/MaintenanceReadModelSpec","children":"MaintenanceReadModelSpec"}]," — Maintenance and observability read-model capability."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/MetadataCatalogSpec","children":"MetadataCatalogSpec"}]," — Metadata catalog capability (for example OpenMetadata)."]}]
+20:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ModelProviderSpec","children":"ModelProviderSpec"}]," — Model provider capability: one ",["$","code",null,{"children":"assistant.provider"}]," of ",["$","code",null,{"children":"phlo.yaml"}]," (",["$","code",null,{"children":"own"}],", ...)."]}]
+21:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/MonitoringSourceSpec","children":"MonitoringSourceSpec"}]," — A monitoring tool that is part of the project."]}]
+22:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ObjectStoreSpec","children":"ObjectStoreSpec"}]," — Object storage capability (for example MinIO, RustFS, S3)."]}]
+23:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ObservabilityBackendSpec","children":"ObservabilityBackendSpec"}]," — Observability backend capability (metrics, logs, dashboards, alerts)."]}]
+24:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/PublishTargetSpec","children":"PublishTargetSpec"}]," — Publish target capability (for example Postgres marts, warehouse export sink)."]}]
+25:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/QualityBackendSpec","children":"QualityBackendSpec"}]," — Quality backend capability used by quality checks."]}]
+26:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/QueryEngineSpec","children":"QueryEngineSpec"}]," — Query engine capability (for example Trino, Spark SQL, DuckDB)."]}]
+27:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ReadOnlyQuerySpec","children":"ReadOnlyQuerySpec"}]," — A query engine's read-only, environment-scoped SQL path (named like its engine)."]}]
+28:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/ResourceSpec","children":"ResourceSpec"}]," — Resource definitions to register with the orchestrator adapter."]}]
+29:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/SchemaMigrationSpec","children":"SchemaMigrationSpec"}]," — Schema migration capability (registered provider)."]}]
+2a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/SecretBackendSpec","children":"SecretBackendSpec"}]," — Secret backend capability: keeps a project's secrets in a secret manager."]}]
+2b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/SemanticSinkSpec","children":"SemanticSinkSpec"}]," — A BI tool that takes the project's semantic models as its own datasets."]}]
+2c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/SqlWriteSpec","children":"SqlWriteSpec"}]," — A query engine's path for the changes a person writes in SQL (named like its engine)."]}]
+2d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/TableStoreSpec","children":"TableStoreSpec"}]," — Table store capability (for example Iceberg, Delta, Hudi)."]}]
+2e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/plugins/base/providers/Plugin","children":"Plugin"}]," — Base class for all Phlo plugins."]}]
+2f:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+30:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+31:["$","$L3a",null,{"children":["$","$37",null,{"name":"Next.MetadataOutlet","children":"$@3b"}]}]
+39:true
+a:300
+3b:null
+a:C
+8:"$undefined"
+38:"$undefined"
+32:"$undefined"

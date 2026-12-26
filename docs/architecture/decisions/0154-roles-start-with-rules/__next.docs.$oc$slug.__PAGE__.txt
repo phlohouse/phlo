@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0154-roles-start-with-rules","title":"ADR 0154: Roles start with rules"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0154-roles-start-with-rules","children":"ADR 0154: Roles start with rules"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (2026-12-24). Amends ",["$","$L14",null,{"href":"0047-v1-production-trust-and-readiness.md","children":"ADR 0047"}],", section 3."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.rbac.starting_rules"}],", the ",["$","code",null,{"children":"policies.yaml"}]," that Phlo writes, and the scope check of the API."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Observatory lets an administrator give someone a role such as viewer or operator. In a new lakehouse only the admin role had rules, so the other roles allowed nothing. The person could sign in and then every page refused them, until somebody learned the rule format and wrote rules by hand."}],"\n",["$","p",null,{"children":["Two more things stood in the way. Some routes also ask for a scope such as ",["$","code",null,{"children":"lakehouse:operate"}],". No sign-in service gives such a scope by itself, and only the admin role counted for one, so an operator could not start a load even when the rules allowed it. And ",["$","code",null,{"children":"phlo authz plan"}]," and ",["$","code",null,{"children":"sync"}]," refused the rules that Phlo itself wrote, because they name routes and not tables."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo writes starting rules for viewer, analyst, developer and operator."}]," They go in the same file as the rules of the first administrator, and only when Phlo wrote that file. The reference says what each role may do."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A role is no use until somebody gives it."}]," The rules give nobody a role. Only administrators reach the lakehouse's computer, its settings, its passwords and who has access."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What somebody removed stays removed."}]," Phlo adds the rules when the file has none of them. After that it adds only what a new environment needs. A role that has other rules, or that ",["$","code",null,{"children":"roles.yaml"}]," lists, is left alone."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Scopes limit tokens, and rules limit people."}]," A token that names a scope of Phlo can do no more than that scope. For everyone else, a role counts for every scope but ",["$","code",null,{"children":"admin"}]," while the project's rules are in force. The rules then decide each request, as they already did. Without rules in force, a role counts for no scope."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A rule about the API is not for the other services."}]," ",["$","code",null,{"children":"phlo authz"}]," passes by a rule whose pattern names what a route is for, such as ",["$","code",null,{"children":"env=sandbox"}],". No table has such a name."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n"]}],"\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0154-roles-start-with-rules","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":["In a project where groups of the sign-in service are called ",["$","code",null,{"children":"viewers"}],", ",["$","code",null,{"children":"analysts"}],", ",["$","code",null,{"children":"developers"}]," or ",["$","code",null,{"children":"operators"}],", their members can work as soon as the rules are there. Until now they could sign in and do nothing."]}]
+16:["$","li",null,{"children":"A token with a scope of Phlo no longer gets more from the admin role of its owner."}]
+17:["$","li",null,{"children":["Someone who removes every starting rule has to list the roles in ",["$","code",null,{"children":"roles.yaml"}],". Otherwise Phlo cannot tell that from a file that never had them."]}]
+18:["$","li",null,{"children":"The service role still starts with nothing, because what a program needs differs each time."}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Leave it to the user."}]," Rejected: a role with a name that allows nothing looks broken."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Ask during ",["$","code",null,{"children":"phlo init"}],"."]}]," Rejected: most people do not have others to give a role to yet."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep the rules in the code and out of the file."}]," Rejected: people could then not see or change what a role allows."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

@@ -1,0 +1,41 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1d:"ViewportBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"MetadataBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0189-say-when-the-lakehouses-computer-runs-short","title":"ADR 0189: Say when the lakehouse's computer runs short"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0189-say-when-the-lakehouses-computer-runs-short","children":"ADR 0189: Say when the lakehouse's computer runs short"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (2026-12-25). Amends point 9 of ",["$","$L14",null,{"href":"0146-a-helper-on-the-host.md","children":"ADR 0146"}],"."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.hostjobs"}],", ",["$","code",null,{"children":"phlo.alerts"}],", ",["$","code",null,{"children":"/api/v1/host-health"}],", Observatory's System health page, and the disk on its Storage page."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Observatory showed the memory and processor of each service, and nothing about the computer as a whole. A lakehouse that runs out of memory or disk stops in ways that look like something else: the system ends a query engine, or a load fails halfway."}],"\n",["$","p",null,{"children":"There can be two machines. Docker on a Mac runs in a virtual machine with its own memory and disk, and that is the one that usually fills up first. The API cannot tell either of them: in a container it sees the containers' machine, and without containers it sees the computer."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The helper on the host reads the computer"}],", because only it always runs there. It uses ",["$","code",null,{"children":"psutil"}],", which reads Linux, macOS and Windows the same way."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A running container of the project tells about the containers' machine."}]," The helper asks it for ",["$","code",null,{"children":"/proc"}]," and ",["$","code",null,{"children":"df"}],", which works for every container tool and needs no container of its own."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The boot ID of the kernel says whether there are two machines."}]," The same ID means the containers share the computer, and it is shown once. This needs no knowledge of Docker Desktop, Colima or Podman."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What cannot be read is \"Not known\"."}]," If no container can answer, the page says how large the containers' machine is, and not how full."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo decides when little is left, in one place."}]," It takes a share and an amount, because a tenth of a large disk is still plenty. Pages, the menu, Storage and alerts all use that answer."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A busy processor is no emergency."}]," It is marked after half an hour, on the page only."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The helper reads every five minutes even if nobody looks."}]," Without that there would be no history and no warning. It still reads every ten seconds while someone looks."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Alerts read what the helper wrote."}]," The orchestrator that sends them often runs in a container, where it would see the wrong machine. An answer older than 15 minutes counts as none."]}],"\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18"]}]}],["$L19","$L1a"],"$L1b"]}],"p":"$@1c","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0189-say-when-the-computer-runs-short","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1e",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$21",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@22","v":null,"s":"$a"}},"u":"$@23","b":"-C7plmew1CHVIBcXg8JqO"}
+24:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":["Without the helper (",["$","code",null,{"children":"helper: false"}],") there are no numbers and no such alerts."]}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"psutil"}]," is a dependency of phlo. Only the helper loads it."]}],"\n",["$","li",null,{"children":"If the computer itself stops, nothing here says so. A heartbeat outside it does."}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["Read ",["$","code",null,{"children":"/proc"}]," in the API."]}]," Rejected: on a Mac that is the virtual machine, and nothing would say so."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Ask Docker how much memory it has."}]," It says how large the machine is and not how full. It is used only when no container can answer."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Add Prometheus and its node exporter."}]," Rejected: two more services, for a project that wants one page. ClickStack is there for people who want more."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Let people set the limits."}]," Left out until somebody needs it."]}],"\n"]}]
+19:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1a:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1b:["$","$L24",null,{"children":["$","$21",null,{"name":"Next.MetadataOutlet","children":"$@25"}]}]
+23:true
+a:300
+25:null
+a:C
+8:"$undefined"
+22:"$undefined"
+1c:"$undefined"

@@ -1,0 +1,52 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+28:"ViewportBoundary"
+29:I[97367,["$4","$5"],"$28"]
+2a:"MetadataBoundary"
+2b:I[97367,["$4","$5"],"$2a"]
+2c:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#constants","title":"Constants"},{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#functions","title":"Functions"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/hostjobs","children":"hostjobs"}]," / usage"]}],"\n",["$","p",null,{"children":"How each service and the computer are doing, now and over the last day, for their pages."}],"\n",["$","p",null,{"children":"Only the host can see this, and asking costs it a second or two of work. So the\nAPI leaves a mark when someone looks, and the helper reads them every few seconds\nfor as long as someone does. Otherwise it reads them every five minutes, so that\nthe pages can show how the last day went, and alerts can say when little is left."}],"\n",["$","$L14",null,{"as":"h2","id":"constants","children":"Constants"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Name"}],["$","th",null,{"children":"Type"}],["$","th",null,{"children":"Value"}],["$","th",null,{"children":"Description"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"slot","children":["$","code",null,{"children":"SLOT"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"timedelta(minutes=30)"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"unknown","children":["$","code",null,{"children":"UNKNOWN"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"\"phlo cannot tell whether other computers can open it.\""}]}],["$","td",null,{}]]}]]}]]}]}],"\n",["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/ServiceUsage","children":"ServiceUsage"}]," — One service as the host sees it."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/Usage","children":"Usage"}]," — Every service at one moment."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/ServicePoint","children":"ServicePoint"}]," — One service over half an hour: its worst state and the most it used."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/MachinePoint","children":"MachinePoint"}]," — One machine over half an hour: the most it used, and the least that was left."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/Watch","children":"Watch"}]," — Reads services and machines often while someone looks, and now and then for the history."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/Processors","children":"Processors"}]," — How busy each group of processes was between one reading and the next."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/Process","children":"Process"}]," — One process, and the group it belongs to."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/ContainerActivity","children":"ContainerActivity"}]," — A runtime that can say what a project's containers did."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/ContainerUsage","children":"ContainerUsage"}]," — A runtime that can say what its containers use of the machine."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/ServiceDiscovery","children":"ServiceDiscovery"}]," — Discovers and manages service definitions."]}],"\n"]}],"\n",["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/someone_looks","children":"someone_looks"}]," — Leave the mark that has the helper read the services."]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n"]}]]}]}],["$L24","$L25"],"$L26"]}],"p":"$@27","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/hostjobs/usage","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L29",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L2b",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2c",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2d","v":null,"s":"$a"}},"u":"$@2e","b":"-C7plmew1CHVIBcXg8JqO"}
+2f:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/last_seen","children":"last_seen"}]," — What the helper saw last."]}]
+16:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/seen_now","children":"seen_now"}]," — What the helper sees at present, or None when it does not say so in time."]}]
+17:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/last_day","children":"last_day"}]," — How each service did over the last 24 hours. A half hour nobody read is left out."]}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/machines_last_day","children":"machines_last_day"}]," — How each machine did over the last 24 hours. A half hour nobody read is left out."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/service_usage","children":"service_usage"}]," — Each service is a process with a group of its own; what the group uses, it uses."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/runs_without_containers","children":"runs_without_containers"}]," — Whether the project's services are processes on this machine, not containers."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/list_processes","children":"list_processes"}]," — Every process of this computer."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/service_processes","children":"service_processes"}]," — The services that were started as processes here, and whether each still runs."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/why_others_can","children":"why_others_can"}]," — Why someone at another computer may be able to open it, or None when nobody can."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/select_project_container_backend","children":"select_project_container_backend"}]," — Select backend using CLI override, environment, then phlo.yaml infrastructure config."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/service_states","children":"service_states"}]," — One state per service: the worst of its containers."]}]
+20:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/get_project_name","children":"get_project_name"}]," — Get the project name for Docker Compose."]}]
+21:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/get_logger","children":"get_logger"}]," — Return a structlog logger, configuring logging on first use."]}]
+22:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/read_native_state","children":"read_native_state"}]," — The services that were started as processes; empty when none were."]}]
+23:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/hostjobs/usage/stopped_processes","children":"stopped_processes"}]," — The services someone stopped, and whose process or container is gone, until they start."]}]
+24:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+25:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+26:["$","$L2f",null,{"children":["$","$2c",null,{"name":"Next.MetadataOutlet","children":"$@30"}]}]
+2e:true
+a:300
+30:null
+a:C
+8:"$undefined"
+2d:"$undefined"
+27:"$undefined"

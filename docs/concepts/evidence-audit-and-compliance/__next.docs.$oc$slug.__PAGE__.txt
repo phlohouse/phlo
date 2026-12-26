@@ -1,0 +1,44 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+15:I[24110,["$4","$5","$c","$d","$e","$f","$10"],"Image"]
+16:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"CodeBlock"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#evidence-audit-and-compliance","title":"Evidence, audit, and compliance"},{"depth":2,"url":"#run-records","title":"Run records"},{"depth":2,"url":"#the-audit-log","title":"The audit log"},{"depth":2,"url":"#evidence-packs","title":"Evidence packs"},{"depth":2,"url":"#regulated-mode","title":"Regulated mode"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"evidence-audit-and-compliance","children":"Evidence, audit, and compliance"}],"\n",["$","p",null,{"children":"Sooner or later somebody asks what happened to the data. Phlo keeps three kinds of record that answer different questions."}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Question"}],["$","th",null,{"children":"Record"}],["$","th",null,{"children":"Where to look"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":"What did this run do?"}],["$","td",null,{"children":"Run records"}],["$","td",null,{"children":[["$","code",null,{"children":"phlo logs --run"}],", or the run's page in Observatory"]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Who changed something, and when?"}],["$","td",null,{"children":"The audit log"}],["$","td",null,{"children":["$","code",null,{"children":"phlo audit query --since 7d"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Can you prove that to someone outside?"}],["$","td",null,{"children":"An evidence pack"}],["$","td",null,{"children":["$","code",null,{"children":"phlo compliance export-evidence"}]}]]}]]}]]}]}],"\n",["$","$L13",null,{"as":"h2","id":"run-records","children":"Run records"}],"\n",["$","p",null,{"children":"For every run, Phlo stores which data it read and wrote, which checks ran, their results, and the version of the code. On your own machine they are in a file. On a server they belong in PostgreSQL, so that they are not lost."}],"\n",["$","$L13",null,{"as":"h2","id":"the-audit-log","children":"The audit log"}],"\n",["$","p",null,{"children":["Commands that change the project or its services are written to ",["$","code",null,{"children":".phlo/audit/operations.jsonl"}],", with who ran them and whether they worked. This is an ordinary text file, so someone who can write to the project can also change it."]}],"\n",["$","p",null,{"children":["For a log that shows changes, ",["$","$L14",null,{"href":"../reference/auth-and-access.md#record-who-did-what","children":"turn on the API's audit"}],". It writes to PostgreSQL. Each record is signed, and refers to the one before it. If someone changes or removes a record, Phlo can tell."]}],"\n",["$","p",null,{"children":["$","$L15",null,{"sizes":"(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 900px","alt":"Three lines of an audit log. Each has a code, and each names the code of the line before it.","src":{"src":"/phlo/_next/static/media/records-you-can-prove.3u_edk3oxnp4b.svg","width":560,"height":397,"blurWidth":0,"blurHeight":0},"className":"rounded-lg"}]}],"\n",["$","$L13",null,{"as":"h2","id":"evidence-packs","children":"Evidence packs"}],"\n",["$","p",null,{"children":"An evidence pack is one ZIP file with the audit log, the approvals people signed, and a description of the system. It is signed with a key that you keep. Anyone who has that key can check that the file was not changed."}],"\n",["$","p",null,{"children":[["$","$L14",null,{"href":"../guides/collect-evidence.md","children":"Collect and verify evidence"}]," shows how to make one."]}],"\n",["$","$L13",null,{"as":"h2","id":"regulated-mode","children":"Regulated mode"}],"\n",["$","p",null,{"children":["Some organisations must follow rules about electronic records. For them, ",["$","code",null,{"children":"phlo.yaml"}]," has a stricter mode:"]}],"\n",["$","$L16",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"<svg viewBox=\"0 0 24 24\"><path d=\"M 6,1 C 4.354992,1 3,2.354992 3,4 v 16 c 0,1.645008 1.354992,3 3,3 h 12 c 1.645008,0 3,-1.354992 3,-3 V 8 7 A 1.0001,1.0001 0 0 0 20.707031,6.2929687 l -5,-5 A 1.0001,1.0001 0 0 0 15,1 h -1 z m 0,2 h 7 v 3 c 0,1.645008 1.354992,3 3,3 h 3 v 11 c 0,0.564129 -0.435871,1 -1,1 H 6 C 5.4358712,21 5,20.564129 5,20 V 4 C 5,3.4358712 5.4358712,3 6,3 Z M 15,3.4140625 18.585937,7 H 16 C 15.435871,7 15,6.5641288 15,6 Z\" fill=\"currentColor\" /></svg>","children":"$L17"}],"\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"concepts/evidence-audit-and-compliance","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"Pre"]
+27:I[97367,["$4","$5"],"OutletBoundary"]
+17:["$","$L26",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#22863A","--shiki-dark":"#85E89D"},"children":"regulated"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":": "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"true"}]]}]}]}]
+18:["$","p",null,{"children":["Phlo then insists on settings that are otherwise optional, such as signing the audit log. ",["$","code",null,{"children":"uv run phlo doctor --security"}]," lists what is still missing. This helps you meet such rules, but it does not make your organisation compliant by itself."]}]
+19:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L14",null,{"href":"../guides/collect-evidence.md","children":"Collect and verify evidence"}]}],"\n",["$","li",null,{"children":["$","$L14",null,{"href":"../reference/auth-and-access.md","children":"Sign-in and permissions"}]}],"\n",["$","li",null,{"children":["$","$L14",null,{"href":"../reference/packages.md#durable-run-report-support-boundary","children":"How long run records are supported"}]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L27",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+25:true
+a:300
+28:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

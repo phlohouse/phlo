@@ -1,0 +1,40 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1c:"ViewportBoundary"
+1d:I[97367,["$4","$5"],"$1c"]
+1e:"MetadataBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0184-tools-connect-through-what-the-stack-has","title":"ADR 0184: Tools connect through what the stack has"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0184-tools-connect-through-what-the-stack-has","children":"ADR 0184: Tools connect through what the stack has"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Amends ",["$","$L14",null,{"href":"0118-connect-tools-outside-the-stack.md","children":"ADR 0118"}],", which added ",["$","code",null,{"children":"phlo connect"}]," and the Connect page."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"ADR 0118 was written when every stack had Trino. It matched tools to endpoints by capability, but each BI tool and SQL client had one recipe, for Trino. On a puddle and a pond, which have DuckLake and no Trino, all of them said \"this stack has no Trino SQL endpoint\". Most can open a DuckLake with a DuckDB driver."}],"\n",["$","p",null,{"children":["DuckLake has no server. A tool opens the catalogue and the files itself, and has to be given both. A puddle fits in one address, ",["$","code",null,{"children":"ducklake:sqlite:<path>"}],". A pond does not: it also needs a password, a schema and keys for its bucket, and most tools have one field."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A tool has a route for each protocol it can use."}]," ",["$","code",null,{"children":"ConnectClient.routes"}]," maps a protocol to a recipe, a description and a link. A tool takes the first route whose endpoint the stack declares. No protocol is the default one."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Packages add routes to tools that phlo knows."}]," A ",["$","code",null,{"children":"connect_client"}]," with a known name adds its routes, ahead of the ones that are there. Before, it replaced the tool."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Power BI, Tableau, Metabase, DBeaver, JDBC, Python and DuckDB have a DuckLake route."}]," Each opens the lake read-only."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A lake that does not fit in an address is saved once, as a DuckDB secret."}]," The recipe starts with SQL that creates persistent secrets. Their name has the project's name and a mark of its address, because all projects of a person share one place for secrets. The tool then opens that name."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A tool that cannot connect says what it needs and what would help."}]," Looker needs a SQL server. PyIceberg, Spark, Databricks and Snowflake read Iceberg only. The advice is a lake stack, or an export where phlo has one for the tool."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"DuckLake endpoints warn that phlo's rules do not apply."}]," Roles, column masks and row filters are enforced by phlo's own queries, and these tools read the files. The endpoint of a puddle also says that it works on one computer only."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n","$L15","\n","$L16","\n","$L17"]}]}],["$L18","$L19"],"$L1a"]}],"p":"$@1b","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0184-tools-connect-through-what-the-stack-has","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$20",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@21","v":null,"s":"$a"}},"u":"$@22","b":"-C7plmew1CHVIBcXg8JqO"}
+23:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","ul",null,{"children":["\n",["$","li",null,{"children":"The steps on a lake stack are unchanged."}],"\n",["$","li",null,{"children":"The connectors for Power BI, Tableau and Metabase are made by MotherDuck, not by the tools' vendors."}],"\n",["$","li",null,{"children":"DuckDB stores persistent secrets unencrypted in the user's home folder. The recipe says so."}],"\n",["$","li",null,{"children":"A tool's DuckDB must be as new as the lake's catalogue. The recipe names the version that the project uses."}],"\n",["$","li",null,{"children":"JDBC addresses turn off streamed results: with them on, a second query on the same connection fails while the first is open."}],"\n",["$","li",null,{"children":"Checked live on a puddle and a pond: Python, JDBC, Metabase and DuckDB, and DBeaver on a puddle. Writes were refused. Tableau's SQL was run through JDBC, and Power BI's address through the ODBC driver on Linux. Power BI and Tableau themselves were not run."}],"\n"]}]
+16:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Put Trino in the smaller stacks."}]," Rejected: a puddle has no containers, and a pond is meant to be small."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Serve DuckDB over the PostgreSQL protocol."}]," Not now: it would let phlo enforce its rules for outside tools, and Looker could connect. It is a new service with a sign-in of its own, so it needs a decision of its own."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Put the password in the address."}]," Rejected: tools show and log addresses, and the bucket's keys have no place in one."]}],"\n"]}]
+18:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+19:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1a:["$","$L23",null,{"children":["$","$20",null,{"name":"Next.MetadataOutlet","children":"$@24"}]}]
+22:true
+a:300
+24:null
+a:C
+8:"$undefined"
+21:"$undefined"
+1b:"$undefined"

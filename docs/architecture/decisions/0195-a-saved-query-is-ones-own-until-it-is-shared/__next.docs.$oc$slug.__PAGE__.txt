@@ -1,0 +1,39 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1b:"ViewportBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+1d:"MetadataBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0195-a-saved-query-is-ones-own-until-it-is-shared","title":"ADR 0195: A saved query is one's own until it is shared"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0195-a-saved-query-is-ones-own-until-it-is-shared","children":"ADR 0195: A saved query is one's own until it is shared"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-25)"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to the saved queries of the Query page and ",["$","code",null,{"children":"/api/v1/queries/saved"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Every saved query was for everyone, and whoever had the right to write could change or delete it. People save two kinds of things: a scratch query to come back to, and a query that a team relies on. In one list the first kind is noise for others, and a colleague can overwrite it. Somebody who may run queries but not write could save nothing."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"There are two kinds."}]," A query has the scope ",["$","code",null,{"children":"user"}]," or ",["$","code",null,{"children":"workspace"}],", and the name of who saved it first."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A new query is one's own."}]," Sharing is a step that somebody takes, because taking back what others already saw is harder."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Nobody else sees a ",["$","code",null,{"children":"user"}]," query"]}],", administrators included. The API answers as if it did not exist. The audit log has a digest of its SQL and not the text, as for every query."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Saving one's own takes the right to run queries"}]," (",["$","code",null,{"children":"dataset.query"}],"). Saving, changing or deleting one of the workspace takes ",["$","code",null,{"children":"object.write"}],", as before. A token that names its scopes needs ",["$","code",null,{"children":"project:write"}]," for either, so that one for reading changes nothing that its owner saved."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Sharing moves the query"}],", and does not copy it, so there is one text to keep right. Only its owner can take it back. Others can save a copy of their own."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Without sign-in there is one list."}]," Everyone is the same user there, so a query cannot be kept from anybody, and phlo does not pretend that it is."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Names and the limit of 100 count per list"}],": each person's own, and the workspace's. A name that is taken in somebody else's list is not given away."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Queries from before stay with everyone and name no owner, so nobody can take them back."}],"\n",["$","li",null,{"children":"A lakehouse that turns sign-in on keeps its queries as those of the workspace."}],"\n",["$","li",null,{"children":"The queries of someone who leaves stay in the store, where nobody sees them."}],"\n","$L14","\n"]}],"\n","$L15","\n","$L16"]}]}],["$L17","$L18"],"$L19"]}],"p":"$@1a","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0195-a-saved-query-is-ones-own-until-it-is-shared","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@20","v":null,"s":"$a"}},"u":"$@21","b":"-C7plmew1CHVIBcXg8JqO"}
+22:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":"Whoever can read the database of Observatory's settings can read the SQL of all saved queries."}]
+15:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Only the author may change a shared query."}]," It protects a query from colleagues, but a team can then not fix one whose author is away."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Sharing with chosen people or roles."}]," It needs a list of people for each query. The two kinds cover the need so far."]}],"\n"]}]
+17:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+18:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+19:["$","$L22",null,{"children":["$","$1f",null,{"name":"Next.MetadataOutlet","children":"$@23"}]}]
+21:true
+a:300
+23:null
+a:C
+8:"$undefined"
+20:"$undefined"
+1a:"$undefined"

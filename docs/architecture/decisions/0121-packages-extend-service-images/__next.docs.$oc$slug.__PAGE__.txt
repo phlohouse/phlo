@@ -1,0 +1,48 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+24:"ViewportBoundary"
+25:I[97367,["$4","$5"],"$24"]
+26:"MetadataBoundary"
+27:I[97367,["$4","$5"],"$26"]
+28:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0121-packages-extend-service-images-through-extension-points","title":"ADR 0121: Packages extend service images through extension points"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0121-packages-extend-service-images-through-extension-points","children":"ADR 0121: Packages extend service images through extension points"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-15)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Amends ",["$","$L14",null,{"href":"0113-phlo-transform-as-a-supported-transform-engine.md","children":"ADR 0113"}],", decision 3 (how the engine reaches the images)."]}],"\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0126-phlo-transform-in-blessed-core.md","children":"ADR 0126"}]," adds a sibling entry point group, ",["$","code",null,{"children":"phlo.project_state"}],", for state packages keep inside the project."]}],"\n",["$","li",null,{"children":["Decision 6 amended by ",["$","$L14",null,{"href":"0122-phlo-api-follows-installed-providers.md","children":"ADR 0122"}],": unknown extras fail the build outside development stacks."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["ADR 0113 compiled the phlo-transform engine into the Dagster and API images with a ",["$","code",null,{"children":"phlo-transform-build"}]," stage written into both Dockerfiles, ",["$","code",null,{"children":"PHLO_TRANSFORM_*"}]," build arguments in four service manifests, and a ",["$","code",null,{"children":"get_image_build_args"}]," hook on transformation providers. Every fresh lakehouse got that stage, its Rust toolchain settings and its arguments, whether or not phlo-transform was installed. The API Dockerfile also carried phlo-transform's approved-binary arguments and a hand-kept list of phlo-api extras. Core files naming one package breaks the rule that phlo is capability based: a second package with the same need would have to edit core Dockerfiles again."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Images offer extension points."}]," A service manifest sets ",["$","code",null,{"children":"build.extension_point"}]," (Dagster, its code server and daemon, and the Phlo API offer ",["$","code",null,{"children":"phlo-runtime"}],"). The bundled Dockerfile marks ",["$","code",null,{"children":"# phlo:image-build-stages"}]," before its runtime stage and ",["$","code",null,{"children":"# phlo:image-build-runtime"}]," inside it, and names its base ",["$","code",null,{"children":"phlo-runtime-base"}]," so contributed stages match the runtime's libc without repeating its digest."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Packages contribute through one entry point group."}]," ",["$","code",null,{"children":"phlo.image_builds"}]," entries are called with the project root and return an ",["$","code",null,{"children":"ImageBuildContribution"}]," (name, extension points, stages, runtime steps, build arguments) or ",["$","code",null,{"children":"None"}]," when the project does not need one. Core never names a package."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo services init"}]," renders and builds locally."]}]," Contributions are inserted after the markers in the generated Dockerfile; with none, the file is byte-identical to the bundled one. Contributed build arguments reach Compose as ","$L15",", so ","$L16"," ","$L17"," still wins, and an extended image drops its ","$L18"," so it is built rather than pulled. A project's own Dockerfile override is left alone."]}],"\n","$L19","\n","$L1a","\n","$L1b","\n"]}],"\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f"]}]}],["$L20","$L21"],"$L22"]}],"p":"$@23","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0121-packages-extend-service-images","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L25",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L27",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$28",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@29","v":null,"s":"$a"}},"u":"$@2a","b":"-C7plmew1CHVIBcXg8JqO"}
+2b:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"$${NAME:-value}"}]
+16:["$","code",null,{"children":"phlo.yaml"}]
+17:["$","code",null,{"children":"env:"}]
+18:["$","code",null,{"children":"image:"}]
+19:["$","li",null,{"children":[["$","strong",null,{"children":"Fail closed."}]," A contributor that raises or returns the wrong type stops generation; an image is never quietly built without what an in-use package needs."]}]
+1a:["$","li",null,{"children":[["$","strong",null,{"children":"phlo-transform moves onto it."}]," Its compile stage, approved-binary stage and runtime install live in ",["$","code",null,{"children":"phlo_transform.image_build"}],", applied only when the project selects phlo-transform or has a workspace. ",["$","code",null,{"children":"TransformationProviderPlugin.get_image_build_args"}]," and ",["$","code",null,{"children":"build.local_args"}]," are removed (pre-1.0, no users)."]}]
+1b:["$","li",null,{"children":[["$","strong",null,{"children":"The API image checks extras against phlo-api's own metadata"}]," (",["$","code",null,{"children":"Provides-Extra"}],") instead of a list of package names in the Dockerfile. It warns in the build log rather than failing, because a newer phlo CLI can ask a published phlo-api for an extra it only gains in the next release (the old list accepted such names silently)."]}]
+1c:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1d:["$","ul",null,{"children":["\n",["$","li",null,{"children":"A lakehouse without phlo-transform has no transform stage, argument or toolchain in its generated Dockerfiles or Compose file."}],"\n",["$","li",null,{"children":["The approved prebuilt engine (",["$","code",null,{"children":"PHLO_TRANSFORM_BINARY"}],", ",["$","code",null,{"children":"PHLO_TRANSFORM_SHA256"}],") now works for the Dagster image too, and only in projects that use phlo-transform."]}],"\n",["$","li",null,{"children":["A shared-layout project keeps its committed ",["$","code",null,{"children":".phlo"}]," Dockerfiles until ",["$","code",null,{"children":"phlo services init --force"}],", as before; the stale-input check at ",["$","code",null,{"children":"phlo services start --build"}]," compares against the rendered file."]}],"\n",["$","li",null,{"children":"A misspelt API extra no longer fails the build before installing; the build log names every extra the installed phlo-api does not publish."}],"\n"]}]
+1e:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1f:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep the stage and make it a no-op without the argument."}]," Rejected: that is what ADR 0113 did, and it still bakes one package into core files."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Per-package Dockerfile overrides through ",["$","code",null,{"children":"services.<name>.files"}],"."]}]," Rejected: that is the user's escape hatch, and two packages could not both replace the same file."]}],"\n"]}]
+20:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+21:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+22:["$","$L2b",null,{"children":["$","$28",null,{"name":"Next.MetadataOutlet","children":"$@2c"}]}]
+2a:true
+a:300
+2c:null
+a:C
+8:"$undefined"
+29:"$undefined"
+23:"$undefined"

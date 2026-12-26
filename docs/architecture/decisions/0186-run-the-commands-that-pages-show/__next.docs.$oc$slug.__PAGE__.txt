@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0186-run-the-commands-that-pages-show","title":"ADR 0186: Run the commands that pages show"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0186-run-the-commands-that-pages-show","children":"ADR 0186: Run the commands that pages show"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":["Accepted (2026-12-25). Amends ",["$","$L14",null,{"href":"0146-a-helper-on-the-host.md","children":"ADR 0146"}],", decision 2, and ",["$","$L14",null,{"href":"0153-a-terminal-in-a-page.md","children":"ADR 0153"}],". Amended by ",["$","$L14",null,{"href":"0187-hand-out-a-shell-or-a-password-only-at-the-computer.md","children":"ADR 0187"}],": a page may do it while nobody at another computer can open it."]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.hostjobs.kinds"}],", ",["$","code",null,{"children":"POST /api/v1/host-helper"}],", ",["$","code",null,{"children":"phlo.hostjobs.terminal_shell"}],", and Observatory's shared command line."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Observatory showed a command wherever a page could not do something itself, or could be done without it. A person had to copy it, connect to the computer, find the project's folder and run it. A terminal in a page (ADR 0153) is off in most projects, and began without the project's Python environment, so ",["$","code",null,{"children":"phlo"}]," was not found there."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A shown command has a button that runs it."}]," The shared command line asks one function in ",["$","code",null,{"children":"lib/commands.ts"}]," what runs the command. A page that already has a button for the same work passes that on, so its checks and warnings stay in one place. A command that nothing runs has no button."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The helper's list grows, and stays a list."}]," Each command is an entry in ",["$","code",null,{"children":"phlo.hostjobs.kinds"}]," with checked details. The page sends the name of the entry and its details, never the text of the command. ADR 0146's rule holds: someone who controls a page cannot run a command of their own."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An entry can print for people."}]," ",["$","code",null,{"children":"prints=True"}]," keeps what the command writes as the answer, for commands made to be read. The others still answer in JSON."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What changes something asks first."}]," An entry that only reads runs at once. The others say what happens before they run."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An answer leads to the next command."}]," Commands that Phlo knows and that stand in an answer or an error are shown below it, each with its own button."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The API starts the helper only where it runs on the computer itself."}]," In a project without containers it runs ",["$","code",null,{"children":"phlo helper start"}],", without its own service settings and the project's secrets in the environment. Those would give every command the API's development rights, and would win over a password that was changed later. An API in a container says where to run the command."]}],"\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0186-run-the-commands-that-pages-show","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"Nothing that hands out a password or a shell runs this way."}]," ",["$","code",null,{"children":"phlo secrets get"}],", ",["$","code",null,{"children":"phlo connect --show-secrets"}]," and turning on terminals have a copy button only."]}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"A terminal opens in the project's environment."}]," Phlo starts the person's shell with their own startup files, and then activates the environment: ",["$","code",null,{"children":".venv"}]," in the project, or else the one that Phlo runs in. It writes no file outside the project."]}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Everything on the list needs the same administrator's grant as before, and is in the audit log."}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"phlo storage clear"}]," and ",["$","code",null,{"children":"phlo upgrade packages"}]," are new, because pages showed steps of ",["$","code",null,{"children":"docker"}]," and ",["$","code",null,{"children":"uv"}]," that no single command did."]}],"\n",["$","li",null,{"children":"A new command on a page needs an entry in both lists. A test checks that each entry is a command that Phlo has."}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Send the text of the command to the helper."}]," Rejected: that is a shell without the switch of ADR 0153."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Type it into the terminal in the page."}]," It stays as a second button where terminals are on. It cannot be the only way, because terminals are off by default."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Set ",["$","code",null,{"children":"PATH"}]," before the shell starts."]}]," Rejected: many startup files put their own folders first, and then the wrong ",["$","code",null,{"children":"python"}]," wins."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

@@ -1,0 +1,65 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"CodeBlock"]
+15:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"Pre"]
+16:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+35:"ViewportBoundary"
+36:I[97367,["$4","$5"],"$35"]
+37:"MetadataBoundary"
+38:I[97367,["$4","$5"],"$37"]
+39:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#troubleshoot-phlo-errors","title":"Troubleshoot Phlo errors"},{"depth":2,"url":"#when-a-message-has-no-code","title":"When a message has no code"},{"depth":2,"url":"#all-the-codes","title":"All the codes"},{"depth":2,"url":"#phlo-001","title":"PHLO-001"},{"depth":2,"url":"#phlo-005","title":"PHLO-005"},{"depth":2,"url":"#phlo-006","title":"PHLO-006"},{"depth":2,"url":"#phlo-007","title":"PHLO-007"},{"depth":2,"url":"#phlo-008","title":"PHLO-008"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"troubleshoot-phlo-errors","children":"Troubleshoot Phlo errors"}],"\n",["$","p",null,{"children":"Start with what went wrong first: later errors are often caused by it."}],"\n",["$","p",null,{"children":"To see the error of the last run that failed, with the cause:"}],"\n",["$","$L14",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"<svg viewBox=\"0 0 24 24\"><path d=\"m 4,4 a 1,1 0 0 0 -0.7070312,0.2929687 1,1 0 0 0 0,1.4140625 L 8.5859375,11 3.2929688,16.292969 a 1,1 0 0 0 0,1.414062 1,1 0 0 0 1.4140624,0 l 5.9999998,-6 a 1.0001,1.0001 0 0 0 0,-1.414062 L 4.7070312,4.2929687 A 1,1 0 0 0 4,4 Z m 8,14 a 1,1 0 0 0 -1,1 1,1 0 0 0 1,1 h 8 a 1,1 0 0 0 1,-1 1,1 0 0 0 -1,-1 z\" fill=\"currentColor\" /></svg>","children":["$","$L15",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":"uv"}],["$","span",null,{"style":{"--shiki-light":"#032F62","--shiki-dark":"#9ECBFF"},"children":" run"}],["$","span",null,{"style":{"--shiki-light":"#032F62","--shiki-dark":"#9ECBFF"},"children":" phlo"}],["$","span",null,{"style":{"--shiki-light":"#032F62","--shiki-dark":"#9ECBFF"},"children":" why"}],["$","span",null,{"style":{"--shiki-light":"#032F62","--shiki-dark":"#9ECBFF"},"children":" last-failed"}]]}]}]}]}],"\n",["$","p",null,{"children":["Many messages say what to do. For those that carry a code such as ",["$","code",null,{"children":"PHLO-005"}],", find the code below."]}],"\n",["$","$L13",null,{"as":"h2","id":"when-a-message-has-no-code","children":"When a message has no code"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"The message has"}],["$","th",null,{"children":"What it means"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"PanderaContractValidationError"}]}],["$","td",null,{"children":["Rows break the table's schema. The message names the column, the rule and some values. Correct the data, or ",["$","$L16",null,{"href":"evolve-a-schema.md","children":"change the schema"}],"."]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"DomainQualityValidationError"}]}],["$","td",null,{"children":["A check of your own in ",["$","code",null,{"children":"quality_checks"}]," refused the rows."]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"DltStagingError"}]}],["$","td",null,{"children":"The load could not read its source. Look at the address, the password and what the source answers."}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"Cron ... is not valid"}]}],["$","td",null,{"children":["A ",["$","code",null,{"children":"cron"}]," has a wrong field. It has five: minute, hour, day, month, weekday."]}]]}]]}]]}]}],"\n",["$","$L13",null,{"as":"h2","id":"all-the-codes","children":"All the codes"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Code"}],["$","th",null,{"children":"What it means"}],["$","th",null,{"children":"Name in Python"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","$L16",null,{"href":"#phlo-001","children":"PHLO-001"}]}],["$","td",null,{"children":"Dagster could not discover an asset."}],"$L17"]}],"$L18","$L19","$L1a","$L1b"]}]]}]}],"\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n","$L24","\n","$L25","\n","$L26","\n","$L27","\n","$L28","\n","$L29","\n","$L2a","\n","$L2b","\n","$L2c","\n","$L2d","\n","$L2e","\n","$L2f","\n","$L30"]}]}],["$L31","$L32"],"$L33"]}],"p":"$@34","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"guides/troubleshoot-errors","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L36",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L38",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$39",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@3a","v":null,"s":"$a"}},"u":"$@3b","b":"-C7plmew1CHVIBcXg8JqO"}
+3c:I[97367,["$4","$5"],"OutletBoundary"]
+17:["$","td",null,{"children":["$","code",null,{"children":"ASSET_NOT_DISCOVERED"}]}]
+18:["$","tr",null,{"children":[["$","td",null,{"children":["$","$L16",null,{"href":"#phlo-005","children":"PHLO-005"}]}],["$","td",null,{"children":"A setting, or an argument of a decorator, is missing or wrong."}],["$","td",null,{"children":["$","code",null,{"children":"MISSING_SCHEMA"}]}]]}]
+19:["$","tr",null,{"children":[["$","td",null,{"children":["$","$L16",null,{"href":"#phlo-006","children":"PHLO-006"}]}],["$","td",null,{"children":"An ingestion run failed."}],["$","td",null,{"children":["$","code",null,{"children":"INGESTION_FAILED"}]}]]}]
+1a:["$","tr",null,{"children":[["$","td",null,{"children":["$","$L16",null,{"href":"#phlo-007","children":"PHLO-007"}]}],["$","td",null,{"children":"A table could not be found or changed."}],["$","td",null,{"children":["$","code",null,{"children":"TABLE_NOT_FOUND"}]}]]}]
+1b:["$","tr",null,{"children":[["$","td",null,{"children":["$","$L16",null,{"href":"#phlo-008","children":"PHLO-008"}]}],["$","td",null,{"children":"Infrastructure is unavailable or a capability could not be set up."}],["$","td",null,{"children":["$","code",null,{"children":"INFRASTRUCTURE_ERROR"}]}]]}]
+1c:["$","p",null,{"children":["The names are members of ",["$","code",null,{"children":"PhloErrorCode"}]," in ",["$","code",null,{"children":"phlo.exceptions"}],"."]}]
+1d:["$","$L13",null,{"as":"h2","id":"phlo-001","children":"PHLO-001"}]
+1e:["$","p",null,{"children":[["$","strong",null,{"children":"Symptom:"}]," Dagster does not load an expected asset."]}]
+1f:["$","ol",null,{"children":["\n",["$","li",null,{"children":"Import the workflow module directly and fix the first import exception."}],"\n",["$","li",null,{"children":["Run ",["$","code",null,{"children":"phlo plugin list"}]," and confirm that the asset's provider package is installed."]}],"\n",["$","li",null,{"children":"Check the workflow path and decorator arguments."}],"\n",["$","li",null,{"children":["Run ",["$","code",null,{"children":"phlo doctor"}]," and reload the Dagster code location."]}],"\n"]}]
+20:["$","p",null,{"children":"Verify that the asset appears in the Dagster asset graph."}]
+21:["$","$L13",null,{"as":"h2","id":"phlo-005","children":"PHLO-005"}]
+22:["$","p",null,{"children":[["$","strong",null,{"children":"Symptom:"}]," Phlo refuses a setting or an argument. The message says which one, and what to write. For a load:"]}]
+23:["$","ol",null,{"children":["\n",["$","li",null,{"children":["Add ",["$","code",null,{"children":"validation_schema"}]," or ",["$","code",null,{"children":"table_schema"}]," where required."]}],"\n",["$","li",null,{"children":["Confirm that ",["$","code",null,{"children":"unique_key"}]," names a field in the validation schema."]}],"\n",["$","li",null,{"children":["Check merge, partition, and table options against the ",["$","$L16",null,{"href":"../reference/python-api.md","children":"Python API reference"}],"."]}],"\n"]}]
+24:["$","p",null,{"children":"Verify that the workflow module imports and appears in the asset graph."}]
+25:["$","$L13",null,{"as":"h2","id":"phlo-006","children":"PHLO-006"}]
+26:["$","p",null,{"children":[["$","strong",null,{"children":"Symptom:"}]," An ingestion run fails after it starts."]}]
+27:["$","ol",null,{"children":["\n",["$","li",null,{"children":"Inspect the underlying cause and the ingestion provider log."}],"\n",["$","li",null,{"children":"Test source connectivity and credentials from the same execution environment."}],"\n",["$","li",null,{"children":"Check source rate limits, response shape, and the failed partition boundary."}],"\n",["$","li",null,{"children":"Check destination availability, capacity, and write permissions."}],"\n"]}]
+28:["$","p",null,{"children":"Retry only the failed partition, then confirm the run and catalog snapshot."}]
+29:["$","$L13",null,{"as":"h2","id":"phlo-007","children":"PHLO-007"}]
+2a:["$","p",null,{"children":[["$","strong",null,{"children":"Symptom:"}]," Phlo cannot find a table, or cannot publish it."]}]
+2b:["$","ol",null,{"children":["\n",["$","li",null,{"children":["Run ",["$","code",null,{"children":"phlo tables list"}]," and confirm the namespace and table name."]}],"\n",["$","li",null,{"children":"Check the active Nessie reference."}],"\n",["$","li",null,{"children":"Confirm that the upstream asset published the expected partition."}],"\n"]}]
+2c:["$","p",null,{"children":["Verify the table with ",["$","code",null,{"children":"phlo tables inspect <schema.table>"}]," before retrying the operation."]}]
+2d:["$","$L13",null,{"as":"h2","id":"phlo-008","children":"PHLO-008"}]
+2e:["$","p",null,{"children":[["$","strong",null,{"children":"Symptom:"}]," A service is unavailable or Phlo cannot initialise a required capability."]}]
+2f:["$","ol",null,{"children":["\n",["$","li",null,{"children":["Run ",["$","code",null,{"children":"phlo services status"}]," and ",["$","code",null,{"children":"phlo doctor"}],"."]}],"\n",["$","li",null,{"children":"Check that the selected capability provider is installed and configured."}],"\n",["$","li",null,{"children":"Inspect the affected service's endpoint, port, credentials, health check, and container log."}],"\n",["$","li",null,{"children":"Correct the first failed dependency before restarting the affected service."}],"\n"]}]
+30:["$","p",null,{"children":"Verify that doctor reports no failure for the capability or service."}]
+31:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+32:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+33:["$","$L3c",null,{"children":["$","$39",null,{"name":"Next.MetadataOutlet","children":"$@3d"}]}]
+3b:true
+a:300
+3d:null
+a:C
+8:"$undefined"
+3a:"$undefined"
+34:"$undefined"

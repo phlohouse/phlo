@@ -1,0 +1,40 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1c:"ViewportBoundary"
+1d:I[97367,["$4","$5"],"$1c"]
+1e:"MetadataBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0142-failed-runs-are-grouped-by-what-broke","title":"ADR 0142: Failed runs are grouped by what broke"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0142-failed-runs-are-grouped-by-what-broke","children":"ADR 0142: Failed runs are grouped by what broke"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-23)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.runs.causes"}],", ",["$","code",null,{"children":"phlo.runs.index"}],", ",["$","code",null,{"children":"phlo.runs.lines"}],", ",["$","code",null,{"children":"phlo_api.activity"}],", the ",["$","code",null,{"children":"/api/v1/run-activity"}]," routes, ",["$","code",null,{"children":"/api/v1/runs/{run_id}/story"}],", ",["$","code",null,{"children":"/api/v1/runs/{run_id}/lines"}],", and Observatory's Home, Runs and Logs pages."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Observatory listed runs, one row each. When one source is down in a lakehouse with hundreds of tables, that is dozens of failed rows that all mean the same thing, and dozens of runs to start again by hand. The cause was in the run journal, but each client library words it differently and names the table it was loading."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A failure has a reason with an id that does not depend on the table."}]," The reason is worked out from the cause the run journal already holds: the host that did not answer, the table or column that is missing, the file the code broke in, or else the message with names and numbers taken out. The same host is the same reason, whatever each client says about it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Core works it out, not the web page."}]," ",["$","code",null,{"children":"phlo.runs.causes"}]," holds the rules, so the API, the command line and the web page can not disagree."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The orchestrator says which runs exist; the journal says why they failed."}]," Runs come from the orchestrator's read model, so they belong to the environment asked for, and this works on Dagster, Airflow and DBOS. A run whose process died before it wrote anything takes its reason from the orchestrator."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A table is stopped until it loads."}]," Each reason counts its tables as still stopped, loading again, or loaded since. A reason with nothing left to load is shown as fixed."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Starting them again is one request with one answer for each run."}]," It uses the existing retry of each run, with its permission check and idempotency key. The page tries one table first, so that a fix that did not work costs one run."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Logs open at the error and use the whole page."}]," A line keeps its number in the whole log whatever is hidden."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"The API reads the journal once and then only what was added. It keeps the reasons and counts of recent runs in memory and forgets them when it restarts."}],"\n","$L14","\n","$L15","\n"]}],"\n","$L16","\n","$L17"]}]}],["$L18","$L19"],"$L1a"]}],"p":"$@1b","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0142-failed-runs-grouped-by-cause","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$20",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@21","v":null,"s":"$a"}},"u":"$@22","b":"-C7plmew1CHVIBcXg8JqO"}
+23:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":"Two different faults behind one host are one reason. The page shows what the latest one said."}]
+15:["$","li",null,{"children":["A run's page moved from ",["$","code",null,{"children":"/pipelines/{job}/runs/{run}"}]," to ",["$","code",null,{"children":"/runs/{run}"}],", because a run does not always belong to a job."]}]
+16:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Group on the exact message."}]," Rejected: messages carry the table, the URL and the time."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Group on the exception type."}]," Rejected: every source that is down would be one group."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Let people write rules."}]," Rejected for now: nothing is grouped until someone has written them."]}],"\n"]}]
+18:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+19:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1a:["$","$L23",null,{"children":["$","$20",null,{"name":"Next.MetadataOutlet","children":"$@24"}]}]
+22:true
+a:300
+24:null
+a:C
+8:"$undefined"
+21:"$undefined"
+1b:"$undefined"

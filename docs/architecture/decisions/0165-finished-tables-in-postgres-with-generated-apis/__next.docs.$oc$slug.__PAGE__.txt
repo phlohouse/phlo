@@ -1,0 +1,42 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1e:"ViewportBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"MetadataBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0165-applications-read-finished-tables-from-postgres-through-generated-apis","title":"ADR 0165: Applications read finished tables from Postgres, through generated APIs"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0165-applications-read-finished-tables-from-postgres-through-generated-apis","children":"ADR 0165: Applications read finished tables from Postgres, through generated APIs"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October and November 2025"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/13","children":"#13"}]," (2025-10-21, ",["$","code",null,{"children":"spec.md"}],"); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/28","children":"#28"}]," (2025-11-22, plan for moving from FastAPI to PostgREST); ",["$","$L14",null,{"href":"0031-observatory-as-core-and-dx-improvements.md","children":"ADR 0031"}]," (removal of ",["$","code",null,{"children":"phlo-fastapi"}],")"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Trino answers large questions in about a second. A dashboard with many readers, or an application that needs one row, asks many small questions and expects an answer in milliseconds. The plan of October 2025 therefore copied finished tables to Postgres."}],"\n",["$","p",null,{"children":"The first API over those tables was written by hand with FastAPI. By November it had about 2,000 lines and more than 15 endpoints, and every new table needed more of them."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Finished tables are copied to Postgres"}]," when an application needs them. The lake stays the original."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The API is generated from the database."}]," PostgREST gives REST, and Hasura gives GraphQL for those who want it. Phlo writes no endpoint for each table."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Both are optional services."}]," A project without applications needs neither."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Someone who has not signed in reads only what was published."}]," The other schemas stay closed."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"A new published table is available over the API without code."}],"\n",["$","li",null,{"children":"The copy is as old as the last publish."}],"\n",["$","li",null,{"children":"Rules about who may read a row belong in Postgres and not in Python."}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"phlo-api"}]," has another job. It serves Phlo itself and not the data of applications (",["$","$L14",null,{"href":"0174-one-versioned-api-for-every-client.md","children":"ADR 0174"}],")."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n",["$","p",null,{"children":"The plan in #28 records these:"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Tidy up the FastAPI code."}]," Rejected: it takes much maintenance, which was the problem to solve."]}],"\n","$L15","\n","$L16","\n","$L17","\n"]}],"\n","$L18","\n","$L19"]}]}],["$L1a","$L1b"],"$L1c"]}],"p":"$@1d","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0165-finished-tables-in-postgres-with-generated-apis","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L21",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$22",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@23","v":null,"s":"$a"}},"u":"$@24","b":"-C7plmew1CHVIBcXg8JqO"}
+25:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"Hasura alone."}]," Kept beside PostgREST, for GraphQL."]}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Supabase."}]," Rejected as too much for this job."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"Prisma."}]," Rejected because it is not made for REST."]}]
+18:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"../../concepts/ways-to-serve-data.md","children":"Ways to serve data"}]," and ",["$","$L14",null,{"href":"../../guides/expose-data.md","children":"Expose data"}]]}],"\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0118-connect-tools-outside-the-stack.md","children":"ADR 0118"}]," and ",["$","$L14",null,{"href":"0119-deliver-exports-to-named-destinations.md","children":"ADR 0119"}]]}],"\n"]}]
+1a:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1b:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1c:["$","$L25",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]
+24:true
+a:300
+26:null
+a:C
+8:"$undefined"
+23:"$undefined"
+1d:"$undefined"

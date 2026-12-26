@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0192-say-when-a-load-is-an-unusual-size","title":"ADR 0192: Say when a load is an unusual size"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0192-say-when-a-load-is-an-unusual-size","children":"ADR 0192: Say when a load is an unusual size"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-25)"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.load_sizes"}],", ",["$","code",null,{"children":"alerts"}]," in ",["$","code",null,{"children":"phlo.yaml"}],", and Home and the table pages in Observatory."]}],"\n",["$","li",null,{"children":["Builds on ",["$","$L14",null,{"href":"0104-alerts-from-one-setting.md","children":"ADR 0104"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"A source can send far too few rows while every run and check passes. Home marked such a load, but nobody heard about it unless they looked. It compared a load with the others of the last week, so it called the first quiet Sunday strange. That is fine for a mark, and too often for a message."}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"row_count_change"}]," on ",["$","code",null,{"children":"@phlo.observe"}]," needs a person who knows the limits and writes them down for each table. It stays as it is, for tables where a jump should stop the run."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo learns what is usual, for every table, with no setting for each."}]," ",["$","code",null,{"children":"load_unusual"}]," is an event of ",["$","code",null,{"children":"alerts:"}]," like the others: sent by default once alerts are on, and never stopping a run."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"One answer for alerts and pages."}]," The size of a load is judged once, when it loads, and kept with it in ",["$","code",null,{"children":".phlo/state/load-sizes/"}],". Home, the table pages and alerts read the same line."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The usual size is a range of earlier loads."}]," Phlo takes the loads of the last 100 days, without the smallest and the largest. Where there are five loads of the same weekday and hour it compares only those, else those of the same hour, else all. An hour earlier or later is the same hour, because a schedule can run late. A load is unusual at less than half of the lowest or more than one and a half times the highest. Small counts get more room, because they vary by chance."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It says nothing for two weeks"}],", so that weekends are known. A partition belongs to its own day, so loading a month of old days teaches it at once."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What is unusual does not become normal by itself."}]," Something that happened three times in the last 100 days is no surprise, such as a peak at each month end. Five unusual loads in a row over four days are a new normal, and Phlo learns again."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"One message for several unusual loads in a row."}]," Reloading an old day sends none."]}],"\n","$L15","\n","$L16","\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0192-say-when-a-load-is-an-unusual-size","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"A table whose tool does not say how many rows it wrote is counted."}]," Phlo does that only when alerts ask for it, because it costs a query for each load. Views are not counted."]}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"A failure here never fails a load."}]," It is logged, and the load goes on."]}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":"It works the same on Dagster, DBOS and Airflow, because they share the code that reports a load and the code that collects alerts."}],"\n",["$","li",null,{"children":["A table that varies wildly still gives a message now and then. ",["$","code",null,{"children":"ignore_unusual_loads"}]," leaves it out."]}],"\n",["$","li",null,{"children":"A table that loads less than five times in 100 days takes five loads to learn."}],"\n",["$","li",null,{"children":"After a new normal, Phlo says nothing about that table for two weeks."}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A forecasting model"}],", as Snowflake uses. Rejected: a large dependency, and nobody can say why it called a load strange. \"Usually 900 to 1,100\" explains itself."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Mean and standard deviation."}]," Rejected: one very large first load widens them for months, and most tables are not evenly spread."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Read the run journal each time."}]," Rejected: it keeps two weeks, which is too short for weekdays."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Count every table after every load."}]," Rejected: hundreds of extra queries for people who asked for no alerts."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

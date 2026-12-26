@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="509" viewBox="0 0 440 399.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>One shared table between the shop&#x27;s own tables and the people who use them</title>
+<rect x="0.75" y="0.75" width="438.5" height="398.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="24" width="400" height="66" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="220" y="53.6" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">Your own tables</text>
+<text x="220" y="71.6" font-size="13" fill="#aeb2ba" text-anchor="middle">you may change them at any time</text>
+<path d="M135 90 L135 129" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="135.0,131.0 129.5,121.0 140.5,121.0" fill="#aeb2ba"/>
+<rect x="20" y="132" width="230" height="84" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="135" y="170.6" font-size="15" fill="#93dcb3" text-anchor="middle" font-weight="600">gold.daily_sales</text>
+<text x="135" y="188.6" font-size="13" fill="#aeb2ba" text-anchor="middle">five columns, promised</text>
+<path d="M135 216 L135 281" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="135.0,283.0 129.5,273.0 140.5,273.0" fill="#aeb2ba"/>
+<text x="145" y="254" font-size="13" fill="#aeb2ba" text-anchor="start">a file each morning</text>
+<rect x="20" y="284" width="230" height="60" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="135" y="310.26" font-size="14" fill="#a9cdf8" text-anchor="middle" font-weight="600">Finance</text>
+<text x="135" y="328.26" font-size="13" fill="#aeb2ba" text-anchor="middle">opens a spreadsheet</text>
+<path d="M345 90 L345 281" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="345.0,283.0 339.5,273.0 350.5,273.0" fill="#aeb2ba"/>
+<text x="335" y="178" font-size="13" fill="#aeb2ba" text-anchor="end">revenue</text>
+<rect x="270" y="284" width="150" height="60" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="345" y="310.26" font-size="14" fill="#c9bbf7" text-anchor="middle" font-weight="600">A dashboard</text>
+<text x="345" y="328.26" font-size="13" fill="#aeb2ba" text-anchor="middle">asks a question</text>
+<text x="20" y="376" font-size="13" fill="#aeb2ba" text-anchor="start">A change that breaks the promise is not built.</text>
+</svg>

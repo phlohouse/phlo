@@ -1,0 +1,40 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1c:"ViewportBoundary"
+1d:I[97367,["$4","$5"],"$1c"]
+1e:"MetadataBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0179-passwords-are-generated-for-each-project-and-no-service-has-a-default-one","title":"ADR 0179: Passwords are generated for each project, and no service has a default one"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0179-passwords-are-generated-for-each-project-and-no-service-has-a-default-one","children":"ADR 0179: Passwords are generated for each project, and no service has a default one"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October and December 2026"}],"\n",["$","li",null,{"children":["Evidence: issue ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/issues/984","children":"#984"}],"; ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1101","children":"#1101"}]," (2026-10-11); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1320","children":"#1320"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1329","children":"#1329"}]," (2026-12-03)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Superset, Hasura and Polaris had passwords in their manifests as a fallback. If a setting was missing, the stack started anyway, with a password that anyone could read in the repository. Passwords were also in the environment of the containers, where ",["$","code",null,{"children":"docker inspect"}]," shows them. Two services could use the whole Docker socket, which gives control over the computer."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo generates a password for each service of each project"}],", and keeps them in ",["$","code",null,{"children":".phlo/secrets/"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A missing password is an error."}]," No manifest has a fallback."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Passwords reach a container as files"}]," and not as environment variables. A changed password restarts the services that use it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A container gets as little access as it can work with."}]," It does not run as root where the image allows that, and a filter stands between it and the Docker socket."]}],"\n",["$","li",null,{"children":["$","strong",null,{"children":"Tools for development, such as the console of Hasura, are only on when asked for."}]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Two projects never share a password, and one that is copied from the documentation opens nothing."}],"\n",["$","li",null,{"children":"A tool that can only read environment variables needs a small wrapper."}],"\n",["$","li",null,{"children":["Passwords can be encrypted (",["$","$L14",null,{"href":"0071-secrets-encrypted-at-rest-with-sops-and-age.md","children":"ADR 0071"}],"), changed (",["$","$L14",null,{"href":"0106-rotate-generated-credentials.md","children":"ADR 0106"}],") or kept in another system (",["$","$L14",null,{"href":"0109-secrets-in-an-external-secret-manager.md","children":"ADR 0109"}],")."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n","$L15","\n","$L16","\n","$L17"]}]}],["$L18","$L19"],"$L1a"]}],"p":"$@1b","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0179-credentials-are-generated-and-delivered-as-files","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1d",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1f",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$20",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@21","v":null,"s":"$a"}},"u":"$@22","b":"-C7plmew1CHVIBcXg8JqO"}
+23:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Defaults for local use."}]," Rejected in issue #984, because such a stack is easily put on a network."]}],"\n"]}]
+16:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L14",null,{"href":"../../guides/manage-secrets.md","children":"Manage secrets"}]}],"\n"]}]
+18:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+19:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1a:["$","$L23",null,{"children":["$","$20",null,{"name":"Next.MetadataOutlet","children":"$@24"}]}]
+22:true
+a:300
+24:null
+a:C
+8:"$undefined"
+21:"$undefined"
+1b:"$undefined"

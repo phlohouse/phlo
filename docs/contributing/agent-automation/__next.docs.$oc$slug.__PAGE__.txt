@@ -1,0 +1,47 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+23:"ViewportBoundary"
+24:I[97367,["$4","$5"],"$23"]
+25:"MetadataBoundary"
+26:I[97367,["$4","$5"],"$25"]
+27:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#agent-automation","title":"Agent automation"},{"depth":2,"url":"#trust-boundary","title":"Trust boundary"},{"depth":2,"url":"#setup","title":"Setup"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"agent-automation","children":"Agent automation"}],"\n",["$","p",null,{"children":["Two GitHub Actions workflows run a coding agent on this repository:\n",["$","$L14",null,{"href":"https://opencode.ai","children":"opencode"}]," with DeepSeek V4.1 Flash from an OpenCode Go\nplan (",["$","code",null,{"children":"opencode-go/deepseek-v4.1-flash"}],")."]}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Workflow"}],["$","th",null,{"children":"Starts on"}],["$","th",null,{"children":"Delivers"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"agent-review.yml"}]}],["$","td",null,{"children":["A pull request is opened, reopened or marked ready; an issue is opened; a maintainer comments ",["$","code",null,{"children":"@phlo-agent <request>"}]]}],["$","td",null,{"children":"One review comment per pull request; one triage comment and labels per issue; a reply, and a title or description change when asked"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"agent-maintenance.yml"}]}],["$","td",null,{"children":["Mondays 07:30 UTC, or a manual run with scope ",["$","code",null,{"children":"all"}]," or ",["$","code",null,{"children":"security"}]]}],["$","td",null,{"children":["At most one draft pull request on an ",["$","code",null,{"children":"agent/*"}]," branch, or one issue"]}]]}]]}]]}]}],"\n",["$","p",null,{"children":["The agent's instructions are the skills in ",["$","code",null,{"children":".agents/skills/"}],":\n",["$","code",null,{"children":"phlo-reviewing-github-events"}],", ",["$","code",null,{"children":"phlo-upstream-sync"}]," and ",["$","code",null,{"children":"phlo-repo-health"}],".\nAny tool that reads ",["$","code",null,{"children":"AGENTS.md"}]," and ",["$","code",null,{"children":".agents/skills/"}]," can run them locally."]}],"\n",["$","$L13",null,{"as":"h2","id":"trust-boundary","children":"Trust boundary"}],"\n",["$","p",null,{"children":["The agent never holds a GitHub token, and cannot request a GitHub OIDC token\neither: its step blanks the request variables. It works in a checkout without\ncredentials and writes its result under ",["$","code",null,{"children":".artifacts/agent/"}],". In review runs\nevery script, config and action comes from a separate checkout of the default\nbranch; the pull request checkout is only read. After it\nfinishes, ",["$","code",null,{"children":"scripts/agent_github.py"}]," checks that result and makes the GitHub\nwrites:"]}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":["Review runs can only read the checkout and write ",["$","code",null,{"children":"comment.md"}]," and\n",["$","code",null,{"children":"result.json"}]," (",["$","code",null,{"children":".github/agent/review.json"}],"). They cannot run commands or\nfetch pages, and never run pull request code."]}],"\n",["$","li",null,{"children":["Triage labels come from a fixed set, at most one per family. Only a\nmaintainer's ",["$","code",null,{"children":"@phlo-agent"}]," request can change a pull request's title or\ndescription."]}],"\n",["$","li",null,{"children":["Maintenance runs can edit files, run commands and fetch pages, but not push\n(",["$","code",null,{"children":".github/agent/maintenance.json"}],"). Because the agent can change anything in\nits checkout, nothing from that checkout runs afterwards: the agent runs in\nits own process session that is killed when it ends, its job has no write\npermission, and it hands over only ",["$","code",null,{"children":"result.json"}]," and a patch of its changes.\nA separate publish job applies that patch to a clean checkout and runs the\ndefault branch's ","$L15",", which refuses changes under\n","$L16",", ","$L17",", ","$L18"," and ","$L19",", more than 50\nfiles, and a new draft while an ","$L1a"," draft is still open."]}],"\n","$L1b","\n"]}],"\n","$L1c","\n","$L1d","\n","$L1e"]}]}],["$L1f","$L20"],"$L21"]}],"p":"$@22","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"contributing/agent-automation","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L24",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L26",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$27",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@28","v":null,"s":"$a"}},"u":"$@29","b":"-C7plmew1CHVIBcXg8JqO"}
+2a:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"scripts/agent_github.py"}]
+16:["$","code",null,{"children":".github/"}]
+17:["$","code",null,{"children":".agents/"}]
+18:["$","code",null,{"children":".devcontainer/"}]
+19:["$","code",null,{"children":"security/"}]
+1a:["$","code",null,{"children":"agent/*"}]
+1b:["$","li",null,{"children":["Comments only start a run when they begin with ",["$","code",null,{"children":"@phlo-agent"}]," and come from\nan owner, member or collaborator. Pull requests from forks are skipped."]}]
+1c:["$","$L13",null,{"as":"h2","id":"setup","children":"Setup"}]
+1d:["$","ol",null,{"children":["\n",["$","li",null,{"children":["In the OpenCode console, on the workspace that has the Go subscription,\nset up GitHub Actions sign-in for ",["$","code",null,{"children":"phlohouse/phlo"}]," and copy the client ID it\nshows. Save it as the repository variable (or secret) ",["$","code",null,{"children":"OPENCODE_CLIENT_ID"}],". Each job\nexchanges its GitHub OIDC token for a short-lived OpenCode key\n(",["$","code",null,{"children":".github/actions/opencode-sign-in"}],"), so no OpenCode key is stored. Both\nworkflows skip cleanly until the variable or secret exists."]}],"\n",["$","li",null,{"children":["For posts as ",["$","code",null,{"children":"phlo-agent"}],", and for maintenance drafts (pushes made with the\nworkflow token do not start CI), add the GitHub App's ID as the repository\nvariable ",["$","code",null,{"children":"PHLO_AGENT_APP_ID"}]," and a private key as the secret\n",["$","code",null,{"children":"PHLO_AGENT_PRIVATE_KEY"}],". The App needs Contents, Issues and Pull requests\nwrite access. Without it, reviews post as ",["$","code",null,{"children":"github-actions[bot]"}]," and\nmaintenance can only open issues."]}],"\n"]}]
+1e:["$","p",null,{"children":"OpenCode Go limits usage per model over 5 hours, a week and a month. Review\nruns start when a pull request opens, not on each push, so a pull request costs\none run unless a maintainer asks for another."}]
+1f:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+20:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+21:["$","$L2a",null,{"children":["$","$27",null,{"name":"Next.MetadataOutlet","children":"$@2b"}]}]
+29:true
+a:300
+2b:null
+a:C
+8:"$undefined"
+28:"$undefined"
+22:"$undefined"

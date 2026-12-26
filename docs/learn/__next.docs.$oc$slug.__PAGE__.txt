@@ -1,0 +1,49 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[24110,["$4","$5","$c","$d","$e","$f","$10"],"Image"]
+15:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+25:"ViewportBoundary"
+26:I[97367,["$4","$5"],"$25"]
+27:"MetadataBoundary"
+28:I[97367,["$4","$5"],"$27"]
+29:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#course-build-a-lakehouse-for-a-shop","title":"Course: build a lakehouse for a shop"},{"depth":2,"url":"#the-shop","title":"The shop"},{"depth":2,"url":"#the-chapters","title":"The chapters"},{"depth":2,"url":"#what-you-need","title":"What you need"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"course-build-a-lakehouse-for-a-shop","children":"Course: build a lakehouse for a shop"}],"\n",["$","p",null,{"children":"You build one project from an empty folder to something a company could use every day. It loads the data of an online shop, turns it into tables that answer questions, runs by itself every morning, and tells you when something is wrong."}],"\n",["$","p",null,{"children":"Each chapter takes 20 to 40 minutes. You run every step yourself, and you see here what should come back. You need to read a little Python and SQL. You do not need to know anything about data engineering, because each idea is explained where you need it."}],"\n",["$","p",null,{"children":["$","$L14",null,{"sizes":"(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 900px","alt":"The shop's database and the payment company's files are loaded into raw tables. They become the silver tables orders and order_items, and then the gold tables fct_sales, dim_customers and dim_products, which answer questions about revenue.","src":{"src":"/phlo/_next/static/media/online-shop.28_69gwqm66ei.svg","width":560,"height":624,"blurWidth":0,"blurHeight":0},"className":"rounded-lg"}]}],"\n",["$","p",null,{"children":["This is a course: you read it in order, and the data is made for you. If you already have a project and want to do one job in it, use the ",["$","$L15",null,{"href":"../guides/index.md","children":"how-to guides"}],"."]}],"\n",["$","$L13",null,{"as":"h2","id":"the-shop","children":"The shop"}],"\n",["$","p",null,{"children":"The shop sells teapots, tea and notebooks to twelve customers. Its data is in two places, as it is in most companies:"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The shop's own database"}]," has its customers, products, orders, and the items in each order. It holds only how things are ",["$","em",null,{"children":"now"}],". When a customer moves, the old address is gone."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A payment company"}]," sends one CSV file for each day."]}],"\n"]}],"\n",["$","p",null,{"children":"The owner wants to know what the shop earns, per day, per product category and per city. That sounds like one query. On the way you meet the things that make it a job: orders that are sent back days later, customers who move, files that do not arrive, and numbers that do not agree."}],"\n",["$","p",null,{"children":["The shop is not real. A small Python script, ",["$","code",null,{"children":"shop.py"}],", takes its place. It comes with the project you create in chapter 1. You tell it which days to make up, and it writes the orders and payments of those days. The same dates always give the same orders, so your numbers will match the ones on these pages."]}],"\n",["$","$L13",null,{"as":"h2","id":"the-chapters","children":"The chapters"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Chapter"}],["$","th",null,{"children":"At the end you have"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["1. ",["$","$L15",null,{"href":"load-the-shop.md","children":"Load the shop's data"}]]}],["$","td",null,{"children":"Five tables with a week of orders, checked, without duplicates and without readable email addresses"}]]}],"$L16","$L17","$L18","$L19","$L1a"]}]]}]}],"\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20"]}]}],["$L21","$L22"],"$L23"]}],"p":"$@24","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"learn","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L26",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L28",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$29",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2a","v":null,"s":"$a"}},"u":"$@2b","b":"-C7plmew1CHVIBcXg8JqO"}
+2c:I[97367,["$4","$5"],"OutletBoundary"]
+16:["$","tr",null,{"children":[["$","td",null,{"children":["2. ",["$","$L15",null,{"href":"turn-it-into-answers.md","children":"Turn it into answers"}]]}],["$","td",null,{"children":"Clean tables, a star schema that remembers where customers lived, and one definition of revenue"}]]}]
+17:["$","tr",null,{"children":[["$","td",null,{"children":["3. ",["$","$L15",null,{"href":"run-it-every-day.md","children":"Run it every day"}]]}],["$","td",null,{"children":"A project that loads and rebuilds itself each morning, with a web page to watch it"}]]}]
+18:["$","tr",null,{"children":[["$","td",null,{"children":["4. ",["$","$L15",null,{"href":"when-the-data-goes-wrong.md","children":"When the data goes wrong"}]]}],["$","td",null,{"children":"Five real failures found, understood and repaired"}]]}]
+19:["$","tr",null,{"children":[["$","td",null,{"children":["5. ",["$","$L15",null,{"href":"put-it-on-a-server.md","children":"Put it on a server"}]]}],["$","td",null,{"children":"The same project on a machine that is always on, with backups and a safe way to change it"}]]}]
+1a:["$","tr",null,{"children":[["$","td",null,{"children":["6. ",["$","$L15",null,{"href":"share-it-with-others.md","children":"Share it with others"}]]}],["$","td",null,{"children":"A table others can rely on, a file for finance each morning, and one number for every dashboard"}]]}]
+1b:["$","p",null,{"children":"Do them in order. Each one continues with the project from the one before."}]
+1c:["$","p",null,{"children":["The finished project is in ",["$","$L15",null,{"href":"../../examples/online-shop/","children":["$","code",null,{"children":"examples/online-shop"}]}],", in case you want to compare."]}]
+1d:["$","$L13",null,{"as":"h2","id":"what-you-need","children":"What you need"}]
+1e:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L15",null,{"href":"https://docs.astral.sh/uv/getting-started/installation/","children":"uv"}],", which installs Python and Phlo for you."]}],"\n",["$","li",null,{"children":"About 2 GB of free disk space."}],"\n"]}]
+1f:["$","p",null,{"children":["You do not need Docker. The project uses a ",["$","em",null,{"children":"puddle"}],", the smallest of Phlo's three ",["$","$L15",null,{"href":"../guides/choose-your-stack.md#pick-a-stack","children":"stacks"}],", which runs on your own machine without any services. Your code stays the same when you move it to a larger one later."]}]
+20:["$","p",null,{"children":["Start with ",["$","$L15",null,{"href":"load-the-shop.md","children":"Load the shop's data"}],"."]}]
+21:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+22:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+23:["$","$L2c",null,{"children":["$","$29",null,{"name":"Next.MetadataOutlet","children":"$@2d"}]}]
+2b:true
+a:300
+2d:null
+a:C
+8:"$undefined"
+2a:"$undefined"
+24:"$undefined"

@@ -1,0 +1,42 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1e:"ViewportBoundary"
+1f:I[97367,["$4","$5"],"$1e"]
+20:"MetadataBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0129-airbyte-runs-outside-the-stack","title":"ADR 0129: Airbyte runs outside the stack"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0129-airbyte-runs-outside-the-stack","children":"ADR 0129: Airbyte runs outside the stack"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-17)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Changes how ",["$","code",null,{"children":"phlo-airbyte"}]," reaches Airbyte; the asset contract follows ",["$","$L14",null,{"href":"0115-fivetran-connections-as-ingestion-assets.md","children":"ADR 0115"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"phlo services add airbyte"}]," added Airbyte's server, Temporal, manifest server and bootloader images to the project's Compose stack. In a default stack next to Dagster it never started: nothing ran the bootloader, and once it did, Airbyte's migrations collided with Dagster's ",["$","code",null,{"children":"jobs"}]," table in the shared database. With its own database the migrations finish, but the Airbyte 2.x bootloader then reads a Kubernetes secret unconditionally and exits. Since Airbyte 1.0, Docker Compose is not a supported way to run Airbyte, and syncs run as Kubernetes pods, so the bundled services could never run a sync. Running Kubernetes inside the stack (k3s or kind) was considered and set aside."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"phlo starts no Airbyte containers."}]," The package ships no service definitions. A project uses an Airbyte it runs itself, installed with Airbyte's ",["$","code",null,{"children":"abctl"}]," (or Helm), or Airbyte Cloud."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"One URL setting."}]," ",["$","code",null,{"children":"AIRBYTE_API_URL"}]," is the base of Airbyte's public API: ",["$","code",null,{"children":"https://api.airbyte.com/v1"}]," (Cloud, the default) or ",["$","code",null,{"children":"<airbyte url>/api/public/v1"}],". Services in the stack use it as written; on the host, where ",["$","code",null,{"children":"host.docker.internal"}]," does not resolve, that one name is reached on localhost at the same port. Any other address is used as given, so a wrong host fails instead of reaching something else."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Credentials are project secrets."}]," A connection signs in with an Airbyte application's client id and secret, ",["$","code",null,{"children":"$${AIRBYTE_CLIENT_ID}"}]," and ",["$","code",null,{"children":"$${AIRBYTE_CLIENT_SECRET}"}]," unless it names others. Plain values are refused; a missing secret fails naming ",["$","code",null,{"children":"phlo secrets set"}]," and ",["$","code",null,{"children":"abctl local credentials"}],". The client exchanges them for a bearer token and renews it before it expires."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Public API only."}]," Syncs start with ",["$","code",null,{"children":"POST /jobs"}]," and are polled with ",["$","code",null,{"children":"GET /jobs/{id}"}],"; unknown job states fail the run. The same client works against Cloud and self-managed Airbyte."]}],"\n","$L15","\n"]}],"\n","$L16","\n","$L17","\n","$L18","\n","$L19"]}]}],["$L1a","$L1b"],"$L1c"]}],"p":"$@1d","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0129-airbyte-runs-outside-the-stack","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L21",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$22",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@23","v":null,"s":"$a"}},"u":"$@24","b":"-C7plmew1CHVIBcXg8JqO"}
+25:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"Projects that enabled the old services are told."}]," ",["$","code",null,{"children":"phlo services start"}]," names services that ",["$","code",null,{"children":"phlo.yaml"}]," enables but no installed package provides, and ",["$","code",null,{"children":"phlo services remove <name>"}]," now removes such a name. This is generic, not Airbyte-specific."]}]
+16:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":["Airbyte's destination must reach the project's object store and catalogue (for the S3 Data Lake destination, MinIO and Nessie). With ",["$","code",null,{"children":"abctl"}]," on the same machine, connecting the kind node to the project's network does that."]}],"\n",["$","li",null,{"children":["A nightly live test installs Airbyte with ",["$","code",null,{"children":"abctl"}]," on a GitHub runner and syncs a Faker source into a fresh lakehouse through phlo's asset."]}],"\n",["$","li",null,{"children":["On Linux without Docker Desktop, the Dagster containers need ",["$","code",null,{"children":"extra_hosts: [host.docker.internal:host-gateway]"}]," (a ",["$","code",null,{"children":"phlo.yaml"}]," service override) to reach an Airbyte on the host."]}],"\n"]}]
+18:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Kubernetes (k3s) inside the stack."}]," Plug and play, but needs a privileged container and about 8 GB; set aside."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Pin Airbyte 0.63, the last Compose release."}]," Unmaintained and needs the Docker socket; rejected."]}],"\n"]}]
+1a:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1b:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1c:["$","$L25",null,{"children":["$","$22",null,{"name":"Next.MetadataOutlet","children":"$@26"}]}]
+24:true
+a:300
+26:null
+a:C
+8:"$undefined"
+23:"$undefined"
+1d:"$undefined"

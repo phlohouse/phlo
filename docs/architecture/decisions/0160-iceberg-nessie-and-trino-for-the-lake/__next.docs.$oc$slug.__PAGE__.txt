@@ -1,0 +1,45 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+21:"ViewportBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"MetadataBoundary"
+24:I[97367,["$4","$5"],"$23"]
+25:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0160-iceberg-tables-a-nessie-catalogue-and-trino-queries-for-the-lake","title":"ADR 0160: Iceberg tables, a Nessie catalogue and Trino queries for the lake"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0160-iceberg-tables-a-nessie-catalogue-and-trino-queries-for-the-lake","children":"ADR 0160: Iceberg tables, a Nessie catalogue and Trino queries for the lake"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October 2025"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/12","children":"#12"}]," (2025-10-14, DuckLake added); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/commit/f35e088b319947f59e2cee67e044d32065f37d51","children":["$","code",null,{"children":"f35e088b"}]}]," (2025-10-16, notes on what failed); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/13","children":"#13"}]," (2025-10-21, commit ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/commit/6e57423ace03719584a0cbb1df57591c9a03d1a7","children":["$","code",null,{"children":"6e57423a"}]}],", DuckLake replaced), with ",["$","code",null,{"children":"spec.md"}]," and ",["$","code",null,{"children":"task.md"}]," in that commit"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"The first version of the project kept Parquet files that DuckDB read. #12 put DuckLake on top of them, with its catalogue in PostgreSQL and its files in MinIO."}],"\n",["$","p",null,{"children":"Notes from two days later record what went wrong. Loading one partition worked. Loading three at the same time hung for more than three minutes and never finished, so a backfill was not possible. dbt built its models in a temporary in-memory database and not in the lake."}],"\n",["$","p",null,{"children":"The plan in #13 asked for a stack that is open, runs under Docker Compose and keeps state out of its services."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Iceberg is the table format."}]," The plan names ACID commits, schema evolution, partitioning and reading a table as it was at an earlier time."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Nessie is the catalogue."}]," It adds branches, tags and commits over several tables, so a set of tables can be built on a branch and published with one merge."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Trino is the query engine"}],", for people and for dbt. The plan recommended Trino and allowed Spark. Spark was never added."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"MinIO holds the files"}]," by default. Any object store can take its place."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"DuckDB stays for quick reads"}]," and is not the engine of the lake."]}],"\n"]}],"\n",["$","p",null,{"children":["The first four are still the first choice when several providers are installed and the project names none, as the family defaults ",["$","code",null,{"children":"iceberg"}],", ",["$","code",null,{"children":"nessie"}],", ",["$","code",null,{"children":"trino"}]," and ","$L15"," in ","$L16","."]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c"]}]}],["$L1d","$L1e"],"$L1f"]}],"p":"$@20","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0160-iceberg-nessie-and-trino-for-the-lake","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L22",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$25",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@26","v":null,"s":"$a"}},"u":"$@27","b":"-C7plmew1CHVIBcXg8JqO"}
+28:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"minio"}]
+16:["$","code",null,{"children":"phlo.capabilities.resolver"}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":["Several writers can commit at once, and publishing through a branch became possible (",["$","$L14",null,{"href":"0164-write-audit-publish-as-an-opt-in-project-policy.md","children":"ADR 0164"}],")."]}],"\n",["$","li",null,{"children":["The lake needs several services and a few gigabytes of memory. That is too much for a small project, which is why the stacks ",["$","code",null,{"children":"puddle"}]," and ",["$","code",null,{"children":"pond"}]," exist (",["$","$L14",null,{"href":"0140-puddle-pond-and-lake.md","children":"ADR 0140"}],")."]}],"\n",["$","li",null,{"children":["DuckLake came back in December 2026 as the store of those smaller stacks (",["$","$L14",null,{"href":"0089-local-stack-ducklake-duckdb.md","children":"ADR 0089"}],"). The lake did not change."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Stay with DuckLake."}]," Rejected at the time for the two failures above."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Spark in place of Trino."}]," Allowed by the plan and never built."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Delta Lake, Hudi or another catalogue."}]," No comparison was recorded at the time. Looking back on 2026-12-24, the catalogue decides it: the plan wanted branches over several tables, and Nessie offers them for Iceberg tables. Delta can be used as another table store, without branches."]}],"\n"]}]
+1b:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1c:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0089-local-stack-ducklake-duckdb.md","children":"ADR 0089"}],", ",["$","$L14",null,{"href":"0137-carry-load-history-between-stacks.md","children":"ADR 0137"}]," and ",["$","$L14",null,{"href":"0140-puddle-pond-and-lake.md","children":"ADR 0140"}]]}],"\n"]}]
+1d:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1e:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1f:["$","$L28",null,{"children":["$","$25",null,{"name":"Next.MetadataOutlet","children":"$@29"}]}]
+27:true
+a:300
+29:null
+a:C
+8:"$undefined"
+26:"$undefined"
+20:"$undefined"

@@ -1,0 +1,44 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+20:"ViewportBoundary"
+21:I[97367,["$4","$5"],"$20"]
+22:"MetadataBoundary"
+23:I[97367,["$4","$5"],"$22"]
+24:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0137-load-history-moves-between-orchestrators-as-files-in-the-project","title":"ADR 0137: Load history moves between orchestrators as files in the project"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0137-load-history-moves-between-orchestrators-as-files-in-the-project","children":"ADR 0137: Load history moves between orchestrators as files in the project"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-22)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.capabilities.load_history"}],", ",["$","code",null,{"children":"phlo migrate history"}],", ",["$","code",null,{"children":"phlo.run_evidence.transfer"}],", ",["$","code",null,{"children":"phlo-dagster"}]," and ",["$","code",null,{"children":"phlo-airflow"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"phlo migrate tables"}]," moves a project's rows to another table store. The record of which assets and partitions are loaded does not move with them, because each orchestrator keeps its own: Dagster on a developer's machine, Dagster in Docker and Airflow all start empty. In a real move the new stack showed every loaded day as missing, and loading one again doubled the rows of a table that appends."]}],"\n",["$","p",null,{"children":"Phlo's run evidence cannot stand in for that record. It describes runs, many of which end without a final status, and it is itself in SQLite on a machine and in PostgreSQL in a stack."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"The orchestrator's own record is the source."}]," An adapter may implement ",["$","code",null,{"children":"LoadHistory"}],": ",["$","code",null,{"children":"list_loads()"}]," returns the newest write of every asset and partition, ",["$","code",null,{"children":"accept_loads()"}]," records loads as done and returns how many were new. No orchestrator is named in core, and an adapter without it is refused with a clear message."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A load counts once its data was written."}]," A check that failed afterwards does not undo that: the rows are in the table. An asset that itself reported failure, and a staged batch that was never published, are not loads."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Accepting starts nothing and keeps the time."}]," Dagster gets runless materializations and Airflow gets asset events in its own tables, both at the time of the original write and naming the original run. Freshness therefore counts from the real load. Dagster's and Airflow's public calls stamp the current time, and Airflow's API also queues dependent DAGs, so neither is used."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The history travels as files."}]," The old and new records are usually out of reach of one process: one is on the host, the other in a container. ",["$","code",null,{"children":"phlo migrate history save"}]," writes ",["$","code",null,{"children":".phlo/state/history/"}],", which both sides mount, and ","$L14"," reads it. By default each runs in the orchestrator's container; ","$L15"," is for an orchestrator on this machine."]}],"\n","$L16","\n","$L17","\n"]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b"]}]}],["$L1c","$L1d"],"$L1e"]}],"p":"$@1f","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0137-carry-load-history-between-stacks","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L21",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L23",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$24",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@25","v":null,"s":"$a"}},"u":"$@26","b":"-C7plmew1CHVIBcXg8JqO"}
+27:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","code",null,{"children":"load"}]
+15:["$","code",null,{"children":"--local"}]
+16:["$","li",null,{"children":[["$","strong",null,{"children":"Run evidence is copied as rows."}]," Both stores have the same tables at the same schema version, so checksums, times and identities stay what they were, and a replayed hook is still recognised."]}]
+17:["$","li",null,{"children":[["$","strong",null,{"children":"What the target has wins."}]," Saving, loading twice, or loading after the new stack already ran, never replaces a record."]}]
+18:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+19:["$","ul",null,{"children":["\n",["$","li",null,{"children":"A moved project shows the days it has loaded, and a backfill of missing days loads only missing ones."}],"\n",["$","li",null,{"children":["The old orchestrator's list of runs and their logs stays behind. ",["$","code",null,{"children":"phlo logs"}]," keeps its runs, which are files in the project."]}],"\n",["$","li",null,{"children":"An adapter for another orchestrator needs two methods to take part."}],"\n"]}]
+1a:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Rebuild the record from run evidence."}]," Rejected: runs without a final status would be guessed at."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Rebuild it from partition columns in the tables."}]," Rejected: a day without rows, an unpartitioned table and a rewritten model cannot be told from a day never loaded."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Copy the orchestrator's database."}]," Rejected: it works only between two installations of the same orchestrator, and ties the move to its internal schema."]}],"\n"]}]
+1c:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1d:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1e:["$","$L27",null,{"children":["$","$24",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+26:true
+a:300
+28:null
+a:C
+8:"$undefined"
+25:"$undefined"
+1f:"$undefined"

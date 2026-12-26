@@ -1,0 +1,62 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+32:"ViewportBoundary"
+33:I[97367,["$4","$5"],"$32"]
+34:"MetadataBoundary"
+35:I[97367,["$4","$5"],"$34"]
+36:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#submodules","title":"Submodules"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/cli","children":"cli"}]," / commands"]}],"\n",["$","p",null,{"children":"Command modules for the phlo CLI."}],"\n",["$","p",null,{"children":"The package only groups command modules by feature area."}],"\n",["$","$L14",null,{"as":"h2","id":"submodules","children":"Submodules"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"as_process","children":"as_process"}]," — Run a command as a service of the stack that is a process on this machine."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"audit","children":"audit"}]," — Audit log commands."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"authz","children":"authz"}]," — CLI commands for RBAC authorization management."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"backup","children":"backup"}]," — ",["$","code",null,{"children":"phlo backup"}]," and ",["$","code",null,{"children":"phlo restore"}],": whole-lakehouse backup and in-place restore."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"backup_remote","children":"backup_remote"}]," — ",["$","code",null,{"children":"phlo backup remote on"}]," and ",["$","code",null,{"children":"off"}],": send a copy of every backup to a bucket."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"backup_settings","children":"backup_settings"}]," — Writes one key of the ",["$","code",null,{"children":"backup"}]," block in phlo.yaml, for the commands that turn it on or off."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"backup_tables","children":"backup_tables"}]," — ",["$","code",null,{"children":"phlo restore --table"}]," and ",["$","code",null,{"children":"phlo backup tables"}],": single tables of a backup."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"change","children":"change"}]," — ",["$","code",null,{"children":"phlo change"}],": put a change made in Observatory live, and undo it."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"commands","children":"commands"}]," — Discover the installed CLI contract without invoking domain operations."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"compliance","children":"compliance"}]," — Click commands for compliance evidence packs."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"connect","children":"connect"}]," — ",["$","code",null,{"children":"phlo connect"}],": connect BI tools, SQL clients and engines to this lakehouse."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"connections","children":"connections"}]," — Command ",["$","code",null,{"children":"phlo connections"}],": list and test the databases named in ",["$","code",null,{"children":"connections:"}],"."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"dataset","children":"dataset"}]," — Dataset workflow CLI commands."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"deploy","children":"deploy"}]," — ",["$","code",null,{"children":"phlo deploy VERSION | --back | --status"}],": change the live version of the project's code."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"doctor","children":"doctor"}]," — Phlo doctor: diagnose the local environment and running services."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"exports","children":"exports"}]," — Command ",["$","code",null,{"children":"phlo exports"}],": list, test and deliver to the destinations in ",["$","code",null,{"children":"exports.destinations"}],"."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"governance","children":"governance"}]," — Governance CLI commands."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"helper","children":"helper"}]," — ",["$","code",null,{"children":"phlo helper"}],": the process that does on this machine what Observatory asks for."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"in_service","children":"in_service"}]," — Run a phlo command inside the orchestrator's container."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"metrics","children":"metrics"}]," — Core metrics CLI commands."]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n","$L24","\n","$L25","\n","$L26","\n","$L27","\n","$L28","\n","$L29","\n","$L2a","\n","$L2b","\n","$L2c","\n","$L2d","\n"]}]]}]}],["$L2e","$L2f"],"$L30"]}],"p":"$@31","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/cli/commands","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L33",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L35",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$36",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@37","v":null,"s":"$a"}},"u":"$@38","b":"-C7plmew1CHVIBcXg8JqO"}
+39:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","$L13",null,{"href":"migrate","children":"migrate"}]," — Data migration CLI commands."]}]
+16:["$","li",null,{"children":[["$","$L13",null,{"href":"migrate_stack","children":"migrate_stack"}]," — ",["$","code",null,{"children":"phlo migrate stack"}],": what it says and asks; the work is in ",["$","code",null,{"children":"stack_move"}],"."]}]
+17:["$","li",null,{"children":[["$","$L13",null,{"href":"operations","children":"operations"}]," — Guarded plan-first operations (ADR 0049, Plan 010)."]}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"personal_data","children":"personal_data"}]," — ",["$","code",null,{"children":"phlo authz personal-data"}],": which columns look like personal data, and how to hide them."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"plugin","children":"plugin"}]," — Plugin management commands."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"query","children":"query"}]," — ",["$","code",null,{"children":"phlo query"}],": run one read-only SQL query on the selected query engine."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"retention","children":"retention"}]," — ",["$","code",null,{"children":"phlo retention"}],": preview and run the project's opt-in data retention."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"schema_migrate","children":"schema_migrate"}]," — Schema migration CLI commands."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"schema_registry_cli","children":"schema_registry_cli"}]," — Schema registry CLI commands."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"secret_change","children":"secret_change"}]," — ",["$","code",null,{"children":"phlo secrets set --apply"}],": give a new value to the services that read it, or put it back."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"secret_overview","children":"secret_overview"}]," — ",["$","code",null,{"children":"phlo secrets list --details"}],": what each secret is for, who reads it and how old it is."]}]
+20:["$","li",null,{"children":[["$","$L13",null,{"href":"secrets","children":"secrets"}]," — ",["$","code",null,{"children":"phlo secrets"}],": read and change the project's generated secrets."]}]
+21:["$","li",null,{"children":[["$","$L13",null,{"href":"security_advisor","children":"security_advisor"}]," — Security advisor runner: gathers project facts, runs checks, renders the report."]}]
+22:["$","li",null,{"children":[["$","$L13",null,{"href":"semantic","children":"semantic"}]," — ",["$","code",null,{"children":"phlo semantic"}],": check, explore, query and publish the project's semantic layer."]}]
+23:["$","li",null,{"children":[["$","$L13",null,{"href":"services","children":"services"}]," — Service management commands for the phlo CLI."]}]
+24:["$","li",null,{"children":[["$","$L13",null,{"href":"settings","children":"settings"}]," — ",["$","code",null,{"children":"phlo settings"}],": what people can choose in ",["$","code",null,{"children":"phlo.yaml"}],", in plain words, and changing it."]}]
+25:["$","li",null,{"children":[["$","$L13",null,{"href":"stack_overview","children":"stack_overview"}]," — ",["$","code",null,{"children":"phlo migrate stacks"}],": which stack a project is on, and what moving to each other one means."]}]
+26:["$","li",null,{"children":[["$","$L13",null,{"href":"storage","children":"storage"}]," — ",["$","code",null,{"children":"phlo storage"}],": what takes up space, and tidying tables to get some back."]}]
+27:["$","li",null,{"children":[["$","$L13",null,{"href":"support","children":"support"}]," — Offline support-status CLI command."]}]
+28:["$","li",null,{"children":[["$","$L13",null,{"href":"tables","children":"tables"}]," — ",["$","code",null,{"children":"phlo tables"}],": which tables the project has, what they are made of, and their versions."]}]
+29:["$","li",null,{"children":[["$","$L13",null,{"href":"try_model","children":"try_model"}]," — ",["$","code",null,{"children":"phlo try"}],": run a changed model on a private copy of the lake and see what differs."]}]
+2a:["$","li",null,{"children":[["$","$L13",null,{"href":"upgrade","children":"upgrade"}]," — ",["$","code",null,{"children":"phlo upgrade plan|apply|rollback|status"}],": upgrade a lakehouse in place."]}]
+2b:["$","li",null,{"children":[["$","$L13",null,{"href":"wap","children":"wap"}]," — ",["$","code",null,{"children":"phlo wap"}],": review WAP runs that were not published."]}]
+2c:["$","li",null,{"children":[["$","$L13",null,{"href":"why","children":"why"}]," — ",["$","code",null,{"children":"phlo why"}],": why an asset or a run is in the state it is in."]}]
+2d:["$","li",null,{"children":[["$","$L13",null,{"href":"workflow","children":"workflow"}]," — Workflow management commands."]}]
+2e:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+2f:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+30:["$","$L39",null,{"children":["$","$36",null,{"name":"Next.MetadataOutlet","children":"$@3a"}]}]
+38:true
+a:300
+3a:null
+a:C
+8:"$undefined"
+37:"$undefined"
+31:"$undefined"

@@ -1,0 +1,55 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+2b:"ViewportBoundary"
+2c:I[97367,["$4","$5"],"$2b"]
+2d:"MetadataBoundary"
+2e:I[97367,["$4","$5"],"$2d"]
+2f:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#constants","title":"Constants"},{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#functions","title":"Functions"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/runs","children":"runs"}]," / journal"]}],"\n",["$","p",null,{"children":"Run journal: the events of every run, kept as files in the project."}],"\n",["$","p",null,{"children":["Files are laid out as\n",["$","code",null,{"children":".phlo/runs/journal/<YYYY-MM-DD>/<session>-<host>-<pid>.jsonl"}],"."]}],"\n",["$","p",null,{"children":"One line is one event, in the same canonical form the observer receives.\nEach process appends to a file of its own, so concurrent steps never share a\nfile handle and a reader can follow a file while it is written. Whole days\nare deleted once they are older than the retention period."}],"\n",["$","p",null,{"children":["The writer is a drain for the telemetry runtime (see :mod:",["$","$L13",null,{"href":"/docs/api/phlo/telemetry","children":["$","code",null,{"children":"phlo.telemetry"}]}],"),\nso the journal holds exactly what an observer would be sent. It never raises\ninto the work it records: a journal that cannot be written is skipped."]}],"\n",["$","$L14",null,{"as":"h2","id":"constants","children":"Constants"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Name"}],["$","th",null,{"children":"Type"}],["$","th",null,{"children":"Value"}],["$","th",null,{"children":"Description"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"default_retention_days","children":["$","code",null,{"children":"DEFAULT_RETENTION_DAYS"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"14"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"settles_after","children":["$","code",null,{"children":"SETTLES_AFTER"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"timedelta(seconds=60)"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"silent_after","children":["$","code",null,{"children":"SILENT_AFTER"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"timedelta(minutes=15)"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"private_run_event","children":["$","code",null,{"children":"PRIVATE_RUN_EVENT"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"\"run.private\""}]}],["$","td",null,{}]]}]]}]]}]}],"\n",["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/RunJournalDrain","children":"RunJournalDrain"}]," — Telemetry drain appending each event to this process's journal file."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/RunSummary","children":"RunSummary"}]," — One line about a run, for lists and for resolving short ids."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/CodeVersion","children":"CodeVersion"}]," — A project's commit, the tag on it, and whether the folder differs from it."]}],"\n"]}],"\n",["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/journal_root","children":"journal_root"}]," — The journal directory of a project, or None outside a project."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/stamp","children":"stamp"}]," — A moment as the journal writes it, so that stamps sort and compare as text."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/prune","children":"prune"}]," — Delete whole journal days older than ",["$","code",null,{"children":"keep_days"}],". Returns what went."]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n","$L24","\n","$L25","\n","$L26","\n"]}]]}]}],["$L27","$L28"],"$L29"]}],"p":"$@2a","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/runs/journal","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L2c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L2e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@30","v":null,"s":"$a"}},"u":"$@31","b":"-C7plmew1CHVIBcXg8JqO"}
+32:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/files","children":"files"}]," — Journal files, oldest first."]}]
+16:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/parse_line","children":"parse_line"}]," — One line of a journal file as an event, or None when it is not one."]}]
+17:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/iter_events","children":"iter_events"}]," — Every journal event, oldest file first."]}]
+18:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/run_hosts","children":"run_hosts"}]," — The machines (for a service, its container) whose processes wrote a run's events."]}]
+19:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/event_run_id","children":"event_run_id"}]," — The run an event belongs to."]}]
+1a:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/event_time","children":"event_time"}]," — Sortable time of an event: when it started, else when it was seen."]}]
+1b:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/run_events","children":"run_events"}]," — All events of one run, in time order."]}]
+1c:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/quiet_for","children":"quiet_for"}]," — How long ago a run last wrote something."]}]
+1d:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/is_operation","children":"is_operation"}]," — An operation owns its span: it has a duration, or it is a step or stage."]}]
+1e:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/worked","children":"worked"}]," — Whether events that share an id are those of a run, and not only of something named by one."]}]
+1f:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/list_runs","children":"list_runs"}]," — Runs in the journal, newest first."]}]
+20:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/short_run_id","children":"short_run_id"}]," — Eight characters that name a run in lists and hints."]}]
+21:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/resolve_run","children":"resolve_run"}]," — Find a run by full id, unique prefix, ",["$","code",null,{"children":"last"}]," or ",["$","code",null,{"children":"last-failed"}],"."]}]
+22:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/none_like","children":"none_like"}]," — What it means that ",["$","code",null,{"children":"last"}]," or ",["$","code",null,{"children":"last-failed"}]," finds no run; None for any other name."]}]
+23:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/follow","children":"follow"}]," — Yield a session's events as they are written, until ",["$","code",null,{"children":"stop()"}]," is true."]}]
+24:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/resolve_project_root","children":"resolve_project_root"}]," — Resolve an explicit project root for configuration loading."]}]
+25:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/get_logger","children":"get_logger"}]," — Acquire a logger using the entrypoint's process-wide configuration."]}]
+26:["$","li",null,{"children":[["$","$L13",null,{"href":"/docs/api/phlo/runs/journal/from_attributes","children":"from_attributes"}]," — The version an event of the run journal carries, or None."]}]
+27:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+28:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+29:["$","$L32",null,{"children":["$","$2f",null,{"name":"Next.MetadataOutlet","children":"$@33"}]}]
+31:true
+a:300
+33:null
+a:C
+8:"$undefined"
+30:"$undefined"
+2a:"$undefined"

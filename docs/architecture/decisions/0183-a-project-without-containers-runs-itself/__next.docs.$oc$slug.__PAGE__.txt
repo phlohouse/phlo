@@ -1,0 +1,37 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+19:"ViewportBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"MetadataBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+1d:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0183-a-project-without-containers-starts-and-backs-up-by-itself","title":"ADR 0183: A project without containers starts and backs up by itself"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0183-a-project-without-containers-starts-and-backs-up-by-itself","children":"ADR 0183: A project without containers starts and backs up by itself"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo backup"}],", ",["$","code",null,{"children":"phlo restore"}]," and ",["$","code",null,{"children":"phlo services boot"}]," in projects without containers."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["A puddle has no Docker, and ",["$","code",null,{"children":"phlo backup create"}]," refused to run on one. The course had people write a backup script and a systemd unit. A container engine starts its containers after a reboot, and nothing did that for a puddle's services."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo backup"}]," works on a project without containers."]}]," Its tables, databases, secrets and record of runs are files, so the set has one part: those files. The commands, the format and the checks are the same as for a stack in containers."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Services stop and runs wait while the files are read."}]," A backup is then one moment in time. It waits for runs that are going, and holds off new ones. The services that ran before run again afterwards, also when the backup fails."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What can be made again stays out:"}]," downloads, logs and caches. A folder is a cache when it holds a ",["$","code",null,{"children":"CACHEDIR.TAG"}],", so a package marks its own."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo services boot enable"}]," starts the services with the machine."]}]," It uses the user's own crontab, or Task Scheduler on Windows, as the backup schedule does. It needs no administrator."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Backups that need no pause, and recovery to a point in time, are refused"}]," with the reason. They depend on a database server that keeps a log of changes."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"The nightly backup pauses a puddle's services for as long as the copy takes."}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"@reboot"}]," runs when the machine starts, also when nobody signs in. A crontab entry needs the cron service, which small server images can lack. The command says so."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Write a systemd unit."}]," Rejected: it needs ",["$","code",null,{"children":"sudo"}],", or a setting that lets a user's services run without a session, and does not work on macOS."]}],"\n","$L14","\n"]}]]}]}],["$L15","$L16"],"$L17"]}],"p":"$@18","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0183-a-project-without-containers-runs-itself","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1d",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1e","v":null,"s":"$a"}},"u":"$@1f","b":"-C7plmew1CHVIBcXg8JqO"}
+20:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":[["$","strong",null,{"children":"Copy the files while runs go on."}]," Rejected: the catalogue and the data files could then be from two moments."]}]
+15:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+16:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+17:["$","$L20",null,{"children":["$","$1d",null,{"name":"Next.MetadataOutlet","children":"$@21"}]}]
+1f:true
+a:300
+21:null
+a:C
+8:"$undefined"
+1e:"$undefined"
+18:"$undefined"

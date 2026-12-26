@@ -1,0 +1,45 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+21:"ViewportBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"MetadataBoundary"
+24:I[97367,["$4","$5"],"$23"]
+25:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0171-phlo-is-agpl-30-or-later-with-a-contributor-agreement-and-commercial-licences","title":"ADR 0171: Phlo is AGPL-3.0-or-later, with a contributor agreement and commercial licences"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#why-this-makes-sense-written-afterwards","title":"Why this makes sense (written afterwards)"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0171-phlo-is-agpl-30-or-later-with-a-contributor-agreement-and-commercial-licences","children":"ADR 0171: Phlo is AGPL-3.0-or-later, with a contributor agreement and commercial licences"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: July 2026, applied to every package in December 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/commit/197e3774ac09f3fc4c1a73b3687277ac763c54e4","children":["$","code",null,{"children":"197e3774"}]}]," (2025-11-26, first licence removed); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/647","children":"#647"}]," (2026-07-28); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1619","children":"#1619"}]," (2026-12-17)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"The repository had no licence from November 2025 to July 2026. Without one, nobody else may use or change the code."}],"\n",["$","p",null,{"children":[["$","strong",null,{"children":"No document records why AGPL was chosen over another licence."}]," The README says that those who want to use Phlo in a proprietary product or service without following the AGPL can ask for a commercial licence."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo is licensed under AGPL-3.0-or-later."}]," That includes every ",["$","code",null,{"children":"phlo-*"}]," package in this repository. #647 changed only the main package. Until #1619 the others said MIT, from the template they were made with, or Apache-2.0 in the case of ",["$","code",null,{"children":"phlo-catalog-plugin"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A contribution comes under the same licence."}]," For a large one, Phlo may ask for a signed agreement, ",["$","code",null,{"children":"CLA.md"}],", that lets it offer the work under other licences too."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Commercial licences are possible"}]," for those who cannot follow the AGPL."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The separate projects have their own licences."}]," ",["$","code",null,{"children":"stencil"}]," is MIT. ",["$","code",null,{"children":"phlo-observe"}],", ",["$","code",null,{"children":"phlo-transform"}]," and ",["$","code",null,{"children":"phlo-catalog"}]," are Apache-2.0."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A project or plugin made with Phlo belongs to its author"}],", who chooses the licence."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"why-this-makes-sense-written-afterwards","children":"Why this makes sense (written afterwards)"}],"\n",["$","p",null,{"children":"No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then."}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c"]}]}],["$L1d","$L1e"],"$L1f"]}],"p":"$@20","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0171-agpl-with-a-contributor-agreement","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L22",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L24",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$25",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@26","v":null,"s":"$a"}},"u":"$@27","b":"-C7plmew1CHVIBcXg8JqO"}
+28:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Improvements come back."}]," Under the AGPL, someone who changes Phlo and offers it to others over a network has to share the changes. The GPL asks for that only when the program itself is handed over, and Phlo is mostly used over a network."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Nobody else can sell a closed Phlo."}]," MIT and Apache-2.0 allow a company to offer a changed version as a service and to give nothing back. For a project with one maintainer that is a real risk."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It leaves room for income."}]," Those who cannot accept the AGPL can buy another licence. That works because one party holds the rights, which is what the contributor agreement is for."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It is still open source."}]," Licences such as the SSPL or the BSL protect more, but the Open Source Initiative does not accept them."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The smaller projects have open licences because they are parts."}]," ",["$","code",null,{"children":"phlo-observe"}]," or ",["$","code",null,{"children":"stencil"}]," are only useful if others can build them into their own programs."]}],"\n"]}]
+16:["$","p",null,{"children":"What speaks against it: some companies do not allow AGPL software at all, so fewer people will try Phlo at work or contribute to it."}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Someone who offers a changed Phlo as a service has to publish the changes, or buy a licence."}],"\n",["$","li",null,{"children":"Some organisations do not allow AGPL software."}],"\n",["$","li",null,{"children":"Code of others may only be bundled if its licence fits, and keeps its notice."}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"MIT or Apache-2.0, the GPL, and the SSPL or BSL."}]," No comparison was recorded at the time. See the reasons above."]}],"\n"]}]
+1b:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1c:["$","ul",null,{"children":["\n",["$","li",null,{"children":["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/blob/main/CONTRIBUTING.md","children":"Contributing"}]}],"\n"]}]
+1d:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1e:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1f:["$","$L28",null,{"children":["$","$25",null,{"name":"Next.MetadataOutlet","children":"$@29"}]}]
+27:true
+a:300
+29:null
+a:C
+8:"$undefined"
+26:"$undefined"
+20:"$undefined"

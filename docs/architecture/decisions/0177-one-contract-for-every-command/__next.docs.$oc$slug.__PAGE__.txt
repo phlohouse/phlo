@@ -1,0 +1,38 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1a:"ViewportBoundary"
+1b:I[97367,["$4","$5"],"$1a"]
+1c:"MetadataBoundary"
+1d:I[97367,["$4","$5"],"$1c"]
+1e:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0177-every-command-follows-one-contract-for-people-and-for-programs","title":"ADR 0177: Every command follows one contract, for people and for programs"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0177-every-command-follows-one-contract-for-people-and-for-programs","children":"ADR 0177: Every command follows one contract, for people and for programs"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: September and December 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/919","children":"#919"}]," (2026-09-07); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1633","children":"#1633"}],", ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1634","children":"#1634"}]," and ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1635","children":"#1635"}]," (2026-12-19)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Commands of different packages used different words for the same thing. Some had ",["$","code",null,{"children":"--json"}],", some ",["$","code",null,{"children":"--format json"}]," and 113 had neither. Errors went to different places, so a script could not rely on them."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"One word for one thing."}]," ",["$","code",null,{"children":"list"}]," shows many and ",["$","code",null,{"children":"inspect"}]," shows one, in every group."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Every command takes ",["$","code",null,{"children":"--json"}],"."]}]," The answer always has ",["$","code",null,{"children":"data"}],", ",["$","code",null,{"children":"warnings"}]," and ",["$","code",null,{"children":"errors"}],", and is all that goes to standard output."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An error is one line on standard error"}],", with a status other than zero."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A command that destroys something asks first."}]," ",["$","code",null,{"children":"--yes"}]," answers for a script."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["Commands that keep running refuse ",["$","code",null,{"children":"--json"}]]}],", such as ",["$","code",null,{"children":"phlo dev"}]," and ",["$","code",null,{"children":"phlo monitor"}],", because they have no single answer."]}],"\n",["$","li",null,{"children":["$","strong",null,{"children":"An old name is removed and not kept as an alias."}]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"An agent or a script can call any command in the same way."}],"\n",["$","li",null,{"children":"A package that adds a command has to follow the contract. A test goes through the whole tree of commands."}],"\n",["$","li",null,{"children":"Scripts that used an old name stopped working in December 2026."}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Aliases for the old names."}]," Not kept, in line with ",["$","$L14",null,{"href":"0100-stability-deprecation-and-upgrade-paths.md","children":"ADR 0100"}]," for the time before 1.0."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"related","children":"Related"}],"\n","$L15"]}]}],["$L16","$L17"],"$L18"]}],"p":"$@19","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0177-one-contract-for-every-command","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1b",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1d",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1e",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1f","v":null,"s":"$a"}},"u":"$@20","b":"-C7plmew1CHVIBcXg8JqO"}
+21:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"../../reference/cli.md","children":"CLI reference"}]," and ",["$","$L14",null,{"href":"0052-domain-vocabulary.md","children":"ADR 0052"}]]}],"\n"]}]
+16:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+17:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+18:["$","$L21",null,{"children":["$","$1e",null,{"name":"Next.MetadataOutlet","children":"$@22"}]}]
+20:true
+a:300
+22:null
+a:C
+8:"$undefined"
+1f:"$undefined"
+19:"$undefined"

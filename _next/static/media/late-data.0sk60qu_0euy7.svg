@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="405" viewBox="0 0 440 318" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>An order made before midnight arrives after it, and a lookback catches it</title>
+<rect x="0.75" y="0.75" width="438.5" height="316.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="32" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Order 104</text>
+<text x="20" y="58" font-size="13" fill="#aeb2ba" text-anchor="start">happened</text>
+<text x="20" y="120" font-size="13" fill="#aeb2ba" text-anchor="start">arrived</text>
+<path d="M20 76 L418 76" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round"/>
+<polygon points="420.0,76.0 410.0,81.5 410.0,70.5" fill="#aeb2ba"/>
+<path d="M20 138 L298 138" fill="none" stroke="#aeb2ba" stroke-width="1.5" stroke-linejoin="round"/>
+<circle cx="176" cy="76" r="8" fill="#c08f3e"/>
+<text x="176" y="58" font-size="13" fill="#f3c983" text-anchor="middle">14 Jan, 22:30</text>
+<circle cx="316" cy="138" r="8" fill="#c08f3e"/>
+<text x="332" y="142" font-size="13" fill="#f3c983" text-anchor="start">15 Jan, 08:00</text>
+<path d="M182 84 L307 131" fill="none" stroke="#c08f3e" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="308.9,131.7 297.6,133.3 301.4,123.0" fill="#c08f3e"/>
+<path d="M220 68 L220 152" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<text x="220" y="168" font-size="13" fill="#aeb2ba" text-anchor="middle">midnight</text>
+<text x="20" y="202" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">The run for 15 January reads</text>
+<path d="M220 212 L220 298" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<rect x="222" y="216" width="196" height="32" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="320" y="236.42" font-size="13" fill="#eceef1" text-anchor="middle" font-weight="600">only its own day</text>
+<text x="20" y="237" font-size="13" fill="#f7aaa3" text-anchor="start">misses order 104</text>
+<rect x="142" y="258" width="276" height="32" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="280" y="278.42" font-size="13" fill="#93dcb3" text-anchor="middle" font-weight="600">its day and 2 hours before</text>
+<text x="20" y="279" font-size="13" fill="#93dcb3" text-anchor="start">finds it</text>
+</svg>

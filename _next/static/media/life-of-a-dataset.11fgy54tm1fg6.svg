@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="341" viewBox="0 0 440 268" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A table is proposed and reviewed, then published and one day retired</title>
+<rect x="0.75" y="0.75" width="438.5" height="266.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">1. Is it good enough to offer?</text>
+<rect x="20" y="48" width="116" height="42" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="78" y="73.76" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">claimed</text>
+<rect x="162" y="48" width="116" height="42" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="220" y="73.76" font-size="14" fill="#c9bbf7" text-anchor="middle" font-weight="600">review</text>
+<path d="M136 69 L159 69" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="161.0,69.0 151.0,74.5 151.0,63.5" fill="#aeb2ba"/>
+<rect x="304" y="48" width="116" height="42" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="362" y="73.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">promoted</text>
+<path d="M278 69 L301 69" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="303.0,69.0 293.0,74.5 293.0,63.5" fill="#aeb2ba"/>
+<path d="M220 90 L220 113" fill="none" stroke="#c9625a" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="220.0,115.0 214.5,105.0 225.5,105.0" fill="#c9625a"/>
+<rect x="162" y="116" width="116" height="38" rx="8" fill="#331b1b" stroke="#c9625a" stroke-width="1.5"/>
+<text x="220" y="139.76" font-size="14" fill="#f7aaa3" text-anchor="middle" font-weight="600">rejected</text>
+<text x="20" y="192" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">2. May people use it?</text>
+<rect x="20" y="206" width="116" height="42" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="78" y="231.76" font-size="14" fill="#eceef1" text-anchor="middle" font-weight="600">draft</text>
+<rect x="162" y="206" width="116" height="42" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="220" y="231.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">published</text>
+<path d="M136 227 L159 227" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="161.0,227.0 151.0,232.5 151.0,221.5" fill="#aeb2ba"/>
+<rect x="304" y="206" width="116" height="42" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5"/>
+<text x="362" y="231.76" font-size="14" fill="#aeb2ba" text-anchor="middle" font-weight="600">retired</text>
+<path d="M278 227 L301 227" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="303.0,227.0 293.0,232.5 293.0,221.5" fill="#aeb2ba"/>
+</svg>

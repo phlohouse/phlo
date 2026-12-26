@@ -1,0 +1,48 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+24:"ViewportBoundary"
+25:I[97367,["$4","$5"],"$24"]
+26:"MetadataBoundary"
+27:I[97367,["$4","$5"],"$26"]
+28:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0118-connect-tools-outside-the-stack","title":"ADR 0118: Connect tools outside the stack"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0118-connect-tools-outside-the-stack","children":"ADR 0118: Connect tools outside the stack"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-12)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Amended by ",["$","$L14",null,{"href":"0184-tools-connect-through-what-the-stack-has.md","children":"ADR 0184"}],": a tool can have several ways to connect, and packages add ways to tools that phlo knows."]}],"\n",["$","li",null,{"children":["Builds on ",["$","$L14",null,{"href":"0116-opt-in-query-engine-sign-in.md","children":"ADR 0116"}]," (opt-in query engine sign-in) and ",["$","$L14",null,{"href":"0080-internal-tls.md","children":"ADR 0080"}]," (internal TLS)."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":"Most companies already run a BI tool (Power BI, Tableau, Looker, Metabase) or an engine (Spark, Databricks, Snowflake, DuckDB) and want it to read the lakehouse. The stack already serves Trino SQL and Nessie's Iceberg REST catalogue, but nothing told a user which host, port, catalogue, user and certificate each tool needs, and three things stopped tools working even with the right values:"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":["Trino answered clients that send no TLS server name (the Java and ODBC drivers connecting to ",["$","code",null,{"children":"localhost"}],") with its self-signed internal certificate, so they failed certificate checks."]}],"\n",["$","li",null,{"children":["Iceberg clients (PyIceberg, Spark, iceberg-go) let the object store address in a table's catalogue config win over their own setting, and Nessie gives its internal one (",["$","code",null,{"children":"minio:9000"}],"), which no machine outside the stack can reach."]}],"\n",["$","li",null,{"children":["There was no read-only way in: without query sign-in Trino checks nothing, with it every tool used ",["$","code",null,{"children":"admin"}],", and the catalogue lets anyone who reaches it change every table."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo connect"}]," and the Connect page."]}]," ",["$","code",null,{"children":"phlo connect"}]," lists the endpoints and the tools that can use them; ",["$","code",null,{"children":"phlo connect TOOL"}]," prints the values, steps and a snippet. Observatory's Connect page (",["$","code",null,{"children":"GET /api/v1/connect"}],") shows the same. Recipes name secrets (",["$","code",null,{"children":"<TRINO_READER_PASSWORD>"}],") and never hold them; ",["$","code",null,{"children":"--show-secrets"}]," fills them in on the project's machine only."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Capabilities, not engine names."}]," Packages describe endpoints through the ",["$","code",null,{"children":"connect_endpoint"}]," capability (Trino SQL, Nessie Iceberg REST, MinIO/RustFS S3, DuckLake) and may add tools through ",["$","code",null,{"children":"connect_client"}],". Core matches each tool to the first endpoint protocol it can use, read-only endpoints first, and says why a tool cannot connect."]}],"\n",["$","li",null,{"children":["$L15"," ","$L16"," records ","$L17","; Trino's manifest declares a ","$L18"," query identity ","$L19",", with a generated, rotatable ","$L1a"," and ","$L1b"," only. It needs query sign-in, so a password never crosses the network in clear text."]}],"\n","$L1c","\n","$L1d","\n"]}],"\n","$L1e","\n","$L1f"]}]}],["$L20","$L21"],"$L22"]}],"p":"$@23","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0118-connect-tools-outside-the-stack","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L25",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L27",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$28",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@29","v":null,"s":"$a"}},"u":"$@2a","b":"-C7plmew1CHVIBcXg8JqO"}
+2b:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","strong",null,{"children":"An opt-in read-only identity for SQL."}]
+16:["$","code",null,{"children":"phlo connect --reader on"}]
+17:["$","code",null,{"children":"connect.reader"}]
+18:["$","code",null,{"children":"phlo-reader"}]
+19:["$","code",null,{"children":"when: connect.reader"}]
+1a:["$","code",null,{"children":"TRINO_READER_PASSWORD"}]
+1b:["$","code",null,{"children":"SELECT"}]
+1c:["$","li",null,{"children":[["$","strong",null,{"children":"An opt-in read-only catalogue for engines."}]," ",["$","code",null,{"children":"phlo connect --catalog on"}]," records ",["$","code",null,{"children":"connect.catalog"}],", which adds ",["$","code",null,{"children":"nessie-reader"}],": a second Nessie server on the same version store whose only authorization rule allows reads, and which gives clients the object store's published address through Nessie's ",["$","code",null,{"children":"external-endpoint"}],". Object store providers declare that address as ",["$","code",null,{"children":"host_endpoint"}]," (and ",["$","code",null,{"children":"tls_host_endpoint"}],") on the ",["$","code",null,{"children":"object_store"}]," role. The stack's own catalogue is unchanged, so the stack's PyIceberg, Sling and Trino clients keep the internal address."]}]
+1d:["$","li",null,{"children":[["$","strong",null,{"children":"Fixes found on the way."}]," Trino's TLS overlay gives its internal communication the stack certificate (and ",["$","code",null,{"children":"node.internal-address=trino"}],"), so every client gets a certificate it can check. Rotating a secret, and switching the reader, now recreate services (",["$","code",null,{"children":"--force-recreate"}],"): Compose does not recreate a service when only a config's content changes, so new identities and passwords never reached a running Trino. The API installs the object store package of the stack it serves, so Observatory shows the storage endpoint."]}]
+1e:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1f:["$","ul",null,{"children":["\n",["$","li",null,{"children":["A plain ",["$","code",null,{"children":"phlo init"}]," is unchanged: no identity, service or setting takes effect until a user turns it on."]}],"\n",["$","li",null,{"children":"Engines still read table files with the object store's own keys, which can change files directly. The read-only catalogue stops changes through the catalogue, not through the object store; a read-only object store key per tool is future work."}],"\n",["$","li",null,{"children":["Checked live against a fresh lakehouse: the Python ",["$","code",null,{"children":"trino"}]," client, the Trino JDBC driver and Metabase as ",["$","code",null,{"children":"phlo-reader"}]," (writes refused), DuckDB, PyIceberg and Spark 3.5 with Iceberg 1.10 through the read-only catalogue (writes refused), over TLS. Power BI, Tableau, Looker, Databricks and Snowflake recipes follow vendor documentation and are not verified live."]}],"\n",["$","li",null,{"children":["Tools on other machines need ",["$","code",null,{"children":"connect.host"}],", ports published beyond ",["$","code",null,{"children":"127.0.0.1"}],", and ",["$","code",null,{"children":"NESSIE_READER_S3_ENDPOINT"}]," set to the object store address they reach."]}],"\n"]}]
+20:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+21:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+22:["$","$L2b",null,{"children":["$","$28",null,{"name":"Next.MetadataOutlet","children":"$@2c"}]}]
+2a:true
+a:300
+2c:null
+a:C
+8:"$undefined"
+29:"$undefined"
+23:"$undefined"

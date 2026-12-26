@@ -1,0 +1,44 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0156-settings-can-be-split-over-several-files","title":"ADR 0156: Settings can be split over several files"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0156-settings-can-be-split-over-several-files","children":"ADR 0156: Settings can be split over several files"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to ",["$","code",null,{"children":"phlo.yaml"}],", ",["$","code",null,{"children":"phlo.toml"}],", ",["$","code",null,{"children":"contracts/"}]," and ",["$","code",null,{"children":"access/"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Everything about a project went into two files. ",["$","code",null,{"children":"phlo.yaml"}]," held its settings and the rules about who sees which data, and ",["$","code",null,{"children":"phlo.toml"}]," held the settings of its SQL models and a contract for each one. Contracts and access rules grow with every table, so both files kept growing. New projects had a ",["$","code",null,{"children":"contracts/"}]," folder that Phlo did not read contracts from."]}],"\n",["$","p",null,{"children":["Roles and their rules were in ",["$","code",null,{"children":".phlo/authorization/"}],", next to generated files that git ignores. A change to who may do what was therefore not part of the project's history."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Both files can include others, by one set of rules."}]," ",["$","code",null,{"children":"include"}]," is a list of files or patterns at the top of the main file. Every file has the same keys as the main one, and together they are one document. A single file keeps working."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A setting is in one file only."}]," The same setting in two files is an error that names both. An order in which one file wins would let a second file weaken a contract without anyone seeing it."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What grows with every table or person has a folder that is always read."}]," Those are ",["$","code",null,{"children":"contracts/"}]," for contracts, and ",["$","code",null,{"children":"access/"}]," for roles (",["$","code",null,{"children":"roles.yaml"}],"), what they may do (",["$","code",null,{"children":"policies.yaml"}],") and who sees which data (",["$","code",null,{"children":"tables/"}],"). Lists of ",["$","code",null,{"children":"access_policies"}]," from several files are joined, because each entry is a rule of its own. Other settings are short, so ",["$","code",null,{"children":"include"}]," is enough for them."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"An entry that finds no file is an error, and so is a path outside the project,"}]," also when a link leads there. Only the main file can include."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A command changes a setting in the file that has it."}]," One module reads and writes all of them, ",["$","code",null,{"children":"phlo.config.project_file"}],". It keeps comments, compares the result with what was asked, and refuses when a file was edited since it was read."]}],"\n","$L14","\n"]}],"\n","$L15","\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0156-settings-in-more-than-one-file","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+27:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","li",null,{"children":[["$","strong",null,{"children":["The transform engine follows the same rules for ",["$","code",null,{"children":"phlo.toml"}]," by itself"]}],", so its own commands need no help from Phlo."]}]
+15:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Reports of a settings change list the files that change, where they had one before and after."}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"phlo services upgrade"}]," moves roles and rules from ",["$","code",null,{"children":".phlo/authorization/"}]," to ",["$","code",null,{"children":"access/"}],". The old place is not read."]}],"\n",["$","li",null,{"children":[["$","code",null,{"children":"access/"}]," and the contracts are in git, so a review can cover them."]}],"\n",["$","li",null,{"children":["A model change from Observatory cannot write a file that ",["$","code",null,{"children":"phlo.yaml"}]," includes, also when the file is in a model folder."]}],"\n"]}]
+17:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Later files win over earlier ones."}]," Rejected: which value counts would depend on file names."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["A folder such as ",["$","code",null,{"children":"phlo.d/"}]," that is always read."]}]," Rejected: it adds a place to look in every project, while ",["$","code",null,{"children":"include"}]," says in the main file what else there is."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Merge every list."}]," Rejected: for most lists, such as the services that are on, two halves in two files are a mistake."]}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L26",null,{"href":"0173-shared-project-files-and-typed-settings.md","children":"ADR 0173"}]," says which project files are shared and which are private. This changes one part of it: roles and their rules are no longer in ",["$","code",null,{"children":".phlo/"}],"."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L27",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@28"}]}]
+25:true
+a:300
+28:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"

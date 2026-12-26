@@ -1,0 +1,47 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+23:"ViewportBoundary"
+24:I[97367,["$4","$5"],"$23"]
+25:"MetadataBoundary"
+26:I[97367,["$4","$5"],"$25"]
+27:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0166-lineage-and-outside-data-catalogues-listen-to-events-and-are-optional","title":"ADR 0166: Lineage and outside data catalogues listen to events and are optional"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#why-this-makes-sense-written-afterwards","title":"Why this makes sense (written afterwards)"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"},{"depth":2,"url":"#related","title":"Related"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0166-lineage-and-outside-data-catalogues-listen-to-events-and-are-optional","children":"ADR 0166: Lineage and outside data catalogues listen to events and are optional"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (back-filled 2026-12-24)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Original decision: October 2025 to March 2026, extended in December 2026"}],"\n",["$","li",null,{"children":["Evidence: ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/commit/5690b4022cf32ecdae3b0db7213b30aa2717536c","children":["$","code",null,{"children":"5690b402"}]}]," (2025-10-10, Marquez replaced by DataHub); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/12","children":"#12"}]," (2025-10-14, DataHub removed); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/18","children":"#18"}]," (2025-11-06, OpenMetadata added); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/268","children":"#268"}]," (2026-03-03, lineage of columns); ",["$","$L14",null,{"href":"https://github.com/phlohouse/phlo/pull/1453","children":"#1453"}]," (2026-12-10, phlo-catalog)"]}],"\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["Within its first six weeks the project used Marquez, DataHub and OpenMetadata in turn. ",["$","strong",null,{"children":"No reason is recorded for any of these changes."}]]}],"\n",["$","p",null,{"children":[["$","$L14",null,{"href":"0033-hook-based-capability-plugins.md","children":"ADR 0033"}]," later gave packages a way to listen to what a run does."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Phlo keeps its own lineage."}]," ",["$","code",null,{"children":"phlo-lineage"}]," stores which table came from which, down to columns that it reads from dbt's manifest."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A data catalogue from outside is a package that listens to events."}]," Loads, models and checks report what they did, and do not know who is listening."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A catalogue that is down does not stop a run."}]," The failure is logged."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"None of them is part of the default stack."}]," OpenMetadata and phlo-catalog are two packages for the same place."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"why-this-makes-sense-written-afterwards","children":"Why this makes sense (written afterwards)"}],"\n",["$","p",null,{"children":"No reason was written down at the time. The ones below were worked out on 2026-12-24, from the code, the first commits and a comparison with the alternatives. They explain why the choice makes sense, and are not a record of what was thought then."}],"\n",["$","p",null,{"children":"For dropping Marquez:"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"It shows lineage only."}]," The notes that came with DataHub also name owners, documentation and lineage of columns as what the new tool adds."]}],"\n","$L15","\n"]}],"\n","$L16","\n","$L17","\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e"]}]}],["$L1f","$L20"],"$L21"]}],"p":"$@22","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0166-lineage-and-catalogues-listen-to-events","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L24",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L26",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$27",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@28","v":null,"s":"$a"}},"u":"$@29","b":"-C7plmew1CHVIBcXg8JqO"}
+2a:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","li",null,{"children":[["$","strong",null,{"children":"It needed code in the loads."}]," A sensor and a separate asset sent the events for Airbyte."]}]
+16:["$","p",null,{"children":"For dropping DataHub:"}]
+17:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"It was too big for the stack."}]," It added 9 of the 22 services in the Compose file, among them Kafka, MySQL and OpenSearch. DataHub's own guide names 8 GB of memory as its tested setup."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"There was little to look up."}]," One source and a handful of tables do not need a catalogue with a search engine. Dagster showed the lineage already."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"It went out together with Airbyte"}],", in the change that brought the stack down to what a small team can run."]}],"\n"]}]
+18:["$","p",null,{"children":"What speaks against it: without a catalogue, someone who is not an engineer has no page to look up a table and its owner. OpenMetadata came back as an option for that three weeks later, and today Observatory and phlo-catalog do it too."}]
+19:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Another catalogue can be added without changing a load."}],"\n",["$","li",null,{"children":"When a catalogue was down, it misses what happened in that time until it is synchronised again."}],"\n",["$","li",null,{"children":"The lineage of columns is worked out from SQL, and may be incomplete where the SQL cannot be read."}],"\n"]}]
+1b:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1c:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Marquez and DataHub."}]," Both were used and removed. See the reasons above."]}],"\n"]}]
+1d:["$","$L13",null,{"as":"h2","id":"related","children":"Related"}]
+1e:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L14",null,{"href":"0143-tables-found-by-team-and-map.md","children":"ADR 0143"}]," and ",["$","$L14",null,{"href":"0151-assets-say-which-tables-they-read.md","children":"ADR 0151"}]]}],"\n"]}]
+1f:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+20:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+21:["$","$L2a",null,{"children":["$","$27",null,{"name":"Next.MetadataOutlet","children":"$@2b"}]}]
+29:true
+a:300
+2b:null
+a:C
+8:"$undefined"
+28:"$undefined"
+22:"$undefined"

@@ -1,0 +1,40 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+1b:"ViewportBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+1d:"MetadataBoundary"
+1e:I[97367,["$4","$5"],"$1d"]
+1f:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0150-settings-describe-themselves-and-a-second-sign-in-step-is-a-choice","title":"ADR 0150: Settings describe themselves, and a second sign-in step is a choice"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0150-settings-describe-themselves-and-a-second-sign-in-step-is-a-choice","children":"ADR 0150: Settings describe themselves, and a second sign-in step is a choice"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-23)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Applies to the ",["$","code",null,{"children":"settings"}]," block of ",["$","code",null,{"children":"service.yaml"}],", ",["$","code",null,{"children":"phlo settings"}],", Observatory's Settings page, and ",["$","code",null,{"children":"api.second_factor"}]," in ",["$","code",null,{"children":"phlo.yaml"}],"."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"phlo.yaml"}]," has more than a hundred keys, and packages add more with environment variables. Someone who wants fewer runs at once has to find the name, the file and the services to restart. A wrong value can stop a service."]}],"\n",["$","p",null,{"children":"Observatory's old Settings page had other settings, kept in the database. Saving them never worked: the API did not know the names of some that the page always sent, and the generated rules did not let an administrator save."}],"\n",["$","p",null,{"children":"Giving someone a role, merging a branch and going back to an older table needed a second sign-in step. Phlo's own sign-in has none, so on most lakehouses nobody could do these things."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A setting is on the page because a manifest says so."}]," The ",["$","code",null,{"children":"settings"}]," block has the key, a plain title, the answers to choose from and the default. Phlo's own settings are listed in one place in the core. No page knows a service by name."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":[["$","code",null,{"children":"phlo.yaml"}]," stays the only place for how the lakehouse runs."]}]," The page and the command write the file, and keep its comments. A setting that goes back to its default leaves the file."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"What restarts is worked out, not listed."}]," Phlo compares the stack before and after. Only a service that reads ",["$","code",null,{"children":"phlo.yaml"}]," itself is named in the block."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A change that does not work is undone."}]," If a service does not start, the files and the services go back to how they were."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"The page shows both kinds of settings together."}]," Those in the database apply at once, without a restart. People do not have to know the difference."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A second sign-in step is a setting, and is off."}]," ",["$","code",null,{"children":"api.second_factor"}]," turns it on. Regulated mode always asks."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}],"\n","$L14","\n","$L15","\n","$L16"]}]}],["$L17","$L18"],"$L19"]}],"p":"$@1a","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0150-settings-describe-themselves","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1c",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1e",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@20","v":null,"s":"$a"}},"u":"$@21","b":"-C7plmew1CHVIBcXg8JqO"}
+22:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+23:I[97367,["$4","$5"],"OutletBoundary"]
+14:["$","ul",null,{"children":["\n",["$","li",null,{"children":["The page uses the helper of ",["$","$L22",null,{"href":"0146-a-helper-on-the-host.md","children":"ADR 0146"}],". Only administrators can change settings."]}],"\n",["$","li",null,{"children":"Without the second step, someone who gets hold of an administrator's session can give access to others. Teams that have a sign-in service with codes should turn it on."}],"\n",["$","li",null,{"children":"Settings that need more than one answer, such as sending alerts to an address, keep their own page."}],"\n",["$","li",null,{"children":"A key that no block describes can only be changed in the file."}],"\n"]}]
+15:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+16:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":["Show every key of ",["$","code",null,{"children":"phlo.yaml"}],"."]}]," Rejected: most of them mean nothing without the documentation next to them."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep these settings in the database too."}]," Rejected: the file is in Git, and services read it before the database is up."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Turn the second step on when the sign-in service supports it."}]," Rejected: whether to ask is the team's choice, and Phlo cannot tell for certain."]}],"\n"]}]
+17:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+18:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+19:["$","$L23",null,{"children":["$","$1f",null,{"name":"Next.MetadataOutlet","children":"$@24"}]}]
+21:true
+a:300
+24:null
+a:C
+8:"$undefined"
+20:"$undefined"
+1a:"$undefined"

@@ -1,0 +1,53 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[24110,["$4","$5","$c","$d","$e","$f","$10"],"Image"]
+15:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+29:"ViewportBoundary"
+2a:I[97367,["$4","$5"],"$29"]
+2b:"MetadataBoundary"
+2c:I[97367,["$4","$5"],"$2b"]
+2d:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#the-data-engineering-lifecycle","title":"The data engineering lifecycle"},{"depth":2,"url":"#the-four-steps","title":"The four steps"},{"depth":2,"url":"#an-example-from-the-shop","title":"An example from the shop"},{"depth":2,"url":"#what-applies-to-every-step","title":"What applies to every step"},{"depth":2,"url":"#how-phlo-does-it","title":"How Phlo does it"},{"depth":2,"url":"#where-to-start","title":"Where to start"},{"depth":2,"url":"#further-reading","title":"Further reading"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"the-data-engineering-lifecycle","children":"The data engineering lifecycle"}],"\n",["$","p",null,{"children":"Data starts in places that were not built to answer your questions: a shop's database, a payment service, a spreadsheet. Data engineering brings it together in tables that people can rely on. It takes the same few steps each time, and those steps are called the lifecycle."}],"\n",["$","p",null,{"children":["$","$L14",null,{"sizes":"(max-width: 768px) 100vw, (max-width: 1200px) 70vw, 900px","alt":"Data goes from a shop database, a payment API and files through four steps: ingest, store, transform and serve. Checking, running on time and watching apply to all four.","src":{"src":"/phlo/_next/static/media/data-engineering-lifecycle.3-j5fw9ruboru.svg","width":560,"height":545,"blurWidth":0,"blurHeight":0},"className":"rounded-lg"}]}],"\n",["$","$L13",null,{"as":"h2","id":"the-four-steps","children":"The four steps"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Step"}],["$","th",null,{"children":"The question it answers"}],["$","th",null,{"children":"Read more"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":"Ingest"}],["$","td",null,{"children":"How does the data get here, today and every day after?"}],["$","td",null,{"children":["$","$L15",null,{"href":"full-and-incremental-loads.md","children":"Full and incremental loads"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Store"}],["$","td",null,{"children":"How is it kept, so that it is safe and quick to read?"}],["$","td",null,{"children":["$","$L15",null,{"href":"files-and-table-formats.md","children":"Files and table formats"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Transform"}],["$","td",null,{"children":"How does it become something people understand?"}],["$","td",null,{"children":["$","$L15",null,{"href":"bronze-silver-and-gold.md","children":"Bronze, silver and gold"}]}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Serve"}],["$","td",null,{"children":"How do people and programs get it?"}],["$","td",null,{"children":["$","$L15",null,{"href":"ways-to-serve-data.md","children":"Ways to serve data"}]}]]}]]}]]}]}],"\n",["$","p",null,{"children":"The step before all of these is the source. You usually do not control it. It can be slow, change its columns or go down, and most of the work in the first step is being ready for that."}],"\n",["$","$L13",null,{"as":"h2","id":"an-example-from-the-shop","children":"An example from the shop"}],"\n",["$","p",null,{"children":["The ",["$","$L15",null,{"href":"../learn/index.md","children":"course"}]," takes one small shop through all four steps:"]}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Step"}],["$","th",null,{"children":"What happens there"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":"Source"}],["$","td",null,{"children":"A database with orders, and a file with payments each day"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Ingest"}],["$","td",null,{"children":"Five loads copy what is new every morning at 06:00"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"Store"}],["$","td",null,{"children":"Five raw tables, with every address a customer has had"}]]}],"$L16","$L17"]}]]}]}],"\n","$L18","\n","$L19","\n","$L1a","\n","$L1b","\n","$L1c","\n","$L1d","\n","$L1e","\n","$L1f","\n","$L20","\n","$L21","\n","$L22","\n","$L23","\n","$L24"]}]}],["$L25","$L26"],"$L27"]}],"p":"$@28","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"concepts/data-engineering-lifecycle","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L2a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L2c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2d",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@2e","v":null,"s":"$a"}},"u":"$@2f","b":"-C7plmew1CHVIBcXg8JqO"}
+30:I[97367,["$4","$5"],"OutletBoundary"]
+16:["$","tr",null,{"children":[["$","td",null,{"children":"Transform"}],["$","td",null,{"children":"Two clean tables, then one with a row for each item sold"}]]}]
+17:["$","tr",null,{"children":[["$","td",null,{"children":"Serve"}],["$","td",null,{"children":"A file for finance, and a dashboard that asks for the revenue"}]]}]
+18:["$","p",null,{"children":"One question goes through all of it: how much does the shop earn in each city? Today you could answer that with one query. The steps keep the answer right next month, when a customer has moved, an order came in late and a file was sent twice. All three happen in the course."}]
+19:["$","$L13",null,{"as":"h2","id":"what-applies-to-every-step","children":"What applies to every step"}]
+1a:["$","p",null,{"children":"Three jobs are not steps of their own, because each step needs them:"}]
+1b:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"Check."}]," Is the data right? See ",["$","$L15",null,{"href":"data-quality.md","children":"Data quality"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Run on time."}]," Do things happen in the right order, without somebody pressing a button? See ",["$","$L15",null,{"href":"orchestration.md","children":"Orchestration"}],"."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Watch."}]," When something breaks, do you find out before the people who use the data do? See ",["$","$L15",null,{"href":"observability.md","children":"Observability"}],"."]}],"\n"]}]
+1c:["$","p",null,{"children":["Security belongs to every step too: who may see what, and how long you keep it. See ",["$","$L15",null,{"href":"privacy-and-access.md","children":"Privacy and access"}],"."]}]
+1d:["$","$L13",null,{"as":"h2","id":"how-phlo-does-it","children":"How Phlo does it"}]
+1e:["$","p",null,{"children":"You could connect a tool for each step yourself. The hard part is what lies between them: starting them in the right order, giving them the same passwords, and finding out which one failed."}]
+1f:["$","p",null,{"children":["Phlo does that part. You write what you want in Python and SQL, and Phlo runs a well-known tool for each step. The diagram shows the ones in the default stack. You can ",["$","$L15",null,{"href":"plugins-and-capabilities.md","children":"replace each of them"}],"."]}]
+20:["$","$L13",null,{"as":"h2","id":"where-to-start","children":"Where to start"}]
+21:["$","p",null,{"children":"Do not build all of it at once. Pick one question that somebody asks every week. Load the one table it needs, write one query, and put it on a schedule. Add the next table when somebody needs it."}]
+22:["$","p",null,{"children":[["$","$L15",null,{"href":"../getting-started/first-pipeline.md","children":"Try Phlo in ten minutes"}]," does the first of these, and ",["$","$L15",null,{"href":"../learn/index.md","children":"the course"}]," follows one small project through every step."]}]
+23:["$","$L13",null,{"as":"h2","id":"further-reading","children":"Further reading"}]
+24:["$","p",null,{"children":["The word lifecycle for these steps comes from ",["$","em",null,{"children":"Fundamentals of Data Engineering"}]," by Joe Reis and Matt Housley. It explains each step without depending on a particular tool."]}]
+25:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+26:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+27:["$","$L30",null,{"children":["$","$2d",null,{"name":"Next.MetadataOutlet","children":"$@31"}]}]
+2f:true
+a:300
+31:null
+a:C
+8:"$undefined"
+2e:"$undefined"
+28:"$undefined"

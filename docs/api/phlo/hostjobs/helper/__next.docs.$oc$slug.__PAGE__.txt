@@ -1,0 +1,613 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+12e:"ViewportBoundary"
+12f:I[97367,["$4","$5"],"$12e"]
+130:"MetadataBoundary"
+131:I[97367,["$4","$5"],"$130"]
+132:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#constants","title":"Constants"},{"depth":1,"url":"#it-deletes-files-that-a-backup-may-be-copying","title":"It deletes files that a backup may be copying."},{"depth":2,"url":"#classes","title":"Classes"},{"depth":2,"url":"#helper","title":"Helper"},{"depth":3,"url":"#init","title":["$","strong",null,{"children":"init"}]},{"depth":3,"url":"#run","title":"run"},{"depth":3,"url":"#leave","title":"leave"},{"depth":2,"url":"#hostjobkind","title":"HostJobKind"},{"depth":2,"url":"#watch","title":"Watch"},{"depth":3,"url":"#init-1","title":["$","strong",null,{"children":"init"}]},{"depth":3,"url":"#look","title":"look"},{"depth":3,"url":"#look_again","title":"look_again"},{"depth":2,"url":"#functions","title":"Functions"},{"depth":2,"url":"#job_at_hand","title":"job_at_hand"},{"depth":2,"url":"#asked_at_this_computer","title":"asked_at_this_computer"},{"depth":2,"url":"#ensure_running","title":"ensure_running"},{"depth":2,"url":"#ask_to_leave","title":"ask_to_leave"},{"depth":2,"url":"#main","title":"main"},{"depth":2,"url":"#checked","title":"checked"},{"depth":2,"url":"#shown","title":"shown"},{"depth":2,"url":"#why_others_can","title":"why_others_can"},{"depth":2,"url":"#get_logger","title":"get_logger"},{"depth":2,"url":"#git_install","title":"git_install"},{"depth":2,"url":"#hold_lock","title":"hold_lock"},{"depth":2,"url":"#lock_file","title":"lock_file"},{"depth":2,"url":"#lock_is_free","title":"lock_is_free"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo/hostjobs","children":"hostjobs"}]," / helper"]}],"\n",["$","p",null,{"children":"The process on the host that runs what pages ask for."}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"phlo services start"}]," starts it when the project runs the API, and ",["$","code",null,{"children":"phlo services stop"}]," ends it; ",["$","code",null,{"children":"helper: false"}]," in phlo.yaml keeps it off. It runs\nthe phlo command line as the person who started it, so every check of that\ncommand applies. A job that changes the services runs alone; others run side by\nside. Asked to go, it finishes the job at hand first: half an upgrade is worse\nthan a late goodbye."]}],"\n",["$","$L14",null,{"as":"h2","id":"constants","children":"Constants"}],"\n",["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Name"}],["$","th",null,{"children":"Type"}],["$","th",null,{"children":"Value"}],["$","th",null,{"children":"Description"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"job_env","children":["$","code",null,{"children":"JOB_ENV"}]}]}],["$","td",null,{"children":"-"}],["$","td",null,{"children":["$","code",null,{"children":"\"UNDER_PHLO_HOST_JOB\""}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","span",null,{"id":"kinds","children":["$","code",null,{"children":"KINDS"}]}]}],["$","td",null,{"children":["$","code",null,{"children":"dict[str, HostJobKind]"}]}],["$","td",null,{"children":"`{"}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"kind.name: kind"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"for kind in ("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"name=\"services.restart\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Restart services\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"details=Services,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"restart\", *_chosen(details), \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":"name=\"services.stop\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}],["$","tr",null,{"children":["$L15","$L16","$L17","$L18"]}],"$L19","$L1a","$L1b","$L1c","$L1d","$L1e","$L1f","$L20","$L21","$L22","$L23","$L24","$L25","$L26","$L27","$L28","$L29","$L2a","$L2b","$L2c","$L2d","$L2e","$L2f","$L30","$L31","$L32","$L33","$L34","$L35","$L36","$L37","$L38","$L39","$L3a","$L3b","$L3c","$L3d","$L3e","$L3f","$L40","$L41","$L42","$L43","$L44","$L45","$L46","$L47","$L48","$L49","$L4a","$L4b","$L4c","$L4d","$L4e","$L4f","$L50","$L51","$L52","$L53","$L54","$L55","$L56","$L57","$L58","$L59","$L5a","$L5b","$L5c","$L5d","$L5e","$L5f","$L60","$L61","$L62","$L63","$L64","$L65","$L66","$L67","$L68","$L69","$L6a","$L6b","$L6c","$L6d","$L6e","$L6f","$L70","$L71","$L72","$L73","$L74","$L75","$L76","$L77","$L78","$L79","$L7a","$L7b","$L7c","$L7d","$L7e","$L7f","$L80","$L81","$L82","$L83","$L84","$L85","$L86","$L87","$L88","$L89","$L8a","$L8b","$L8c","$L8d","$L8e","$L8f","$L90","$L91","$L92","$L93","$L94","$L95","$L96","$L97","$L98","$L99","$L9a","$L9b","$L9c","$L9d","$L9e","$L9f","$La0","$La1","$La2","$La3","$La4","$La5","$La6","$La7","$La8","$La9","$Laa","$Lab","$Lac","$Lad","$Lae","$Laf","$Lb0","$Lb1","$Lb2","$Lb3","$Lb4","$Lb5","$Lb6","$Lb7","$Lb8","$Lb9","$Lba","$Lbb","$Lbc","$Lbd","$Lbe","$Lbf","$Lc0","$Lc1","$Lc2","$Lc3","$Lc4","$Lc5","$Lc6","$Lc7","$Lc8","$Lc9"]}]]}]}],"\n","$Lca","\n","$Lcb","\n","$Lcc","\n","$Lcd","\n","$Lce","\n","$Lcf","\n","$Ld0","\n","$Ld1","\n","$Ld2","\n","$Ld3","\n","$Ld4","\n","$Ld5","\n","$Ld6","\n","$Ld7","\n","$Ld8","\n","$Ld9","\n","$Lda","\n","$Ldb","\n","$Ldc","\n","$Ldd","\n","$Lde","\n","$Ldf","\n","$Le0","\n","$Le1","\n","$Le2","\n","$Le3","\n","$Le4","\n","$Le5","\n","$Le6","\n","$Le7","\n","$Le8","\n","$Le9","\n","$Lea","\n","$Leb","\n","$Lec","\n","$Led","\n","$Lee","\n","$Lef","\n","$Lf0","\n","$Lf1","\n","$Lf2","\n","$Lf3","\n","$Lf4","\n","$Lf5","\n","$Lf6","\n","$Lf7","\n","$Lf8","\n","$Lf9","\n","$Lfa","\n","$Lfb","\n","$Lfc","\n","$Lfd","\n","$Lfe","\n","$Lff","\n","$L100","\n","$L101","\n","$L102","\n","$L103","\n","$L104","\n","$L105","\n","$L106","\n","$L107","\n","$L108","\n","$L109","\n","$L10a","\n","$L10b","\n","$L10c","\n","$L10d","\n","$L10e","\n","$L10f","\n","$L110","\n","$L111","\n","$L112","\n","$L113","\n","$L114","\n","$L115","\n","$L116","\n","$L117","\n","$L118","\n","$L119","\n","$L11a","\n","$L11b","\n","$L11c","\n","$L11d","\n","$L11e","\n","$L11f","\n","$L120","\n","$L121","\n","$L122","\n","$L123","\n","$L124","\n","$L125","\n","$L126","\n","$L127","\n","$L128","\n","$L129"]}]}],["$L12a","$L12b"],"$L12c"]}],"p":"$@12d","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/hostjobs/helper","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L12f",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L131",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$132",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@133","v":null,"s":"$a"}},"u":"$@134","b":"-C7plmew1CHVIBcXg8JqO"}
+138:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"CodeBlock"]
+13a:I[44324,["$4","$5","$c","$d","$e","$f","$10"],"Pre"]
+150:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","td",null,{"children":"title=\"Stop services\","}]
+16:["$","td",null,{}]
+17:["$","td",null,{}]
+18:["$","td",null,{}]
+19:["$","tr",null,{"children":[["$","td",null,{"children":"details=Services,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1a:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"stop\", *_chosen(details), \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1b:["$","tr",null,{"children":[["$","td",null,{"children":"refuses=lambda root, details: pages.why_not_stop(root, details.services),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1c:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1d:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1e:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"services.start.chosen\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+1f:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Start services\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+20:["$","tr",null,{"children":[["$","td",null,{"children":"details=Services,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+21:["$","tr",null,{"children":[["$","td",null,{"children":"command=_start,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+22:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+23:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+24:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"alerts.on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+25:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Turn alerts on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+26:["$","tr",null,{"children":[["$","td",null,{"children":"details=AlertAddress,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+27:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+28:["$","tr",null,{"children":[["$","td",null,{"children":"[\"alerts\", \"on\", \"--stdin\", \"--json\"], secret_input=details.url.get_secret_value()"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+29:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2a:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2b:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2c:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"alerts.off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2d:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Turn alerts off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2e:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+2f:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"alerts\", \"off\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+30:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+31:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+32:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"alerts.test\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+33:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Send a test alert\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+34:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+35:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"alerts\", \"test\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+36:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+37:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+38:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+39:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"changes.try\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3a:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Try a change on a copy\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3b:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATry,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3c:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3d:["$","tr",null,{"children":[["$","td",null,{"children":"[\"try\", \"run\", details.model, \"--change\", details.change, \"--json\"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3e:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+3f:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+40:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+41:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+42:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+43:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"changes.live\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+44:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Put a change live\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+45:["$","tr",null,{"children":[["$","td",null,{"children":"details=AChange,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+46:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"change\", \"live\", details.change, \"--yes\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+47:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+48:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+49:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4a:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"changes.undo\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4b:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Undo a change\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4c:["$","tr",null,{"children":[["$","td",null,{"children":"details=AChange,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4d:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"change\", \"undo\", details.change, \"--yes\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4e:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+4f:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+50:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+51:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tries.discard\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+52:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Delete a try's copy\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+53:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATryName,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+54:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"try\", \"discard\", details.name, \"--yes\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+55:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+56:["$","tr",null,{"children":[["$","td",null,{"children":"own_route=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+57:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+58:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+59:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5a:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at the backups\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5b:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5c:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"status\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5d:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5e:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+5f:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+60:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+61:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.create\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+62:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Back up the lakehouse\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+63:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+64:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"create\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+65:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+66:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+67:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.check\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+68:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Check a backup\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+69:["$","tr",null,{"children":[["$","td",null,{"children":"details=ABackup,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6a:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"backup\", \"verify\", details.backup, \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6b:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6c:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6d:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6e:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.restore\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+6f:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Go back to a backup\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+70:["$","tr",null,{"children":[["$","td",null,{"children":"details=ARestore,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+71:["$","tr",null,{"children":[["$","td",null,{"children":"command=_restore,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+72:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+73:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+74:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.table\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+75:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Get one table from a backup\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+76:["$","tr",null,{"children":[["$","td",null,{"children":"details=ARestoredTable,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+77:["$","tr",null,{"children":[["$","td",null,{"children":"command=_restore_table,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+78:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+79:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7a:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.schedule.on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7b:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Back up on a schedule\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7c:["$","tr",null,{"children":[["$","td",null,{"children":"details=ABackupSchedule,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7d:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7e:["$","tr",null,{"children":[["$","td",null,{"children":"["}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+7f:["$","tr",null,{"children":[["$","td",null,{"children":"*(\"backup\", \"schedule\", \"enable\", \"--cron\", details.cron),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+80:["$","tr",null,{"children":[["$","td",null,{"children":"*(\"--keep-days\", str(details.keep_days), \"--json\"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+81:["$","tr",null,{"children":[["$","td",null,{"children":"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+82:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+83:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+84:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+85:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.schedule.off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+86:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Stop backing up on a schedule\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+87:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+88:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"schedule\", \"disable\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+89:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8a:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8b:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.remote.on\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8c:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Send backups to a bucket\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8d:["$","tr",null,{"children":[["$","td",null,{"children":"details=ABucket,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8e:["$","tr",null,{"children":[["$","td",null,{"children":"command=_bucket,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+8f:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+90:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+91:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"backups.remote.off\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+92:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Keep backups here only\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+93:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+94:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"backup\", \"remote\", \"off\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+95:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+96:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+97:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+98:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at the tools\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+99:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9a:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"services\", \"tools\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9b:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9c:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9d:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9e:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+9f:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.add.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a0:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at what adding a tool changes\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a1:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a2:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"add\", details.name, \"--check\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a3:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a4:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a5:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a6:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a7:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.remove.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a8:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at what removing a tool changes\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+a9:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+aa:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ab:["$","tr",null,{"children":[["$","td",null,{"children":"[\"services\", \"remove\", details.name, \"--check\", \"--json\"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ac:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ad:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ae:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+af:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b0:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b1:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.add\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b2:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Add a tool\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b3:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b4:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command([\"services\", \"add\", details.name, \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b5:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b6:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b7:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"tools.remove\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b8:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Remove a tool\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+b9:["$","tr",null,{"children":[["$","td",null,{"children":"details=ATool,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ba:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda details: Command("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+bb:["$","tr",null,{"children":[["$","td",null,{"children":"[\"services\", \"remove\", details.name, \"--yes\", \"--json\"]"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+bc:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+bd:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+be:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+bf:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"storage.look\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c0:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Look at what takes up space\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c1:["$","tr",null,{"children":[["$","td",null,{"children":"details=Nothing,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c2:["$","tr",null,{"children":[["$","td",null,{"children":"command=lambda _details: Command([\"storage\", \"show\", \"--json\"]),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c3:["$","tr",null,{"children":[["$","td",null,{"children":"alone=False,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c4:["$","tr",null,{"children":[["$","td",null,{"children":"looks=True,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c5:["$","tr",null,{"children":[["$","td",null,{"children":"),"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c6:["$","tr",null,{"children":[["$","td",null,{"children":"HostJobKind("}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c7:["$","tr",null,{"children":[["$","td",null,{"children":"name=\"storage.tidy\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c8:["$","tr",null,{"children":[["$","td",null,{"children":"title=\"Tidy tables\","}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+c9:["$","tr",null,{"children":[["$","td",null,{"children":"details=TablesToTidy,"}],["$","td",null,{}],["$","td",null,{}],["$","td",null,{}]]}]
+ca:["$","$L14",null,{"as":"h1","id":"it-deletes-files-that-a-backup-may-be-copying","children":"It deletes files that a backup may be copying."}]
+135:T1a29,command=_tidy,
+),
+HostJobKind(
+name="moves.look",
+title="Look at the stacks",
+details=Nothing,
+command=lambda _details: Command(["migrate", "stacks", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="moves.go",
+title="Move to another stack",
+details=AMove,
+command=_move,
+),
+HostJobKind(
+name="moves.undo",
+title="Go back to the stack before",
+details=Nothing,
+command=lambda _details: Command(["migrate", "stack", "--undo", "--yes", "--json"]),
+),
+HostJobKind(
+name="secrets.look",
+title="Look at the passwords and keys",
+details=Nothing,
+command=lambda _details: Command(["secrets", "list", "--details", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="secrets.swap",
+title="Swap passwords for new ones",
+details=SecretNames,
+command=lambda details: Command(
+["secrets", "rotate", *details.names, "--yes", "--json"]
+),
+),
+HostJobKind(
+name="secrets.swap.undo",
+title="Put the old passwords back",
+details=Nothing,
+command=lambda _details: Command(["secrets", "rotate", "--rollback", "--json"]),
+),
+HostJobKind(
+name="secrets.set",
+title="Save a key",
+details=ASecretValue,
+command=lambda details: Command(
+["secrets", "set", details.name, "--stdin", "--apply", "--json"],
+secret_input=details.value.get_secret_value(),
+),
+),
+HostJobKind(
+name="secrets.remove",
+title="Remove a key",
+details=ASecret,
+command=lambda details: Command(
+["secrets", "unset", details.name, "--yes", "--apply", "--json"]
+),
+),
+HostJobKind(
+name="secrets.encrypt",
+title="Encrypt the passwords",
+details=Nothing,
+command=lambda _details: Command(["secrets", "encrypt", "--json"]),
+),
+HostJobKind(
+name="settings.look",
+title="Look at the settings",
+details=Nothing,
+command=lambda _details: Command(["settings", "list", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="settings.set.look",
+title="Look at what new settings change",
+details=SettingChanges,
+command=lambda details: Command(
+["settings", "set", *details.changes, "--check", "--json"]
+),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="settings.set",
+title="Change settings",
+details=SettingChanges,
+command=lambda details: Command(["settings", "set", *details.changes, "--json"]),
+),
+HostJobKind(
+name="access.change",
+title="Change who may do what",
+details=AccessSql,
+command=_access,
+own_route=True,
+),
+HostJobKind(
+name="upgrades.look",
+title="Look at the upgrades",
+details=Nothing,
+command=lambda _details: Command(["upgrade", "status", "--json"]),
+alone=False,
+looks=True,
+),
+HostJobKind(
+name="upgrades.plan",
+title="Look for a newer phlo",
+details=ARelease,
+command=lambda details: Command(
+["upgrade", "plan", *(["--to", details.to] if details.to else []), "--json"]
+),
+),
+HostJobKind(
+name="upgrades.apply",
+title="Upgrade phlo",
+details=AnUpgrade,
+command=lambda details: Command(["upgrade", "apply", details.token, "--json"]),
+),
+HostJobKind(
+name="upgrades.rollback",
+title="Go back to the phlo before",
+details=AnUpgrade,
+command=lambda details: Command(
+["upgrade", "rollback", details.token, "--confirm", details.token, "--json"]
+),
+),
+HostJobKind(
+name="runs.log",
+title="Show what a run said",
+details=ARun,
+command=lambda details: Command(["logs", "--run", details.run, "--no-color"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.diff",
+title="Compare a run with the last good one",
+details=ARun,
+command=lambda details: Command(["logs", "--run", details.run, "--diff", "--no-color"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.debug",
+title="Show everything a run said",
+details=ARun,
+command=lambda details: Command(
+["logs", "--run", details.run, "--verbose", "--no-color"]
+),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.again",
+title="Build an asset again",
+details=ALoad,
+command=_build_again,
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="tries.show",
+title="Show a try again",
+details=ATryName,
+command=lambda details: Command(["try", "inspect", details.name]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="runs.why",
+title="Say why something failed",
+details=ASubject,
+command=lambda details: Command(["why", details.subject, "--no-color"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="changes.show",
+title="Show a change",
+details=AChange,
+command=lambda details: Command(["change", "show", details.change]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="models.try",
+title="Try a model on a copy",
+details=AModel,
+command=lambda details: Command(["try", "run", details.model]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="exports.deliver",
+title="Send an exported file again",
+details=AnAsset,
+command=lambda details: Command(["exports", "deliver", details.asset]),
+prints=True,
+),
+HostJobKind(
+name="storage.clear",
+title="Delete what nothing uses",
+details=AStoragePlace,
+command=lambda details: Command(["storage", "clear", details.place, "--yes"]),
+prints=True,
+),
+HostJobKind(
+name="secrets.show",
+title="Show a password",
+details=ASecret,
+command=lambda details: Command(["secrets", "get", details.name]),
+alone=False,
+prints=True,
+only_here=True,
+private=True,
+),
+HostJobKind(
+name="connect.show",
+title="Show how to connect, with passwords",
+details=AClient,
+command=lambda details: Command(["connect", details.client, "--show-secrets"]),
+alone=False,
+prints=True,
+only_here=True,
+private=True,
+),
+HostJobKind(
+name="terminal.on",
+title="Turn on terminals",
+details=Nothing,
+command=lambda _details: Command(["settings", "set", "terminal.enabled=true"]),
+prints=True,
+only_here=True,
+),
+HostJobKind(
+name="secrets.vaults",
+title="Say how to use a vault",
+details=Nothing,
+command=lambda _details: Command(["secrets", "use", "--help"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="services.ports",
+title="Show the ports",
+details=Nothing,
+command=lambda _details: Command(["services", "ports"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="sources.search",
+title="Look for packages that add sources",
+details=Nothing,
+command=lambda _details: Command(["plugin", "search", "ingestion"]),
+alone=False,
+prints=True,
+),
+HostJobKind(
+name="sign_in.plan",
+title="Plan sign-in",
+details=Nothing,
+command=lambda _details: Command(
+["services", "upgrade", "--auth", "--output", _SIGN_IN_PLAN]
+),
+prints=True,
+),
+HostJobKind(
+name="sign_in.apply",
+title="Add sign-in",
+details=AReviewedPlan,
+command=lambda details: Command(
+[
+*("services", "upgrade", "--auth"),
+*("--apply", _SIGN_IN_PLAN, "--confirm", details.token),
+]
+),
+prints=True,
+),
+HostJobKind(
+name="services.start",
+title="Start the lakehouse",
+details=Nothing,
+command=lambda _details: Command(["services", "start"]),
+prints=True,
+),
+HostJobKind(
+name="upgrades.packages",
+title="Upgrade phlo",
+details=Nothing,
+command=lambda _details: Command(["upgrade", "packages", "--json"]),
+),
+)
+}cb:["$","p",null,{"children":["$135","$L136","JSON_LINES_ENV","$L137","\"PHLO_JSON_LINES\"` |  |"]}]
+cc:["$","$L14",null,{"as":"h2","id":"classes","children":"Classes"}]
+cd:["$","span",null,{"id":"helper"}]
+ce:["$","$L14",null,{"as":"h2","id":"helper","children":"Helper"}]
+139:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>cf:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$139","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"class"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" Helper"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":":"}]]}]}]}]}]
+d0:["$","p",null,{"children":"Takes requests one after another until it is asked to go."}]
+d1:["$","span",null,{"id":"helper.__init__"}]
+d2:["$","$L14",null,{"as":"h3","id":"init","children":["$","strong",null,{"children":"init"}]}]
+13b:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>d3:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$13b","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" __init__"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(root: Path) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"None"}]]}]}]}]}]
+d4:["$","span",null,{"id":"helper.run"}]
+d5:["$","$L14",null,{"as":"h3","id":"run","children":"run"}]
+13c:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>d6:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$13c","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" run"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"() -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"None"}]]}]}]}]}]
+d7:["$","p",null,{"children":"Work until asked to go, or until the project is gone."}]
+d8:["$","span",null,{"id":"helper.leave"}]
+d9:["$","$L14",null,{"as":"h3","id":"leave","children":"leave"}]
+13d:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>da:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$13d","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" leave"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"("}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"*"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"_: "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"object"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":") -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"None"}]]}]}]}]}]
+db:["$","p",null,{"children":"Take nothing new, and go when the work at hand is done."}]
+dc:["$","span",null,{"id":"hostjobkind"}]
+dd:["$","$L14",null,{"as":"h2","id":"hostjobkind","children":"HostJobKind"}]
+13e:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>de:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$13e","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"class"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" HostJobKind"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":":"}]]}]}]}]}]
+df:["$","p",null,{"children":["$","code",null,{"children":"dataclass"}]}]
+e0:["$","p",null,{"children":"One entry of the list."}]
+e1:["$","p",null,{"children":["$","strong",null,{"children":"Attributes"}]}]
+e2:["$","div",null,{"className":"relative overflow-auto prose-no-margin my-6","tabIndex":0,"children":["$","table",null,{"children":[["$","thead",null,{"children":["$","tr",null,{"children":[["$","th",null,{"children":"Name"}],["$","th",null,{"children":"Type"}],["$","th",null,{"children":"Description"}]]}]}],["$","tbody",null,{"children":[["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"name"}]}],["$","td",null,{"children":["$","code",null,{"children":"str"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"title"}]}],["$","td",null,{"children":["$","code",null,{"children":"str"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"details"}]}],["$","td",null,{"children":["$","code",null,{"children":"type[_Details]"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"command"}]}],["$","td",null,{"children":["$","code",null,{"children":"Callable[[Any], Command]"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"alone"}]}],["$","td",null,{"children":["$","code",null,{"children":"bool"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"looks"}]}],["$","td",null,{"children":["$","code",null,{"children":"bool"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"prints"}]}],["$","td",null,{"children":["$","code",null,{"children":"bool"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"only_here"}]}],["$","td",null,{"children":["$","code",null,{"children":"bool"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"private"}]}],["$","td",null,{"children":["$","code",null,{"children":"bool"}]}],["$","td",null,{}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"refuses"}]}],["$","td",null,{"children":"`Callable[[Path, Any], str"}],["$","td",null,{"children":"None]"}]]}],["$","tr",null,{"children":[["$","td",null,{"children":["$","code",null,{"children":"own_route"}]}],["$","td",null,{"children":["$","code",null,{"children":"bool"}]}],["$","td",null,{}]]}]]}]]}]}]
+e3:["$","span",null,{"id":"watch"}]
+e4:["$","$L14",null,{"as":"h2","id":"watch","children":"Watch"}]
+13f:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>e5:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$13f","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"class"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" Watch"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":":"}]]}]}]}]}]
+e6:["$","p",null,{"children":"Reads services and machines often while someone looks, and now and then for the history."}]
+e7:["$","span",null,{"id":"watch.__init__"}]
+e8:["$","$L14",null,{"as":"h3","id":"init-1","children":["$","strong",null,{"children":"init"}]}]
+140:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>e9:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$140","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" __init__"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(root: Path) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"None"}]]}]}]}]}]
+ea:["$","span",null,{"id":"watch.look"}]
+eb:["$","$L14",null,{"as":"h3","id":"look","children":"look"}]
+141:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>ec:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$141","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" look"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"() -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"None"}]]}]}]}]}]
+ed:["$","p",null,{"children":"Read them, when someone looked lately or the history has a gap coming."}]
+ee:["$","span",null,{"id":"watch.look_again"}]
+ef:["$","$L14",null,{"as":"h3","id":"look_again","children":"look_again"}]
+142:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>f0:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$142","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" look_again"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"() -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"None"}]]}]}]}]}]
+f1:["$","p",null,{"children":"Read them now, whoever looks: something changed the services."}]
+f2:["$","p",null,{"children":"That can take longer than a page counts as looking, and it reads the answer after."}]
+f3:["$","$L14",null,{"as":"h2","id":"functions","children":"Functions"}]
+f4:["$","span",null,{"id":"job_at_hand"}]
+f5:["$","$L14",null,{"as":"h2","id":"job_at_hand","children":"job_at_hand"}]
+143:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>f6:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$143","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" job_at_hand"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"() -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" |"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}]]}]}]}]}]
+f7:["$","p",null,{"children":"The job that this process runs for, or None for a command someone typed."}]
+f8:["$","span",null,{"id":"asked_at_this_computer"}]
+f9:["$","$L14",null,{"as":"h2","id":"asked_at_this_computer","children":"asked_at_this_computer"}]
+144:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>fa:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$144","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" asked_at_this_computer"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(root: Path) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"bool"}]]}]}]}]}]
+fb:["$","p",null,{"children":"Whether someone typed this command here, or pressed a button that works only here."}]
+fc:["$","span",null,{"id":"ensure_running"}]
+fd:["$","$L14",null,{"as":"h2","id":"ensure_running","children":"ensure_running"}]
+145:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>fe:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$145","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" ensure_running"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(root: Path) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"bool"}]]}]}]}]}]
+ff:["$","p",null,{"children":"Start the helper unless it is there. Returns whether it is there, or on its way."}]
+100:["$","span",null,{"id":"ask_to_leave"}]
+101:["$","$L14",null,{"as":"h2","id":"ask_to_leave","children":"ask_to_leave"}]
+146:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>102:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$146","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" ask_to_leave"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(root: Path) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"bool"}]]}]}]}]}]
+103:["$","p",null,{"children":"Ask the helper to go once its work is done. Returns whether there was one."}]
+104:["$","span",null,{"id":"main"}]
+105:["$","$L14",null,{"as":"h2","id":"main","children":"main"}]
+147:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>106:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$147","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" main"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(arguments: list["}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"] "}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"|"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" ="}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":") -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"int"}]]}]}]}]}]
+107:["$","p",null,{"children":"Entry point of the process."}]
+108:["$","span",null,{"id":"checked"}]
+109:["$","$L14",null,{"as":"h2","id":"checked","children":"checked"}]
+148:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>10a:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$148","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" checked"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(name: "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":", details: dict["}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":", Any]) -> tuple[HostJobKind, _Details]"}]]}]}]}]}]
+10b:["$","p",null,{"children":"The entry with this name and its details, once they fit."}]
+10c:["$","span",null,{"id":"shown"}]
+10d:["$","$L14",null,{"as":"h2","id":"shown","children":"shown"}]
+149:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>10e:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$149","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" shown"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(details: _Details) -> dict["}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":", Any]"}]]}]}]}]}]
+10f:["$","p",null,{"children":"The details as they may be kept and shown: a secret says only that it was there."}]
+110:["$","span",null,{"id":"why_others_can"}]
+111:["$","$L14",null,{"as":"h2","id":"why_others_can","children":"why_others_can"}]
+14a:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>112:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$14a","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" why_others_can"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(root: Path) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" |"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}]]}]}]}]}]
+113:["$","p",null,{"children":"Why someone at another computer may be able to open it, or None when nobody can."}]
+114:["$","span",null,{"id":"get_logger"}]
+115:["$","$L14",null,{"as":"h2","id":"get_logger","children":"get_logger"}]
+14b:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>116:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$14b","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" get_logger"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(name: "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" |"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" ="}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":", service: "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" |"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" ="}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":") -> structlog.stdlib.BoundLogger"}]]}]}]}]}]
+117:["$","p",null,{"children":"Return a structlog logger, configuring logging on first use."}]
+118:["$","span",null,{"id":"git_install"}]
+119:["$","$L14",null,{"as":"h2","id":"git_install","children":"git_install"}]
+14c:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>11a:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$14c","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" git_install"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(package: "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":" ="}],["$","span",null,{"style":{"--shiki-light":"#032F62","--shiki-dark":"#9ECBFF"},"children":" \"phlo\""}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":") -> GitInstall "}],["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"|"}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":" None"}]]}]}]}]}]
+11b:["$","p",null,{"children":["Where ",["$","code",null,{"children":"package"}]," was installed from, or None when that is not a git repository."]}]
+11c:["$","p",null,{"children":["Raises ",["$","code",null,{"children":"PackageNotFoundError"}]," when the package is not installed."]}]
+11d:["$","span",null,{"id":"hold_lock"}]
+11e:["$","$L14",null,{"as":"h2","id":"hold_lock","children":"hold_lock"}]
+11f:["$","p",null,{"children":["$","code",null,{"children":"generator"}]}]
+14d:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>120:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$14d","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" hold_lock"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(path: Path) -> Generator["}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"bool"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"]"}]]}]}]}]}]
+121:["$","p",null,{"children":["Hold the lock of ",["$","code",null,{"children":"path"}]," for the block; yields False when another process has it."]}]
+122:["$","span",null,{"id":"lock_file"}]
+123:["$","$L14",null,{"as":"h2","id":"lock_file","children":"lock_file"}]
+14e:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>124:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$14e","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" lock_file"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(handle: "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"IO"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"["}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"str"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"]) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"bool"}]]}]}]}]}]
+125:["$","p",null,{"children":"Take an open file's lock without waiting. Closing the file, or its process ending, frees it."}]
+126:["$","span",null,{"id":"lock_is_free"}]
+127:["$","$L14",null,{"as":"h2","id":"lock_is_free","children":"lock_is_free"}]
+14f:T5c0,<svg viewBox="0 0 24 24"><path d="M14.25.18l.9.2.73.26.59.3.45.32.34.34.25.34.16.33.1.3.04.26.02.2-.01.13V8.5l-.05.63-.13.55-.21.46-.26.38-.3.31-.33.25-.35.19-.35.14-.33.1-.3.07-.26.04-.21.02H8.77l-.69.05-.59.14-.5.22-.41.27-.33.32-.27.35-.2.36-.15.37-.1.35-.07.32-.04.27-.02.21v3.06H3.17l-.21-.03-.28-.07-.32-.12-.35-.18-.36-.26-.36-.36-.35-.46-.32-.59-.28-.73-.21-.88-.14-1.05-.05-1.23.06-1.22.16-1.04.24-.87.32-.71.36-.57.4-.44.42-.33.42-.24.4-.16.36-.1.32-.05.24-.01h.16l.06.01h8.16v-.83H6.18l-.01-2.75-.02-.37.05-.34.11-.31.17-.28.25-.26.31-.23.38-.2.44-.18.51-.15.58-.12.64-.1.71-.06.77-.04.84-.02 1.27.05zm-6.3 1.98l-.23.33-.08.41.08.41.23.34.33.22.41.09.41-.09.33-.22.23-.34.08-.41-.08-.41-.23-.33-.33-.22-.41-.09-.41.09zm13.09 3.95l.28.06.32.12.35.18.36.27.36.35.35.47.32.59.28.73.21.88.14 1.04.05 1.23-.06 1.23-.16 1.04-.24.86-.32.71-.36.57-.4.45-.42.33-.42.24-.4.16-.36.09-.32.05-.24.02-.16-.01h-8.22v.82h5.84l.01 2.76.02.36-.05.34-.11.31-.17.29-.25.25-.31.24-.38.2-.44.17-.51.15-.58.13-.64.09-.71.07-.77.04-.84.01-1.27-.04-1.07-.14-.9-.2-.73-.25-.59-.3-.45-.33-.34-.34-.25-.34-.16-.33-.1-.3-.04-.25-.02-.2.01-.13v-5.34l.05-.64.13-.54.21-.46.26-.38.3-.32.33-.24.35-.2.35-.14.33-.1.3-.06.26-.04.21-.02.13-.01h5.84l.69-.05.59-.14.5-.21.41-.28.33-.32.27-.35.2-.36.15-.36.1-.35.07-.32.04-.28.02-.21V6.07h2.09l.14.01zm-6.47 14.25l-.23.33-.08.41.08.41.23.33.33.23.41.08.41-.08.33-.23.23-.33.08-.41-.08-.41-.23-.33-.33-.23-.41-.08-.41.08z" fill="currentColor" /></svg>128:["$","$L138",null,{"className":"shiki shiki-themes github-light github-dark","style":{"--shiki-light":"#24292e","--shiki-dark":"#e1e4e8","--shiki-light-bg":"#fff","--shiki-dark-bg":"#24292e"},"tabIndex":"0","icon":"$14f","children":["$","$L13a",null,{"children":["$","code",null,{"children":["$","span",null,{"className":"line","children":[["$","span",null,{"style":{"--shiki-light":"#D73A49","--shiki-dark":"#F97583"},"children":"def"}],["$","span",null,{"style":{"--shiki-light":"#6F42C1","--shiki-dark":"#B392F0"},"children":" lock_is_free"}],["$","span",null,{"style":{"--shiki-light":"#24292E","--shiki-dark":"#E1E4E8"},"children":"(path: Path) -> "}],["$","span",null,{"style":{"--shiki-light":"#005CC5","--shiki-dark":"#79B8FF"},"children":"bool"}]]}]}]}]}]
+129:["$","p",null,{"children":["Whether no process holds the lock of ",["$","code",null,{"children":"path"}]," right now."]}]
+12a:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+12b:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+12c:["$","$L150",null,{"children":["$","$132",null,{"name":"Next.MetadataOutlet","children":"$@151"}]}]
+134:true
+a:300
+136:["$","code",null,{"children":" |  | | <span id=\"json_lines_env\">"}]
+137:["$","code",null,{"children":"</span> | - | "}]
+151:null
+a:C
+8:"$undefined"
+133:"$undefined"
+12d:"$undefined"

@@ -1,0 +1,43 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/0u_-u9j4e17u3.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+1f:"ViewportBoundary"
+20:I[97367,["$4","$5"],"$1f"]
+21:"MetadataBoundary"
+22:I[97367,["$4","$5"],"$21"]
+23:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0124-write-audit-publish-on-airflow","title":"ADR 0124: Write-Audit-Publish on Airflow"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"},{"depth":2,"url":"#alternatives-considered","title":"Alternatives considered"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0124-write-audit-publish-on-airflow","children":"ADR 0124: Write-Audit-Publish on Airflow"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-17)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Builds on ",["$","$L14",null,{"href":"0123-airflow-as-a-second-orchestrator.md","children":"ADR 0123"}]," (Airflow as a second orchestrator) and ",["$","$L14",null,{"href":"0093-approval-before-publish.md","children":"ADR 0093"}]," (approval before publish)."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["ADR 0123 refused Write-Audit-Publish (WAP) runs and ",["$","code",null,{"children":"approve="}]," holds on Airflow, because the launch, verification, promotion and cleanup code lived in phlo-dagster and assumed one Dagster run per launch. On Airflow a ",["$","code",null,{"children":"phlo materialize"}]," is several DAG runs, one per asset or run group, started in dependency order, and a downstream asset must read what its upstream just staged."]}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"WAP launch, verification, promotion and cleanup are orchestrator-neutral."}]," They moved from phlo-dagster to ",["$","code",null,{"children":"phlo.orchestrators.wap"}]," (",["$","code",null,{"children":"context"}],", ",["$","code",null,{"children":"launch"}],", ",["$","code",null,{"children":"promotion"}],"). Promotion and cleanup read an orchestrator through a ",["$","code",null,{"children":"WapRunStore"}],": its finished runs, the runs carrying a logical WAP run id, each run's check outcomes and its run evidence. Dagster's sensors and Airflow's platform DAGs call the same functions."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":["One ",["$","code",null,{"children":"phlo materialize"}]," on Airflow is one staged batch."]}]," Before any DAG starts, the launcher prepares one staging ref for the whole selection and registers a batch id (",["$","code",null,{"children":"airflow-batch-..."}],") as the launch's physical run. Every DAG run carries the launch's tags plus ",["$","code",null,{"children":"phlo/airflow_batch"}],", and every task verifies the sealed launch before it writes. A run started any other way (Airflow's UI, a schedule) has no sealed launch and writes nothing."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"A batch is judged as a whole."}]," It is finished when the launcher recorded its DAG runs and all of them have finished; it succeeded only when every one did. Check outcomes come from the tasks' summaries, keep their severity, and checks under ",["$","code",null,{"children":"require_candidate_bound_checks"}]," carry the candidate hash they audited. A batch whose launcher died is failed an hour after its last run finished, so it is never published."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Promotion is a platform DAG."}]," With ",["$","code",null,{"children":"wap.enabled"}],", ",["$","code",null,{"children":"phlo_platform_wap"}]," runs every minute and ",["$","code",null,{"children":"phlo_platform_wap_cleanup"}]," hourly; ","$L15"," assets are held for a person exactly as on Dagster (","$L16",")."]}],"\n"]}],"\n","$L17","\n","$L18","\n","$L19","\n","$L1a"]}]}],["$L1b","$L1c"],"$L1d"]}],"p":"$@1e","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0124-write-audit-publish-on-airflow","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L20",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L22",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$23",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@24","v":null,"s":"$a"}},"u":"$@25","b":"-C7plmew1CHVIBcXg8JqO"}
+26:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"approve="}]
+16:["$","code",null,{"children":"phlo wap approve"}]
+17:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+18:["$","ul",null,{"children":["\n",["$","li",null,{"children":["WAP and ",["$","code",null,{"children":"approve="}]," projects can run on Airflow; schedules and ",["$","code",null,{"children":"watch="}]," stay off under WAP, as on Dagster."]}],"\n",["$","li",null,{"children":["The persisted launch field keeps its ",["$","code",null,{"children":"dagster_run_id"}]," name so existing reports still verify."]}],"\n",["$","li",null,{"children":"Airflow runs have no mutable tags, so a promoted batch is recorded in its WAP report only."}],"\n"]}]
+19:["$","$L13",null,{"as":"h2","id":"alternatives-considered","children":"Alternatives considered"}]
+1a:["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"One staging ref per DAG run."}]," Rejected: a downstream asset would read published data rather than its upstream's staged write, and a selection could be half published."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Keep WAP in each adapter."}]," Rejected: promotion is the part that must not differ between orchestrators."]}],"\n"]}]
+1b:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+1c:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+1d:["$","$L26",null,{"children":["$","$23",null,{"name":"Next.MetadataOutlet","children":"$@27"}]}]
+25:true
+a:300
+27:null
+a:C
+8:"$undefined"
+24:"$undefined"
+1e:"$undefined"
