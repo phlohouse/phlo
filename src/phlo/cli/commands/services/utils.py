@@ -991,20 +991,24 @@ def selected_service_extras(
     from its metadata. A service that is rendered but does not start with the
     project (an installed profile service nobody enabled) brings no extra.
     """
-    published = published_api_extras()
-    enabled: frozenset[str] | None = None
-    if config is not None:
-        enabled_names, disabled_names = get_enabled_disabled_service_names(dict(config))
-        enabled = frozenset(enabled_names - disabled_names)
-    names = {
-        name
-        for name, profile in (
-            (str(getattr(service, "name", "")), getattr(service, "profile", None))
-            for service in services
-        )
-        if enabled is None or not profile or name in enabled
-    }
-    return tuple(sorted(names & published))
+    names = {str(getattr(service, "name", "")) for service in starting(services, config)}
+    return tuple(sorted(names & published_api_extras()))
+
+
+def starting(services: Sequence[Any], config: Mapping[str, object] | None) -> list[Any]:
+    """Those that start with the project.
+
+    Installed services of a profile are rendered too, and start only once they are enabled.
+    """
+    if config is None:
+        return list(services)
+    enabled, disabled = get_enabled_disabled_service_names(dict(config))
+    on = enabled - disabled
+    return [
+        service
+        for service in services
+        if not getattr(service, "profile", None) or getattr(service, "name", "") in on
+    ]
 
 
 def api_provider_extras(
@@ -1153,7 +1157,7 @@ def apply_notebook_defaults(
         result["PHLO_API_EXTRAS"] = api_extras(services, config)
     if NOTEBOOK_GIT_ENV not in result and any(service.name == "phlo-api" for service in services):
         _apply_notebook_git_dir(result)
-    if not any(service.name == "phlo-notebook-kernels" for service in services):
+    if not any(service.name == "phlo-notebook-kernels" for service in starting(services, config)):
         return result
     for name in _NOTEBOOK_SWITCHES:
         result.setdefault(name, "1")

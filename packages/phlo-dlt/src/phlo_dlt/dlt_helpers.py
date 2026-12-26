@@ -43,7 +43,7 @@ import shutil
 import tempfile
 import threading
 import time
-from collections.abc import AsyncIterable, Callable, Iterable, Iterator, Mapping
+from collections.abc import AsyncIterable, Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -620,7 +620,7 @@ def _require_arrow_load_columns() -> None:
 
 
 @contextmanager
-def _no_column_warnings_for_an_empty_load(pipeline: Any) -> Iterator[None]:
+def _no_column_warnings_for_an_empty_load(pipeline: Any) -> Generator[None]:
     """Hold back DLT's warnings about columns without data, and drop them if no row came.
 
     A window without rows is an ordinary load, and DLT would warn at length about each

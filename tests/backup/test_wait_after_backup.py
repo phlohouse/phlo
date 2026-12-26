@@ -1,6 +1,6 @@
 """A backup waits for the services it stopped, and not for one that was down before."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 import pytest
@@ -50,7 +50,7 @@ def test_a_service_that_a_backup_stops_was_asked_for(monkeypatch: pytest.MonkeyP
     noted: list[tuple[str, list[str]]] = []
 
     @contextmanager
-    def asked(action: str, services: list[str]) -> Iterator[None]:
+    def asked(action: str, services: list[str]) -> Generator[None]:
         noted.append((action, services))
         yield
 
