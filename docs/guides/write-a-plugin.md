@@ -252,7 +252,7 @@ Administrators can stop a service from Observatory. If your service is one that 
 carries_pages: true
 ```
 
-Observatory then does not offer to stop it, or anything it needs.
+Observatory then does not offer to stop it, or anything it needs. What a service only has under `uses`, it works without, so that can still be stopped.
 
 ### Say how a credential rotates
 

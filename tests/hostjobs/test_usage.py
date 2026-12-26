@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from phlo.hostjobs import processes, usage
+from phlo.hostjobs import pages, processes, usage
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample
 from phlo.plugins.compose import native
@@ -51,6 +51,9 @@ def test_it_reads_often_while_someone_looks(
     watch._kept_at -= usage._KEEP_EVERY
     watch.look()
     assert len(reads) == 3
+    # Something changed them, and took longer than a page counts as looking.
+    watch.look_again()
+    assert len(reads) == 4
 
 
 def test_the_last_day_keeps_the_worst_and_the_most_of_each_half_hour(
@@ -115,14 +118,25 @@ def test_a_page_may_stop_what_runs_and_what_the_pages_do_not_need(
         "engine": ServiceDefinition(name="engine", description="", depends_on=["store"]),
     }
     monkeypatch.setattr(usage.ServiceDiscovery, "discover", lambda _self: known)
+    known["api"].uses = ["files"]
+    known["bucket"] = ServiceDefinition(name="bucket", description="", provides={"files": {}})
     seen = [
         usage.ServiceUsage(service=name, running=True, mark="ok", can_stop=True)
-        for name in (*known, "own")
+        for name in (*known, "own", "added", "beneath")
     ]
     seen.append(usage.ServiceUsage(service="job", running=False, mark="off"))
-    usage._describe(seen, {})
-    assert {item.service for item in seen if item.carries_pages} == {"web", "api", "store"}
-    assert {item.service for item in seen if item.can_stop} == {"engine", "own"}
+    # The project added one that the API waits for. The bucket it only uses.
+    usage._describe(
+        seen, {"api": {"store", "bucket", "added"}, "added": {"beneath"}, "beneath": set()}
+    )
+    carriers = {"web", "api", "store", "added", "beneath"}
+    assert {item.service for item in seen if item.carries_pages} == carriers
+    assert {item.service for item in seen if item.can_stop} == {"engine", "bucket", "own"}
+
+    # What it cannot work without stays, also when it uses it for something else.
+    known["api"].requires = ["store"]
+    known["bucket"].provides["store"] = {}
+    assert "bucket" in pages.carriers(known, {"api": {"bucket"}})
 
 
 def test_what_someone_stopped_is_told_from_what_broke(tmp_path: Path) -> None:
@@ -136,14 +150,14 @@ def test_what_someone_stopped_is_told_from_what_broke(tmp_path: Path) -> None:
 
 def test_a_service_needs_what_the_project_chose_for_it_too(tmp_path: Path) -> None:
     (tmp_path / ".phlo").mkdir()
-    assert usage._needs_in_containers(tmp_path) == {}
+    assert pages.needs_in_containers(tmp_path) == {}
     (tmp_path / ".phlo" / "docker-compose.yml").write_text(
         "services:\n"
         "  trino: {depends_on: {minio: {condition: service_healthy}}}\n"
         "  api: {depends_on: [postgres]}\n"
         "  minio: {}\n"
     )
-    assert usage._needs_in_containers(tmp_path) == {
+    assert pages.needs_in_containers(tmp_path) == {
         "trino": {"minio"},
         "api": {"postgres"},
         "minio": set(),
@@ -151,7 +165,7 @@ def test_a_service_needs_what_the_project_chose_for_it_too(tmp_path: Path) -> No
     seen = [
         usage.ServiceUsage(service=name, running=True, mark="ok") for name in ("trino", "minio")
     ]
-    usage._describe(seen, usage._needs_in_containers(tmp_path))
+    usage._describe(seen, pages.needs_in_containers(tmp_path))
     assert "minio" in seen[0].needs
 
 

@@ -181,7 +181,7 @@ class Helper:
     def _why_not(self, kind: HostJobKind, details: Any) -> str | None:
         if kind.only_here and (why := why_others_can(self.root)):
             return f"A page does this only while nobody else can open it. {why}"
-        return kind.refuses(details) if kind.refuses else None
+        return kind.refuses(self.root, details) if kind.refuses else None
 
     def _open_terminals(self) -> None:
         """Start a process for each terminal someone asked for, where phlo.yaml allows them.

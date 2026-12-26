@@ -63,6 +63,7 @@ from phlo_api.errors import (
 from phlo_api.event_sources import ref_sources, run_sources, source_service_ids
 from phlo_api.observatory_api.http_client import backend_client
 from phlo_api.observatory_api.observatory_services import (
+    STOPPED_BY_SOMEONE,
     load_docker_containers,
     scoped_service_observations,
 )
@@ -507,7 +508,9 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
                 response_time_seconds=None,
                 runtime_state="running" if runtime == "unhealthy" else runtime,
                 definition_state="configured",
-                reason=f"docker_{runtime}_{health.state}",
+                reason="stopped"
+                if health == STOPPED_BY_SOMEONE
+                else f"docker_{runtime}_{health.state}",
             )
     runtime_failures = {name: item for name, item in items.items() if item.status == "unhealthy"}
     # What someone stopped does not answer, and that is no failure.

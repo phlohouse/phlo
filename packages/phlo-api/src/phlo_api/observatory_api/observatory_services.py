@@ -356,6 +356,10 @@ def health_with_runtime_evidence(
     return health
 
 
+# Told from a job that did all it is for, which also ends well.
+STOPPED_BY_SOMEONE = ObservatoryHealth(state="ok", message="stopped")
+
+
 def scoped_service_observations(
     compose_project: str, containers: Sequence[DockerPsContainer | Mapping[str, Any]]
 ) -> dict[str, tuple[ServiceStatus, ObservatoryHealth]]:
@@ -372,7 +376,7 @@ def scoped_service_observations(
         metadata = docker_runtime_metadata(container)
         health = health_with_runtime_evidence(health, metadata)
         if status == "stopped" and metadata.get("ended_on_request"):
-            health = ObservatoryHealth(state="ok", message=health.message)
+            health = STOPPED_BY_SOMEONE
         elif status == "stopped" and (
             metadata.get("oom_killed") is True
             or metadata.get("exit_code") not in {None, 0}

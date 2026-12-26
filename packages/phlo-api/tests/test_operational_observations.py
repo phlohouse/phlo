@@ -708,12 +708,13 @@ def test_what_someone_stopped_is_no_failure(monkeypatch):
     target = EnvironmentTarget(
         dagster_location="here", nessie_ref="main", compose_project="prod-stack"
     )
-    found = {item.id: item.status for item in asyncio.run(v1._service_snapshots(target))}
-    assert (found["engine"], found["broken"], found["job"]) == (
+    found = {item.id: item for item in asyncio.run(v1._service_snapshots(target))}
+    assert [found[name].status for name in ("engine", "broken", "job")] == [
         "inactive",
         "unhealthy",
         "unhealthy",
-    )
+    ]
+    assert found["engine"].reason == "stopped"  # The pages count it as such.
 
 
 def test_environment_health_urls_probe_only_bound_enabled_services(monkeypatch):

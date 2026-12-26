@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
@@ -339,7 +340,7 @@ class HostJobKind:
     # What it prints is a password, so it is deleted soon after.
     private: bool = False
     # Why a page may not have this done, or None when it may.
-    refuses: Callable[[Any], str | None] | None = None
+    refuses: Callable[[Path, Any], str | None] | None = None
     # Has a route of its own, which checks more than whether an administrator asks.
     own_route: bool = False
 
@@ -420,7 +421,7 @@ KINDS: dict[str, HostJobKind] = {
             title="Stop services",
             details=Services,
             command=lambda details: Command(["services", "stop", *_chosen(details), "--json"]),
-            refuses=lambda details: pages.why_not_stop(details.services),
+            refuses=lambda root, details: pages.why_not_stop(root, details.services),
         ),
         HostJobKind(
             name="services.start.chosen",

@@ -32,7 +32,6 @@ from phlo.logging import get_logger
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.compose.native import read_native_state, stopped_processes
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -236,6 +235,16 @@ class Watch:
         keeps = now - self._kept_at >= _KEEP_EVERY
         if not keeps and (now - self._read_at < _READ_EVERY or not self._someone_looked()):
             return
+        self._read(keeps)
+
+    def look_again(self) -> None:
+        """Read them now, whoever looks: something changed the services.
+
+        That can take longer than a page counts as looking, and it reads the answer after.
+        """
+        self._read(keeps=False)
+
+    def _read(self, keeps: bool) -> None:
         # Apart, so that a container runtime that is down does not hide how the computer is.
         kept = _Kept(at=datetime.now(UTC))
         try:
@@ -251,11 +260,6 @@ class Watch:
             self._keep(kept)
             self._kept_at = self._read_at
 
-    def look_again(self) -> None:
-        """Read them now for whoever looks: something changed the services."""
-        self._read_at = float("-inf")
-        self.look()
-
     def _someone_looked(self) -> bool:
         try:
             return time.time() - (self._root / _MARK).lstat().st_mtime <= _LOOKED_WITHIN
@@ -265,7 +269,7 @@ class Watch:
     def _look_at_services(self) -> dict[str, tuple[ServiceMark, int | None, float | None]]:
         self._reader = self._reader or _reader(self._root)
         services = self._reader()
-        _describe(services, _needs_in_containers(self._root))
+        _describe(services, pages.needs_in_containers(self._root))
         usage = Usage(
             seen_at=datetime.now(UTC),
             services=services,
@@ -312,24 +316,11 @@ class Watch:
         store.write_private(self._root / store.RECORDS / _HISTORY, "\n".join(lines) + "\n")
 
 
-def _needs_in_containers(root: Path) -> dict[str, set[str]]:
-    """What each container waits for, with what this project chose, such as its object store."""
-    if runs_without_containers(root):
-        found = beside_processes.rendered(root)
-    else:
-        try:
-            text = (root / ".phlo" / "docker-compose.yml").read_text(encoding="utf-8")
-        except OSError:
-            return {}
-        found = (load_yaml(text) or {}).get("services") or {}
-    return {name: set(service.get("depends_on") or ()) for name, service in found.items()}
-
-
 def _describe(services: list[ServiceUsage], in_containers: Mapping[str, set[str]]) -> None:
     """Add what is known of each service without looking at it."""
     known = ServiceDiscovery().discover()
     here = {service.service for service in services}
-    carriers = pages.carriers(known)
+    carriers = pages.carriers(known, in_containers)
     for service in services:
         service.carries_pages = service.service in carriers
         service.can_stop = service.can_stop and not service.carries_pages
