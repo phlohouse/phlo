@@ -11,14 +11,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
 from phlo.governance.surface import GovernanceWarning
+from phlo.helpers._common import active_capability
 
 
 def resolve_publish_target(name: str | None = None) -> Any:
     """Resolve a publish target provider."""
-    resolution = resolve_capability("publish_target", name)
+    resolution = active_capability("publish_target", name)
     if resolution is None:
         raise PhloConfigError(
             message="No publish_target capability could be resolved",

@@ -5,8 +5,8 @@ Phlo hooks system to receive lineage events and update both the in-memory graph
 and persistent store. It enables real-time lineage tracking as assets are
 materialized in the pipeline.
 
-    The plugin subscribes to the lineage_updates hook filtered to
-    lineage.edges events. Each received event updates the in-memory
+    The plugin subscribes to lineage.edges events, and to the end of each
+    load, which says which table the load wrote. Each received event updates the in-memory
     LineageGraph immediately (O(1) per edge) and then persists edges to
     PostgreSQL via LineageStore; persistence failures are logged and never
     affect the in-memory update, and missing database configuration only
@@ -19,7 +19,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from phlo.hooks import LineageEvent
+from phlo.config.secrets import MissingSecretError
+from phlo.hooks import IngestionEvent, LineageEvent
 from phlo.logging import get_logger
 from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import HookFilter, HookPlugin, HookRegistration
@@ -74,22 +75,40 @@ class LineageHookPlugin(HookPlugin):
     def get_hooks(self) -> list[HookRegistration]:
         """Register hook handlers with the Phlo event system.
 
-        Returns one HookRegistration for the "lineage_updates" hook bound to
-        ``_handle_lineage`` and filtered to lineage.edges event types so
-        other lineage-related events are ignored.
+        One takes the edges that packages report, the other the table that a
+        finished load wrote.
         """
         return [
             HookRegistration(
                 hook_name="lineage_updates",
                 handler=self._handle_lineage,
                 filters=HookFilter(event_types={"lineage.edges"}),
-            )
+            ),
+            HookRegistration(
+                hook_name="lineage_loads",
+                handler=self._handle_load,
+                filters=HookFilter(event_types={"ingestion.end"}),
+            ),
         ]
 
-    def _handle_lineage(self, event: Any) -> None:
-        """Process a lineage event: update the in-memory graph immediately,
-        then persist edges when a database is configured.
+    def _handle_load(self, event: Any) -> None:
+        """Record that a load writes its table, whichever package ran it."""
+        if not isinstance(event, IngestionEvent) or event.status != "success":
+            return
+        self._handle_lineage(
+            LineageEvent(
+                event_type="lineage.edges",
+                edges=[(event.asset_key, event.table_name)],
+                asset_keys=[event.asset_key],
+                metadata={"origin": event.producer},
+                tags=event.tags,
+            )
+        )
 
+    def _handle_lineage(self, event: Any) -> None:
+        """Add a lineage event's edges to the graph, and keep them in the database.
+
+        Without a database there is no graph to add to, so the event is skipped.
         Non-LineageEvent payloads are ignored. Persistence failures are
         logged with edge context and never propagate to the caller. Called
         automatically by the hooks system; manual invocation is mainly for
@@ -99,11 +118,10 @@ class LineageHookPlugin(HookPlugin):
             return
         edge_count = len(event.edges)
         asset_key_count = len(event.asset_keys or [])
-        graph = get_lineage_graph()
-        for source, target in event.edges:
-            graph.add_edge(source, target)
-
-        connection_string = resolve_lineage_db_url_with_postgres_fallback()
+        try:
+            connection_string = resolve_lineage_db_url_with_postgres_fallback()
+        except MissingSecretError:
+            connection_string = None  # A puddle has no database until a service needs one.
         if not connection_string:
             logger.info(
                 "lineage_sync_skipped_missing_db_url",
@@ -113,6 +131,9 @@ class LineageHookPlugin(HookPlugin):
             )
             return
 
+        graph = get_lineage_graph()
+        for source, target in event.edges:
+            graph.add_edge(source, target)
         logger.info(
             "lineage_sync_started",
             event_type=event.event_type,

@@ -167,3 +167,41 @@ def test_reset_preview_preserves_backend(monkeypatch, tmp_path):
         "postgres",
     ]
     assert str(tmp_path) in step["when"]
+
+
+def test_reset_of_one_service_deletes_its_named_volume(monkeypatch, tmp_path):
+    import json
+
+    volume, calls = _reset_fixture(monkeypatch, tmp_path)
+    (volume.parents[1] / "docker-compose.yml").write_text(
+        "services:\n"
+        "  postgres:\n    restart: always\n    volumes: [postgres-data:/var/lib/postgresql]\n"
+        "  postgres-volume-setup:\n    volumes: [postgres-data:/data]\n"
+        "  minio:\n    restart: always\n    volumes: [minio-data:/data]\n"
+    )
+
+    result = CliRunner().invoke(reset_cmd, ["--yes", "--json", "--service", "postgres"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["data"]["container_volumes"] == ["demo_postgres-data"]
+    # The helper holds on to the volume, so it has to go before the volume can.
+    assert calls == [
+        ["docker", "compose", "rm", "-f", "-s", "-v", "postgres", "postgres-volume-setup"],
+        ["docker", "volume", "rm", "-f", "demo_postgres-data"],
+    ]
+
+
+def test_reset_says_when_a_volume_stays(monkeypatch, tmp_path):
+    volume, _calls = _reset_fixture(monkeypatch, tmp_path)
+    (volume.parents[1] / "docker-compose.yml").write_text(
+        "services:\n  postgres:\n    volumes: [postgres-data:/var/lib/postgresql]\n"
+    )
+
+    def run(cmd, **kwargs):
+        return CompletedProcess(cmd, 1 if "volume" in cmd else 0, stderr="volume is in use")
+
+    monkeypatch.setattr("phlo.cli.commands.services.reset.run_compose", run)
+    result = CliRunner().invoke(reset_cmd, ["--yes", "--service", "postgres"])
+
+    assert result.exit_code == 1
+    assert "volume is in use" in result.output

@@ -380,7 +380,16 @@ def sync_permissions(config: str, output_json: bool) -> None:
         if output_json:
             _echo_item_results({"synced_from": config}, results)
             return
-        click.echo("Permissions synced")
+        flat = {
+            f"{kind} on {table} for {role}": ok
+            for kind, items in results.items()
+            for (table, role), ok in items.items()
+        }
+        for name, ok in flat.items():
+            if not ok:
+                click.echo(f"Not set: {name}", err=True)
+        click.echo(f"Set {sum(flat.values())}/{len(flat)} permissions")
+        _fail_if_partial("permissions", flat)
     except Exception as e:
         _log_error_and_raise(
             e,

@@ -61,6 +61,7 @@ from rich.text import Text
 
 from phlo_lineage import get_lineage_graph
 from phlo_lineage.authorization import get_lineage_adapter
+from phlo_lineage.graph import type_label
 
 console = Console()
 
@@ -274,11 +275,11 @@ def show_lineage(asset_name: str, direction: str, depth: int | None, output_json
 )
 @json_option
 def export_lineage(output_json: bool, asset_name: str, format: str, output: Path) -> None:
-    """Export lineage to external visualization formats.
+    """Export one asset's lineage to external visualization formats.
 
-    Generates lineage diagrams suitable for external tools: dot renders via
-    Graphviz, mermaid embeds in markdown, and json gives machine-readable
-    serialization.
+    Writes the asset with everything it is built from and everything built
+    from it: dot renders via Graphviz, mermaid embeds in markdown, and json
+    gives machine-readable serialization.
 
     Format Details:
         dot:
@@ -309,7 +310,7 @@ def export_lineage(output_json: bool, asset_name: str, format: str, output: Path
 
     Exit Codes:
         0: Success
-        1: Empty graph or unknown format
+        1: Empty graph, or asset not found or ambiguous
     """
     graph = get_lineage_graph()
 
@@ -319,6 +320,16 @@ def export_lineage(output_json: bool, asset_name: str, format: str, output: Path
             run="phlo lineage status",
             reason_code="lineage_empty",
         )
+
+    resolved_name, matches = _resolve_asset_name(graph, asset_name)
+    if not resolved_name:
+        raise user_error(
+            f"asset '{asset_name}' not found in the lineage graph",
+            details={"Candidates": ", ".join(sorted(matches or graph.assets))},
+            run="phlo lineage status",
+            reason_code="asset_not_found",
+        )
+    graph = graph.around(resolved_name)
 
     # Export based on format
     if format == "dot":
@@ -335,7 +346,7 @@ def export_lineage(output_json: bool, asset_name: str, format: str, output: Path
         f.write(content)
 
     if output_json:
-        echo_json({"asset": asset_name, "format": format, "written": str(output)})
+        echo_json({"asset": resolved_name, "format": format, "written": str(output)})
         return
 
     console.print(f"[green]✓[/green] Lineage exported to {output}")
@@ -375,7 +386,7 @@ def analyze_impact(asset_name: str, output_json: bool) -> None:
     Examples:
         $ phlo lineage impact orders
         $ phlo lineage impact stg_orders
-        $ phlo lineage impact silver.stg_orders --depth 5
+        $ phlo lineage impact silver.stg_orders
 
     Exit Codes:
         0: Analysis complete (regardless of impact level)
@@ -433,7 +444,7 @@ def analyze_impact(asset_name: str, output_json: bool) -> None:
         console.print(f"\n[bold]Affected Assets ({len(impact['affected_assets'])} total):[/bold]")
         for asset in sorted(impact["affected_assets"]):
             asset_obj = graph.assets.get(asset)
-            console.print(f"  • {asset} ({asset_obj.asset_type if asset_obj else 'unknown'})")
+            console.print(f"  • {asset}{type_label(asset_obj) if asset_obj else ''}")
 
     if impact["publishing_affected"]:
         console.print("\n[bold red]⚠ WARNING:[/bold red] This change would affect published data!")
@@ -500,7 +511,7 @@ def lineage_status(output_json: bool) -> None:
     for asset in graph.assets.values():
         type_counts[asset.asset_type] = type_counts.get(asset.asset_type, 0) + 1
 
-    if type_counts:
+    if set(type_counts) - {"unknown"}:
         console.print("\n[bold]Assets by Type:[/bold]")
         for asset_type, count in sorted(type_counts.items()):
             console.print(f"  • {asset_type}: {count}")
@@ -510,7 +521,7 @@ def lineage_status(output_json: bool) -> None:
     for asset in graph.assets.values():
         status_counts[asset.status] = status_counts.get(asset.status, 0) + 1
 
-    if status_counts:
+    if set(status_counts) - {"unknown"}:
         console.print("\n[bold]Assets by Status:[/bold]")
         for status, count in sorted(status_counts.items()):
             console.print(f"  • {status}: {count}")

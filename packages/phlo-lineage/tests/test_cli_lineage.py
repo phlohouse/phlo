@@ -5,7 +5,7 @@ import pytest
 from click.testing import CliRunner
 
 from phlo_lineage.cli_lineage import _resolve_asset_name, lineage_group, show_lineage
-from phlo_lineage.graph import LineageGraph
+from phlo_lineage.graph import LineageGraph, _build_lineage_from_store
 
 
 def test_resolve_asset_name_maps_dlt_asset_to_raw_table_node() -> None:
@@ -187,3 +187,96 @@ def test_import_dbt_json_reports_the_count(monkeypatch, tmp_path) -> None:
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.output)["data"] == {"imported": 2}
+
+
+def _shop_graph() -> LineageGraph:
+    graph = LineageGraph()
+    graph.add_edge("raw.events", "totals")
+    graph.add_edge("totals", "report")
+    graph.add_edge("raw.users", "people")
+    graph.assets["totals"].status = "success"
+    return graph
+
+
+@pytest.mark.parametrize("file_format", ["dot", "mermaid", "json"])
+def test_export_holds_only_the_named_asset_and_its_relatives(
+    monkeypatch, tmp_path, file_format: str
+) -> None:
+    monkeypatch.setattr("phlo_lineage.cli_lineage.get_lineage_graph", _shop_graph)
+    target = tmp_path / "out"
+
+    result = CliRunner().invoke(
+        lineage_group, ["export", "totals", "--format", file_format, "--output", str(target)]
+    )
+
+    assert result.exit_code == 0, result.output
+    written = target.read_text()
+    for name in ("raw.events", "totals", "report"):
+        assert name in written
+    assert "raw.users" not in written
+    assert "people" not in written
+
+
+def test_export_of_an_unknown_asset_is_an_error(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("phlo_lineage.cli_lineage.get_lineage_graph", _shop_graph)
+    target = tmp_path / "out"
+
+    result = CliRunner().invoke(lineage_group, ["export", "nothing", "--output", str(target)])
+
+    assert result.exit_code != 0
+    assert not target.exists()
+
+
+def test_impact_counts_direct_and_indirect_assets() -> None:
+    impact = _shop_graph().get_impact("raw.events")
+
+    assert impact["direct_count"] == 1
+    assert impact["indirect_count"] == 1
+
+
+def test_mermaid_keeps_names_that_differ_only_in_punctuation_apart() -> None:
+    graph = LineageGraph()
+    graph.add_edge("raw.events", "raw_events")
+
+    drawing = graph.to_mermaid()
+
+    assert 'n0["raw.events"]' in drawing
+    assert 'n1["raw_events"]' in drawing
+    assert "n0 --> n1" in drawing
+
+
+def test_tree_marks_only_a_known_status() -> None:
+    tree = _shop_graph().to_ascii_tree("raw.events", direction="downstream")
+
+    assert "[✓] totals" in tree
+    assert "├── report" in tree
+    assert "unknown" not in tree
+
+
+def test_stored_lineage_joins_a_load_to_the_models_that_read_its_table(monkeypatch) -> None:
+    class Store:
+        def __init__(self, _connection_string: str) -> None:
+            pass
+
+        def list_asset_nodes(self) -> list[dict[str, object]]:
+            names = ["events", "sha256:ab", "raw.events", "dlt_events", "clean_events"]
+            return [{"asset_key": name} for name in names]
+
+        def list_asset_edges(self) -> list[dict[str, object]]:
+            read = {"tables_read": {"clean_events": {"dlt_events": ["raw.events"]}}}
+            return [
+                {"source_asset": "sha256:ab", "target_asset": "raw.events", "metadata": {}},
+                {"source_asset": "events", "target_asset": "sha256:ab", "metadata": None},
+                {"source_asset": "dlt_events", "target_asset": "clean_events", "metadata": read},
+            ]
+
+    monkeypatch.setattr("phlo_lineage.graph.LineageStore", Store)
+    monkeypatch.setattr(
+        "phlo_lineage.graph.resolve_lineage_db_url_with_postgres_fallback", lambda: "postgresql://x"
+    )
+
+    graph = _build_lineage_from_store()
+
+    assert graph.get_upstream("clean_events") == {"raw.events", "dlt_events", "events"}
+    assert graph.get_downstream("raw.events") == {"clean_events"}
+    assert "sha256:ab" not in graph.assets

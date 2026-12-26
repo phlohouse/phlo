@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities.resolver import resolve_capability
+from phlo.helpers._common import active_capability
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +61,7 @@ def ensure_bucket_layout(layout: ObjectStoreLayout | None = None, *, provider: A
     """Ensure the default bucket/prefix layout when a provider exposes setup methods."""
     layout = layout or default_object_store_layout()
     if provider is None:
-        resolution = resolve_capability("object_store")
+        resolution = active_capability("object_store")
         provider = resolution.provider if resolution else None
     if provider is None:
         return False

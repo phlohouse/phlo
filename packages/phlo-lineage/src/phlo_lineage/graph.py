@@ -34,13 +34,22 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from phlo.logging import get_logger
 
 from phlo_lineage.store import LineageStore, resolve_lineage_db_url_with_postgres_fallback
 
 logger = get_logger(__name__)
+
+_STATUS_ICONS = {"success": "[✓] ", "warning": "[✗] ", "failure": "[✗] "}
+
+
+def type_label(asset: Asset) -> str:
+    """Return the asset's type in brackets, or nothing when no run named one."""
+    return "" if asset.asset_type == "unknown" else f" ({asset.asset_type})"
 
 
 @dataclass
@@ -208,6 +217,27 @@ class LineageGraph:
 
         return downstream
 
+    def around(self, asset_name: str) -> LineageGraph:
+        """Return the part of the graph that one asset belongs to.
+
+        Keeps the asset, everything it is built from and everything built from
+        it, with the edges between them.
+
+        Example:
+            >>> graph = LineageGraph()
+            >>> graph.add_edge("bronze.orders", "silver.stg_orders")
+            >>> graph.add_edge("bronze.users", "silver.stg_users")
+            >>> sorted(graph.around("bronze.orders").assets)
+            ['bronze.orders', 'silver.stg_orders']
+        """
+        kept = {asset_name} | self.get_upstream(asset_name) | self.get_downstream(asset_name)
+        part = LineageGraph(assets={n: a for n, a in self.assets.items() if n in kept})
+        for source, targets in self.edges.items():
+            for target in targets:
+                if source in kept and target in kept:
+                    part.add_edge(source, target)
+        return part
+
     def get_impact(self, asset_name: str) -> dict:
         """Analyze the downstream impact of changes to an asset.
 
@@ -231,11 +261,12 @@ class LineageGraph:
             - Change management approval workflows
         """
         downstream = self.get_downstream(asset_name)
+        direct = self.get_downstream(asset_name, depth=1)
 
         # Categorize by type
         impact = {
-            "direct_count": 0,
-            "indirect_count": len(downstream) - len(self.get_downstream(asset_name, depth=1)),
+            "direct_count": len(direct),
+            "indirect_count": len(downstream) - len(direct),
             "publishing_affected": False,
             "affected_assets": list(downstream),
         }
@@ -260,15 +291,15 @@ class LineageGraph:
             >>> graph.add_edge("bronze.orders", "silver.stg_orders")
             >>> print(graph.to_ascii_tree("silver.stg_orders", direction="upstream"))
             silver.stg_orders
-            ├── [upstream]
-            │   └── bronze.orders (ingestion)
+            └── [upstream]
+                └── bronze.orders
 
         Visual Elements:
             - ├── indicates more siblings follow
             - └── indicates last sibling
             - │   shows branch continuation
             - [upstream] and [downstream] label sections
-            - Status icons: ✓ (success) or ✗ (failure/warning)
+            - Status icons: ✓ (success) or ✗ (failure/warning), none when unknown
         """
         lines = []
         lines.append(asset_name)
@@ -276,34 +307,25 @@ class LineageGraph:
         if direction in ["upstream", "both"]:
             upstream = self.get_upstream(asset_name, depth=depth)
             if upstream:
-                lines.append("├── [upstream]")
-                for asset in sorted(upstream):
-                    prefix = (
-                        "│   "
-                        if direction == "both" and self.get_downstream(asset_name, depth=depth)
-                        else "    "
-                    )
+                more = direction == "both" and bool(self.get_downstream(asset_name, depth=depth))
+                lines.append("├── [upstream]" if more else "└── [upstream]")
+                for i, asset in enumerate(sorted(upstream)):
+                    branch = "└── " if i == len(upstream) - 1 else "├── "
                     asset_obj = self.assets.get(asset, Asset(asset))
-                    lines.append(f"{prefix}└── {asset} ({asset_obj.asset_type})")
+                    lines.append(
+                        f"{'│   ' if more else '    '}{branch}{asset}{type_label(asset_obj)}"
+                    )
 
         if direction in ["downstream", "both"]:
             downstream = self.get_downstream(asset_name, depth=depth)
             if downstream:
-                prefix = "└── " if direction == "both" else "├── "
-                label = "[downstream]" if direction == "both" else "[downstream]"
-                lines.append(f"{prefix}{label}")
+                lines.append("└── [downstream]")
 
                 for i, asset in enumerate(sorted(downstream)):
-                    is_last = i == len(downstream) - 1
-                    tree_prefix = "    " if is_last else "│   "
-                    branch_prefix = "└── " if is_last else "├── "
-
+                    branch = "└── " if i == len(downstream) - 1 else "├── "
                     asset_obj = self.assets.get(asset, Asset(asset))
-                    status_icon = "✓" if asset_obj.status == "success" else "✗"
-
-                    lines.append(
-                        f"{tree_prefix}{branch_prefix}[{status_icon}] {asset} ({asset_obj.asset_type})"
-                    )
+                    status = _STATUS_ICONS.get(asset_obj.status, "")
+                    lines.append(f"    {branch}{status}{asset}{type_label(asset_obj)}")
 
         return "\n".join(lines)
 
@@ -381,33 +403,34 @@ class LineageGraph:
 
         Styling:
             - Node shapes indicate asset_type:
-              - [({name} - Ingestion)]: Cylinder for ingestion
-              - [{name} - Transform]: Box for transform
-              - ({name} - Publish): Rounded for publish
-              - [{name}]: Default box
-            - Asset names are converted to safe identifiers by replacing
-              hyphens and dots with underscores.
+              - [("name - Ingestion")]: Cylinder for ingestion
+              - ["name - Transform"]: Box for transform
+              - ("name - Publish"): Rounded for publish
+              - ["name"]: Default box
+            - Nodes are numbered, because Mermaid refuses identifiers with dots or
+              colons; the label has the asset's name.
 
         See Also:
             https://mermaid.js.org/ for Mermaid syntax documentation.
         """
         lines = ["graph TD"]
+        ids = {name: f"n{number}" for number, name in enumerate(self.assets)}
 
         # Add nodes
         for asset_name, asset in self.assets.items():
             shape = {
-                "ingestion": "[({} - Ingestion)]",
-                "transform": "[{} - Transform]",
-                "publish": "({} - Publish)",
-                "unknown": "[{}]",
-            }.get(asset.asset_type, "[{}]")
+                "ingestion": '[("{} - Ingestion")]',
+                "transform": '["{} - Transform"]',
+                "publish": '("{} - Publish")',
+            }.get(asset.asset_type, '["{}"]')
 
-            lines.append(f'  {self._safe_id(asset_name)}"{shape.format(asset_name)}"')
+            label = asset_name.replace('"', "#quot;")
+            lines.append(f"  {ids[asset_name]}{shape.format(label)}")
 
         # Add edges
         for source, targets in self.edges.items():
             for target in targets:
-                lines.append(f"  {self._safe_id(source)} --> {self._safe_id(target)}")
+                lines.append(f"  {ids[source]} --> {ids[target]}")
 
         return "\n".join(lines)
 
@@ -436,24 +459,6 @@ class LineageGraph:
             "edges": dict(self.edges),
         }
         return json.dumps(data, indent=2)
-
-    @staticmethod
-    def _safe_id(name: str) -> str:
-        """Convert asset name to a Mermaid-safe identifier.
-
-        Mermaid identifiers cannot contain hyphens or dots. This method
-        replaces them with underscores for compatibility.
-
-        Example:
-            >>> LineageGraph._safe_id("bronze.stg-orders")
-            'bronze_stg_orders'
-            >>> LineageGraph._safe_id("silver.fct_orders")
-            'silver_fct_orders'
-
-        Note:
-            This is an internal helper method used by to_mermaid().
-        """
-        return name.replace("-", "_").replace(".", "_")
 
 
 # Global lineage graph instance
@@ -509,17 +514,57 @@ def _build_lineage_from_store() -> LineageGraph:
     try:
         store = LineageStore(connection_string)
         for node in store.list_asset_nodes():
+            name = node["asset_key"]
+            if _is_staged_file(name):
+                continue
             graph.add_asset(
-                node["asset_key"],
+                name,
                 asset_type=node.get("asset_type") or "unknown",
                 status=node.get("status") or "unknown",
             )
             if node.get("description"):
-                graph.assets[node["asset_key"]].description = node["description"]
+                graph.assets[name].description = node["description"]
 
-        for edge in store.list_asset_edges():
-            graph.add_edge(edge["source_asset"], edge["target_asset"])
+        for source, target in _readable_edges(store.list_asset_edges()):
+            graph.add_edge(source, target)
     except Exception as exc:
         logger.warning("lineage_graph_store_load_failed", error=str(exc), exc_info=True)
 
     return graph
+
+
+def _is_staged_file(name: str) -> bool:
+    """Return whether a node is a file a load staged, named by its checksum.
+
+    Every load records its own, so a tree that showed them would grow with each run.
+    """
+    return name.startswith("sha256:")
+
+
+def _readable_edges(edges: Iterable[Mapping[str, Any]]) -> Iterator[tuple[str, str]]:
+    """Yield the stored edges as a person follows them.
+
+    A staged file is passed over, so its source leads straight to the table. A
+    load is recorded under its table and a model under the asset it reads, so
+    the table is put between the two where the model's run names it.
+    """
+    into_file: dict[str, list[str]] = defaultdict(list)
+    from_file: dict[str, list[str]] = defaultdict(list)
+    for edge in edges:
+        source, target = edge["source_asset"], edge["target_asset"]
+        if _is_staged_file(target):
+            into_file[target].append(source)
+        elif _is_staged_file(source):
+            from_file[source].append(target)
+        else:
+            read = ((edge.get("metadata") or {}).get("tables_read") or {}).get(target) or {}
+            tables = [table for table in read.get(source) or () if table not in (source, target)]
+            if not tables:
+                yield source, target
+            for table in tables:
+                yield source, table
+                yield table, target
+    for staged, sources in into_file.items():
+        for source in sources:
+            for table in from_file.get(staged, ()):
+                yield source, table

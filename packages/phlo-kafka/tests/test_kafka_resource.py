@@ -13,6 +13,7 @@ from phlo.exceptions import PhloConfigError
 
 from phlo_kafka import checkpoints, hooks
 from phlo_kafka import resource as kafka_resource
+from phlo_kafka.local_checkpoints import LocalIngestionCheckpointStore
 from phlo_kafka.resource import KafkaResource
 from phlo_kafka.settings import KafkaSettings
 
@@ -193,6 +194,31 @@ def test_without_a_registered_store_checkpoints_stay_in_the_project(
     assert (tmp_path / ".phlo/state/kafka/checkpoints.sqlite").is_file()
     with pytest.raises(ValueError, match="not open"):
         store.fail(checkpoint_id=first.checkpoint_id, reason="late")
+
+
+def test_a_puddle_without_a_database_keeps_checkpoints_in_the_project(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """A puddle installs phlo-postgres, but has no database until a service needs one."""
+    registry = CapabilityRegistry()
+    store = _Store()
+    registry.register("resource", ResourceSpec(name="ingestion_checkpoints", resource=store))
+    monkeypatch.setattr(checkpoints, "get_capability_registry", lambda: registry)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
+    (tmp_path / "phlo.yaml").write_text("name: shop\ninfrastructure:\n  container_backend: none\n")
+
+    assert isinstance(checkpoints.resolve_checkpoint_store(), LocalIngestionCheckpointStore)
+
+    monkeypatch.setenv("POSTGRES_PASSWORD", "made-by-services-add")
+    assert checkpoints.resolve_checkpoint_store() is store
+
+    monkeypatch.delenv("POSTGRES_PASSWORD")
+    lake = tmp_path / "lake"
+    lake.mkdir()
+    (lake / "phlo.yaml").write_text("name: shop\n")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(lake))
+    assert checkpoints.resolve_checkpoint_store() is store
 
 
 def test_a_checkpoint_resource_of_another_kind_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:

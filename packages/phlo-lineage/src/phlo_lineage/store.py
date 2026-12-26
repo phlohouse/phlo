@@ -31,7 +31,7 @@ from typing import Any
 
 import psycopg2
 import ulid
-from phlo.config.process import get_process_settings
+from phlo.config.env import load_project_env
 from phlo.config.project_database import project_database_url
 from phlo.logging import get_logger
 
@@ -74,12 +74,14 @@ class ColumnLineage:
 
 
 def resolve_lineage_db_url() -> str | None:
-    """Resolve the lineage database URL from explicit lineage environment variables.
+    """Resolve the lineage database URL from the project's explicit lineage settings.
 
-    Checks a prioritized list of environment variables for the PostgreSQL
-    connection string used by the lineage store: LINEAGE_DB_URL first, then
-    PHLO_LINEAGE_DB_URL, then DAGSTER_PG_DB_CONNECTION_STRING. Returns the
-    PostgreSQL connection string if found, otherwise None.
+    Checks a prioritized list of settings for the PostgreSQL connection string used
+    by the lineage store: LINEAGE_DB_URL first, then PHLO_LINEAGE_DB_URL, both from the
+    environment, the project's secrets or ``env:`` in phlo.yaml, then
+    DAGSTER_PG_DB_CONNECTION_STRING from the environment only, because the project's
+    file has the address that containers use. Returns the PostgreSQL connection string
+    if found, otherwise None.
 
     Example:
         >>> import os
@@ -87,9 +89,10 @@ def resolve_lineage_db_url() -> str | None:
         >>> resolve_lineage_db_url()
         'postgresql://localhost/lineage'
     """
+    project = load_project_env()
     return (
-        os.environ.get("LINEAGE_DB_URL")
-        or get_process_settings().phlo_lineage_db_url
+        project.get("LINEAGE_DB_URL")
+        or project.get("PHLO_LINEAGE_DB_URL")
         or os.environ.get("DAGSTER_PG_DB_CONNECTION_STRING")
         or None
     )

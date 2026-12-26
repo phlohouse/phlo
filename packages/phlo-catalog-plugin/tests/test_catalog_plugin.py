@@ -200,6 +200,53 @@ def test_cli_says_in_one_line_why_the_catalogue_was_not_asked(monkeypatch, comma
     assert "no token" in refused.output
 
 
+def _table_store(monkeypatch, store: object) -> None:
+    from types import SimpleNamespace
+
+    from phlo_catalog_plugin import cli as catalog_cli
+
+    monkeypatch.setattr(
+        catalog_cli,
+        "resolve_capability",
+        lambda _kind: SimpleNamespace(name="somestore", provider=store),
+    )
+    monkeypatch.setattr(catalog_cli, "_observe_table_columns", lambda *_, **__: [])
+
+
+def test_sync_finds_the_tables_of_any_store(monkeypatch) -> None:
+    from phlo_catalog_plugin.cli import _discover_table_store_assets
+
+    class Store:
+        def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+            return ["raw.events", "gold.totals"]
+
+    _table_store(monkeypatch, Store())
+
+    found = _discover_table_store_assets(project="shop")
+
+    assert [(item["namespace"], item["name"], item["store"]) for item in found] == [
+        ("raw", "events", "somestore"),
+        ("gold", "totals", "somestore"),
+    ]
+
+
+def test_sync_stops_when_the_store_cannot_be_asked(monkeypatch) -> None:
+    """An empty answer would make --prune hide every table in the catalogue."""
+    from phlo_catalog_plugin import cli as catalog_cli
+
+    class Store:
+        def list_table_names(self, *, override_ref: str | None = None) -> list[str]:
+            raise ConnectionError("store is down")
+
+    _table_store(monkeypatch, Store())
+    monkeypatch.setattr(catalog_cli, "_load_project_assets", dict)
+
+    result = CliRunner().invoke(catalog_group, ["sync", "--prune", "--url", "http://unused"])
+
+    assert result.exit_code == 1
+    assert "could not list the tables of somestore: store is down" in result.output
+
+
 def test_observatory_extension_declares_nav_route_and_packaged_asset() -> None:
     from phlo_catalog_plugin.observatory_plugin import CatalogObservatoryExtension
 
@@ -282,13 +329,8 @@ def test_cli_sync_discovers_table_store_assets(monkeypatch) -> None:
     class FakeTableStoreProvider:
         ref = "main"
 
-        def list_namespaces(self):
-            return [("bronze",), ("gold",), ""]
-
-        def list_tables(self, *, namespace: str):
-            if namespace == "bronze":
-                return [("bronze", "orders")]
-            return ["revenue"]
+        def list_table_names(self, *, override_ref=None):
+            return ["bronze.orders", "gold.revenue"]
 
     monkeypatch.setattr(
         "phlo_catalog_plugin.cli.resolve_capability",

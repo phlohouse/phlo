@@ -88,6 +88,19 @@ PostgREST keeps a list of tables in memory. After you publish a table under a ne
 uv run phlo postgrest reload-schema
 ```
 
+### Serve only chosen dbt models
+
+In dbt, tag each model that people may read with `public`, `analyst` or `admin`. Then make a view for each tagged model:
+
+```bash
+uv run phlo postgrest generate-views --diff
+uv run phlo postgrest generate-views --apply
+```
+
+The first command shows what would change, and the second makes the change. The views are in the schema `api`, so a request has to name that schema: `curl -H "Accept-Profile: api" http://localhost:3002/orders`. Anyone can read the `public` views. The others need a token whose `role` is `analyst` or `admin`, signed with the `jwt-secret` of PostgREST. The [README of `phlo-postgrest`](../../packages/phlo-postgrest/README.md#hardening) explains how to set that secret.
+
+This does not restrict the schema `marts`. Anything you publish there can still be read without a token.
+
 ## Serve tables over GraphQL
 
 ```bash
@@ -106,7 +119,31 @@ A field is named after its schema and table. After you publish a table under a n
 uv run phlo hasura auto-setup
 ```
 
-To give a role fewer columns or rows, describe its permissions in a file and run `phlo hasura sync-permissions --config permissions.yaml`.
+If a published table has a foreign key to another one, `auto-setup` links the two, so that one query can ask for, say, a customer together with their orders.
+
+### Give a role fewer columns or rows
+
+Describe in a file what each role may read, here `permissions.yaml`. This example lets anyone who has not signed in read two columns, and only the rows for one region:
+
+```yaml
+tables:
+  marts.customers:
+    select:
+      anon:
+        columns: [id, name]
+        filter:
+          region: {_eq: north}
+```
+
+```bash
+uv run phlo hasura sync-permissions \
+  --config permissions.yaml
+uv run phlo hasura export --output hasura.json
+```
+
+The first command applies the file. The second saves all of Hasura's settings to `hasura.json`, where `select_permissions` lists what each role may now read. A role that the file does not name keeps the permissions it had. Write `filter` as described in the [Hasura documentation](https://hasura.io/docs/2.0/auth/authorization/permissions/row-level-permissions/).
+
+You can keep `hasura.json` in git. To load it again, use `phlo hasura apply --input hasura.json`.
 
 ## Read assets through the Phlo API
 

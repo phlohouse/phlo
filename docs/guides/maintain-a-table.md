@@ -20,6 +20,14 @@ uv run phlo storage show
      3.1 GB  raw.stock_levels (12 files, 9.6 GB of old versions)
 ```
 
+Below the tables, the list shows what else fills this computer: data left by tools that you removed, container images that nothing uses, and logs. To delete one of these, use the name that `phlo storage show` gives it:
+
+```bash
+uv run phlo storage clear computer:build-cache
+```
+
+The command asks you to confirm, because deleting cannot be undone. All projects on the computer share the images and the build cache, but only what none of them uses is deleted.
+
 ## Tidy a table
 
 Select **Tidy it** on the page, or run:

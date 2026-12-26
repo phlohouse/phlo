@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from phlo.capabilities.resolver import resolve_capability
+from phlo.helpers._common import active_capability
 
 PHLO_ROW_ID_COLUMN = "_phlo_row_id"
 PHLO_RUN_ID_COLUMN = "_phlo_run_id"
@@ -53,7 +53,7 @@ def emit_input_output_lineage(
     """Emit lineage edges through the active lineage sink when available."""
     provider = sink
     if provider is None:
-        resolution = resolve_capability("lineage_sink")
+        resolution = active_capability("lineage_sink")
         provider = resolution.provider if resolution else None
     if provider is None or not hasattr(provider, "record_asset_edges"):
         return 0

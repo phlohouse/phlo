@@ -17,8 +17,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from phlo.capabilities.interfaces import CommitMetadata, SnapshotPromotionCatalog
-from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
+from phlo.helpers._common import active_capability
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,7 +40,7 @@ def branch_for_run(asset_key: str, run_id: str | None, *, prefix: str = "phlo") 
 
 def resolve_versioned_catalog(name: str | None = None) -> Any:
     """Resolve a versioned catalog provider."""
-    resolution = resolve_capability("catalog", name)
+    resolution = active_capability("catalog", name)
     if resolution is None:
         raise PhloConfigError(
             message="No catalog capability could be resolved",
@@ -111,7 +111,7 @@ def candidate_namespace_for_run(logical_run_id: str, *, prefix: str = "phlo_cand
 
 def resolve_snapshot_promotion_catalog(name: str | None = None) -> SnapshotPromotionCatalog:
     """Resolve a snapshot-promotion catalog provider, failing closed."""
-    resolution = resolve_capability("catalog", name)
+    resolution = active_capability("catalog", name)
     if resolution is None:
         raise PhloConfigError(
             message="No catalog capability could be resolved",

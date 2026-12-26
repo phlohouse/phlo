@@ -400,3 +400,20 @@ def test_update_imports_the_types_the_class_needs(sources, existing: str) -> Non
     assert result.exit_code == 0, result.output
     module = _import_generated(out_file.read_text())
     assert set(module.RawOrders.to_schema().columns) == {"order_id", "at", "price"}
+
+
+def test_a_file_of_the_project_is_found(tmp_path, monkeypatch):
+    (tmp_path / "loads_of_this_project.py").write_text("def orders(partition_date):\n    ...\n")
+    monkeypatch.chdir(tmp_path)
+    # As for the installed command, the project's folder is not on the path.
+    monkeypatch.setattr(sys, "path", [entry for entry in sys.path if entry])
+
+    found = cli_schema_codegen._import_object("loads_of_this_project:orders")
+
+    assert found.__name__ == "orders"
+
+
+def test_a_module_that_does_not_exist_is_named(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(cli_schema_codegen.click.ClickException, match="no module workflows.nope"):
+        cli_schema_codegen._import_object("workflows.nope:orders")

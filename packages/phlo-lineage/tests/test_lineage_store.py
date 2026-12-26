@@ -14,12 +14,14 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 import ulid
+from phlo.hooks import IngestionEvent, LineageEvent
 
 from phlo_lineage import store as store_module
+from phlo_lineage.hooks_plugin import LineageHookPlugin
 from phlo_lineage.store import (
     LineageStore,
     generate_row_id,
@@ -824,6 +826,57 @@ class TestResolveLineageDbUrl:
         monkeypatch.setenv("PHLO_LINEAGE_DB_URL", "postgresql://explicit")
 
         assert resolve_lineage_db_url() == "postgresql://explicit"
+
+    def test_reads_the_address_from_the_project_settings(self, monkeypatch, tmp_path) -> None:
+        for name in ("LINEAGE_DB_URL", "PHLO_LINEAGE_DB_URL", "DAGSTER_PG_DB_CONNECTION_STRING"):
+            monkeypatch.delenv(name, raising=False)
+        (tmp_path / "phlo.yaml").write_text(
+            "name: shop\nenv:\n  LINEAGE_DB_URL: postgresql://in-phlo-yaml\n"
+        )
+        monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+        assert resolve_lineage_db_url() == "postgresql://in-phlo-yaml"
+
+    def test_a_project_without_a_database_keeps_nothing_and_says_nothing_is_wrong(
+        self, monkeypatch, tmp_path
+    ) -> None:
+        for name in (
+            "LINEAGE_DB_URL",
+            "PHLO_LINEAGE_DB_URL",
+            "DAGSTER_PG_DB_CONNECTION_STRING",
+            "POSTGRES_PASSWORD",
+        ):
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+        stores: list[str] = []
+        monkeypatch.setattr("phlo_lineage.hooks_plugin.LineageStore", stores.append)
+
+        LineageHookPlugin()._handle_lineage(
+            LineageEvent(event_type="lineage.edges", edges=[("raw.a", "raw.b")])
+        )
+
+        assert stores == []
+
+    def test_a_finished_load_is_recorded_with_the_table_it_wrote(self, monkeypatch) -> None:
+        store = MagicMock()
+        monkeypatch.setenv("LINEAGE_DB_URL", "postgresql://lineage")
+        monkeypatch.setattr("phlo_lineage.hooks_plugin.LineageStore", lambda _url: store)
+        plugin = LineageHookPlugin()
+
+        for status in ("failure", "success"):
+            plugin._handle_load(
+                IngestionEvent(
+                    event_type="ingestion.end",
+                    asset_key="sling_customers",
+                    table_name="raw.customers",
+                    group_name="crm",
+                    status=status,
+                    producer="phlo-sling",
+                )
+            )
+
+        store.record_asset_edges.assert_called_once()
+        assert store.record_asset_edges.call_args.args == ([("sling_customers", "raw.customers")],)
 
     def test_returns_none_without_explicit_lineage_env(self, monkeypatch) -> None:
         monkeypatch.delenv("LINEAGE_DB_URL", raising=False)

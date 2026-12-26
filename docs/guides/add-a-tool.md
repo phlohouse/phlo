@@ -61,6 +61,20 @@ uv run phlo services remove superset
 
 What needs the tool goes with it, and so do helpers that only it used. The check names them. The data of the tool stays on the disk, and is back when you add the tool again. The package stays in the project too.
 
+To delete that data as well, first remove the tool, then run `uv run phlo storage show`. It lists the data under a name that starts with `leftover:`, such as `leftover:superset-home`. To delete it for good, run `uv run phlo storage clear` followed by that name.
+
+## Start a tool over
+
+If a tool's data is broken, or you want to try something from the beginning, delete the data and start again. This cannot be undone, so check first what would be deleted. The first command below only shows that:
+
+```bash
+uv run phlo services reset superset --dry-run
+uv run phlo services reset superset
+uv run phlo services start
+```
+
+Do not do this to `postgres`, `nessie` or the object store, because they hold your tables or the list of them. Always give a name: without one, `phlo services reset` deletes the data of every service, including your tables. If you may want any of it back, [make a backup](back-up-and-restore.md) first.
+
 ## If it does not work
 
 | You see | Do this |

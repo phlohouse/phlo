@@ -16,7 +16,7 @@ CLI Plugin Packages (APPROVED_CLI_PACKAGES):
 - phlo-alerting: alerting CLI (all read commands, no adapter needed)
 - phlo-lineage: lineage CLI (has mutation: lineage.column.import-dbt)
 - phlo-dlt: DLT CLI (has mutation: workflow.create)
-- phlo-dbt: dbt CLI (has mutations: dbt.run, dbt.publishing.scaffold)
+- phlo-dbt: dbt CLI (has mutations: dbt.adopt, dbt.run)
 - phlo-pandera: Pandera CLI (all read commands, no adapter needed)
 
 UI Surface Classifications (Phase 3):

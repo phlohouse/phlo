@@ -257,6 +257,7 @@ Phlo Transform remembers what it has built in `.phlo/transform/`, next to `phlo.
 
 ## Related
 
+- [SQL models](../reference/sql-models.md), every line, setting and way to choose models.
 - [Sort and read texts with SQL](ask-a-model-in-sql.md), to have a language model sort reviews or tickets in a model.
 - [Transform with dbt](transform-with-dbt.md), the default.
 - [ADR 0126](../architecture/decisions/0126-phlo-transform-in-blessed-core.md), why Phlo supports both.

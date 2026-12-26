@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from typing import Any
 
 import phlo.telemetry as phlo_observe
-from phlo.capabilities.resolver import resolve_capability
+from phlo.helpers._common import active_capability
 from phlo.logging import log_event
 
 
@@ -29,7 +29,7 @@ def emit_metric(
     phlo_observe.metric(name, value, unit=unit)
     provider = backend
     if provider is None:
-        resolution = resolve_capability("observability_backend")
+        resolution = active_capability("observability_backend")
         provider = resolution.provider if resolution else None
     if provider is not None and hasattr(provider, "emit_metric"):
         provider.emit_metric(name=name, value=value, unit=unit, payload=payload or {})
@@ -87,7 +87,7 @@ def record_rows_processed(count: int, *, asset_key: str | None = None) -> None:
 
 def alert_on_failure(title: str, exc: Exception, *, severity: str = "critical") -> bool:
     """Send a failure alert through the active alert sink when available."""
-    resolution = resolve_capability("alert_sink")
+    resolution = active_capability("alert_sink")
     if resolution is None or not hasattr(resolution.provider, "send_alert"):
         return False
     resolution.provider.send_alert(title=title, message=str(exc), severity=severity)

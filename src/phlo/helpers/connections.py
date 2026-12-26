@@ -15,9 +15,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
-from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
-from phlo.helpers._common import redact_mapping
+from phlo.helpers._common import active_capability, redact_mapping
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +125,7 @@ def resolve_database(
         url = os.environ.get(f"{env_prefix}_URL") or os.environ.get(f"{env_prefix}_DSN")
         if url:
             return connection_from_url(url, name=name or env_prefix.lower())
-    resolution = resolve_capability(capability_type, name)
+    resolution = active_capability(capability_type, name)
     if resolution is None:
         return None
     provider = resolution.provider

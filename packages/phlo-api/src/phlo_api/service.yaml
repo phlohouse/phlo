@@ -276,7 +276,7 @@ env_vars:
         description: Phlo API port
     PHLO_API_HOST:
         default: ""
-        description: Hostname Traefik routes to the API (empty means api.<TRAEFIK_DOMAIN>)
+        description: Hostname Traefik routes to the API (empty means `api.` and then `TRAEFIK_DOMAIN`)
     OAUTH2_PROXY_AUTH_COOKIES:
         default: _oauth2_proxy
         description: Comma-separated session cookie names forwarded after refresh; include all chunk names if oauth2-proxy splits a large cookie

@@ -57,7 +57,6 @@ class TestMutationCommandMaps:
             "dbt.compile",
             "dbt.test",
             "dbt.run",
-            "dbt.publishing.scaffold",
             "dbt.adopt",
             "dbt.portability",
         }

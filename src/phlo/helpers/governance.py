@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from phlo.capabilities.resolver import resolve_capability
+from phlo.helpers._common import active_capability
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +53,7 @@ def policy_check(
     """Check an access policy, denying when no backend can enforce it."""
     provider = backend
     if provider is None:
-        resolution = resolve_capability("governance_backend")
+        resolution = active_capability("governance_backend")
         provider = resolution.provider if resolution else None
     if provider is None or not hasattr(provider, "check_access"):
         return False

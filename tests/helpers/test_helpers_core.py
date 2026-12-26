@@ -142,7 +142,7 @@ def test_query_engine_rejects_missing_operations_at_resolution(monkeypatch) -> N
     from types import SimpleNamespace
 
     monkeypatch.setattr(
-        "phlo.helpers.io.resolve_capability",
+        "phlo.helpers.io.active_capability",
         lambda *args, **kwargs: SimpleNamespace(provider=object()),
     )
     with pytest.raises(PhloConfigError, match="execute and preview"):
@@ -346,7 +346,7 @@ def _select_query_engine(monkeypatch, provider: object | None) -> None:
     from types import SimpleNamespace
 
     resolution = None if provider is None else SimpleNamespace(provider=provider)
-    monkeypatch.setattr("phlo.helpers.io.resolve_capability", lambda *args, **kwargs: resolution)
+    monkeypatch.setattr("phlo.helpers.io.active_capability", lambda *args, **kwargs: resolution)
 
 
 def test_announce_file_table_hands_the_table_to_the_selected_engine(monkeypatch) -> None:
@@ -417,7 +417,7 @@ def test_a_query_inside_a_run_on_a_branch_reads_that_branch(monkeypatch) -> None
             return Engine(ref)
 
     monkeypatch.setattr(
-        "phlo.helpers.io.resolve_capability",
+        "phlo.helpers.io.active_capability",
         lambda *args, **kwargs: SimpleNamespace(name="test", provider=Engine()),
     )
     run = SimpleNamespace(tags={"phlo/ref": "pipeline-run-1"}, resources={})
@@ -427,3 +427,25 @@ def test_a_query_inside_a_run_on_a_branch_reads_that_branch(monkeypatch) -> None
     assert resolve_query_engine(runtime=run).ref == "pipeline-run-1"
     assert query_scalar("select 1", runtime=run) == "pipeline-run-1"
     assert resolve_query_engine().ref is None
+
+
+def test_a_script_in_a_project_finds_the_providers_by_itself(monkeypatch, tmp_path) -> None:
+    from phlo.helpers import _common
+
+    registered: list[str] = []
+    monkeypatch.setattr(_common, "resolve_project_root", lambda: tmp_path)
+    monkeypatch.setattr(_common, "list_capabilities", lambda _type: [])
+    monkeypatch.setattr(
+        _common,
+        "resolve_capability",
+        lambda _type, _name, runtime=None: "engine" if registered else None,
+    )
+    monkeypatch.setattr(
+        "phlo.application.discovery.discover_resources", lambda: registered.append("all")
+    )
+
+    assert _common.active_capability("query_engine") is None
+
+    (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
+    assert _common.active_capability("query_engine") == "engine"
+    assert registered == ["all"]

@@ -12,10 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import resolve_runtime_ref
 from phlo.exceptions import PhloConfigError
-from phlo.helpers._common import OperationSummary, coerce_int
+from phlo.helpers._common import OperationSummary, active_capability, coerce_int
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,7 +155,7 @@ def qualified_table_name(
 
 def resolve_table_store(name: str | None = None, *, runtime: Any = None) -> Any:
     """Resolve the active table-store provider or raise a guided error."""
-    resolution = resolve_capability("table_store", name, runtime=runtime)
+    resolution = active_capability("table_store", name, runtime=runtime)
     if resolution is None:
         raise PhloConfigError(
             message="No table_store capability could be resolved",

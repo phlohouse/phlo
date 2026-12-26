@@ -5138,5 +5138,1735 @@
     }
   ],
   "schema_version": 1,
+  "service_settings": [
+    {
+      "default": "airflow",
+      "description": "Name of Airflow's metadata database in the stack's PostgreSQL",
+      "environment_names": [
+        "AIRFLOW_DB"
+      ],
+      "name": "AIRFLOW_DB",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": false,
+      "service": "airflow"
+    },
+    {
+      "default": 10016,
+      "description": "Airflow UI and API host port",
+      "environment_names": [
+        "AIRFLOW_PORT"
+      ],
+      "name": "AIRFLOW_PORT",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": false,
+      "service": "airflow"
+    },
+    {
+      "default": null,
+      "description": "Secret the Airflow services share: it signs their API tokens and derives the key that encrypts Airflow's stored connections and variables",
+      "environment_names": [
+        "AIRFLOW_SECRET"
+      ],
+      "name": "AIRFLOW_SECRET",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": true,
+      "service": "airflow"
+    },
+    {
+      "default": null,
+      "description": "Password of Airflow's Trino identity (used once query_auth is on in phlo.yaml)",
+      "environment_names": [
+        "AIRFLOW_TRINO_PASSWORD"
+      ],
+      "name": "AIRFLOW_TRINO_PASSWORD",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": true,
+      "service": "airflow"
+    },
+    {
+      "default": "",
+      "description": "phlo-airflow version to install in the service image",
+      "environment_names": [
+        "PHLO_AIRFLOW_VERSION"
+      ],
+      "name": "PHLO_AIRFLOW_VERSION",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": false,
+      "service": "airflow"
+    },
+    {
+      "default": null,
+      "description": "HMAC key for opt-in PII hashing at ingest (the `pii` argument of the ingestion decorator). Generated per project and never given a default.",
+      "environment_names": [
+        "PHLO_PII_HASH_KEY"
+      ],
+      "name": "PHLO_PII_HASH_KEY",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": true,
+      "service": "airflow"
+    },
+    {
+      "default": "",
+      "description": "Build the image from the project's staged uv.lock instead of resolving dependencies at build time (staged by phlo services init)",
+      "environment_names": [
+        "PHLO_UV_LOCKED"
+      ],
+      "name": "PHLO_UV_LOCKED",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": false,
+      "service": "airflow"
+    },
+    {
+      "default": "",
+      "description": "Phlo version to install (empty for latest)",
+      "environment_names": [
+        "PHLO_VERSION"
+      ],
+      "name": "PHLO_VERSION",
+      "package": "phlo-airflow",
+      "required": false,
+      "secret": false,
+      "service": "airflow"
+    },
+    {
+      "default": "/var/run/docker.sock",
+      "description": "Host Docker socket the read-only proxy reads; rootless Docker uses $XDG_RUNTIME_DIR/docker.sock",
+      "environment_names": [
+        "DOCKER_SOCKET_PATH"
+      ],
+      "name": "DOCKER_SOCKET_PATH",
+      "package": "phlo-alerting",
+      "required": false,
+      "secret": false,
+      "service": "alerts-docker"
+    },
+    {
+      "default": 12345,
+      "description": "Alloy HTTP port",
+      "environment_names": [
+        "ALLOY_PORT"
+      ],
+      "name": "ALLOY_PORT",
+      "package": "phlo-alloy",
+      "required": false,
+      "secret": false,
+      "service": "alloy"
+    },
+    {
+      "default": "/var/run/docker.sock",
+      "description": "Host Docker socket the read-only proxy reads; rootless Docker uses $XDG_RUNTIME_DIR/docker.sock",
+      "environment_names": [
+        "DOCKER_SOCKET_PATH"
+      ],
+      "name": "DOCKER_SOCKET_PATH",
+      "package": "phlo-alloy",
+      "required": false,
+      "secret": false,
+      "service": "alloy-docker"
+    },
+    {
+      "default": "_oauth2_proxy",
+      "description": "Comma-separated session cookie names forwarded after refresh; include all chunk names if oauth2-proxy splits a large cookie",
+      "environment_names": [
+        "OAUTH2_PROXY_AUTH_COOKIES"
+      ],
+      "name": "OAUTH2_PROXY_AUTH_COOKIES",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": "/oauth2/sign_in?rd={url}",
+      "description": "Sign-in path Traefik sends unauthenticated browsers to; use /oauth2/sign_in behind a TLS-terminating proxy, where Traefik builds {url} with http",
+      "environment_names": [
+        "OAUTH2_PROXY_SIGN_IN_QUERY"
+      ],
+      "name": "OAUTH2_PROXY_SIGN_IN_QUERY",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": "dagster,dlt,iceberg,nessie,trino",
+      "description": "Comma-separated API provider extras to install when building; the default gives Observatory the core stack's providers (Dagster, dlt, Iceberg, Nessie, Trino). Set it to an empty value for a minimal image",
+      "environment_names": [
+        "PHLO_API_EXTRAS"
+      ],
+      "name": "PHLO_API_EXTRAS",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": "",
+      "description": "Hostname Traefik routes to the API (empty means `api.` and then `TRAEFIK_DOMAIN`)",
+      "environment_names": [
+        "PHLO_API_HOST"
+      ],
+      "name": "PHLO_API_HOST",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": 4000,
+      "description": "Phlo API port",
+      "environment_names": [
+        "PHLO_API_PORT"
+      ],
+      "name": "PHLO_API_PORT",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": "trino",
+      "description": "Writable coordinator hostname reachable from the API container",
+      "environment_names": [
+        "PHLO_API_TRINO_HOST"
+      ],
+      "name": "PHLO_API_TRINO_HOST",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": null,
+      "description": "Password of the API's Trino identity (used once query_auth is on in phlo.yaml)",
+      "environment_names": [
+        "PHLO_API_TRINO_PASSWORD"
+      ],
+      "name": "PHLO_API_TRINO_PASSWORD",
+      "package": "phlo-api",
+      "required": false,
+      "secret": true,
+      "service": "phlo-api"
+    },
+    {
+      "default": 8080,
+      "description": "Writable coordinator internal listener, not its published host port",
+      "environment_names": [
+        "PHLO_API_TRINO_PORT"
+      ],
+      "name": "PHLO_API_TRINO_PORT",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": "",
+      "description": "phlo-api package version to install in the service image",
+      "environment_names": [
+        "PHLO_API_VERSION"
+      ],
+      "name": "PHLO_API_VERSION",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": null,
+      "description": "Key of the model that answers in Observatory's chat, when another company runs it; not generated",
+      "environment_names": [
+        "PHLO_ASSISTANT_CHAT_KEY"
+      ],
+      "name": "PHLO_ASSISTANT_CHAT_KEY",
+      "package": "phlo-api",
+      "required": false,
+      "secret": true,
+      "service": "phlo-api"
+    },
+    {
+      "default": null,
+      "description": "Key of the model that writes SQL and drafts in Observatory, from OpenAI, Anthropic or your own server; not generated",
+      "environment_names": [
+        "PHLO_ASSISTANT_KEY"
+      ],
+      "name": "PHLO_ASSISTANT_KEY",
+      "package": "phlo-api",
+      "required": false,
+      "secret": true,
+      "service": "phlo-api"
+    },
+    {
+      "default": 10090,
+      "description": "Host port for the notebook kernel host, used by an API running outside Docker",
+      "environment_names": [
+        "PHLO_NOTEBOOK_GATEWAY_PORT"
+      ],
+      "name": "PHLO_NOTEBOOK_GATEWAY_PORT",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-notebook-kernels"
+    },
+    {
+      "default": "",
+      "description": "Set to .git by phlo services init when PHLO_NOTEBOOK_GIT_COMMIT=1, so Observatory can commit notebooks (empty otherwise)",
+      "environment_names": [
+        "PHLO_NOTEBOOK_GIT_DIR"
+      ],
+      "name": "PHLO_NOTEBOOK_GIT_DIR",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": "4g",
+      "description": "Memory limit shared by all notebook kernels",
+      "environment_names": [
+        "PHLO_NOTEBOOK_KERNELS_MEMORY"
+      ],
+      "name": "PHLO_NOTEBOOK_KERNELS_MEMORY",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-notebook-kernels"
+    },
+    {
+      "default": "sealed",
+      "description": "Network access for kernel code: sealed (none), lakehouse (the stack's own services, not the internet) or open. Set notebooks.kernel_network in phlo.yaml",
+      "environment_names": [
+        "PHLO_NOTEBOOK_KERNEL_NETWORK"
+      ],
+      "name": "PHLO_NOTEBOOK_KERNEL_NETWORK",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-notebook-kernels"
+    },
+    {
+      "default": "",
+      "description": "Package index URL for notebook packages; empty uses PyPI. The host installs wheels only",
+      "environment_names": [
+        "PHLO_NOTEBOOK_PACKAGE_INDEX"
+      ],
+      "name": "PHLO_NOTEBOOK_PACKAGE_INDEX",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-notebook-kernels"
+    },
+    {
+      "default": "",
+      "description": "Phlo package version to install in service images",
+      "environment_names": [
+        "PHLO_VERSION"
+      ],
+      "name": "PHLO_VERSION",
+      "package": "phlo-api",
+      "required": false,
+      "secret": false,
+      "service": "phlo-api"
+    },
+    {
+      "default": "",
+      "description": "Auth mode (dev, hardened, or empty to follow the lakehouse's sign-in)",
+      "environment_names": [
+        "PHLO_CATALOG_AUTH_MODE"
+      ],
+      "name": "PHLO_CATALOG_AUTH_MODE",
+      "package": "phlo-catalog-plugin",
+      "required": false,
+      "secret": false,
+      "service": "catalog"
+    },
+    {
+      "default": 8085,
+      "description": "Host port for the phlo-catalog HTTP service",
+      "environment_names": [
+        "PHLO_CATALOG_PORT"
+      ],
+      "name": "PHLO_CATALOG_PORT",
+      "package": "phlo-catalog-plugin",
+      "required": false,
+      "secret": false,
+      "service": "catalog"
+    },
+    {
+      "default": 90,
+      "description": "Days before soft-deleted catalogue assets are permanently purged",
+      "environment_names": [
+        "PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS"
+      ],
+      "name": "PHLO_CATALOG_SOFT_DELETE_RETENTION_DAYS",
+      "package": "phlo-catalog-plugin",
+      "required": false,
+      "secret": false,
+      "service": "catalog"
+    },
+    {
+      "default": "1",
+      "description": "Enable SQL-driven access management (1=enabled, 0=disabled)",
+      "environment_names": [
+        "CLICKHOUSE_ACCESS_MANAGEMENT"
+      ],
+      "name": "CLICKHOUSE_ACCESS_MANAGEMENT",
+      "package": "phlo-clickhouse",
+      "required": false,
+      "secret": false,
+      "service": "clickhouse"
+    },
+    {
+      "default": "clickhouse/clickhouse-server:26.5.6.64-alpine@sha256:446c9d82443b926a5aacb952448dd632672606acc691ce1b3c2292b68a1197c2",
+      "description": "Complete ClickHouse server image reference",
+      "environment_names": [
+        "CLICKHOUSE_IMAGE"
+      ],
+      "name": "CLICKHOUSE_IMAGE",
+      "package": "phlo-clickhouse",
+      "required": false,
+      "secret": false,
+      "service": "clickhouse"
+    },
+    {
+      "default": 9363,
+      "description": "ClickHouse Prometheus metrics port",
+      "environment_names": [
+        "CLICKHOUSE_METRICS_PORT"
+      ],
+      "name": "CLICKHOUSE_METRICS_PORT",
+      "package": "phlo-clickhouse",
+      "required": false,
+      "secret": false,
+      "service": "clickhouse"
+    },
+    {
+      "default": "/",
+      "description": "Path used to build ClickStack dashboard links",
+      "environment_names": [
+        "CLICKSTACK_DASHBOARDS_PATH"
+      ],
+      "name": "CLICKSTACK_DASHBOARDS_PATH",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": 18123,
+      "description": "ClickHouse HTTP query port used by phlo-api trace endpoints",
+      "environment_names": [
+        "CLICKSTACK_HTTP_PORT"
+      ],
+      "name": "CLICKSTACK_HTTP_PORT",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": null,
+      "description": "Key telemetry clients present to ClickStack's OpenTelemetry collector",
+      "environment_names": [
+        "CLICKSTACK_INGESTION_API_KEY"
+      ],
+      "name": "CLICKSTACK_INGESTION_API_KEY",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": true,
+      "service": "clickstack"
+    },
+    {
+      "default": "/",
+      "description": "Path used to build ClickStack log links",
+      "environment_names": [
+        "CLICKSTACK_LOGS_PATH"
+      ],
+      "name": "CLICKSTACK_LOGS_PATH",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": "/",
+      "description": "Path used to build ClickStack metric links",
+      "environment_names": [
+        "CLICKSTACK_METRICS_PATH"
+      ],
+      "name": "CLICKSTACK_METRICS_PATH",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": 19002,
+      "description": "ClickHouse native port exposed by the all-in-one image",
+      "environment_names": [
+        "CLICKSTACK_NATIVE_PORT"
+      ],
+      "name": "CLICKSTACK_NATIVE_PORT",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": 14317,
+      "description": "Host port of the OpenTelemetry collector (OTLP over gRPC)",
+      "environment_names": [
+        "CLICKSTACK_OTLP_GRPC_PORT"
+      ],
+      "name": "CLICKSTACK_OTLP_GRPC_PORT",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": 14318,
+      "description": "Host port of the OpenTelemetry collector (OTLP over HTTP)",
+      "environment_names": [
+        "CLICKSTACK_OTLP_HTTP_PORT"
+      ],
+      "name": "CLICKSTACK_OTLP_HTTP_PORT",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": 18080,
+      "description": "ClickStack UI port",
+      "environment_names": [
+        "CLICKSTACK_PORT"
+      ],
+      "name": "CLICKSTACK_PORT",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": "",
+      "description": "Public ClickStack base URL used by observability links",
+      "environment_names": [
+        "CLICKSTACK_PUBLIC_URL"
+      ],
+      "name": "CLICKSTACK_PUBLIC_URL",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": false,
+      "service": "clickstack"
+    },
+    {
+      "default": null,
+      "description": "Password of the read-only account Phlo queries ClickStack's telemetry with",
+      "environment_names": [
+        "CLICKSTACK_QUERY_PASSWORD"
+      ],
+      "name": "CLICKSTACK_QUERY_PASSWORD",
+      "package": "phlo-clickstack",
+      "required": false,
+      "secret": true,
+      "service": "clickstack"
+    },
+    {
+      "default": null,
+      "description": "Password of Dagster's Trino identity (used once query_auth is on in phlo.yaml)",
+      "environment_names": [
+        "DAGSTER_TRINO_PASSWORD"
+      ],
+      "name": "DAGSTER_TRINO_PASSWORD",
+      "package": "phlo-dagster",
+      "required": false,
+      "secret": true,
+      "service": "dagster"
+    },
+    {
+      "default": "",
+      "description": "phlo-dagster version to install in the service image",
+      "environment_names": [
+        "PHLO_DAGSTER_VERSION"
+      ],
+      "name": "PHLO_DAGSTER_VERSION",
+      "package": "phlo-dagster",
+      "required": false,
+      "secret": false,
+      "service": "dagster"
+    },
+    {
+      "default": "",
+      "description": "phlo-dbt version to install in the service image",
+      "environment_names": [
+        "PHLO_DBT_VERSION"
+      ],
+      "name": "PHLO_DBT_VERSION",
+      "package": "phlo-dagster",
+      "required": false,
+      "secret": false,
+      "service": "dagster"
+    },
+    {
+      "default": null,
+      "description": "HMAC key for opt-in PII hashing at ingest (the `pii` argument of the ingestion decorator). Generated per project and never given a default.",
+      "environment_names": [
+        "PHLO_PII_HASH_KEY"
+      ],
+      "name": "PHLO_PII_HASH_KEY",
+      "package": "phlo-dagster",
+      "required": false,
+      "secret": true,
+      "service": "dagster"
+    },
+    {
+      "default": "",
+      "description": "Build the image from the project's staged uv.lock instead of resolving dependencies at build time (staged by phlo services init)",
+      "environment_names": [
+        "PHLO_UV_LOCKED"
+      ],
+      "name": "PHLO_UV_LOCKED",
+      "package": "phlo-dagster",
+      "required": false,
+      "secret": false,
+      "service": "dagster"
+    },
+    {
+      "default": "",
+      "description": "Phlo version to install (empty for latest)",
+      "environment_names": [
+        "PHLO_VERSION"
+      ],
+      "name": "PHLO_VERSION",
+      "package": "phlo-dagster",
+      "required": false,
+      "secret": false,
+      "service": "dagster"
+    },
+    {
+      "default": null,
+      "description": "Password of the DBOS worker's Trino identity (used once query_auth is on in phlo.yaml)",
+      "environment_names": [
+        "DBOS_TRINO_PASSWORD"
+      ],
+      "name": "DBOS_TRINO_PASSWORD",
+      "package": "phlo-dbos",
+      "required": false,
+      "secret": true,
+      "service": "dbos-worker"
+    },
+    {
+      "default": "",
+      "description": "phlo-dbos version to install in the service image",
+      "environment_names": [
+        "PHLO_DBOS_VERSION"
+      ],
+      "name": "PHLO_DBOS_VERSION",
+      "package": "phlo-dbos",
+      "required": false,
+      "secret": false,
+      "service": "dbos-worker"
+    },
+    {
+      "default": null,
+      "description": "HMAC key for opt-in PII hashing at ingest (the `pii` argument of the ingestion decorator). Generated per project and never given a default.",
+      "environment_names": [
+        "PHLO_PII_HASH_KEY"
+      ],
+      "name": "PHLO_PII_HASH_KEY",
+      "package": "phlo-dbos",
+      "required": false,
+      "secret": true,
+      "service": "dbos-worker"
+    },
+    {
+      "default": "",
+      "description": "Build the image from the project's staged uv.lock instead of resolving dependencies at build time (staged by phlo services init)",
+      "environment_names": [
+        "PHLO_UV_LOCKED"
+      ],
+      "name": "PHLO_UV_LOCKED",
+      "package": "phlo-dbos",
+      "required": false,
+      "secret": false,
+      "service": "dbos-worker"
+    },
+    {
+      "default": "",
+      "description": "Phlo version to install (empty for latest)",
+      "environment_names": [
+        "PHLO_VERSION"
+      ],
+      "name": "PHLO_VERSION",
+      "package": "phlo-dbos",
+      "required": false,
+      "secret": false,
+      "service": "dbos-worker"
+    },
+    {
+      "default": null,
+      "description": "Grafana admin password",
+      "environment_names": [
+        "GRAFANA_ADMIN_PASSWORD"
+      ],
+      "name": "GRAFANA_ADMIN_PASSWORD",
+      "package": "phlo-grafana",
+      "required": false,
+      "secret": true,
+      "service": "grafana"
+    },
+    {
+      "default": "admin",
+      "description": "Grafana admin username",
+      "environment_names": [
+        "GRAFANA_ADMIN_USER"
+      ],
+      "name": "GRAFANA_ADMIN_USER",
+      "package": "phlo-grafana",
+      "required": false,
+      "secret": false,
+      "service": "grafana"
+    },
+    {
+      "default": "/d/{uid}",
+      "description": "Path template used to build dashboard links from dashboard UIDs",
+      "environment_names": [
+        "GRAFANA_DASHBOARD_PATH_TEMPLATE"
+      ],
+      "name": "GRAFANA_DASHBOARD_PATH_TEMPLATE",
+      "package": "phlo-grafana",
+      "required": false,
+      "secret": false,
+      "service": "grafana"
+    },
+    {
+      "default": 3003,
+      "description": "Grafana web UI port",
+      "environment_names": [
+        "GRAFANA_PORT"
+      ],
+      "name": "GRAFANA_PORT",
+      "package": "phlo-grafana",
+      "required": false,
+      "secret": false,
+      "service": "grafana"
+    },
+    {
+      "default": "",
+      "description": "Public Grafana base URL used by observability links",
+      "environment_names": [
+        "GRAFANA_PUBLIC_URL"
+      ],
+      "name": "GRAFANA_PUBLIC_URL",
+      "package": "phlo-grafana",
+      "required": false,
+      "secret": false,
+      "service": "grafana"
+    },
+    {
+      "default": "hasura/graphql-engine:v2.49.5@sha256:a9f427a9078b75c5f43ea40abd4ba4e426f45777f862eff7265f411a5ac96086",
+      "description": "Complete Hasura GraphQL Engine image reference",
+      "environment_names": [
+        "HASURA_IMAGE"
+      ],
+      "name": "HASURA_IMAGE",
+      "package": "phlo-hasura",
+      "required": false,
+      "secret": false,
+      "service": "hasura"
+    },
+    {
+      "default": 8082,
+      "description": "Hasura console and API port",
+      "environment_names": [
+        "HASURA_PORT"
+      ],
+      "name": "HASURA_PORT",
+      "package": "phlo-hasura",
+      "required": false,
+      "secret": false,
+      "service": "hasura"
+    },
+    {
+      "default": "",
+      "description": "Broker advertised listeners (empty means kafka:9092 inside the stack and localhost with KAFKA_PORT outside)",
+      "environment_names": [
+        "KAFKA_ADVERTISED_LISTENERS"
+      ],
+      "name": "KAFKA_ADVERTISED_LISTENERS",
+      "package": "phlo-kafka",
+      "required": false,
+      "secret": false,
+      "service": "kafka"
+    },
+    {
+      "default": "5L6g3nShT-eMCtK--X86sw",
+      "description": "KRaft cluster id (base64 UUID) used for formatting storage",
+      "environment_names": [
+        "KAFKA_CLUSTER_ID"
+      ],
+      "name": "KAFKA_CLUSTER_ID",
+      "package": "phlo-kafka",
+      "required": false,
+      "secret": false,
+      "service": "kafka"
+    },
+    {
+      "default": 10021,
+      "description": "Kafka broker host port",
+      "environment_names": [
+        "KAFKA_PORT"
+      ],
+      "name": "KAFKA_PORT",
+      "package": "phlo-kafka",
+      "required": false,
+      "secret": false,
+      "service": "kafka"
+    },
+    {
+      "default": "/logs",
+      "description": "Path used to build Loki log query links",
+      "environment_names": [
+        "LOKI_LOGS_PATH"
+      ],
+      "name": "LOKI_LOGS_PATH",
+      "package": "phlo-loki",
+      "required": false,
+      "secret": false,
+      "service": "loki"
+    },
+    {
+      "default": 3100,
+      "description": "Loki API port",
+      "environment_names": [
+        "LOKI_PORT"
+      ],
+      "name": "LOKI_PORT",
+      "package": "phlo-loki",
+      "required": false,
+      "secret": false,
+      "service": "loki"
+    },
+    {
+      "default": "",
+      "description": "Public Loki base URL used by observability links",
+      "environment_names": [
+        "LOKI_PUBLIC_URL"
+      ],
+      "name": "LOKI_PUBLIC_URL",
+      "package": "phlo-loki",
+      "required": false,
+      "secret": false,
+      "service": "loki"
+    },
+    {
+      "default": "off",
+      "description": "Enable audit logging via webhook (on/off)",
+      "environment_names": [
+        "MINIO_AUDIT_ENABLED"
+      ],
+      "name": "MINIO_AUDIT_ENABLED",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "Webhook endpoint for audit logs",
+      "environment_names": [
+        "MINIO_AUDIT_ENDPOINT"
+      ],
+      "name": "MINIO_AUDIT_ENDPOINT",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "off",
+      "description": "Encrypt every object at rest with MINIO_KMS_SECRET_KEY (on/off)",
+      "environment_names": [
+        "MINIO_AUTO_ENCRYPTION"
+      ],
+      "name": "MINIO_AUTO_ENCRYPTION",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": null,
+      "description": "Static key MinIO encrypts objects with when MINIO_AUTO_ENCRYPTION is on (name:base64 of 32 bytes). Keep it with your backups: objects written with it cannot be read without it.",
+      "environment_names": [
+        "MINIO_KMS_SECRET_KEY"
+      ],
+      "name": "MINIO_KMS_SECRET_KEY",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": true,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "LDAP bind DN for lookups",
+      "environment_names": [
+        "MINIO_LDAP_BIND_DN"
+      ],
+      "name": "MINIO_LDAP_BIND_DN",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": null,
+      "description": "LDAP bind password",
+      "environment_names": [
+        "MINIO_LDAP_BIND_PASSWORD"
+      ],
+      "name": "MINIO_LDAP_BIND_PASSWORD",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": true,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "LDAP server address (e.g., ldap.example.com:636)",
+      "environment_names": [
+        "MINIO_LDAP_SERVER"
+      ],
+      "name": "MINIO_LDAP_SERVER",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "LDAP user search base DN",
+      "environment_names": [
+        "MINIO_LDAP_USER_BASE_DN"
+      ],
+      "name": "MINIO_LDAP_USER_BASE_DN",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "LDAP user search filter (e.g., (uid=%s))",
+      "environment_names": [
+        "MINIO_LDAP_USER_FILTER"
+      ],
+      "name": "MINIO_LDAP_USER_FILTER",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "policy",
+      "description": "JWT claim name containing MinIO policy",
+      "environment_names": [
+        "MINIO_OIDC_CLAIM_NAME"
+      ],
+      "name": "MINIO_OIDC_CLAIM_NAME",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "OIDC client ID",
+      "environment_names": [
+        "MINIO_OIDC_CLIENT_ID"
+      ],
+      "name": "MINIO_OIDC_CLIENT_ID",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": null,
+      "description": "OIDC client secret",
+      "environment_names": [
+        "MINIO_OIDC_CLIENT_SECRET"
+      ],
+      "name": "MINIO_OIDC_CLIENT_SECRET",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": true,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "OIDC discovery URL (e.g., https://auth.example.com/.well-known/openid-configuration)",
+      "environment_names": [
+        "MINIO_OIDC_CONFIG_URL"
+      ],
+      "name": "MINIO_OIDC_CONFIG_URL",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "openid",
+      "description": "OIDC scopes to request",
+      "environment_names": [
+        "MINIO_OIDC_SCOPES"
+      ],
+      "name": "MINIO_OIDC_SCOPES",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "",
+      "description": "Public URL for MinIO (e.g., https://minio.example.com). Enables TLS if https://",
+      "environment_names": [
+        "MINIO_SERVER_URL"
+      ],
+      "name": "MINIO_SERVER_URL",
+      "package": "phlo-minio",
+      "required": false,
+      "secret": false,
+      "service": "minio"
+    },
+    {
+      "default": "false",
+      "description": "Enable Nessie authorization rules",
+      "environment_names": [
+        "NESSIE_AUTHZ_ENABLED"
+      ],
+      "name": "NESSIE_AUTHZ_ENABLED",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie"
+    },
+    {
+      "default": "public",
+      "description": "PostgreSQL schema containing the Nessie tables; use the existing schema when upgrading",
+      "environment_names": [
+        "NESSIE_JDBC_SCHEMA"
+      ],
+      "name": "NESSIE_JDBC_SCHEMA",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie"
+    },
+    {
+      "default": "",
+      "description": "OIDC client ID",
+      "environment_names": [
+        "NESSIE_OIDC_CLIENT_ID"
+      ],
+      "name": "NESSIE_OIDC_CLIENT_ID",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie"
+    },
+    {
+      "default": null,
+      "description": "OIDC client secret",
+      "environment_names": [
+        "NESSIE_OIDC_CLIENT_SECRET"
+      ],
+      "name": "NESSIE_OIDC_CLIENT_SECRET",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": true,
+      "service": "nessie"
+    },
+    {
+      "default": "false",
+      "description": "Enable OIDC/OAuth2 authentication",
+      "environment_names": [
+        "NESSIE_OIDC_ENABLED"
+      ],
+      "name": "NESSIE_OIDC_ENABLED",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie"
+    },
+    {
+      "default": "",
+      "description": "OIDC token issuer URL (if different from server URL)",
+      "environment_names": [
+        "NESSIE_OIDC_ISSUER"
+      ],
+      "name": "NESSIE_OIDC_ISSUER",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie"
+    },
+    {
+      "default": "",
+      "description": "OIDC server URL (e.g., https://auth.example.com/realms/phlo)",
+      "environment_names": [
+        "NESSIE_OIDC_SERVER_URL"
+      ],
+      "name": "NESSIE_OIDC_SERVER_URL",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie"
+    },
+    {
+      "default": 10013,
+      "description": "Read-only Iceberg REST catalogue host port (phlo connect --catalog on)",
+      "environment_names": [
+        "NESSIE_READER_PORT"
+      ],
+      "name": "NESSIE_READER_PORT",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie-reader"
+    },
+    {
+      "default": "{{object_store.host_endpoint}}/",
+      "description": "Object store address the read-only catalogue gives outside tools; set it to the address they reach when connect.host is not this machine",
+      "environment_names": [
+        "NESSIE_READER_S3_ENDPOINT"
+      ],
+      "name": "NESSIE_READER_S3_ENDPOINT",
+      "package": "phlo-nessie",
+      "required": false,
+      "secret": false,
+      "service": "nessie-reader"
+    },
+    {
+      "default": 5556,
+      "description": "Host port of the local sign-in page; part of the issuer URL",
+      "environment_names": [
+        "DEX_PORT"
+      ],
+      "name": "DEX_PORT",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "dex"
+    },
+    {
+      "default": null,
+      "description": "OAuth2 client ID from your identity provider",
+      "environment_names": [
+        "OAUTH2_PROXY_CLIENT_ID"
+      ],
+      "name": "OAUTH2_PROXY_CLIENT_ID",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": null,
+      "description": "OAuth2 client secret; generated for the local sign-in, replace it with your identity provider's (phlo secrets set OAUTH2_PROXY_CLIENT_SECRET) when you use one",
+      "environment_names": [
+        "OAUTH2_PROXY_CLIENT_SECRET"
+      ],
+      "name": "OAUTH2_PROXY_CLIENT_SECRET",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": true,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": "5m",
+      "description": "Refresh OIDC sessions before access tokens expire; tune below the provider token lifetime",
+      "environment_names": [
+        "OAUTH2_PROXY_COOKIE_REFRESH"
+      ],
+      "name": "OAUTH2_PROXY_COOKIE_REFRESH",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": null,
+      "description": "Base64url-encoded 32-byte key for cookie encryption (generated with the project's secrets)",
+      "environment_names": [
+        "OAUTH2_PROXY_COOKIE_SECRET"
+      ],
+      "name": "OAUTH2_PROXY_COOKIE_SECRET",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": true,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": "false",
+      "description": "Set to true when using HTTPS",
+      "environment_names": [
+        "OAUTH2_PROXY_COOKIE_SECURE"
+      ],
+      "name": "OAUTH2_PROXY_COOKIE_SECURE",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": "*",
+      "description": "Comma-separated list of allowed email domains (use * for any)",
+      "environment_names": [
+        "OAUTH2_PROXY_EMAIL_DOMAINS"
+      ],
+      "name": "OAUTH2_PROXY_EMAIL_DOMAINS",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": null,
+      "description": "OIDC issuer URL (e.g., https://accounts.google.com)",
+      "environment_names": [
+        "OAUTH2_PROXY_OIDC_ISSUER_URL"
+      ],
+      "name": "OAUTH2_PROXY_OIDC_ISSUER_URL",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": "oidc",
+      "description": "OAuth2 provider type (oidc, google, github, etc.)",
+      "environment_names": [
+        "OAUTH2_PROXY_PROVIDER"
+      ],
+      "name": "OAUTH2_PROXY_PROVIDER",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": "",
+      "description": "OAuth2 callback URL (must match IdP config); defaults to the API host. Set it to the Observatory host's https callback when browsers sign in there",
+      "environment_names": [
+        "OAUTH2_PROXY_REDIRECT_URL"
+      ],
+      "name": "OAUTH2_PROXY_REDIRECT_URL",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": "openid email profile offline_access",
+      "description": "OIDC scopes; include offline_access when the provider issues refresh tokens",
+      "environment_names": [
+        "OAUTH2_PROXY_SCOPE"
+      ],
+      "name": "OAUTH2_PROXY_SCOPE",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": null,
+      "description": "Comma-separated hostnames oauth2-proxy may redirect back to; empty uses the API and Observatory hosts",
+      "environment_names": [
+        "OAUTH2_PROXY_WHITELIST_DOMAINS"
+      ],
+      "name": "OAUTH2_PROXY_WHITELIST_DOMAINS",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "oauth2-proxy"
+    },
+    {
+      "default": "admin@phlo.localhost",
+      "description": "Email address you sign in with",
+      "environment_names": [
+        "PHLO_SIGN_IN_EMAIL"
+      ],
+      "name": "PHLO_SIGN_IN_EMAIL",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "dex"
+    },
+    {
+      "default": "http://localhost:5556/dex",
+      "description": "Issuer URL of the local identity provider (set by phlo services init from DEX_PORT)",
+      "environment_names": [
+        "PHLO_SIGN_IN_ISSUER"
+      ],
+      "name": "PHLO_SIGN_IN_ISSUER",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": false,
+      "service": "dex"
+    },
+    {
+      "default": null,
+      "description": "Password for PHLO_SIGN_IN_EMAIL (generated in .phlo/secrets/.env)",
+      "environment_names": [
+        "PHLO_SIGN_IN_PASSWORD"
+      ],
+      "name": "PHLO_SIGN_IN_PASSWORD",
+      "package": "phlo-oauth2-proxy",
+      "required": false,
+      "secret": true,
+      "service": "dex"
+    },
+    {
+      "default": "",
+      "description": "Hostname Traefik routes to Observatory (empty means `observatory.` and then `TRAEFIK_DOMAIN`)",
+      "environment_names": [
+        "OBSERVATORY_HOST"
+      ],
+      "name": "OBSERVATORY_HOST",
+      "package": "phlo-observatory",
+      "required": false,
+      "secret": false,
+      "service": "observatory"
+    },
+    {
+      "default": 3001,
+      "description": "Observatory UI port",
+      "environment_names": [
+        "OBSERVATORY_PORT"
+      ],
+      "name": "OBSERVATORY_PORT",
+      "package": "phlo-observatory",
+      "required": false,
+      "secret": false,
+      "service": "observatory"
+    },
+    {
+      "default": "",
+      "description": "API key for phlo-observer ingest (alternative to OBSERVE_HTTP_TOKEN; must equal an entry in PHLO_OBSERVER_INGEST_TOKENS)",
+      "environment_names": [
+        "OBSERVE_HTTP_API_KEY"
+      ],
+      "name": "OBSERVE_HTTP_API_KEY",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "",
+      "description": "Full ingest URL (e.g. http://localhost:10010/v1/events) enabling canonical phlo-observe event emission; dagster and dagster-daemon are wired to the in-cluster observer address when this is set",
+      "environment_names": [
+        "OBSERVE_HTTP_ENDPOINT"
+      ],
+      "name": "OBSERVE_HTTP_ENDPOINT",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "",
+      "description": "Bearer token for phlo-observer ingest; must equal an entry in PHLO_OBSERVER_INGEST_TOKENS (set both in .phlo/.env.local)",
+      "environment_names": [
+        "OBSERVE_HTTP_TOKEN"
+      ],
+      "name": "OBSERVE_HTTP_TOKEN",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "",
+      "description": "Comma-separated admin tokens; empty disables admin surfaces (dev). Setting any token surface enables auth on all of them, so also configure PHLO_OBSERVER_INGEST_TOKENS + OBSERVE_HTTP_TOKEN.",
+      "environment_names": [
+        "PHLO_OBSERVER_ADMIN_TOKENS"
+      ],
+      "name": "PHLO_OBSERVER_ADMIN_TOKENS",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "true",
+      "description": "When \"false\", phlo-observer refuses to start unless ingest, read, and admin tokens are all configured (production hardening)",
+      "environment_names": [
+        "PHLO_OBSERVER_AUTH_OPTIONAL_DEV"
+      ],
+      "name": "PHLO_OBSERVER_AUTH_OPTIONAL_DEV",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "phlo_observer",
+      "description": "PostgreSQL database name used by phlo-observer",
+      "environment_names": [
+        "PHLO_OBSERVER_DB"
+      ],
+      "name": "PHLO_OBSERVER_DB",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "",
+      "description": "Comma-separated ingest tokens; empty permits unauthenticated ingest (local dev default). Must contain OBSERVE_HTTP_TOKEN when set.",
+      "environment_names": [
+        "PHLO_OBSERVER_INGEST_TOKENS"
+      ],
+      "name": "PHLO_OBSERVER_INGEST_TOKENS",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "INFO",
+      "description": "phlo-observer log level",
+      "environment_names": [
+        "PHLO_OBSERVER_LOG_LEVEL"
+      ],
+      "name": "PHLO_OBSERVER_LOG_LEVEL",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": 10010,
+      "description": "phlo-observer HTTP port exposed on the host",
+      "environment_names": [
+        "PHLO_OBSERVER_PORT"
+      ],
+      "name": "PHLO_OBSERVER_PORT",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": "",
+      "description": "Comma-separated read/query tokens; empty permits unauthenticated reads (dev). Setting any token surface enables auth on all of them, so also configure PHLO_OBSERVER_INGEST_TOKENS + OBSERVE_HTTP_TOKEN.",
+      "environment_names": [
+        "PHLO_OBSERVER_READ_TOKENS"
+      ],
+      "name": "PHLO_OBSERVER_READ_TOKENS",
+      "package": "phlo-observe-plugin",
+      "required": false,
+      "secret": false,
+      "service": "phlo-observer"
+    },
+    {
+      "default": 8586,
+      "description": "OpenMetadata admin port",
+      "environment_names": [
+        "OPENMETADATA_ADMIN_PORT"
+      ],
+      "name": "OPENMETADATA_ADMIN_PORT",
+      "package": "phlo-openmetadata",
+      "required": false,
+      "secret": false,
+      "service": "openmetadata"
+    },
+    {
+      "default": null,
+      "description": "OpenMetadata MySQL application password",
+      "environment_names": [
+        "OPENMETADATA_DB_PASSWORD"
+      ],
+      "name": "OPENMETADATA_DB_PASSWORD",
+      "package": "phlo-openmetadata",
+      "required": false,
+      "secret": true,
+      "service": "openmetadata-mysql"
+    },
+    {
+      "default": null,
+      "description": "OpenMetadata MySQL root password",
+      "environment_names": [
+        "OPENMETADATA_DB_ROOT_PASSWORD"
+      ],
+      "name": "OPENMETADATA_DB_ROOT_PASSWORD",
+      "package": "phlo-openmetadata",
+      "required": false,
+      "secret": true,
+      "service": "openmetadata-mysql"
+    },
+    {
+      "default": "-Xms256m -Xmx256m",
+      "description": "JVM heap settings for the bundled OpenMetadata Elasticsearch service",
+      "environment_names": [
+        "OPENMETADATA_ES_JAVA_OPTS"
+      ],
+      "name": "OPENMETADATA_ES_JAVA_OPTS",
+      "package": "phlo-openmetadata",
+      "required": false,
+      "secret": false,
+      "service": "openmetadata-elasticsearch"
+    },
+    {
+      "default": "-Xmx384m -Xms384m",
+      "description": "JVM heap settings for the bundled OpenMetadata server",
+      "environment_names": [
+        "OPENMETADATA_HEAP_OPTS"
+      ],
+      "name": "OPENMETADATA_HEAP_OPTS",
+      "package": "phlo-openmetadata",
+      "required": false,
+      "secret": false,
+      "service": "openmetadata"
+    },
+    {
+      "default": 8081,
+      "description": "pgweb UI port",
+      "environment_names": [
+        "PGWEB_PORT"
+      ],
+      "name": "PGWEB_PORT",
+      "package": "phlo-pgweb",
+      "required": false,
+      "secret": false,
+      "service": "pgweb"
+    },
+    {
+      "default": 9187,
+      "description": "Postgres exporter metrics port",
+      "environment_names": [
+        "POSTGRES_EXPORTER_PORT"
+      ],
+      "name": "POSTGRES_EXPORTER_PORT",
+      "package": "phlo-postgres",
+      "required": false,
+      "secret": false,
+      "service": "postgres-exporter"
+    },
+    {
+      "default": "prefer",
+      "description": "SSL mode: disable, allow, prefer, require, verify-ca, verify-full",
+      "environment_names": [
+        "POSTGRES_SSL_MODE"
+      ],
+      "name": "POSTGRES_SSL_MODE",
+      "package": "phlo-postgres",
+      "required": false,
+      "secret": false,
+      "service": "postgres"
+    },
+    {
+      "default": 3002,
+      "description": "PostgREST API port",
+      "environment_names": [
+        "POSTGREST_PORT"
+      ],
+      "name": "POSTGREST_PORT",
+      "package": "phlo-postgrest",
+      "required": false,
+      "secret": false,
+      "service": "postgrest"
+    },
+    {
+      "default": "/var/run/docker.sock",
+      "description": "Host Docker socket the read-only proxy reads; rootless Docker uses $XDG_RUNTIME_DIR/docker.sock",
+      "environment_names": [
+        "DOCKER_SOCKET_PATH"
+      ],
+      "name": "DOCKER_SOCKET_PATH",
+      "package": "phlo-prometheus",
+      "required": false,
+      "secret": false,
+      "service": "prometheus-docker"
+    },
+    {
+      "default": "prom/prometheus:v3.13.1@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893",
+      "description": "Pinned Prometheus image to run",
+      "environment_names": [
+        "PROMETHEUS_IMAGE"
+      ],
+      "name": "PROMETHEUS_IMAGE",
+      "package": "phlo-prometheus",
+      "required": false,
+      "secret": false,
+      "service": "prometheus"
+    },
+    {
+      "default": 9090,
+      "description": "Prometheus web UI port",
+      "environment_names": [
+        "PROMETHEUS_PORT"
+      ],
+      "name": "PROMETHEUS_PORT",
+      "package": "phlo-prometheus",
+      "required": false,
+      "secret": false,
+      "service": "prometheus"
+    },
+    {
+      "default": "",
+      "description": "Public Prometheus base URL used by observability links",
+      "environment_names": [
+        "PROMETHEUS_PUBLIC_URL"
+      ],
+      "name": "PROMETHEUS_PUBLIC_URL",
+      "package": "phlo-prometheus",
+      "required": false,
+      "secret": false,
+      "service": "prometheus"
+    },
+    {
+      "default": "/graph",
+      "description": "Path used to build Prometheus query links",
+      "environment_names": [
+        "PROMETHEUS_QUERY_PATH"
+      ],
+      "name": "PROMETHEUS_QUERY_PATH",
+      "package": "phlo-prometheus",
+      "required": false,
+      "secret": false,
+      "service": "prometheus"
+    },
+    {
+      "default": "*",
+      "description": "CORS allowed origins for web console",
+      "environment_names": [
+        "RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS"
+      ],
+      "name": "RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS",
+      "package": "phlo-rustfs",
+      "required": false,
+      "secret": false,
+      "service": "rustfs"
+    },
+    {
+      "default": "*",
+      "description": "CORS allowed origins for S3 API",
+      "environment_names": [
+        "RUSTFS_CORS_ALLOWED_ORIGINS"
+      ],
+      "name": "RUSTFS_CORS_ALLOWED_ORIGINS",
+      "package": "phlo-rustfs",
+      "required": false,
+      "secret": false,
+      "service": "rustfs"
+    },
+    {
+      "default": null,
+      "description": "Superset secret key for session encryption",
+      "environment_names": [
+        "SUPERSET_SECRET_KEY"
+      ],
+      "name": "SUPERSET_SECRET_KEY",
+      "package": "phlo-superset",
+      "required": false,
+      "secret": true,
+      "service": "superset"
+    },
+    {
+      "default": null,
+      "description": "Password of Superset's read-only Trino identity (used once query_auth is on in phlo.yaml)",
+      "environment_names": [
+        "SUPERSET_TRINO_PASSWORD"
+      ],
+      "name": "SUPERSET_TRINO_PASSWORD",
+      "package": "phlo-superset",
+      "required": false,
+      "secret": true,
+      "service": "superset"
+    },
+    {
+      "default": "/var/run/docker.sock",
+      "description": "Host Docker socket the read-only proxy reads; rootless Docker uses $XDG_RUNTIME_DIR/docker.sock",
+      "environment_names": [
+        "DOCKER_SOCKET_PATH"
+      ],
+      "name": "DOCKER_SOCKET_PATH",
+      "package": "phlo-traefik",
+      "required": false,
+      "secret": false,
+      "service": "traefik-docker"
+    },
+    {
+      "default": "phlo.localhost",
+      "description": "Base domain used to build service hostnames",
+      "environment_names": [
+        "TRAEFIK_DOMAIN"
+      ],
+      "name": "TRAEFIK_DOMAIN",
+      "package": "phlo-traefik",
+      "required": false,
+      "secret": false,
+      "service": "traefik"
+    },
+    {
+      "default": 80,
+      "description": "Host port for Traefik HTTP entrypoint",
+      "environment_names": [
+        "TRAEFIK_HTTP_PORT"
+      ],
+      "name": "TRAEFIK_HTTP_PORT",
+      "package": "phlo-traefik",
+      "required": false,
+      "secret": false,
+      "service": "traefik"
+    },
+    {
+      "default": "",
+      "description": "Comma-separated IPs or CIDRs whose X-Forwarded-* headers Traefik keeps",
+      "environment_names": [
+        "TRAEFIK_TRUSTED_IPS"
+      ],
+      "name": "TRAEFIK_TRUSTED_IPS",
+      "package": "phlo-traefik",
+      "required": false,
+      "secret": false,
+      "service": "traefik"
+    },
+    {
+      "default": null,
+      "description": "Keystore password",
+      "environment_names": [
+        "TRINO_HTTPS_KEYSTORE_PASSWORD"
+      ],
+      "name": "TRINO_HTTPS_KEYSTORE_PASSWORD",
+      "package": "phlo-trino",
+      "required": false,
+      "secret": true,
+      "service": "trino"
+    },
+    {
+      "default": null,
+      "description": "Password of the read-only phlo-reader identity for tools outside the stack (used once query_auth and connect.reader are on in phlo.yaml)",
+      "environment_names": [
+        "TRINO_READER_PASSWORD"
+      ],
+      "name": "TRINO_READER_PASSWORD",
+      "package": "phlo-trino",
+      "required": false,
+      "secret": true,
+      "service": "trino"
+    }
+  ],
   "unavailable_model_count": 0
 }

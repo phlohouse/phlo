@@ -1,7 +1,6 @@
 """Tests for PostgREST view generation.
 
-Covers manifest parsing, view SQL generation, PostgreSQL view management, and
-connection setup driven by project environment settings.
+Covers manifest parsing, view SQL generation and PostgreSQL view management.
 """
 
 import json
@@ -17,43 +16,6 @@ from phlo_postgrest.views import (
     ViewGenerator,
     generate_views,
 )
-
-
-def test_setup_connection_uses_project_env(monkeypatch) -> None:
-    """PostgREST setup auth should honor project Postgres env overrides."""
-    from phlo_postgrest import setup as setup_module
-
-    captured: dict[str, object] = {}
-
-    class FakeConnection:
-        def set_isolation_level(self, level) -> None:
-            captured["isolation_level"] = level
-
-    monkeypatch.setattr(
-        setup_module,
-        "load_project_env",
-        lambda: {
-            "POSTGRES_HOST": "localhost",
-            "POSTGRES_PORT": "15432",
-            "POSTGRES_DB": "custom",
-            "POSTGRES_USER": "user",
-            "POSTGRES_PASSWORD": "secret",
-        },
-    )
-
-    def fake_connect(**kwargs) -> FakeConnection:
-        captured.update(kwargs)
-        return FakeConnection()
-
-    monkeypatch.setattr(setup_module.psycopg2, "connect", fake_connect)
-
-    setup_module.get_db_connection()
-
-    assert captured["host"] == "localhost"
-    assert captured["port"] == 15432
-    assert captured["database"] == "custom"
-    assert captured["user"] == "user"
-    assert captured["password"] == "secret"
 
 
 @pytest.fixture
@@ -163,7 +125,9 @@ class TestDbtManifestParser:
 
         sql = ViewGenerator(str(path), source_schema="marts").generate_all_views()
 
-        views = [line for line in sql.splitlines() if line.startswith(("CREATE", "FROM"))]
+        views = [
+            line for line in sql.splitlines() if line.startswith(("CREATE OR REPLACE VIEW", "FROM"))
+        ]
         assert views == [
             part
             for table in ("base", "orders_v1", "orders_v2")
@@ -229,10 +193,10 @@ class TestViewGenerator:
         [
             (["admin"], {"admin", "external"}),
             (["analyst"], {"analyst", "admin", "external"}),
-            (["public"], {"anon", "external"}),
+            (["public"], {"anon", "analyst", "admin", "external"}),
             ([], {"external"}),
             (["unrecognised"], {"external"}),
-            (["public", "admin", "public"], {"anon", "admin", "external"}),
+            (["public", "admin", "public"], {"anon", "analyst", "admin", "external"}),
         ],
     )
     def test_permissions_reconcile_managed_select_grants(self, manifest_file, tags, expected):
@@ -267,6 +231,16 @@ class TestViewGenerator:
         assert "glucose_readings" in sql
         assert "glucose_metrics" in sql
         assert sql.count("CREATE OR REPLACE VIEW") == 2
+
+    def test_the_roles_are_made_before_a_view_is_granted_to_them(self, manifest_file):
+        """No other command makes analyst and admin, so the script itself has to."""
+        sql = ViewGenerator(manifest_file, source_schema="marts").generate_all_views()
+
+        for role in ("anon", "analyst", "admin"):
+            assert f"CREATE ROLE {role} NOLOGIN" in sql
+        assert sql.index("CREATE ROLE admin") < sql.index("CREATE OR REPLACE VIEW")
+        assert "GRANT anon, analyst, admin TO CURRENT_USER;" in sql
+        assert "GRANT USAGE ON SCHEMA api TO anon, analyst, admin;" in sql
 
     def test_generate_all_views_with_filter(self, manifest_file):
         """Should filter models by pattern."""

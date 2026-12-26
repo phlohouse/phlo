@@ -1,6 +1,6 @@
 # phlo-sling
 
-Sling-based database replication ingestion provider for Phlo.
+Sling-based database replication ingestion provider for Phlo. [Copy tables from another database](../../docs/guides/copy-tables-from-a-database.md) has the steps.
 
 ## Overview
 

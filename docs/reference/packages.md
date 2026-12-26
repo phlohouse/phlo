@@ -44,9 +44,9 @@ Choose one. See [Orchestration](../concepts/orchestration.md).
 | Package | What it does | Guide |
 | --- | --- | --- |
 | [`phlo-dlt`](../../packages/phlo-dlt/README.md) | Loads what a Python function returns: from an API, for example. | [Load from an API](../guides/connect-your-first-api.md) |
-| [`phlo-sling`](../../packages/phlo-sling/README.md) | Copies tables from other databases. | [Connect warehouses](../guides/connect-warehouses.md) |
+| [`phlo-sling`](../../packages/phlo-sling/README.md) | Copies tables from other databases. | [Copy tables from another database](../guides/copy-tables-from-a-database.md) |
 | [`phlo-files`](../../packages/phlo-files/README.md) | Reads files from folders, SFTP, buckets and mailboxes. | [Load files](../guides/load-files.md) |
-| [`phlo-kafka`](../../packages/phlo-kafka/README.md) | Reads messages from Kafka in small batches. | |
+| [`phlo-kafka`](../../packages/phlo-kafka/README.md) | Reads messages from Kafka in small batches. | [Load messages from Kafka](../guides/load-from-kafka.md) |
 | [`phlo-airbyte`](../../packages/phlo-airbyte/README.md) | Runs connections in an Airbyte that you run. | [Sync Airbyte connections](../guides/sync-airbyte-connections.md) |
 | [`phlo-fivetran`](../../packages/phlo-fivetran/README.md) | Runs connections in Fivetran. | [Sync Fivetran connections](../guides/sync-fivetran-connections.md) |
 
@@ -69,7 +69,7 @@ A *table format* turns files into tables. A project has one main one. See [Files
 | [`phlo-polaris`](../../packages/phlo-polaris/README.md) | Polaris, another catalogue for Iceberg tables. |
 | [`phlo-ducklake`](../../packages/phlo-ducklake/README.md) | DuckLake tables. A puddle and a pond use it. |
 | [`phlo-delta`](../../packages/phlo-delta/README.md) | Delta tables. |
-| [`phlo-clickhouse`](../../packages/phlo-clickhouse/README.md) | Tables in ClickHouse, a database made for fast reports. |
+| [`phlo-clickhouse`](../../packages/phlo-clickhouse/README.md) | Tables in ClickHouse, a database made for fast reports. [Guide](../guides/keep-tables-in-clickhouse.md) |
 
 ## Store files
 
@@ -114,9 +114,9 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 | [`phlo-otel`](../../packages/phlo-otel/README.md) | Sends traces to any tool that takes OpenTelemetry. | [Add observability](../guides/add-observability.md) |
 | [`phlo-grafana`](../../packages/phlo-grafana/README.md), [`phlo-prometheus`](../../packages/phlo-prometheus/README.md), [`phlo-loki`](../../packages/phlo-loki/README.md), [`phlo-alloy`](../../packages/phlo-alloy/README.md) | Dashboards, metrics, logs, and the program that collects them. | [Add observability](../guides/add-observability.md) |
 | [`phlo-observe-plugin`](../../packages/phlo-observe-plugin/README.md) | Collects events about runs and keeps them. | |
-| [`phlo-lineage`](../../packages/phlo-lineage/README.md) | Records which table was made from which. | [Lineage](../concepts/lineage.md) |
-| [`phlo-openmetadata`](../../packages/phlo-openmetadata/README.md) | Sends descriptions of tables to OpenMetadata. | |
-| `phlo-catalog-plugin` | Sends descriptions of tables to Phlo Catalog. | |
+| [`phlo-lineage`](../../packages/phlo-lineage/README.md) | Records which table was made from which. | [See what a table is built from](../guides/see-what-a-table-is-built-from.md) |
+| [`phlo-openmetadata`](../../packages/phlo-openmetadata/README.md) | Sends descriptions of tables to OpenMetadata. | [Fill a data catalogue](../guides/fill-a-data-catalogue.md) |
+| [`phlo-catalog-plugin`](../../packages/phlo-catalog-plugin/README.md) | Sends descriptions of tables to Phlo Catalog. | [Fill a data catalogue](../guides/fill-a-data-catalogue.md) |
 
 ## Keep it safe
 

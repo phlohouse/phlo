@@ -15,7 +15,7 @@ def test_emit_metric_uses_phlo_observe(
         "phlo.helpers.observability.phlo_observe.metric",
         lambda name, value, *, unit=None: observed.append((name, value, unit)),
     )
-    monkeypatch.setattr("phlo.helpers.observability.resolve_capability", lambda _name: None)
+    monkeypatch.setattr("phlo.helpers.observability.active_capability", lambda _name: None)
 
     emit_metric("pipeline.duration", 12.5, unit="ms", payload={"asset": "raw.users"})
 

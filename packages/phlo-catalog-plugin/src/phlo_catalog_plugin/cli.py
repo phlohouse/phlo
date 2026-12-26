@@ -75,56 +75,51 @@ def _discover_table_store_assets(
     """Discover live tables and columns from the active ``table_store`` capability.
 
     Each table is described by the asset that declares it, when one does.
+    Raises when the store cannot be asked.
     """
     facts = facts or {}
     cap = resolve_capability("table_store")
-    if cap is None:
-        return []
     provider = getattr(cap, "provider", None)
-    if provider is None or not callable(getattr(provider, "list_namespaces", None)):
-        return []
-    discovered: list[dict[str, Any]] = []
+    list_table_names = getattr(provider, "list_table_names", None)
+    if not callable(list_table_names):
+        raise user_error(
+            "the project's table store cannot list its tables",
+            run="phlo plugin list",
+            reason_code="table_store_without_inventory",
+        )
     seen = seen_urns if seen_urns is not None else set()
     store_name = str(getattr(cap, "name", "") or "")
-    resolved_ref = ref or getattr(provider, "ref", None) or "main"
     try:
-        namespaces = list(provider.list_namespaces(ref=resolved_ref) or [])
-    except TypeError:
-        namespaces = list(provider.list_namespaces() or [])
-    except Exception:
-        return []
-    for raw_ns in namespaces:
-        ns = ".".join(raw_ns) if isinstance(raw_ns, (tuple, list)) else str(raw_ns)
-        if not ns:
+        names = list_table_names(override_ref=ref)
+    except Exception as exc:
+        # An empty list here would make --prune hide every table in the catalogue.
+        raise user_error(
+            f"could not list the tables of {store_name}: {exc}",
+            run="phlo services status",
+            reason_code="table_store_unreachable",
+        ) from exc
+    discovered: list[dict[str, Any]] = []
+    for full_name in names:
+        urn = build_asset_urn(full_name, project=project)
+        if urn in seen:
             continue
-        try:
-            tables = list(provider.list_tables(namespace=ns, ref=resolved_ref) or [])
-        except TypeError:
-            tables = list(provider.list_tables(namespace=ns) or [])
-        except Exception:
-            continue
-        for raw_tbl in tables:
-            tbl = raw_tbl[-1] if isinstance(raw_tbl, (tuple, list)) else str(raw_tbl)
-            full_name = f"{ns}.{tbl}" if "." not in tbl else tbl
-            urn = build_asset_urn(full_name, project=project)
-            if urn in seen:
-                continue
-            seen.add(urn)
-            columns = _observe_table_columns(full_name, branch_name=resolved_ref)
-            discovered.append(
-                _asset_upsert(
-                    urn=urn,
-                    kind="table",
-                    name=full_name.rsplit(".", 1)[-1],
-                    namespace=full_name.rsplit(".", 1)[0] if "." in full_name else ns,
-                    engine="",
-                    store=store_name,
-                    metadata=None,
-                    columns=columns,
-                    facts=facts.get(full_name),
-                    masks=column_masks(full_name) if columns else None,
-                )["data"]
-            )
+        seen.add(urn)
+        namespace, _, table = full_name.rpartition(".")
+        columns = _observe_table_columns(full_name, branch_name=ref)
+        discovered.append(
+            _asset_upsert(
+                urn=urn,
+                kind="table",
+                name=table,
+                namespace=namespace,
+                engine="",
+                store=store_name,
+                metadata=None,
+                columns=columns,
+                facts=facts.get(full_name),
+                masks=column_masks(full_name) if columns else None,
+            )["data"]
+        )
     return discovered
 
 

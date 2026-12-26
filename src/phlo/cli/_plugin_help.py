@@ -20,7 +20,7 @@ _HELP = {
         "postgrest": "PostgREST API management commands."
     },
     "phlo_dbt.cli_plugin:DbtCliPlugin": {
-        "dbt": "Dbt commands (adopt, compile, run, test, portability, publishing)."
+        "dbt": "Dbt commands (adopt, compile, run, test, portability)."
     },
     "phlo_transform.cli_plugin:TransformCliPlugin": {
         "transform": "Phlo Transform workspace commands (check, plan, run, test, lineage)."

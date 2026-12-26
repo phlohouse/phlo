@@ -19,6 +19,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, json_envelope, user_error
 from phlo.logging import get_logger
+from phlo.storage.places import volume_users
 
 logger = get_logger(__name__)
 
@@ -81,12 +82,20 @@ def reset_cmd(
     if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", name) for name in services_list):
         raise user_error("Invalid service name.", reason_code="invalid_service_name")
     volume_dirs = [volumes_dir / name for name in services_list] if services_list else [volumes_dir]
+    # A container that only prepares a volume holds on to it too, so it goes with the service.
+    volumes = {
+        volume: users
+        for volume, users in volume_users(phlo_dir).items()
+        if users[0] in services_list
+    }
+    stopped = list(dict.fromkeys([*services_list, *(name for v in volumes.values() for name in v)]))
     data = {
         "project": project_name,
         "project_directory": str(phlo_dir.resolve()),
-        "services": services_list or "all",
+        "services": stopped or "all",
+        "container_volumes": [f"{project_name}_{volume}" for volume in volumes],
         "volume_paths": [str(path.absolute()) for path in volume_dirs],
-        "container_volume_scope": "anonymous volumes for selected services"
+        "container_volume_scope": "volumes of the selected services"
         if services_list
         else "all Compose-managed project volumes",
         "deleted_paths": [],
@@ -94,7 +103,7 @@ def reset_cmd(
     }
     next_steps = [{"command": "phlo services start", "when": "Reset completed"}]
 
-    _show_reset_scope(output_json, project_name, phlo_dir, services_list, data)
+    _show_reset_scope(output_json, project_name, phlo_dir, stopped, data)
     if dry_run:
         _emit_reset_preview(output_json, data, services_list, backend_name, phlo_dir.parent)
         return
@@ -118,7 +127,7 @@ def reset_cmd(
         backend_name=backend_name,
         creates_containers=False,
     )
-    cmd.extend(["rm", "-f", "-s", "-v", *services_list] if services_list else ["down", "-v"])
+    cmd.extend(["rm", "-f", "-s", "-v", *stopped] if services_list else ["down", "-v"])
     result = run_compose(cmd, check=False, capture_output=True)
     if result.returncode:
         logger.warning(
@@ -134,7 +143,8 @@ def reset_cmd(
         )
         raise click.exceptions.Exit(1)
 
-    errors = _delete_volume_paths(volumes_dir, volume_dirs, data)
+    errors = _delete_container_volumes(cmd[0], data["container_volumes"])
+    errors += _delete_volume_paths(volumes_dir, volume_dirs, data)
     if errors:
         _emit_reset_result(
             output_json,
@@ -153,7 +163,8 @@ def reset_cmd(
     _emit_reset_result(output_json, data, next_steps, "success")
     if not output_json:
         click.echo(
-            f"Reset complete. Deleted {len(data['deleted_paths'])} local volume directories."
+            "Reset complete. Deleted the data of "
+            f"{', '.join(services_list) if services_list else 'every service'}."
         )
         click.echo("Run: phlo services start")
 
@@ -193,6 +204,8 @@ def _show_reset_scope(
         click.echo(f"Project: {project_name} ({phlo_dir.resolve()})")
         click.echo(f"Stop: {', '.join(services_list) if services_list else 'all project services'}")
         click.echo(f"Delete container volumes: {data['container_volume_scope']}")
+        for volume in data["container_volumes"]:
+            click.echo(f"Delete volume: {volume}")
         for path in data["volume_paths"]:
             click.echo(f"Delete data: {path}")
 
@@ -218,6 +231,16 @@ def _emit_reset_preview(
     _emit_reset_result(output_json, data, preview_steps, "planned")
     if not output_json:
         click.echo("Dry run complete. No services or files changed.")
+
+
+def _delete_container_volumes(engine: str, volumes: list[str]) -> list[str]:
+    """Delete the named volumes; one that was never made is no error."""
+    if not volumes:
+        return []
+    result = run_compose([engine, "volume", "rm", "-f", *volumes], check=False, capture_output=True)
+    if result.returncode == 0:
+        return []
+    return [f"Could not delete the volumes {', '.join(volumes)}: {(result.stderr or '').strip()}"]
 
 
 def _delete_volume_paths(volumes_dir, volume_dirs: list, data: dict) -> list[str]:

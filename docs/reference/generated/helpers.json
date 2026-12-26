@@ -1,0 +1,1212 @@
+{
+  "groups": [
+    {
+      "helpers": [
+        {
+          "call": "query_exists(sql)",
+          "kind": "function",
+          "name": "query_exists",
+          "summary": "Return whether a read-only query returns any truthy row/value."
+        },
+        {
+          "call": "query_scalar(sql)",
+          "kind": "function",
+          "name": "query_scalar",
+          "summary": "Execute a query expected to return one scalar value."
+        },
+        {
+          "call": "read_dataframe(query, *, params=None, schema=None, schema_class=None)",
+          "kind": "function",
+          "name": "read_dataframe",
+          "summary": "Read a query or logical relation as a DataFrame through the active query engine."
+        },
+        {
+          "call": "read_partition(table_name, partition_key, *, partition_column='_phlo_partition_date', limit=1000)",
+          "kind": "function",
+          "name": "read_partition",
+          "summary": "Read one table partition."
+        },
+        {
+          "call": "read_table(table_name, *, columns=None, scope=None, limit=1000)",
+          "kind": "function",
+          "name": "read_table",
+          "summary": "Read a table through the active query engine."
+        },
+        {
+          "call": "safe_query(sql, *, limit=None, schema=None)",
+          "kind": "function",
+          "name": "safe_query",
+          "summary": "Execute a read-only query through a query engine."
+        },
+        {
+          "call": "sample_table(table_name, *, limit=20)",
+          "kind": "function",
+          "name": "sample_table",
+          "summary": "Read a small sample from a table."
+        },
+        {
+          "call": "write_parquet_batch(data, path, *, index=False)",
+          "kind": "function",
+          "name": "write_parquet_batch",
+          "summary": "Write a pandas-like DataFrame or Arrow table to a parquet file."
+        }
+      ],
+      "module": "phlo.helpers.io",
+      "title": "Read tables"
+    },
+    {
+      "helpers": [
+        {
+          "call": "expected_partitions(*, start, end=None, existing=None)",
+          "kind": "function",
+          "name": "expected_partitions",
+          "summary": "Compare expected daily partitions with an optional existing set."
+        },
+        {
+          "call": "parse_partition_key(partition_key)",
+          "kind": "function",
+          "name": "parse_partition_key",
+          "summary": "Parse a daily partition key."
+        },
+        {
+          "call": "partition_key_today(*, timezone=None)",
+          "kind": "function",
+          "name": "partition_key_today",
+          "summary": "Return today's daily partition key in the requested timezone, or the project's."
+        },
+        {
+          "call": "partition_range(start, end, *, inclusive=True)",
+          "kind": "function",
+          "name": "partition_range",
+          "summary": "Return daily partition keys between start and end."
+        },
+        {
+          "call": "partition_scope(partition_key=None, *, partition_column='_phlo_partition_date', start=None, end=None, rolling_window_days=None, full_table=False)",
+          "kind": "function",
+          "name": "partition_scope",
+          "summary": "Build a normalized partition scope."
+        },
+        {
+          "call": "PartitionScope(partition_key=None, partition_column='_phlo_partition_date', start=None, end=None, rolling_window_days=None, full_table=False)",
+          "kind": "class",
+          "name": "PartitionScope",
+          "summary": "Reusable partition scope for reads, checks, and writes."
+        },
+        {
+          "call": "previous_partition(partition_key, *, days=1)",
+          "kind": "function",
+          "name": "previous_partition",
+          "summary": "Return the previous daily partition key."
+        },
+        {
+          "call": "rolling_partition_range(*, days, end=None, timezone=None)",
+          "kind": "function",
+          "name": "rolling_partition_range",
+          "summary": "Return a trailing daily partition range ending at end or today."
+        }
+      ],
+      "module": "phlo.helpers.partitions",
+      "title": "Work with days"
+    },
+    {
+      "helpers": [
+        {
+          "call": "changed_keys_since(rows, watermark, *, key_fields, updated_at_field=None, inclusive=False)",
+          "kind": "function",
+          "name": "changed_keys_since",
+          "summary": "Return unique entity keys changed after a watermark."
+        },
+        {
+          "call": "resolve_watermark(*, column, runtime_value=None, stored_value=None, default=None, lookback=None)",
+          "kind": "function",
+          "name": "resolve_watermark",
+          "summary": "Resolve a watermark from runtime, stored, or default values."
+        },
+        {
+          "call": "Watermark(column, value, lookback=datetime.timedelta(0))",
+          "kind": "class",
+          "name": "Watermark",
+          "summary": "Resolved incremental-load watermark."
+        },
+        {
+          "call": "watermark_where_clause(watermark, *, inclusive=False)",
+          "kind": "function",
+          "name": "watermark_where_clause",
+          "summary": "Render a SQL predicate for an incremental watermark."
+        }
+      ],
+      "module": "phlo.helpers.incremental",
+      "title": "Load only what is new"
+    },
+    {
+      "helpers": [
+        {
+          "call": "api_paginated_source(fetch_page, *, initial_state=None, max_pages=None)",
+          "kind": "function",
+          "name": "api_paginated_source",
+          "summary": "Yield records from a callback-based paginated API source."
+        },
+        {
+          "call": "csv_batch_source(paths, *, read_csv_kwargs=None)",
+          "kind": "function",
+          "name": "csv_batch_source",
+          "summary": "Read and concatenate a batch of CSV files."
+        },
+        {
+          "call": "flatten_json_records(record, *, separator='_', prefix='')",
+          "kind": "function",
+          "name": "flatten_json_records",
+          "summary": "Flatten a nested JSON-like record using joined key names."
+        },
+        {
+          "call": "PaginationState(page=1, cursor=None, next_url=None)",
+          "kind": "class",
+          "name": "PaginationState",
+          "summary": "State passed to generic pagination callbacks."
+        },
+        {
+          "call": "records_to_dataframe(records)",
+          "kind": "function",
+          "name": "records_to_dataframe",
+          "summary": "Convert records to a pandas DataFrame."
+        }
+      ],
+      "module": "phlo.helpers.ingestion",
+      "title": "Shape records before a load"
+    },
+    {
+      "helpers": [
+        {
+          "call": "append_parquet(table_name, data_path, *, table_store=None, ref=None)",
+          "kind": "function",
+          "name": "append_parquet",
+          "summary": "Append a parquet batch through the active table store."
+        },
+        {
+          "call": "deduplicate_arrow_by_unique_key(arrow_table, unique_key, *, method='last', order_by=None)",
+          "kind": "function",
+          "name": "deduplicate_arrow_by_unique_key",
+          "summary": "Deduplicate rows sharing the same unique-key value within one batch."
+        },
+        {
+          "call": "empty_table(table_name, *, table_store=None)",
+          "kind": "function",
+          "name": "empty_table",
+          "summary": "Return whether a table appears to contain no rows."
+        },
+        {
+          "call": "ensure_lakehouse_table(table_name, *, schema, partition_spec=None, table_store=None, ref=None)",
+          "kind": "function",
+          "name": "ensure_lakehouse_table",
+          "summary": "Ensure a table exists through the active table-store capability."
+        },
+        {
+          "call": "load_table_schema(table_name, *, table_store=None)",
+          "kind": "function",
+          "name": "load_table_schema",
+          "summary": "Load a table schema using common provider methods."
+        },
+        {
+          "call": "merge_batch(table_name, data_path, *, unique_key, table_store=None, ref=None)",
+          "kind": "function",
+          "name": "merge_batch",
+          "summary": "Merge a parquet batch through the active table store."
+        },
+        {
+          "call": "overwrite_table(table_name, data_path, *, table_store=None, ref=None)",
+          "kind": "function",
+          "name": "overwrite_table",
+          "summary": "Overwrite a table with a parquet batch."
+        },
+        {
+          "call": "parse_table_name(name, *, default_namespace=None)",
+          "kind": "function",
+          "name": "parse_table_name",
+          "summary": "Parse table, namespace.table, or catalog.namespace.table."
+        },
+        {
+          "call": "qualified_table_name(table, *, namespace=None, catalog=None)",
+          "kind": "function",
+          "name": "qualified_table_name",
+          "summary": "Build a qualified table name."
+        },
+        {
+          "call": "table_exists(table_name, *, table_store=None)",
+          "kind": "function",
+          "name": "table_exists",
+          "summary": "Return whether a table exists using common provider methods."
+        },
+        {
+          "call": "table_stats(table_name, *, table_store=None)",
+          "kind": "function",
+          "name": "table_stats",
+          "summary": "Return table stats when the provider supports them."
+        },
+        {
+          "call": "TableName(table, namespace=None, catalog=None)",
+          "kind": "class",
+          "name": "TableName",
+          "summary": "Normalized table identifier."
+        }
+      ],
+      "module": "phlo.helpers.tables",
+      "title": "Write tables"
+    },
+    {
+      "helpers": [
+        {
+          "call": "apply_where(sql, *predicates)",
+          "kind": "function",
+          "name": "apply_where",
+          "summary": "Append helper predicates to a SELECT query."
+        },
+        {
+          "call": "limit_sql(sql, *, limit)",
+          "kind": "function",
+          "name": "limit_sql",
+          "summary": "Apply a LIMIT clause when one is not already present."
+        },
+        {
+          "call": "partition_where_clause(scope)",
+          "kind": "function",
+          "name": "partition_where_clause",
+          "summary": "Render a full WHERE clause for a partition scope."
+        },
+        {
+          "call": "quote_identifier(identifier, *, quote_char='\"')",
+          "kind": "function",
+          "name": "quote_identifier",
+          "summary": "Quote one SQL identifier part, rejecting empty names and NUL bytes."
+        },
+        {
+          "call": "render_partition_predicate(scope)",
+          "kind": "function",
+          "name": "render_partition_predicate",
+          "summary": "Render a SQL predicate for a partition scope."
+        },
+        {
+          "call": "synthetic_key(*, dialect, fields, namespace=None)",
+          "kind": "function",
+          "name": "synthetic_key",
+          "summary": "Render a deterministic SHA-256 synthetic row-key SQL expression."
+        },
+        {
+          "call": "table_ref_sql(*parts, quote_parts=False)",
+          "kind": "function",
+          "name": "table_ref_sql",
+          "summary": "Render a table reference from catalog/schema/table parts."
+        },
+        {
+          "call": "validate_read_only_sql(sql)",
+          "kind": "function",
+          "name": "validate_read_only_sql",
+          "summary": "Validate that SQL is a single read-only statement."
+        },
+        {
+          "call": "where_and(*predicates)",
+          "kind": "function",
+          "name": "where_and",
+          "summary": "Join optional predicates into a WHERE clause body."
+        }
+      ],
+      "module": "phlo.helpers.sql",
+      "title": "Write SQL safely"
+    },
+    {
+      "helpers": [
+        {
+          "call": "normalized_schema(fields, *, required=None, metadata=None)",
+          "kind": "function",
+          "name": "normalized_schema",
+          "summary": "Build a NormalizedSchema from simple mappings or FieldSpec objects."
+        },
+        {
+          "call": "schema_field_map(schema)",
+          "kind": "function",
+          "name": "schema_field_map",
+          "summary": "Return fields keyed by name."
+        },
+        {
+          "call": "schema_from_arrow(schema)",
+          "kind": "function",
+          "name": "schema_from_arrow",
+          "summary": "Infer a NormalizedSchema from a pyarrow schema."
+        },
+        {
+          "call": "schema_from_dataframe(df)",
+          "kind": "function",
+          "name": "schema_from_dataframe",
+          "summary": "Infer a NormalizedSchema from a pandas-like DataFrame."
+        }
+      ],
+      "module": "phlo.helpers.schema",
+      "title": "Describe columns"
+    },
+    {
+      "helpers": [
+        {
+          "call": "compare_partitions(source, target)",
+          "kind": "function",
+          "name": "compare_partitions",
+          "summary": "Compare two partition key collections."
+        },
+        {
+          "call": "reconcile_aggregates(source, target, *, tolerance=0.0)",
+          "kind": "function",
+          "name": "reconcile_aggregates",
+          "summary": "Compare aggregate metrics by name."
+        },
+        {
+          "call": "reconcile_checksums(source_rows, target_rows, *, columns=None)",
+          "kind": "function",
+          "name": "reconcile_checksums",
+          "summary": "Compare checksum sets for two row collections."
+        },
+        {
+          "call": "reconcile_counts(source_count, target_count, *, tolerance=0)",
+          "kind": "function",
+          "name": "reconcile_counts",
+          "summary": "Compare source and target row counts."
+        },
+        {
+          "call": "reconcile_key_sets(source_keys, target_keys, *, sample_size=20)",
+          "kind": "function",
+          "name": "reconcile_key_sets",
+          "summary": "Compare source and target entity-key sets."
+        },
+        {
+          "call": "ReconciliationResult(passed, source_value, target_value, metric, metadata=<factory>)",
+          "kind": "class",
+          "name": "ReconciliationResult",
+          "summary": "Result for a source/target reconciliation."
+        },
+        {
+          "call": "row_checksum(row, *, columns=None)",
+          "kind": "function",
+          "name": "row_checksum",
+          "summary": "Return a stable checksum for a row mapping."
+        }
+      ],
+      "module": "phlo.helpers.reconciliation",
+      "title": "Compare two sides"
+    },
+    {
+      "helpers": [
+        {
+          "call": "accepted_values_rule(column, values)",
+          "kind": "function",
+          "name": "accepted_values_rule",
+          "summary": "Generate an accepted-values rule descriptor."
+        },
+        {
+          "call": "freshness_rule_from_sla(sla, *, timestamp_column=None)",
+          "kind": "function",
+          "name": "freshness_rule_from_sla",
+          "summary": "Generate a freshness rule, preserving ingestion-time defaults for legacy SLAs."
+        },
+        {
+          "call": "QualityRule(kind, columns, parameters)",
+          "kind": "class",
+          "name": "QualityRule",
+          "summary": "Provider-neutral quality rule descriptor."
+        },
+        {
+          "call": "required_field_null_rules(schema)",
+          "kind": "function",
+          "name": "required_field_null_rules",
+          "summary": "Generate null-check rules for required fields."
+        },
+        {
+          "call": "unique_key_rule(unique_key)",
+          "kind": "function",
+          "name": "unique_key_rule",
+          "summary": "Generate a uniqueness rule for one or more key columns."
+        },
+        {
+          "call": "validate_unique_key_rows(rows, unique_key)",
+          "kind": "function",
+          "name": "validate_unique_key_rows",
+          "summary": "Validate uniqueness for in-memory row dictionaries."
+        }
+      ],
+      "module": "phlo.helpers.quality",
+      "title": "Describe checks"
+    },
+    {
+      "helpers": [
+        {
+          "call": "assert_reference_unique(rows, contract)",
+          "kind": "function",
+          "name": "assert_reference_unique",
+          "summary": "Return duplicate reference keys for a contract."
+        },
+        {
+          "call": "missing_reference_keys(facts, references, *, fact_fields, reference_fields)",
+          "kind": "function",
+          "name": "missing_reference_keys",
+          "summary": "Return fact keys absent from reference rows."
+        },
+        {
+          "call": "reference_coverage_report(facts, references, *, fact_fields, reference_fields, source_system_field=None)",
+          "kind": "function",
+          "name": "reference_coverage_report",
+          "summary": "Summarize how completely facts are covered by reference rows."
+        },
+        {
+          "call": "reference_key(row, fields, *, separator='|')",
+          "kind": "function",
+          "name": "reference_key",
+          "summary": "Build a composite reference key."
+        },
+        {
+          "call": "reference_required_field_gaps(rows, contract)",
+          "kind": "function",
+          "name": "reference_required_field_gaps",
+          "summary": "Return rows missing required reference fields."
+        },
+        {
+          "call": "ReferenceContract(name, key_fields, required_fields=<factory>, effective_start_field=None, effective_end_field=None, metadata=<factory>)",
+          "kind": "class",
+          "name": "ReferenceContract",
+          "summary": "Descriptor for a reference table used by workflow facts."
+        }
+      ],
+      "module": "phlo.helpers.references",
+      "title": "Check against a reference table"
+    },
+    {
+      "helpers": [
+        {
+          "call": "assert_no_reference_gap(facts, references, *, fact_key, reference_key, fact_time)",
+          "kind": "function",
+          "name": "assert_no_reference_gap",
+          "summary": "Return facts that lack an effective reference row."
+        },
+        {
+          "call": "effective_join(facts, references, *, fact_key, reference_key, fact_time, prefix='ref_')",
+          "kind": "function",
+          "name": "effective_join",
+          "summary": "Join facts to reference rows valid at each fact's event time."
+        },
+        {
+          "call": "reference_snapshot(rows, *, as_of, key_field, start_field='valid_from', end_field='valid_to')",
+          "kind": "function",
+          "name": "reference_snapshot",
+          "summary": "Return effective reference rows keyed by key field."
+        },
+        {
+          "call": "row_effective_at(row, as_of, *, start_field='valid_from', end_field='valid_to')",
+          "kind": "function",
+          "name": "row_effective_at",
+          "summary": "Return whether a row is effective at a point in time."
+        }
+      ],
+      "module": "phlo.helpers.effective",
+      "title": "Look up what was valid on a date"
+    },
+    {
+      "helpers": [
+        {
+          "call": "as_of_query_scope(*, partition_scope=None, bitemporal_scope=None, predicates=())",
+          "kind": "function",
+          "name": "as_of_query_scope",
+          "summary": "Render one predicate body for partition, valid-time, and observed-time scopes."
+        },
+        {
+          "call": "bitemporal_predicate(scope)",
+          "kind": "function",
+          "name": "bitemporal_predicate",
+          "summary": "Render a combined bitemporal predicate."
+        },
+        {
+          "call": "BitemporalScope(valid_at=None, observed_at=None, valid_from_column='valid_from', valid_to_column='valid_to', observed_from_column='observed_from', observed_to_column='observed_to')",
+          "kind": "class",
+          "name": "BitemporalScope",
+          "summary": "Scope records by business validity and system observation time."
+        },
+        {
+          "call": "observed_at_predicate(value, *, start_column='observed_from', end_column='observed_to')",
+          "kind": "function",
+          "name": "observed_at_predicate",
+          "summary": "Render a system-observation-time predicate."
+        },
+        {
+          "call": "valid_at_predicate(value, *, start_column='valid_from', end_column='valid_to')",
+          "kind": "function",
+          "name": "valid_at_predicate",
+          "summary": "Render an effective-time predicate."
+        }
+      ],
+      "module": "phlo.helpers.bitemporal",
+      "title": "Ask what was known at a time"
+    },
+    {
+      "helpers": [
+        {
+          "call": "correction_chain(rows, *, original_id, id_field='record_id', corrects_field='corrects_record_id')",
+          "kind": "function",
+          "name": "correction_chain",
+          "summary": "Return a correction chain starting at an original record ID."
+        },
+        {
+          "call": "invalidated_record_filter(rows, *, invalidated_field='invalidated')",
+          "kind": "function",
+          "name": "invalidated_record_filter",
+          "summary": "Return rows that are not marked invalidated."
+        },
+        {
+          "call": "latest_records(rows, *, key_fields, order_field, include_invalidated=False, invalidated_field='invalidated')",
+          "kind": "function",
+          "name": "latest_records",
+          "summary": "Return the latest record for each business key."
+        },
+        {
+          "call": "supersession_key(row, *fields, separator='|')",
+          "kind": "function",
+          "name": "supersession_key",
+          "summary": "Build a stable business key for supersession/correction groups."
+        }
+      ],
+      "module": "phlo.helpers.supersession",
+      "title": "Follow corrections"
+    },
+    {
+      "helpers": [
+        {
+          "call": "event_lag_seconds(event, observed_at)",
+          "kind": "function",
+          "name": "event_lag_seconds",
+          "summary": "Return ingestion/observation lag for one event."
+        },
+        {
+          "call": "event_record(*, entity_key, event_type, event_time, source_system=None, event_id=None, actor=None, **metadata)",
+          "kind": "function",
+          "name": "event_record",
+          "summary": "Create a normalized event record."
+        },
+        {
+          "call": "event_sequence_gaps(records, *, entity_key_field='entity_key', sequence_field='sequence')",
+          "kind": "function",
+          "name": "event_sequence_gaps",
+          "summary": "Find missing or duplicate integer sequence numbers per entity."
+        },
+        {
+          "call": "EventRecord(entity_key, event_type, event_time, source_system=None, event_id=None, actor=None, metadata=<factory>)",
+          "kind": "class",
+          "name": "EventRecord",
+          "summary": "Normalized operational event record."
+        },
+        {
+          "call": "events_from_rows(rows, *, entity_key_field, event_type_field, event_time_field)",
+          "kind": "function",
+          "name": "events_from_rows",
+          "summary": "Build event records from mappings."
+        },
+        {
+          "call": "latest_event_per_key(events)",
+          "kind": "function",
+          "name": "latest_event_per_key",
+          "summary": "Return the latest event for each entity key."
+        },
+        {
+          "call": "state_transition_counts(events)",
+          "kind": "function",
+          "name": "state_transition_counts",
+          "summary": "Count adjacent event-type transitions per entity."
+        }
+      ],
+      "module": "phlo.helpers.events",
+      "title": "Work with events"
+    },
+    {
+      "helpers": [
+        {
+          "call": "assert_valid_transition(previous_state, next_state, rule)",
+          "kind": "function",
+          "name": "assert_valid_transition",
+          "summary": "Return whether a transition is allowed."
+        },
+        {
+          "call": "invalid_transitions(events, *, entity_field, state_field, order_field, rule)",
+          "kind": "function",
+          "name": "invalid_transitions",
+          "summary": "Return adjacent state transitions that violate a rule."
+        },
+        {
+          "call": "StateTransitionRule(allowed, terminal_states=<factory>)",
+          "kind": "class",
+          "name": "StateTransitionRule",
+          "summary": "Allowed state transitions for one state-machine surface."
+        },
+        {
+          "call": "terminal_state_filter(rows, *, state_field, terminal_states)",
+          "kind": "function",
+          "name": "terminal_state_filter",
+          "summary": "Return rows in terminal states."
+        }
+      ],
+      "module": "phlo.helpers.states",
+      "title": "Check the order of states"
+    },
+    {
+      "helpers": [
+        {
+          "call": "build_crosswalk(rows, *, source_system_field='source_system', source_id_field='source_id', canonical_id_field='canonical_id', confidence_field='confidence')",
+          "kind": "function",
+          "name": "build_crosswalk",
+          "summary": "Build crosswalk entries from row dictionaries."
+        },
+        {
+          "call": "canonical_groups(entries)",
+          "kind": "function",
+          "name": "canonical_groups",
+          "summary": "Group source identifiers by canonical identifier."
+        },
+        {
+          "call": "crosswalk_coverage_report(observed, entries)",
+          "kind": "function",
+          "name": "crosswalk_coverage_report",
+          "summary": "Summarize mapped, unmapped, and colliding source identifiers."
+        },
+        {
+          "call": "crosswalk_lookup(entries)",
+          "kind": "function",
+          "name": "crosswalk_lookup",
+          "summary": "Return lookup keyed by `(source_system, source_id)`."
+        },
+        {
+          "call": "CrosswalkEntry(source_system, source_id, canonical_id, confidence=1.0, metadata=<factory>)",
+          "kind": "class",
+          "name": "CrosswalkEntry",
+          "summary": "Mapping from one source-system identifier to one canonical identifier."
+        },
+        {
+          "call": "detect_crosswalk_collisions(entries)",
+          "kind": "function",
+          "name": "detect_crosswalk_collisions",
+          "summary": "Find source IDs that map to multiple canonical IDs."
+        },
+        {
+          "call": "map_source_id(entries, *, source_system, source_id, default=None)",
+          "kind": "function",
+          "name": "map_source_id",
+          "summary": "Map one source identifier to a canonical identifier."
+        },
+        {
+          "call": "unmapped_source_ids(observed, entries)",
+          "kind": "function",
+          "name": "unmapped_source_ids",
+          "summary": "Return observed source identifiers missing from a crosswalk."
+        }
+      ],
+      "module": "phlo.helpers.crosswalks",
+      "title": "Match ids between systems"
+    },
+    {
+      "helpers": [
+        {
+          "call": "classify_exception(exc)",
+          "kind": "function",
+          "name": "classify_exception",
+          "summary": "Classify common lakehouse exception families."
+        },
+        {
+          "call": "collect_errors(items, fn)",
+          "kind": "function",
+          "name": "collect_errors",
+          "summary": "Run an operation across items and collect partial failures."
+        },
+        {
+          "call": "failure_hint(exc, *, operation=None)",
+          "kind": "function",
+          "name": "failure_hint",
+          "summary": "Return suggested actions for a failure."
+        },
+        {
+          "call": "retry_transient(fn, *, attempts=3, delay_seconds=0.25, retry_categories=None)",
+          "kind": "function",
+          "name": "retry_transient",
+          "summary": "Retry a callable for transient exception categories."
+        }
+      ],
+      "module": "phlo.helpers.errors",
+      "title": "Handle errors"
+    },
+    {
+      "helpers": [
+        {
+          "call": "alert_on_failure(title, exc, *, severity='critical')",
+          "kind": "function",
+          "name": "alert_on_failure",
+          "summary": "Send a failure alert through the active alert sink when available."
+        },
+        {
+          "call": "emit_metric(name, value, *, unit=None, payload=None, backend=None)",
+          "kind": "function",
+          "name": "emit_metric",
+          "summary": "Emit a canonical metric and forward it to a legacy backend if present."
+        },
+        {
+          "call": "log_asset_event(logger, event, *, asset_key=None, partition_key=None, level='info', **metadata)",
+          "kind": "function",
+          "name": "log_asset_event",
+          "summary": "Log a structured asset event."
+        },
+        {
+          "call": "run_timer(name, *, logger=None, metric_name=None, **metadata)",
+          "kind": "function",
+          "name": "run_timer",
+          "summary": "Time a workflow block and emit logs/metrics."
+        }
+      ],
+      "module": "phlo.helpers.observability",
+      "title": "Log, measure and alert"
+    },
+    {
+      "helpers": [
+        {
+          "call": "emit_input_output_lineage(inputs, outputs, *, asset_keys=None, metadata=None, sink=None)",
+          "kind": "function",
+          "name": "emit_input_output_lineage",
+          "summary": "Emit lineage edges through the active lineage sink when available."
+        },
+        {
+          "call": "lineage_context(*, sink=None, metadata=None)",
+          "kind": "function",
+          "name": "lineage_context",
+          "summary": "Collect lineage in a block and emit it on success."
+        },
+        {
+          "call": "lineage_summary(edges)",
+          "kind": "function",
+          "name": "lineage_summary",
+          "summary": "Summarize lineage edges into upstream/downstream table lists."
+        },
+        {
+          "call": "LineageCollector(inputs=<factory>, outputs=<factory>)",
+          "kind": "class",
+          "name": "LineageCollector",
+          "summary": "Collect input/output table edges for a workflow block."
+        },
+        {
+          "call": "row_id_columns()",
+          "kind": "function",
+          "name": "row_id_columns",
+          "summary": "Return standard Phlo lineage metadata column names."
+        }
+      ],
+      "module": "phlo.helpers.lineage",
+      "title": "Record what was read and written"
+    },
+    {
+      "helpers": [
+        {
+          "call": "collect_workflow_evidence(*, name, inputs=None, outputs=None, checks=None, lineage_edges=None, artifacts=None, decisions=None, metadata=None)",
+          "kind": "function",
+          "name": "collect_workflow_evidence",
+          "summary": "Build an evidence summary for a workflow action."
+        },
+        {
+          "call": "evidence_passed(summary)",
+          "kind": "function",
+          "name": "evidence_passed",
+          "summary": "Return whether all check payloads in an evidence summary passed."
+        },
+        {
+          "call": "EvidenceSummary(name, generated_at=<factory>, inputs=<factory>, outputs=<factory>, checks=<factory>, lineage_edges=<factory>, artifacts=<factory>, decisions=<factory>, metadata=<factory>)",
+          "kind": "class",
+          "name": "EvidenceSummary",
+          "summary": "Serializable evidence summary for a workflow or publish action."
+        },
+        {
+          "call": "render_evidence_table(summary)",
+          "kind": "function",
+          "name": "render_evidence_table",
+          "summary": "Render evidence summary sections as rows for docs, APIs, or logs."
+        }
+      ],
+      "module": "phlo.helpers.evidence",
+      "title": "Sum up a run"
+    },
+    {
+      "helpers": [
+        {
+          "call": "create_api_view(name, sql, *, target=None)",
+          "kind": "function",
+          "name": "create_api_view",
+          "summary": "Create or update an API-ready view when the target supports it."
+        },
+        {
+          "call": "governance_publish_readiness(table_name)",
+          "kind": "function",
+          "name": "governance_publish_readiness",
+          "summary": "Return whether a table can be published under declared governance rules."
+        },
+        {
+          "call": "publish_eligibility_report(*, checks=None, required_states=(), current_state=None, policy_results=None, reference_reports=None)",
+          "kind": "function",
+          "name": "publish_eligibility_report",
+          "summary": "Summarize whether a workflow output is eligible to publish."
+        },
+        {
+          "call": "publish_many(tables, *, target=None, mode='replace', require_governance=False)",
+          "kind": "function",
+          "name": "publish_many",
+          "summary": "Publish many tables and collect per-table results."
+        },
+        {
+          "call": "publish_table(table_name, *, target_table=None, target=None, mode='replace', require_governance=False, **options)",
+          "kind": "function",
+          "name": "publish_table",
+          "summary": "Publish a lakehouse table through a publish target provider."
+        },
+        {
+          "call": "require_governance_ready(table_name)",
+          "kind": "function",
+          "name": "require_governance_ready",
+          "summary": "Raise if a table has governance warnings that should block publishing."
+        },
+        {
+          "call": "resolve_publish_target(name=None)",
+          "kind": "function",
+          "name": "resolve_publish_target",
+          "summary": "Resolve a publish target provider."
+        }
+      ],
+      "module": "phlo.helpers.publishing",
+      "title": "Publish tables"
+    },
+    {
+      "helpers": [
+        {
+          "call": "audit_event(action, *, resource, actor=None, **metadata)",
+          "kind": "function",
+          "name": "audit_event",
+          "summary": "Build a structured audit event payload."
+        },
+        {
+          "call": "classify_columns(columns)",
+          "kind": "function",
+          "name": "classify_columns",
+          "summary": "Classify likely sensitive columns by name heuristics."
+        },
+        {
+          "call": "mask_columns(columns, *, strategy='redact')",
+          "kind": "function",
+          "name": "mask_columns",
+          "summary": "Return a simple masking policy mapping."
+        },
+        {
+          "call": "policy_check(principal, table_name, action, *, backend=None)",
+          "kind": "function",
+          "name": "policy_check",
+          "summary": "Check an access policy, denying when no backend can enforce it."
+        }
+      ],
+      "module": "phlo.helpers.governance",
+      "title": "Mask and check access"
+    },
+    {
+      "helpers": [
+        {
+          "call": "abort_candidates(namespace, *, catalog=None)",
+          "kind": "function",
+          "name": "abort_candidates",
+          "summary": "Abort a candidate namespace so its snapshots can never be promoted."
+        },
+        {
+          "call": "branch_for_run(asset_key, run_id, *, prefix='phlo')",
+          "kind": "function",
+          "name": "branch_for_run",
+          "summary": "Return a deterministic branch name for a workflow run."
+        },
+        {
+          "call": "candidate_namespace_for_run(logical_run_id, *, prefix='phlo_candidates')",
+          "kind": "function",
+          "name": "candidate_namespace_for_run",
+          "summary": "Return the deterministic candidate namespace for a logical run."
+        },
+        {
+          "call": "ensure_branch(branch, *, from_ref='main', catalog=None)",
+          "kind": "function",
+          "name": "ensure_branch",
+          "summary": "Ensure a versioned catalog branch exists."
+        },
+        {
+          "call": "ensure_candidate(*, table_name, run_id, catalog=None)",
+          "kind": "function",
+          "name": "ensure_candidate",
+          "summary": "Ensure a run-scoped candidate exists for `table_name` and return it."
+        },
+        {
+          "call": "promote_snapshots(namespace, checks, *, release_id, expected_revision=None, catalog=None, tables=None)",
+          "kind": "function",
+          "name": "promote_snapshots",
+          "summary": "Promote audited candidate snapshots only when all checks pass."
+        },
+        {
+          "call": "publish_branch(branch, *, target_ref='main', catalog=None, commit_meta=None)",
+          "kind": "function",
+          "name": "publish_branch",
+          "summary": "Merge a staged branch into the target ref, recording `commit_meta` when given."
+        },
+        {
+          "call": "publish_if_checks_pass(branch, checks, *, target_ref='main', catalog=None)",
+          "kind": "function",
+          "name": "publish_if_checks_pass",
+          "summary": "Publish a branch only when all checks pass."
+        },
+        {
+          "call": "resolve_snapshot_promotion_catalog(name=None)",
+          "kind": "function",
+          "name": "resolve_snapshot_promotion_catalog",
+          "summary": "Resolve a snapshot-promotion catalog provider, failing closed."
+        },
+        {
+          "call": "snapshot_write_audit_publish(*, run_id, tables, catalog=None)",
+          "kind": "function",
+          "name": "snapshot_write_audit_publish",
+          "summary": "Context manager that opens run-scoped candidates and promotes on success."
+        },
+        {
+          "call": "StageDiff(source_ref, target_ref, tables_changed=<factory>, metadata=<factory>)",
+          "kind": "class",
+          "name": "StageDiff",
+          "summary": "Compact branch/table stage diff summary."
+        },
+        {
+          "call": "write_audit_publish(*, asset_key, run_id=None, target_ref='main', catalog=None)",
+          "kind": "function",
+          "name": "write_audit_publish",
+          "summary": "Context manager that creates a staging branch and publishes on success."
+        }
+      ],
+      "module": "phlo.helpers.wap",
+      "title": "Write, audit, publish in code"
+    },
+    {
+      "helpers": [
+        {
+          "call": "BackfillPlan(asset_key, partitions, parameters=<factory>)",
+          "kind": "class",
+          "name": "BackfillPlan",
+          "summary": "A lightweight partition backfill plan."
+        },
+        {
+          "call": "build_backfill_plan(asset_key, *, start, end, parameters=None)",
+          "kind": "function",
+          "name": "build_backfill_plan",
+          "summary": "Build a daily partition backfill plan."
+        },
+        {
+          "call": "dry_run_backfill(plan)",
+          "kind": "function",
+          "name": "dry_run_backfill",
+          "summary": "Return a serializable dry-run summary."
+        }
+      ],
+      "module": "phlo.helpers.backfills",
+      "title": "Plan a load of past days"
+    },
+    {
+      "helpers": [
+        {
+          "call": "maintenance_policy(**overrides)",
+          "kind": "function",
+          "name": "maintenance_policy",
+          "summary": "Build a maintenance policy with explicit overrides."
+        },
+        {
+          "call": "maintenance_recommendations(stats, *, policy=None)",
+          "kind": "function",
+          "name": "maintenance_recommendations",
+          "summary": "Recommend maintenance actions from table stats."
+        },
+        {
+          "call": "MaintenancePolicy(snapshot_retention_days=7, snapshot_retain_last=5, orphan_retention_days=3, compact_small_files=True, target_file_size_mb=512, metadata=<factory>)",
+          "kind": "class",
+          "name": "MaintenancePolicy",
+          "summary": "Table maintenance policy descriptor."
+        },
+        {
+          "call": "optimize_table(table_name, *, table_store, policy=None)",
+          "kind": "function",
+          "name": "optimize_table",
+          "summary": "Run supported maintenance operations for a table."
+        }
+      ],
+      "module": "phlo.helpers.maintenance",
+      "title": "Look after tables"
+    },
+    {
+      "helpers": [
+        {
+          "call": "default_object_store_layout(*, bucket='lake')",
+          "kind": "function",
+          "name": "default_object_store_layout",
+          "summary": "Return Phlo's default lakehouse object-store layout."
+        },
+        {
+          "call": "ensure_bucket_layout(layout=None, *, provider=None)",
+          "kind": "function",
+          "name": "ensure_bucket_layout",
+          "summary": "Ensure the default bucket/prefix layout when a provider exposes setup methods."
+        },
+        {
+          "call": "list_partition_files(root, *, partition_key)",
+          "kind": "function",
+          "name": "list_partition_files",
+          "summary": "List local files under a Hive-style partition directory."
+        },
+        {
+          "call": "object_store_url(bucket, *parts, scheme='s3')",
+          "kind": "function",
+          "name": "object_store_url",
+          "summary": "Build an object-store URL."
+        },
+        {
+          "call": "ObjectStoreLayout(bucket='lake', warehouse_prefix='warehouse', stage_prefix='stage', tmp_prefix='tmp', checkpoints_prefix='checkpoints', metadata=<factory>)",
+          "kind": "class",
+          "name": "ObjectStoreLayout",
+          "summary": "Canonical lakehouse object-store layout."
+        },
+        {
+          "call": "stage_path_for_run(asset_key, *, run_id=None, partition_key=None, layout=None)",
+          "kind": "function",
+          "name": "stage_path_for_run",
+          "summary": "Return a deterministic stage path for a workflow run."
+        },
+        {
+          "call": "temporary_staging_path(asset_key, *, run_id=None, root='.phlo/tmp')",
+          "kind": "function",
+          "name": "temporary_staging_path",
+          "summary": "Create a local temporary staging directory for a workflow block."
+        }
+      ],
+      "module": "phlo.helpers.storage",
+      "title": "Name places in a bucket"
+    },
+    {
+      "helpers": [
+        {
+          "call": "artifact_manifest_to_table_rows(manifest, *, include_manifest_metadata=True)",
+          "kind": "function",
+          "name": "artifact_manifest_to_table_rows",
+          "summary": "Render manifest entries as lakehouse-ready row dictionaries."
+        },
+        {
+          "call": "ArtifactEntry(uri, checksum=None, size_bytes=None, media_type=None, metadata=<factory>)",
+          "kind": "class",
+          "name": "ArtifactEntry",
+          "summary": "Manifest entry for a file or object-store artifact."
+        },
+        {
+          "call": "ArtifactManifest(name, artifacts, metadata=<factory>)",
+          "kind": "class",
+          "name": "ArtifactManifest",
+          "summary": "Collection of artifact entries for a workflow output or source extract."
+        },
+        {
+          "call": "file_checksum(path, *, algorithm='sha256')",
+          "kind": "function",
+          "name": "file_checksum",
+          "summary": "Return a checksum for a local file."
+        },
+        {
+          "call": "manifest_from_paths(name, paths, *, checksum=True)",
+          "kind": "function",
+          "name": "manifest_from_paths",
+          "summary": "Build an artifact manifest from local paths."
+        },
+        {
+          "call": "manifest_summary(manifest)",
+          "kind": "function",
+          "name": "manifest_summary",
+          "summary": "Return a compact serializable manifest summary."
+        },
+        {
+          "call": "verify_manifest_checksums(manifest)",
+          "kind": "function",
+          "name": "verify_manifest_checksums",
+          "summary": "Verify local artifact checksums when checksums are present."
+        }
+      ],
+      "module": "phlo.helpers.artifacts",
+      "title": "List files with their checksums"
+    },
+    {
+      "helpers": [
+        {
+          "call": "as_dbt_profile(connection, *, target_name='dev')",
+          "kind": "function",
+          "name": "as_dbt_profile",
+          "summary": "Build a minimal dbt profile target mapping."
+        },
+        {
+          "call": "as_sling_connection(connection)",
+          "kind": "function",
+          "name": "as_sling_connection",
+          "summary": "Convert a connection object or mapping to Sling connection config."
+        },
+        {
+          "call": "as_sqlalchemy_url(connection)",
+          "kind": "function",
+          "name": "as_sqlalchemy_url",
+          "summary": "Return a SQLAlchemy URL from a connection config."
+        },
+        {
+          "call": "connection_from_url(url, *, name='connection', kind=None)",
+          "kind": "function",
+          "name": "connection_from_url",
+          "summary": "Parse a database URL into a normalized connection config."
+        },
+        {
+          "call": "ConnectionConfig(name, kind, config=<factory>)",
+          "kind": "class",
+          "name": "ConnectionConfig",
+          "summary": "Normalized connection configuration for workflow helpers."
+        },
+        {
+          "call": "redact_connection_config(config)",
+          "kind": "function",
+          "name": "redact_connection_config",
+          "summary": "Redact secrets in a connection config."
+        },
+        {
+          "call": "redacted_url(url, *, replacement='<redacted>')",
+          "kind": "function",
+          "name": "redacted_url",
+          "summary": "Return a URL with the password component redacted."
+        },
+        {
+          "call": "resolve_database(name=None, *, capability_type='query_engine', env_prefix=None)",
+          "kind": "function",
+          "name": "resolve_database",
+          "summary": "Resolve a database-like connection from capability metadata or env vars."
+        }
+      ],
+      "module": "phlo.helpers.connections",
+      "title": "Turn addresses into connections"
+    },
+    {
+      "helpers": [
+        {
+          "call": "assert_materialize_result(result, *, status=None)",
+          "kind": "function",
+          "name": "assert_materialize_result",
+          "summary": "Assert a MaterializeResult-like object has expected status."
+        },
+        {
+          "call": "FakeRuntimeContext(run_id='test-run', partition_key=None, tags=<factory>, resources_value=<factory>, logger_value=None)",
+          "kind": "class",
+          "name": "FakeRuntimeContext",
+          "summary": "Minimal RuntimeContext-compatible object for unit tests."
+        }
+      ],
+      "module": "phlo.helpers.testing",
+      "title": "Test without a stack"
+    }
+  ],
+  "helper_count": 172,
+  "schema_version": 1
+}

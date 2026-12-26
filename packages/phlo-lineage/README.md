@@ -1,10 +1,10 @@
 # phlo-lineage
 
-Row-level data lineage tracking for Phlo.
+Records which table each run read and wrote, for Phlo.
 
 ## Description
 
-Tracks data lineage at the row level, enabling you to trace individual records back through transformations to their source. Integrates with DLT and dbt pipelines.
+Keeps in PostgreSQL what every load, model and publish step reads and writes. `phlo lineage` then says what a table is built from and what depends on it. With dbt, it also matches columns by name. [See what a table is built from](../../docs/guides/see-what-a-table-is-built-from.md) has the steps.
 
 ## Installation
 
@@ -18,19 +18,18 @@ phlo plugin install lineage
 
 | Variable         | Default | Description                      |
 | ---------------- | ------- | -------------------------------- |
-| `LINEAGE_DB_URL` | -       | PostgreSQL DSN for lineage store |
+| `LINEAGE_DB_URL` | the stack's PostgreSQL | PostgreSQL address of the lineage store. Store it with `phlo secrets set LINEAGE_DB_URL` if the project has no PostgreSQL. |
 
 ## Auto-Configuration
 
-Auto-wired when `LINEAGE_DB_URL` is set:
+There is nothing to write in your code:
 
 | Feature               | How It Works                                                  |
 | --------------------- | ------------------------------------------------------------- |
 | **Hook Registration** | Receives `lineage.edges` events via HookBus                   |
-| **Event Capture**     | Automatically captures lineage from `@phlo_ingestion` and dbt |
-| **Row ID Injection**  | `_phlo_row_id` column auto-injected during ingestion          |
+| **Event Capture**     | Records what loads, Phlo Transform, dbt and publishing read and wrote |
 
-> **Note:** If `LINEAGE_DB_URL` is not configured, lineage events are logged but not persisted.
+> **Note:** Without a PostgreSQL database, nothing is recorded, and runs go on as before.
 
 ### Event Flow
 
@@ -46,8 +45,11 @@ Ingestion/Transform → emit lineage.edges → LineageHookPlugin → PostgreSQL
 # Query lineage for a table
 phlo lineage inspect bronze.users
 
-# Export lineage graph
-phlo lineage export --format json
+# What a change to it would reach
+phlo lineage impact bronze.users
+
+# Write its part of the graph to a file
+phlo lineage export bronze.users --format json --output users.json
 ```
 
 ### Programmatic

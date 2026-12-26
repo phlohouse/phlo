@@ -171,6 +171,13 @@ uv run phlo metrics asset dlt_events
 
 `summary` counts the project's recent runs, how many failed, how long they took and how much they wrote. `asset` lists the recent runs of one asset. Both read the records Phlo keeps of each run, so no service has to be running. A number that no run recorded shows as "not recorded".
 
+To chart these numbers in a tool of your own, export them to a file as JSON, CSV or Prometheus text. For example, as CSV:
+
+```bash
+uv run phlo metrics export \
+  --format csv --output runs.csv --period 7d
+```
+
 ### See what the services did during the run
 
 Sometimes a run fails because a service stopped. `phlo logs --run` also shows what the services did during the run:
@@ -255,7 +262,7 @@ uv run phlo lineage inspect dlt_events --direction downstream
 
 `phlo tables history` lists every version of the table with its time, so a run that failed before its write left nothing there.
 
-`phlo lineage` needs one more package: `uv add phlo-lineage`, then `phlo services restart`. It records what each run reads and writes from then on, so an asset appears after its next run.
+`phlo lineage` needs one more package: `uv add phlo-lineage`, then `phlo services restart`. It records what each run reads and writes from then on, so an asset appears after its next run. [See what a table is built from](see-what-a-table-is-built-from.md) tells you more, including how to set this up on a puddle.
 
 ## 6. Reproduce one partition
 

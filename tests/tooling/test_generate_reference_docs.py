@@ -345,3 +345,21 @@ class DuplicateOwner(BaseSettings):
         if "PHLO_OWNER_FIXTURE" in field["environment_names"]
     ]
     assert declarations == [("DuplicateOwner", "other_flag", True), ("Owner", "flag", False)]
+
+
+def test_helpers_page_shows_a_call_without_types_or_addresses() -> None:
+    data, page = generator.helpers_docs(ROOT)
+
+    assert "- `query_scalar(sql)`: Execute a query expected to return one scalar value." in page
+    assert " at 0x" not in page
+    assert data["helper_count"] == page.count("\n- `")
+
+
+def test_settings_page_lists_what_only_a_container_reads() -> None:
+    data, page = generator.settings_docs(ROOT)
+
+    settings = {item["name"]: item for item in data["service_settings"]}
+    assert settings["KAFKA_CLUSTER_ID"]["service"] == "kafka"
+    assert "| `KAFKA_CLUSTER_ID` | KRaft cluster id" in page
+    # The default of a secret is a placeholder at best, so the page does not show one.
+    assert all(item["default"] is None for item in settings.values() if item["secret"])

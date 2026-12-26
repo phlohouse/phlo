@@ -278,6 +278,7 @@ def apply_sling_connection_env(
 
     Applies auto-discovered Sling connections to ``environ`` (default
     ``os.environ``), preserving existing variables rather than overwriting them,
+    then the addresses that the project's secrets and settings hold for ``names``,
     then the ``connections:`` entries ``names`` mentions, which replace any
     variable of the same name (phlo.yaml is the declaration); returns the
     injected environment variables.
@@ -294,8 +295,38 @@ def apply_sling_connection_env(
     env_vars = export_sling_env(resolve_phlo_connections(names))
     for name, value in env_vars.items():
         target_env.setdefault(name, value)
+    stored = _stored_connections(names, target_env)
+    target_env.update(stored)
     declared = apply_project_connection_env(names, target_env)
-    return {**env_vars, **declared}
+    return {**env_vars, **stored, **declared}
+
+
+def _stored_connections(
+    names: Iterable[str | None], environ: MutableMapping[str, str]
+) -> dict[str, str]:
+    """Connections that ``phlo secrets set NAME`` or ``env:`` in phlo.yaml hold as an address.
+
+    A run gets them with the rest of the project's environment. ``phlo sling`` on the
+    host does not, so Sling would not know the name there.
+    """
+    from phlo.config.env import resolve_project_root
+    from phlo.config.secret_references import SecretReferenceError, project_secret_lookup
+
+    known = {name.upper() for name in environ}
+    lookup = project_secret_lookup(resolve_project_root())
+    stored: dict[str, str] = {}
+    for name in names:
+        if not name or name.upper() in known:
+            continue
+        for spelling in dict.fromkeys((name, name.upper())):
+            try:
+                value = lookup(spelling)
+            except SecretReferenceError as exc:
+                raise PhloConfigError(str(exc)) from exc
+            if value:
+                stored[spelling] = value
+                break
+    return stored
 
 
 def apply_project_connection_env(
