@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from copy import deepcopy
 from subprocess import CompletedProcess
+from types import SimpleNamespace
 
 import pytest
 
 from phlo import installed_packages
 from phlo.cli.commands.services import running
+from phlo.cli.templates import builtin
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 
@@ -47,6 +49,7 @@ def installed_once(monkeypatch: pytest.MonkeyPatch, installed_readings: dict[str
     """
     resolve = ServiceManifestResolver.resolve_plugin_manifests
     scan = installed_packages.installed_packages
+    every = builtin.distributions
 
     def manifests(resolver: ServiceManifestResolver):
         if "manifests" not in installed_readings:
@@ -58,5 +61,12 @@ def installed_once(monkeypatch: pytest.MonkeyPatch, installed_readings: dict[str
             installed_readings["packages"] = scan()
         return dict(installed_readings["packages"])
 
+    def distributions() -> list[SimpleNamespace]:
+        # `phlo init` reads every distribution's metadata to choose a package name.
+        if "names" not in installed_readings:
+            installed_readings["names"] = [SimpleNamespace(name=found.name) for found in every()]
+        return installed_readings["names"]
+
+    monkeypatch.setattr(builtin, "distributions", distributions)
     monkeypatch.setattr(ServiceManifestResolver, "resolve_plugin_manifests", manifests)
     monkeypatch.setattr(installed_packages, "installed_packages", packages)

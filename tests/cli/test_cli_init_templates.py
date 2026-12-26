@@ -26,6 +26,8 @@ from phlo.cli.main import cli
 from phlo.cli.templates.models import TemplateMetadata
 from phlo.cli.templates.registry import TemplateDiscoveryError, get_template, list_templates
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 def test_registry_contains_existing_templates() -> None:
     names = [template.metadata.name for template in list_templates()]
@@ -471,8 +473,10 @@ def test_unknown_template_prints_clean_error(tmp_path) -> None:
 
     assert result.exit_code != 0
     assert "unknown-template" in result.output
-    assert "Available templates:" in result.output
+    offered = result.output.split("Available templates:")[1]
+    assert "minimal" in offered and "csv-batch" in offered
     assert "Traceback" not in result.output
+    assert not (tmp_path / "demo").exists()
 
 
 def test_unknown_template_real_command_has_no_plugin_traceback_noise(tmp_path) -> None:
