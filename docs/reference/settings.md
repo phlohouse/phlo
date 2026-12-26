@@ -170,7 +170,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `PHLO_API_AUDIT_MAX_FILES` | How many full audit files to keep, up to 20. 0 means one file that is never closed. Default: `5`. |
 | `PHLO_API_CORS_ORIGINS` | The websites whose pages may call the API from a browser, separated by commas. * allows any, without sign-in. Default: `http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001,http://localhost:3005,http://127.0.0.1:3005,http://localhost:4000,http://127.0.0.1:4000`. |
 | `PHLO_API_EXTRAS` | Comma-separated API provider extras to install when building; the default gives Observatory the core stack's providers (Dagster, dlt, Iceberg, Nessie, Trino). Set it to an empty value for a minimal image. Default: `dagster,dlt,iceberg,nessie,trino`. |
-| `PHLO_API_HOST` | Hostname Traefik routes to the API (empty means api.<TRAEFIK_DOMAIN>). |
+| `PHLO_API_HOST` | Hostname Traefik routes to the API (empty means `api.` and then `TRAEFIK_DOMAIN`). |
 | `PHLO_API_ON_HOST` | The API runs on the lakehouse's computer itself, not in a container, so it can start phlo's helper. Phlo sets this. Default: `false`. |
 | `PHLO_API_OPERATION_CONTROLS_DB_URL` | PostgreSQL address through which several copies of the API agree on who does what. |
 | `PHLO_API_OPERATION_CONTROLS_NAMESPACE` | A name for the project in that database, the same on every copy of the API. |
@@ -566,7 +566,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 
 | Variable | What it does |
 | --- | --- |
-| `OBSERVATORY_HOST` | Hostname Traefik routes to Observatory (empty means observatory.<TRAEFIK_DOMAIN>). |
+| `OBSERVATORY_HOST` | Hostname Traefik routes to Observatory (empty means `observatory.` and then `TRAEFIK_DOMAIN`). |
 | `OBSERVATORY_PORT` | Observatory UI port. Default: `3001`. |
 
 ## `phlo-observe-plugin`

@@ -5309,7 +5309,7 @@
     },
     {
       "default": "",
-      "description": "Hostname Traefik routes to the API (empty means api.<TRAEFIK_DOMAIN>)",
+      "description": "Hostname Traefik routes to the API (empty means `api.` and then `TRAEFIK_DOMAIN`)",
       "environment_names": [
         "PHLO_API_HOST"
       ],
@@ -6437,7 +6437,7 @@
     },
     {
       "default": "",
-      "description": "Hostname Traefik routes to Observatory (empty means observatory.<TRAEFIK_DOMAIN>)",
+      "description": "Hostname Traefik routes to Observatory (empty means `observatory.` and then `TRAEFIK_DOMAIN`)",
       "environment_names": [
         "OBSERVATORY_HOST"
       ],

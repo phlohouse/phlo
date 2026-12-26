@@ -50,7 +50,7 @@ env_vars:
     description: Observatory UI port
   OBSERVATORY_HOST:
     default: ''
-    description: Hostname Traefik routes to Observatory (empty means observatory.<TRAEFIK_DOMAIN>)
+    description: Hostname Traefik routes to Observatory (empty means `observatory.` and then `TRAEFIK_DOMAIN`)
 
 # Without containers: the built server that ships in the package.
 dev:

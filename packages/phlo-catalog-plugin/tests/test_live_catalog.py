@@ -25,13 +25,15 @@ def _declare(project: LiveProject) -> None:
     """Give the template asset an owner, a pii column and a docstring."""
     path = project.directory / _WORKFLOW
     source = path.read_text(encoding="utf-8")
-    source = source.replace(
-        "    freshness_hours=(1, 24),\n)\n",
-        '    freshness_hours=(1, 24),\n    owner="data-team",\n    pii={"name": "hash"},\n)\n',
-    ).replace(
-        "def csv_events(partition_date: str) -> object:\n",
-        'def csv_events(partition_date: str) -> object:\n    """Demo events from data/events.csv."""\n',
-    )
+    for line, addition in (
+        ('    group="csv",\n', '    owner="data-team",\n    pii={"name": "hash"},\n'),
+        (
+            "def csv_events(partition_date: str) -> object:\n",
+            '    """Demo events from data/events.csv."""\n',
+        ),
+    ):
+        assert source.count(line) == 1, f"the template no longer has {line!r}"
+        source = source.replace(line, line + addition)
     path.write_text(source, encoding="utf-8")
 
 
