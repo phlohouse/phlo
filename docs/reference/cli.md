@@ -5189,7 +5189,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `-v`, `--volumes` | Also delete the services' data volumes. This cannot be undone; asks first. |  |
 | `--yes` | Delete volumes without asking (required with --volumes when not in a terminal). |  |
-| `--native` | Stop native dev services started with `phlo services start --native`. |  |
+| `--native` | Stop only the services that run as processes (`phlo services start --native`). |  |
 | `--profile` `TEXT` | Stop optional profile services. Repeatable. |  |
 | `NAMES` |  |  |
 | `--service` `TEXT` | Stop only specific service(s) (e.g., --service postgres,minio or --service postgres --service minio). Repeatable. |  |
