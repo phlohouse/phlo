@@ -174,6 +174,7 @@ A failed check keeps some of the values that it refused. Observatory and the API
 | Place | What happens |
 | --- | --- |
 | Loads, transforms and quality checks | They read the real values. A table that a model builds is a table of its own, so give it rules too. |
+| A view on Trino | It shows what the person who made it may see. Add `SECURITY INVOKER` to show each reader what they may see. Views on DuckDB always do that. |
 | An error that your own code raises | Whoever may see runs can read it. Leave values out of its text. |
 | `phlo duckdb query` | It reads the real values. |
 | The files themselves, or the Nessie catalogue | Anyone who can open them can read everything. Protect the bucket too. |
