@@ -23,6 +23,7 @@ from phlo.infrastructure.container_backend import (
     wait_for_healthy_services,
 )
 from phlo.infrastructure.utils import stack_name
+from phlo.runs.recorder import Asked
 
 POSTGRES_SERVICE = "postgres"
 _ALL_PROFILES = ("*",)
@@ -245,13 +246,15 @@ class ComposeStack:
         """Stop the named services, leaving their containers and volumes."""
         names = list(services)
         if names:
-            self.run(self.compose_cmd("stop", *names, all_profiles=True))
+            with Asked("stop", names):
+                self.run(self.compose_cmd("stop", *names, all_profiles=True))
 
     def start(self, services: Iterable[str]) -> None:
         """Start existing containers of the named services again, unchanged."""
         names = list(services)
         if names:
-            self.run(self.compose_cmd("start", *names, all_profiles=True), timeout=1200)
+            with Asked("start", names):
+                self.run(self.compose_cmd("start", *names, all_profiles=True), timeout=1200)
 
     def wait_healthy(self, services: Iterable[str], timeout: float) -> list[str]:
         """Wait for the named services; return those not healthy within ``timeout``."""
@@ -270,7 +273,8 @@ class ComposeStack:
         args = ["up", "-d"]
         if wait:
             args.append("--wait")
-        self.run(self.compose_cmd(*args, *names, all_profiles=True), timeout=1800)
+        with Asked("start", names):
+            self.run(self.compose_cmd(*args, *names, all_profiles=True), timeout=1800)
 
     def exec(
         self,
