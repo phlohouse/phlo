@@ -699,6 +699,8 @@ def update_an_older_shop(reader: Reader, repository: Path) -> None:
         older.use_observatory("in an older shop after an update")
     finally:
         older.type("uv run phlo services stop")
+        # The chapters after this are about the checkout as it is.
+        _checkout_as_repository(repository)
 
 
 def _older_phlo_as_repository(folder: Path) -> None:
