@@ -6,9 +6,11 @@ import hashlib
 import io
 import json
 import tarfile
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -26,6 +28,11 @@ _WAL_T2 = "000000020000000000000005"
 @pytest.fixture(autouse=True)
 def _silence_log_router(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(LogRouterHandler, "emit", lambda _self, _record: None)
+
+
+def _clock(monotonic: Callable[[], float] = time.monotonic) -> SimpleNamespace:
+    """A clock for one module that never waits."""
+    return SimpleNamespace(monotonic=monotonic, sleep=lambda _seconds: None)
 
 
 def _base_tar_bytes(
@@ -430,8 +437,7 @@ def test_switch_and_wait_compares_timeline_independent_positions(
     # timeline 2 at position 0005 MUST satisfy it.
     stack.last_archived_sequence = [_WAL_1, "000000020000000000000004", _WAL_T2]
     ticks = iter([0.0, 1.0, 2.0, 3.0, 4.0])
-    monkeypatch.setattr(pitr.time, "monotonic", lambda: next(ticks))
-    monkeypatch.setattr(pitr.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(pitr, "time", _clock(lambda: next(ticks)))
 
     assert pitr.switch_and_wait(stack, "postgres", timeout=10) == _WAL_2
     assert len([s for s in stack.psql_statements if "last_archived_wal" in s]) == 3
@@ -442,8 +448,7 @@ def test_switch_and_wait_raises_on_timeout(tmp_path: Path, monkeypatch: pytest.M
     stack.switched_segment = _WAL_2
     stack.last_archived_sequence = [_WAL_1]
     ticks = iter([0.0, 5.0, 11.0])
-    monkeypatch.setattr(pitr.time, "monotonic", lambda: next(ticks))
-    monkeypatch.setattr(pitr.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(pitr, "time", _clock(lambda: next(ticks)))
 
     with pytest.raises(PitrError, match=f"did not archive WAL segment {_WAL_2}"):
         pitr.switch_and_wait(stack, "postgres", timeout=10)
@@ -555,8 +560,8 @@ def test_restore_to_time_preserves_old_volume_replays_resets_and_restarts(
     stack.volume_users["shop_pgdata"] = ["cid-pg"]
     # First poll: still starting (StackError); second: still in recovery ('t'); third: promoted ('f').
     stack.recovery_responses = [StackError("starting"), "t", "f"]
-    monkeypatch.setattr(recovery.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(pitr.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(recovery, "time", _clock())
+    monkeypatch.setattr(pitr, "time", _clock())
 
     plan = recovery.plan_recovery(tmp_path, "2026-12-08T10:30:00Z", stack=stack)
     result = recovery.restore_to_time(tmp_path, plan, restart=True, stack=stack)
@@ -608,7 +613,7 @@ def test_restore_to_time_without_restart_leaves_stack_stopped(
         tmp_path, "20261208T100000Z-bbbbbb", finished_at="2026-12-08T10:00:00+00:00"
     )
     stack = FakePitrStack(tmp_path, running=running)
-    monkeypatch.setattr(recovery.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(recovery, "time", _clock())
 
     plan = recovery.plan_recovery(tmp_path, "2026-12-08T10:30:00Z", stack=stack)
     result = recovery.restore_to_time(tmp_path, plan, restart=False, stack=stack)
@@ -626,8 +631,8 @@ def test_restore_to_time_stops_and_names_kept_volume_when_wal_ends_early(
     )
     stack = FakePitrStack(tmp_path, running=["postgres", "api"])
     stack.logs_sequence = ["FATAL:  recovery ended before configured recovery target was reached\n"]
-    monkeypatch.setattr(recovery.time, "sleep", lambda _s: None)
-    monkeypatch.setattr(pitr.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(recovery, "time", _clock())
+    monkeypatch.setattr(pitr, "time", _clock())
 
     plan = recovery.plan_recovery(tmp_path, "2026-12-08T10:30:00Z", stack=stack)
     with pytest.raises(PitrError) as exc:
@@ -651,8 +656,7 @@ def test_restore_to_time_stops_and_names_kept_volume_on_promotion_timeout(
     stack = FakePitrStack(tmp_path, running=[])
     stack.recovery_responses = ["t"]
     ticks = iter([0.0, 100.0, 901.0])
-    monkeypatch.setattr(recovery.time, "monotonic", lambda: next(ticks))
-    monkeypatch.setattr(recovery.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(recovery, "time", _clock(lambda: next(ticks)))
 
     plan = recovery.plan_recovery(tmp_path, "2026-12-08T10:30:00Z", stack=stack)
     with pytest.raises(PitrError) as exc:
