@@ -2,19 +2,11 @@ name: Real cloud services
 
 # Moves a small lake to a bucket in Cloudflare R2 and back, with an account
 # that is only for tests. Everything else in CI uses stand-ins, which accept
-# what the real service may refuse. It runs only for a pull request that
-# changes how table files are moved, or on demand. Without the account's
-# keys, as in a fork, it says so and passes.
+# what the real service may refuse. It runs only when a person starts it, on
+# the branch they choose. Without the account's keys it fails.
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/real-services.yml
-      - packages/phlo-ducklake/src/phlo_ducklake/files_move.py
-      - packages/phlo-ducklake/tests/test_files_move.py
-      - src/phlo/storage/buckets.py
-      - src/phlo/storage/files.py
 
 permissions:
   contents: read
@@ -28,38 +20,29 @@ jobs:
     name: real services / Cloudflare R2
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      HAS_KEYS: ${{ secrets.R2_TEST_ACCESS_KEY_ID != '' && secrets.R2_TEST_SECRET_ACCESS_KEY != '' && secrets.R2_TEST_ACCOUNT_ID != '' }}
     steps:
-      - name: Say that there are no keys
-        if: env.HAS_KEYS != 'true'
-        run: echo "::notice::Nothing was tried, because this run has no keys of the R2 test account."
-
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        if: env.HAS_KEYS == 'true'
         with:
           persist-credentials: false
 
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        if: env.HAS_KEYS == 'true'
         with:
           version: "0.14.0"
           enable-cache: true
           cache-suffix: workspace-dev-3.12
 
       - name: Install the workspace
-        if: env.HAS_KEYS == 'true'
         run: |
           uv python install 3.12
           uv sync --python 3.12 --all-packages --locked
 
       - name: Move a lake to R2 and back
-        if: env.HAS_KEYS == 'true'
         env:
           R2_TEST_ACCOUNT_ID: ${{ secrets.R2_TEST_ACCOUNT_ID }}
           R2_TEST_ACCESS_KEY_ID: ${{ secrets.R2_TEST_ACCESS_KEY_ID }}
           R2_TEST_SECRET_ACCESS_KEY: ${{ secrets.R2_TEST_SECRET_ACCESS_KEY }}
           R2_TEST_BUCKET: ${{ vars.R2_TEST_BUCKET || 'phlo-test' }}
         run: >-
+          : "${R2_TEST_ACCESS_KEY_ID:?The secrets of the R2 test account are missing}" &&
           uv run --locked pytest -m integration -p no:cacheprovider -k cloudflare_r2
           packages/phlo-ducklake/tests/test_files_move.py
