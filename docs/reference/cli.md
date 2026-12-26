@@ -418,9 +418,8 @@ Supports `--json`.
 ```text
 Revert previously applied policy changes.
 
-Takes the IDs that phlo authz sync printed, and removes what that sync
-added to each service. The next sync adds it again, unless you also
-change the roles or policies in access/.
+Takes one or more revert IDs from a previous sync operation and
+attempts to undo those changes.
 
 Exit code 0 means revert succeeded. Non-zero means failures occurred.
 ```

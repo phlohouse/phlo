@@ -5,7 +5,6 @@
 - phlo-seaweedfs: SeaweedFS has a minute to finish open writes when it stops
 
 ### Fixed
-- phlo: `phlo authz revert` undoes every change that `phlo authz sync` made, in each service; `phlo authz sync` prints the command to undo it
 - phlo: `phlo services status`, `logs`, `exec` and `stop` work while the secret manager or the age key cannot be reached
 - phlo: `phlo migrate stack` works for a project that keeps its secrets in OpenBao; before, the images of the new stack did not build
 - phlo: a failed or undone `phlo migrate stack` leaves no files of the stack that it did not move to
