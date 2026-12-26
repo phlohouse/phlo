@@ -616,6 +616,17 @@ class Store:
                 .on_conflict_do_update(index_elements=["name"], set_={"value": text})
             )
 
+    def cursor_names(self, prefix: str) -> list[str]:
+        """The names of remembered values that begin with ``prefix``."""
+        query = sa.select(cursors.c.name).where(cursors.c.name.startswith(prefix, autoescape=True))
+        with self._db.connect() as db:
+            return list(db.execute(query).scalars())
+
+    def drop_cursor(self, name: str) -> None:
+        """Forget a value."""
+        with self._db.begin() as db:
+            db.execute(sa.delete(cursors).where(cursors.c.name == name))
+
     # History
 
     def expired(self, days: int) -> list[str]:

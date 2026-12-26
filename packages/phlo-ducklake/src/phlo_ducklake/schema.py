@@ -111,6 +111,45 @@ def duckdb_column_types(schema: pa.Schema) -> list[str]:
     return [str(row[1]) for row in rows]
 
 
+def is_untyped(value: pa.DataType) -> bool:
+    """Whether Arrow does not know the type yet, because every value so far was null."""
+    if pa.types.is_null(value):
+        return True
+    return pa.types.is_nested(value) and any(
+        is_untyped(value.field(index).type) for index in range(value.num_fields)
+    )
+
+
+def without_untyped(schema: pa.Schema) -> pa.Schema:
+    """Leave out the columns that have no type yet: a table would refuse the real type later."""
+    return pa.schema([field for field in schema if not is_untyped(field.type)])
+
+
+def stored_schema(schema: pa.Schema) -> pa.Schema:
+    """The types that a table created from ``schema`` reads back with.
+
+    Raises ValueError for a type that it could be created with but never loaded with.
+    """
+    conn = duckdb.connect(config={"TimeZone": "UTC", "allow_persistent_secrets": False})
+    try:
+        conn.register("empty", schema.empty_table())
+        stored = arrow_table(conn, "SELECT * FROM empty").schema
+    finally:
+        conn.close()
+    for asked, kept in zip(schema, stored, strict=True):
+        if not compatible_type(asked.type, kept.type):
+            raise ValueError(
+                f"DuckLake cannot store column {asked.name!r} of type {asked.type}; "
+                "convert it first, for example to a number or text"
+            )
+    return pa.schema(
+        [
+            pa.field(kept.name, kept.type, nullable=asked.nullable)
+            for asked, kept in zip(schema, stored, strict=True)
+        ]
+    )
+
+
 def create_table_sql(qualified_name: str, schema: pa.Schema) -> str:
     """Return ``CREATE TABLE`` DDL that keeps ``schema``'s nullability."""
     from phlo_ducklake.connection import quote_identifier
@@ -179,11 +218,8 @@ def compatible_type(source: pa.DataType, target: pa.DataType) -> bool:
         return True
     if _is_binary(source) and _is_binary(target):
         return True
-    if pa.types.is_timestamp(source) and pa.types.is_timestamp(target):
-        utc = {"UTC", "+00:00", "Etc/UTC", "Z"}
-        return source.tz == target.tz or (source.tz in utc and target.tz in utc)
-    if pa.types.is_date(source) and pa.types.is_date(target):
-        return True
+    if pa.types.is_temporal(source) and pa.types.is_temporal(target):
+        return _compatible_time(source, target)
     if pa.types.is_decimal(source) and pa.types.is_decimal(target):
         return (
             source.scale <= target.scale
@@ -199,6 +235,15 @@ def compatible_type(source: pa.DataType, target: pa.DataType) -> bool:
     return False
 
 
+def _compatible_time(source: pa.DataType, target: pa.DataType) -> bool:
+    if pa.types.is_timestamp(source) and pa.types.is_timestamp(target):
+        # With a zone, the value is an instant, whichever zone it is shown in.
+        return bool(source.tz) == bool(target.tz)
+    if pa.types.is_time(source) and pa.types.is_time(target):
+        return source.bit_width <= target.bit_width
+    return pa.types.is_date(source) and pa.types.is_date(target)
+
+
 def _is_string(value: pa.DataType) -> bool:
     return (
         pa.types.is_string(value)
@@ -208,7 +253,12 @@ def _is_string(value: pa.DataType) -> bool:
 
 
 def _is_binary(value: pa.DataType) -> bool:
-    return pa.types.is_binary(value) or pa.types.is_large_binary(value)
+    return (
+        pa.types.is_binary(value)
+        or pa.types.is_large_binary(value)
+        or pa.types.is_binary_view(value)
+        or pa.types.is_fixed_size_binary(value)
+    )
 
 
 def _is_list(value: pa.DataType) -> bool:
@@ -227,6 +277,13 @@ def plan_write(
     if len(set(incoming.names)) != len(incoming.names):
         raise ValueError(f"Duplicate source column names for {table_name}")
     extras = [field for field in incoming if field.name not in target.names]
+    spelled = {name.lower(): name for name in target.names}
+    for field in extras:
+        if held := spelled.get(field.name.lower()):
+            raise ValueError(
+                f"Column {field.name!r} is called {held!r} in {table_name}, and names that differ "
+                "only in capitals are one column there; rename it in the source data"
+            )
     if extras and schema_policy == "strict":
         raise ValueError(
             f"Unexpected columns for {table_name}: {[field.name for field in extras]}; "

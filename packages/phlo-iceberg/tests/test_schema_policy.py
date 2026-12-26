@@ -3,6 +3,7 @@
 from decimal import Decimal
 from unittest.mock import MagicMock
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -264,6 +265,8 @@ def test_unsafe_casts_are_not_value_dependent(source, target, values):
         (pa.decimal128(38, 9), [Decimal("19.99"), None], [Decimal("19.99"), None]),
         (pa.int64(), [7, None], [Decimal("7.00"), None]),
         (pa.float64(), [19.99, 0.1 + 0.2, None], [Decimal("19.99"), Decimal("0.30"), None]),
+        (pa.float32(), [19.99, 1234.5, None], [Decimal("19.99"), Decimal("1234.50"), None]),
+        (pa.float16(), [np.float16(0.5), None], [Decimal("0.50"), None]),
     ],
 )
 def test_numbers_fit_a_decimal_that_holds_every_digit(source, values, stored):
@@ -282,6 +285,7 @@ def test_numbers_fit_a_decimal_that_holds_every_digit(source, values, stored):
         (pa.decimal128(38, 9), [Decimal("123456789")]),
         (pa.int64(), [123456789]),
         (pa.float64(), [1.005]),
+        (pa.float32(), [1.005]),
         (pa.float64(), [123456789.0]),
         (pa.float64(), [float("nan")]),
         (pa.string(), ["1.00"]),

@@ -27,6 +27,7 @@ from sqlglot.optimizer.scope import traverse_scope
 
 from phlo.ai_functions.calls import Asked, Call, calls_in, has_call
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
+from phlo.sql_literals import with_exact_decimals
 
 # How many different texts one call can have. Their answers have to fit in one statement.
 MOST_TEXTS = 30_000
@@ -56,7 +57,7 @@ async def put_in_answers(sql: str, *, dialect: str, fetch: Fetch, answer: Answer
     Raises ``ReadOnlyQueryInvalid`` for a call where phlo cannot tell which texts it sees.
     """
     try:
-        statement = sqlglot.parse_one(sql, read=dialect)
+        statement = sqlglot.parse_one(with_exact_decimals(sql, dialect), read=dialect)
     except SqlglotError as exc:
         raise ReadOnlyQueryInvalid(unreadable_sql(exc)) from exc
     if not has_call(statement):

@@ -8,6 +8,8 @@ upgrade:
   label: Nessie
 category: core
 default: true
+# Only the stack's own services talk to it, so --production closes its ports.
+internal: true
 
 image: ghcr.io/projectnessie/nessie:0.108.3@sha256:219709df809fcfac7abe0491b2070c8d56178ed29828fb30968a4365b62bcc8a
 

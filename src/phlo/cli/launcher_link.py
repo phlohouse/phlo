@@ -75,7 +75,11 @@ def linked_process(command: Sequence[str], **popen_kwargs: Any) -> Generator[sub
     an interrupt or error there closes the link, gives the inner command
     ``_UNWIND_SECONDS`` to unwind, then kills it and passes the interrupt on.
     """
-    process = subprocess.Popen(list(command), stdin=subprocess.PIPE, **popen_kwargs)
+    # A session of its own: the terminal sends Ctrl-C to every process of the command, and
+    # would end the outer half at once, before it has shown how the inner one ended.
+    process = subprocess.Popen(
+        list(command), stdin=subprocess.PIPE, start_new_session=True, **popen_kwargs
+    )
     try:
         yield process
         process.wait()
@@ -92,6 +96,11 @@ def linked_process(command: Sequence[str], **popen_kwargs: Any) -> Generator[sub
         _close(process.stdin)
         _close(process.stdout)
         _close(process.stderr)
+
+
+def unlink(process: subprocess.Popen[Any]) -> None:
+    """Have a linked command stop by itself; whoever started it still waits for it."""
+    _close(process.stdin)
 
 
 def run_linked(command: Sequence[str], **popen_kwargs: Any) -> subprocess.CompletedProcess[Any]:

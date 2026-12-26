@@ -164,8 +164,13 @@ def in_catalog(entry: TableAccessPolicy, catalog: str) -> bool:
     return re.fullmatch(_with_branches(entry.catalog), catalog, re.IGNORECASE) is not None
 
 
+def _named(name: str) -> str:
+    """The pattern for one catalog, schema or table. Trino's own names have no capitals."""
+    return re.escape(name.lower())
+
+
 def _with_branches(catalog: str) -> str:
-    return re.escape(catalog) + "(_.*)?"
+    return _named(catalog) + "(_.*)?"
 
 
 def _by_catalog(
@@ -185,7 +190,7 @@ def _by_catalog(
             if entry.catalog is None
             or (in_catalog(entry, name) if branches else entry.catalog.lower() == name)
         ]
-        pattern = _with_branches(names[name]) if branches else re.escape(names[name])
+        pattern = _with_branches(names[name]) if branches else _named(names[name])
         found.append((pattern, here))
     if everywhere := [entry for entry in entries if entry.catalog is None]:
         found.append((".*", everywhere))
@@ -220,7 +225,7 @@ def _reader_rules(access: AccessPolicies, *, changes: bool) -> list[dict[str, An
                 if restriction := combined(applying):
                     rules.extend(_masked_rule(restriction, match, in_views=not changes))
                 else:
-                    name = re.escape(entries[0].table_name)
+                    name = _named(entries[0].table_name)
                     rules.append({**match, "table": rf"{name}(\$.*)?", "privileges": _OWN})
             everything = combined(entries)
             assert everything is not None
@@ -240,7 +245,7 @@ def _reader_match(
         # A view reads its tables as whoever made it, so on the server that
         # people read from, this last rule is for every other user as well.
         user = PEOPLE if changes else ".*"
-    return {"user": user, "catalog": catalog, "schema": re.escape(table.schema_name)}
+    return {"user": user, "catalog": catalog, "schema": _named(table.schema_name)}
 
 
 def _masked_rule(
@@ -254,13 +259,13 @@ def _masked_rule(
     # Hidden metadata tables (``t$files``, ``t$partitions``) carry column
     # statistics of the raw data, so restricted users get none of them.
     rules: list[dict[str, Any]] = [
-        {**match, "table": re.escape(entry.table_name) + r"\$.*", "privileges": []}
+        {**match, "table": _named(entry.table_name) + r"\$.*", "privileges": []}
     ]
     privileges = ["SELECT", "GRANT_SELECT"] if in_views else ["SELECT"]
-    rule: dict[str, Any] = {**match, "table": re.escape(entry.table_name), "privileges": privileges}
+    rule: dict[str, Any] = {**match, "table": _named(entry.table_name), "privileges": privileges}
     if entry.column_masks:
         rule["columns"] = [
-            {"name": column, "mask": mask} for column, mask in entry.column_masks.items()
+            {"name": column.lower(), "mask": mask} for column, mask in entry.column_masks.items()
         ]
     if entry.row_filter is not None:
         rule["filter"] = entry.row_filter
@@ -281,8 +286,8 @@ def render_allow_list_rules(access: AccessPolicies) -> list[dict[str, Any]]:
         for catalog, schema, table in access.allowed_tables(user) or []:
             match = {
                 "user": user_match,
-                "catalog": re.escape(catalog) if catalog else ".*",
-                "schema": re.escape(schema),
+                "catalog": _named(catalog) if catalog else ".*",
+                "schema": _named(schema),
             }
             for entries in _by_table(access):
                 about = [
@@ -303,7 +308,7 @@ def render_allow_list_rules(access: AccessPolicies) -> list[dict[str, Any]]:
                     restriction = combined(here)
                     assert restriction is not None
                     rules.extend(_masked_rule(restriction, {**match, "catalog": where}))
-            pattern = ".*" if table == "*" else re.escape(table) + r"(\$.*)?"
+            pattern = ".*" if table == "*" else _named(table) + r"(\$.*)?"
             rules.append({**match, "table": pattern, "privileges": ["SELECT"]})
         rules.append({"user": user_match, "privileges": []})
     return rules
@@ -318,7 +323,7 @@ def render_table_rules(access: AccessPolicies) -> list[dict[str, Any]]:
     rules = render_allow_list_rules(access)
     for table in _by_table(access):
         for catalog, entries in _by_catalog(table):
-            where = {"catalog": catalog, "schema": re.escape(entries[0].schema_name)}
+            where = {"catalog": catalog, "schema": _named(entries[0].schema_name)}
             by_role = [entry for entry in entries if entry.by_role]
             by_user = [entry for entry in entries if not entry.by_role]
             # Whom an entry about roles spares by name, the others can still limit.

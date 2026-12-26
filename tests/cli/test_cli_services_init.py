@@ -867,8 +867,10 @@ def test_compose_generator_production_profile_hides_core_host_ports_and_requires
                     "MINIO_ROOT_PASSWORD": "${MINIO_ROOT_PASSWORD:-minio123}",
                 },
             },
+            # What a service says of itself, whatever its name.
+            internal=name in ("postgres", "vault"),
         )
-        for name in ("postgres", "minio", "nessie", "trino", "dagster", "phlo-api", "observatory")
+        for name in ("postgres", "vault", "dagster", "phlo-api", "observatory")
     ]
 
     generator = ComposeGenerator(cast(ServiceDiscovery, MinimalFakeDiscovery()))
@@ -880,7 +882,7 @@ def test_compose_generator_production_profile_hides_core_host_ports_and_requires
         )
     )
 
-    for name in ("postgres", "minio", "nessie", "trino", "phlo-api", "observatory"):
+    for name in ("postgres", "vault", "phlo-api", "observatory"):
         assert "ports" not in data["services"][name]
         environment = data["services"][name]["environment"]
         assert (
@@ -899,6 +901,13 @@ def test_compose_generator_production_profile_hides_core_host_ports_and_requires
         )
 
     assert data["services"]["dagster"]["ports"] == ["127.0.0.1:10000:5432"]
+
+
+def test_every_store_of_phlo_stays_inside_a_production_stack() -> None:
+    declared = ServiceDiscovery().discover()
+    internal = {name for name, service in declared.items() if service.internal}
+    assert {"postgres", "minio", "rustfs", "seaweedfs", "clickhouse", "nessie", "trino"} <= internal
+    assert not internal & {"dagster", "phlo-api", "observatory"}
 
 
 def test_compose_generator_development_profile_keeps_core_host_ports(tmp_path) -> None:
@@ -1124,6 +1133,7 @@ def test_production_profile_removes_internal_traefik_labels_but_preserves_other_
                 "phlo.metrics.enabled": "false",
             }
         },
+        internal=True,
     )
     generator = ComposeGenerator(cast(ServiceDiscovery, FakeDiscovery()))
 
@@ -1132,8 +1142,14 @@ def test_production_profile_removes_internal_traefik_labels_but_preserves_other_
     )
     development = yaml.safe_load(generator.generate_compose([service], output_dir=tmp_path))
 
-    assert production["services"]["trino"]["labels"] == {"phlo.metrics.enabled": "false"}
-    assert development["services"]["trino"]["labels"] == service.compose["labels"]
+    assert production["services"]["trino"]["labels"] == {
+        "phlo.metrics.enabled": "false",
+        "phlo.internal": "true",
+    }
+    assert development["services"]["trino"]["labels"] == {
+        **service.compose["labels"],
+        "phlo.internal": "true",
+    }
 
 
 def test_production_profile_renders_bundled_core_without_public_ports_or_credential_defaults(

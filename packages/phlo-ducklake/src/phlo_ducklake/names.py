@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from phlo.exceptions import PhloConfigError
@@ -17,7 +18,7 @@ class TableName:
 
     @classmethod
     def parse(cls, name: str, default_namespace: str) -> TableName:
-        parts = [part for part in name.split(".") if part]
+        parts = _parts(name)
         if len(parts) == 1:
             return cls(default_namespace, parts[0])
         if len(parts) == 2:
@@ -31,4 +32,33 @@ class TableName:
         return ".".join(quote_identifier(part) for part in (catalog, self.namespace, self.table))
 
     def __str__(self) -> str:
-        return f"{self.namespace}.{self.table}"
+        return f"{_written(self.namespace)}.{_written(self.table)}"
+
+
+_PART = re.compile(r'"((?:[^"]|"")+)"|([^".]+)')
+
+
+def _parts(name: str) -> list[str]:
+    """The parts of a dotted name; one in double quotes can have dots itself."""
+    if '"' not in name:
+        return [part for part in name.split(".") if part]
+    parts: list[str] = []
+    at = 0
+    while found := _PART.match(name, at):
+        quoted, plain = found.groups()
+        parts.append(quoted.replace('""', '"') if quoted else plain)
+        at = found.end()
+        if name[at : at + 1] != ".":
+            break
+        at += 1
+    if at != len(name) or name.endswith("."):
+        raise PhloConfigError(
+            message=f"Invalid table name {name!r}",
+            suggestions=['Write a part that has a dot or a quote as "a.b"'],
+        )
+    return parts
+
+
+def _written(part: str) -> str:
+    """``part`` as :meth:`TableName.parse` reads it back."""
+    return quote_identifier(part) if "." in part or '"' in part else part

@@ -56,9 +56,17 @@ class ClickHouseSettings(BaseConfig):
             self.clickhouse_host,
             self.clickhouse_http_port,
             port_env_var="CLICKHOUSE_HTTP_PORT",
+            service=("clickhouse", 8123),
         )
         object.__setattr__(self, "clickhouse_host", host)
         object.__setattr__(self, "clickhouse_http_port", port)
+        _, native_port = resolve_host(
+            self.clickhouse_host,
+            self.clickhouse_native_port,
+            port_env_var="CLICKHOUSE_NATIVE_PORT",
+            service=("clickhouse", 9000),
+        )
+        object.__setattr__(self, "clickhouse_native_port", native_port)
 
     def clickhouse_http_endpoint(self) -> str:
         """Return the "host:port" endpoint for the HTTP interface.

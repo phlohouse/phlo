@@ -45,7 +45,12 @@ class PolarisSettings(BaseConfig):
     )
 
     def model_post_init(self, __context: Any) -> None:
-        host, port = resolve_host(self.polaris_host, self.polaris_port, port_env_var="POLARIS_PORT")
+        host, port = resolve_host(
+            self.polaris_host,
+            self.polaris_port,
+            port_env_var="POLARIS_PORT",
+            service=("polaris", 8181),
+        )
         object.__setattr__(self, "polaris_host", host)
         object.__setattr__(self, "polaris_port", port)
 

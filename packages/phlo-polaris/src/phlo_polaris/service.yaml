@@ -2,6 +2,8 @@ name: polaris
 description: Keeps track of the tables (Apache Polaris)
 category: catalog
 default: false
+# Only the stack's own services talk to it, so --production closes its ports.
+internal: true
 
 image: apache/polaris:1.7.0@sha256:3495f67f38cca33892a045f7dd3f46eb52387f0fd52d4145538a772fd8aedad7
 

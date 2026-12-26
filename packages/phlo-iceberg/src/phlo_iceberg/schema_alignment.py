@@ -77,10 +77,10 @@ def _compatible_type(source: pa.DataType, target: pa.DataType) -> bool:
     return pa.types.is_decimal(source) and pa.types.is_decimal(target)
 
 
-# A float is the nearest double to a decimal, so a tiny difference from the
-# decimal it is stored as is that rounding, and not a digit that gets lost.
+# A float is the nearest one of its width to a decimal, so a tiny difference from
+# the decimal it is stored as is that rounding, and not a digit that gets lost.
 _FLOAT_NOISE = 5e-10
-_RELATIVE_FLOAT_NOISE = 1e-15
+_RELATIVE_FLOAT_NOISE = {16: 1e-3, 32: 1.2e-7, 64: 1e-15}
 
 
 def _number_to_decimal(column: pa.ChunkedArray, target: pa.DataType) -> pa.ChunkedArray:
@@ -88,11 +88,11 @@ def _number_to_decimal(column: pa.ChunkedArray, target: pa.DataType) -> pa.Chunk
     if not pa.types.is_floating(column.type):
         # Arrow asks for room for the widest integer, so go through a wide decimal.
         return column.cast(pa.decimal256(76, target.scale)).cast(target, safe=True)
+    noise = _RELATIVE_FLOAT_NOISE[column.type.bit_width]
+    column = column.cast(pa.float64())
     stored = column.cast(target)
     error = _compute("abs", _compute("subtract", stored.cast(pa.float64()), column))
-    allowed = _compute(
-        "add", _compute("multiply", _compute("abs", column), _RELATIVE_FLOAT_NOISE), _FLOAT_NOISE
-    )
+    allowed = _compute("add", _compute("multiply", _compute("abs", column), noise), _FLOAT_NOISE)
     lost = column.filter(_compute("greater", error, allowed))
     if len(lost):
         raise pa.ArrowInvalid(f"{lost[0]} does not fit {target} without losing digits")

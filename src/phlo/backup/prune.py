@@ -5,7 +5,8 @@ younger than ``keep_days``. Whatever the rules say, pruning never deletes the
 newest whole set, a set whose manifest cannot be read, or a set an upgrade
 journal names (``phlo upgrade rollback`` restores it). A set found damaged
 counts for no rule but its age, and the newest one kept is read back before
-anything is deleted. In a bucket, only this project's own sets are looked at. After local sets go,
+anything is deleted. In a bucket, only this project's own sets are looked at, and
+the newest one kept must have all its files, in full size. After local sets go,
 archived WAL older than the oldest kept base backup is removed, since nothing
 can replay it any more.
 """
@@ -150,6 +151,40 @@ def oldest_needed_wal(project_dir: Path, kept: Iterable[str]) -> dict[str, str]:
     return oldest
 
 
+def _plan_checked(
+    rows: list[dict[str, Any]],
+    policy: BackupRetentionConfig,
+    protected: dict[str, str],
+    is_whole: Callable[[dict[str, Any]], bool] | None,
+    progress: Progress,
+) -> PrunePlan:
+    """Plan ``rows``, checking the newest set that stays with ``is_whole``.
+
+    A set can go bad after its last check, and the ones before it are then all
+    there is. So before anything goes, the newest set that stays is read once
+    more, and when it is damaged the plan is made again without it.
+    """
+    while True:
+        planned = plan(rows, policy, protected=protected)
+        newest = next(
+            (
+                row
+                for row in rows
+                if row.get("readable")
+                and not row.get("damaged")
+                and str(row["backup_id"]) in planned.keep
+            ),
+            None,
+        )
+        if is_whole is None or not planned.delete or newest is None:
+            return planned
+        progress(f"Checking backup {newest['backup_id']} before older ones go")
+        if is_whole(newest):
+            return planned
+        newest["damaged"] = True
+        progress(f"Backup {newest['backup_id']} is damaged and does not count as one to keep")
+
+
 def _plan_local(
     project_dir: Path,
     policy: BackupRetentionConfig,
@@ -158,37 +193,22 @@ def _plan_local(
     read_back: bool,
     progress: Progress,
 ) -> PrunePlan:
-    """Plan the local sets by what is known of each; ``read_back`` checks the newest kept.
-
-    A set can go bad after its last check, and the ones before it are then all
-    there is. So before anything goes, the newest set that stays is read once
-    more, and when it is damaged the plan is made again without it.
-    """
+    """Plan the local sets by what is known of each; ``read_back`` checks the newest kept."""
     from phlo.backup.checks import check_backup, read_checks
     from phlo.backup.engine import list_backups
 
-    rows = list_backups(project_dir)
-    while True:
-        checks = read_checks(project_dir)
-        for row in rows:
-            row["damaged"] = checks.get(str(row["backup_id"]), {}).get("ok") is False
-        planned = plan(rows, policy, protected=protected)
-        newest = next(
-            (
-                row
-                for row in rows
-                if row.get("readable")
-                and not row["damaged"]
-                and str(row["backup_id"]) in planned.keep
-            ),
-            None,
-        )
-        if not read_back or not planned.delete or newest is None:
-            return planned
-        progress(f"Checking backup {newest['backup_id']} before older ones go")
-        if check_backup(project_dir, Path(newest["path"])).ok:
-            return planned
-        progress(f"Backup {newest['backup_id']} is damaged and does not count as one to keep")
+    checks = read_checks(project_dir)
+    rows = []
+    for row in list_backups(project_dir):
+        # Checks and deletions go by folder. A copied or renamed one still holds the old id.
+        name = Path(row["path"]).name
+        damaged = name != row["backup_id"] or checks.get(name, {}).get("ok") is False
+        rows.append({**row, "backup_id": name, "damaged": damaged})
+
+    def is_whole(row: dict[str, Any]) -> bool:
+        return check_backup(project_dir, Path(row["path"])).ok
+
+    return _plan_checked(rows, policy, protected, is_whole if read_back else None, progress)
 
 
 def prune(
@@ -212,7 +232,11 @@ def prune(
     result: dict[str, Any] = {"applied": apply, "local": local.to_dict()}
     if store is not None:
         own = [row for row in store.list_backups() if row.get("own")]
-        remote = plan(own, policy, protected=protected)
+
+        def is_whole(row: dict[str, Any]) -> bool:
+            return not store.missing_files(str(row["backup_id"]))
+
+        remote = _plan_checked(own, policy, protected, is_whole if apply else None, progress)
         result["remote"] = {**remote.to_dict(), "locked": {}}
     if not apply:
         return result

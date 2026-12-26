@@ -8,6 +8,8 @@ upgrade:
   label: RustFS
 category: core
 default: false
+# Only the stack's own services talk to it, so --production closes its ports.
+internal: true
 
 depends_on:
   - rustfs-volume-setup

@@ -38,7 +38,7 @@ def load_table_schema(
         _resolve_table_uri(table_name),
         storage_options=_default_storage_options(storage_options),
     )
-    return table.schema().to_pyarrow()
+    return pa.schema(table.schema().to_arrow())
 
 
 def identity_partition(*columns: str) -> list[str]:

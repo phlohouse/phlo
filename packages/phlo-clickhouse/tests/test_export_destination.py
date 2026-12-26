@@ -14,13 +14,11 @@ from phlo.capabilities.export_destinations import (
     ExportTarget,
 )
 
+from phlo_clickhouse.columns import clickhouse_type, insert_ready, quote_identifier
 from phlo_clickhouse.export_destination import (
     ClickHouseTableDestination,
-    _clickhouse_type,
     _database,
-    _insert_ready,
     _location,
-    _quote,
 )
 from phlo_clickhouse.plugin import ClickHouseResourceProvider
 
@@ -50,10 +48,10 @@ def test_provider_registers_the_table_destination() -> None:
     ],
 )
 def test_arrow_types_map_to_clickhouse(data_type: pa.DataType, expected: str) -> None:
-    assert _clickhouse_type(data_type) == expected
+    assert clickhouse_type(data_type) == expected
 
 
-def test_insert_ready_flattens_nested_and_normalises_timestamps() -> None:
+def testinsert_ready_flattens_nested_and_normalises_timestamps() -> None:
     table = pa.table(
         {
             "tags": pa.array([["a"], None], pa.list_(pa.string())),
@@ -62,7 +60,7 @@ def test_insert_ready_flattens_nested_and_normalises_timestamps() -> None:
             "span": pa.array([1, None], pa.duration("s")),
         }
     )
-    ready = _insert_ready(table)
+    ready = insert_ready(table)
     assert ready.column("tags").to_pylist() == ['["a"]', None]
     assert ready.schema.field("seen").type == pa.timestamp("us")
     assert ready.schema.field("colour").type == pa.string()
@@ -77,7 +75,7 @@ def test_check_and_names() -> None:
         destination.check(ExportTarget("c", "clickhouse://u@h/db", options={"schema": "x"}))
     destination.check(ExportTarget("c", "clickhouse://u@h/db", options={"password": "p"}))
     assert _database(ExportTarget("c", "clickhouse://u@h")) == "default"
-    assert _quote("we`ird") == "`we\\`ird`"
+    assert quote_identifier("we`ird") == "`we\\`ird`"
     assert _location(ExportTarget("c", "clickhouses://u@h:8443/acme"), "acme") == (
         "clickhouses://h:8443/acme"
     )

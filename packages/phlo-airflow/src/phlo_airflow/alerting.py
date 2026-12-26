@@ -20,6 +20,7 @@ from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 
+_CANCELLED = "phlo_cancelled"
 _ERROR_LIMIT = 1500
 _MATERIALIZED_PREFIX = "phlo_materialized__"
 _WATCH_PREFIX = "phlo_watch_cursor__"
@@ -55,10 +56,11 @@ def run_failed_event(context: Mapping[str, Any]) -> AlertEvent:
     is_check = task_id.startswith("check__")
     subject = dag_id
     if is_check:
+        shown = getattr(context.get("task"), "task_display_name", None) or task_id
         return AlertEvent(
             kind="check_failed",
             key=f"check:{dag_id}:{run_id}:{task_id}",
-            title=f"Quality check failed: {dag_id} / {task_id.removeprefix('check__')}",
+            title=f"Quality check failed: {shown}",
             message=(error[:_ERROR_LIMIT] + "\n" if error else "")
             + f"Run id: {run_id}. Open it in Airflow to see the full logs.",
             severity="error",
@@ -79,8 +81,16 @@ def run_failed_event(context: Mapping[str, Any]) -> AlertEvent:
     )
 
 
+def mark_cancelled(stopped: BaseException) -> None:
+    """Remember that a task ended because someone cancelled its run."""
+    vars(stopped)[_CANCELLED] = True
+
+
 def task_failed(context: Mapping[str, Any]) -> None:
     """Airflow ``on_failure_callback`` for phlo tasks."""
+    error = context.get("exception")
+    if isinstance(error, BaseException) and vars(error).get(_CANCELLED):
+        return
     send([run_failed_event(context)])
 
 

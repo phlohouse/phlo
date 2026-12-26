@@ -102,6 +102,16 @@ def test_service_names_are_never_rewritten_inside_a_container(monkeypatch) -> No
     assert resolve_url("https://nessie:19120/api/v2") == "https://nessie:19120/api/v2"
 
 
+def test_a_container_reaches_a_service_on_the_port_it_listens_on(monkeypatch) -> None:
+    """The project's environment holds the published port, which is another one in the network."""
+    monkeypatch.setattr(network, "inside_container", lambda: True)
+    service = ("minio", 9000)
+    assert resolve_host("minio", 10001, service=service) == ("minio", 9000)
+    assert resolve_host("s3.example.org", 10001, service=service) == ("s3.example.org", 10001)
+    monkeypatch.setattr(network, "inside_container", lambda: False)
+    assert resolve_host("localhost", 10001, service=service) == ("localhost", 10001)
+
+
 def test_inside_container_reads_runtime_markers(tmp_path, monkeypatch) -> None:
     marker = tmp_path / ".dockerenv"
     monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)

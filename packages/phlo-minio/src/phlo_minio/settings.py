@@ -85,7 +85,10 @@ class MinioSettings(BaseConfig):
                 'localhost'
         """
         host, port = resolve_host(
-            self.minio_host, self.minio_api_port, port_env_var="MINIO_API_PORT"
+            self.minio_host,
+            self.minio_api_port,
+            port_env_var="MINIO_API_PORT",
+            service=("minio", 9000),
         )
         object.__setattr__(self, "minio_host", host)
         object.__setattr__(self, "minio_api_port", port)

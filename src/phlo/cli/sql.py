@@ -27,22 +27,28 @@ _MUTATING_SQL_VERBS = frozenset(
         "ALTER",
         "ATTACH",
         "CALL",
+        "COMMENT",
+        "COPY",
         "CREATE",
         "DELETE",
+        "DENY",
         "DETACH",
         "DROP",
         "EXCHANGE",
         "EXECUTE",
         "GRANT",
         "INSERT",
+        "IMPORT",
         "KILL",
         "MERGE",
         "OPTIMIZE",
+        "REFRESH",
         "RENAME",
         "REPLACE",
         "REVOKE",
         "SYSTEM",
         "TRUNCATE",
+        "UNDROP",
         "UPDATE",
     }
 )
@@ -111,6 +117,17 @@ def strip_sql_literals_and_comments(sql: str) -> str:
     return "".join(out)
 
 
+# EXPLAIN ANALYZE runs the statement that it explains. Postgres and DuckDB also take it
+# in brackets: EXPLAIN (ANALYZE, VERBOSE).
+_EXPLAIN_ANALYZE_PATTERN = re.compile(r"\s*EXPLAIN\s*(?:\([^)]*\bANALY[SZ]E\b|ANALY[SZ]E\b)")
+
+
+def runs_what_it_explains(sql: str) -> bool:
+    """Whether ``sql`` is an ``EXPLAIN ANALYZE``, which runs its statement."""
+    cleaned = strip_sql_literals_and_comments(sql).upper()
+    return _EXPLAIN_ANALYZE_PATTERN.match(cleaned) is not None
+
+
 def _first_sql_verb_from_cleaned(sql: str) -> str:
     stripped = _LEADING_COMMENT_PATTERN.sub("", sql)
     match = re.match(r"([A-Za-z_]+)", stripped)
@@ -129,6 +146,7 @@ def is_mutating_sql(sql: str) -> bool:
         verb = _first_sql_verb_from_cleaned(statement)
         if verb in _MUTATING_SQL_VERBS:
             return True
-        if verb == "WITH" and _MUTATING_SQL_PATTERN.search(statement.upper()):
+        holds_another = verb == "WITH" or runs_what_it_explains(statement)
+        if holds_another and _MUTATING_SQL_PATTERN.search(statement.upper()):
             return True
     return False
