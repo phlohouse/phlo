@@ -46,6 +46,20 @@ def _dagster_operations() -> OrchestratorLauncherProvider:
         raise ImportError(str(exc)) from exc
 
 
+def _launcher() -> OrchestratorLauncherProvider:
+    """The orchestrator that is about to start or stop a run.
+
+    Without one nothing was started, so the refusal must not lock the target the way
+    an unknown outcome does.
+    """
+    from phlo_api.api.operation_controls import MutationDeferred
+
+    try:
+        return _dagster_operations()
+    except ImportError as exc:
+        raise MutationDeferred(status_code=503, detail=str(exc)) from exc
+
+
 _RELOAD = """
 mutation Reload($name: String!) {
     reloadRepositoryLocation(repositoryLocationName: $name) {
@@ -658,7 +672,7 @@ async def materialize_asset(
                 details={"op_names": op_names},
             )
 
-        result = await _dagster_operations().launch_materialize(
+        result = await _launcher().launch_materialize(
             dagster_url=resolve_dagster_url(),
             asset_key_path=asset_key_path,
             job_name=payload.job_name,
@@ -889,7 +903,7 @@ async def retry_run(
                 details={"run_status": run_status},
             )
 
-        result = await _dagster_operations().launch_retry(
+        result = await _launcher().launch_retry(
             dagster_url=resolve_dagster_url(),
             run_id=run_id,
             strategy=payload.strategy,
@@ -918,7 +932,7 @@ async def cancel_run(
     payload: CancelRunRequest,
 ) -> DagsterOperationResponse | dict[str, str]:
     """Request cancellation for a Dagster run."""
-    result = await _dagster_operations().terminate(
+    result = await _launcher().terminate(
         dagster_url=resolve_dagster_url(),
         run_id=run_id,
         reason=payload.reason,
@@ -970,7 +984,7 @@ async def backfill_asset(
             details={"partitions": partition_keys, "partition_count": len(partition_keys)},
         )
 
-    result = await _dagster_operations().launch_backfill(
+    result = await _launcher().launch_backfill(
         dagster_url=resolve_dagster_url(),
         asset_key_path=asset_key_path,
         partition_set_name=payload.partition_set_name,

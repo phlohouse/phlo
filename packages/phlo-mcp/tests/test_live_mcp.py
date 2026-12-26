@@ -170,7 +170,9 @@ def test_an_agent_runs_an_asset_without_a_token(project: LiveProject) -> None:
     asked = {"env": ENVIRONMENT, "asset_key_path": "dlt_events", "partition_key": "2025-01-16"}
     checked = _change(project, "materialize_asset", **asked)
     assert checked["result"]["status"] == "DRY_RUN"
-    run = _change(project, "materialize_asset", **asked, dry_run=False)["result"]["run_id"]
+    started = _change(project, "materialize_asset", **asked, dry_run=False)
+    assert "result" in started, started
+    run = started["result"]["run_id"]
 
     def finished() -> bool:
         found = _call(project, "get_run", {"env": ENVIRONMENT, "run_id": run})["payload"]
