@@ -1491,9 +1491,10 @@ def test_sqlite_migration_is_versioned_and_idempotent() -> None:
 
 def test_first_loads_at_once_can_all_open_a_new_store(tmp_path) -> None:
     database = tmp_path / "run-evidence.sqlite"
-    together = threading.Barrier(8)
+    together = threading.Barrier(8, timeout=30)
 
     def opened(_: int) -> int:
+        together.wait()
         store = SQLiteRunEvidenceStore(database)
         together.wait()
         store._initialize_schema()

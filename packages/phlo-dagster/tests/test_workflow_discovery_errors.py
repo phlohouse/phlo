@@ -11,9 +11,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import dagster as dg
 import pytest
 from phlo.exceptions import PhloDiscoveryError
 
+from phlo_dagster.adapter import DagsterOrchestratorAdapter
 from phlo_dagster.framework.discovery import discover_user_workflows
 
 
@@ -89,3 +91,29 @@ def test_build_definitions_surfaces_workflow_discovery_errors() -> None:
         pytest.raises(PhloDiscoveryError, match="workflows.broken"),
     ):
         definitions.build_definitions(workflows_path="workflows")
+
+
+def test_a_relative_workflows_folder_counts_from_the_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, isolated_workflow_modules: None
+) -> None:
+    """A command in a container starts in a folder of the image, not in the project."""
+    from phlo_dagster.framework import definitions
+
+    project, elsewhere = tmp_path / "project", tmp_path / "elsewhere"
+    (project / "workflows").mkdir(parents=True)
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(project))
+    monkeypatch.setenv("PHLO_WORKFLOWS_PATH", "workflows")
+
+    with (
+        patch("phlo_dagster.framework.discovery.import_workflow_modules", return_value=[]) as load,
+        patch(
+            "phlo_dagster.framework.assembly.build_workflow_definitions",
+            return_value=dg.Definitions(),
+        ),
+    ):
+        DagsterOrchestratorAdapter().load_user_workflows()
+        definitions.build_definitions()
+
+    assert [call.args[0] for call in load.call_args_list] == [project / "workflows"] * 2
