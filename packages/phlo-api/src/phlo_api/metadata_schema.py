@@ -25,6 +25,7 @@ API = SchemaComponent(
         ),
         sql_step(__file__, 6, "005_query_as_typed.sql", name="query_as_typed"),
         sql_step(__file__, 7, "006_people.sql", name="people"),
+        sql_step(__file__, 8, "007_failed_load_read.sql", name="failed_load_read"),
     ),
 )
 

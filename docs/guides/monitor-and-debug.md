@@ -358,6 +358,17 @@ A terminal is a real shell of the person who started Phlo, and it can do everyth
 
 It needs macOS or Linux, and the helper.
 
+## See failed loads behind the bell
+
+In [Observatory](set-up-observatory-locally.md), the bell at the top of the menu has a red dot when a load failed that you have not read about. Click it for the list. **See what to check** opens the page with the cause, the tables it holds up and a button to run them again.
+
+- Everything that fails for one reason is one entry, also when a source that is down stops 40 tables.
+- **For you** has the loads of the tables that you own, and of those that nobody owns. If you own no table, it has all of them. If you chose your teams on **Home**, it has those of your teams and your own.
+- Once you marked an entry as read, it stays read while the load keeps failing for the same reason. It is unread again when the load worked in between, or after a week of failing.
+- When the tables load again, the entry says so and the dot goes away by itself.
+
+The list goes back 7 days. To hear of a failure outside Observatory, [send alerts](send-alerts.md).
+
 ## Common problems
 
 | You see | Do this |
