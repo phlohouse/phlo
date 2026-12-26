@@ -106,9 +106,13 @@ class TransformationProviderPlugin(Plugin, ABC):
     def get_model_folders(self, project: Path) -> list[Path]:
         """Return the folders of ``project`` that hold its models' SQL and descriptions.
 
-        A change made in Observatory can only write there (``phlo.changes``).
+        A change made in Observatory can only write there (``phlo.changes``). A folder that
+        is not there yet is one where the first model may go.
         """
         return []
+
+    def before_models(self, project: Path, paths: list[str]) -> None:
+        """Make what the first model needs, before a change writes ``paths`` into ``project``."""
 
     def is_working_table(self, table: str) -> bool:
         """Return whether ``table`` (``schema.table``) is one that a build makes and drops again.

@@ -57,14 +57,6 @@ class ModelPromotion(Protocol):
         """One or two sentences on how the query is rewritten, shown before writing."""
         ...
 
-    def prepare(self, project: Path) -> None:
-        """Give the project what its first model needs, such as an empty models project.
-
-        Called once a planned model is about to be kept. Does nothing when it is all
-        there, and raises :class:`ModelPromotionInvalid` when the project cannot take one.
-        """
-        ...
-
     def plan(
         self,
         project: Path,

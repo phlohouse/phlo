@@ -86,15 +86,21 @@ def test_refusals(project: Path) -> None:
 
 
 def test_the_first_model_starts_a_dbt_project(tmp_path: Path) -> None:
-    promotion = DbtModelPromotion()
-    assert _plan(tmp_path)[0].path.startswith("workflows/transforms/dbt/models/queries/")
+    (tmp_path / "phlo.yaml").write_text("name: my-lake\n")
+    provider = DbtTransformationProvider()
+    paths = [file.path for file in _plan(tmp_path)]
+    assert provider.get_model_folders(tmp_path) == [tmp_path / "workflows/transforms/dbt/models"]
     assert not (tmp_path / "workflows").exists()
 
-    promotion.prepare(tmp_path)
+    provider.before_models(tmp_path, ["transforms/gold/other.sql"])
+    assert not (tmp_path / "workflows").exists()
+    provider.before_models(tmp_path, paths)
     made = tmp_path / "workflows/transforms/dbt/dbt_project.yml"
+    assert "name: my_lake" in made.read_text()
     assert (made.parent / "models").is_dir()
+
     made.write_text("name: mine\n")
-    promotion.prepare(tmp_path)
+    provider.before_models(tmp_path, paths)
     assert made.read_text() == "name: mine\n"
 
 
@@ -103,8 +109,7 @@ def test_a_dbt_project_in_another_place_gets_no_second_one_beside_it(tmp_path: P
     other.mkdir(parents=True)
     (other / "dbt_project.yml").write_text("name: shop\n")
     with pytest.raises(ModelPromotionInvalid, match="workflows/shop/transforms/dbt"):
-        DbtModelPromotion().prepare(tmp_path)
-    assert not (tmp_path / "workflows/transforms").exists()
+        _plan(tmp_path)
 
 
 def test_only_tables_of_the_lakehouse_become_refs(project: Path) -> None:

@@ -26,7 +26,6 @@ from phlo.capabilities.model_promotion import (
     PromotedFile,
 )
 from phlo.capabilities.read_only_query import unreadable_sql
-from phlo.config.project import get_project_name_from_config
 from phlo.sql_changes import is_cte
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
@@ -163,20 +162,6 @@ class DbtModelPromotion:
         "built again when they change."
     )
 
-    def prepare(self, project: Path) -> None:
-        """Start an empty dbt project when the project has none."""
-        from phlo_dbt.discovery import find_dbt_projects
-        from phlo_dbt.scaffold import start_dbt_project
-
-        if (project / DBT_ROOT / "dbt_project.yml").is_file():
-            return
-        if elsewhere := find_dbt_projects(project):
-            raise ModelPromotionInvalid(
-                f"This project's dbt project is in {elsewhere[0].relative_to(project)}. "
-                f"phlo adds a new model only to one in {DBT_ROOT}."
-            )
-        start_dbt_project(project, get_project_name_from_config(project) or project.name)
-
     def plan(
         self,
         project: Path,
@@ -192,6 +177,15 @@ class DbtModelPromotion:
         """Return the model and its description; raise when it cannot be promoted."""
         if not _MODEL.fullmatch(model):
             raise ModelPromotionInvalid("Model names use lowercase letters, digits and '_'.")
+        if not (project / DBT_ROOT / "dbt_project.yml").is_file():
+            from phlo_dbt.discovery import find_dbt_projects
+
+            # Without any, the first model starts one where it is written.
+            if elsewhere := find_dbt_projects(project):
+                raise ModelPromotionInvalid(
+                    f"This project's dbt project is in {elsewhere[0].relative_to(project)}. "
+                    f"phlo adds new models only to one in {DBT_ROOT}."
+                )
         if model in _models(project) and not (project / NEW_MODELS / f"{model}.sql").exists():
             raise ModelPromotionConflict(f"The project already has a dbt model called {model}.")
         body, declared = render_model(project, model, sql, catalog, dialect)

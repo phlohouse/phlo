@@ -65,6 +65,8 @@ export const Route = createFileRoute('/_app/')({
   validateSearch: z.object({
     /** What is beside the list, such as service:trino. */
     pick: z.string().optional().catch(undefined),
+    /** Opens what turns alerts on, for a link that sends someone here to do it. */
+    ask: z.literal('alerts').optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   // Everything else on this page is what the menu's numbers are made of too.
@@ -245,7 +247,7 @@ function Home({
   canAsk: boolean
 }) {
   const { approvals, upcoming, seen, host } = Route.useLoaderData()
-  const { pick } = Route.useSearch()
+  const { pick, ask } = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
   const now = activity.observed_at
@@ -459,6 +461,7 @@ function Home({
               tables={activity.tables}
               teams={teams.shown}
               helperRuns={host?.helper.running ?? false}
+              askAlerts={ask === 'alerts'}
             />
             <ComingUp env={env} upcoming={upcoming} zone={zone} />
             <OnPhones>

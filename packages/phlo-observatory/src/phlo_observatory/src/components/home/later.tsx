@@ -92,6 +92,7 @@ export function Later({
   tables,
   teams,
   helperRuns,
+  askAlerts,
 }: {
   env: Env
   view: HomeView
@@ -99,8 +100,10 @@ export function Later({
   /** Null for everyone's. What is about the whole project is left out for some teams. */
   teams: Array<string> | null
   helperRuns: boolean
+  /** Whether a link led here to turn alerts on. */
+  askAlerts: boolean
 }) {
-  const [asking, setAsking] = React.useState(false)
+  const [asking, setAsking] = React.useState(askAlerts)
   const { quiet, unsaved } = useUnguarded(env)
   const items = tablesToSee(env, view, tables, teams)
   if (unsaved && !teams)

@@ -309,15 +309,35 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         return build_views
 
     def get_model_folders(self, project: Path) -> list[Path]:
-        """Return the model folders of every dbt project that is in use."""
-        from phlo_dbt.discovery import model_folders
+        """Return the model folders of every dbt project that is in use.
+
+        Without any dbt project, the folder where the first model starts one.
+        """
+        from phlo_dbt.discovery import find_dbt_projects, model_folders
+        from phlo_dbt.scaffold import DBT_ROOT
         from phlo_dbt.settings import get_settings
 
-        return [
+        settings = get_settings(project)
+        folders = [
             folder
-            for dbt_project in get_settings(project).dbt_project_paths
+            for dbt_project in settings.dbt_project_paths
             for folder in model_folders(dbt_project)
         ]
+        chosen = settings.dbt_project_dirs or settings.dbt_project_dir != DBT_ROOT
+        if folders or chosen or find_dbt_projects(project):
+            return folders
+        return [project / DBT_ROOT / "models"]
+
+    def before_models(self, project: Path, paths: list[str]) -> None:
+        """Start an empty dbt project for its first model."""
+        from phlo.config.project import get_project_name_from_config
+
+        from phlo_dbt.scaffold import DBT_ROOT, start_dbt_project
+
+        if (project / DBT_ROOT / "dbt_project.yml").is_file():
+            return
+        if any(Path(path).is_relative_to(DBT_ROOT) for path in paths):
+            start_dbt_project(project, get_project_name_from_config(project) or project.name)
 
     def is_working_table(self, table: str) -> bool:
         """Return whether dbt named ``table`` itself, as it does while it builds a model."""

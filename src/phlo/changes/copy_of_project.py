@@ -9,7 +9,7 @@ import tempfile
 from collections.abc import Generator, Mapping
 from pathlib import Path
 
-from phlo.changes.model_files import checked_path
+from phlo.changes.model_files import checked_path, prepare
 from phlo.changes.records import Change
 
 _LEFT_BEHIND = shutil.ignore_patterns("__pycache__", ".git", "node_modules", ".venv")
@@ -33,6 +33,7 @@ def with_change(root: Path, change: Change) -> Generator[Path]:
                 shutil.copytree(entry, scratch / entry.name, symlinks=True, ignore=_LEFT_BEHIND)
             else:
                 (scratch / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+        prepare(scratch, [file.path for file in change.files])
         for file in change.files:
             target = scratch / file.path
             target.parent.mkdir(parents=True, exist_ok=True)

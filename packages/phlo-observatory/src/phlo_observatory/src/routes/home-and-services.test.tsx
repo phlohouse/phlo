@@ -376,6 +376,16 @@ describe('Home', () => {
     )
     expect(screen.getByRole('dialog')).toBeTruthy()
   })
+
+  it('opens what turns alerts on for a link from the settings', async () => {
+    state.search = { env: 'prod', ask: 'alerts' }
+    show(HomeRoute)
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Tell me when something goes wrong',
+      }),
+    ).toBeTruthy()
+  })
 })
 
 describe('Services', () => {
