@@ -12,6 +12,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from phlo.capabilities.interfaces import (
+    CatalogueHome,
     CatalogueMoveError,
     FilesMoveError,
     HostedCatalogue,
@@ -186,7 +187,7 @@ def test_the_way_back_takes_every_setting_out(tmp_path: Path) -> None:
     there = DuckLakeResource(
         _settings(tmp_path, **IN_MOTHERDUCK, ducklake_motherduck_token="the-token")
     )
-    assert there.catalogue_home() == "the MotherDuck database shop"
+    assert there.catalogue_home() == CatalogueHome("motherduck", "shop")
     move = there.plan_catalogue_move(None)
     assert move.target == ".phlo/ducklake/catalog.sqlite"
     assert not any(move.settings.values()) and not any(move.secrets.values())

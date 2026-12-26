@@ -90,6 +90,97 @@ export function tidying(
   }
 }
 
+export type MotherDuckForm = {
+  database: string
+  token: string
+  shareKeys: boolean
+}
+
+/** Whether enough is filled in to try MotherDuck. */
+export const canTryMotherDuck = ({ database, token }: MotherDuckForm) =>
+  token !== '' && !/\s/.test(token) && /^([a-z][a-z0-9_]*)?$/.test(database)
+
+/**
+ * Keeping the catalogue in MotherDuck. `there` is the database it is in already,
+ * where only the token and the keys are new.
+ */
+export function usingMotherDuck(
+  { database, token, shareKeys }: MotherDuckForm,
+  there: string | null,
+): HostChange {
+  const keys = shareKeys
+    ? 'It gets the keys of the bucket too, so that it can read the tables itself.'
+    : 'It does not get the keys of the bucket, so it cannot read the tables itself.'
+  const command = [
+    'phlo storage use motherduck',
+    ...(database ? [`--database ${database}`] : []),
+    ...(shareKeys ? [] : ['--keep-keys']),
+  ].join(' ')
+  const shared = {
+    kind: 'storage.use.motherduck',
+    details: { database: database || null, token, share_keys: shareKeys },
+    command,
+  }
+  if (there)
+    return {
+      ...shared,
+      title: 'Give phlo a new token',
+      changes: [
+        'phlo tries the token first. If that does not work, nothing changes.',
+        shareKeys
+          ? 'MotherDuck gets the keys of the bucket as they are now.'
+          : 'MotherDuck gets no new keys of the bucket.',
+        pauseForCatalogue,
+      ],
+      stays: ['Every table, with its rows and its history.'],
+      action: 'Try it and use the token',
+      doing: 'Trying the token',
+      done: 'phlo uses the new token.',
+    }
+  return {
+    ...shared,
+    title: 'Keep the catalogue in MotherDuck',
+    changes: [
+      'phlo tries the token first. If that does not work, nothing changes.',
+      `MotherDuck gets the names, columns and history of the tables. ${keys}`,
+      pauseForCatalogue,
+      'Pages with data take a little longer, because phlo asks MotherDuck each time.',
+    ],
+    stays: [
+      'Every table, with its rows and its history.',
+      'The files, in your bucket.',
+      'DuckDB answers on this computer, as before.',
+    ],
+    action: 'Try it and move the catalogue',
+    doing: 'Moving the catalogue',
+    done: 'The catalogue is in MotherDuck.',
+  }
+}
+
+const pauseForCatalogue =
+  'Loads stop meanwhile, and these pages lose their data for a moment.'
+
+/** Bringing the catalogue back from `there` into the project. */
+export const leavingMotherDuck = (there: string): HostChange => ({
+  kind: 'storage.use.motherduck.back',
+  details: {},
+  title: 'Bring the catalogue back',
+  changes: [
+    'The catalogue goes back into the project, with what changed since.',
+    'MotherDuck loses the keys of the bucket, and phlo forgets the token.',
+    pauseForCatalogue,
+  ],
+  stays: [
+    'Every table, with its rows and its history.',
+    'The files, in your bucket.',
+    `The database ${there} in MotherDuck. Nothing uses it any more.`,
+  ],
+  command: 'phlo storage use motherduck --back',
+  action: 'Bring it back',
+  doing: 'Bringing the catalogue back',
+  done: 'The catalogue is in the project again.',
+})
+
 export type FilesPlace = 'r2' | 's3' | 'other' | 'here'
 
 export type FilesForm = {

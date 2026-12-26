@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import os
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -23,7 +24,13 @@ from phlo.capabilities.interfaces import (
 from phlo.exceptions import PhloConfigError
 
 from phlo_duckdb import engine
-from phlo_duckdb.engine import DuckDBEngine, attach_sql, load_extensions, setup_statements
+from phlo_duckdb.engine import (
+    DuckDBEngine,
+    attach_sql,
+    load_extensions,
+    open_connection,
+    setup_statements,
+)
 
 
 def test_attach_sql_quotes_values_and_skips_false_options() -> None:
@@ -525,3 +532,43 @@ def test_extensions_that_duckdb_installed_itself_stay_out_of_backups(tmp_path) -
 
     load_extensions(cast(Any, Connection()), ("ducklake",))
     assert is_cache(tmp_path)
+
+
+def test_settings_are_given_before_the_attach_and_kept_out_of_dbts_file(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "lake.duckdb"
+    duckdb.connect(str(path)).close()
+    # Any setting will do here. The first real one is the token of a hosted catalogue.
+    attachment = EngineAttachment(
+        alias="lake", path=str(path), settings={"http_proxy": "it's here"}
+    )
+    asked = "SELECT current_setting('http_proxy')"
+    with open_connection(attachment, extension_directory=str(tmp_path)) as conn:
+        assert conn.execute(asked).fetchall() == [("it's here",)]
+    statements = setup_statements(attachment, extension_directory=str(tmp_path))
+    [given] = [index for index, sql in enumerate(statements) if "http_proxy" in sql]
+    assert given < next(index for index, sql in enumerate(statements) if sql.startswith("ATTACH"))
+
+    monkeypatch.setattr(engine, "table_store_attachment", lambda **_: attachment)
+    output = DuckDBEngine().dbt_profile_output(schema="raw")
+    assert "it's here" not in repr(output)
+    [plugin] = output["plugins"]
+    assert plugin["config"]["before_attach"] == {
+        "http_proxy": "{{ env_var('PHLO_DUCKDB_SETTING_HTTP_PROXY') }}"
+    }
+    plugins = pytest.importorskip("dbt.adapters.duckdb.plugins")
+    given_by_dbt = {"before_attach": {"http_proxy": os.environ["PHLO_DUCKDB_SETTING_HTTP_PROXY"]}}
+    with duckdb.connect() as conn:
+        plugins.BasePlugin.create(plugin["module"], config=given_by_dbt).configure_connection(conn)
+        assert conn.execute(asked).fetchall() == [("it's here",)]
+
+
+def test_a_duckdb_is_not_reused_with_another_token(
+    attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = "SELECT current_setting('http_proxy')"
+    for token in ("one", "two"):
+        given = replace(attachment, settings={"http_proxy": token})
+        monkeypatch.setattr(engine, "table_store_attachment", lambda given=given, **_: given)
+        assert DuckDBEngine().query(asked).rows == [(token,)]

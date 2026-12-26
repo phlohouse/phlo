@@ -299,6 +299,7 @@ export function hostAnswers() {
     ),
   ]
   const home = { ...inProject }
+  const catalogue = { service: null, database: null }
   const lake = {
     problem: null,
     keep_days: 7,
@@ -313,7 +314,14 @@ export function hostAnswers() {
     problems: [],
   }
   const looks = {
-    'storage.look': () => ({ lake, disk, places, home, problems: [] }),
+    'storage.look': () => ({
+      lake,
+      disk,
+      places,
+      home,
+      catalogue,
+      problems: [],
+    }),
     'settings.look': () => ({ settings, branches: true }),
     'settings.set.look': () => ({
       restarts: ['dagster', 'phlo-api'],
@@ -364,6 +372,13 @@ export function hostAnswers() {
         in_project: false,
       }),
     'storage.use.here': () => Object.assign(home, inProject),
+    'storage.use.motherduck': ({ database }) =>
+      Object.assign(catalogue, {
+        service: 'motherduck',
+        database: database ?? 'shop',
+      }),
+    'storage.use.motherduck.back': () =>
+      Object.assign(catalogue, { service: null, database: null }),
     'storage.tidy': ({ tables }) =>
       lake.tables
         .filter(({ table }) => tables.includes(table))

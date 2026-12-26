@@ -3,10 +3,13 @@ import { expect, test } from 'vitest'
 import {
   aboutPlace,
   aboutTable,
+  canTryMotherDuck,
   isFilledIn,
   isUntidy,
+  leavingMotherDuck,
   movingFiles,
   tidying,
+  usingMotherDuck,
   whole,
 } from './storage'
 import type { Place, TableSize } from '@/lib/data/api/storage'
@@ -93,6 +96,27 @@ test('moving the files asks for what each place needs', () => {
   expect(isFilledIn('s3', { ...form, region: 'eu-west-2' })).toBe(true)
   expect(isFilledIn('other', { ...form, region: 'eu-west-2' })).toBe(false)
   expect(isFilledIn('here', { ...form, access: '' })).toBe(true)
+})
+
+test('MotherDuck gets a token that is never in the command', () => {
+  const form = { database: 'shop', token: 'the-token', shareKeys: false }
+  const change = usingMotherDuck(form, null)
+  expect(change.command).toBe(
+    'phlo storage use motherduck --database shop --keep-keys',
+  )
+  expect(change.details).toEqual({
+    database: 'shop',
+    token: 'the-token',
+    share_keys: false,
+  })
+  expect(change.changes[1]).toContain('does not get the keys')
+  expect(usingMotherDuck({ ...form, database: '' }, 'shop').title).toBe(
+    'Give phlo a new token',
+  )
+  expect(canTryMotherDuck(form)).toBe(true)
+  expect(canTryMotherDuck({ ...form, database: 'My shop' })).toBe(false)
+  expect(canTryMotherDuck({ ...form, token: '' })).toBe(false)
+  expect(leavingMotherDuck('shop').details).toEqual({})
 })
 
 test('moving the files never shows the keys in the command', () => {

@@ -30,6 +30,7 @@ from phlo.capabilities.change_merge import (
 )
 from phlo.capabilities.interfaces import (
     BucketAddress,
+    CatalogueHome,
     CatalogueMove,
     DroppedTable,
     EngineAttachment,
@@ -935,8 +936,8 @@ class DuckLakeResource:
 
     # -- Where the catalogue is (MovableCatalogueStore) --------------------
 
-    def catalogue_home(self) -> str | None:
-        """The service that keeps the catalogue now, or None."""
+    def catalogue_home(self) -> CatalogueHome | None:
+        """Where the catalogue is, when a service keeps it."""
         return catalogue_move.catalogue_home(self.settings)
 
     def plan_catalogue_move(self, to: HostedCatalogue | None) -> CatalogueMove:

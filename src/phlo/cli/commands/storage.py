@@ -146,8 +146,11 @@ def show_cmd(keep_days: int, local: bool, output_json: bool) -> None:
     if beside:
         if home := beside["home"]:
             click.echo(f"\nThe files of the tables are in {home['place']}")
-        if service := (beside["catalogue"] or {}).get("service"):
-            click.echo(f"Their catalogue is in {service}")
+        if (catalogue := beside["catalogue"]) and catalogue["service"]:
+            click.echo(
+                f"Their catalogue is at {catalogue['service']}, in the database "
+                f"{catalogue['database']}"
+            )
         click.echo("\nOn this computer")
         for place in beside["places"]:
             free = place["unused_bytes"]

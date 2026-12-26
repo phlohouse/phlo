@@ -177,6 +177,19 @@ class AnS3Bucket(AnR2Bucket):
     ) = None
 
 
+class AMotherDuckDatabase(_Details):
+    """The database in MotherDuck for the lake's catalogue, and an access token."""
+
+    database: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,62}$")] | None = None
+    token: SecretStr = Field(min_length=1, max_length=4000)
+    # Whether MotherDuck gets the bucket's keys, to read the tables itself.
+    share_keys: bool = True
+
+    @property
+    def names_it(self) -> str | None:
+        return self.database
+
+
 class AMove(_Details):
     """A move to another stack, and what someone accepted before it."""
 
@@ -439,6 +452,17 @@ def _files_to(kind: str) -> Callable[[AnR2Bucket], Command]:
     return command
 
 
+def _to_motherduck(details: AMotherDuckDatabase) -> Command:
+    chosen = [
+        *(["--database", details.database] if details.database else []),
+        *([] if details.share_keys else ["--keep-keys"]),
+    ]
+    return Command(
+        ["storage", "use", "motherduck", *chosen, "--stdin", "--yes", "--json"],
+        secret_input=details.token.get_secret_value(),
+    )
+
+
 def _move(details: AMove) -> Command:
     accepted = [
         *(["--replace"] if details.replace else []),
@@ -678,6 +702,20 @@ KINDS: dict[str, HostJobKind] = {
             title="Keep the tables' files in the project",
             details=Nothing,
             command=lambda _details: Command(["storage", "use", "here", "--yes", "--json"]),
+        ),
+        HostJobKind(
+            name="storage.use.motherduck",
+            title="Keep the lake's catalogue in MotherDuck",
+            details=AMotherDuckDatabase,
+            command=_to_motherduck,
+        ),
+        HostJobKind(
+            name="storage.use.motherduck.back",
+            title="Bring the lake's catalogue back into the project",
+            details=Nothing,
+            command=lambda _details: Command(
+                ["storage", "use", "motherduck", "--back", "--yes", "--json"]
+            ),
         ),
         HostJobKind(
             name="moves.look",

@@ -30,11 +30,18 @@ def files_home() -> FilesHome | None:
 
 
 def catalogue_place() -> dict[str, str | None] | None:
-    """The service that keeps the catalogue as ``service``; None where no service can."""
+    """The service and the database that keep the catalogue; None where no service can.
+
+    Both are None while the project keeps it itself.
+    """
     try:
         store = _table_store()
         if not isinstance(store, MovableCatalogueStore):
             return None
-        return {"service": store.catalogue_home()}
+        home = store.catalogue_home()
     except PhloConfigError:
         return None
+    return {
+        "service": home.service if home else None,
+        "database": home.database if home else None,
+    }

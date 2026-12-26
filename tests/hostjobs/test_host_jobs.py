@@ -256,6 +256,20 @@ def test_the_keys_of_a_bucket_are_not_words_of_the_command() -> None:
             )
 
 
+def test_the_token_of_motherduck_is_no_word_of_the_command() -> None:
+    kind, details = kinds.checked(
+        "storage.use.motherduck", {"database": "shop", "token": "the-token", "share_keys": False}
+    )
+    command = kind.command(details)
+    assert command.arguments == [
+        *("storage", "use", "motherduck", "--database", "shop", "--keep-keys"),
+        *("--stdin", "--yes", "--json"),
+    ]
+    assert command.secret_input == "the-token"
+    with pytest.raises(kinds.UnknownHostJob):
+        kinds.checked("storage.use.motherduck", {"database": "--back", "token": "t"})
+
+
 def test_a_secret_reaches_the_command_and_is_kept_nowhere(root: Path) -> None:
     asked = store.ask(root, "secret", {"password": "hunter2"}, "dana")
     assert asked.details == {"password": None}

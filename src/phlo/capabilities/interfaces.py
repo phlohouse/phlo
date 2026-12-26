@@ -291,6 +291,14 @@ class MovableFilesStore(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class CatalogueHome:
+    """The database at a service that keeps a table store's catalogue now."""
+
+    service: str
+    database: str
+
+
+@dataclass(frozen=True, slots=True)
 class HostedCatalogue:
     """A database at a service that keeps a table store's catalogue, and the way in.
 
@@ -367,8 +375,8 @@ class MovableCatalogueStore(Protocol):
     (``phlo storage use motherduck``).
     """
 
-    def catalogue_home(self) -> str | None:
-        """The service that keeps the catalogue now, as a person reads it, or None."""
+    def catalogue_home(self) -> CatalogueHome | None:
+        """Where the catalogue is, when a service keeps it."""
         ...
 
     def plan_catalogue_move(self, to: HostedCatalogue | None) -> CatalogueMove:

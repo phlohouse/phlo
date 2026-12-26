@@ -8,6 +8,9 @@ whose catalogue and files are on disk. A lake that also needs a schema name, a
 password or bucket keys does not fit in an address, so the recipe has the user
 save those once as DuckDB secrets, and the address is then ``ducklake:<name>``.
 
+A lake whose catalogue is in MotherDuck is a database there, ``md:<name>``. The drivers
+open that with an access token, and MotherDuck reads the files.
+
 DuckDB 2 and DuckLake 1.1 were used to check these: see ADR 0184.
 """
 
@@ -67,8 +70,19 @@ class _Lake:
         return "{{secret:" in self.endpoint.url or "***" in self.endpoint.url
 
     @property
+    def motherduck(self) -> str:
+        """The lake's database in MotherDuck, or nothing."""
+        return self.endpoint.properties.get("motherduck_database", "")
+
+    @property
+    def motherduck_token(self) -> str:
+        return secret_ref(self.endpoint.properties["motherduck_token_secret"])
+
+    @property
     def saved(self) -> bool:
         """Whether tools need the lake's details saved first: one address cannot hold them."""
+        if self.motherduck:
+            return False
         return bool(self.metadata_schema) or self.in_bucket or self.has_password
 
     @property
@@ -78,6 +92,8 @@ class _Lake:
     @property
     def address(self) -> str:
         """The database a DuckDB driver opens."""
+        if self.motherduck:
+            return f"md:{self.motherduck}"
         return f"ducklake:{self.saved_name}" if self.saved else self.endpoint.url
 
     @property
@@ -165,9 +181,16 @@ class _Lake:
             options.append(f"METADATA_SCHEMA {_literal(self.metadata_schema)}")
         options.append("READ_ONLY")
         trust = f"SET ca_cert_file = {_literal(self.ca_file)};\n" if self.ca_file else ""
+        sign_in = (
+            "INSTALL motherduck;\nLOAD motherduck;\n"
+            f"SET motherduck_token = {_literal(self.motherduck_token)};\n"
+            "SET motherduck_attach_mode = 'single';\n"
+            if self.motherduck
+            else ""
+        )
         return (
             "INSTALL ducklake;\n"
-            f"{self.bucket_secret()}{trust}"
+            f"{sign_in}{self.bucket_secret()}{trust}"
             f"ATTACH {_literal(self.endpoint.url)} AS {self.catalog} ({', '.join(options)});\n"
         )
 
@@ -179,7 +202,7 @@ class _Lake:
             f"It saves the lake's address and keys under the name {self.saved_name}.",
         )
 
-    def notes(self) -> tuple[str, ...]:
+    def notes(self, *, through_motherduck: bool = False) -> tuple[str, ...]:
         """What to know whichever tool opens the lake."""
         notes: list[str] = []
         local = [
@@ -193,6 +216,11 @@ class _Lake:
         ):
             notes.append(
                 "The paths start in the project's folder: put that folder's full path in front."
+            )
+        if through_motherduck:
+            notes.append(
+                "MotherDuck reads the files for this tool, so it must have the bucket's keys. It "
+                "has none after phlo storage use motherduck --keep-keys."
             )
         if "***" in self.endpoint.url:
             notes.append("Put the catalogue's password in place of ***.")
@@ -231,10 +259,17 @@ class _Lake:
             fields=fields,
             snippet=code,
             snippet_language=language,
-            notes=(*notes, *self.notes(), *self.saved_notes()),
+            notes=(
+                *notes,
+                *self.notes(through_motherduck=bool(self.motherduck)),
+                *self.saved_notes(),
+            ),
         )
 
     def jdbc_url(self) -> str:
+        if self.motherduck:
+            options = f";motherduck_token={self.motherduck_token};jdbc_stream_results=false"
+            return f"jdbc:duckdb:{self.address}{options}"
         trust = f";ca_cert_file={self.ca_file}" if self.ca_file else ""
         return f"jdbc:duckdb:{self.address}{_JDBC_OPTIONS}{trust}"
 
@@ -254,13 +289,20 @@ def power_bi(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         "Pick the tables to load.",
         fields=(
             RecipeField("Database Location", lake.address),
-            RecipeField("MotherDuck Token", "localtoken"),
+            RecipeField(
+                "MotherDuck Token", lake.motherduck_token if lake.motherduck else "localtoken"
+            ),
             RecipeField("Read Only", "true"),
         ),
         notes=(
             "Power BI Desktop runs only on Windows.",
-            "The connector is made by MotherDuck, not Microsoft. It needs some text as the "
-            "token, but sends nothing to MotherDuck for a lake of your own.",
+            "The connector is made by MotherDuck, not Microsoft."
+            + (
+                ""
+                if lake.motherduck
+                else " It needs some text as the token, but sends nothing to MotherDuck for a "
+                "lake of your own."
+            ),
         ),
     )
 
@@ -288,7 +330,7 @@ def tableau(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
             "Tableau Cloud cannot read this lake. Publish an extract instead.",
             *(
                 ("Tableau saves the Initial SQL in the workbook, with the keys in it.",)
-                if lake.saved
+                if lake.saved or lake.motherduck
                 else ()
             ),
             *lake.notes(),
@@ -302,6 +344,8 @@ def metabase(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         RecipeField("Database file", lake.address),
         RecipeField("Establish a read-only connection", "on"),
     ]
+    if lake.motherduck:
+        fields.append(RecipeField("MotherDuck Token", lake.motherduck_token))
     if lake.ca_file:
         fields.append(
             RecipeField(
@@ -319,7 +363,10 @@ def metabase(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         "folder as duckdb.metabase-driver.jar, and restart Metabase.",
         "Go to Admin settings > Databases > Add database, choose DuckDB, and fill in these values.",
         fields=tuple(fields),
-        notes=("The driver is made by MotherDuck, not Metabase.", docker),
+        notes=(
+            "The driver is made by MotherDuck, not Metabase.",
+            *(() if lake.motherduck else (docker,)),
+        ),
     )
 
 

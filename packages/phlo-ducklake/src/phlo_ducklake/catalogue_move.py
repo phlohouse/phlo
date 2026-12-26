@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
-from phlo.capabilities.interfaces import CatalogueMoveError, HostedCatalogue
+from phlo.capabilities.interfaces import CatalogueHome, CatalogueMoveError, HostedCatalogue
 from phlo.config.env import use_project_root
 from phlo.config.project_database import project_database_url, project_has_database
 from phlo.config.secrets import MissingSecretError
@@ -45,15 +45,15 @@ _DATABASE_NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
 _ROWS_KEPT_THERE = "ducklake_inlined_"
 
 
-def catalogue_home(settings: DuckLakeSettings) -> str | None:
-    """The service that keeps the catalogue, as a person reads it, or None."""
+def catalogue_home(settings: DuckLakeSettings) -> CatalogueHome | None:
+    """Where the catalogue is, when a service keeps it."""
     backend, location = settings.catalog()
-    return f"the MotherDuck database {location}" if backend == MOTHERDUCK else None
+    return CatalogueHome(MOTHERDUCK, location) if backend == MOTHERDUCK else None
 
 
 def _named(settings: DuckLakeSettings) -> str:
     backend, location = settings.catalog()
-    if there := catalogue_home(settings) or settings.outside_catalog():
+    if there := settings.outside_catalog():
         return there
     if backend == "postgres":
         return "the project's PostgreSQL"

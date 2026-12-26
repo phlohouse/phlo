@@ -101,9 +101,9 @@ def use_motherduck(
         )
         if not token:
             raise user_error("no access token was given")
-        to = HostedCatalogue(
-            "motherduck", database or _own_name(), token, share_files=not keep_keys
-        )
+        home = movable_catalogue().catalogue_home()
+        chosen = database or (home.database if home else _own_name())
+        to = HostedCatalogue("motherduck", chosen, token, share_files=not keep_keys)
     _move(to, check=check, yes=yes, output_json=output_json)
 
 

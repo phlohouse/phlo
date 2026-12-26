@@ -1,7 +1,8 @@
 name: Real cloud services
 
 # Moves a small lake to a bucket in Cloudflare R2 and back, and its catalogue to
-# MotherDuck and back, with accounts that are only for tests. Everything else in CI uses stand-ins, which accept
+# MotherDuck and back, with accounts that are only for tests. Everything else in
+# CI uses stand-ins, which accept
 # what the real service may refuse. It runs only when a person starts it, on
 # the branch they choose. Without the accounts' keys it fails.
 

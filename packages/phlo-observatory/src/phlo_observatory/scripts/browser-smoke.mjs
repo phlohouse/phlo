@@ -304,6 +304,18 @@ async function lookAfter() {
   await browser('wait', '--text', 'The tables use the files in the new place')
   await press('Close')
   await browser('wait', '--text', 'Table files in s3://lake/shop/')
+  await press('Use MotherDuck')
+  await fill('Access token', 'a-token')
+  await capture('01zc-use-motherduck')
+  await confirm('Try it and move the catalogue')
+  await browser('wait', '--text', 'The catalogue is in MotherDuck.')
+  await press('Close')
+  await browser('wait', '--text', 'Catalogue in MotherDuck, as shop')
+  await press('MotherDuck')
+  await capture('01zc-leave-motherduck')
+  await confirm('Bring it back')
+  await browser('wait', '--text', 'The catalogue is in the project again.')
+  await press('Close')
   await browser('open', `${base}/system-health?env=staging`)
   await browser('wait', '--text', '31 GB free of 500 GB')
   await capture('01zd-system-health')
@@ -327,6 +339,8 @@ async function lookAfter() {
     'settings.set',
     'storage.tidy',
     'storage.use.r2',
+    'storage.use.motherduck',
+    'storage.use.motherduck.back',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
