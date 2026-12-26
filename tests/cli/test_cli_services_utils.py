@@ -89,6 +89,22 @@ def test_api_authoring_directories_reject_symlinked_definition_mounts(tmp_path: 
             {"postgres"},
             set(),
         ),
+        # infrastructure.services counts without a services key, and only for "enabled".
+        ({"infrastructure": {"services": {"trino": {"enabled": True}}}}, {"trino"}, set()),
+        ({"infrastructure": {"services": {"trino": {"enabled": False}}}}, set(), {"trino"}),
+        (
+            {
+                "services": {"trino": {"enabled": True}, "nessie": {"enabled": True}},
+                "infrastructure": {
+                    "services": {"trino": {"enabled": False}, "nessie": {"port": 1}}
+                },
+            },
+            {"nessie"},
+            {"trino"},
+        ),
+        ({"services": {}, "infrastructure": {"services": {"trino": "on"}}}, set(), set()),
+        ({"services": {}, "infrastructure": {"services": ["trino"]}}, set(), set()),
+        ({"services": {}, "infrastructure": ["trino"]}, set(), set()),
         ({"services": ["postgres"]}, set(), set()),
         ({"services": {"enabled": "postgres", "disabled": None}}, set(), set()),
         (None, set(), set()),

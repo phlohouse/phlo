@@ -8,7 +8,7 @@ requires = [
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "dlt>=1.30.0",
+    "dlt>=1.34.0",
     "numpy>=1.26",
     "pandas>=2.3.3",
     "pyarrow>=26.0.0,<27",

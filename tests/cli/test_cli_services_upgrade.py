@@ -502,7 +502,9 @@ def test_reviewed_empty_api_bind_repair_and_failure_recovery(tmp_path, monkeypat
             f"type=bind,source={tmp_path / '.phlo'},target=/state",
             image,
             "-c",
-            "import os; os.chown('/state/audit',0,0); os.chmod('/state/audit',0o755)",
+            # Docker makes an empty directory; init has since logged itself in this one.
+            "import os; [os.remove(e.path) for e in os.scandir('/state/audit')]; "
+            "os.chown('/state/audit',0,0); os.chmod('/state/audit',0o755)",
         ],
         capture_output=True,
         check=True,
@@ -550,7 +552,7 @@ def test_reviewed_empty_api_bind_repair_and_failure_recovery(tmp_path, monkeypat
     audit.mkdir(mode=0o755)
     result = runner.invoke(upgrade_cmd, command)
     assert result.exit_code != 0 and "changed after review" in result.output
-    audit.rmdir()
+    shutil.rmtree(audit)  # The refused command is in its log.
     audit.symlink_to(saved)
     result = runner.invoke(upgrade_cmd, command)
     assert result.exit_code != 0 and "symlink" in result.output

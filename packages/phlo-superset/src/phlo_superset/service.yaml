@@ -44,12 +44,12 @@ compose:
     UV_CACHE_DIR: /tmp/uv-cache
   command: >
     -c "
-    (test -f /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5-orjson-3.11.8 ||
+    (test -f /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5 ||
     (rm -rf /app/superset_home/drivers &&
     uv pip install --quiet --no-deps --python /app/.venv/bin/python
     --target /app/superset_home/drivers
-    trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5 orjson==3.11.8 &&
-    touch /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5-orjson-3.11.8)) &&
+    trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5 &&
+    touch /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5)) &&
     superset db upgrade &&
     (superset fab create-admin --username $${SUPERSET_ADMIN_USER} --firstname Admin --lastname User --email $${SUPERSET_ADMIN_EMAIL} --password $${SUPERSET_ADMIN_PASSWORD} || true) &&
     superset init &&

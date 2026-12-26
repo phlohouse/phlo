@@ -1,26 +1,7 @@
 # Container vulnerability exceptions. Do not put credentials or other secrets here.
 # Keep this list empty until an approved, time-limited exception is necessary.
 version: 1
-waivers:
-  - id: observatory-arm64-busybox-cve-2026-124747
-    image: ghcr.io/phlohouse/phlo-observatory
-    vulnerability_id: CVE-2026-124747
-    severity: HIGH
-    reachability: >-
-      busybox in the node:24-alpine runtime base. The Observatory serves its UI
-      through Node and does not run busybox applets on request input.
-    rationale: >-
-      Alpine 3.25 ships the fix (busybox 1.38.0-r12 or later) for x86_64, but
-      its aarch64 repository still serves 1.38.0-r9, so the arm64 image cannot
-      install it even with apk upgrade. The amd64 image already carries the fix.
-    compensating_control: >-
-      The Dockerfile runs apk upgrade on every build, so the arm64 image picks
-      the fix up as soon as Alpine publishes it; this waiver expires in 7 days.
-    owner: phlohouse
-    approval: iamgp
-    approval_date: 2026-12-18
-    expiry_date: 2026-12-25
-    remediation_issue: https://github.com/phlohouse/phlo/pull/1625
+waivers: []
 
 # Runtime exceptions are separate from vulnerability waivers. They do not waive CVEs.
 runtime_waivers:
