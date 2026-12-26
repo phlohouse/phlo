@@ -2,19 +2,11 @@ name: Real cloud services
 
 # Moves a small lake to a bucket in Cloudflare R2 and back, with an account
 # that is only for tests. Everything else in CI uses stand-ins, which accept
-# what the real service may refuse. Nightly calls it, and so does a pull
-# request of this repository that changes how table files are moved. Without
-# the account's keys, as in a fork, it says so and passes.
+# what the real service may refuse. It runs only for a pull request that
+# changes how table files are moved, or on demand. Without the account's
+# keys, as in a fork, it says so and passes.
 
 on:
-  workflow_call:
-    secrets:
-      R2_TEST_ACCOUNT_ID:
-        required: false
-      R2_TEST_ACCESS_KEY_ID:
-        required: false
-      R2_TEST_SECRET_ACCESS_KEY:
-        required: false
   workflow_dispatch:
   pull_request:
     paths:
