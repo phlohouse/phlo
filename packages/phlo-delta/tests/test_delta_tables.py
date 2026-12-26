@@ -151,7 +151,6 @@ def test_rolling_back_to_the_current_version_changes_nothing(tmp_path: Path) -> 
 def test_a_change_that_another_writer_got_ahead_of_is_made_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(tables.time, "sleep", lambda _seconds: None)
     tables.ensure_table("raw.t", SCHEMA)
     tables.append_to_table("raw.t", _file(tmp_path, {"id": [1, 2], "v": ["a", "b"]}))
     uri = str(tmp_path / "delta" / "raw" / "t")
