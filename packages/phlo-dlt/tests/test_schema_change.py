@@ -12,7 +12,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_iceberg.resource import IcebergResource
 from pydantic import BaseModel
-from pyiceberg.catalog.sql import SqlCatalog
+from pyiceberg.catalog.memory import InMemoryCatalog
 
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 from phlo_dlt.schema_change import (
@@ -33,9 +33,7 @@ class Watering(DataFrameModel):
 def lakehouse(tmp_path, monkeypatch):
     warehouse = tmp_path / "warehouse"
     warehouse.mkdir()
-    catalog = SqlCatalog(
-        "ingestion", uri=f"sqlite:///{tmp_path / 'catalog.db'}", warehouse=warehouse.as_uri()
-    )
+    catalog = InMemoryCatalog("ingestion", warehouse=warehouse.as_uri())
     for module in ("tables", "resource", "catalog"):
         monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
     monkeypatch.setattr(
@@ -56,7 +54,6 @@ def lakehouse(tmp_path, monkeypatch):
     clear_ingestion_assets()
     yield catalog
     clear_ingestion_assets()
-    catalog.engine.dispose()
 
 
 def _ingest(rows, **policy):
