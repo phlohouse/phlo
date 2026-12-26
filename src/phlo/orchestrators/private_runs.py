@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
 import uuid
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,7 @@ from phlo.capabilities.refs import is_try_ref
 from phlo.exceptions import PhloInfrastructureError
 
 _LAST_LINES = 15
+_SECONDS_TO_STOP = 30
 
 
 def run_in_child(
@@ -53,16 +56,9 @@ def run_in_child(
             json.dumps({"assets": list(assets), "ref": ref, "partition": partition}),
             encoding="utf-8",
         )
-        finished = subprocess.run(
-            [sys.executable, "-m", module, str(request), str(result)],
-            env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            check=False,
-        )
+        said = _said_by([sys.executable, "-m", module, str(request), str(result)], env)
         if not result.is_file():
-            lines = [line for line in finished.stdout.splitlines() if line.strip()]
+            lines = [line for line in said.splitlines() if line.strip()]
             raise PhloInfrastructureError(
                 message=f"{orchestrator} could not run the assets:\n"
                 + "\n".join(lines[-_LAST_LINES:]),
@@ -86,6 +82,38 @@ def run_in_child(
         error=payload["error"],
         next_scheduled=datetime.fromisoformat(next_scheduled) if next_scheduled else None,
     )
+
+
+def _said_by(command: Sequence[str], env: Mapping[str, str]) -> str:
+    """Run ``command`` and return its output. When this process is stopped, so is the command."""
+    # In a session of its own, so that a Ctrl-C reaches it once, from here.
+    child = subprocess.Popen(
+        command,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        return child.communicate()[0]
+    except BaseException:
+        # An interrupt lets it record its run as cancelled. Killed, it would seem to go on.
+        with suppress(OSError, ValueError, subprocess.TimeoutExpired):
+            child.send_signal(signal.SIGINT)
+            child.wait(timeout=_SECONDS_TO_STOP)
+        _kill_all(child)
+        raise
+
+
+def _kill_all(child: subprocess.Popen[str]) -> None:
+    """Kill the child and what it started, such as an engine that still builds a model."""
+    if sys.platform != "win32":
+        # The group outlives the child for as long as anything in it runs.
+        with suppress(ProcessLookupError):
+            os.killpg(child.pid, signal.SIGKILL)
+    child.kill()
+    child.wait()
 
 
 def answer_request(

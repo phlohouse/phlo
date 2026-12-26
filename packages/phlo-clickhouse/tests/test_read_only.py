@@ -56,7 +56,8 @@ def test_serves_only_the_default_environment(monkeypatch):
         ("Nullable(Date)", "date"),
         ("Date32", "date"),
         ("LowCardinality(Nullable(String))", "string"),
-        ("DateTime64(3, 'UTC')", "timestamp"),
+        ("DateTime64(3)", "timestamp"),
+        ("Nullable(DateTime64(3, 'UTC'))", "timestamp with time zone"),
         ("Decimal(10, 2)", "decimal(10, 2)"),
         ("Int64", "int64"),
     ],
@@ -120,6 +121,38 @@ def test_the_row_limit_goes_to_the_server(monkeypatch):
     assert client.queries[0][1]["settings"]["max_query_size"] > 1_000_000
     assert [row["a"] for row in result["rows"]] == [1, 2]
     assert result["has_more"] is True
+
+
+def test_a_result_without_rows_still_has_its_columns(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    from phlo.capabilities.read_only_query import ReadOnlyQueryBudget
+
+    class _Empty(_Client):
+        def query(self, sql, **kwargs):
+            self.queries.append((sql, kwargs))
+            described = sql.startswith("DESCRIBE")
+            rows = [("at", "Nullable(DateTime64(3, 'UTC'))", "")] if described else []
+            return SimpleNamespace(column_names=(), column_types=(), result_rows=rows)
+
+    client = _Empty()
+    _patch(monkeypatch, client)
+    result = asyncio.run(
+        path.run("SELECT at FROM t LIMIT 0", scope="db", limit=2, budget=ReadOnlyQueryBudget())
+    )
+    assert result == {
+        "columns": [{"name": "at", "type": "timestamp with time zone"}],
+        "rows": [],
+        "has_more": False,
+    }
+    assert client.queries[1][1]["settings"]["readonly"] == 1
+
+
+def test_a_time_in_another_zone_is_written_the_way_clickhouse_reads_it():
+    assert path.validate("SELECT (at) AT TIME ZONE 'Europe/London' FROM t", "db") == (
+        "SELECT toTimeZone((at), 'Europe/London') FROM t"
+    )
 
 
 def test_cancelling_kills_the_server_query(monkeypatch):

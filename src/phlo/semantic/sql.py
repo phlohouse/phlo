@@ -10,7 +10,7 @@ reads the same as ``semantic.metrics``. A clause that would mean anything else
 is refused, never left out.
 
 Places that run a person's SQL (the Query page, notebook SQL cells) call
-:func:`rewrite_semantic_sql` first, so the semantic layer answers there the
+:func:`phlo.semantic.run.rewrite_query_sql` first, so the semantic layer answers there the
 same way it answers the API.
 """
 
@@ -24,7 +24,7 @@ from sqlglot import exp
 from sqlglot.dialects.dialect import Dialect
 from sqlglot.errors import ParseError
 
-from phlo.semantic.compiler import CompiledQuery, SemanticCompiler, SemanticQuery
+from phlo.semantic.compiler import SemanticQuery
 from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.errors import SemanticQueryError
 from phlo.semantic.expressions import render
@@ -202,19 +202,3 @@ def _projections(statement: exp.Select, layer: SemanticLayer, table: str) -> Sem
         aliases=tuple(aliases),
         shown=tuple(shown),
     )
-
-
-def rewrite_semantic_sql(
-    sql: str, layer: SemanticLayer | None, *, dialect: str | None
-) -> CompiledQuery | None:
-    """Compile a semantic SELECT to ``dialect``; ``None`` for any other SQL.
-
-    With no semantic layer in the project the SQL is left alone, so a real
-    schema named ``semantic`` still reads as usual.
-    """
-    if layer is None:
-        return None
-    query = parse_semantic_sql(sql, layer, dialect=dialect)
-    if query is None:
-        return None
-    return SemanticCompiler(layer).compile(query, dialect)

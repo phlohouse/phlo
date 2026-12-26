@@ -103,6 +103,8 @@ class WorkspaceTest:
     targets: tuple[str, ...]
     sources: tuple[str, ...] = ()
     warns: bool = False
+    # Why the engine cannot run it, such as a typing mistake. It is then a failed check.
+    problem: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +118,7 @@ class TransformWorkspace:
     sources: tuple[str, ...]
     source_assets: dict[str, str] = field(default_factory=dict)
     schedules: dict[str, str] = field(default_factory=dict)
-    # What is wrong with the workspace itself, not with one model. Nothing runs until it is fixed.
+    # What is wrong with the workspace itself, not with one model or test. Nothing runs until it is fixed.
     problems: tuple[str, ...] = ()
     _broken_behind: dict[str, str] = field(init=False, repr=False, compare=False)
     _tests_of: dict[str, tuple[WorkspaceTest, ...]] = field(init=False, repr=False, compare=False)
@@ -473,22 +475,23 @@ def _parse_tests(payload: dict) -> tuple[WorkspaceTest, ...]:
                 targets=tuple(str(target) for target in raw.get("targets") or []),
                 sources=tuple(str(source) for source in raw.get("sources") or []),
                 warns=bool(raw.get("warns")),
+                problem=str(raw["problem"]) if raw.get("problem") else None,
             )
         )
     return tuple(tests)
 
 
-def reported_errors(payload: dict[str, Any], *, of_models: bool = True) -> list[str]:
+def reported_errors(payload: dict[str, Any], *, of_parts: bool = True) -> list[str]:
     """What the engine found wrong with a workspace, each with its file or model.
 
-    Without ``of_models``, only what is not the fault of one model.
+    Without ``of_parts``, only what is not the fault of one model or test.
     """
     found = (
         f"{item.get('path') or 'workspace'}: {item.get('message')}"
         for item in payload.get("diagnostics") or ()
         if isinstance(item, dict)
         and item.get("severity") == "error"
-        and (of_models or not item.get("models"))
+        and (of_parts or not (item.get("models") or item.get("test")))
     )
     # A column that is used twice in a model is reported twice, in the same words.
     said = [str(payload["error"])] if payload.get("error") else []
@@ -503,7 +506,9 @@ def _warn_of_what_does_not_run(workspace: TransformWorkspace) -> None:
             logger.warning("phlo_transform_model_cannot_be_built", model=model.name, reason=reason)
     checks = {test.id for model in workspace.models for test in workspace.tests_for(model.name)}
     for test in workspace.tests:
-        if test.id not in checks:
+        if test.problem:
+            logger.warning("phlo_transform_test_cannot_run", test=test.name, reason=test.problem)
+        elif test.id not in checks:
             logger.warning(
                 "phlo_transform_test_has_no_model",
                 test=test.name,
@@ -563,7 +568,7 @@ def load_workspace(
         sources=sources,
         source_assets=load_source_assets(root),
         schedules=load_schedules(root, models),
-        problems=tuple(reported_errors(payload, of_models=False)),
+        problems=tuple(reported_errors(payload, of_parts=False)),
         contracts=load_contracts(root, models),
     )
     _warn_of_what_does_not_run(workspace)

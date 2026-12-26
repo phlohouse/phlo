@@ -17,9 +17,11 @@ import click
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
+from phlo.operations.stack_checks import lake_columns
 from phlo.sql_portability import (
     PortabilityIssue,
     check_paths,
+    depends_on_types,
     describe,
     display_name,
     validate_dialect,
@@ -383,6 +385,8 @@ def portability_cmd(
     results: dict[str, Any] = {}
     failed = 0
     checked = 0
+    typed = any(depends_on_types(read_dialect, write) for write in writes)
+    columns = lake_columns(read_dialect) if typed else {}
     for write in writes:
         checked, issues = check_paths(
             selected,
@@ -391,6 +395,7 @@ def portability_cmd(
             known=known_functions(write),
             inherited=inherited,
             catalogs=catalogs,
+            columns=columns,
         )
         if hooks_of is not None:
             issues.extend(project_hook_issues(*hooks_of, read=read_dialect, write=write))

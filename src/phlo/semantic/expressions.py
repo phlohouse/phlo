@@ -52,6 +52,7 @@ _FILTER_NODES: tuple[type[exp.Expr], ...] = (
     exp.CurrentDate,
     exp.CurrentTimestamp,
 )
+_WRITTEN_TIME = re.compile(r"(\d{4}-\d\d-\d\d)(?:[ T](\d\d:\d\d:\d\d))?")
 _DBT_DIMENSION = re.compile(r"\{\{\s*Dimension\(\s*['\"]([a-z0-9_]+)['\"]\s*\)\s*\}\}")
 _DBT_TIME_DIMENSION = re.compile(
     r"\{\{\s*TimeDimension\(\s*['\"]([a-z0-9_]+)['\"]\s*(?:,\s*['\"]([a-z]+)['\"]\s*)?\)\s*\}\}"
@@ -144,7 +145,29 @@ def restricted_filter(
             return exp.Paren(this=resolve(name))
         return node
 
-    return tree.transform(swap)
+    swapped = tree.transform(swap)
+    for node in list(swapped.find_all(exp.Binary, exp.Between, exp.In)):
+        if _is_time(node.this) or _is_time(node.args.get("expression")):
+            for value in list(node.iter_expressions()):
+                if isinstance(value, exp.Literal) and (moment := _moment(value)) is not None:
+                    value.replace(moment)
+    return swapped
+
+
+def _is_time(node: exp.Expr | None) -> bool:
+    """Whether this is a time cut to an hour, a day or longer."""
+    node = node.unnest() if node is not None else None
+    return isinstance(node, exp.TimestampTrunc) or (
+        isinstance(node, exp.Cast) and node.is_type("timestamp")
+    )
+
+
+def _moment(value: exp.Literal) -> exp.Expr | None:
+    """A date written as text, as the time that it is. Some engines do not compare the two."""
+    found = _WRITTEN_TIME.fullmatch(value.this) if value.is_string else None
+    if found is None:
+        return None
+    return exp.cast(exp.Literal.string(f"{found[1]} {found[2] or '00:00:00'}"), "timestamp")
 
 
 def render(tree: exp.Expr) -> str:

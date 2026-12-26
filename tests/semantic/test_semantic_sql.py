@@ -6,7 +6,13 @@ from decimal import Decimal
 
 import pytest
 
-from phlo.semantic import SemanticQueryError, parse_semantic_sql, rewrite_semantic_sql
+from phlo.semantic import SemanticCompiler, SemanticQueryError, parse_semantic_sql
+
+
+def _compiled(sql: str, layer):
+    query = parse_semantic_sql(sql, layer, dialect="duckdb")
+    assert query is not None
+    return SemanticCompiler(layer).compile(query, "duckdb")
 
 
 def test_semantic_select_reads_as_a_query(shop) -> None:
@@ -24,18 +30,14 @@ def test_semantic_select_reads_as_a_query(shop) -> None:
 
 
 def test_rewrite_runs_on_the_engine(shop, shop_db) -> None:
-    compiled = rewrite_semantic_sql(
-        "select region, net_revenue from semantic.metrics order by net_revenue desc",
-        shop,
-        dialect="duckdb",
+    compiled = _compiled(
+        "select region, net_revenue from semantic.metrics order by net_revenue desc", shop
     )
-    assert compiled is not None
     assert shop_db.execute(compiled.sql).fetchall()[0] == ("EU", Decimal("80.0"))
 
 
 def test_other_sql_is_left_alone(shop) -> None:
-    assert rewrite_semantic_sql("SELECT * FROM marts.orders", shop, dialect="trino") is None
-    assert rewrite_semantic_sql("SELECT 1 FROM semantic.metrics", None, dialect="trino") is None
+    assert parse_semantic_sql("SELECT * FROM marts.orders", shop, dialect="trino") is None
 
 
 @pytest.mark.parametrize(
@@ -84,8 +86,7 @@ def test_a_clause_that_would_change_the_answer_is_not_left_out(shop, clause) -> 
 
 def test_the_result_is_what_the_sql_says(shop, shop_db) -> None:
     def rows(sql: str):
-        compiled = rewrite_semantic_sql(sql, shop, dialect="duckdb")
-        assert compiled is not None
+        compiled = _compiled(sql, shop)
         found = shop_db.execute(compiled.sql)
         names = [column[0] for column in found.description]
         assert names == [column.name for column in compiled.columns]

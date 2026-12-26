@@ -31,7 +31,7 @@ import logging
 import re
 from collections import Counter
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -1042,6 +1042,143 @@ def _quiet_sqlglot() -> Generator[None]:
         logger.setLevel(level)
 
 
+_JINJA_REF = re.compile(
+    r"\{\{-?\s*(?:ref|source)\s*\(\s*(?:['\"](\w+)['\"]\s*,\s*)?['\"](\w+)['\"][^)}]*\)\s*-?\}\}"
+)
+_WHOLE_NUMBER, _FRACTION = exp.DataType.INTEGER_TYPES, exp.DataType.FLOAT_TYPES
+_DAY = {exp.DataType.Type.DATE, exp.DataType.Type.DATE32}
+_MOMENT = set(exp.DataType.TEMPORAL_TYPES) - _DAY
+_COMPARISONS = (exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE, exp.In, exp.Between)
+_TEXT = exp.DataType.TEXT_TYPES
+
+
+def _typed(tree: exp.Expr, read: str, columns: Mapping[str, Mapping[str, str]]) -> exp.Expr:
+    """``tree`` with the type of each part that is known, from casts and from ``columns``."""
+    from sqlglot.optimizer.annotate_types import annotate_types
+    from sqlglot.optimizer.qualify import qualify
+    from sqlglot.schema import MappingSchema
+
+    tree = tree.copy()
+    by_name: dict[str, list[Mapping[str, str]]] = {}
+    for table, found in columns.items():
+        by_name.setdefault(table.rsplit(".", 1)[-1], []).append(found)
+    known: dict[str, Mapping[str, str]] = {}
+    ctes = {cte.alias.lower() for cte in tree.find_all(exp.CTE)}
+    for table in list(tree.find_all(exp.Table)):
+        name = table.name.lower()
+        if not isinstance(table.this, exp.Identifier) or (not table.db and name in ctes):
+            continue
+        same_name = by_name.get(name, [])
+        found = columns.get(f"{table.db}.{name}".lower()) if table.db else None
+        if found is None and not table.db and len(same_name) == 1:
+            found = same_name[0]
+        if not table.alias:
+            table.set("alias", exp.TableAlias(this=table.this.copy()))
+        # One name for each table, because a schema has to be as deep everywhere.
+        table.set("this", exp.to_identifier(f"phlo_table_{len(known)}"))
+        table.set("db", None)
+        table.set("catalog", None)
+        known[table.name] = found or {}
+    schema = MappingSchema(dialect=read)
+    for name, types in known.items():
+        if types:
+            schema.add_table(name, dict(types), match_depth=False)
+    with suppress(SqlglotError):
+        # Without it, only what the SQL itself says about types is known.
+        tree = qualify(
+            tree.copy(), schema=schema, dialect=read, validate_qualify_columns=False, identify=False
+        )
+    return annotate_types(tree, schema=schema, dialect=read)
+
+
+def _type_differences(tree: exp.Expr) -> Generator[tuple[str, bool]]:
+    """What DuckDB and Trino do with these types, and whether it always shows."""
+
+    def kind(node: exp.Expr | None) -> Any:
+        return node.type.this if node is not None and node.type is not None else None
+
+    for node in tree.walk():
+        if isinstance(node, (exp.Add, exp.Sub)):
+            sides = [kind(node.this), kind(node.expression)]
+            if all(side in _DAY for side in sides):
+                yield (
+                    "takes a date from a date, which gives a number of days in DuckDB and an "
+                    "interval on Trino; write DATE_DIFF('day', earlier, later)",
+                    True,
+                )
+            elif any(side in _DAY for side in sides) and any(s in _WHOLE_NUMBER for s in sides):
+                yield (
+                    "adds a number to a date, which Trino refuses; write DATE_ADD('day', 1, x)",
+                    True,
+                )
+        elif isinstance(node, _COMPARISONS):
+            others = [node.expression, *node.expressions, node.args.get("low")]
+            sides = [kind(node.this), *(kind(other) for other in others)]
+            if any(side in _TEXT for side in sides):
+                if any(side in _DAY | _MOMENT for side in sides):
+                    yield (
+                        "compares a date or a time with text, which Trino refuses; write "
+                        "DATE '2026-01-31' or TIMESTAMP '2026-01-31 00:00:00'",
+                        True,
+                    )
+                elif any(side in exp.DataType.NUMERIC_TYPES for side in sides):
+                    yield "compares a number with text, which Trino refuses; cast one of them", True
+        elif isinstance(node, exp.Cast):
+            before, after = kind(node.this), node.to.this
+            if before in _FRACTION and after in _WHOLE_NUMBER:
+                if isinstance(node.this, (exp.Round, exp.Floor, exp.Ceil)):
+                    continue  # There is no half left.
+                yield (
+                    "makes a whole number of a DOUBLE or REAL, where a half goes to the even number "
+                    "in DuckDB (2.5 gives 2) and up on Trino (3)",
+                    False,
+                )
+            elif before in _FRACTION and after in _TEXT:
+                yield (
+                    "writes a DOUBLE or REAL as text, which is 1.5 in DuckDB and 1.5E0 on Trino; "
+                    "cast it to a DECIMAL first",
+                    True,
+                )
+            elif before in _MOMENT and after in _TEXT:
+                yield (
+                    "writes a time as text, where Trino adds the parts of a second "
+                    "(10:00:00.000000); write DATE_FORMAT(x, '%Y-%m-%d %H:%i:%s')",
+                    True,
+                )
+
+
+def depends_on_types(read: str, write: str) -> bool:
+    """Whether some findings only show with the types of the lake's columns."""
+    return (read, write) == ("duckdb", "trino")
+
+
+def _type_issues(
+    sql: str, *, source: str, read: str, write: str, columns: Mapping[str, Mapping[str, str]]
+) -> list[PortabilityIssue]:
+    if not depends_on_types(read, write):
+        return []
+
+    def named(match: re.Match[str]) -> str:
+        schema, table = match.groups()
+        # The first argument of ref() is a package and that of source() is a schema.
+        return f"{schema}.{table}" if schema and "source" in match[0] else table
+
+    # Unlike a placeholder, the name of a table leads to its columns.
+    sql = strip_jinja(_JINJA_REF.sub(named, sql))
+    issues = []
+    for index, tree in enumerate(_parse(sql, read), start=1):
+        if isinstance(tree, exp.Command):
+            continue
+        try:
+            typed = _typed(tree, read, columns)
+        except SqlglotError:
+            # A column has a type that sqlglot does not know.
+            typed = _typed(tree, read, {})
+        for reason, certain in dict.fromkeys(_type_differences(typed)):
+            issues.append(PortabilityIssue(source, index, reason, certain=certain, stays=True))
+    return issues
+
+
 _PLAIN_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -1081,6 +1218,7 @@ def check_sql(
     known: Collection[str] = (),
     inherited: Mapping[str, Any] | None = None,
     catalogs: Collection[str] = (),
+    columns: Mapping[str, Mapping[str, str]] | None = None,
 ) -> list[PortabilityIssue]:
     """Return the statements in ``sql`` (written for ``read``) that would not run
     the same way on ``write``.
@@ -1088,7 +1226,10 @@ def check_sql(
     ``inherited`` is the model's dbt config from outside the file (see
     ``incremental_settings``), so a strategy set in properties is seen.
     ``catalogs`` are databases that the SQL may name, as compiled SQL does.
+    ``columns`` are the types of the columns of each ``schema.table``, in lower case, as
+    ``list_columns`` gives them. Some differences only show with those.
     """
+    original = sql
     issues = _config_issues(sql, source, read, write, inherited or {})
     issues.extend(_config_hook_issues(sql, read=read, write=write, source=source))
     if _has_jinja(sql):
@@ -1124,6 +1265,9 @@ def check_sql(
                 catalogs=catalogs,
             )
         )
+    issues.extend(
+        _type_issues(original, source=source, read=read, write=write, columns=columns or {})
+    )
     return issues
 
 
@@ -1295,11 +1439,13 @@ def check_paths(
     known: Collection[str] = (),
     inherited: Mapping[Path, Mapping[str, Any]] | None = None,
     catalogs: Collection[str] = (),
+    columns: Mapping[str, Mapping[str, str]] | None = None,
 ) -> tuple[int, list[PortabilityIssue]]:
     """Check every ``.sql`` file under ``paths``; return (files checked, issues).
 
     ``inherited`` maps a model file to its dbt config from outside the file.
-    ``catalogs`` are databases that the SQL may name (see ``check_sql``).
+    ``catalogs`` are databases that the SQL may name, and ``columns`` the types of the
+    lake's columns (see ``check_sql``).
     """
     files = sql_files(paths)
     issues: list[PortabilityIssue] = []
@@ -1313,6 +1459,7 @@ def check_paths(
                 known=known,
                 inherited=(inherited or {}).get(file),
                 catalogs=catalogs,
+                columns=columns,
             )
         )
     return len(files), issues

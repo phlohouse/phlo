@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+import signal
 import subprocess
+import sys
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import psutil
 import pytest
 
 from phlo.capabilities import AssetSpec
@@ -28,7 +32,7 @@ def _run(*, ref: str, partition: str | None = None) -> PrivateRunResult:
 def test_the_child_process_is_told_what_kind_of_run_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: dict[str, Any] = {}
 
-    def child(command: list[str], *, env: dict[str, str], **_: Any) -> Any:
+    def child(command: list[str], env: dict[str, str]) -> str:
         request, result = map(Path, command[-2:])
         seen.update(json.loads(request.read_text()), env=env)
         asset = {
@@ -46,9 +50,9 @@ def test_the_child_process_is_told_what_kind_of_run_it_is(monkeypatch: pytest.Mo
             "next_scheduled": "2026-12-23T02:00:00+00:00",
         }
         result.write_text(json.dumps(payload))
-        return subprocess.CompletedProcess(command, 0, "", "")
+        return ""
 
-    monkeypatch.setattr(private_runs.subprocess, "run", child)
+    monkeypatch.setattr(private_runs, "_said_by", child)
     result = _run(ref=REF, partition="2026-12-21")
 
     assert (seen["assets"], seen["ref"], seen["partition"]) == (["orders"], REF, "2026-12-21")
@@ -59,13 +63,55 @@ def test_the_child_process_is_told_what_kind_of_run_it_is(monkeypatch: pytest.Mo
 
 
 def test_a_child_that_dies_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        private_runs.subprocess,
-        "run",
-        lambda command, **_: subprocess.CompletedProcess(command, 1, "ImportError: no shop\n", ""),
-    )
+    monkeypatch.setattr(private_runs, "_said_by", lambda *_: "ImportError: no shop\n")
     with pytest.raises(PhloInfrastructureError, match="ImportError: no shop"):
         _run(ref=REF)
+
+
+_CHILD = """
+import pathlib, subprocess, sys, time
+place = pathlib.Path(sys.argv[1])
+engine = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+place.joinpath("engine").write_text(str(engine.pid))
+try:
+    place.joinpath("started").touch()
+    time.sleep(60)
+except KeyboardInterrupt:
+    place.joinpath("cancelled").touch()
+"""
+
+
+def test_stopping_phlo_stops_the_child_and_lets_it_say_so(tmp_path: Path) -> None:
+    parent = (
+        "import os, sys\n"
+        "from phlo.orchestrators.private_runs import _said_by\n"
+        "from phlo.tries.session import _stop_signals_raise\n"
+        "with _stop_signals_raise():\n"
+        "    _said_by([sys.executable, '-c', sys.argv[1], sys.argv[2]], os.environ)\n"
+    )
+    process = subprocess.Popen([sys.executable, "-c", parent, _CHILD, str(tmp_path)])
+    try:
+        deadline = time.monotonic() + 60
+        while not (tmp_path / "started").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        process.terminate()
+        assert process.wait(timeout=30) == 128 + signal.SIGTERM
+    finally:
+        process.kill()
+    assert (tmp_path / "cancelled").exists()
+    # What the child started, and left behind, is gone too.
+    engine = int((tmp_path / "engine").read_text())
+    deadline = time.monotonic() + 10
+    while _runs(engine) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not _runs(engine)
+
+
+def _runs(pid: int) -> bool:
+    try:
+        return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return False
 
 
 def test_only_a_try_ref_is_accepted() -> None:

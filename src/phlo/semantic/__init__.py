@@ -29,7 +29,7 @@ from phlo.semantic.definitions import (
     semantic_directory,
 )
 from phlo.semantic.errors import SemanticDefinitionError, SemanticError, SemanticQueryError
-from phlo.semantic.sql import parse_semantic_sql, rewrite_semantic_sql
+from phlo.semantic.sql import parse_semantic_sql
 
 __all__ = [
     "SEMANTIC_DIRECTORY",
@@ -51,6 +51,5 @@ __all__ = [
     "parse_semantic_sql",
     "project_semantic_layer",
     "resolve_dimension",
-    "rewrite_semantic_sql",
     "semantic_directory",
 ]

@@ -1376,7 +1376,12 @@ async def _checked_sql(
     if look is not None:
         relations = await _visible(request, env, workspace)
         return await look_sql(look, relations, partial(_catalog_read, workspace)), None
-    sql = rewrite_query_sql(payload.sql, workspace.engine)
+    sql = await rewrite_query_sql(
+        payload.sql,
+        workspace.engine,
+        workspace.scope,
+        partial(_require_tables, request, env, workspace),
+    )
     target = _targets()[env]
     change = await plan_change(
         sql,
@@ -1455,8 +1460,10 @@ async def v1_query_explain(
         refuse_to_explain(asked)
         _check_engine(workspace, payload)
         _check_explain(workspace)
-        sql = workspace.engine.validate(rewrite_query_sql(asked, workspace.engine), workspace.scope)
-        _require_tables(request, env, workspace, sql)
+        may_read = partial(_require_tables, request, env, workspace)
+        asked = await rewrite_query_sql(asked, workspace.engine, workspace.scope, may_read)
+        sql = workspace.engine.validate(asked, workspace.scope)
+        may_read(sql)
     except (ReadOnlyQueryInvalid, QueryDeniedError) as exc:
         _audit_query(
             request,

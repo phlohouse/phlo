@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Sequence
+import signal
+import threading
+from collections.abc import Callable, Generator, Iterable, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any
@@ -177,6 +180,18 @@ def run_try(
     the record; anything that stops the try before the models ran is raised,
     and leaves no copy behind.
     """
+    with _stop_signals_raise():
+        return _run_try(plan, assets, partition, key, change, say)
+
+
+def _run_try(
+    plan: TryPlan,
+    assets: Sequence[AssetSpec],
+    partition: str | None,
+    key: Sequence[str],
+    change: tuple[str, str] | None,
+    say: Callable[[str], None],
+) -> TryRecord:
     if partition:
         _check_partition(partition, plan)
     orchestrator = _private_orchestrator()
@@ -214,6 +229,30 @@ def run_try(
             _forget(lake, record)
         raise
     return record
+
+
+@contextmanager
+def _stop_signals_raise() -> Generator[None]:
+    """Let a signal that ends this process unwind it, as Ctrl-C does, so nothing is left behind."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def leave(number: int, _frame: Any) -> None:
+        raise SystemExit(128 + number)
+
+    numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    # One that is ignored, as SIGHUP is under nohup, stays ignored.
+    previous = {
+        number: signal.signal(number, leave)
+        for number in numbers
+        if signal.getsignal(number) is not signal.SIG_IGN
+    }
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
 
 
 def _check_partition(partition: str, plan: TryPlan) -> None:

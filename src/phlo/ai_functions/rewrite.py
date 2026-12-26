@@ -26,7 +26,11 @@ from sqlglot.errors import SqlglotError
 from sqlglot.optimizer.scope import traverse_scope
 
 from phlo.ai_functions.calls import Asked, Call, calls_in, has_call
-from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
+from phlo.capabilities.read_only_query import (
+    ReadOnlyQueryInvalid,
+    ReadOnlyQueryUnavailable,
+    unreadable_sql,
+)
 from phlo.sql_literals import with_exact_decimals
 
 # How many different texts one call can have. Their answers have to fit in one statement.
@@ -35,6 +39,8 @@ MOST_TEXTS = 30_000
 _LONGEST_SQL = 900_000
 _KEY, _TEXT, _ANSWER = "phlo_key", "phlo_text", "phlo_answer"
 _KEY_LETTERS = 16
+# Marks a query whose LIMIT is seen to already.
+_SETTLED = "phlo_settled"
 
 # Runs a query as the person who asks, and gives at most so many rows.
 Fetch = Callable[[str, int], Awaitable[Mapping[str, object]]]
@@ -117,6 +123,7 @@ class _Rewriting:
                 if self._lift(call):
                     # The tree is another one now.
                     break
+                await self._settle_limits(call)
                 if (texts := self._texts(call)) is not None:
                     await self._replace(call, texts)
                     break
@@ -159,6 +166,55 @@ class _Rewriting:
         for cte in reversed(ctes):
             _add_cte(texts, cte.copy())
         return None if has_call(texts) else texts
+
+    async def _settle_limits(self, call: Call) -> None:
+        """Let every LIMIT that decides which rows ``call`` sees leave the same ones each time.
+
+        The texts are read once for the answers and once with them. Without an order, or with
+        rows that are equal in it, an engine may take other rows the second time.
+        """
+        if has_call(call.text):
+            return
+        select = _place(call).select
+        rows = _rows_of(select, without_calls=False)
+        parts = [select.args.get("from_"), select.args.get("where")]
+        parts += [*(select.args.get("joins") or ()), *(select.args.get("laterals") or ())]
+        parts += _visible_ctes(select, rows)
+        for part in parts:
+            for query in list(part.find_all(exp.Query)) if part is not None else ():
+                if query.meta.get(_SETTLED) or has_call(query) or not _leaves_rows_out(query):
+                    continue
+                if (order := await self._full_order(query)) is not None:
+                    query.set("order", order)
+                query.meta[_SETTLED] = True
+
+    async def _full_order(self, query: exp.Query) -> exp.Order | None:
+        """The order of ``query``, and then all its columns; None when it cannot have that."""
+        assert query.parent is not None
+        ctes = _visible_ctes(query.parent, exp.select("*").from_(query.copy().subquery("phlo")))
+
+        async def looked_at(rows: exp.Query) -> Mapping[str, object]:
+            look = exp.select("*").from_(rows.copy().subquery("phlo_rows")).limit(0)
+            for cte in reversed(ctes):
+                _add_cte(look, cte.copy())
+            return await self._fetch(look.sql(dialect=self._dialect), 1)
+
+        try:
+            count = len(query.selects)
+            if any(isinstance(item.unalias(), (exp.Star, exp.Columns)) for item in query.selects):
+                columns = (await looked_at(query)).get("columns")
+                count = len(columns) if isinstance(columns, list) else 0
+            given = query.args.get("order")
+            order = given.copy() if given is not None else exp.Order(expressions=[])
+            for number in range(1, count + 1):
+                order.append("expressions", exp.Ordered(this=exp.Literal.number(number)))
+            ordered = query.copy()
+            ordered.set("order", order)
+            await looked_at(ordered)
+        except (ReadOnlyQueryInvalid, ReadOnlyQueryUnavailable):
+            # Some types have no order, and a subquery can use the query around it.
+            return None
+        return order
 
     def _refuse_correlated(self, select: exp.Select) -> None:
         around_it = _names_around(select)
@@ -420,7 +476,7 @@ def _plain_order(select: exp.Select) -> exp.Order | None:
     return None if has_call(order) else order
 
 
-def _visible_ctes(select: exp.Select, texts: exp.Query) -> list[exp.CTE]:
+def _visible_ctes(select: exp.Expr, texts: exp.Query) -> list[exp.CTE]:
     """What ``texts`` needs of every WITH around ``select``, in order."""
     visible: list[exp.CTE] = []
     node: exp.Expr | None = select
@@ -476,7 +532,18 @@ def _is_drawn(rows: exp.Expr) -> bool:
     )
 
 
-def _holds(cte: exp.CTE, select: exp.Select) -> bool:
+def _leaves_rows_out(query: exp.Query) -> bool:
+    """Whether a LIMIT or OFFSET can take one row in place of another that is as good."""
+    limit, order = query.args.get("limit"), query.args.get("order")
+    if limit is None and query.args.get("offset") is None:
+        return False
+    if limit is not None and limit.args.get("limit_options"):
+        return False
+    # ORDER BY ALL is an order by every column.
+    return order is None or all(item.this.name.upper() != "ALL" for item in order.expressions)
+
+
+def _holds(cte: exp.CTE, select: exp.Expr) -> bool:
     node: exp.Expr | None = select
     while node is not None:
         if node is cte:

@@ -676,7 +676,11 @@ async def _checked_sql(
 ) -> tuple[ReadOnlyQueryEngine, str, str | PlannedChange]:
     """The engine and its scope, with a query or a change that this person may run."""
     name, engine, scope = query_engine(env, engine_name)
-    sql = rewrite_query_sql(sql, engine)
+
+    def require_read(checked: str) -> None:
+        access.require_read(tables_read(checked, dialect=engine.sql_dialect, catalog=scope))
+
+    sql = await rewrite_query_sql(sql, engine, scope, require_read)
     target = _targets()[env]
     change = await plan_change(
         sql,
@@ -692,7 +696,7 @@ async def _checked_sql(
     if change is not None:
         return engine, scope, change
     checked = engine.validate(sql, scope)
-    access.require_read(tables_read(checked, dialect=engine.sql_dialect, catalog=scope))
+    require_read(checked)
     return engine, scope, checked
 
 

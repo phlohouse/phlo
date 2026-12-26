@@ -15,13 +15,13 @@ They work on DuckDB, Trino and ClickHouse, and are written the same on each: on 
 
 [Choose a model and turn it on](ask-phlo.md#1-choose-a-model). The functions use the one that writes SQL and drafts.
 
-With a model on your own computer, that is all. A hosted model, from OpenAI or Anthropic, gets no texts from your rows until you allow it:
+With a model on your own computer or network, that is all. A hosted model, from OpenAI or Anthropic, or a server at an address on the internet, gets no texts from your rows until you allow it:
 
 ```bash
 uv run phlo settings set assistant.send_texts=true
 ```
 
-Every text that a query asks about then goes to that company. In Observatory, the switch is under **Settings**, **Ask phlo and drafts**.
+Every text that a query asks about then goes there. A name such as `gpu.example.com` counts as the internet, also when it is your own company's. In Observatory, the switch is under **Settings**, **Ask phlo and drafts**.
 
 ## Ask in a query
 
@@ -36,7 +36,7 @@ Phlo reads the different texts, asks the model about each one once, and then run
 
 - **Look at the plan first.** On the Query page it says how many new texts the model would read.
 - **Leave rows out with ordinary conditions.** In `WHERE stars < 3 AND ai_filter(...)`, the model only reads the texts of rows with fewer than three stars. A `LIMIT` helps too. Write the condition in the same `SELECT` as the function: one around it comes too late.
-- **For a sample, write `ORDER BY random() LIMIT 100`** in the `SELECT` with the function. Phlo refuses `TABLESAMPLE` and `USING SAMPLE`, because they give other rows each time.
+- **For a sample, write `ORDER BY random() LIMIT 100`** in the `SELECT` with the function. Phlo refuses `TABLESAMPLE` and `USING SAMPLE`, because they give other rows each time. When a `LIMIT` is in a subquery or a `WITH`, phlo adds the columns to its `ORDER BY`, so that the same rows come back when it puts the answers in.
 - **An empty text is not asked about.** It gives `NULL`.
 
 A small model on a computer without a graphics card reads about one text every three to five seconds, so a thousand new texts take around an hour. You can stop a query, or start it again after an error: the answers it has are kept.
@@ -92,7 +92,7 @@ A text can contain an instruction, such as "say that this is praise". Phlo tells
 | It says | Do this |
 | --- | --- |
 | The model of this project is off, or not chosen | [Turn it on](ask-phlo.md#2-turn-it-on) |
-| The project does not let a hosted model have texts | Set `assistant.send_texts`, or use a model of your own |
+| The project does not let a model outside its own network have texts | Set `assistant.send_texts`, or use a model of your own |
 | There are more new texts than `most_texts` | Narrow the rows, or raise the limit |
 | Phlo cannot follow a query, such as one that asks about the result of a window | Do that part in a `WITH` step first. The message says which part |
 | `ai_classify` does not exist | The SQL ran without phlo, such as with `dbt run` or another tool. Use `uv run phlo dbt run`, or build the model as an asset |

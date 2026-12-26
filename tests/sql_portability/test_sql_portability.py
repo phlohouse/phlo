@@ -434,3 +434,67 @@ def test_duckdb_sql_that_cannot_move_to_trino_is_reported_and_left_alone(
 )
 def test_sql_that_both_engines_read_alike_is_not_reported(sql: str) -> None:
     assert check_sql(sql, read="duckdb", write="trino") == []
+
+
+_LAKE = {
+    "raw.orders": {
+        "id": "BIGINT",
+        "amount": "DOUBLE",
+        "price": "DECIMAL(10,2)",
+        "code": "VARCHAR",
+        "ordered_on": "DATE",
+        "paid_at": "TIMESTAMP",
+    }
+}
+
+
+@pytest.mark.parametrize(
+    ("sql", "reason"),
+    [
+        ("SELECT ordered_on + 7 FROM raw.orders", "DATE_ADD"),
+        ("SELECT ordered_on - current_date FROM raw.orders", "DATE_DIFF"),
+        ("SELECT id FROM raw.orders WHERE ordered_on >= '2026-01-01'", "compares a date"),
+        ("SELECT id FROM raw.orders WHERE paid_at BETWEEN '2026-01-01' AND 'x'", "compares a date"),
+        ("SELECT id FROM raw.orders WHERE id = code", "compares a number"),
+        ("SELECT CAST(amount AS INTEGER) FROM raw.orders", "half goes to the even"),
+        ("SELECT CAST(amount AS VARCHAR) FROM raw.orders", "1.5E0"),
+        ("SELECT CAST(paid_at AS VARCHAR) FROM raw.orders", "parts of a second"),
+        # The names of dbt lead to the same table, also behind a WITH.
+        (
+            "WITH o AS (SELECT * FROM {{ ref('orders') }}) SELECT o.ordered_on + 1 FROM o",
+            "DATE_ADD",
+        ),
+        ("SELECT o.ordered_on + 1 FROM {{ source('raw', 'orders') }} AS o", "DATE_ADD"),
+    ],
+)
+def test_types_of_the_lake_show_what_differs(sql: str, reason: str) -> None:
+    found = check_sql(sql, read="duckdb", write="trino", columns=_LAKE)
+    assert len(found) == 1
+    assert reason in found[0].reason
+    # The SQL alone does not say it.
+    assert check_sql(sql, read="duckdb", write="trino") == []
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT ordered_on, id + 1, CAST(id AS VARCHAR), CAST(price AS VARCHAR) FROM raw.orders",
+        "SELECT id FROM raw.orders WHERE ordered_on >= DATE '2026-01-01' AND code = 'x'",
+        "SELECT CAST(round(amount) AS INTEGER) FROM raw.orders WHERE amount IN (1, 2)",
+        "SELECT ordered_on + 1 FROM other.table_that_is_not_there",
+    ],
+)
+def test_types_that_do_not_matter_are_not_reported(sql: str) -> None:
+    assert check_sql(sql, read="duckdb", write="trino", columns=_LAKE) == []
+
+
+def test_a_type_that_the_sql_says_itself_counts_too() -> None:
+    found = port_sql("SELECT DATE '2026-01-01' + 1 AS d", read="duckdb", write="trino")
+    assert found.sql is None
+    assert "DATE_ADD" in found.issues[0].reason
+
+
+def test_a_column_of_an_unknown_type_does_not_hide_the_rest() -> None:
+    lake = {"raw.t": {"id": "BIGINT", "odd": "WEIRD<<("}}
+    sql = "SELECT id, odd, DATE '2026-01-01' + 1 FROM raw.t"
+    assert len(check_sql(sql, read="duckdb", write="trino", columns=lake)) == 1

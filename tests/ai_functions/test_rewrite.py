@@ -11,7 +11,7 @@ import sqlglot
 
 from phlo.ai_functions.calls import Asked, has_call, mentions_a_function
 from phlo.ai_functions.rewrite import put_in_answers
-from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
+from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
 
 
 def _classify(text: str | None, groups: list[str]) -> str | None:
@@ -72,6 +72,7 @@ def _rewritten(lake, sql: str, seen: list[list[str]] | None = None) -> str:
         names = [column[0] for column in cursor.description]
         rows = cursor.fetchall()
         return {
+            "columns": names,
             "rows": [dict(zip(names, row, strict=True)) for row in rows[:limit]],
             "has_more": len(rows) > limit,
         }
@@ -189,6 +190,46 @@ def test_a_limit_without_an_order_only_shows_rows_that_were_asked_about(lake):
     rows = lake.execute(rewritten).fetchall()
     bodies = dict(lake.execute("SELECT id, body FROM reviews").fetchall())
     assert [x for _, x in rows] == [_complete(bodies[row]) for row, _ in rows]
+
+
+@pytest.mark.parametrize(
+    ("inner", "ordered"),
+    [
+        ("SELECT id, body FROM reviews LIMIT 3", "ORDER BY 1, 2"),
+        ("SELECT * FROM reviews ORDER BY stars LIMIT 3", "ORDER BY stars, 1, 2, 3, 4"),
+        ("SELECT id, body FROM reviews UNION ALL SELECT 9, 'x' LIMIT 3", "ORDER BY 1, 2"),
+        ("SELECT id, body FROM (SELECT * FROM reviews LIMIT 5) LIMIT 3", "ORDER BY 1, 2, 3, 4"),
+        ("SELECT id, body FROM reviews ORDER BY ALL LIMIT 3", "ORDER BY ALL LIMIT"),
+    ],
+)
+def test_a_limit_inside_the_query_takes_the_same_rows_both_times(lake, inner, ordered):
+    seen: list[list[str]] = []
+    for sql in (
+        f"SELECT ai_complete(body) AS x FROM ({inner}) AS r",
+        f"WITH r AS ({inner}) SELECT ai_complete(body) AS x FROM r",
+        f"WITH r AS ({inner}), s AS (SELECT * FROM r) SELECT ai_complete(body) AS x FROM s",
+    ):
+        rewritten = _rewritten(lake, sql, seen)
+        assert ordered in rewritten.replace(" NULLS LAST", "").replace(" NULLS FIRST", "")
+        assert lake.execute(rewritten).fetchall()
+
+
+def test_an_order_that_an_engine_refuses_is_left_out(lake):
+    """Such as one by a map on Trino. What the query says itself still holds."""
+    refused: list[str] = []
+
+    async def fetch(texts: str, _limit: int) -> dict[str, Any]:
+        if "ORDER BY 1" in texts:
+            refused.append(texts)
+            raise ReadOnlyQueryRejected("a map has no order")
+        names = [column[0] for column in lake.execute(texts).description]
+        rows = [dict(zip(names, row, strict=True)) for row in lake.fetchall()]
+        return {"columns": names, "rows": rows, "has_more": False}
+
+    sql = "SELECT ai_complete(body) AS x FROM (SELECT body FROM reviews LIMIT 3) AS r"
+    done = asyncio.run(put_in_answers(sql, dialect="duckdb", fetch=fetch, answer=_answer))
+    assert len(refused) == 1
+    assert "ORDER BY" not in done
 
 
 def test_plain_conditions_and_the_first_function_narrow_the_second(lake):

@@ -107,7 +107,7 @@ class TextQuestions:
             raise ReadOnlyQueryInvalid(
                 f"{asked.function} would send the texts of your rows to {writer.where}. "
                 "An admin can allow that with assistant.send_texts, or choose a model "
-                "on a server of your own."
+                "on this computer or its own network."
             )
         self.asked += len(new)
         store = AskStore(self.root)

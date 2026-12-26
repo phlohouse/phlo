@@ -64,7 +64,7 @@ To check against other query engines, name them. For example, a project that run
 uv run phlo dbt portability --from duckdb --to duckdb --to trino
 ```
 
-The check reads the SQL without running it, so it does not know your column types. A function that treats one type differently shows up only when the model runs.
+The check reads the SQL without running it. When the engine that the SQL is written for runs, it also looks up the column types of your tables, and reports what depends on them. Even so, a function that treats one type differently shows up only when the model runs.
 
 ## 4. Build it
 

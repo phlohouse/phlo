@@ -270,11 +270,10 @@ def _assistant(providers: Iterable[ModelProviderSpec]) -> tuple[SettingCard, ...
             "send_texts",
             "Send it texts for ai_ functions",
             (
-                "For ai_classify and the others in SQL. The texts that they read go to the company "
-                "above, so off, they only work with a server of your own."
+                "For ai_classify and the others in SQL. Off, they only work with a model on this "
+                "computer or its own network, and no text goes to a company or over the internet."
             ),
             False,
-            only_when=("assistant.provider", tuple(spec.name for spec in hosted)),
         ),
         card(
             "most_texts",

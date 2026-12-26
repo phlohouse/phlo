@@ -260,10 +260,12 @@ def test_broken_models_in_a_circle_do_not_stop_the_others(
     ]
     list_payload["tests"] += [
         {"name": "nobodys", "sources": ["raw.other"], "warns": True},
+        {"name": "typo", "targets": ["analytics.orders"], "problem": "typo.sql: no such word"},
     ]
     list_payload["diagnostics"] = [
         {"severity": "error", "message": "a cycle", "models": ["loop.a", "loop.b"]},
-        {"severity": "error", "message": "it does not parse", "path": "tests/x.sql"},
+        {"severity": "error", "message": "no such word", "test": "typo"},
+        {"severity": "error", "message": "no such setting", "path": "phlo.toml"},
     ]
     root = tmp_path / "workflows" / "transforms"
     root.mkdir(parents=True)
@@ -281,6 +283,7 @@ def test_broken_models_in_a_circle_do_not_stop_the_others(
     assert workspace.why_not_built("loop.reader") == (
         "loop.reader reads loop.a, which cannot be built: a cycle"
     )
-    assert workspace.problems == ("tests/x.sql: it does not parse",)
-    for said in ("loop.reader", "tests/x.sql", "nobodys"):
+    assert workspace.problems == ("phlo.toml: no such setting",)
+    assert "typo" in [test.name for test in workspace.tests_for("analytics.orders")]
+    for said in ("loop.reader", "no such setting", "nobodys", "typo.sql: no such word"):
         assert said in caplog.text

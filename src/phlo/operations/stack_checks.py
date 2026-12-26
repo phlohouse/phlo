@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import Iterable, Iterator
 from contextlib import suppress
@@ -10,6 +11,9 @@ from pathlib import Path
 from typing import Any
 
 from phlo.config.project_file import read_project_document
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Folders whose SQL is generated or belongs to somebody else.
 _SKIPPED = frozenset({"target", "dbt_packages", "logs", "node_modules", "site-packages"})
@@ -36,11 +40,13 @@ def sql_problems(root: Path, *, read: str, write: str) -> list[SqlProblem]:
     """Models and access-policy expressions the new query engine reads differently."""
     if read == write:
         return []
-    from phlo.sql_portability import check_paths, check_sql
+    from phlo.sql_portability import check_paths, check_sql, depends_on_types
 
-    _checked, issues = check_paths(project_sql(root), read=read, write=write)
-    for name, expression in _policy_sql(root):
-        issues.extend(check_sql(f"SELECT {expression}", read=read, write=write, source=name))
+    columns = lake_columns(read) if depends_on_types(read, write) else {}
+    _checked, issues = check_paths(project_sql(root), read=read, write=write, columns=columns)
+    for name, table, expression in _policy_sql(root):
+        sql = f"SELECT {expression} FROM {table}"
+        issues.extend(check_sql(sql, read=read, write=write, source=name, columns=columns))
     problems = []
     for issue in issues:
         source = issue.source.removeprefix(f"{root}/")
@@ -49,16 +55,34 @@ def sql_problems(root: Path, *, read: str, write: str) -> list[SqlProblem]:
     return problems
 
 
-def _policy_sql(root: Path) -> Iterator[tuple[str, str]]:
+def lake_columns(dialect: str) -> dict[str, dict[str, str]]:
+    """The columns of the project's tables, or none when no engine of ``dialect`` can say."""
+    from phlo.application.discovery import discover_capabilities
+    from phlo.capabilities.catalog_columns import list_columns
+    from phlo.semantic.run import resolve_semantic_engine
+
+    try:
+        discover_capabilities()
+        engine = resolve_semantic_engine()
+        if engine.engine.sql_dialect != dialect:
+            return {}
+        return asyncio.run(list_columns(engine.engine, engine.scope))
+    except Exception:  # noqa: BLE001  # reason: only some of the findings depend on this
+        logger.info("sql_check_without_column_types", exc_info=True)
+        return {}
+
+
+def _policy_sql(root: Path) -> Iterator[tuple[str, str, str]]:
+    """What each policy expression is called, its table, and the expression."""
     from phlo.security.access_policy import parse_access_policies
 
     config = read_project_document(root)
     policies = parse_access_policies(config)
     for policy in policies.tables if policies is not None else ():
         for column, mask in policy.column_masks.items():
-            yield f"phlo.yaml, mask of {policy.table}.{column}", mask
+            yield f"phlo.yaml, mask of {policy.table}.{column}", policy.table, mask
         if policy.row_filter:
-            yield f"phlo.yaml, row filter of {policy.table}", policy.row_filter
+            yield f"phlo.yaml, row filter of {policy.table}", policy.table, policy.row_filter
 
 
 def unsupported_policies(root: Path) -> list[str]:

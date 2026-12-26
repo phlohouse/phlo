@@ -54,6 +54,7 @@ The first part describes each table:
 - `dimensions` are the columns you group and filter by, such as status, date or region.
 - `measures` are the columns you add up or count. `agg` can be `sum`, `count`, `count_distinct`, `avg`, `min`, `max` or `sum_boolean`.
 - `entities` are the columns that link tables. `customer` is in both tables, so revenue from `orders` can be grouped by the `region` in `customers`.
+  The `primary` one must be unique in its table. If two rows have the same value, Phlo refuses a metric that joins the table, because it would count rows twice.
 - `expr` is the column or SQL to use. Leave it out if the name is the same.
 
 The second part defines the metrics:
@@ -90,13 +91,15 @@ You do not write `GROUP BY`. Two things to know about names:
 - Add `__month` to a date to group by month. You can also use `hour`, `day`, `week`, `quarter` and `year`.
 - If two tables have a dimension with the same name, put the table first: `orders__status`.
 
+A day, and anything longer, starts at midnight in your project's `timezone` when the column has a time zone. A column without one is taken as it is, and an hour is always an hour in UTC. To filter by days, use the day too: `WHERE ordered_at__day >= '2026-07-01'`.
+
 `WHERE` can compare dimensions with values, but cannot use functions or subqueries. `HAVING`, `ORDER BY`, `LIMIT` and `OFFSET` work on the result, and empty values come last. Phlo refuses anything else, such as a join or a `QUALIFY`, instead of leaving it out.
 
 From the **command line**:
 
 ```bash
 uv run phlo semantic query -m revenue -m average_order_value -b region -b ordered_at__month --limit 20
-uv run phlo semantic compile -m revenue -b region   # the SQL it runs
+uv run phlo semantic compile -m revenue -b region   # the SQL, without looking at the tables
 ```
 
 `phlo query "SELECT region, revenue FROM semantic.metrics"` reads the same metrics as SQL.

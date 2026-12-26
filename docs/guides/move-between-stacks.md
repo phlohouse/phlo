@@ -25,7 +25,9 @@ uv run phlo migrate stack lake --check
 
 A lake runs SQL on Trino, and the smaller stacks run it on DuckDB. The two differ in places. The command lists the SQL that will not work on the other one and, where it can, what to write instead. Fix those lines, then run the check again.
 
-It also lists SQL that may give a different result, depending on your column types. Read those lines. They do not stop the move.
+Phlo looks up the column types of your tables for this, so start the lakehouse first. Without them it cannot see, for example, that `ordered_on + 7` adds days to a date, or that a date is compared with text.
+
+It also lists SQL that may give a different result. Read those lines. They do not stop the move.
 
 A move between a puddle and a pond finds nothing here, because both use DuckDB.
 
