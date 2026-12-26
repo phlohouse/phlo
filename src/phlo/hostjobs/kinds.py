@@ -187,7 +187,7 @@ class AMotherDuckDatabase(_Details):
 
     @property
     def names_it(self) -> str | None:
-        return self.database
+        return self.database or ""
 
 
 class AMove(_Details):
