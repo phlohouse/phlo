@@ -236,6 +236,15 @@ def test_csv_values_are_what_other_programs_read(tmp_path):
     )
 
 
+def test_a_csv_writes_decimals_with_all_their_digits(tmp_path):
+    """Python writes the zero of a decimal column as 0E-9."""
+    row = (Decimal("0E-9"), Decimal("1E-8"), [Decimal("0E-9")])
+    _write_csv(tmp_path / "a.csv", QueryRows(["a", "b", "c"], ["x"] * 3, [row]))
+    assert (tmp_path / "a.csv").read_text(encoding="utf-8").splitlines()[1] == (
+        '0.000000000,0.00000001,"[""0.000000000""]"'
+    )
+
+
 def test_not_a_number_does_not_change_the_order():
     """NaN is neither more nor less than a number, so sorting it as one keeps the input's order."""
     rows = [(2.0,), (float("nan"),), (None,), (1.0,), (3.0,)]

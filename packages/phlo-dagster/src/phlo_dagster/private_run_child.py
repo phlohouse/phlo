@@ -29,7 +29,11 @@ def _name(key: Any) -> str:
 def _failure_text(event: Any) -> str:
     data = event.step_failure_data
     described = getattr(data.user_failure_data, "description", None)
-    return str(described or getattr(data.error, "message", None) or "the step failed").strip()
+    error = data.error
+    # Dagster puts an error of its own, which gives no reason, around the asset's.
+    while getattr(error, "cause", None) and "DagsterExecutionStepExecutionError" in error.message:
+        error = error.cause
+    return str(described or getattr(error, "message", None) or "the step failed").strip()
 
 
 def _asset_errors(event: Any) -> dict[str, str]:

@@ -106,6 +106,35 @@ def test_unknown_run_state_keeps_the_batch_open(store):
     assert list(store.store.terminal_runs_by_id(["airflow-batch-abc"])) == []
 
 
+@pytest.mark.parametrize("trigger", ["cron", "watch"])
+def test_a_batch_whose_schedule_was_removed_fails_at_once(store, trigger):
+    """Airflow never ends it, and later runs of its tables would wait for hours."""
+    tag = {"cron": "phlo/schedule_name", "watch": "phlo/sensor_name"}[trigger]
+    store.reports.append(
+        _report(
+            airflow_batch_tags={"phlo/trigger": trigger, tag: "phlo_wap_cron_old"},
+            airflow_batch_deadline=(NOW + timedelta(hours=18)).isoformat(),
+        )
+    )
+
+    def views(*dag_ids):
+        batches = wap.AirflowWapRunStore(api=store.airflow, now=NOW, dag_ids=dag_ids)
+        return [view.status for view in batches.terminal_runs(updated_after=NOW)]
+
+    assert views("phlo_wap_cron_old") == []
+    assert views("phlo_wap_cron_new") == ["failure"]
+
+
+def test_a_batch_whose_asset_was_removed_while_it_ran_fails(store):
+    store.reports.append(_report(airflow_batch_runs=RUNS))
+    store.airflow.states = {("phlo_a", "r1"): "success", ("phlo_b", "r2"): "running"}
+    left = wap.AirflowWapRunStore(api=store.airflow, now=NOW, dag_ids={"phlo_a"})
+    assert [view.status for view in left.terminal_runs(updated_after=NOW)] == ["failure"]
+    # A run that ended before its asset went counts as it ended.
+    store.airflow.states[("phlo_b", "r2")] = "success"
+    assert [view.status for view in left.terminal_runs(updated_after=NOW)] == ["success"]
+
+
 def test_abandoned_batch_fails_after_its_deadline_and_never_publishes(store):
     store.reports.append(_report(airflow_batch_deadline=(NOW + timedelta(minutes=5)).isoformat()))
     assert list(store.store.terminal_runs_by_id(["airflow-batch-abc"])) == []
@@ -356,7 +385,7 @@ def test_promotion_tick_keeps_its_cursor(monkeypatch):
             stored[key] = value
 
     monkeypatch.setattr("airflow.sdk.Variable", Variable)
-    monkeypatch.setattr(wap, "AirflowWapRunStore", lambda: "store")
+    monkeypatch.setattr(wap, "AirflowWapRunStore", lambda **_kwargs: "store")
 
     def promote(store, *, cursor, approval_policy, asset_tags):
         calls.append((store, cursor, asset_tags))

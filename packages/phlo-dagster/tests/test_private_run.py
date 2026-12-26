@@ -164,3 +164,16 @@ def test_the_next_scheduled_run_counts_only_running_schedules(
     found = private_run_child.next_scheduled_run(repository, {dg.AssetKey("orders")}, now)
 
     assert found == datetime(2026, 12, 23, 2, tzinfo=UTC)
+
+
+def test_an_asset_that_fails_says_why() -> None:
+    """Dagster puts an error of its own around it, which holds no reason."""
+
+    def run(_runtime: Any) -> list[Any]:
+        raise ValueError("this would write live tables")
+
+    [model] = _run([_asset("shop.model", run)])
+    assert (model["status"], model["error"]) == (
+        "failed",
+        "ValueError: this would write live tables",
+    )
