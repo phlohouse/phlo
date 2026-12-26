@@ -32,6 +32,8 @@ from phlo.plugins.compose.native import note_stopped, stopped_processes
 from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery, _service
 
+pytestmark = pytest.mark.usefixtures("installed_once")
+
 
 class _ReadinessBackend:
     """Deterministic backend fixture for service-start readiness tests."""
@@ -2100,9 +2102,23 @@ def test_native_start_sigterm_fallback_kills_stubborn_current_descendant(
 ) -> None:
     """Fallback group cleanup kills a current child that ignores SIGTERM."""
     from phlo.cli.commands.services import start as start_module
+    from phlo.cli.commands.services import utils
     from phlo.plugins.compose.native import NativeProcessManager
     from phlo.plugins.discovery import ServiceDefinition
 
+    # The fallback gives a process ten seconds to leave before it kills it. Count them on a
+    # clock that the wait moves itself, and pass them quickly.
+    clock = [0.0]
+
+    def sleep(seconds: float) -> None:
+        clock[0] += seconds
+        time.sleep(0.01)
+
+    monkeypatch.setattr(
+        utils,
+        "time",
+        SimpleNamespace(**vars(time) | {"monotonic": lambda: clock[0], "sleep": sleep}),
+    )
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
     (phlo_dir / ".env").write_text("")
