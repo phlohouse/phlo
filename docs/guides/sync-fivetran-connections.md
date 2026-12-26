@@ -10,10 +10,10 @@ You still set up connections, passwords and destinations in Fivetran. Phlo never
 - A Fivetran API key and secret. In Fivetran, open **Account settings → API key**.
 - A Phlo project with its services running.
 
-Add the `phlo-fivetran` package, store the key and secret, and restart the services. The `secrets set` commands ask for each value without showing it:
+Add Fivetran to the project, store the key and secret, and restart the services. The `secrets set` commands ask for each value without showing it:
 
 ```bash
-uv add phlo-fivetran
+uv run phlo services add fivetran
 uv run phlo secrets set FIVETRAN_API_KEY
 uv run phlo secrets set FIVETRAN_API_SECRET
 uv run phlo services restart

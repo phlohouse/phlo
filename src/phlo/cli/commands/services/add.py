@@ -11,9 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import click
-import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.services import package_tools
 from phlo.cli.commands.services.change_plan import (
     ServiceChange,
     plan_change,
@@ -22,7 +22,6 @@ from phlo.cli.commands.services.change_plan import (
 from phlo.cli.commands.services.change_words import describe
 from phlo.cli.commands.services.common import (
     parse_service_args,
-    run_compose,
     validate_requested_profiles,
 )
 from phlo.cli.commands.services.first_start import NotStarted, finish_setup, start_new
@@ -33,6 +32,7 @@ from phlo.cli.commands.services.running import (
     project_volumes,
     remove_containers,
     remove_new_volumes,
+    restart_project_runtimes,
     restart_services,
     running_services,
 )
@@ -45,7 +45,6 @@ from phlo.cli.commands.services.utils import (
     project_settings,
     write_stack,
 )
-from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, progress_on_stderr, user_error
 from phlo.cli.settings_files import write_settings
@@ -57,8 +56,7 @@ from phlo.config.project import (
 from phlo.config.project_file import changed_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.plugins.registry_client import list_registry_plugins
-from phlo.yaml_reader import load_yaml
+from phlo.plugins.registry_client import RegistryPlugin, list_registry_plugins
 
 logger = get_logger(__name__)
 
@@ -117,6 +115,7 @@ def add_cmd(
         phlo services add --profile api
         phlo services add observability
         phlo services add superset --check
+        phlo services add fivetran
         phlo services add --service phlo-api --service observatory --no-start
     """
     if check_only:
@@ -208,6 +207,8 @@ def check_add(
     service_name: str | None, profiles: tuple[str, ...], services: tuple[str, ...]
 ) -> ServiceChange:
     """What adding these would change. Nothing is changed or installed."""
+    if tools := _package_tools(service_name, profiles, services):
+        return package_tools.check_add(tools)
     if runs_without_containers(Path.cwd()):
         from phlo.cli.commands.services import containerless, processes
 
@@ -232,6 +233,18 @@ def check_add(
     return change
 
 
+def _package_tools(
+    service_name: str | None, profiles: tuple[str, ...], services: tuple[str, ...]
+) -> list[RegistryPlugin]:
+    """The tools asked for, when they are packages that run no service."""
+    tools = package_tools.named(_names_without_profiles(service_name, services))
+    if tools and profiles:
+        raise click.UsageError(f"{tools[0].name} runs no service, so add it without --profile.")
+    if tools:
+        _require_project()
+    return tools
+
+
 def _names_without_profiles(service_name: str | None, services: tuple[str, ...]) -> list[str]:
     names = [*([service_name] if service_name else []), *parse_service_args(services)]
     return list(dict.fromkeys(names))
@@ -244,6 +257,8 @@ def _add_services(
     no_start: bool,
 ) -> dict[str, object]:
     """Add the services or profiles; return what changed."""
+    if tools := _package_tools(service_name, profiles, services):
+        return package_tools.add(tools, restart=not no_start)
     if runs_without_containers(Path.cwd()):
         from phlo.cli.commands.services import containerless, processes
 
@@ -348,7 +363,7 @@ def _add_services(
     # Last, so that nothing else has noticed a service that did not start.
     restart_services(phlo_dir, project_name, restarts)
     if installed_packages:
-        _restart_project_runtimes(phlo_dir=phlo_dir, project_name=project_name)
+        restart_project_runtimes(phlo_dir=phlo_dir, project_name=project_name)
     result["started"] = True
     click.echo("Services added and started.")
     return result
@@ -371,33 +386,3 @@ def _configured_services(phlo_dir: Path, all_services: dict, service_names: list
     if missing:
         click.echo("Then run `phlo services start`.")
     return [name for name in service_names if name not in missing]
-
-
-def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:
-    """Restart the services that load project packages, so they pick up new ones."""
-    compose_file = phlo_dir / "docker-compose.yml"
-    try:
-        rendered = load_yaml(compose_file.read_text(encoding="utf-8")) or {}
-    except (OSError, yaml.YAMLError):
-        rendered = {}
-    # Services that install the mounted project's dependencies when they start
-    # (they declare host_identity) only see a new plugin package after a restart.
-    from phlo.plugins.compose.artifacts import host_identity_home
-
-    services = [
-        name
-        for name, config in (rendered.get("services") or {}).items()
-        if host_identity_home(config) is not None
-    ]
-    if not services:
-        return
-    click.echo(f"Restarting {', '.join(services)} to load the new packages...")
-    cmd = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name)
-    cmd.extend(["restart", *services])
-    result = run_compose(cmd, check=False, capture_output=False)
-    if result.returncode != 0:
-        click.echo(
-            f"Warning: could not restart {', '.join(services)}; restart them with "
-            f"`phlo services restart --service {','.join(services)}`.",
-            err=True,
-        )

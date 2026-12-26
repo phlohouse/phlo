@@ -55,7 +55,7 @@ uv run phlo query "SELECT region, revenue FROM semantic.metrics"
 Add it to the project, then write the client configuration:
 
 ```bash
-uv add phlo-mcp
+uv run phlo services add mcp
 uv run phlo mcp install claude-code
 ```
 

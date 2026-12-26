@@ -282,6 +282,7 @@ def test_services_add_restarts_dagster_after_installing_a_package(
 ) -> None:
     """Dagster installs project packages on start, so it is restarted to load the new one."""
     from phlo.cli.commands.services import add as add_module
+    from phlo.cli.commands.services import running as running_module
     from phlo.plugins.registry_client import RegistryPlugin
 
     kafka = _service("kafka")
@@ -329,7 +330,7 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     (tmp_path / ".phlo").mkdir()
     (tmp_path / "phlo.yaml").write_text("services:\n  enabled: []\n")
     monkeypatch.setattr(add_module, "ServiceDiscovery", InstallingFakeDiscovery)
-    for module in (add_module, first_start):
+    for module in (running_module, first_start):
         monkeypatch.setattr(module, "compose_base_cmd", lambda **_kwargs: ["compose"])
         monkeypatch.setattr(module, "run_compose", fake_compose)
     monkeypatch.setattr(add_module, "get_project_name", lambda: "lake")
@@ -342,7 +343,7 @@ def test_services_add_restarts_dagster_after_installing_a_package(
 
     assert result.exit_code == 0, result.output
     # Only the new service: with a new password, Compose would make all the others again.
-    assert commands == [
+    assert [command for command in commands if command[0] == "compose"] == [
         ["compose", "up", "--quiet-pull", "-d", "--no-deps", "kafka"],
         ["compose", "restart", "dagster", "dagster-code"],
     ]
@@ -386,9 +387,8 @@ def test_services_add_holds_back_a_service_whose_required_settings_are_unset(
     monkeypatch.delenv("OAUTH2_PROXY_OIDC_ISSUER_URL", raising=False)
     monkeypatch.delenv("OAUTH2_PROXY_CLIENT_SECRET", raising=False)
     monkeypatch.setattr(add_module, "ServiceDiscovery", AuthFakeDiscovery)
-    for module in (add_module, first_start):
-        monkeypatch.setattr(module, "compose_base_cmd", lambda **_kwargs: ["compose"])
-        monkeypatch.setattr(module, "run_compose", fake_compose)
+    monkeypatch.setattr(first_start, "compose_base_cmd", lambda **_kwargs: ["compose"])
+    monkeypatch.setattr(first_start, "run_compose", fake_compose)
     monkeypatch.setattr(add_module, "get_project_name", lambda: "lake")
     monkeypatch.setattr(first_start, "_wait_until_ready", lambda *_args: [])
 

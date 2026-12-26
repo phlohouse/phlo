@@ -10,10 +10,10 @@ Phlo does not install Airbyte. Use Airbyte Cloud, or run Airbyte yourself. You s
 - A client id and secret for Airbyte's API. In Airbyte Cloud, create an application under **Settings → Applications**. With `abctl`, run `abctl local credentials`.
 - A Phlo project with its services running.
 
-Add the `phlo-airbyte` package and store the id and secret. The `secrets set` commands ask for each value without showing it:
+Add Airbyte to the project and store the id and secret. The `secrets set` commands ask for each value without showing it:
 
 ```bash
-uv add phlo-airbyte
+uv run phlo services add airbyte
 uv run phlo secrets set AIRBYTE_CLIENT_ID
 uv run phlo secrets set AIRBYTE_CLIENT_SECRET
 ```
@@ -111,7 +111,3 @@ Airbyte writes straight to its destination, so the rows never pass through Phlo.
 | `AIRBYTE_REQUEST_TIMEOUT_SECONDS` | `60` | Timeout of one API request |
 
 To use a second Airbyte, store its id and secret under other names and pass them to `phlo.ingest.airbyte`: `client_id="${SALES_AIRBYTE_ID}", client_secret="${SALES_AIRBYTE_SECRET}"`.
-
-## Projects that used `phlo services add airbyte`
-
-Earlier versions of Phlo added Airbyte containers to your stack, but they could not run a sync. To remove them, run `uv run phlo services stop`, then `uv run phlo services remove airbyte` for each Airbyte service still in `phlo.yaml`. Then follow this guide.

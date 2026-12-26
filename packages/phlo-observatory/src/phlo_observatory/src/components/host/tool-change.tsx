@@ -74,7 +74,9 @@ export function ToolChanges({
           <Bullets
             points={[
               'Your tables, and who can see what in them.',
-              'Your models and pipelines.',
+              change.removes_packages.length
+                ? 'Your models.'
+                : 'Your models and pipelines.',
               ...(tool.added && tool.keeps ? [tool.keeps] : []),
             ]}
           />

@@ -20,7 +20,9 @@ export function useAddress({ port }: Tool) {
 /** Nothing for a tool that is down, or that only works in the background. */
 export function OpenTool({ tool, env }: { tool: Tool; env: Env }) {
   const address = useAddress(tool)
-  const to = tool.page ? `${tool.page}?env=${env}` : address
+  const to = tool.page
+    ? `${tool.page}${tool.page.includes('?') ? '&' : '?'}env=${env}`
+    : address
   if (!to || !tool.running || tool.failing) return null
   return (
     <a
@@ -28,7 +30,7 @@ export function OpenTool({ tool, env }: { tool: Tool; env: Env }) {
       {...(tool.page ? {} : { target: '_blank', rel: 'noreferrer' })}
       className={buttonVariants()}
     >
-      Open {tool.title}
+      {tool.only_package ? 'Add a source' : `Open ${tool.title}`}
       {tool.page ? null : <ExternalLinkIcon aria-hidden />}
     </a>
   )

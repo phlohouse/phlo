@@ -1,7 +1,8 @@
 """List the tools a lakehouse can have: those that are in, and those someone could add.
 
-A tool is a service with a ``tool:`` block in its manifest. The registry carries the same
-block for packages that are not installed, so they are listed too.
+A tool is a service with a ``tool:`` block in its manifest, or a package that runs nothing
+and has that block in the registry. The registry also carries the block of services whose
+packages are not installed, so they are listed too.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from typing import Any
 import click
 
 from phlo.capabilities.support_status import load_support_manifest
-from phlo.cli.commands.services import processes, tool_containers
+from phlo.cli.commands.services import package_tools, processes, tool_containers
 from phlo.cli.commands.services.change_plan import chosen
 from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
 from phlo.cli.commands.services.running import broken_among, running_services, stopped_among
@@ -30,7 +31,7 @@ from phlo.config.project import runs_without_containers
 from phlo.config.project_file import read_project_document
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
-from phlo.plugins.registry_client import list_registry_plugins
+from phlo.plugins.registry_client import RegistryPlugin, list_registry_plugins
 
 GROUPS = {
     "look": "Look at data",
@@ -73,6 +74,12 @@ class Tool:
     # Whether it has a web page of its own, also while it has no port yet.
     web_page: bool
     page: str | None
+    # Nothing runs for it: the project gets its package, whose work the pipelines do.
+    only_package: bool = False
+    # Another package brought it, so it cannot be taken out by itself.
+    comes_along: bool = False
+    # The address of the page that says how to use it.
+    guide: str | None = None
 
 
 def _support(packages: Mapping[str, str]) -> dict[str, str]:
@@ -132,12 +139,14 @@ def tools_of(root: Path) -> list[Tool]:
     overrides = _get_service_overrides(config)
 
     cards = {name: plugin.tool for name, plugin in published.items() if plugin.tool}
+    only_packages = package_tools.package_tools()
+    cards = {name: card for name, card in cards.items() if name not in only_packages}
     cards |= {name: service.tool for name, service in services.items() if service.tool}
     here = sorted(added & cards.keys())
     looked_at = here if containers else sorted(set(here) & set(tool_containers.names(root)))
     failing = set(broken_among(get_project_name(), looked_at)) if looked_at else set()
     failing -= stopped_among(get_project_name(), failing)
-    return [
+    tools = [
         Tool(
             name=card.add_as or name,
             service=name,
@@ -159,10 +168,53 @@ def tools_of(root: Path) -> list[Tool]:
             else None,
             web_page=card.web_page,
             page=card.page,
+            guide=card.guide,
         )
         for name, card in sorted(cards.items(), key=lambda item: item[1].title.lower())
         for no_use in [why_no_use(card, config, containers=containers, added=enabled)]
     ]
+    tools += [
+        _package_tool(root, plugin, card, support.get(name), config, containers)
+        for name, plugin in only_packages.items()
+        if (card := plugin.tool)
+    ]
+    return sorted(tools, key=lambda tool: tool.title.lower())
+
+
+def _package_tool(
+    root: Path,
+    plugin: RegistryPlugin,
+    card: ToolCard,
+    support: str | None,
+    config: dict[str, Any],
+    containers: bool,
+) -> Tool:
+    """How a tool that is only a package stands: it works as soon as the project has it."""
+    installed = package_tools.is_installed(plugin)
+    enabled = (config.get("services") or {}).get("enabled") or []
+    no_use = why_no_use(card, config, containers=containers, added=enabled)
+    return Tool(
+        name=plugin.name,
+        service=plugin.name,
+        title=card.title,
+        does=card.does,
+        group=card.group,
+        keeps=card.keeps,
+        added=installed,
+        running=installed,
+        failing=False,
+        installed=installed,
+        in_container=False,
+        no_use=no_use,
+        works_on=_works_on(card) if no_use else [],
+        support=support,
+        port=None,
+        web_page=False,
+        page=card.page,
+        only_package=True,
+        comes_along=package_tools.comes_along(root, plugin),
+        guide=card.guide or plugin.homepage,
+    )
 
 
 def _here(root: Path) -> list[str]:
@@ -194,7 +246,9 @@ def tools_cmd(output_json: bool) -> None:
     for tool in (tool for tool in tools if tool.no_use):
         click.echo(f"{tool.title} does not work here. {tool.no_use}")
     if any(tool.in_container and not tool.no_use for tool in tools):
-        click.echo("The others run in a container here, which needs Docker or Podman.")
+        click.echo("The other services run in a container here, which needs Docker or Podman.")
+    if packages := [tool.title for tool in tools if tool.only_package]:
+        click.echo(f"These run nothing of their own: {', '.join(packages)}.")
     click.echo("See what adding one changes: phlo services add <name> --check")
 
 
@@ -203,4 +257,6 @@ def _state(tool: Tool) -> str:
         return "not here"
     if not tool.added:
         return ""
+    if tool.only_package:
+        return "added"
     return "failing" if tool.failing else "running" if tool.running else "stopped"

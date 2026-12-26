@@ -1,5 +1,6 @@
 /** The kinds of source that the installed ingestion packages can add. Nothing is hard-coded. */
 import * as React from 'react'
+import { Link } from '@tanstack/react-router'
 import { DatabaseIcon, FileIcon } from 'lucide-react'
 import { CommandLine } from '@/components/activity/command-line'
 import { Said } from '@/components/ui/notice'
@@ -19,6 +20,21 @@ import type { SourceKind } from '@/lib/data/api/sources'
 type KindsRead =
   | { state: 'available'; data: { items: Array<SourceKind> } }
   | { state: 'unavailable'; error: string }
+
+/** Where the packages are that add more kinds to this list. */
+const MoreKinds = () => (
+  <>
+    Files, Sling, Fivetran and others are under{' '}
+    <Link
+      to="/tools"
+      search={(before) => ({ env: before.env })}
+      className="underline"
+    >
+      Tools
+    </Link>
+    . Once added, they are on this list too.
+  </>
+)
 
 export function SourceKindPicker({
   kinds,
@@ -44,8 +60,7 @@ export function SourceKindPicker({
     return (
       <ListPad className="flex flex-col gap-2">
         <Said>
-          No installed package adds sources from here. Find one, add it to the
-          project and restart the services.
+          No installed package adds sources from here. <MoreKinds />
         </Said>
         <CommandLine command="phlo plugin search ingestion" />
       </ListPad>
@@ -55,27 +70,32 @@ export function SourceKindPicker({
     <Split
       picked={chosen !== undefined}
       list={
-        <PickLines label="Kinds of source">
-          {items.map((item) => {
-            const Icon = item.flow === 'fields' ? DatabaseIcon : FileIcon
-            return (
-              <PickLine
-                key={item.id}
-                mark={
-                  <Icon
-                    aria-hidden
-                    className="size-3.5 text-muted-foreground"
-                  />
-                }
-                title={item.label}
-                picked={item.id === picking.id}
-                onPick={() => setChosen(item.id)}
-              >
-                {item.description}
-              </PickLine>
-            )
-          })}
-        </PickLines>
+        <>
+          <PickLines label="Kinds of source">
+            {items.map((item) => {
+              const Icon = item.flow === 'fields' ? DatabaseIcon : FileIcon
+              return (
+                <PickLine
+                  key={item.id}
+                  mark={
+                    <Icon
+                      aria-hidden
+                      className="size-3.5 text-muted-foreground"
+                    />
+                  }
+                  title={item.label}
+                  picked={item.id === picking.id}
+                  onPick={() => setChosen(item.id)}
+                >
+                  {item.description}
+                </PickLine>
+              )
+            })}
+          </PickLines>
+          <ListPad className="text-[13px] text-text-2">
+            <MoreKinds />
+          </ListPad>
+        </>
       }
       detail={
         <>

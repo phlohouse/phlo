@@ -75,6 +75,8 @@ class ServiceChange:
     # Running services that start again, because their settings change with it.
     restarts: list[Part] = field(default_factory=list)
     packages: list[str] = field(default_factory=list)
+    # Those the project no longer has: for a tool that is only a package.
+    removes_packages: list[str] = field(default_factory=list)
     passwords: list[str] = field(default_factory=list)
     needs: list[Need] = field(default_factory=list)
     taken_ports: list[TakenPort] = field(default_factory=list)
