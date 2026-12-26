@@ -30,10 +30,12 @@ from phlo.capabilities.change_merge import (
 )
 from phlo.capabilities.interfaces import (
     BucketAddress,
+    CatalogueMove,
     DroppedTable,
     EngineAttachment,
     FilesHome,
     FilesMove,
+    HostedCatalogue,
     LakeSize,
     TableColumn,
     TableDetails,
@@ -44,7 +46,7 @@ from phlo.capabilities.interfaces import (
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
-from phlo_ducklake import copies, files_move
+from phlo_ducklake import catalogue_move, copies, files_move
 from phlo_ducklake.connection import (
     lake_attachment,
     lake_connection,
@@ -930,6 +932,16 @@ class DuckLakeResource:
     def plan_files_move(self, bucket: BucketAddress | None) -> FilesMove:
         """Plan their move to ``bucket``, or with None to where the project keeps them itself."""
         return files_move.plan_files_move(self.settings, bucket)
+
+    # -- Where the catalogue is (MovableCatalogueStore) --------------------
+
+    def catalogue_home(self) -> str | None:
+        """The service that keeps the catalogue now, or None."""
+        return catalogue_move.catalogue_home(self.settings)
+
+    def plan_catalogue_move(self, to: HostedCatalogue | None) -> CatalogueMove:
+        """Plan its move to a service, or with None back into the project."""
+        return catalogue_move.plan_catalogue_move(self.settings, to)
 
     # -- Copying between stores (TableTransferStore) -----------------------
 

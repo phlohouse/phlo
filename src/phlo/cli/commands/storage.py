@@ -17,6 +17,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.storage_use import home_text, use_group
+from phlo.cli.commands.storage_use_motherduck import use_motherduck
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
     confirm_action,
@@ -29,6 +30,7 @@ from phlo.cli.output import (
 )
 from phlo.exceptions import PhloConfigError
 from phlo.storage.dropped import LOOK_BACK_DAYS
+from phlo.storage.home import catalogue_place, files_home
 from phlo.storage.lake import KEEP_DAYS
 from phlo.storage.places import size_text
 
@@ -40,6 +42,7 @@ def storage_group() -> None:
     """See what takes up space, and choose where tables are kept."""
 
 
+use_group.add_command(use_motherduck)
 storage_group.add_command(use_group)
 
 
@@ -73,8 +76,6 @@ def _tables(keep_days: int, *, local: bool) -> dict[str, Any]:
 
 def _home() -> dict[str, Any] | None:
     """Where the tables' files are, or None for a table store that cannot move them."""
-    from phlo.storage.home import files_home
-
     home = files_home()
     return {"place": home_text(home), "in_project": home.in_project} if home else None
 
@@ -134,7 +135,7 @@ def show_cmd(keep_days: int, local: bool, output_json: bool) -> None:
     lake = _tables(keep_days, local=local)
     beside: dict[str, Any] | None = None
     if not local:
-        beside = {**_places(), "home": _home()}
+        beside = {**_places(), "home": _home(), "catalogue": catalogue_place()}
     if output_json:
         click.echo(json_envelope(data={"lake": lake, **(beside or {})}))
         return
@@ -145,6 +146,8 @@ def show_cmd(keep_days: int, local: bool, output_json: bool) -> None:
     if beside:
         if home := beside["home"]:
             click.echo(f"\nThe files of the tables are in {home['place']}")
+        if service := (beside["catalogue"] or {}).get("service"):
+            click.echo(f"Their catalogue is in {service}")
         click.echo("\nOn this computer")
         for place in beside["places"]:
             free = place["unused_bytes"]

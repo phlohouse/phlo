@@ -41,7 +41,8 @@ _SETTINGS = (
 _SECRETS = ("ducklake_s3_access_key_id", "ducklake_s3_secret_access_key")
 
 
-def _first_line(error: Exception) -> str:
+def first_line(error: Exception) -> str:
+    """What went wrong, without what follows it and without passwords."""
     return redact_sensitive_text(str(error)).splitlines()[0]
 
 
@@ -92,6 +93,26 @@ def _with(settings: DuckLakeSettings, bucket: BucketAddress | None) -> DuckLakeS
     return after
 
 
+def read_every_table(settings: DuckLakeSettings, error: type[RuntimeError]) -> int:
+    """Read a row of every table of the lake that ``settings`` open; return how many there are."""
+    catalog = quote_identifier(settings.ducklake_catalog_name)
+    with lake_connection(settings, read_only=True) as conn:
+        tables = conn.execute(
+            "SELECT table_schema, table_name FROM information_schema.tables "
+            "WHERE table_catalog = ? AND table_type = 'BASE TABLE' ORDER BY 1, 2",
+            [settings.ducklake_catalog_name],
+        ).fetchall()
+        for schema, table in tables:
+            name = f"{catalog}.{quote_identifier(schema)}.{quote_identifier(table)}"
+            try:
+                conn.execute(f"SELECT * FROM {name} LIMIT 1").fetchall()
+            except duckdb.Error as exc:
+                raise error(
+                    f"{schema}.{table} could not be read there: {first_line(exc)}"
+                ) from None
+    return len(tables)
+
+
 class LakeFilesMove:
     """A move of the lake's files to where ``after`` has them (``FilesMove``)."""
 
@@ -137,7 +158,7 @@ class LakeFilesMove:
             conn.execute(f"COPY (SELECT 1 AS one) TO {quote_literal(probe)} (FORMAT parquet)")
             conn.execute(f"SELECT * FROM read_parquet({quote_literal(probe)})").fetchall()
         except duckdb.Error as exc:
-            raise FilesMoveError(f"DuckDB could not use the bucket: {_first_line(exc)}") from None
+            raise FilesMoveError(f"DuckDB could not use the bucket: {first_line(exc)}") from None
         finally:
             conn.close()
             target = _tree(self._after)
@@ -150,22 +171,7 @@ class LakeFilesMove:
 
     def try_tables(self) -> int:
         """Read a row of every table with the files where they are now."""
-        catalog = quote_identifier(self._after.ducklake_catalog_name)
-        with lake_connection(self._after, read_only=True) as conn:
-            tables = conn.execute(
-                "SELECT table_schema, table_name FROM information_schema.tables "
-                "WHERE table_catalog = ? AND table_type = 'BASE TABLE' ORDER BY 1, 2",
-                [self._after.ducklake_catalog_name],
-            ).fetchall()
-            for schema, table in tables:
-                name = f"{catalog}.{quote_identifier(schema)}.{quote_identifier(table)}"
-                try:
-                    conn.execute(f"SELECT * FROM {name} LIMIT 1").fetchall()
-                except duckdb.Error as exc:
-                    raise FilesMoveError(
-                        f"{schema}.{table} could not be read there: {_first_line(exc)}"
-                    ) from None
-        return len(tables)
+        return read_every_table(self._after, FilesMoveError)
 
     def finish(self) -> None:
         """Note the new place in the catalogue, for tools that are only given its address."""
@@ -185,6 +191,12 @@ def plan_files_move(settings: DuckLakeSettings, bucket: BucketAddress | None) ->
         move = LakeFilesMove(settings, bucket)
     except PhloConfigError as exc:
         raise FilesMoveError(exc.message) from exc
+    if settings.catalog()[0] == "motherduck":
+        # MotherDuck has the address and the keys of the bucket too.
+        raise FilesMoveError(
+            "The catalogue is in MotherDuck, which reads the files where they are. Bring it back "
+            "first: phlo storage use motherduck --back"
+        )
     if (move.source.url, move.source.endpoint) == (move.target.url, move.target.endpoint):
         raise FilesMoveError(f"The files are in {move.source.url} already")
     return move

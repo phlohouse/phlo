@@ -4,7 +4,7 @@ DuckLake keeps every table's state in a small catalogue database that points
 at immutable Parquet files. A copy is therefore a copy of that database alone:
 it reads the same files, and whatever is written to it adds files only the
 copy knows. SQLite catalogues are copied to a file beside the live one, and
-Postgres catalogues to a schema of the same database.
+catalogues in Postgres or MotherDuck to a schema of the same database.
 
 Two things keep the lake and its copies apart:
 
@@ -28,6 +28,8 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_ducklake.connection import (
+    apply_settings,
+    attach_catalogue,
     lake_connection,
     load_extensions,
     new_connection,
@@ -38,7 +40,7 @@ from phlo_ducklake.settings import DuckLakeSettings
 
 logger = get_logger(__name__)
 
-COPY_BACKENDS = ("sqlite", "postgres")
+COPY_BACKENDS = ("sqlite", "postgres", "motherduck")
 _SUFFIX = ".sqlite"
 _PARTIAL = ".partial"
 # Kept next to DuckLake's own tables in a copy: the snapshot it started from.
@@ -57,7 +59,9 @@ def _backend(settings: DuckLakeSettings) -> tuple[str, str]:
     if backend not in COPY_BACKENDS:
         raise PhloConfigError(
             message=f"A DuckLake with a {backend} catalogue cannot be copied",
-            suggestions=["Use a sqlite (the default) or postgres catalogue in DUCKLAKE_CATALOG"],
+            suggestions=[
+                "Use a sqlite (the default), postgres or motherduck catalogue in DUCKLAKE_CATALOG"
+            ],
         )
     return backend, location
 
@@ -82,12 +86,12 @@ def copy_settings(settings: DuckLakeSettings, ref: str) -> DuckLakeSettings:
 
 @contextmanager
 def _catalogue_database(settings: DuckLakeSettings) -> Generator[Any, None, None]:
-    """A connection with the Postgres catalogue database itself attached as ``catalogue``."""
-    _, location = settings.catalog()
+    """A connection with the catalogue database itself attached as ``catalogue``."""
     conn = new_connection(settings.extension_directory())
     try:
-        load_extensions(conn, ("postgres",))
-        conn.execute(f"ATTACH {quote_literal(location)} AS catalogue (TYPE postgres)")
+        load_extensions(conn, settings.catalogue_extensions())
+        apply_settings(conn, settings.engine_settings())
+        attach_catalogue(conn, settings, "catalogue")
         yield conn
     finally:
         conn.close()
@@ -110,6 +114,12 @@ def open_copies(settings: DuckLakeSettings) -> list[str]:
             if path.name.endswith((_SUFFIX, _SUFFIX + _PARTIAL))
         }
         return sorted(name for name in names if is_try_ref(name))
+    if backend == "motherduck":
+        with _catalogue_database(settings) as conn:
+            rows = conn.execute(
+                "SELECT schema_name FROM duckdb_schemas() WHERE database_name = 'catalogue'"
+            ).fetchall()
+        return sorted(str(name) for (name,) in rows if is_try_ref(str(name)))
     if backend == "postgres":
         with _catalogue_database(settings) as conn:
             rows = conn.execute(
@@ -134,6 +144,8 @@ def create_copy(settings: DuckLakeSettings, ref: str, *, source: str) -> None:
             pass
     if backend == "sqlite":
         _create_sqlite(settings, ref, origin)
+    elif backend == "motherduck":
+        _create_motherduck(settings, ref, origin)
     else:
         _create_postgres(settings, ref, origin)
     logger.info("ducklake_copy_created", ref=ref, source=source)
@@ -192,9 +204,41 @@ def _create_postgres(settings: DuckLakeSettings, ref: str, origin: DuckLakeSetti
             raise
 
 
+def _create_motherduck(settings: DuckLakeSettings, ref: str, origin: DuckLakeSettings) -> None:
+    source = origin.metadata_schema() or "main"
+    copy = f"catalogue.{quote_identifier(ref)}"
+    with _catalogue_database(settings) as conn:
+        # Committed first, so a clean-up that starts meanwhile sees the copy.
+        conn.execute(f"CREATE SCHEMA {copy}")
+        try:
+            conn.execute("BEGIN")
+            tables = conn.execute(
+                "SELECT table_name FROM duckdb_tables() WHERE database_name = 'catalogue' "
+                "AND schema_name = ? AND starts_with(table_name, 'ducklake_')",
+                [source],
+            ).fetchall()
+            for (table,) in tables:
+                name = quote_identifier(table)
+                conn.execute(
+                    f"CREATE TABLE {copy}.{name} AS "
+                    f"SELECT * FROM catalogue.{quote_identifier(source)}.{name}"
+                )
+            conn.execute(
+                f"CREATE TABLE {copy}.{_ORIGIN_TABLE} AS "
+                f"SELECT max(snapshot_id) AS snapshot_id FROM {copy}.ducklake_snapshot"
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            _drop_schema(settings, ref)
+            raise
+
+
 def _drop_schema(settings: DuckLakeSettings, ref: str) -> None:
     with _catalogue_database(settings) as conn:
-        _postgres_execute(conn, f"DROP SCHEMA IF EXISTS {quote_identifier(ref)} CASCADE")
+        if settings.catalog()[0] == "motherduck":
+            conn.execute(f"DROP SCHEMA IF EXISTS catalogue.{quote_identifier(ref)} CASCADE")
+        else:
+            _postgres_execute(conn, f"DROP SCHEMA IF EXISTS {quote_identifier(ref)} CASCADE")
 
 
 def _join(base: str, path: str, relative: Any) -> str:
@@ -232,6 +276,14 @@ def _finished(copy: DuckLakeSettings) -> bool:
     if copy.catalog()[0] == "sqlite":
         return not copy.local_catalog_missing()
     with _catalogue_database(copy) as conn:
+        if copy.catalog()[0] == "motherduck":
+            return bool(
+                conn.execute(
+                    "SELECT 1 FROM duckdb_tables() WHERE database_name = 'catalogue' "
+                    "AND schema_name = ? AND table_name = ?",
+                    [copy.metadata_schema(), _ORIGIN_TABLE],
+                ).fetchall()
+            )
         found = conn.execute(
             "SELECT * FROM postgres_query('catalogue', "
             + quote_literal(

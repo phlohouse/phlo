@@ -131,6 +131,16 @@ def dbt_secret(index: int, secret: EngineSecret) -> dict[str, Any]:
     return entry
 
 
+def dbt_settings(attachment: EngineAttachment) -> dict[str, str]:
+    """Return the attachment's settings for a dbt profile, their values as ``env_var()``."""
+    entries: dict[str, str] = {}
+    for key, value in attachment.settings.items():
+        name = f"PHLO_DUCKDB_SETTING_{re.sub(r'[^A-Za-z0-9]', '_', key).upper()}"
+        os.environ[name] = value
+        entries[key] = "{{ env_var('" + name + "') }}"
+    return entries
+
+
 def table_store_attachment(
     *, read_only: bool, runtime: Any = None, ref: str | None = None
 ) -> EngineAttachment:
@@ -212,12 +222,20 @@ def tls_ca_statements() -> tuple[str, ...]:
     )
 
 
+def setting_statements(attachment: EngineAttachment) -> tuple[str, ...]:
+    """Return the SQL for the settings that DuckDB takes only before the first attach."""
+    return tuple(
+        f"SET {quote_identifier(name)} = {quote_literal(value)}"
+        for name, value in attachment.settings.items()
+    )
+
+
 def setup_statements(attachment: EngineAttachment, *, extension_directory: str) -> tuple[str, ...]:
     """Return the SQL that gives a fresh DuckDB session the project's tables.
 
     The same steps ``open_connection`` takes, as statements another DuckDB
-    process can run: extensions, secrets, ``ATTACH`` and ``USE``. Secret
-    statements carry credentials.
+    process can run: extensions, settings, secrets, ``ATTACH`` and ``USE``. Settings
+    and secrets carry credentials.
     """
     if attachment.filesystems:
         # A filesystem registered from Python cannot be handed over as SQL.
@@ -237,6 +255,7 @@ def setup_statements(attachment: EngineAttachment, *, extension_directory: str) 
     for name in dict.fromkeys((*attachment.extensions, "icu")):
         statements.extend([f"INSTALL {quote_identifier(name)}", f"LOAD {quote_identifier(name)}"])
     statements.extend(tls_ca_statements())
+    statements.extend(setting_statements(attachment))
     statements.extend(
         secret_sql(f"phlo_{attachment.alias}_{index}", secret)
         for index, secret in enumerate(attachment.secrets)
@@ -302,7 +321,7 @@ def use_attachment(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment
 def start_duckdb(
     attachment: EngineAttachment, extension_directory: str | None = None
 ) -> duckdb.DuckDBPyConnection:
-    """Return an in-memory DuckDB with the attachment's extensions loaded, and nothing attached."""
+    """Return an in-memory DuckDB that is ready for the attachment, with nothing attached."""
     settings = get_settings()
     config: dict[str, Any] = {
         "extension_directory": extension_directory or settings.extension_directory(),
@@ -323,6 +342,8 @@ def start_duckdb(
         if ca_statements:
             load_extensions(conn, ("httpfs",))
             conn.execute(ca_statements[-1])
+        for statement in setting_statements(attachment):
+            conn.execute(statement)
     except Exception:
         conn.close()
         raise
@@ -463,6 +484,7 @@ class DuckDBEngine:
                 os.getpid(),
                 directory,
                 attachment.extensions,
+                tuple(attachment.settings.items()),
                 settings.duckdb_threads,
                 settings.duckdb_memory_limit,
                 tls_ca_statements(),
@@ -645,6 +667,19 @@ class DuckDBEngine:
                 "extension_directory": settings.extension_directory(),
                 "TimeZone": "UTC",
             },
+            # dbt sets the ones above for every cursor, which is too late for these.
+            **(
+                {
+                    "plugins": [
+                        {
+                            "module": "phlo_duckdb.dbt_plugin",
+                            "config": {"before_attach": dbt_settings(attachment)},
+                        }
+                    ]
+                }
+                if attachment.settings
+                else {}
+            ),
             "attach": [
                 {
                     "path": dbt_attach_path(attachment),

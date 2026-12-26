@@ -291,6 +291,95 @@ class MovableFilesStore(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class HostedCatalogue:
+    """A database at a service that keeps a table store's catalogue, and the way in.
+
+    ``service`` is the service's name in lower case, such as ``motherduck``.
+    ``share_files`` gives the service the keys of the bucket the files are in, so
+    that it can read the tables itself.
+    """
+
+    service: str
+    database: str
+    token: str = field(repr=False)
+    share_files: bool = True
+
+
+class CatalogueMoveError(RuntimeError):
+    """The catalogue cannot go there; the message says why, for a person."""
+
+
+class CatalogueMove(Protocol):
+    """A planned move of a store's catalogue. Until its settings are written, nothing changed.
+
+    Nothing may write tables from :meth:`copy` on, since what is written then stays behind.
+    """
+
+    @property
+    def source(self) -> str:
+        """Where the catalogue is, as a person reads it."""
+        ...
+
+    @property
+    def target(self) -> str:
+        """Where it goes, as a person reads it."""
+        ...
+
+    @property
+    def settings(self) -> Mapping[str, str | None]:
+        """The entries of ``env:`` in phlo.yaml that make the store look there; None removes one."""
+        ...
+
+    @property
+    def secrets(self) -> Mapping[str, str | None]:
+        """The project secrets that go with them; None removes one."""
+        ...
+
+    def check(self) -> None:
+        """Try the target, and refuse one that is in use. Raises :class:`CatalogueMoveError`."""
+        ...
+
+    def copy(self) -> None:
+        """Make the catalogue at the target. Raises :class:`CatalogueMoveError`."""
+        ...
+
+    def try_tables(self) -> int:
+        """Read from every table through the target, and return how many there are.
+
+        Raises :class:`CatalogueMoveError`.
+        """
+        ...
+
+    def abandon(self) -> None:
+        """Remove what :meth:`copy` made at the target."""
+        ...
+
+    def finish(self) -> None:
+        """Do what is left once the settings are in place."""
+        ...
+
+
+@runtime_checkable
+class MovableCatalogueStore(Protocol):
+    """Optional table-store capability: a service can keep its catalogue, and give it back.
+
+    The tables stay the same, with their history, and their files stay where they are
+    (``phlo storage use motherduck``).
+    """
+
+    def catalogue_home(self) -> str | None:
+        """The service that keeps the catalogue now, as a person reads it, or None."""
+        ...
+
+    def plan_catalogue_move(self, to: HostedCatalogue | None) -> CatalogueMove:
+        """Plan the move to a service, or with None back into the project.
+
+        Raises :class:`CatalogueMoveError` where the store cannot use that service.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class LakeSize:
     """What the tables take up, and what is in storage beside them.
 
@@ -497,6 +586,9 @@ class EngineAttachment:
     ``turn``. The copy of a ref is there already, so it needs none.
     ``commit_note`` is for a store that keeps who made each version of a table:
     it returns the SQL that signs the open transaction with a name and a note.
+    ``settings`` are what the engine is given once, after its extensions are loaded
+    and before it attaches anything. They may carry credentials, such as the token
+    of a hosted catalogue, so an engine keeps their values as it keeps ``secrets``.
     """
 
     alias: str
@@ -511,6 +603,7 @@ class EngineAttachment:
     turn: Callable[[], AbstractContextManager[None]] | None = field(default=None, compare=False)
     prepare: Callable[[], None] | None = field(default=None, compare=False)
     commit_note: Callable[[str, str], str] | None = field(default=None, compare=False)
+    settings: Mapping[str, str] = field(default_factory=dict, repr=False)
 
 
 @runtime_checkable
