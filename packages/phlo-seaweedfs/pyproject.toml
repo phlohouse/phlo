@@ -6,13 +6,16 @@ requires = [
 ]
 
 [project]
-dependencies = ["botocore>=1.40", "phlo>=0.20.0,<0.21"]
+dependencies = [
+    "botocore>=1.40",
+    "phlo>=0.21.0,<0.22",
+]
 description = "SeaweedFS service plugin for Phlo"
-name = "phlo-seaweedfs"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-seaweedfs"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -38,7 +41,6 @@ text = "SeaweedFS S3-compatible object storage service plugin for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

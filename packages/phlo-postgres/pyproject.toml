@@ -7,16 +7,16 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "psycopg2-binary>=2.9.11",
     "pyarrow>=14.0.0",
 ]
 description = "Postgres service plugin for Phlo"
-name = "phlo-postgres"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-postgres"
 requires-python = ">=3.12"
-version = "0.19.0"
+version = "0.20.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -40,11 +40,11 @@ postgres-volume-setup = "phlo_postgres.plugin:PostgresVolumeSetupServicePlugin"
 postgres = "phlo_postgres.upgrade_reload:DATA_RELOADS"
 
 [project.optional-dependencies]
-native = ["pixeltable-pgserver>=0.7.2,<0.8"]
 dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
+native = ["pixeltable-pgserver>=0.7.2,<0.8"]
 
 [project.readme]
 content-type = "text/plain"
@@ -54,7 +54,6 @@ text = "Postgres service plugin for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

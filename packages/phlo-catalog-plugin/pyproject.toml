@@ -7,16 +7,16 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "click>=8.3.0",
     "httpx>=0.28.0",
 ]
 description = "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo"
-name = "phlo-catalog-plugin"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-catalog-plugin"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.3.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -51,7 +51,6 @@ text = "Lightweight data catalogue integration for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

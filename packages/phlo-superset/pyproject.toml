@@ -7,15 +7,15 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "requests>=2.32.5",
 ]
 description = "superset service plugin for Phlo"
-name = "phlo-superset"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-superset"
 requires-python = ">=3.12"
-version = "0.17.0"
+version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -41,7 +41,6 @@ text = "superset service plugin for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

@@ -6,13 +6,13 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21"]
+dependencies = ["phlo>=0.21.0,<0.22"]
 description = "MinIO service plugin for Phlo"
-name = "phlo-minio"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-minio"
 requires-python = ">=3.12"
-version = "0.19.0"
+version = "0.20.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -42,7 +42,6 @@ text = "MinIO service plugin for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

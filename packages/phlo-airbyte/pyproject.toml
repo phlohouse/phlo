@@ -7,15 +7,15 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "requests>=2.32.5",
 ]
 description = "Run Airbyte connection syncs (self-managed or Cloud) as Phlo ingestion assets"
-name = "phlo-airbyte"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-airbyte"
 requires-python = ">=3.12"
-version = "0.17.0"
+version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -45,10 +45,8 @@ extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
 
-
 [tool.setuptools]
 include-package-data = true
-
 
 [tool.setuptools.package-dir]
 "" = "src"

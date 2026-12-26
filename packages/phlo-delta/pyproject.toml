@@ -7,17 +7,17 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "pandera[pandas]>=0.26.1",
     "deltalake>=1.5.0",
     "pyarrow>=14.0.0",
 ]
 description = "Delta Lake table-store capability plugin for Phlo"
-name = "phlo-delta"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-delta"
 requires-python = ">=3.12"
-version = "0.19.0"
+version = "0.20.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -41,7 +41,6 @@ text = "Delta Lake table-store capability plugin for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools.package-dir]
 "" = "src"
