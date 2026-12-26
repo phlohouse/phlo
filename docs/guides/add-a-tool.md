@@ -4,6 +4,8 @@ A tool is a program that runs beside your tables, such as Superset for dashboard
 
 You can do this from Observatory, on **Lakehouse**, then **Tools**. Only administrators see it. The commands below do the same.
 
+To stop a tool for a while and keep it, use **Lakehouse**, then **Services**. See [Start, stop or restart a service from the browser](monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser).
+
 ## Before you start
 
 - Run the commands in the project's folder.
