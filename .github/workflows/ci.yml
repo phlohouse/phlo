@@ -1,8 +1,8 @@
 name: CI
 
 # Every job waits in the queue for a runner on its own, so a chain of jobs costs
-# one queue wait per link. Lanes therefore read the caller's selection directly,
-# and only a job that uses another job's output depends on it.
+# one queue wait per link. Lanes therefore read the caller's selection directly
+# and stay within the 20-runner Free-tier concurrency budget.
 on:
   workflow_call:
     inputs:
@@ -15,20 +15,20 @@ permissions:
   contents: read
 
 jobs:
-  ci-config:
-    name: ci / workflow checks and wheels
+  python-quality:
+    name: quality / source and file contracts
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+          fetch-depth: 0
+          filter: blob:none
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
           version: "0.14.0"
-          cache-suffix: wheel-build
+          cache-suffix: ${{ fromJSON(inputs.selection).python && 'workspace-dev-3.12' || 'source-contract-tools' }}
 
       - name: Validate workflow YAML
         run: ruby -e 'Dir[".github/workflows/*.yml"].each { |file| YAML.load_file(file) }' -r yaml
@@ -49,13 +49,18 @@ jobs:
         run: make actionlint
 
       # The nightly Windows lane runs the release harness tests with only
-      # pytest installed, as an operator's machine would. Catch harness or
-      # conftest changes that need phlo on every PR, not a night later.
+      # pytest installed, as an operator's machine would.
       - name: Run release harness tests without phlo installed
         run: |
           uv venv --python 3.12 "$RUNNER_TEMP/harness-venv"
           uv pip install --python "$RUNNER_TEMP/harness-venv/bin/python" pytest
           "$RUNNER_TEMP/harness-venv/bin/python" -m pytest tests/scripts/test_release_golden_path.py -q
+
+      - name: Install Python workspace
+        if: fromJSON(inputs.selection).python
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --dev --locked
 
       # phlo-monitor's screen is a Go program compiled into its wheel.
       - if: fromJSON(inputs.selection).python
@@ -71,109 +76,6 @@ jobs:
           test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt -w"; exit 1; }
           go vet ./...
           go test ./...
-
-      - name: Build wheels and export locked external constraints once
-        if: fromJSON(inputs.selection).python
-        run: |
-          uv build --all-packages --wheel --out-dir provider-wheelhouse
-          python3 scripts/check_monitor_wheel.py provider-wheelhouse
-          python3 scripts/check_observatory_wheel.py provider-wheelhouse
-          uv export --all-packages --no-dev --locked --no-emit-workspace --no-hashes \
-            --output-file provider-wheelhouse/constraints.txt
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: fromJSON(inputs.selection).python
-        with:
-          name: provider-wheelhouse
-          path: provider-wheelhouse/
-          if-no-files-found: error
-
-  installed-provider-artifacts:
-    name: python / installed provider artifacts (${{ matrix.docker-shard }})
-    needs: ci-config
-    if: fromJSON(inputs.selection).python
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        docker-shard: [0, 1]
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-          # PR scan selection needs merge-base ancestry; other events scan all built images.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
-          filter: blob:none
-
-      - uses: ./.github/actions/docker-mirror
-        with:
-          builds-images: "true"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        with:
-          version: "0.14.0"
-          cache-suffix: installed-providers
-
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: provider-wheelhouse
-          path: provider-wheelhouse
-
-      # Every stack needs MinIO, and compiling it takes longer than all other images
-      # together. This build reuses the compilation Nightly cached; the verification
-      # accepts it only for build files identical to the installed package's.
-      - name: Build the MinIO image
-        uses: ./.github/actions/build-minio-image
-        with:
-          image: phlo-minio:checkout
-
-      - name: Verify installed provider artifacts
-        id: installed_provider_artifacts
-        shell: bash
-        env:
-          # Compose would build in the container the MinIO step set up, and then copy
-          # every image out of it: over a minute each. Docker's own builder keeps them.
-          BUILDX_BUILDER: default
-        run: |
-          mkdir -p provider-artifacts
-          python3 scripts/verify_installed_provider_artifacts.py \
-            --wheelhouse provider-wheelhouse \
-            --constraints provider-wheelhouse/constraints.txt \
-            --include-docker-builds \
-            --include-docker-health \
-            --docker-shard-index ${{ matrix.docker-shard }} \
-            --docker-shard-count 2 \
-            --prebuilt-image minio=phlo-minio:checkout=packages/phlo-minio/src/phlo_minio \
-            --output provider-artifacts/installed-provider-artifacts.json
-
-      - name: Upload installed provider artifact evidence
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: installed-provider-artifacts-${{ matrix.docker-shard }}
-          path: provider-artifacts/
-          if-no-files-found: warn
-
-  python-quality:
-    name: quality / source and file contracts
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        with:
-          version: "0.14.0"
-          cache-suffix: ${{ fromJSON(inputs.selection).python && 'workspace-dev-3.12' || 'source-contract-tools' }}
-      - name: Install Python workspace
-        if: fromJSON(inputs.selection).python
-        run: |
-          uv python install 3.12
-          uv sync --python 3.12 --dev --locked
 
       - name: Check private-key hook with a non-allow-listed fixture
         run: |
@@ -231,15 +133,15 @@ jobs:
             echo "Skipping sqlfluff: no workflows/transforms/dbt directory."
           fi
 
-  python-coverage-workspace:
-    name: python / workspace coverage (shard ${{ matrix.shard }})
+  python-tests:
+    name: python / unit tests (shard ${{ matrix.shard }})
     if: fromJSON(inputs.selection).python
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -248,89 +150,41 @@ jobs:
       - uses: ./.github/actions/python-workspace
         with:
           python-version: "3.12"
-      - name: Measure the complete workspace with module-preserving shards
-        run: >-
-          make test-coverage-workspace
-          COVERAGE_SHARD_INDEX=${{ matrix.shard }}
-          COVERAGE_SHARD_COUNT=${{ strategy.job-total }}
-          PYTEST_WORKERS=4
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
-        with:
-          name: measured-coverage-workspace-${{ matrix.shard }}
-          path: test-results/coverage-inputs/
-          if-no-files-found: error
-
-  python-coverage-postgres:
-    name: python / PostgreSQL coverage
-    if: fromJSON(inputs.selection).python
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/build-minio-image
-        with:
-          image: ghcr.io/phlohouse/phlo-minio:0.17.6
-      - uses: ./.github/actions/python-workspace
-      - name: Measure required PostgreSQL controls without skips
-        run: make test-coverage-postgres
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
-        with:
-          name: measured-coverage-postgres
-          path: test-results/coverage-inputs/
-          if-no-files-found: error
-
-  python-coverage:
-    name: python / measured coverage floors
-    needs: [python-coverage-workspace, python-coverage-postgres]
-    # Not always(): a run that a newer push cancelled would still run this job, and
-    # the newer run waits for it. The merge queue never reuses a run that lacks it.
-    if: ${{ !cancelled() && fromJSON(inputs.selection).python }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Require every coverage producer
+      - name: Run non-integration unit tests (affected on PRs, full in merge queue)
         env:
-          WORKSPACE: ${{ needs.python-coverage-workspace.result }}
-          POSTGRES: ${{ needs.python-coverage-postgres.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          SELECTION: ${{ inputs.selection }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ strategy.job-total }}
         run: |
           set -euo pipefail
-          test "$WORKSPACE" = success
-          test "$POSTGRES" = success
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        with:
-          version: "0.14.0"
-          enable-cache: false
-      - name: Install locked coverage tools
-        run: |
-          uv python install 3.12
-          uv sync --locked --only-group coverage-report
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          pattern: measured-coverage-*
-          path: test-results/coverage-inputs/
-          merge-multiple: true
-      - name: Combine complete branch data and enforce the existing floors
-        run: make test-coverage-combine COVERAGE_SHARD_COUNT=4
-      - name: Publish per-source line/branch totals and skip reasons
+          broad="$(jq -r 'if .broad == false then "false" else "true" end' <<< "$SELECTION")"
+          test_paths=()
+          if [ "$EVENT_NAME" = pull_request ] && [ "$broad" != true ]; then
+            while IFS= read -r pkg; do
+              if [ -d "packages/$pkg/tests" ]; then
+                test_paths+=("packages/$pkg/tests")
+              fi
+            done < <(jq -r '.packages[]' <<< "$SELECTION")
+            test_paths+=("tests/plugins/test_package_dependency_declarations.py")
+          fi
+          set +e
+          make test-unit-shard \
+            UNIT_SHARD_INDEX="$SHARD_INDEX" \
+            UNIT_SHARD_COUNT="$SHARD_COUNT" \
+            PYTEST_WORKERS=4 \
+            UNIT_TEST_PATHS="${test_paths[*]}"
+          status=$?
+          set -e
+          # Targeted PRs with very few test files may assign all files to shard 0.
+          if [ "$status" -eq 5 ] && [ "${#test_paths[@]}" -gt 0 ]; then
+            echo "No tests assigned to shard ${SHARD_INDEX} for targeted PR paths."
+            exit 0
+          fi
+          exit "$status"
+      - name: Publish unit test summary
         if: always()
-        run: |
-          python3 scripts/test_summary.py test-results/coverage >> "$GITHUB_STEP_SUMMARY"
-          python3 scripts/coverage_report.py test-results/coverage/coverage.json \
-            --output test-results/coverage/totals.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
-        with:
-          name: workspace-line-branch-coverage
-          path: test-results/coverage/
-          if-no-files-found: error
-          include-hidden-files: true
+        run: python3 scripts/test_summary.py "test-results/unit-${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY" || true
 
   frontend:
     name: behaviour / JavaScript

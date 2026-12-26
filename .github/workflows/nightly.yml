@@ -289,6 +289,14 @@ jobs:
     name: nightly / course
     uses: ./.github/workflows/course.yml
 
+  coverage:
+    name: nightly / workspace coverage
+    uses: ./.github/workflows/coverage.yml
+
+  provider-artifacts:
+    name: nightly / installed provider artifacts
+    uses: ./.github/workflows/provider-artifacts.yml
+
   wap-matrix:
     name: nightly / WAP matrix
     uses: ./.github/workflows/wap-matrix.yml
@@ -313,6 +321,8 @@ jobs:
       - live-packages
       - lived-in-project
       - course
+      - coverage
+      - provider-artifacts
       - wap-matrix
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -336,6 +346,8 @@ jobs:
           LIVE_PACKAGES: ${{ needs.live-packages.result }}
           LIVED_IN_PROJECT: ${{ needs.lived-in-project.result }}
           COURSE: ${{ needs.course.result }}
+          COVERAGE: ${{ needs.coverage.result }}
+          PROVIDER_ARTIFACTS: ${{ needs.provider-artifacts.result }}
           WAP_MATRIX: ${{ needs.wap-matrix.result }}
         run: |
           set -euo pipefail
@@ -345,7 +357,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$WAP_MATRIX"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1

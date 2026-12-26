@@ -1827,12 +1827,12 @@
       "scope": "blessed_core",
       "target_status": "required",
       "current_maturity": "planned",
-      "reason": "Required CI builds the provider wheelhouse and runs the installed provider artifacts jobs, which install the wheels and build and health-check provider images. Release Build runs the artifact golden path against the built release set on every ReleaseX PR, nightly, and inside every release before anything is published, on amd64 (blocking) and arm64 (reported). It uses artifact qualification scope (alpha, production_ready false), which skips the production_preflight demonstration. Missing: a production-scope qualification run; it is blocked by the production preflight gap recorded under secure_production_deployment.",
+      "reason": "Post-merge and nightly CI builds the provider wheelhouse and runs the installed provider artifacts jobs (.github/workflows/provider-artifacts.yml), which install the wheels and build and health-check provider images. Release Build runs the artifact golden path against the built release set on every ReleaseX PR, nightly, and inside every release before anything is published, on amd64 (blocking) and arm64 (reported). It uses artifact qualification scope (alpha, production_ready false), which skips the production_preflight demonstration. Missing: a production-scope qualification run; it is blocked by the production preflight gap recorded under secure_production_deployment.",
       "evidence": [
         "scripts/release_golden_path.py",
         "tests/scripts/test_release_golden_path.py",
         ".github/workflows/windows-compose-portability.yml",
-        ".github/workflows/ci.yml",
+        ".github/workflows/provider-artifacts.yml",
         "scripts/verify_installed_provider_artifacts.py",
         ".github/workflows/nightly.yml",
         ".github/workflows/release-build.yml",
@@ -2563,7 +2563,7 @@
       "unverified": [
         "3.15+"
       ],
-      "reason": "Python 3.12 is the minimum version and the service images' runtime. PRs run the workspace suite (python-coverage-workspace) in .github/workflows/ci.yml on 3.12, gated by pr / required in .github/workflows/pr.yml; the nightly newer-python lane in .github/workflows/nightly.yml runs the workspace suite on 3.13 and 3.14. Python 3.15 is unverified: pyiceberg, lz4 and clickhouse-driver have no 3.15 wheels, so phlo init projects declare requires-python <3.15.",
+      "reason": "Python 3.12 is the minimum version and the service images' runtime. PRs and merge-queue runs execute the unit suite (python-tests) in .github/workflows/ci.yml on 3.12, gated by pr / required in .github/workflows/pr.yml (with full workspace coverage enforced post-merge and nightly in .github/workflows/coverage.yml); the nightly newer-python lane in .github/workflows/nightly.yml runs the workspace suite on 3.13 and 3.14. Python 3.15 is unverified: pyiceberg, lz4 and clickhouse-driver have no 3.15 wheels, so phlo init projects declare requires-python <3.15.",
       "evidence": [
         "pyproject.toml",
         ".github/workflows/ci.yml",

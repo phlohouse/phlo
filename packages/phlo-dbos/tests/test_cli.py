@@ -4,14 +4,23 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import signal
 import sqlite3
 import subprocess
 import sys
 import time
+from pathlib import Path
 
+import phlo.telemetry as phlo_telemetry
 import pytest
+from click.testing import CliRunner
+from phlo.capabilities.registry import get_capability_registry
+from phlo.cli.main import cli as phlo_cli
+from phlo.logging import _remove_phlo_handlers
+
+from phlo_dbos.settings import get_settings
 
 WORKFLOW = """
 import time
@@ -46,7 +55,7 @@ def asset(key, deps=(), body=None, body_with_context=None, partitions=None):
 
 def wait():
     while not Path("go").exists():
-        time.sleep(0.05)
+        time.sleep(0.01)
 
 
 def fail():
@@ -85,10 +94,41 @@ def _start(project, *arguments: str) -> subprocess.Popen:
     )
 
 
-def _phlo(project, *arguments: str) -> tuple[int, str, str]:
-    process = _start(project, *arguments)
-    out, err = process.communicate(timeout=120)
-    return process.returncode, out, err
+def _phlo(project: Path, *arguments: str) -> tuple[int, str, str]:
+    """Run ``phlo`` in-process against ``project`` with isolated env and workflow state."""
+    previous_cwd = Path.cwd()
+    saved_env = {
+        key: os.environ.get(key)
+        for key in ("PHLO_ORCHESTRATOR", "PHLO_PROJECT_PATH", "PHLO_DBOS_DATABASE_URL")
+    }
+    os.environ["PHLO_ORCHESTRATOR"] = "dbos"
+    os.environ["PHLO_PROJECT_PATH"] = str(project)
+    os.environ.pop("PHLO_DBOS_DATABASE_URL", None)
+    for mod in [
+        name for name in list(sys.modules) if name == "workflows" or name.startswith("workflows.")
+    ]:
+        sys.modules.pop(mod, None)
+    get_capability_registry().clear("asset")
+    get_settings.cache_clear()
+    try:
+        os.chdir(project)
+        result = CliRunner().invoke(phlo_cli, list(arguments), catch_exceptions=True)
+        out = result.stdout
+        err = result.stderr
+        if result.exception is not None and not isinstance(result.exception, SystemExit):
+            err = f"{err}{result.exception}"
+        return result.exit_code, out, err
+    finally:
+        os.chdir(previous_cwd)
+        for key, value in saved_env.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        get_capability_registry().clear("asset")
+        get_settings.cache_clear()
+        _remove_phlo_handlers(logging.getLogger())
+        phlo_telemetry.reset_for_tests()
 
 
 def _built(project) -> list[str]:
@@ -100,7 +140,7 @@ def _until_second_is_running(project) -> None:
     deadline = time.monotonic() + 90
     while not any(line.startswith("second") for line in _built(project)):
         assert time.monotonic() < deadline, "the second asset never started"
-        time.sleep(0.1)
+        time.sleep(0.02)
 
 
 def test_a_killed_launch_resumes_without_repeating_finished_work(project):
@@ -122,7 +162,7 @@ def _killed_on_the_second_day(project) -> str:
     deadline = time.monotonic() + 90
     while len(_built(project)) < 2:
         assert process.poll() is None and time.monotonic() < deadline, "no second day"
-        time.sleep(0.1)
+        time.sleep(0.02)
     process.kill()
     process.communicate()
     (project / "go").touch()
@@ -196,7 +236,7 @@ def test_a_stop_is_told_from_a_death_even_while_the_project_loads(project):
     deadline = time.monotonic() + 60
     while not (project / "loading").exists():
         assert time.monotonic() < deadline, "the runner never loaded the project"
-        time.sleep(0.1)
+        time.sleep(0.02)
     runner.terminate()
     runner.communicate(timeout=30)
     assert _starts_and_stops(project) == (2, 2)
