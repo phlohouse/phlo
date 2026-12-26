@@ -22,6 +22,17 @@ from phlo.exceptions import RetryableError
 from phlo_dbos import engine, reporting
 
 
+@pytest.fixture(autouse=True, scope="module")
+def _close_telemetry():
+    """Finish the telemetry worker started by real asset runs before leaving this file."""
+    yield
+    from observe_core.runtime import shutdown
+    from phlo.telemetry import reset_for_tests
+
+    shutdown()
+    reset_for_tests()
+
+
 def _check(key: str, passed: bool, **options) -> AssetCheckSpec:
     return AssetCheckSpec(
         "sane", key, lambda _runtime: CheckResult(passed=passed, check_name="sane"), **options
@@ -54,18 +65,47 @@ def test_a_retry_counts_up_and_a_permanent_error_is_not_retried(shop, asset):
     refused: list[int] = []
 
     def broken(runtime):
-        refused.append(1)
+        refused.append(runtime.routing.attempt)
         raise ValueError("always the same")
 
+    exhausted: list[int] = []
+
+    def unavailable(runtime):
+        exhausted.append(runtime.routing.attempt)
+        raise RetryableError("still away")
+
+    built = []
     shop.add(
-        asset("flaky", body=flaky, max_retries=3, retry_delay_seconds=1),
-        asset("broken", body=broken),
+        asset("flaky", body=flaky, max_retries=3, retry_delay_seconds=0),
+        asset("broken", body=broken, max_retries=3, retry_delay_seconds=0),
+        asset("unavailable", body=unavailable, max_retries=1, retry_delay_seconds=0),
+        asset("after_flaky", ("flaky",), body=lambda _r: built.append("after_flaky")),
+        asset("after_broken", ("broken",), body=lambda _r: built.append("after_broken")),
+        asset(
+            "after_unavailable", ("unavailable",), body=lambda _r: built.append("after_unavailable")
+        ),
     )
-    launch = shop.plan("flaky", "broken")
+    launch = shop.plan(
+        "flaky", "broken", "unavailable", "after_flaky", "after_broken", "after_unavailable"
+    )
     assert shop.run(launch) == "failed"
-    assert tries == [1, 2, 3] and refused == [1]
-    assert shop.states(launch) == {"flaky": "success", "broken": "failed"}
-    assert shop.errors(launch) == {"broken": "ValueError: always the same"}
+    assert tries == [1, 2, 3]
+    assert refused == [1]
+    assert exhausted == [1, 2]
+    assert built == ["after_flaky"]
+    assert shop.states(launch) == {
+        "flaky": "success",
+        "broken": "failed",
+        "unavailable": "failed",
+        "after_flaky": "success",
+        "after_broken": "skipped",
+        "after_unavailable": "skipped",
+    }
+    assert shop.errors(launch)["broken"] == (
+        "ValueError: always the same "
+        "(not retried: the same input fails the same way on every attempt)"
+    )
+    assert "still away" in shop.errors(launch)["unavailable"]
 
 
 def test_a_blocking_check_stops_what_is_downstream(shop, asset):
@@ -88,14 +128,17 @@ def test_a_blocking_check_stops_what_is_downstream(shop, asset):
 
 def test_a_failure_is_told_at_once_and_only_once(shop, asset, monkeypatch):
     sent = []
-    monkeypatch.setattr(reporting, "send", lambda events: sent.extend(e.key for e in events))
+    reported = threading.Event()
+
+    def send(events):
+        sent.extend(e.key for e in events)
+        reported.set()
+
+    monkeypatch.setattr(reporting, "send", send)
     told_in_time = []
 
     def slow(_runtime):
-        deadline = time.monotonic() + 20
-        while not sent and time.monotonic() < deadline:
-            time.sleep(0.02)
-        told_in_time.append(bool(sent))
+        told_in_time.append(reported.wait(timeout=20))
 
     def broken(_runtime):
         raise ValueError("no")

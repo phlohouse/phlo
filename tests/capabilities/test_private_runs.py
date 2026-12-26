@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import signal
 import subprocess
@@ -69,7 +70,9 @@ def test_a_child_that_dies_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 _CHILD = """
-import pathlib, subprocess, sys, time
+import pathlib, signal, subprocess, sys, time
+# Non-interactive shells can pass SIG_IGN to Python instead of its Ctrl-C handler.
+signal.signal(signal.SIGINT, signal.default_int_handler)
 place = pathlib.Path(sys.argv[1])
 engine = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
 place.joinpath("engine").write_text(str(engine.pid))
@@ -94,10 +97,16 @@ def test_stopping_phlo_stops_the_child_and_lets_it_say_so(tmp_path: Path) -> Non
         deadline = time.monotonic() + 60
         while not (tmp_path / "started").exists() and time.monotonic() < deadline:
             time.sleep(0.05)
+        assert (tmp_path / "started").exists(), "The child did not become ready"
         process.terminate()
         assert process.wait(timeout=30) == 128 + signal.SIGTERM
     finally:
+        if process.poll() is None:
+            for child in psutil.Process(process.pid).children(recursive=True):
+                with contextlib.suppress(psutil.NoSuchProcess):
+                    child.kill()
         process.kill()
+        process.wait()
     assert (tmp_path / "cancelled").exists()
     # What the child started, and left behind, is gone too.
     engine = int((tmp_path / "engine").read_text())

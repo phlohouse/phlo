@@ -180,20 +180,30 @@ def test_late_table_alerts_once_per_late_spell(recorder, dated_assets) -> None:
         assert len(recorder.events) == 1
 
 
-def test_every_failed_check_is_sent_however_many_there_are(recorder) -> None:
-    many = [dg.AssetCheckSpec(name=f"check_{number}", asset="orders") for number in range(150)]
+@pytest.mark.parametrize("storage", ["run_sharded", "consolidated"])
+def test_every_failed_check_is_sent_however_many_there_are(
+    recorder, storage, tmp_path, monkeypatch
+) -> None:
+    # More failures than one page holds and than the sensor otherwise remembers.
+    monkeypatch.setattr("phlo_dagster.alerts_sensor._PAGE_SIZE", 3)
+    monkeypatch.setattr("phlo_dagster.alerts_sensor._SEEN_LIMIT", 2)
+    many = [dg.AssetCheckSpec(name=f"check_{number}", asset="orders") for number in range(7)]
 
     @dg.multi_asset_check(specs=many)
     def broken_checks():
         for spec in many:
             yield dg.AssetCheckResult(asset_key=spec.asset_key, check_name=spec.name, passed=False)
 
-    with dg.instance_for_test() as instance:
+    overrides = _consolidated(tmp_path) if storage == "consolidated" else None
+    with dg.instance_for_test(overrides=overrides) as instance:
         cursor = _tick(instance, None)
         dg.materialize([orders, broken_checks], instance=instance)
-        cursor = _tick(instance, cursor)
-        _tick(instance, cursor)
-        assert len(recorder.events) == 150
+        for _ in range(4):
+            cursor = _tick(instance, cursor)
+
+        assert sorted(event.title for event in recorder.events) == [
+            f"Quality check failed: orders / check_{number}" for number in range(7)
+        ]
 
 
 def test_a_late_table_is_sent_again_when_delivery_failed(

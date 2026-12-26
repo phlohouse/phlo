@@ -306,7 +306,9 @@ class FakeFivetran:
                 return
 
         self._server = ThreadingHTTPServer((host, port), Handler)
-        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        threading.Thread(
+            target=self._server.serve_forever, kwargs={"poll_interval": 0.001}, daemon=True
+        ).start()
         self.url = f"http://{host}:{self._server.server_address[1]}"
         return self
 
@@ -318,9 +320,24 @@ class FakeFivetran:
 
 @pytest.fixture
 def fake_fivetran(monkeypatch: pytest.MonkeyPatch, tmp_path: Any):
-    """Serve a fake Fivetran API and point phlo-fivetran at it with fast polling."""
+    """Serve real HTTP requests while polling advances a virtual clock."""
+    from phlo_fivetran.client import FivetranClient
     from phlo_fivetran.settings import get_settings
 
+    initialize = FivetranClient.__init__
+
+    def initialize_without_waiting(self, *args, **kwargs):
+        elapsed = 0.0
+
+        def advance(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+
+        kwargs.setdefault("sleep", advance)
+        kwargs.setdefault("clock", lambda: elapsed)
+        initialize(self, *args, **kwargs)
+
+    monkeypatch.setattr(FivetranClient, "__init__", initialize_without_waiting)
     fake = FakeFivetran().start()
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
@@ -344,7 +361,7 @@ def fast_client(fake_fivetran: FakeFivetran):
         settings = FivetranSettings(
             fivetran_api_url=fake_fivetran.url, fivetran_poll_interval_seconds=1
         )
-        return FivetranClient(key, secret, settings=settings, sleep=lambda _s: None, **kwargs)
+        return FivetranClient(key, secret, settings=settings, **kwargs)
 
     return build
 
