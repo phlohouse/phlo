@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import uuid
+from dataclasses import replace
 from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from phlo.capabilities.interfaces import BucketAddress, FilesMoveError, MovableFilesStore
+from phlo.storage.buckets import r2_place
+from phlo.storage.files import Bucket
 from pyarrow import fs
 
 from phlo_ducklake.resource import DuckLakeResource
@@ -78,35 +83,26 @@ def test_the_way_back_takes_every_setting_out(tmp_path: Path) -> None:
         _lake(tmp_path, FAR).plan_files_move(FAR)
 
 
-@pytest.mark.integration
-def test_the_tables_are_the_same_there_and_back(
-    minio_port: int, open_buckets: fs.S3FileSystem, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.fixture
+def no_ambient_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
         monkeypatch.delenv(name, raising=False)
-    bucket = BucketAddress(
-        "s3://moved/shop/",
-        "us-east-1",
-        f"http://127.0.0.1:{minio_port}",
-        "phlotest",
-        "phlotest-secret-key",
-    )
-    here = _lake(tmp_path)
+
+
+def _files(bucket: BucketAddress) -> Bucket:
+    keys = (bucket.access_key, bucket.secret_key)
+    return Bucket(bucket.url, endpoint=bucket.endpoint, region=bucket.region, keys=keys)
+
+
+def _move_there_and_back(root: Path, bucket: BucketAddress) -> None:
+    here = _lake(root)
     here.ensure_table(table_name="raw.orders", schema=SCHEMA)
     _append(here, range(2000))
     old = Path(here.files_home().url)
 
     move = here.plan_files_move(bucket)
-    with pytest.raises(FilesMoveError, match="has no bucket called moved"):
-        move.check()
-    open_buckets.create_dir("moved")
-    with open_buckets.open_output_stream("moved/shop/holiday.jpg") as handle:
-        handle.write(b"not ours")
-    with pytest.raises(FilesMoveError, match="holds other files already"):
-        move.check()
-    open_buckets.delete_file("moved/shop/holiday.jpg")
     move.check()
-
+    assert _files(bucket).files() == {}, "a check leaves nothing behind"
     with pytest.raises(FilesMoveError, match="raw.orders could not be read there"):
         move.try_tables()
     assert move.copy(progress=print).files == 1
@@ -116,8 +112,8 @@ def test_the_tables_are_the_same_there_and_back(
     assert move.try_tables() == 1
     move.finish()
 
-    shutil.move(old, tmp_path / "gone")
-    there = _lake(tmp_path, bucket)
+    shutil.move(old, root / "gone")
+    there = _lake(root, bucket)
     assert _read(there) == list(range(4000))
     _append(there, range(4000, 6000))
 
@@ -126,5 +122,58 @@ def test_the_tables_are_the_same_there_and_back(
     assert back.copy(progress=print).files == 3
     assert back.try_tables() == 1
     back.finish()
-    open_buckets.delete_dir_contents("moved/shop")
-    assert _read(_lake(tmp_path)) == list(range(6000))
+    _empty(bucket)
+    assert _read(_lake(root)) == list(range(6000))
+
+
+def _empty(bucket: BucketAddress) -> None:
+    place = _files(bucket)
+    for name in place.files():
+        place.remove(name)
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("no_ambient_keys")
+def test_the_tables_are_the_same_there_and_back(
+    minio_port: int, open_buckets: fs.S3FileSystem, tmp_path: Path
+) -> None:
+    bucket = BucketAddress(
+        "s3://moved/shop/",
+        "us-east-1",
+        f"http://127.0.0.1:{minio_port}",
+        "phlotest",
+        "phlotest-secret-key",
+    )
+    move = _lake(tmp_path).plan_files_move(bucket)
+    with pytest.raises(FilesMoveError, match="has no bucket called moved"):
+        move.check()
+    open_buckets.create_dir("moved")
+    with open_buckets.open_output_stream("moved/shop/holiday.jpg") as handle:
+        handle.write(b"not ours")
+    with pytest.raises(FilesMoveError, match="holds other files already"):
+        move.check()
+    open_buckets.delete_file("moved/shop/holiday.jpg")
+    _move_there_and_back(tmp_path, bucket)
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("no_ambient_keys")
+@pytest.mark.skipif(not os.environ.get("R2_TEST_ACCESS_KEY_ID"), reason="needs a real R2 bucket")
+def test_the_tables_are_the_same_in_cloudflare_r2(tmp_path: Path) -> None:
+    account, name = os.environ["R2_TEST_ACCOUNT_ID"], os.environ["R2_TEST_BUCKET"]
+    # A folder of its own, as two runs can be at work in the bucket at once.
+    place = r2_place(f"https://{account}.r2.cloudflarestorage.com/{name}", uuid.uuid4().hex)
+    bucket = BucketAddress(
+        place.url,
+        place.region,
+        place.endpoint,
+        os.environ["R2_TEST_ACCESS_KEY_ID"],
+        os.environ["R2_TEST_SECRET_ACCESS_KEY"],
+    )
+    lake = _lake(tmp_path)
+    with pytest.raises(FilesMoveError, match="did not accept the access key and secret key"):
+        lake.plan_files_move(replace(bucket, secret_key="0" * 64)).check()
+    try:
+        _move_there_and_back(tmp_path, bucket)
+    finally:
+        _empty(bucket)

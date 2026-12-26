@@ -1,0 +1,48 @@
+name: Real cloud services
+
+# Moves a small lake to a bucket in Cloudflare R2 and back, with an account
+# that is only for tests. Everything else in CI uses stand-ins, which accept
+# what the real service may refuse. It runs only when a person starts it, on
+# the branch they choose. Without the account's keys it fails.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-services-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  r2:
+    name: real services / Cloudflare R2
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          enable-cache: true
+          cache-suffix: workspace-dev-3.12
+
+      - name: Install the workspace
+        run: |
+          uv python install 3.12
+          uv sync --python 3.12 --all-packages --locked
+
+      - name: Move a lake to R2 and back
+        env:
+          R2_TEST_ACCOUNT_ID: ${{ secrets.R2_TEST_ACCOUNT_ID }}
+          R2_TEST_ACCESS_KEY_ID: ${{ secrets.R2_TEST_ACCESS_KEY_ID }}
+          R2_TEST_SECRET_ACCESS_KEY: ${{ secrets.R2_TEST_SECRET_ACCESS_KEY }}
+          R2_TEST_BUCKET: ${{ vars.R2_TEST_BUCKET || 'phlo-test' }}
+        run: >-
+          : "${R2_TEST_ACCESS_KEY_ID:?The secrets of the R2 test account are missing}" &&
+          uv run --locked pytest -m integration -p no:cacheprovider -k cloudflare_r2
+          packages/phlo-ducklake/tests/test_files_move.py
