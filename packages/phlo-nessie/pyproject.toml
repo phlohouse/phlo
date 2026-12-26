@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "httpx>=0.28.1",
     "pynessie>=0.67.0,<0.68",
     "confuse>=2.0.1",
@@ -15,11 +15,11 @@ dependencies = [
     "requests>=2.32.5",
 ]
 description = "Nessie service plugin for Phlo"
-name = "phlo-nessie"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-nessie"
 requires-python = ">=3.12"
-version = "0.19.0"
+version = "0.20.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -58,7 +58,6 @@ text = "Nessie service plugin for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

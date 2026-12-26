@@ -7,27 +7,27 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "duckdb>=1.4.0,<3",
     "pandera[pandas]>=0.26.1",
     "pyarrow>=14.0.0",
 ]
 description = "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on local disk or in an S3 bucket"
-name = "phlo-ducklake"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-ducklake"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.3.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
 name = "Phlo Team"
 
-[project.entry-points."phlo.project_state"]
-ducklake = "phlo_ducklake.project_state:state_paths"
-
 [project.entry-points."phlo.plugins.resources"]
 ducklake = "phlo_ducklake.plugin:DuckLakeResourceProvider"
+
+[project.entry-points."phlo.project_state"]
+ducklake = "phlo_ducklake.project_state:state_paths"
 
 [project.optional-dependencies]
 dev = [
@@ -43,7 +43,6 @@ text = "DuckLake table-store and catalogue plugin for Phlo: tables as Parquet on
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools.package-dir]
 "" = "src"

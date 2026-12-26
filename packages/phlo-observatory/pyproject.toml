@@ -1,22 +1,22 @@
 [build-system]
-build-backend = "build_backend"
 backend-path = ["."]
+build-backend = "build_backend"
 requires = [
     "setuptools>=77",
     "wheel",
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21"]
+dependencies = ["phlo>=0.21.0,<0.22"]
 description = "Phlo Observatory - Data platform UI (bundled with phlo core)"
-name = "phlo-observatory"
 license = "AGPL-3.0-or-later AND MIT"
 license-files = [
     "LICENSE",
     "src/phlo_observatory/src/components/ui/THIRD_PARTY_NOTICES.md",
 ]
+name = "phlo-observatory"
 requires-python = ">=3.12"
-version = "0.20.0"
+version = "0.21.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -26,11 +26,11 @@ name = "Phlo Team"
 observatory = "phlo_observatory.plugin:ObservatoryServicePlugin"
 
 [project.optional-dependencies]
-native = ["nodejs-wheel-binaries>=24.19,<25"]
 dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
+native = ["nodejs-wheel-binaries>=24.19,<25"]
 postgres = ["phlo-postgres>=0.1.0"]
 
 [project.readme]
@@ -41,7 +41,6 @@ text = "Phlo Observatory - Data platform visibility and lineage UI."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true
@@ -62,8 +61,6 @@ phlo_observatory = [
     "public/**",
     "src/**",
     "scripts/**",
-    # The built server, which runs without containers. A release builds it first
-    # (`make observatory-server`); otherwise setup.py builds it into the wheel.
     ".output/**",
 ]
 

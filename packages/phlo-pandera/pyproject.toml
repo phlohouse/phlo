@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "pandas>=2.3.3",
     "pandera>=0.26.1",
     "pyarrow>=21.0.0",
@@ -16,11 +16,11 @@ dependencies = [
     "rich>=14.2.0",
 ]
 description = "Quality checks and schema utilities for Phlo"
-name = "phlo-pandera"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-pandera"
 requires-python = ">=3.12"
-version = "0.18.0"
+version = "0.19.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -52,7 +52,6 @@ text = "Quality checks and Pandera utilities for Phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

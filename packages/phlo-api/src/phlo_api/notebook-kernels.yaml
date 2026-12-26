@@ -32,7 +32,7 @@ depends_on:
 dev:
     packages: ["phlo-api[notebooks]"]
 
-image: ghcr.io/phlohouse/phlo-notebook-kernels:0.20.0
+image: ghcr.io/phlohouse/phlo-notebook-kernels:0.21.0
 build:
     context: ./phlo-notebook-kernels
     dockerfile: Dockerfile

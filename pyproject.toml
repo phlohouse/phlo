@@ -71,8 +71,6 @@ dev = [
     "dagster-webserver>=1.13,<1.14",
     "duckdb>=0.9.0",
     "fastapi>=0.142.0,<0.169",
-    # SQLAlchemy 2.1 maps postgresql:// to psycopg 3; dagster-postgres 0.29.30+
-    # pins its URLs to psycopg2, so older releases break here (see the Dagster Dockerfile).
     "sqlalchemy>=2.1,<2.2",
     "libcst>=1.5.0",
     "pandas>=2.3.3",
@@ -123,10 +121,8 @@ description = "Lakehouse platform"
 license = "AGPL-3.0-or-later"
 name = "phlo"
 readme = "README.md"
-# The upper end makes `uvx --from "phlo @ git+..."` pick a supported Python when the
-# machine's own is newer. Keep it equal to PROJECT_REQUIRES_PYTHON.
 requires-python = ">=3.12,<3.15"
-version = "0.20.0"
+version = "0.21.0"
 
 [project.entry-points."phlo.metadata_schema"]
 phlo = "phlo.metadata_schema.core:COMPONENTS"
@@ -138,6 +134,9 @@ phlo = "phlo.metadata_schema.core:COMPONENTS"
 [project.entry-points."phlo.plugins.transforms"]
 
 [project.optional-dependencies]
+airflow = ["phlo-airflow[runtime]>=0.1.0"]
+azure = ["phlo-azure>=0.1.0"]
+bigquery = ["phlo-bigquery>=0.1.0"]
 codemods = ["libcst>=1.5.0"]
 core-services = [
     "phlo-dagster>=0.3.2",
@@ -146,6 +145,9 @@ core-services = [
     "phlo-nessie>=0.3.2",
     "phlo-trino>=0.1.0",
 ]
+dagster = ["phlo-dagster>=0.3.2"]
+databricks = ["phlo-databricks>=0.1.0"]
+dbos = ["phlo-dbos>=0.1.0"]
 defaults = [
     "phlo-monitor>=0.1.0",
     "phlo-alerting>=0.1.0",
@@ -165,11 +167,9 @@ defaults = [
     "phlo-openbao>=0.1.0",
     "phlo-trino>=0.1.0",
 ]
-airflow = ["phlo-airflow[runtime]>=0.1.0"]
-dbos = ["phlo-dbos>=0.1.0"]
-dagster = ["phlo-dagster>=0.3.2"]
-# The stacks `phlo init --stack` offers, each joined by one orchestrator:
-# phlo[puddle,dbos], phlo[lake,airflow]. phlo[defaults] is phlo[lake,dagster].
+files = ["phlo-files>=0.1.0"]
+fivetran = ["phlo-fivetran>=0.1.0"]
+gcs = ["phlo-gcs>=0.1.0"]
 lake = [
     "phlo-monitor>=0.1.0",
     "phlo-alerting>=0.1.0",
@@ -188,22 +188,9 @@ lake = [
     "phlo-openbao>=0.1.0",
     "phlo-trino>=0.1.0",
 ]
-puddle = [
-    "phlo-monitor>=0.1.0",
-    "phlo-alerting>=0.1.0",
-    "phlo-core-plugins>=0.1.0",
-    "phlo-api>=0.1.0",
-    "phlo-ducklake>=0.1.0",
-    "phlo-duckdb[dbt]>=0.1.0",
-    "phlo-dlt>=0.3.2",
-    "phlo-dbt>=0.1.0",
-    "phlo-pandera>=0.3.2",
-    "phlo-postgres>=0.1.0",
-    "phlo-oauth2-proxy>=0.18.0",
-    "phlo-observatory>=0.1.0",
-    "phlo-observe-plugin>=0.1.0",
-    "phlo-openbao>=0.1.0",
-]
+observe = ["phlo-observe-plugin>=0.1.0"]
+openbao = ["phlo-openbao>=0.1.0"]
+openmetadata = ["phlo-openmetadata>=0.1.0"]
 pond = [
     "phlo-monitor>=0.1.0",
     "phlo-alerting>=0.1.0",
@@ -221,17 +208,22 @@ pond = [
     "phlo-openbao>=0.1.0",
     "phlo-seaweedfs>=0.1.0",
 ]
-files = ["phlo-files>=0.1.0"]
-fivetran = ["phlo-fivetran>=0.1.0"]
-observe = ["phlo-observe-plugin>=0.1.0"]
-openbao = ["phlo-openbao>=0.1.0"]
-openmetadata = ["phlo-openmetadata>=0.1.0"]
-s3 = ["phlo-s3>=0.1.0"]
-snowflake = ["phlo-snowflake>=0.1.0"]
-bigquery = ["phlo-bigquery>=0.1.0"]
-databricks = ["phlo-databricks>=0.1.0"]
-gcs = ["phlo-gcs>=0.1.0"]
-azure = ["phlo-azure>=0.1.0"]
+puddle = [
+    "phlo-monitor>=0.1.0",
+    "phlo-alerting>=0.1.0",
+    "phlo-core-plugins>=0.1.0",
+    "phlo-api>=0.1.0",
+    "phlo-ducklake>=0.1.0",
+    "phlo-duckdb[dbt]>=0.1.0",
+    "phlo-dlt>=0.3.2",
+    "phlo-dbt>=0.1.0",
+    "phlo-pandera>=0.3.2",
+    "phlo-postgres>=0.1.0",
+    "phlo-oauth2-proxy>=0.18.0",
+    "phlo-observatory>=0.1.0",
+    "phlo-observe-plugin>=0.1.0",
+    "phlo-openbao>=0.1.0",
+]
 runtime = [
     "asyncpg>=0.30.0",
     "dagster>=1.13,<1.14",
@@ -242,6 +234,8 @@ runtime = [
     "pandera>=0.26.1",
     "psycopg2-binary>=2.9.11",
 ]
+s3 = ["phlo-s3>=0.1.0"]
+snowflake = ["phlo-snowflake>=0.1.0"]
 transform = ["phlo-transform>=0.2.0"]
 
 [project.scripts]
@@ -609,9 +603,6 @@ filterwarnings = [
     "error",
     "ignore:Using `@model_validator` with mode='after' on a classmethod is deprecated:DeprecationWarning",
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:UserWarning",
-    # reason: dagster and dagster-graphql (1.13.35, the latest) still use asyncio.iscoroutinefunction,
-    # which Python 3.14 deprecates (pytest.warns re-emits it without the module, so
-    # match the message only; phlo itself uses inspect). Drop once Dagster switches.
     "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning",
 ]
 markers = [
@@ -736,29 +727,29 @@ root = ["./src"]
 [tool.ty.rules]
 deprecated = "error"
 division-by-zero = "error"
+incompatible-method-override = "error"
 invalid-argument-type = "error"
 invalid-assignment = "error"
-incompatible-method-override = "error"
-invalid-raise = "error"
 invalid-explicit-return = "error"
+invalid-raise = "error"
 invalid-type-form = "error"
 missing-argument = "error"
+missing-attribute = "error"
 no-matching-overload = "error"
 possibly-missing-submodule = "error"
 redundant-cast = "error"
 too-many-positional-arguments = "error"
 unknown-argument = "error"
-missing-attribute = "error"
 unsupported-operator = "error"
 unused-ignore-comment = "error"
 
 [tool.uv.sources.phlo]
 workspace = true
 
-[tool.uv.sources.phlo-monitor]
+[tool.uv.sources.phlo-airbyte]
 workspace = true
 
-[tool.uv.sources.phlo-airbyte]
+[tool.uv.sources.phlo-airflow]
 workspace = true
 
 [tool.uv.sources.phlo-alerting]
@@ -768,6 +759,12 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-api]
+workspace = true
+
+[tool.uv.sources.phlo-azure]
+workspace = true
+
+[tool.uv.sources.phlo-bigquery]
 workspace = true
 
 [tool.uv.sources.phlo-catalog-plugin]
@@ -783,6 +780,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-dagster]
+workspace = true
+
+[tool.uv.sources.phlo-databricks]
 workspace = true
 
 [tool.uv.sources.phlo-dbos]
@@ -803,22 +803,13 @@ workspace = true
 [tool.uv.sources.phlo-ducklake]
 workspace = true
 
-[tool.uv.sources.phlo-airflow]
-workspace = true
-
 [tool.uv.sources.phlo-files]
 workspace = true
 
 [tool.uv.sources.phlo-fivetran]
 workspace = true
 
-[tool.uv.sources.phlo-snowflake]
-workspace = true
-
-[tool.uv.sources.phlo-bigquery]
-workspace = true
-
-[tool.uv.sources.phlo-databricks]
+[tool.uv.sources.phlo-gcs]
 workspace = true
 
 [tool.uv.sources.phlo-grafana]
@@ -843,6 +834,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-minio]
+workspace = true
+
+[tool.uv.sources.phlo-monitor]
 workspace = true
 
 [tool.uv.sources.phlo-nessie]
@@ -890,19 +884,16 @@ workspace = true
 [tool.uv.sources.phlo-rustfs]
 workspace = true
 
-[tool.uv.sources.phlo-seaweedfs]
-workspace = true
-
-[tool.uv.sources.phlo-gcs]
-workspace = true
-
-[tool.uv.sources.phlo-azure]
-workspace = true
-
 [tool.uv.sources.phlo-s3]
 workspace = true
 
+[tool.uv.sources.phlo-seaweedfs]
+workspace = true
+
 [tool.uv.sources.phlo-sling]
+workspace = true
+
+[tool.uv.sources.phlo-snowflake]
 workspace = true
 
 [tool.uv.sources.phlo-superset]
