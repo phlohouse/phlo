@@ -12,6 +12,24 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCY_PATTERN = re.compile(r"^(phlo(?:-[a-z0-9-]+)?)\b")
+INTEGRATION_PACKAGES = frozenset(
+    {
+        "phlo-api",
+        "phlo-dagster",
+        "phlo-dbos",
+        "phlo-dbt",
+        "phlo-dlt",
+        "phlo-duckdb",
+        "phlo-ducklake",
+        "phlo-iceberg",
+        "phlo-minio",
+        "phlo-nessie",
+        "phlo-pandera",
+        "phlo-postgres",
+        "phlo-testing",
+        "phlo-trino",
+    }
+)
 
 
 def inert_doc(path: str) -> bool:
@@ -46,6 +64,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     if docs:
         return {
             "packages": [],
+            "broad": False,
             "python": False,
             "frontend": False,
             "integration": False,
@@ -91,6 +110,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     if broad:
         return {
             "packages": sorted(package_names),
+            "broad": True,
             "python": True,
             "frontend": True,
             "integration": True,
@@ -105,19 +125,25 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
         path.startswith("packages/phlo-observatory/") or "/observatory_assets/" in path
         for path in paths
     )
+    integration = bool(affected & INTEGRATION_PACKAGES)
+    has_docs = any(inert_doc(path) for path in paths)
     return {
         "packages": sorted(affected),
+        "broad": False,
         "python": bool(package_changes),
         "frontend": frontend,
-        "integration": bool(package_changes),
-        "docs": bool(package_changes) or any(inert_doc(path) for path in paths),
+        "integration": integration,
+        "docs": has_docs,
         "mutation": "phlo-api" in affected,
         "reasons": {
             "python": "changed packages and reverse dependencies: " + ", ".join(sorted(affected)),
             "frontend": "Observatory or authoritative API inputs"
             if frontend
             else "no client/API changes",
-            "docs": "package API or documentation changes",
+            "integration": "integration-covered packages changed"
+            if integration
+            else "leaf package change; full integration runs in merge queue",
+            "docs": "documentation files changed" if has_docs else "no documentation changes",
         },
     }
 

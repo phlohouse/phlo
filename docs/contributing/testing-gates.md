@@ -15,12 +15,13 @@ committed floor must meet the default floor (70% line, 50% branch), and a floor
 without a measurement fails. The existing package-specific coverage collection
 remains in CI.
 
-CI measures the same workspace with four module-preserving shards and runs the
-required PostgreSQL coverage suite in a separate job. Every producer records
-branch coverage for the full source scope. The aggregate requires all four shards
-and the PostgreSQL producer, verifies their successful test reports and branch
-data, then combines them before enforcing the same floors. Missing producers,
-failed or empty test reports, and PostgreSQL skips fail the gate.
+Post-merge (`coverage.yml`) and nightly CI measure the same workspace with four
+module-preserving shards and run the required PostgreSQL coverage suite in a
+separate job. Every producer records branch coverage for the full source scope.
+The aggregate requires all four shards and the PostgreSQL producer, verifies
+their successful test reports and branch data, then combines them before
+enforcing the same floors. Missing producers, failed or empty test reports, and
+PostgreSQL skips fail the gate.
 
 After `make setup`, reproduce the CI producers from the repository root:
 
@@ -66,12 +67,14 @@ conversion, and ingestion. They do not claim complete external-service coverage.
 
 ### Parallel integration contracts
 
-CI runs the storage contracts and two API groups on separate runners. The storage
-suites run two at a time, each in its own process with its own report. The API
-partition keeps module fixtures together and includes newly added API integration
-tests in the `api-contracts` group automatically. That group uses two loadscope
-workers because its modules own independent containers and ports. The PostgreSQL
-modules and the complete dataset and signed-branch journeys run once, in the
+CI runs integration contracts in two parallel jobs: `contracts` (`storage` and
+`api-query`) and `operations` (`api-contracts`, PostgreSQL concurrency guards,
+quickstart smoke, and the recovery drill). The storage suites run two at a time,
+each in its own process with its own report. The API partition keeps module
+fixtures together and includes newly added API integration tests in the
+`api-contracts` group automatically, using two loadscope workers because its
+modules own independent containers and ports. The PostgreSQL modules and the
+complete dataset and signed-branch journeys run once, in the post-merge/nightly
 PostgreSQL coverage job (`make test-coverage-postgres`), not again here. All
 groups retain the required plugin, so skips, expected failures and empty
 selections fail their job.
@@ -98,12 +101,11 @@ the runner's shared MinIO/Nessie pair; the API journey fixtures own their servic
 
 Each pytest process prints its 20 slowest setup, call and teardown phases taking
 at least one second. Use those durations to distinguish service provisioning from
-test execution. CI combines the producer reports into `integration-results` after
-requiring the image build, storage contracts, every API group and the
-PostgreSQL/quickstart/recovery job to succeed. All execution jobs load and verify
-the checkout-built MinIO image, so the recovery drill does not require an
-unpublished tag from the registry. The quickstart coverage artifact continues to
-feed `pr / required`.
+test execution. Pull requests whose diff does not touch `packages/phlo-minio`
+pull the pinned published MinIO image; `phlo-minio` changes, broad PRs, and
+merge-queue runs build MinIO from checked-in sources via
+`.github/actions/build-minio-image`, so the recovery drill does not require an
+unpublished tag from the registry.
 
 The [fix regression-test-or-justification item proposed in PR1109](https://github.com/phlohouse/phlo/blob/ac75026a89985d009bcb3430830e1b892af67fa4/.github/PULL_REQUEST_TEMPLATE.md#L18-L20)
 belongs to the single PR template. This change does not add a competing template

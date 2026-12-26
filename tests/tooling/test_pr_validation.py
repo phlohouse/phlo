@@ -26,7 +26,7 @@ def workflow(name):
 def test_security_base_handles_branch_creation_without_changing_real_bases(
     tmp_path, base, expected
 ):
-    steps = workflow("pr.yml")["jobs"]["security"]["steps"]
+    steps = workflow("pr.yml")["jobs"]["changes"]["steps"]
     step = next(step for step in steps if step.get("id") == "base")
     output = tmp_path / "output"
     head = "b" * 40
@@ -38,10 +38,11 @@ def test_security_base_handles_branch_creation_without_changing_real_bases(
     outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
     assert outputs["sha"] == expected
     consumers = [
-        step for step in steps if "BASE_SHA" in step.get("env", {}) and step.get("id") != "base"
+        step
+        for step in steps
+        if step.get("env", {}).get("BASE_SHA") == "${{ steps.base.outputs.sha }}"
     ]
     assert len(consumers) == 2
-    assert all(step["env"]["BASE_SHA"] == "${{ steps.base.outputs.sha }}" for step in consumers)
 
 
 def test_one_pr_orchestrator_and_no_candidate_duplication() -> None:
@@ -52,9 +53,7 @@ def test_one_pr_orchestrator_and_no_candidate_duplication() -> None:
         "ci",
         "integration",
         "containers",
-        "security",
         "docs",
-        "identity",
     ]
     for name in (
         "ci.yml",
@@ -76,13 +75,11 @@ def test_required_gate_executes_fail_closed(bad_result) -> None:
         "CHANGES",
         "CI",
         "CONTAINERS",
-        "SECURITY",
         "INTEGRATION",
         "DOCS",
     ):
         env = dict(os.environ, **dict.fromkeys(step["env"], "success"))
         env["INTEGRATION_SELECTED"] = "true"
-        env["PYTHON_SELECTED"] = "false"
         env["DOCS_SELECTED"] = "true"
         env[lane] = bad_result
         result = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
@@ -104,19 +101,16 @@ def test_required_gate_executes_fail_closed(bad_result) -> None:
 
 
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped", ""])
-def test_python_only_changes_require_the_complete_integration_result(result) -> None:
-    """Python selection keeps the reusable integration workflow in the PR gate."""
+def test_selected_integration_changes_require_the_complete_integration_result(result) -> None:
+    """When integration is selected, the required gate enforces its result fail-closed."""
     step = workflow("pr.yml")["jobs"]["required"]["steps"][0]
     assert step["env"]["INTEGRATION"] == "${{ needs.integration.result }}"
     env = dict(os.environ, **dict.fromkeys(step["env"], "success"))
     env.update(
         INTEGRATION=result,
-        INTEGRATION_SELECTED="false",
-        PYTHON_SELECTED="true",
+        INTEGRATION_SELECTED="true",
         DOCS="skipped",
         DOCS_SELECTED="false",
-        MUTATION="skipped",
-        MUTATION_SELECTED="false",
     )
     actual = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
     assert (actual.returncode == 0) == (result == "success")
@@ -247,7 +241,7 @@ def test_pr_selection_fetches_exact_endpoints_from_a_shallow_merge(tmp_path, mis
     job = workflow("pr.yml")["jobs"]["changes"]
     assert job["steps"][0]["with"] == {
         "persist-credentials": False,
-        "fetch-depth": "${{ github.event_name == 'merge_group' && '0' || '1' }}",
+        "fetch-depth": 0,
         "filter": "blob:none",
     }
     step = _select_step(job)
@@ -309,10 +303,7 @@ def test_docs_reusable_without_duplicate_pr_trigger_or_queue_deployment() -> Non
 # The conditions that may skip a job inside the reusable PR lanes. A skipped job
 # does not fail its workflow, so every other reason to skip would be a hole.
 SELECTED = {
-    ("ci.yml", "installed-provider-artifacts"): "fromJSON(inputs.selection).python",
-    ("ci.yml", "python-coverage-workspace"): "fromJSON(inputs.selection).python",
-    ("ci.yml", "python-coverage-postgres"): "fromJSON(inputs.selection).python",
-    ("ci.yml", "python-coverage"): "${{ !cancelled() && fromJSON(inputs.selection).python }}",
+    ("ci.yml", "python-tests"): "fromJSON(inputs.selection).python",
     ("ci.yml", "frontend"): "fromJSON(inputs.selection).frontend",
 }
 
@@ -345,7 +336,7 @@ def test_the_pr_gate_waits_for_at_most_four_runners_in_a_row() -> None:
             return max(depth(called, child, start) for child in workflow(called)["jobs"])
         return start + 1
 
-    assert depth("pr.yml", "required", 0) == 4
+    assert depth("pr.yml", "required", 0) <= 3
 
 
 def test_independent_jobs_preserve_named_checks_and_single_setup():
@@ -415,16 +406,16 @@ def test_required_result_gates_without_a_duplicate_coverage_merge():
     required = workflow("pr.yml")["jobs"]["required"]
     assert {"ci", "integration"} <= set(required["needs"])
     steps = required["steps"]
-    # Coverage floors are enforced once, by ci.yml's measured workspace lane.
+    # Coverage floors are enforced post-merge by coverage.yml, not duplicated here.
     assert not any("coverage combine" in step.get("run", "") for step in steps)
     assert any("ci_evidence.py emit" in step.get("run", "") for step in steps)
-    assert "python-coverage" in workflow("ci.yml")["jobs"]
+    assert "python-coverage" in workflow("coverage.yml")["jobs"]
 
 
 @pytest.mark.parametrize("producer", ["WORKSPACE", "POSTGRES"])
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped", ""])
 def test_measured_coverage_requires_every_successful_producer(producer, result):
-    step = workflow("ci.yml")["jobs"]["python-coverage"]["steps"][0]
+    step = workflow("coverage.yml")["jobs"]["python-coverage"]["steps"][0]
     env = dict(os.environ, WORKSPACE="success", POSTGRES="success")
     env[producer] = result
     actual = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
@@ -582,7 +573,7 @@ def test_supported_python_versions_run_on_prs_or_nightly() -> None:
 
 
 def test_provider_images_are_built_where_docker_keeps_them() -> None:
-    steps = workflow("ci.yml")["jobs"]["installed-provider-artifacts"]["steps"]
+    steps = workflow("provider-artifacts.yml")["jobs"]["installed-provider-artifacts"]["steps"]
     verify = next(step for step in steps if step.get("id") == "installed_provider_artifacts")
     assert verify["env"]["BUILDX_BUILDER"] == "default"
 
@@ -702,8 +693,8 @@ def test_a_reused_queue_entry_runs_only_the_cheap_lanes(tmp_path) -> None:
     # Only a verified reuse may skip lanes; the default is the full queue run.
     assert changes["outputs"]["reused"] == "${{ steps.reuse.outputs.reused || 'false' }}"
     assert _select_step(changes)["env"]["REUSED"] == "${{ steps.reuse.outputs.reused || 'false' }}"
-    # Security and container lanes always rerun against the queue base.
-    for lane in ("security", "containers"):
+    # Container lane always reruns against the queue base; security runs inside changes.
+    for lane in ("changes", "containers"):
         assert "if" not in pr["jobs"][lane]
     required = pr["jobs"]["required"]
     evidence = [step for step in required["steps"] if "merge_group" in str(step.get("if", ""))]

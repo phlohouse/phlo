@@ -21,13 +21,15 @@ jobs:
   changes:
     name: pr / changed lanes
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read
       pull-requests: read
     outputs:
       selection: ${{ steps.select.outputs.selection }}
+      broad: ${{ steps.select.outputs.broad }}
+      build_minio: ${{ steps.select.outputs.build_minio }}
       python: ${{ steps.select.outputs.python }}
       integration: ${{ steps.select.outputs.integration }}
       docs: ${{ steps.select.outputs.docs }}
@@ -36,15 +38,69 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          # Matching a queue entry to its PR run merges the PR head onto the
-          # queue base, which needs commit history (not blobs).
-          fetch-depth: ${{ github.event_name == 'merge_group' && '0' || '1' }}
+          # Commit identity, dependency delta and merge-queue tree reuse need
+          # commit ancestry without fetching historical file blobs.
+          fetch-depth: 0
           filter: blob:none
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        if: github.event_name == 'merge_group'
         with:
           version: "0.14.0"
           enable-cache: false
+      # Squash and queue commits carry every branch commit author as a
+      # co-author, so check each commit, not only the PR title and body.
+      - name: Reject tool identities and attribution in commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
+            echo "No commit range for ${GITHUB_EVENT_NAME}; nothing to check."
+            exit 0
+          fi
+          git fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA"
+          python3 scripts/check_commit_identity.py "$BASE_SHA" "$HEAD_SHA"
+      - name: Resolve security comparison base
+        id: base
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha || github.event.before || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE_SHA" = 0000000000000000000000000000000000000000 ]; then
+            BASE_SHA="$HEAD_SHA"
+          fi
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+      - name: Inventory new suppressions and skips
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/check_new_suppressions.py --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Compare locked dependencies with the tested base
+        id: assessment
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mode='delta'
+          ledger="$RUNNER_TEMP/dependency-risks.json"
+          if git cat-file -e "$BASE_SHA:security/dependency-risks.json" 2>/dev/null; then
+            git show "$BASE_SHA:security/dependency-risks.json" > "$ledger"
+          else
+            printf '[]\n' > "$ledger"
+          fi
+          python3 scripts/dependency_delta.py --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --mode "$mode" --ledger "$ledger" --output "$RUNNER_TEMP/dependency-delta.json"
+      - name: Upload dependency assessment
+        if: always() && steps.assessment.outcome != 'skipped'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dependency-delta
+          path: ${{ runner.temp }}/dependency-delta.json
+          if-no-files-found: error
       # The queue entry is the PR squashed onto the queue base. When the PR's own
       # run already passed every other configured job on these exact bytes, the
       # queue runs only the cheap security and container lanes. Anything unproven
@@ -67,32 +123,39 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = pull_request ]; then
-            # The event base can precede the merge commit's parent. Fetch both
-            # exact endpoints without changing the checked-out merge result.
             git fetch --no-tags --no-recurse-submodules --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
             git cat-file -e "$BASE_SHA^{commit}"
             git cat-file -e "$HEAD_SHA^{commit}"
             selection="$(python3 scripts/select_ci.py --base "$BASE_SHA" --head "$HEAD_SHA")"
-            # Record the exact tree this run tests, for the merge queue to match.
             jq -n --arg tree "$(git rev-parse 'HEAD^{tree}')" --arg head "$HEAD_SHA" \
               --argjson run_id "$GITHUB_RUN_ID" '{tree: $tree, head: $head, run_id: $run_id}' \
               > "$RUNNER_TEMP/validated-tree.json"
           elif [ "$REUSED" = true ]; then
             selection="$(jq -nc '
-              {packages: [], python: false, frontend: false, integration: false, docs: false, mutation: false,
+              {packages: [], broad: false, python: false, frontend: false, integration: false, docs: false, mutation: false,
                reasons: {reused: "the PR run passed every other configured job on this exact tree"}}')"
           else
             selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD)"
           fi
+          broad="$(jq -r '.broad // false' <<< "$selection")"
+          if [ "$EVENT_NAME" != pull_request ] || [ "$broad" = true ] || jq -e '.packages | index("phlo-minio") != null' <<< "$selection" >/dev/null; then
+            build_minio=true
+          else
+            build_minio=false
+          fi
           {
             echo "selection=$selection"
+            echo "broad=$broad"
+            echo "build_minio=$build_minio"
             echo "python=$(jq -r .python <<< "$selection")"
             echo "integration=$(jq -r .integration <<< "$selection")"
             echo "docs=$(jq -r .docs <<< "$selection")"
           } >> "$GITHUB_OUTPUT"
           jq .reasons <<< "$selection" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the tested tree
-        if: github.event_name == 'pull_request'
+        # Only full (broad) PR runs prove the complete unit suite and may be
+        # reused by the merge queue on an identical tree.
+        if: github.event_name == 'pull_request' && steps.select.outputs.broad == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: validated-tree
@@ -116,8 +179,10 @@ jobs:
 
   integration:
     needs: changes
-    if: needs.changes.outputs.integration == 'true' || needs.changes.outputs.python == 'true'
+    if: needs.changes.outputs.integration == 'true'
     uses: ./.github/workflows/integration.yml
+    with:
+      build_minio: ${{ needs.changes.outputs.build_minio == 'true' }}
 
   containers:
     uses: ./.github/workflows/container-security.yml
@@ -127,100 +192,10 @@ jobs:
     if: needs.changes.outputs.docs == 'true'
     uses: ./.github/workflows/docs-build.yml
 
-  security:
-    name: security / introduced dependency risk
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        with:
-          version: "0.14.0"
-          enable-cache: false
-      - name: Resolve security comparison base
-        id: base
-        env:
-          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha || github.event.before || github.sha }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          # A branch-creation push has no previous revision, like a manual run.
-          if [ "$BASE_SHA" = 0000000000000000000000000000000000000000 ]; then
-            BASE_SHA="$HEAD_SHA"
-          fi
-          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
-      - name: Inventory new suppressions and skips
-        env:
-          BASE_SHA: ${{ steps.base.outputs.sha }}
-          HEAD_SHA: ${{ github.sha }}
-        run: python3 scripts/check_new_suppressions.py --base "$BASE_SHA" --head "$HEAD_SHA"
-      - name: Compare locked dependencies with the tested base
-        id: assessment
-        env:
-          BASE_SHA: ${{ steps.base.outputs.sha }}
-          HEAD_SHA: ${{ github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          # Existing findings belong to nightly Security and agent triage.
-          # Both PR and merge-group checks block newly introduced vulnerable versions.
-          # A one-for-one move to the same or fewer advisories in a lockfile is not new risk.
-          mode='delta'
-          ledger="$RUNNER_TEMP/dependency-risks.json"
-          if git cat-file -e "$BASE_SHA:security/dependency-risks.json" 2>/dev/null; then
-            git show "$BASE_SHA:security/dependency-risks.json" > "$ledger"
-          else
-            printf '[]\n' > "$ledger"
-          fi
-          python3 scripts/dependency_delta.py --base "$BASE_SHA" --head "$HEAD_SHA" \
-            --mode "$mode" --ledger "$ledger" --output "$RUNNER_TEMP/dependency-delta.json"
-      - name: Upload dependency assessment
-        if: always() && steps.assessment.outcome != 'skipped'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: dependency-delta
-          path: ${{ runner.temp }}/dependency-delta.json
-          if-no-files-found: error
-
-  identity:
-    name: pr / commit identity
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      # Squash and queue commits carry every branch commit author as a
-      # co-author, so check each commit, not only the PR title and body.
-      - name: Reject tool identities and attribution in commits
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
-        run: |
-          set -euo pipefail
-          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
-            echo "No commit range for ${GITHUB_EVENT_NAME}; nothing to check."
-            exit 0
-          fi
-          python3 scripts/check_commit_identity.py "$BASE_SHA" "$HEAD_SHA"
-
   required:
     name: pr / required
     if: always()
-    needs: [changes, ci, integration, containers, security, docs, identity]
+    needs: [changes, ci, integration, containers, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -233,21 +208,18 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           INTEGRATION: ${{ needs.integration.result }}
           INTEGRATION_SELECTED: ${{ needs.changes.outputs.integration }}
-          PYTHON_SELECTED: ${{ needs.changes.outputs.python }}
           CONTAINERS: ${{ needs.containers.result }}
-          SECURITY: ${{ needs.security.result }}
-          IDENTITY: ${{ needs.identity.result }}
           DOCS: ${{ needs.docs.result }}
           DOCS_SELECTED: ${{ needs.changes.outputs.docs }}
         run: |
           set -euo pipefail
-          for result in "$CHANGES" "$CI" "$CONTAINERS" "$SECURITY" "$IDENTITY"; do
+          for result in "$CHANGES" "$CI" "$CONTAINERS"; do
             if [ "$result" != success ]; then
               echo "::error::Required PR lane did not succeed: $result"
               exit 1
             fi
           done
-          if [ "$INTEGRATION_SELECTED" = true ] || [ "$PYTHON_SELECTED" = true ]; then
+          if [ "$INTEGRATION_SELECTED" = true ]; then
             test "$INTEGRATION" = success
           else
             test "$INTEGRATION" = skipped

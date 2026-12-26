@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 
+@pytest.mark.integration
 @pytest.mark.filterwarnings(
     r"ignore:datetime.datetime.utcfromtimestamp\(\) is deprecated:"
     r"DeprecationWarning:dagster\._core\.storage\.event_log\.sql_event_log"
