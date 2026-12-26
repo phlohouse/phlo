@@ -10,6 +10,7 @@ import duckdb
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from phlo.ai_functions import asking
 from phlo.capabilities import AuthPrincipal, clear_capabilities, register_capability
 from phlo.capabilities.model_providers import ModelAnswer, ModelTurn, ModelUnavailable
 from phlo.capabilities.specs import ModelProviderSpec
@@ -44,6 +45,15 @@ class _Model:
             raise ModelUnavailable("Nothing answers.")
         said = json.dumps({"answer": "Late" if "late" in question.turns[0].text else "Broken"})
         return ModelAnswer(ModelTurn("model", said), read=90, wrote=10)
+
+
+class _SteppedLoop(asyncio.SelectorEventLoop):
+    """Its clock moves only when told to, so a busy machine cannot use up a cell's time."""
+
+    now = 0.0
+
+    def time(self) -> float:
+        return self.now
 
 
 class _Lake:
@@ -206,12 +216,29 @@ def test_a_change_is_not_made_when_the_model_is_gone(client, lake, model):
     assert lake.made == []
 
 
-def test_a_notebook_cell_shows_how_far_it_is_and_has_more_time(lake, model, data_access):
+def test_a_notebook_cell_shows_how_far_it_is_and_has_more_time(
+    lake, model, data_access, monkeypatch
+):
     from phlo_api.settings import get_deployment_settings
 
-    model.slow = 0.3
     lake.files.execute("INSERT INTO gold.reviews SELECT i, 'cup ' || i FROM range(10, 20) AS r(i)")
     shown: list[str] = []
+    loop = _SteppedLoop()
+    monkeypatch.setattr(asking, "_AT_ONCE", 1)
+    monkeypatch.setattr(asking, "_TOLD_EVERY", 0)
+    answer = model.ask
+
+    async def ask(*question):
+        """Take most of the cell's time, once the cell has shown the answer before."""
+        before = f"The model has read {len(model.asked)} of 12 texts\n"
+        give_up = time.monotonic() + 30
+        while before not in shown:
+            assert time.monotonic() < give_up, shown
+            await asyncio.sleep(0)
+        loop.now += 0.6
+        return await answer(*question)
+
+    monkeypatch.setattr(model, "ask", ask)
 
     class Registry:
         def cancelled(self, _record):
@@ -233,10 +260,11 @@ def test_a_notebook_cell_shows_how_far_it_is_and_has_more_time(lake, model, data
             CellWork("sql", f"CREATE TABLE gold.topics AS {TOPICS}", None),
             env="prod",
             query=query,
-            # Less than all the answers take together, and more than one of them takes.
-            timeout=0.7,
+            # Less than two answers take, and more than one of them takes.
+            timeout=1,
             progress=lambda result: shown.append(result.outputs[0].text),
-        )
+        ),
+        loop_factory=lambda: loop,
     )
     assert done.status == "ok", done
     assert "The model has read 12 of 12 texts\n" in shown

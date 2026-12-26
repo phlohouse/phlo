@@ -363,7 +363,13 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
     postgres_source = workspace / "packages" / "phlo-postgres"
     (api_source / "src" / "phlo_api").mkdir(parents=True)
     (postgres_source / "src" / "phlo_postgres").mkdir(parents=True)
-    (workspace / "pyproject.toml").write_text("[project]\nname = 'phlo'\n")
+    (workspace / "src" / "phlo").mkdir(parents=True)
+    for name, text in (
+        ("pyproject.toml", "[project]\nname = 'phlo'\n"),
+        ("README.md", ""),
+        ("LICENSE", ""),
+    ):
+        (workspace / name).write_text(text)
     (api_source / "pyproject.toml").write_text(
         "[project]\nname = 'phlo-api'\n[project.optional-dependencies]\ndlt = ['phlo-dlt>=0.19']\n"
     )
@@ -398,7 +404,9 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
         '[ "$4" != "$PHLO_DEV_ROOT/site-packages" ] || exit 3\n'
         "[ \"$5\" = '--reinstall' ] || exit 2\n"
         # Every workspace package goes into one resolution, as `-e <path>` pairs.
-        "shift 5\n"
+        # The whole workspace is not there, so phlo's uv sources must not be read.
+        "[ \"$6\" = '--no-sources' ] || exit 2\n"
+        "shift 6\n"
         'while [ "$#" -gt 0 ]; do\n'
         "  [ \"$1\" = '-e' ] || exit 2\n"
         '  printf \'%s\\n\' "$2" >> "$INSTALL_LOG"\n'
@@ -432,7 +440,8 @@ def test_phlo_api_entrypoint_stages_read_only_dev_sources_before_installing(
 
     assert result.returncode == 0, result.stderr + result.stdout
     install_paths = install_log.read_text().splitlines()
-    expected = {"phlo-api", "phlo-postgres"} | ({"phlo-dlt"} if extras else set())
+    # With phlo itself, for dependencies that the image's own phlo did not have.
+    expected = {"phlo", "phlo-api", "phlo-postgres"} | ({"phlo-dlt"} if extras else set())
     assert {Path(path).name for path in install_paths} == expected
     assert all(Path(path).is_dir() for path in install_paths)
     assert all(workspace not in Path(path).parents for path in install_paths)
