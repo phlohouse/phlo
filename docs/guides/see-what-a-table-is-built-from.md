@@ -94,9 +94,13 @@ With dbt, you can also ask where a column comes from. Phlo reads this from the m
 uv run phlo dbt compile
 uv run phlo lineage column import-dbt \
   --manifest workflows/transforms/dbt/target/manifest.json
-uv run phlo lineage column upstream fct_orders --column revenue
-uv run phlo lineage column downstream stg_orders --column amount
+uv run phlo lineage column upstream marts.fct_orders \
+  --column revenue
+uv run phlo lineage column downstream silver.stg_orders \
+  --column amount
 ```
+
+In these two column commands, write the schema in front of the table's name, as in `marts.fct_orders`. You did not need to for `totals` above.
 
 Phlo matches columns by name: `amount` in one model and `amount` in the model that reads it. It cannot follow a column that is renamed on the way, and it knows only the columns listed in the models' YAML files.
 

@@ -193,10 +193,10 @@ class TestViewGenerator:
         [
             (["admin"], {"admin", "external"}),
             (["analyst"], {"analyst", "admin", "external"}),
-            (["public"], {"anon", "external"}),
+            (["public"], {"anon", "analyst", "admin", "external"}),
             ([], {"external"}),
             (["unrecognised"], {"external"}),
-            (["public", "admin", "public"], {"anon", "admin", "external"}),
+            (["public", "admin", "public"], {"anon", "analyst", "admin", "external"}),
         ],
     )
     def test_permissions_reconcile_managed_select_grants(self, manifest_file, tags, expected):

@@ -138,12 +138,12 @@ tables:
 ```bash
 uv run phlo hasura sync-permissions \
   --config permissions.yaml
-uv run phlo hasura permissions
+uv run phlo hasura export --output hasura.json
 ```
 
-The first command applies the file, and the second shows what each role may now do. A role that the file does not name keeps the permissions it had. Write `filter` as described in the [Hasura documentation](https://hasura.io/docs/2.0/auth/authorization/permissions/row-level-permissions/).
+The first command applies the file. The second saves all of Hasura's settings to `hasura.json`, where `select_permissions` lists what each role may now read. A role that the file does not name keeps the permissions it had. Write `filter` as described in the [Hasura documentation](https://hasura.io/docs/2.0/auth/authorization/permissions/row-level-permissions/).
 
-To keep all of Hasura's settings in git, save them to a file with `phlo hasura export --output hasura.json`. To load them again, use `phlo hasura apply --input hasura.json`.
+You can keep `hasura.json` in git. To load it again, use `phlo hasura apply --input hasura.json`.
 
 ## Read assets through the Phlo API
 

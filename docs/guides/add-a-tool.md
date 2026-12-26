@@ -59,7 +59,7 @@ uv run phlo services remove superset
 
 What needs the tool goes with it, and so do helpers that only it used. The check names them. The data of the tool stays on the disk, and is back when you add the tool again. The package stays in the project too.
 
-To delete that data as well, first remove the tool, then run `uv run phlo storage show`. It lists the data as `leftover:` followed by the tool's name. To delete it for good, run `uv run phlo storage clear leftover:NAME`.
+To delete that data as well, first remove the tool, then run `uv run phlo storage show`. It lists the data under a name that starts with `leftover:`, such as `leftover:superset-home`. To delete it for good, run `uv run phlo storage clear` followed by that name.
 
 ## Start a tool over
 

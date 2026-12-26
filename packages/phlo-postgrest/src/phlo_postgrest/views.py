@@ -27,7 +27,7 @@ logger = get_logger(__name__)
 
 # The roles whose grants this module owns, and those that a model's dbt tag lets read it.
 VIEW_ROLES = ("anon", "analyst", "admin")
-TAG_ROLES = {"public": ("anon",), "analyst": ("analyst", "admin"), "admin": ("admin",)}
+TAG_ROLES = {"public": VIEW_ROLES, "analyst": ("analyst", "admin"), "admin": ("admin",)}
 
 
 def roles_sql(api_schema: str) -> str:

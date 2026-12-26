@@ -20,7 +20,7 @@ uv run phlo clickhouse status
 
 These commands start ClickHouse in a container, so you need Docker, even on a puddle.
 
-To use a ClickHouse that you already run, leave out the second command. Instead, give its details in `phlo.yaml`, and store its password with `uv run phlo secrets set CLICKHOUSE_PASSWORD`:
+To use a ClickHouse that you already have, run only the first command. Then give its details in `phlo.yaml`, and store its password with `uv run phlo secrets set CLICKHOUSE_PASSWORD`:
 
 ```yaml
 env:
@@ -57,7 +57,7 @@ uv run phlo query "SELECT * FROM raw.events LIMIT 5"
 
 Loading the same day again updates its rows and adds none, as everywhere in Phlo.
 
-`phlo query` can only read. To run any other kind of statement, or one that only ClickHouse understands, use the ClickHouse command:
+`phlo query` can only read. To run any other kind of statement, or one that only ClickHouse understands, use a ClickHouse command. For a ClickHouse that you run yourself, use `clickhouse-client`. For one that Phlo started in a container, use the Phlo command:
 
 ```bash
 uv run phlo clickhouse query "SHOW DATABASES"
