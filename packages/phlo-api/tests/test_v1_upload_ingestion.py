@@ -1,6 +1,7 @@
 """Candidate ingestion preserves actor, immutable review and real run/result identity."""
 
 import asyncio
+import functools
 import hashlib
 import json
 from collections import OrderedDict
@@ -20,7 +21,12 @@ from security_test_support import authenticated_client
 
 from phlo_api.api import v1_upload_ingestion as ingestion
 from phlo_api.observatory_api import dagster
+from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.sql_access import QueryDeniedError
+
+# The real answer about the installed packages, asked once: asking discovers every plugin,
+# again after each test, and these tests use only the provider's name.
+_installed_upload_source = functools.cache(file_upload_source_kind)
 
 
 @pytest.fixture
@@ -64,6 +70,7 @@ def candidate(monkeypatch, tmp_path):
     }
     monkeypatch.setattr(ingestion, "provision_candidate", AsyncMock(return_value=binding))
     monkeypatch.setattr(ingestion, "verify_candidate", AsyncMock(return_value="base-head"))
+    monkeypatch.setattr(ingestion, "file_upload_source_kind", _installed_upload_source)
     monkeypatch.setattr(ingestion, "resolve_dagster_url", lambda: "http://dagster.test")
     monkeypatch.setattr(
         dagster,
@@ -792,11 +799,27 @@ def test_reclaimed_upload_keeps_legacy_receipts_and_source_handoff_checksums(
     assert not (root / ".phlo/uploads" / upload["upload_id"] / "source.csv").exists()
 
 
-@pytest.mark.parametrize("status", ["preparing", "queued", "running", "failed"])
-def test_reclamation_cannot_remove_inputs_for_unresolved_candidates(candidate, status):
+_FAILED = ingestion.CandidateAttempt(
+    run_id="failed-run", status="FAILURE", plan_hash="p", job_snapshot_id="j", launch_ref_hash="h"
+)
+
+
+@pytest.mark.parametrize(
+    ("status", "attempts"),
+    [
+        ("preparing", []),
+        ("queued", []),
+        ("running", []),
+        ("failed", []),
+        # Planned again after a failure: the file is still to be loaded.
+        ("planned", [_FAILED]),
+    ],
+)
+def test_reclamation_cannot_remove_inputs_for_unresolved_candidates(candidate, status, attempts):
     client, path, upload, root = candidate
     receipt = ingestion.CandidateReceipt.model_validate(prepare(candidate))
-    ingestion._save(receipt.model_copy(update={"status": status}), previous=receipt)
+    unresolved = receipt.model_copy(update={"status": status, "attempts": attempts})
+    ingestion._save(unresolved, previous=receipt)
     assert (
         client.post(
             path + "/archive?env=sandbox", json={"archived": True, "reason": "Hide"}
@@ -878,9 +901,9 @@ def test_interrupted_local_reclamation_resumes_without_freeing_quota_early(candi
     assert client.post("/api/v1/uploads/csv?env=sandbox", content=b"id\n9\n").status_code == 201
 
 
-def test_confirmed_load_is_idempotent_and_readback_pins_written_snapshot(candidate, monkeypatch):
+def ready_to_load(candidate, monkeypatch):
+    """Plan the load; return its receipt, the launch that is called and a confirmation."""
     receipt = plan(candidate, monkeypatch)
-    client, path, upload, _ = candidate
     materialize = AsyncMock(
         return_value=SimpleNamespace(result={"accepted": True, "run_ids": ["actual-run"]})
     )
@@ -892,26 +915,11 @@ def test_confirmed_load_is_idempotent_and_readback_pins_written_snapshot(candida
         "confirmed": True,
         "idempotency_key": "candidate-test",
     }
-    assert (
-        client.post(
-            path + "/candidate/load?env=sandbox", json={**payload, "expected_version": 1}
-        ).status_code
-        == 409
-    )
-    with monkeypatch.context() as missing_dagster:
-        missing_dagster.setattr(
-            "phlo_api.observatory_api.dagster.require_capability",
-            _no_orchestrator_launcher,
-        )
-        unavailable = client.post(path + "/candidate/load?env=sandbox", json=payload)
-        assert unavailable.status_code == 503, unavailable.text
-        assert "phlo-api[dagster]" in unavailable.text
-        assert client.get(path + "/candidate?env=sandbox").json()["status"] == "planned"
-    launched = client.post(path + "/candidate/load?env=sandbox", json=payload)
-    assert launched.status_code == 200, launched.text
-    assert launched.json()["status"] == "queued" and not launched.json()["loaded"]
-    assert client.post(path + "/candidate/load?env=sandbox", json=payload).json() == launched.json()
-    assert materialize.await_count == 1
+    return receipt, materialize, payload
+
+
+def successful_run(receipt, monkeypatch) -> tuple[dict, AsyncMock]:
+    """Dagster's answer about the confirmed run, and the read of the table that it wrote."""
     run = {
         "__typename": "Run",
         "runId": "actual-run",
@@ -960,7 +968,7 @@ def test_confirmed_load_is_idempotent_and_readback_pins_written_snapshot(candida
             "rows": [{"id": "1", "result": "ND"}, {"id": "2", "result": "<LOQ"}],
             "has_more": False,
             "row_count": 2,
-            "snapshot_id": 123,
+            "snapshot_id": "123",
             "ref_hash": "written-head",
             "candidate_ref": receipt["candidate_ref"],
             "relation": "bronze.reviewed_batch",
@@ -968,6 +976,149 @@ def test_confirmed_load_is_idempotent_and_readback_pins_written_snapshot(candida
         }
     )
     monkeypatch.setattr(ingestion, "preview_candidate", preview)
+    return run, preview
+
+
+@pytest.mark.parametrize("changed", ["plan", "recipe", "contracts", "workflows", "archived"])
+def test_a_load_starts_only_what_was_reviewed(candidate, monkeypatch, changed):
+    _, materialize, payload = ready_to_load(candidate, monkeypatch)
+    client, path, _, root = candidate
+    if changed == "plan":
+        payload["plan_hash"] = "another-plan"
+    elif changed == "recipe":
+        payload["recipe_digest"] = "another-recipe"
+    elif changed == "archived":
+        body = {"archived": True, "reason": "Not needed"}
+        assert client.post(path + "/archive?env=sandbox", json=body).status_code == 200
+    else:
+        (file,) = (root / changed / "uploads").iterdir()
+        file.write_text(file.read_text() + "\n")
+
+    refused = client.post(path + "/candidate/load?env=sandbox", json=payload)
+
+    assert refused.status_code == 409, refused.text
+    assert materialize.await_count == 0
+
+
+def _another_tag(name):
+    def change(run):
+        next(tag for tag in run["tags"] if tag["key"] == name)["value"] = "another"
+
+    return change
+
+
+def _written_twice(run):
+    (event,) = run["assetMaterializations"]
+    run["assetMaterializations"] = [event, event]
+
+
+def _written_elsewhere(run):
+    (event,) = run["assetMaterializations"]
+    entries = event["metadataEntries"]
+    next(entry for entry in entries if entry["label"] == "write_branch")["text"] = "main"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        *(
+            pytest.param(_another_tag(name), id=name)
+            for name in (
+                "environment",
+                "phlo/ref",
+                "phlo/plan",
+                "phlo/job_snapshot_id",
+                "phlo/ref_hash",
+                "phlo/actor",
+            )
+        ),
+        pytest.param(lambda run: run.update(pipelineName="another"), id="job"),
+        pytest.param(lambda run: run["assetSelection"].append({"path": ["other"]}), id="assets"),
+        pytest.param(_written_twice, id="two snapshots"),
+        pytest.param(_written_elsewhere, id="written to main"),
+    ],
+)
+def test_a_result_is_taken_only_from_the_confirmed_run(candidate, monkeypatch, change):
+    receipt, _, payload = ready_to_load(candidate, monkeypatch)
+    client, path, *_ = candidate
+    assert client.post(path + "/candidate/load?env=sandbox", json=payload).status_code == 200
+    run, preview = successful_run(receipt, monkeypatch)
+    change(run)
+
+    assert client.get(path + "/candidate/preview?env=sandbox").status_code == 409
+
+    assert preview.await_count == 0
+    assert ingestion._all()[0].loaded is False
+
+
+def test_a_table_without_every_row_of_the_file_is_not_a_result(candidate, monkeypatch):
+    receipt, _, payload = ready_to_load(candidate, monkeypatch)
+    client, path, *_ = candidate
+    assert client.post(path + "/candidate/load?env=sandbox", json=payload).status_code == 200
+    _, preview = successful_run(receipt, monkeypatch)
+    preview.return_value["row_count"] = 1
+
+    for answer in (
+        client.get(path + "/candidate/preview?env=sandbox"),
+        client.post(path + "/candidate/reconcile?env=sandbox"),
+    ):
+        assert answer.status_code == 409, answer.text
+    assert ingestion._all()[0].loaded is False
+
+
+def test_an_archived_upload_is_not_ready_for_release(candidate, monkeypatch):
+    receipt, _, payload = ready_to_load(candidate, monkeypatch)
+    client, path, *_ = candidate
+    client.post(path + "/candidate/load?env=sandbox", json=payload)
+    successful_run(receipt, monkeypatch)
+    assert client.get(path + "/candidate/preview?env=sandbox").status_code == 200
+
+    async def evidence(*_args, **_options):
+        return {
+            "stale": False,
+            "eligible_for_release": True,
+            "reason": None,
+            "base_hash": "base-head",
+            "current_base_hash": "base-head",
+            "candidate_hash": "written-head",
+            "observed_candidate_hash": "written-head",
+        }
+
+    monkeypatch.setattr(ingestion, "candidate_evidence", evidence)
+
+    def review() -> dict:
+        return client.get(path + "/candidate/review?env=sandbox").json()["evidence"]
+
+    assert review()["eligible_for_release"] is True
+    client.post(path + "/archive?env=sandbox", json={"archived": True, "reason": "Withdrawn"})
+    assert review()["eligible_for_release"] is False
+    assert review()["reason"] == "The upload is archived."
+
+
+def test_confirmed_load_is_idempotent_and_readback_pins_written_snapshot(candidate, monkeypatch):
+    receipt, materialize, payload = ready_to_load(candidate, monkeypatch)
+    client, path, _, _ = candidate
+    assert (
+        client.post(
+            path + "/candidate/load?env=sandbox", json={**payload, "expected_version": 1}
+        ).status_code
+        == 409
+    )
+    with monkeypatch.context() as missing_dagster:
+        missing_dagster.setattr(
+            "phlo_api.observatory_api.dagster.require_capability",
+            _no_orchestrator_launcher,
+        )
+        unavailable = client.post(path + "/candidate/load?env=sandbox", json=payload)
+        assert unavailable.status_code == 503, unavailable.text
+        assert "phlo-api[dagster]" in unavailable.text
+        assert client.get(path + "/candidate?env=sandbox").json()["status"] == "planned"
+    launched = client.post(path + "/candidate/load?env=sandbox", json=payload)
+    assert launched.status_code == 200, launched.text
+    assert launched.json()["status"] == "queued" and not launched.json()["loaded"]
+    assert client.post(path + "/candidate/load?env=sandbox", json=payload).json() == launched.json()
+    assert materialize.await_count == 1
+    run, preview = successful_run(receipt, monkeypatch)
     first = client.get(path + "/candidate/preview?env=sandbox")
     assert first.status_code == 200, first.text
     assert first.json()["receipt"]["loaded"] is True and first.json()["rows"][0]["result"] == "ND"

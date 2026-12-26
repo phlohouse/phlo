@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -15,23 +16,23 @@ from typing import Any
 from phlo_api.api.operation_controls import audit_operation, resolve_idempotency_claim
 
 
-def process_audit_writer(project_path: str, barrier: Any, index: int) -> None:
-    """Write one distinct record after all independent processes are ready."""
+def process_audit_writer(project_path: str, writer: str) -> None:
+    """Write distinct records once every independent writer is ready."""
     os.environ["PHLO_PROJECT_PATH"] = project_path
-    barrier.wait()
-    audit_operation(
-        operation="process_write",
-        target=str(index),
-        dry_run=False,
-        auth={"subject": "test", "scopes": []},
-        result={"index": index},
-    )
+    _wait_for_go()
+    for index in range(20):
+        audit_operation(
+            operation="process_write",
+            target=f"{writer}-{index}",
+            dry_run=False,
+            auth={"subject": "test", "scopes": []},
+        )
 
 
-def process_idempotency_resolution(project_path: str, barrier: Any) -> None:
+def process_idempotency_resolution(project_path: str) -> None:
     """Resolve the same durable claim from an independent process."""
     os.environ["PHLO_PROJECT_PATH"] = project_path
-    barrier.wait()
+    _wait_for_go()
     resolve_idempotency_claim(
         idempotency_key="process-resolution",
         operation="cancel_run",
@@ -40,6 +41,12 @@ def process_idempotency_resolution(project_path: str, barrier: Any) -> None:
         resolved_by="operator@example.test",
         evidence={"provider_lookup": "request was not applied"},
     )
+
+
+def _wait_for_go() -> None:
+    """Tell the parent this process is ready, then wait until it releases every writer."""
+    print("ready", flush=True)
+    sys.stdin.readline()
 
 
 def process_operation_control_app(
@@ -140,3 +147,7 @@ def process_operation_control_app(
             path, payload = command
             response = client.post(path, json=payload)
             results.put((response.status_code, response.json()))
+
+
+if __name__ == "__main__":
+    globals()[sys.argv[1]](*sys.argv[2:])

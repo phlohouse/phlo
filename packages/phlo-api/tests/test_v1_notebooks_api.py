@@ -536,7 +536,7 @@ class _SlowStartLauncher(notebook_gateway.SameUserLauncher):
         folder = self.kernel_folder(kernel)
         log = (folder / "kernel.log").open("ab")
         boot = (
-            "import runpy, sys, time; time.sleep(2.5); "
+            "import runpy, sys, time; time.sleep(1.5); "
             f"sys.argv = ['ipykernel_launcher', '-f', {str(connection)!r}]; "
             "runpy.run_module('ipykernel_launcher', run_name='__main__')"
         )
@@ -567,10 +567,10 @@ def test_a_kernel_slower_than_the_first_heartbeat_still_starts(kernel_dir):
     async def scenario() -> notebook_gateway.Kernel:
         host = notebook_gateway.KernelHost(launcher)
         kernel = await host.start("a" * 16, [])
-        for _ in range(600):
+        for _ in range(3000):
             if kernel.state in {"ready", "failed"}:
                 break
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.02)  # reason: polls a real kernel
         await host.stop_all()
         return kernel
 
@@ -657,7 +657,7 @@ def _start(client, path="market/trials.ipynb") -> dict:
     kernel = started.json()
     deadline = time.monotonic() + 600
     while kernel["status"] in {"installing", "starting"} and time.monotonic() < deadline:
-        time.sleep(0.5)
+        time.sleep(0.05)  # reason: polls a real kernel process, which has no event to wait on
         kernel = next(
             k
             for k in client.get("/api/v1/notebooks/kernels?env=prod").json()
@@ -685,18 +685,25 @@ def test_a_kernel_that_cannot_start_says_why(kernel_api, monkeypatch):
     _start(client)
 
 
-def _run(client, kernel: str, body: dict, *, seen: list | None = None) -> dict:
-    base = f"/api/v1/notebooks/kernels/{kernel}/runs"
-    started = client.post(f"{base}?env=prod", json=body)
+def _begin(client, kernel: str, body: dict) -> dict:
+    started = client.post(f"/api/v1/notebooks/kernels/{kernel}/runs?env=prod", json=body)
     assert started.status_code == 202, started.text
-    run = started.json()
+    return started.json()
+
+
+def _wait(client, kernel: str, run: dict, until=lambda run: run["status"] != "running") -> dict:
+    """Read a run until ``until`` holds for it."""
+    url = f"/api/v1/notebooks/kernels/{kernel}/runs/{run['id']}?env=prod"
     deadline = time.monotonic() + 120
-    while run["status"] == "running" and time.monotonic() < deadline:
-        time.sleep(0.1)
-        run = client.get(f"{base}/{run['id']}?env=prod").json()
-        if seen is not None and run["status"] == "running" and run["result"]:
-            seen.append(run["result"])
+    while not until(run):
+        assert time.monotonic() < deadline, run
+        time.sleep(0.02)  # reason: polls a real kernel process, which has no event to wait on
+        run = client.get(url).json()
     return run
+
+
+def _run(client, kernel: str, body: dict) -> dict:
+    return _wait(client, kernel, _begin(client, kernel, body))
 
 
 def test_sql_gets_the_data_frame_that_it_names(kernel_api, monkeypatch):
@@ -743,7 +750,7 @@ def test_sql_gets_the_data_frame_that_it_names(kernel_api, monkeypatch):
 
 @pytest.mark.timeout(240)
 def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, denied):
-    client, _, _, queries = kernel_api
+    client, root, _, queries = kernel_api
     kernel = _start(client)["id"]
     base = f"/api/v1/notebooks/kernels/{kernel}"
 
@@ -767,27 +774,44 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     )
     assert invalid.status_code == 422
 
-    seen: list = []
-    slow = _run(
+    # The cell ends only once its first output has been read, so it was read while running.
+    gate = root / "progress-was-read"
+    source = (
+        "import os, time\n"
+        "print('tick 0', flush=True)\n"
+        "for i in range(1000):\n"
+        f"    if os.path.exists({str(gate)!r}):\n"
+        "        break\n"
+        "    time.sleep(0.02)\n"
+        # Works on the pandas and the polars frame a query may give.
+        "rows = zip(trials['modality'], trials['starts'])\n"
+        "growth = type(trials)([{'modality': m, 'starts': n} for m, n in rows if n > 50])\n"
+        "del rows"
+    )
+    running = _begin(
         client,
         kernel,
-        {
-            "kind": "python",
-            "source": "import time\nfor i in range(4):\n    print('tick', i, flush=True)\n    time.sleep(0.4)\ngrowth = trials[trials.starts > 50]",
-            "name": "growth",
-            "cell_id": "py1",
-        },
-        seen=seen,
+        {"kind": "python", "source": source, "name": "growth", "cell_id": "py1"},
     )
+    partial = _wait(
+        client, kernel, running, lambda run: run["result"] or run["status"] != "running"
+    )
+    assert partial["status"] == "running", partial
+    assert "tick 0" in "".join(o["text"] or "" for o in partial["result"]["outputs"])
+    gate.touch()
+    slow = _wait(client, kernel, partial)
     assert slow["status"] == "ok"
     assert slow["result"]["execution_count"] == 1
     assert slow["result"]["table"]["rows"] == [{"modality": "CAR-T", "starts": 96}]
-    assert any("tick 0" in "".join(o["text"] or "" for o in r["outputs"]) for r in seen)
 
     total = _run(
         client,
         kernel,
-        {"kind": "duckdb", "source": "SELECT sum(starts) AS starts FROM trials", "name": "total"},
+        {
+            "kind": "duckdb",
+            "source": "SELECT sum(starts)::INT AS starts FROM trials",
+            "name": "total",
+        },
     )
     assert total["result"]["table"]["rows"][0]["starts"] == 123
 
@@ -799,9 +823,9 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     assert names == ["trials", "i", "growth", "total"]
 
     completions = client.post(
-        f"{base}/complete?env=prod", json={"code": "growth.sort_v", "cursor": 13}
+        f"{base}/complete?env=prod", json={"code": "growth.colu", "cursor": 11}
     ).json()
-    assert "sort_values" in " ".join(completions["matches"])
+    assert "columns" in " ".join(completions["matches"])
 
     secret = _run(
         client,
@@ -825,12 +849,25 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     denied.clear()
 
     actor["subject"] = "someone-else"
-    assert client.get(f"{base}/variables?env=prod").status_code == 404
-    assert (
-        client.post(f"{base}/runs?env=prod", json={"kind": "python", "source": "1"}).status_code
-        == 404
-    )
+    assert client.get("/api/v1/notebooks/kernels?env=prod").json() == []
+    for method, path, body in (
+        ("GET", "variables", None),
+        ("GET", "packages", None),
+        ("GET", f"runs/{total['id']}", None),
+        ("POST", "runs", {"kind": "python", "source": "total = None"}),
+        ("POST", "complete", {"code": "growth.sort_v", "cursor": 13}),
+        ("POST", "interrupt", None),
+        ("POST", "restart", None),
+        ("DELETE", "", None),
+    ):
+        url = f"{base}/{path}".rstrip("/")
+        refused = client.request(method, f"{url}?env=prod", json=body)
+        assert refused.status_code == 404, (method, path, refused.text)
     actor["subject"] = "analyst"
+    # The kernel is still there, with what its owner left in it.
+    kept = client.get(f"{base}/variables?env=prod").json()["items"]
+    assert [v["name"] for v in kept] == ["trials", "i", "growth", "total"]
+    assert next(v for v in kept if v["name"] == "total")["type"].endswith(".DataFrame")
 
     assert client.post(f"{base}/restart?env=prod").status_code == 200
     assert client.get(f"{base}/variables?env=prod").json()["items"] == []
@@ -839,27 +876,26 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
 
 
 @pytest.mark.timeout(240)
-def test_interrupt_stops_a_long_cell_and_the_kernel_reports_busy(kernel_api):
+def test_interrupt_stops_a_long_cell_and_the_kernel_reports_busy(kernel_api, monkeypatch):
     client, _, _, _ = kernel_api
     kernel = _start(client)["id"]
     base = f"/api/v1/notebooks/kernels/{kernel}"
-    started = client.post(
-        f"{base}/runs?env=prod",
-        json={"kind": "python", "source": "import time\ntime.sleep(60)"},
-    ).json()
-    time.sleep(0.5)
+    source = "import time\nprint('going', flush=True)\ntime.sleep(60)"
+    started = _begin(client, kernel, {"kind": "python", "source": source})
+    # Interrupting a cell that has not begun would not stop it.
+    _wait(client, kernel, started, lambda run: run["result"])
+    # A cell may say nothing for longer than one poll of its output and still be running.
+    time.sleep(1.2)  # reason: the silence under test outlasts the one-second poll
+    assert client.get(f"{base}/runs/{started['id']}?env=prod").json()["status"] == "running"
     assert [k["status"] for k in client.get("/api/v1/notebooks/kernels?env=prod").json()] == [
         "busy"
     ]
+    # The full wait for the busy lock is for short helper calls; a shorter one refuses the same.
+    monkeypatch.setattr(notebook_kernels, "RUN_LOCK_WAIT_SECONDS", 0.1)
     second = client.post(f"{base}/runs?env=prod", json={"kind": "python", "source": "1"})
     assert second.status_code == 409
     assert client.post(f"{base}/interrupt?env=prod").status_code == 200
-    deadline = time.monotonic() + 30
-    run = started
-    while run["status"] == "running" and time.monotonic() < deadline:
-        time.sleep(0.1)
-        run = client.get(f"{base}/runs/{started['id']}?env=prod").json()
-    assert run["status"] == "cancelled"
+    assert _wait(client, kernel, started)["status"] == "cancelled"
 
 
 def test_a_run_waits_out_a_helper_call_holding_the_kernel(kernel_api):
@@ -868,7 +904,7 @@ def test_a_run_waits_out_a_helper_call_holding_the_kernel(kernel_api):
     kernel = _start(client)["id"]
     lock = notebook_kernels._try_lock(registry.root / kernel / "busy.lock")
     assert lock is not None
-    threading.Timer(0.5, os.close, (lock,)).start()
+    threading.Timer(0.2, os.close, (lock,)).start()
     run = _run(client, kernel, {"kind": "python", "source": "answer = 42"})
     assert run["status"] == "ok", run
 
@@ -959,7 +995,7 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
         runs = client.get("/api/v1/notebooks/runs?env=prod&path=market/trials.ipynb").json()
         if runs["items"] and runs["items"][0]["status"] != "running":
             break
-        time.sleep(0.3)
+        time.sleep(0.05)  # reason: polls a real kernel process, which has no event to wait on
     latest = runs["items"][0]
     assert latest["status"] == "ok", latest
     assert latest["trigger"] == "manual"
@@ -1383,7 +1419,7 @@ def test_a_whole_notebook_run_uses_each_cells_engine(kernel_api):
         runs = client.get("/api/v1/notebooks/runs?env=prod&path=market/trials.ipynb").json()
         if runs["items"] and runs["items"][0]["status"] != "running":
             break
-        time.sleep(0.3)
+        time.sleep(0.05)  # reason: polls a real kernel process, which has no event to wait on
     assert runs["items"][0]["status"] == "ok", runs["items"][0]
     assert queries.engines == ["clickhouse", None]
 
