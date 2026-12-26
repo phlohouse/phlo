@@ -12,7 +12,7 @@ from pandera.pandas import DataFrameModel
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_iceberg.resource import IcebergResource
-from pyiceberg.catalog.sql import SqlCatalog
+from pyiceberg.catalog.memory import InMemoryCatalog
 
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 from phlo_dlt.dlt_helpers import merge_to_table_store
@@ -24,9 +24,7 @@ from phlo_dlt.registry import TableConfig
 def test_public_decorator_real_dlt_staging_and_catalog(tmp_path, monkeypatch, policy, strategy):
     warehouse = tmp_path / "warehouse"
     warehouse.mkdir()
-    catalog = SqlCatalog(
-        "ingestion", uri=f"sqlite:///{tmp_path / 'catalog.db'}", warehouse=warehouse.as_uri()
-    )
+    catalog = InMemoryCatalog("ingestion", warehouse=warehouse.as_uri())
     for module in ("tables", "resource", "catalog"):
         monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
     monkeypatch.setattr(
@@ -115,7 +113,6 @@ def test_public_decorator_real_dlt_staging_and_catalog(tmp_path, monkeypatch, po
             assert catalog.load_table("raw.watering").metadata_location == before
     finally:
         clear_ingestion_assets()
-        catalog.engine.dispose()
 
 
 @pytest.mark.parametrize("policy", ["additive", "drop_extra"])

@@ -253,7 +253,11 @@ def test_rescan_manifest_assembly_sorts_and_validates_complete_fleet() -> None:
     assert manifest[2]["services"] == ["dagster", "dagster-code", "dagster-daemon"]
 
 
-def test_rescan_manifest_rejects_incomplete_duplicate_unexpected_and_malformed_records() -> None:
+def test_rescan_manifest_rejects_incomplete_duplicate_unexpected_and_malformed_records(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fleet = container_security.published_fleet(REPO_ROOT)
+    monkeypatch.setattr(container_security, "published_fleet", lambda _root: fleet)
     valid = _rescan_records()
     invalid_cases = {
         "missing": valid[:-1],
@@ -293,7 +297,7 @@ def test_upstream_runtime_inventory_is_complete_deduplicated_and_provenanced() -
     inventory = container_security.upstream_runtime_inventory(REPO_ROOT)
     image_documents = []
     for path in sorted((REPO_ROOT / "packages").glob("*/src/**/*.yaml")):
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        document = container_security._load_yaml(path.read_text(encoding="utf-8"))
         if isinstance(document, dict) and "image" in document:
             image_documents.append((path.relative_to(REPO_ROOT).as_posix(), document))
     build_arg_paths = {

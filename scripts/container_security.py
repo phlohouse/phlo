@@ -22,6 +22,13 @@ from typing import Any, cast
 
 import yaml
 
+_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+def _load_yaml(text: str) -> Any:
+    return yaml.load(text, Loader=_YAML_LOADER)
+
+
 REQUIRED_WAIVER_FIELDS = {
     "id",
     "image",
@@ -87,7 +94,7 @@ def _date(value: Any, field: str) -> dt.date:
 def load_waivers(path: Path) -> list[dict[str, Any]]:
     """Load the waiver register from YAML, raising ValueError on any structural violation."""
     try:
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        document = _load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise ValueError(f"cannot parse waiver register {path}: {exc}") from exc
     if not isinstance(document, dict) or document.get("version") != 1:
@@ -239,7 +246,7 @@ def affected_images(
     # triggers a scan of every built image instead of the per-package filter.
     broad_change = any(path in BROAD_IMAGE_PATHS or path.startswith("security/") for path in paths)
     for service_file in service_files:
-        service = yaml.safe_load(service_file.read_text(encoding="utf-8"))
+        service = _load_yaml(service_file.read_text(encoding="utf-8"))
         if not isinstance(service, dict) or not isinstance(service.get("build"), dict):
             continue
         package_root = service_file.parents[2]
@@ -278,7 +285,7 @@ def published_fleet(root: Path) -> list[dict[str, Any]]:
     """Derive and validate the complete unique published fleet from service source."""
     by_service: dict[str, str] = {}
     for service_file in sorted((root / "packages").glob("*/src/*/*.yaml")):
-        service = yaml.safe_load(service_file.read_text(encoding="utf-8"))
+        service = _load_yaml(service_file.read_text(encoding="utf-8"))
         if not isinstance(service, dict) or not isinstance(service.get("build"), dict):
             continue
         build = service["build"]
@@ -395,7 +402,7 @@ def upstream_runtime_inventory(root: Path) -> dict[str, Any]:
     by_reference: dict[str, list[dict[str, str]]] = {}
     for service_file in sorted((root / "packages").glob("*/src/**/*.yaml")):
         try:
-            document = yaml.safe_load(service_file.read_text(encoding="utf-8"))
+            document = _load_yaml(service_file.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError) as exc:
             raise ValueError(f"cannot parse package service {service_file}: {exc}") from exc
         if not isinstance(document, dict) or "image" not in document:
@@ -470,7 +477,7 @@ def _git_yaml(revision: str, path: str) -> Any:
     except subprocess.CalledProcessError as exc:
         raise ValueError(f"{path}: missing from {revision}") from exc
     try:
-        return yaml.safe_load(contents)
+        return _load_yaml(contents)
     except yaml.YAMLError as exc:
         raise ValueError(f"cannot parse package service {path} at {revision}: {exc}") from exc
 

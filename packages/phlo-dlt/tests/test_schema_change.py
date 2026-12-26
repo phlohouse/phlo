@@ -12,7 +12,7 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_iceberg.resource import IcebergResource
 from pydantic import BaseModel
-from pyiceberg.catalog.sql import SqlCatalog
+from pyiceberg.catalog.memory import InMemoryCatalog
 
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 from phlo_dlt.schema_change import (
@@ -33,9 +33,7 @@ class Watering(DataFrameModel):
 def lakehouse(tmp_path, monkeypatch):
     warehouse = tmp_path / "warehouse"
     warehouse.mkdir()
-    catalog = SqlCatalog(
-        "ingestion", uri=f"sqlite:///{tmp_path / 'catalog.db'}", warehouse=warehouse.as_uri()
-    )
+    catalog = InMemoryCatalog("ingestion", warehouse=warehouse.as_uri())
     for module in ("tables", "resource", "catalog"):
         monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
     monkeypatch.setattr(
@@ -56,7 +54,6 @@ def lakehouse(tmp_path, monkeypatch):
     clear_ingestion_assets()
     yield catalog
     clear_ingestion_assets()
-    catalog.engine.dispose()
 
 
 def _ingest(rows, **policy):
@@ -381,3 +378,20 @@ def test_approve_tags_the_asset_for_the_promotion_gate():
     _ingest([])
     assert "phlo/approve" not in get_ingestion_assets()[0].tags
     clear_ingestion_assets()
+
+
+def test_resolve_store_schema_policy_property_rejects_unknown_modes():
+    from hypothesis import given
+    from hypothesis import strategies as st
+
+    @given(
+        mode=st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=20).filter(
+            lambda value: value not in ON_SCHEMA_CHANGE_VALUES
+        ),
+        policy=st.sampled_from(["strict", "additive", "drop_extra"]),
+    )
+    def check(mode: str, policy: str) -> None:
+        with pytest.raises(PhloConfigError, match="Unknown on_schema_change"):
+            resolve_store_schema_policy(mode, policy)
+
+    check()
