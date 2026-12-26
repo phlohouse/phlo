@@ -265,9 +265,29 @@ def test_a_store_in_a_container_beside_processes_opens_on_its_volumes_of_then(
 
     class Stack:
         project_name = "lakehouse-table-restore"
+        phlo_dir = project / FOLDER / ".phlo"
 
         def __init__(self, root: Path, **options: Any) -> None:
-            did.append((root, options["name"], options["environment"]["STORE_PORT"]))
+            did.append((root, options["name"], options["settings"]["STORE_PORT"]))
+
+        def config(self, *, interpolate: bool) -> dict[str, Any]:
+            assert not interpolate
+            store = {
+                "container_name": "my-store",
+                "depends_on": {"way": {"condition": "service_started"}},
+                "image": "store:1",
+                "networks": {"office": {"aliases": ["db"]}},
+                "ports": ["9001:1", "9002:2"],
+                "volumes": [
+                    {"type": "bind", "source": str(project / "workflows"), "target": "/code"},
+                    {"type": "volume", "source": "store-data", "target": "/data"},
+                ],
+            }
+            return {
+                "services": {"notebooks": {}, "store": store, "way": {"image": "way:1"}},
+                "volumes": {"store-data": {"name": "lakehouse_store-data"}},
+                "networks": {"office": {"external": True}},
+            }
 
         def model(self) -> Any:
             mounts = [SimpleNamespace(source="store-data")]
@@ -299,10 +319,21 @@ def test_a_store_in_a_container_beside_processes_opens_on_its_volumes_of_then(
     (made / "volumes").mkdir()
     (made / "volumes" / "s").write_bytes(b"rows")
     copy.open(made, parts, lambda _said: None)
+    written = json.loads((copy.root / ".phlo" / "docker-compose.yml").read_text())
     copy.close()
 
     opened = (project / FOLDER, "lakehouse-table-restore", copy._environment["STORE_PORT"])
+    # Nothing of the running one: its name, network, volumes, ports, and the way to its code.
+    store = written["services"]["store"]
+    assert sorted(written["services"]) == ["store", "way"] and "container_name" not in store
+    assert store["networks"] == {"default": {"aliases": ["db"]}}
+    assert written["networks"] == {"default": {}} and written["volumes"] == {"store-data": {}}
+    assert store["ports"][0] == f"127.0.0.1:{copy._environment['STORE_PORT']}:1/tcp"
+    assert store["ports"][1].endswith(":2/tcp") and "9002" not in store["ports"][1]
+    assert store["volumes"][0]["source"] == str(copy.root / "workflows")
+    assert store["volumes"][1]["read_only"] is True
     assert did == [
+        opened,
         opened,
         ["store-data"],
         ["store"],

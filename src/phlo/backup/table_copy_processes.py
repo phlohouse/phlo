@@ -33,10 +33,13 @@ from phlo.backup.table_copy import (
     remove_from_engine,
     require_engine_space,
     take_down,
+    tools_config,
+    with_needs,
 )
 from phlo.backup.volumes import Progress
-from phlo.infrastructure.container_backend import environment_of_the_shell
+from phlo.infrastructure.container_backend import environment_of_the_shell, project_compose_paths
 from phlo.plugins.compose import beside_processes
+from phlo.plugins.discovery._service_definition import ServicePort
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 _PORT = re.compile(r"\$\{([A-Z0-9_]*PORT)\b")
@@ -74,13 +77,13 @@ class FolderCopy:
             for service in found
             for name in _PORT.findall(json.dumps([service.dev, service.compose]))
         }
-        self._environment = {
-            **environment_of_the_shell(),
+        self._settings = {
             **dict(zip(sorted(ports), _free_ports(len(ports)), strict=True)),
             "PHLO_PROJECT_PATH": str(self.root),
             # The project lends its code, and nothing is written beside that.
             "PYTHONDONTWRITEBYTECODE": "1",
         }
+        self._environment = {**environment_of_the_shell(), **self._settings}
 
     def open(self, set_dir: Path, parts: dict[str, Any], progress: Progress) -> None:
         """Unpack the backup's files and start what serves tables from them."""
@@ -102,7 +105,7 @@ class FolderCopy:
                     f"{', '.join(self._services)} did not start on the backup's files:\n"
                     + (done.stderr or done.stdout).strip()[-2000:]
                 )
-        self._open_tools(set_dir / "volumes", parts.get("volumes") or {}, progress)
+        self._open_tools(project, set_dir / "volumes", parts.get("volumes") or {}, progress)
 
     def _tools(self) -> list[str]:
         """The copy's services with tables that only run in a container."""
@@ -115,13 +118,48 @@ class FolderCopy:
             self.root,
             beside_processes=True,
             name=project_name(self.project_dir) + SUFFIX,
-            environment=self._environment,
+            settings=self._settings,
         )
 
-    def _open_tools(self, source: Path, evidence: dict[str, Any], progress: Progress) -> None:
+    def _publish(self, service: str, port: Any) -> str:
+        """The same port of a container, at one of this computer that nothing uses."""
+        known = ServicePort.parse(port)
+        # The project can publish it at a fixed port. Its readers ask by the service's own name.
+        names = [known.env_var] + [
+            declared.env_var
+            for one in self._found
+            if one.name == service
+            for declared in map(ServicePort.parse, one.compose.get("ports") or ())
+            if declared.container_port == known.container_port
+        ]
+        ours = [self._settings[name] for name in names if name in self._settings]
+        here = ours[0] if ours else _free_ports(1)[0]
+        return f"127.0.0.1:{here}:{known.container_port}/{known.protocol}"
+
+    def _write_tools(self, project: ProjectCopy, tools: Sequence[str]) -> None:
+        """Give the tools, and what they need, a Compose file that shares nothing with others."""
+        stack = self._stack()
+        raw = stack.config(interpolate=False)
+        config = tools_config(
+            raw,
+            name=stack.project_name,
+            keep=with_needs(raw["services"], tools),
+            publish=self._publish,
+            project=project,
+        )
+        for layer in project_compose_paths(stack.phlo_dir):
+            layer.unlink(missing_ok=True)
+        merged = stack.phlo_dir / "docker-compose.yml"
+        merged.write_text(json.dumps(config, indent=1), encoding="utf-8")
+        merged.chmod(0o600)
+
+    def _open_tools(
+        self, project: ProjectCopy, source: Path, evidence: dict[str, Any], progress: Progress
+    ) -> None:
         """Fill new volumes from the backup, and start what serves tables from them."""
         if not (tools := self._tools()):
             return
+        self._write_tools(project, tools)
         stack = self._stack()
         model = stack.model()
         refuse_shared_volumes(stack.project_name, model)

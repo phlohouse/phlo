@@ -17,7 +17,7 @@ import os
 import shutil
 import subprocess
 import tarfile
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -26,6 +26,7 @@ from phlo.backup import postgres, project_files, settings_files, volumes
 from phlo.backup.capabilities import holds_tables
 from phlo.backup.errors import BackupError
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, StackError, StackModel
+from phlo.backup.stack import project_name as stack_project_name
 from phlo.cache_folders import is_cache
 from phlo.config.layout import env_defaults_path
 from phlo.config.project_secrets import project_env_values, render_dotenv
@@ -211,12 +212,18 @@ def needed_services(
             and (name in running or not spec.get("profiles"))
         )
     ]
+    return with_needs(services, wanted)
+
+
+def with_needs(services: Mapping[str, Any], wanted: Collection[str]) -> list[str]:
+    """These services of a Compose file, and the ones that they depend on."""
+    left = list(wanted)
     found: list[str] = []
-    while wanted:
-        name = wanted.pop()
+    while left:
+        name = left.pop()
         if name not in found and name in services:
             found.append(name)
-            wanted.extend(services[name].get("depends_on") or {})
+            left.extend(services[name].get("depends_on") or {})
     return sorted(found)
 
 
@@ -261,16 +268,8 @@ def copy_config(
     used: dict[str, set[str]] = {"volumes": set(), "configs": set(), "secrets": set()}
     for service in sorted({*keep, reader}):
         spec = copy.deepcopy(dict(raw["services"][service]))
-        aliases = [
-            alias
-            for network in _mapping(spec.get("networks")).values()
-            for alias in (network or {}).get("aliases") or ()
-        ]
-        for key in _LEFT_OUT:
-            spec.pop(key, None)
+        _leave_out(spec)
         spec["image"] = images[service]
-        if aliases:
-            spec["networks"] = {"default": {"aliases": sorted(set(aliases))}}
         needs = {} if service == reader else _mapping(spec.get("depends_on"))
         needs = {other: how for other, how in needs.items() if other in keep}
         spec.pop("depends_on", None)
@@ -311,6 +310,61 @@ def copy_config(
             if key in used[kind]
         }
     return config
+
+
+def _leave_out(spec: dict[str, Any]) -> None:
+    """Take from a service what would tie it to the running stack."""
+    aliases = [
+        alias
+        for network in _mapping(spec.get("networks")).values()
+        for alias in (network or {}).get("aliases") or ()
+    ]
+    for key in _LEFT_OUT:
+        spec.pop(key, None)
+    if aliases:
+        spec["networks"] = {"default": {"aliases": sorted(set(aliases))}}
+
+
+def tools_config(
+    raw: Mapping[str, Any],
+    *,
+    name: str,
+    keep: Collection[str],
+    publish: Callable[[str, Any], str],
+    project: ProjectCopy,
+) -> dict[str, Any]:
+    """The Compose file of a copy's tools, made from ``raw``, the merged files of the backup.
+
+    Processes reach these at a port of this computer, which ``publish`` chooses.
+    """
+    services: dict[str, Any] = {}
+    for service in sorted(keep):
+        spec = copy.deepcopy(dict(raw["services"][service]))
+        ports = [publish(service, port) for port in spec.get("ports") or ()]
+        _leave_out(spec)
+        spec.setdefault("image", f"{stack_project_name(project.project_dir)}-{service}")
+        spec["ports"] = ports
+        spec["volumes"] = [
+            own for mount in spec.get("volumes") or () for own in _own_mounts(mount, project)
+        ]
+        services[service] = spec
+    return {
+        "name": name,
+        "services": services,
+        "volumes": {key: {} for key in raw.get("volumes") or {}},
+        "networks": {"default": {}},
+        **{
+            kind: {key: _own_source(value, project) for key, value in (raw.get(kind) or {}).items()}
+            for kind in ("configs", "secrets")
+        },
+    }
+
+
+def _own_mounts(mount: Mapping[str, Any], project: ProjectCopy) -> list[dict[str, Any]]:
+    """The files' own paths lead to the copy already; a full path can lead to the project."""
+    if mount.get("type") != "bind" or Path(str(mount["source"])).is_relative_to(project.root):
+        return [dict(mount)]
+    return project.mounts(mount)
 
 
 def _quiet(_message: str) -> None:
