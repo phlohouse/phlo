@@ -138,7 +138,7 @@ jobs:
             selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD)"
           fi
           broad="$(jq -r '.broad // false' <<< "$selection")"
-          if [ "$EVENT_NAME" != pull_request ] || [ "$broad" = true ] || jq -e '.packages | index("phlo-minio") != null' <<< "$selection" >/dev/null; then
+          if [ "$EVENT_NAME" != pull_request ] || git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- packages/phlo-minio/ .github/actions/build-minio-image/ | grep -q .; then
             build_minio=true
           else
             build_minio=false

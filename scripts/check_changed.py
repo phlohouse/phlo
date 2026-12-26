@@ -72,7 +72,7 @@ def nearest_tests(paths: set[str], root: Path = select_ci.ROOT) -> list[str]:
     return selected
 
 
-def commands(selection: dict[str, object]) -> list[list[str]]:
+def commands(selection: dict[str, object], paths: set[str] | None = None) -> list[list[str]]:
     """Use the selector's lanes without provisioning services or security scanners."""
     checks: list[list[str]] = []
     if selection["python"]:
@@ -122,6 +122,9 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
         checks.append(["python3", "scripts/check_adr_index.py"])
         checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])
         checks.append(["make", "docs-build"])
+    elif paths and any(path.startswith("changes/") for path in paths):
+        checks.append(["python3", "scripts/check_markdown_links.py"])
+        checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])
     return checks
 
 
@@ -136,7 +139,7 @@ def quick_commands(selection: dict[str, object], paths: set[str]) -> list[list[s
     if selection["frontend"]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
         checks.extend(["npm", "--prefix", OBSERVATORY, "run", task] for task in ("knip", "test"))
-    if selection["docs"]:
+    if selection["docs"] or any(path.startswith("changes/") for path in paths):
         checks.append(["python3", "scripts/check_markdown_links.py"])
         checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])
     if selection["python"] and (tests := nearest_tests(paths)):
@@ -187,7 +190,7 @@ def main() -> None:
         + "Local success is not CI acceptance. No Docker or scanners are provisioned.",
         flush=True,
     )
-    planned = quick_commands(selection, paths) if args.quick else commands(selection)
+    planned = quick_commands(selection, paths) if args.quick else commands(selection, paths)
     if args.quick:
         planned = [
             ["python3", "scripts/check_new_suppressions.py", "--base", args.base],

@@ -32,14 +32,21 @@ INTEGRATION_PACKAGES = frozenset(
 )
 
 
+def docs_site_path(path: str) -> bool:
+    """Documentation files rendered into the static docs site (excludes release notes)."""
+    return Path(path).suffix.lower() in {".md", ".mdx", ".rst"} and (
+        path.startswith("docs/") or "/" not in path
+    )
+
+
 def inert_doc(path: str) -> bool:
     """Only known documentation formats can omit executable lanes.
 
-    Release notes under ``changes/`` are documentation too: a note-only change
-    runs the docs lane, whose checks include the note format.
+    Release notes under ``changes/`` are inert for code lanes and validated in
+    ``quality / source and file contracts`` without requiring a full docs build.
     """
-    return Path(path).suffix.lower() in {".md", ".mdx", ".rst"} and (
-        path.startswith(("docs/", "changes/")) or "/" not in path
+    return docs_site_path(path) or (
+        Path(path).suffix.lower() in {".md", ".mdx", ".rst"} and path.startswith("changes/")
     )
 
 
@@ -62,15 +69,21 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     package_names = {package for packages in groups.values() for package in packages}
     docs = all(inert_doc(path) for path in paths) and bool(paths)
     if docs:
+        needs_site = any(docs_site_path(path) for path in paths)
         return {
             "packages": [],
             "broad": False,
             "python": False,
             "frontend": False,
             "integration": False,
-            "docs": True,
+            "docs": needs_site,
             "mutation": False,
-            "reasons": {"docs": "explicit inert documentation", "code": "no executable changes"},
+            "reasons": {
+                "docs": "explicit inert documentation"
+                if needs_site
+                else "release notes only (checked in quality lane)",
+                "code": "no executable changes",
+            },
         }
 
     package_changes = {
@@ -126,7 +139,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
         for path in paths
     )
     integration = bool(affected & INTEGRATION_PACKAGES)
-    has_docs = any(inert_doc(path) for path in paths)
+    has_docs = any(docs_site_path(path) for path in paths)
     return {
         "packages": sorted(affected),
         "broad": False,

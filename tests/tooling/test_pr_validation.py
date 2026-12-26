@@ -552,6 +552,30 @@ def test_slow_files_listed_for_balance_still_exist() -> None:
     assert [name for name in SHARD.SLOW_FILES if not (ROOT / name).is_file()] == []
 
 
+def test_balanced_shards_is_order_independent_and_complete() -> None:
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    @settings(max_examples=50, deadline=None)
+    @given(
+        weights=st.dictionaries(
+            keys=st.text(alphabet="abcdefghijklmnopqrstuvwxyz_/", min_size=1, max_size=12),
+            values=st.floats(min_value=0.1, max_value=200.0, allow_nan=False, allow_infinity=False),
+            min_size=1,
+            max_size=20,
+        ),
+        count=st.integers(min_value=1, max_value=6),
+    )
+    def check(weights: dict[str, float], count: int) -> None:
+        forward = SHARD.balanced_shards(weights, count)
+        reversed_plan = SHARD.balanced_shards(dict(reversed(list(weights.items()))), count)
+        assert forward == reversed_plan
+        assert set(forward) == set(weights)
+        assert all(0 <= shard < count for shard in forward.values())
+
+    check()
+
+
 def test_supported_python_versions_run_on_prs_or_nightly() -> None:
     ci = workflow("ci.yml")["jobs"]
     assert "python-core-tests" not in ci

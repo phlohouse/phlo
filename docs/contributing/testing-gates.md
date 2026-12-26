@@ -101,9 +101,9 @@ the runner's shared MinIO/Nessie pair; the API journey fixtures own their servic
 
 Each pytest process prints its 20 slowest setup, call and teardown phases taking
 at least one second. Use those durations to distinguish service provisioning from
-test execution. Pull requests whose diff does not touch `packages/phlo-minio`
-pull the pinned published MinIO image; `phlo-minio` changes, broad PRs, and
-merge-queue runs build MinIO from checked-in sources via
+test execution. Pull requests whose diff does not touch `packages/phlo-minio/` or
+`.github/actions/build-minio-image/` pull the pinned published MinIO image;
+MinIO changes and merge-queue runs build MinIO from checked-in sources via
 `.github/actions/build-minio-image`, so the recovery drill does not require an
 unpublished tag from the registry.
 

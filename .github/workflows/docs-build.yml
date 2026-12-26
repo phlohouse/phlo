@@ -57,6 +57,13 @@ jobs:
         with:
           path: docs-site/node_modules
           key: docs-node-modules-${{ env.PYMDX_VERSION }}-${{ hashFiles('pymdx.toml') }}
+      - name: Restore Next.js build cache
+        id: next_cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: docs-site/.next/cache
+          key: docs-next-cache-${{ env.PYMDX_VERSION }}-${{ hashFiles('pymdx.toml', 'docs/**', 'src/phlo/**') }}
+          restore-keys: docs-next-cache-${{ env.PYMDX_VERSION }}-
       - name: Build static site
         # The npm registry intermittently returns 404 for existing packages.
         # Retry the install-and-build twice before failing.
@@ -70,6 +77,13 @@ jobs:
             sleep $((attempt * 20))
           done
           exit 1
+      # Only main writes the Next.js build cache so PRs cannot evict it.
+      - name: Save Next.js build cache
+        if: github.ref == 'refs/heads/main' && steps.next_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: docs-site/.next/cache
+          key: ${{ steps.next_cache.outputs.cache-primary-key }}
       - name: Upload docs site artifact
         if: inputs.keep-site
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

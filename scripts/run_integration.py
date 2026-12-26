@@ -52,6 +52,11 @@ def select_suites(group: str) -> dict[str, list[str]]:
         "dagster": ["packages/phlo-dagster/tests/test_integration_dagster.py"],
         "dagster-lifecycle": ["packages/phlo-dagster/tests/test_code_server_lifecycle.py"],
         "dbt-build": ["packages/phlo-dbt/tests/test_integration_dbt.py"],
+        "dbt-full-refresh": [
+            "packages/phlo-dbt/tests/test_asset_full_refresh.py",
+            "-m",
+            "integration",
+        ],
         "api": [
             "packages/phlo-api/tests",
             "tests/integration/test_issue1035_dataset_journey.py",

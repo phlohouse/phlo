@@ -14,6 +14,8 @@ from types import ModuleType, SimpleNamespace
 import dlt
 import pytest
 from click.testing import CliRunner
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from phlo_pandera import cli_schema_codegen
 
@@ -116,7 +118,31 @@ def test_dry_run_prints_an_importable_schema_with_inferred_types(sources) -> Non
     assert not Path("workflows").exists()
 
 
-def test_partition_date_and_class_name_options_reach_the_source_and_output(sources) -> None:
+def _stub_dlt_table(
+    monkeypatch: pytest.MonkeyPatch, table: str, columns: dict[str, dict[str, object]]
+) -> None:
+    """Bypass DLT pipeline disk I/O for tests covering CLI options and file output modes."""
+
+    def fake_infer(
+        dlt_obj,
+        *,
+        from_ref: str,
+        domain: str,
+        table_name: str | None,
+        default_table_name: str,
+        max_records: int,
+    ) -> tuple[str, dict[str, object]]:
+        # Materialise iterable so source side-effects (like recording partition_date) still run.
+        if not isinstance(dlt_obj, (list, tuple)):
+            list(itertools.islice(iter(dlt_obj), max_records))
+        return table_name or table or default_table_name, columns
+
+    monkeypatch.setattr(cli_schema_codegen, "_infer_dlt_table", fake_infer)
+
+
+def test_partition_date_and_class_name_options_reach_the_source_and_output(
+    sources, monkeypatch
+) -> None:
     seen: list[str] = []
 
     @_ingestion(table_name="orders")
@@ -125,6 +151,7 @@ def test_partition_date_and_class_name_options_reach_the_source_and_output(sourc
         return [{"order_id": 1}]
 
     sources.orders = orders
+    _stub_dlt_table(monkeypatch, "orders", {"order_id": {"data_type": "bigint", "nullable": True}})
 
     result = _generate(
         "--from",
@@ -143,7 +170,7 @@ def test_partition_date_and_class_name_options_reach_the_source_and_output(sourc
     assert _fields(result.output, "OrdersSchema") == {"order_id": ("int | None", True)}
 
 
-def test_partition_date_defaults_to_today(sources) -> None:
+def test_partition_date_defaults_to_today(sources, monkeypatch) -> None:
     seen: list[str] = []
 
     def rows(partition_date: str):
@@ -151,6 +178,7 @@ def test_partition_date_defaults_to_today(sources) -> None:
         return [{"id": 1}]
 
     sources.rows = rows
+    _stub_dlt_table(monkeypatch, "data", {"id": {"data_type": "bigint", "nullable": True}})
 
     result = _generate("--from", f"{MODULE}:rows", "--domain", "shop", "--dry-run")
 
@@ -267,12 +295,20 @@ def test_unknown_table_lists_available_tables(sources) -> None:
 
 
 @pytest.fixture
-def orders_source(sources):
+def orders_source(sources, monkeypatch):
     @_ingestion(table_name="orders", unique_key="order_id")
     def orders(partition_date: str):
         return [{"order_id": 1, "status": "new"}]
 
     sources.orders = orders
+    _stub_dlt_table(
+        monkeypatch,
+        "orders",
+        {
+            "order_id": {"data_type": "bigint", "nullable": True},
+            "status": {"data_type": "text", "nullable": True},
+        },
+    )
     return sources
 
 
@@ -385,12 +421,21 @@ def test_rejects_sources_without_a_partition_date_parameter(sources) -> None:
         '"""Shop."""\n\nfrom __future__ import annotations\n\nfrom pandera.pandas import Field\n',
     ],
 )
-def test_update_imports_the_types_the_class_needs(sources, existing: str) -> None:
+def test_update_imports_the_types_the_class_needs(sources, monkeypatch, existing: str) -> None:
     @_ingestion(table_name="orders", unique_key="order_id")
     def orders(partition_date: str):
         return [{"order_id": 1, "at": datetime(2025, 1, 1, tzinfo=UTC), "price": Decimal("1.5")}]
 
     sources.orders = orders
+    _stub_dlt_table(
+        monkeypatch,
+        "orders",
+        {
+            "order_id": {"data_type": "bigint", "nullable": True},
+            "at": {"data_type": "timestamp", "nullable": True},
+            "price": {"data_type": "decimal", "nullable": True},
+        },
+    )
     out_file = Path("workflows/schemas/shop.py")
     out_file.parent.mkdir(parents=True)
     out_file.write_text(existing)
@@ -417,3 +462,46 @@ def test_a_module_that_does_not_exist_is_named(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(cli_schema_codegen.click.ClickException, match="no module workflows.nope"):
         cli_schema_codegen._import_object("workflows.nope:orders")
+
+
+_COL_NAME = st.from_regex(r"[a-z][a-z0-9_]{0,12}", fullmatch=True).filter(
+    lambda name: name not in {"class", "def", "from", "import", "return", "pass", "type", "config"}
+)
+_DLT_TYPE = st.sampled_from(["bigint", "text", "double", "bool", "decimal", "date", "timestamp"])
+
+
+@settings(max_examples=30, deadline=None)
+@given(
+    columns=st.dictionaries(
+        keys=_COL_NAME,
+        values=st.fixed_dictionaries({"data_type": _DLT_TYPE, "nullable": st.booleans()}),
+        min_size=1,
+        max_size=6,
+    ),
+    pick_unique=st.booleans(),
+)
+def test_inferred_columns_skip_metadata_and_preserve_unique_key_contract(
+    columns: dict[str, dict[str, object]], pick_unique: bool
+) -> None:
+    with_meta = {
+        **columns,
+        "_dlt_load_id": {"data_type": "text", "nullable": False},
+        "_phlo_partition_date": {"data_type": "date", "nullable": False},
+    }
+    unique_key = sorted(columns)[0] if pick_unique else None
+
+    inferred, imports = cli_schema_codegen._infer_columns(with_meta, unique_key)
+
+    names = [col["name"] for col in inferred]
+    assert names == sorted(columns)
+    assert all(not name.startswith(("_dlt_", "_phlo_")) for name in names)
+    for col in inferred:
+        if col["name"] == unique_key:
+            assert col["nullable"] is False
+            assert not col["annotation"].endswith("| None")
+        else:
+            expected_nullable = bool(columns[col["name"]]["nullable"])
+            assert col["nullable"] is expected_nullable
+            assert col["annotation"].endswith("| None") is expected_nullable
+    if any(columns[name]["data_type"] == "decimal" for name in columns):
+        assert "from decimal import Decimal" in imports
