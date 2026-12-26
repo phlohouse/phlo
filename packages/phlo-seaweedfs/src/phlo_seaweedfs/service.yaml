@@ -55,6 +55,8 @@ compose:
     - -master.telemetry=false
   restart: unless-stopped
   labels:
+    # A restore of one table reads it from here (phlo.backup.capabilities).
+    phlo.backup.tables: "true"
     phlo.metrics.enabled: "false"
   environment:
     # weed mini signs every S3 request against this identity; without one it

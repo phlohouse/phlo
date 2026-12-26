@@ -30,14 +30,18 @@ from pandera.pandas import DataFrameModel
 from phlo.capabilities.interfaces import (
     TableColumn,
     TableDetails,
+    TableExport,
     TableStateObservation,
     TableStoreSupport,
 )
+from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.io import announce_file_table
 from phlo.logging import get_logger
+from phlo.plugins.stack_hosts import outside_address
 
 from phlo_delta import retention as delta_retention
+from phlo_delta import transfer
 from phlo_delta.settings import get_settings
 from phlo_delta.tables import (
     append_to_table,
@@ -617,6 +621,62 @@ class DeltaResource:
             files_removed=result["files_removed"],
         )
         return result
+
+    # -- Copying between stores (TableTransferStore) and out of backups ------
+
+    def count_rows(self, *, table_name: str, override_ref: str | None = None) -> int:
+        """Return the table's exact row count."""
+        _resolve_delta_ref(override_ref)
+        return int(self.get_table(table_name).count())
+
+    def export_table(
+        self, *, table_name: str, directory: Path, override_ref: str | None = None
+    ) -> TableExport:
+        """Write the rows of the table's latest version as Parquet files."""
+        _resolve_delta_ref(override_ref)
+        return transfer.export_table(self.get_table(table_name), table_name, directory)
+
+    def import_table(
+        self, *, export: TableExport, replace: bool = False, override_ref: str | None = None
+    ) -> dict[str, int]:
+        """Make the table what the export holds, its columns included, as one new version.
+
+        The rows that it replaces stay in the table's history. Delta partitions by whole
+        columns only, so an export partitioned by, say, the day of a time is refused.
+        """
+        _resolve_delta_ref(override_ref)
+        name = export.table_name
+        state = self.observe_table_state(table_name=name)
+        rows = self.count_rows(table_name=name) if state.state == "present" else 0
+        if rows and not replace:
+            raise PhloConfigError(
+                message=f"Table {name} already has {rows} rows",
+                suggestions=["Pass --replace to replace them"],
+            )
+        transfer.write_export(
+            self.table_uri(name),
+            export,
+            _partition_columns_from_spec(export.partition_spec),
+            get_settings().get_storage_options(),
+        )
+        self._announce(name)
+        return {"rows_inserted": export.rows, "rows_deleted": rows}
+
+    def outside_backup(self) -> str | None:
+        """The warehouse, when it is not in the project's own object store or files.
+
+        Delta has no catalogue: whoever reads another bucket sees the tables of now.
+        """
+        settings = get_settings()
+        path = str(settings.delta_warehouse_path)
+        if "://" in path:
+            inside = path.startswith(("s3://", "s3a://")) and not outside_address(
+                settings.delta_s3_endpoint
+            )
+        else:
+            root = resolve_project_root(None)
+            inside = root / ".phlo" in (root / path).parents
+        return None if inside else path
 
     # -- Retention (RetentionTableStore) ------------------------------------
 

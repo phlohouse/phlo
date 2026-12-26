@@ -4,7 +4,7 @@ Make a copy of everything in your lakehouse, and put it back if something goes w
 
 You need no setup for the first four steps. The sections after them are extras: copies on another machine, a nightly schedule, and going back to an exact minute.
 
-You can also do all of this from Observatory, on **Lakehouse**, then **Backups**: make a backup, check it, go back to it, back up every day, and send copies to a bucket. Only administrators see that page, and each step shows the command that does the same.
+You can also do all of this from Observatory, on **Lakehouse**, then **Backups**: make a backup, check it, go back to it, get one table out of it, back up every day, and send copies to a bucket. Only administrators see that page, and each step shows the command that does the same.
 
 A [puddle](run-a-puddle-or-pond.md) has everything on this page except [backups without a pause](#keep-the-stack-running) and [going back to an exact minute](#recover-to-a-point-in-time).
 
@@ -63,6 +63,39 @@ For a backup that is somewhere else, give its path:
 ```bash
 uv run phlo restore /path/to/<backup-id> --confirm <backup-id>
 ```
+
+## Bring back one table
+
+You do not have to restore everything. If one table was dropped or got wrong rows, you can take only that table from a backup. Everything else keeps running and stays as it is.
+
+First, see which tables are in the backup:
+
+```bash
+uv run phlo backup tables <backup-id>
+```
+
+Then name the table you want. As with a full restore, the first command changes nothing, and the second one restores the table:
+
+```bash
+uv run phlo restore <backup-id> --table raw.orders
+uv run phlo restore <backup-id> --table raw.orders --confirm <backup-id>
+```
+
+The table gets back the rows and columns it had when the backup was made. If you want to compare first, restore it under another name, next to the current table:
+
+```bash
+uv run phlo restore <backup-id> --table raw.orders --as raw.orders_before --confirm <backup-id>
+```
+
+Phlo opens the backup in a separate place next to your project, copies the table over, compares every column, and then removes that place. This takes about half a minute for a small lakehouse. A large one takes longer, because the whole backup has to be unpacked first. You also need enough free disk space to unpack it.
+
+Things to know:
+
+- To bring back several tables, repeat `--table`.
+- Loads made after the backup still count as done, but their rows are no longer in the table. Run them again with `uv run phlo backfill`, or with `uv run phlo materialize <asset> --full-refresh`.
+- Tables built from this one, such as models, do not change by themselves. Build them again.
+- Your project must be running, because the table goes back in through the project's own table store.
+- If you dropped the table only recently, [`phlo storage undrop`](maintain-a-table.md) may bring it back without a backup.
 
 ## Send sets to an S3 bucket
 

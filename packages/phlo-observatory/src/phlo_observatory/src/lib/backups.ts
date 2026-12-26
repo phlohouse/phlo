@@ -118,3 +118,9 @@ export const becomes = ({ has_settings: settings }: Backup) =>
         'Tables, run history and passwords become what they were then.',
         'This backup has no settings in it, so phlo.yaml and who may do what stay as they are now.',
       ]
+
+/** Whether someone typed a table's whole name, such as raw.orders. */
+export const isTable = (name: string) => /^[^\s.-][^\s.]*\.[^\s.]+$/.test(name)
+
+/** What a table from a backup may be called beside the one there is now. */
+export const nameBeside = (table: string) => (table ? `${table}_backup` : '')

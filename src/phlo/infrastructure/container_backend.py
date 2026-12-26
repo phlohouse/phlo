@@ -295,6 +295,15 @@ def _compose_base_cmd(
 _exported_secrets: dict[str, str] = {}
 
 
+def environment_of_the_shell() -> dict[str, str]:
+    """This process's environment, without the project secrets it exported for Compose."""
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if _exported_secrets.get(name) != value and name != PROJECT_SECRETS_VARIABLE
+    }
+
+
 _creates_containers: ContextVar[bool] = ContextVar("creates_containers", default=True)
 
 
@@ -315,12 +324,17 @@ def without_creating_containers() -> Generator[None]:
 _REQUIRED_VARIABLE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*):?\?")
 
 
+def required_variables(compose: str) -> set[str]:
+    """The names that the text of a Compose file requires a value for."""
+    return set(_REQUIRED_VARIABLE.findall(compose))
+
+
 def _stand_in_for_required_values(phlo_dir: Path) -> None:
     """Fill what the Compose files require, which Compose checks for every command."""
     for path in project_compose_paths(phlo_dir):
         if not path.is_file():
             continue
-        for name in _REQUIRED_VARIABLE.findall(path.read_text(encoding="utf-8")):
+        for name in required_variables(path.read_text(encoding="utf-8")):
             if name not in os.environ:
                 os.environ[name] = _exported_secrets[name] = "unavailable"
 

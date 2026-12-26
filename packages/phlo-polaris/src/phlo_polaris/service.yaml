@@ -19,6 +19,8 @@ compose:
   entrypoint: ["/opt/jboss/container/java/run/run-java.sh"]
   restart: unless-stopped
   labels:
+    # A restore of one table reads it from here (phlo.backup.capabilities).
+    phlo.backup.tables: "true"
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "polaris:8182"
     phlo.metrics.path: "/q/metrics"

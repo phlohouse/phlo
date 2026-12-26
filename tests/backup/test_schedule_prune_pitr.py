@@ -449,7 +449,7 @@ def test_run_job_creates_prunes_and_records(
     project = _project(tmp_path, {"online": True, "retention": {"keep_last": 1}})
     calls: dict[str, Any] = {}
 
-    def fake_create(project_dir, *, reason, progress, online, services):
+    def fake_create(project_dir, *, reason, progress, online, services, tables):
         calls["create"] = {"reason": reason, "online": online}
         return engine.BackupResult(
             "20261208T000000Z-aaaaaa", project_dir, {"mode": "online"}, ("minio is not ready",)

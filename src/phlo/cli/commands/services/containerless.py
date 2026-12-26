@@ -88,6 +88,11 @@ def running(root: Path) -> list[str]:
     return sorted({*processes.running(root), *tool_containers.running(root)})
 
 
+def process_services(root: Path) -> list[str]:
+    """The enabled services, and those they need, that are processes here."""
+    return [service.name for service in _selected(_enabled(root)) if is_process(service)]
+
+
 def stopped(names: Iterable[str] = ()) -> list[str]:
     """The enabled services, and those they need, that are not running."""
     names, root = list(names), Path.cwd()

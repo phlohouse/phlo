@@ -583,9 +583,9 @@ def test_restore_failure_partway_says_how_to_recover(tmp_path, fake_parts, monke
 def test_backup_and_restore_hold_a_project_lock(tmp_path, fake_parts) -> None:
     project = _project(tmp_path)
     with (
-        engine._project_lock(project),
+        engine.project_lock(project),
         pytest.raises(BackupError, match="another backup or restore"),
-        engine._project_lock(project),
+        engine.project_lock(project),
     ):
         pass
 
@@ -875,7 +875,7 @@ def test_backup_engine_imports_without_posix_only_modules(monkeypatch):
     monkeypatch.setattr("phlo.backup.engine", engine)
     monkeypatch.delitem(sys.modules, "phlo.backup.engine", raising=False)
     module = importlib.import_module("phlo.backup.engine")
-    assert callable(module._project_lock)
+    assert callable(module.project_lock)
 
 
 def test_project_lock_failure_other_than_contention_is_not_reported_as_busy(tmp_path, monkeypatch):
@@ -886,7 +886,7 @@ def test_project_lock_failure_other_than_contention_is_not_reported_as_busy(tmp_
         raise PermissionError(13, "lock not permitted")
 
     monkeypatch.setattr(engine, "_lock", broken)
-    with pytest.raises(PermissionError), engine._project_lock(_project(tmp_path)):
+    with pytest.raises(PermissionError), engine.project_lock(_project(tmp_path)):
         pass
 
 

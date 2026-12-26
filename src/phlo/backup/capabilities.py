@@ -22,11 +22,18 @@ Compose files and never names a service or consults installed plugins:
     the whole project (an engine's state store, for example), which the
     mount alone does not make backup state. ``phlo services init`` adds the
     label from the packages' ``phlo.project_state`` entry points.
+
+``phlo.backup.tables: "true"``
+    The service holds the project's tables, or the list of them: an object
+    store, a table catalogue or a database that is a table store. A restore of
+    one table starts these from the backup, beside the running project
+    (:mod:`phlo.backup.table_copy`). PostgreSQL always comes along.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, ServiceSpec
@@ -37,12 +44,18 @@ PITR_ARCHIVE_LABEL = "phlo.backup.pitr.archive"
 PITR_POSTGRES_WAL = "postgres-wal"
 # Written by phlo.plugins.compose (phlo.plugins.base.project_state.STATE_LABEL).
 STATE_LABEL = "phlo.backup.state"
+TABLES_LABEL = "phlo.backup.tables"
 _TRUE = frozenset({"true", "1", "yes", "on"})
 
 
 def copies_online(spec: ServiceSpec) -> bool:
     """Return whether ``spec`` declares its state safe to copy while it runs."""
     return spec.labels.get(ONLINE_LABEL, "").strip().lower() in _TRUE
+
+
+def holds_tables(labels: Mapping[str, str]) -> bool:
+    """Whether a service with these labels holds tables, or the list of them."""
+    return str(labels.get(TABLES_LABEL, "")).strip().lower() in _TRUE
 
 
 def declared_state_paths(spec: ServiceSpec) -> list[Path]:

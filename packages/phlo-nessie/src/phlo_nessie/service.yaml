@@ -23,6 +23,8 @@ compose:
   mem_limit: 1g
   restart: unless-stopped
   labels:
+    # A restore of one table reads it from here (phlo.backup.capabilities).
+    phlo.backup.tables: "true"
     phlo.metrics.enabled: "true"
     # Quarkus serves metrics on its management port, not the API port.
     phlo.metrics.port: "nessie:9000"

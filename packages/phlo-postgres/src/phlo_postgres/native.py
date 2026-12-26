@@ -159,6 +159,9 @@ def prepare(data: Path, user: str, password: str, database: str) -> tuple[list[s
         # A restored backup belongs to whoever ran the restore.
         for path in (data, *data.rglob("*")):
             os.chown(path, identity["user"], identity["group"], follow_symlinks=False)
+    if data.stat().st_mode & 0o027:
+        # Unpacking a backup leaves the folder open to others, and PostgreSQL refuses that.
+        data.chmod(0o700)
     _apply_settings(data, user, password, database, identity)
     sockets = data.parent / SOCKET_DIRECTORY
     sockets.mkdir(exist_ok=True)

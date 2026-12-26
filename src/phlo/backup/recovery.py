@@ -182,7 +182,7 @@ def restore_to_time(
     stack = stack or ComposeStack(project_dir)
     service = plan.service
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    with engine._project_lock(project_dir):
+    with engine.project_lock(project_dir):
         running = stack.running_services()
         if service in running:
             progress(f"Archiving {service}'s current WAL segment")

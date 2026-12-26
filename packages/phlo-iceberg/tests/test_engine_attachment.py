@@ -55,3 +55,10 @@ def test_store_serves_duckdb_reads_only(
     assert attachment.options["endpoint"] == "http://catalog.example:19120/iceberg"
     assert store.engine_attachment("duckdb", read_only=False) is None
     assert store.engine_attachment("other", read_only=True) is None
+
+
+def test_a_catalogue_elsewhere_is_in_no_backup(settings: IcebergSettings, monkeypatch) -> None:
+    monkeypatch.setattr(resource, "get_settings", lambda: settings)
+    assert IcebergResource(ref="main").outside_backup() == "the catalogue at catalog.example:19120"
+    settings.iceberg_catalog_uri = "http://localhost:19120/iceberg"
+    assert IcebergResource(ref="main").outside_backup() is None

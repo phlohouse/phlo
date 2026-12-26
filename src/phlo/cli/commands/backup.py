@@ -13,6 +13,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.backup_remote import remote_group
 from phlo.cli.commands.backup_settings import set_backup_setting
+from phlo.cli.commands.backup_tables import TABLE_COMMANDS, restore_tables, tables_now
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope, user_error
 
@@ -222,6 +223,7 @@ def backup_create(
             online=online,
             space_check=not skip_space_check,
             services=_services(),
+            tables=tables_now,
         )
     except (BackupError, StackError, PitrError, OSError) as exc:
         _alert_backup_failed(str(exc))
@@ -442,7 +444,7 @@ def backup_run(output_json: bool) -> None:
     from phlo.backup.schedule import run_job
 
     try:
-        record = run_job(Path.cwd(), progress=_progress, services=_services())
+        record = run_job(Path.cwd(), progress=_progress, services=_services(), tables=tables_now)
     except Exception as exc:
         _alert_backup_failed(str(exc), command="Scheduled backup (phlo backup run)")
         raise _fail(exc) from exc
@@ -525,6 +527,8 @@ def backup_prune(
 
 
 backup_group.add_command(remote_group)
+for _command in TABLE_COMMANDS:
+    backup_group.add_command(_command)
 
 
 @backup_group.group("schedule", cls=PhloGroup)
@@ -762,6 +766,21 @@ def pitr_status(output_json: bool) -> None:
     help="Recover PostgreSQL's databases to this moment (ISO 8601; UTC if no offset) "
     "from the archived WAL instead of restoring a whole set.",
 )
+@click.option(
+    "--table",
+    "tables",
+    multiple=True,
+    metavar="NAME",
+    help="Restore only this table, as schema.table, and leave everything else running. "
+    "Repeat it for more tables.",
+)
+@click.option(
+    "--as",
+    "as_name",
+    metavar="NAME",
+    default=None,
+    help="With --table: put the backup's table beside the one of now, under this name.",
+)
 @click.option("--service", default=None, help="With --to: the WAL-archiving service to recover.")
 @click.option(
     "--confirm",
@@ -788,6 +807,8 @@ def pitr_status(output_json: bool) -> None:
 def restore_cmd(
     backup: str | None,
     to_time: str | None,
+    tables: tuple[str, ...],
+    as_name: str | None,
     service: str | None,
     confirm: str | None,
     no_restart: bool,
@@ -805,7 +826,17 @@ def restore_cmd(
     that moment instead: the newest base backup taken before it is unpacked and
     the archived WAL replayed up to TIME. Only PostgreSQL changes. --confirm
     takes the id of the base backup the preview names.
+
+    With --table only that table becomes what it is in the backup. The backup is
+    opened beside the project for it, so every service keeps running. --as makes
+    a table of another name, and replaces nothing.
     """
+    if as_name and not tables:
+        raise click.UsageError("--as goes with --table.")
+    if tables and (to_time is not None or no_restart):
+        raise click.UsageError(
+            "--table goes with a BACKUP, and nothing stops for it: leave out --to and --no-restart."
+        )
     if to_time is not None:
         if backup or remote or keep_current:
             raise click.ClickException(
@@ -829,6 +860,19 @@ def restore_cmd(
         set_dir = _fetch_remote(backup) if remote else resolve_backup(Path.cwd(), backup)
     except BackupError as exc:
         raise _fail(exc) from exc
+    if tables:
+        _services()  # Refuses a stack whose data is partly outside its containers.
+        restore_tables(
+            set_dir,
+            tables,
+            as_name,
+            confirm=confirm,
+            keep_current=(lambda: _keep_current(set_dir, set_dir.name)) if keep_current else None,
+            restore_name=_restore_name(set_dir),
+            progress=_progress,
+            output_json=output_json,
+        )
+        return
     if not confirm:
         _preview_restore(set_dir, keep_current, output_json)
         return
@@ -918,6 +962,7 @@ def _keep_current(set_dir: Path, confirm: str) -> str:
         reason=f"before going back to {set_dir.name}",
         progress=_progress,
         services=_services(),
+        tables=tables_now,
     )
     if not (read := check_backup(Path.cwd(), current.path)).ok:
         raise BackupError(

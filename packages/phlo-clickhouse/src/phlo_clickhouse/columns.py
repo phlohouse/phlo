@@ -6,12 +6,14 @@ destination (:mod:`phlo_clickhouse.export_destination`).
 
 from __future__ import annotations
 
+import io
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import pyarrow as pa
 import pyarrow.compute as pc
+import pyarrow.parquet as pq
 from phlo.capabilities.export_destinations import json_nested_columns
 from phlo.exceptions import PhloConfigError
 from phlo.operations.arrow_types import is_number, to_decimal
@@ -259,3 +261,24 @@ def _check_moments(column: pa.ChunkedArray, target: TableColumn, table_name: str
                 f"The column {target.name} of {table_name} holds {value}. "
                 "ClickHouse keeps times from 1900 to 2299 only."
             )
+
+
+def insert_file(
+    client: Any, target: str, names: Sequence[str], file: Any, settings: dict[str, Any]
+) -> None:
+    """Insert an open Parquet file with the columns ``names`` into ``target``, a quoted name.
+
+    Not an Arrow stream, of which ClickHouse stores an empty text for each missing value of
+    a ``LowCardinality(Nullable(String))`` column.
+    """
+    client.raw_insert(target, list(names), file, settings, "Parquet")
+
+
+def insert_rows(
+    client: Any, target: str, data: pa.Table, settings: dict[str, Any] | None = None
+) -> None:
+    """Insert ``data`` into ``target``, a quoted name."""
+    file = io.BytesIO()
+    pq.write_table(data, file)
+    file.seek(0)
+    insert_file(client, target, data.schema.names, file, settings or {})

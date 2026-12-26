@@ -5,7 +5,7 @@ import { CheckLine } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { becomes, cronFor, dailyAt } from '@/lib/backups'
+import { becomes, cronFor, dailyAt, isTable, nameBeside } from '@/lib/backups'
 import { getActivityRuns } from '@/lib/data/api/activity'
 import { dayAndClock } from '@/lib/time'
 import { counted, memory } from '@/lib/words'
@@ -15,7 +15,7 @@ import type { Env } from '@/lib/data/types'
 
 export type BackupAsk =
   | { what: 'create' | 'plan' | 'unplan' | 'send' | 'unsend' }
-  | { what: 'check' | 'restore'; backup: Backup }
+  | { what: 'check' | 'restore' | 'table'; backup: Backup }
 
 type Common = {
   env: Env
@@ -31,6 +31,8 @@ export function BackupDialog({ ask, ...common }: Common & { ask: BackupAsk }) {
   switch (ask.what) {
     case 'restore':
       return <Restore backup={ask.backup} {...common} />
+    case 'table':
+      return <OneTable backup={ask.backup} {...common} />
     case 'plan':
       return <PlanBackups {...common} />
     case 'send':
@@ -191,6 +193,159 @@ function Restore({
         Back up what is there now first, so that I can change my mind
       </CheckLine>
     </HostChangeDialog>
+  )
+}
+
+type TableAsk = {
+  backup: Backup
+  when: string
+  /** The table, or what to call it while nobody chose one. */
+  table: string
+  online: boolean
+}
+
+function replacing(
+  { backup: { backup_id: id }, when, table, online }: TableAsk,
+  keep: boolean,
+): HostChange {
+  return {
+    kind: 'backups.table',
+    details: { backup: id, table, as_name: null, keep_current: keep },
+    title: `Get one table from ${when}`,
+    changes: [
+      `${table} gets the rows and columns it had then. What was loaded into it since is gone, and those loads still count as done.`,
+      ...(keep ? [pause(online, 'now')] : []),
+    ],
+    stays: [
+      'Every other table, and run history, passwords and settings.',
+      ...(keep ? [] : ['The services keep running.']),
+    ],
+    command: `phlo restore ${id} --table ${table} --confirm ${id}${keep ? ' --keep-current' : ''}`,
+    action: 'Replace it',
+    doing: 'Opening the backup and copying the table',
+    done: `${table} is as it was on ${when}. It was compared with the backup, and it is the same.`,
+  }
+}
+
+function besides(
+  { backup: { backup_id: id }, when, table }: TableAsk,
+  name: string,
+): HostChange {
+  return {
+    kind: 'backups.table',
+    details: { backup: id, table, as_name: name, keep_current: false },
+    title: `Get one table from ${when}`,
+    changes: [
+      `A new table ${name} gets the rows and columns that ${table} had then.`,
+    ],
+    stays: [
+      `${table} as it is now, and everything else.`,
+      'The services keep running.',
+    ],
+    command: `phlo restore ${id} --table ${table} --as ${name} --confirm ${id}`,
+    action: 'Make the new table',
+    doing: 'Opening the backup and copying the table',
+    done: `${name} is what ${table} was on ${when}. It was compared with the backup, and it is the same.`,
+  }
+}
+
+const instead = 'instead'
+const beside = 'beside'
+
+function OneTable({
+  backup,
+  found,
+  zone,
+  ...common
+}: Common & { backup: Backup }) {
+  const [table, setTable] = React.useState(backup.tables?.at(0) ?? '')
+  const [how, setHow] = React.useState(instead)
+  const [typed, setTyped] = React.useState<string | null>(null)
+  const [keep, setKeep] = React.useState(true)
+  const name = table.trim()
+  const other = (typed ?? nameBeside(name)).trim()
+  const asked = {
+    backup,
+    when: taken(backup, zone),
+    table: name || 'NAME',
+    online: found.online,
+  }
+  const replaces = how === instead
+  return (
+    <HostChangeDialog
+      change={
+        replaces ? replacing(asked, keep) : besides(asked, other || 'NAME')
+      }
+      ready={isTable(name) && (replaces || isTable(other))}
+      {...common}
+    >
+      <div className="flex flex-col gap-3">
+        <WhichTable backup={backup} table={table} onTable={setTable} />
+        <Field>
+          <FieldLabel>What to do with it</FieldLabel>
+          <Select
+            aria-label="What to do with it"
+            value={how}
+            onValueChange={setHow}
+            options={[
+              { value: instead, label: 'Replace the one there now' },
+              { value: beside, label: 'Put it beside the one there now' },
+            ]}
+          />
+        </Field>
+        {replaces ? (
+          <CheckLine checked={keep} onCheckedChange={setKeep}>
+            Back up what is there now first, so that I can change my mind
+          </CheckLine>
+        ) : (
+          <Field>
+            <FieldLabel>Name of the new table</FieldLabel>
+            <Input
+              autoComplete="off"
+              value={typed ?? nameBeside(name)}
+              onChange={(event) => setTyped(event.target.value)}
+            />
+          </Field>
+        )}
+      </div>
+    </HostChangeDialog>
+  )
+}
+
+function WhichTable({
+  backup: { backup_id: id, tables },
+  table,
+  onTable,
+}: {
+  backup: Backup
+  table: string
+  onTable: (table: string) => void
+}) {
+  return (
+    <Field>
+      <FieldLabel>Table</FieldLabel>
+      {tables ? (
+        <Select
+          aria-label="Table"
+          value={table}
+          onValueChange={onTable}
+          options={tables.map((value) => ({ value, label: value }))}
+        />
+      ) : (
+        <>
+          <Input
+            autoComplete="off"
+            placeholder="raw.orders"
+            value={table}
+            onChange={(event) => onTable(event.target.value)}
+          />
+          <FieldDescription>
+            This backup has no list of its tables. A terminal can look: phlo
+            backup tables {id}
+          </FieldDescription>
+        </>
+      )}
+    </Field>
   )
 }
 
