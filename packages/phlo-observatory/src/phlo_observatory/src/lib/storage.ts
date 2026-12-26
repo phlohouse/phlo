@@ -144,7 +144,7 @@ export function usingMotherDuck(
       'phlo tries the token first. If that does not work, nothing changes.',
       `MotherDuck gets the names, columns and history of the tables. ${keys}`,
       pauseForCatalogue,
-      'Pages with data take a little longer, because phlo asks MotherDuck each time.',
+      'Queries take some seconds longer, and loads of small tables several times as long, because phlo asks MotherDuck at each step.',
     ],
     stays: [
       'Every table, with its rows and its history.',

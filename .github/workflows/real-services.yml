@@ -50,7 +50,6 @@ jobs:
           packages/phlo-ducklake/tests/test_files_move.py
 
   motherduck:
-    if: false
     name: real services / MotherDuck
     runs-on: ubuntu-latest
     timeout-minutes: 15

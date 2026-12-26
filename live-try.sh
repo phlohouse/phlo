@@ -37,13 +37,11 @@ PY
 }
 shop() { new $N --template online-shop; cd $N
  rm -rf /tmp/ex; git -C "$CHECKOUT" ls-files examples/online-shop | while read f; do g=${f#examples/online-shop/}; mkdir -p $(dirname $g); cp "$CHECKOUT/$f" $g; done
- uv run -q python shop.py trade 2025-03-10 2025-03-12 | tail -1; uv run -q python shop.py trouble new-column 2025-03-09 | tail -1
- t $P materialize --select '*' --partition 2025-03-05 2>&1 | tail -3
- t $P materialize --select '*' --partition 2025-03-09 >/tmp/m1.txt 2>&1; tail -3 /tmp/m1.txt
- bucket $N | tail -1; q; t $P materialize --select '*' --partition 2025-03-10 2>&1 | tail -1
- duck $N | tail -2; $P storage show | head -4; q; t $P semantic query --metric revenue | tail -2
- t $P materialize --select '*' --partition 2025-03-11 2>&1 | tail -1
- prof mat materialize --select '*' --partition 2025-03-12
- t $P backup create 2>&1 | grep -i catalogue; duck $N --keep-keys | head -4
- t $P storage dropped | tail -5; t $P storage use motherduck --back --yes; $P storage show | head -4; q; cd ..; }
+ uv run -q python shop.py trouble new-column 2025-03-09 | tail -1
+ t $P materialize --select '*' --partition 2025-03-09 2>&1 | tail -2
+ bucket $N | tail -1; q; duck $N | tail -2; q; $P storage show | sed -n 1,20p
+ uv run -q python shop.py trade 2025-03-10 2025-03-10 | tail -1
+ t $P materialize --select '*' --partition 2025-03-10 2>&1 | tail -2; q; t $P semantic query --metric revenue | tail -2
+ duck $N --keep-keys > /tmp/kk.txt 2>&1; tail -3 /tmp/kk.txt; t $P storage dropped | tail -5
+ t $P storage use motherduck --back --yes | tail -2; q; cd ..; }
 ( shop ) > shop.txt 2>&1; cat shop.txt; echo $N > name

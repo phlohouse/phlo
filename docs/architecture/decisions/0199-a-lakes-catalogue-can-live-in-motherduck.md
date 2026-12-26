@@ -15,7 +15,7 @@ A puddle's tables can be in a bucket ([ADR 0198](0198-table-files-move-while-the
 
 1. **Only the catalogue moves.** DuckDB on the project's own computer still loads and answers. The files stay in the person's bucket, which is why the catalogue can move only once they are there.
 2. **The catalogue is one of MotherDuck's own DuckLake databases**, made with `TYPE DUCKLAKE` and the bucket's address. phlo attaches the catalogue behind it. MotherDuck can then show and read the same tables. An ordinary MotherDuck database cannot hold a DuckLake catalogue next to the account's other databases.
-3. **The rows of the catalogue are copied as they are**, so the tables keep their versions. Small writes that DuckLake still held in the catalogue are written to files first, because each kind of catalogue stores them in types of its own.
+3. **The rows of the catalogue are copied as they are**, so the tables keep their versions. Small writes that DuckLake still held in the catalogue are written to files first, because each kind of catalogue stores them in types of its own. DuckLake cannot do that for a dropped table, so those rows are converted.
 4. **Writers stop for the whole copy**, since a catalogue is small and changes with each write. Every table is read through the copy before the settings change.
 5. **MotherDuck gets the bucket's keys unless the person says no.** Without them it lists the tables and cannot read them. The person sees this before they agree. Moving back removes the keys again.
 6. **A table store says whether a service can keep its catalogue**, with `MovableCatalogueStore`. The command and the page know no store by name.
@@ -23,7 +23,7 @@ A puddle's tables can be in a bucket ([ADR 0198](0198-table-files-move-while-the
 
 ## Consequences
 
-- Each load and query asks MotherDuck, which takes about a second. Without the internet nothing works.
+- Each step of a load or query asks MotherDuck and waits for the answer. With small tables a query took about 5 seconds longer, and a run of 12 tables took 90 seconds instead of 20. Attaching the lake is about a seventh of that, so keeping it attached between steps would help little. Without the internet nothing works.
 - MotherDuck has no tokens for one database. A token opens the whole account, and `phlo connect` warns about it.
 - Two writes that delete rows from the same file at once conflict, and one is tried again, as with PostgreSQL.
 - A backup does not hold the catalogue, and says so.
